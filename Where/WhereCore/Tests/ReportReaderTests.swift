@@ -36,6 +36,7 @@ struct ReportReaderTests {
                 date: WhereCoreTestSupport.iso("2026-02-01T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.newYork],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -47,15 +48,22 @@ struct ReportReaderTests {
     @Test func visitedRegionsIncludeEarlierYearsAndTheEntireLastLocalDay() async throws {
         let (reader, store) = try Self.makeReader()
         let lastDay = CalendarDay(year: 2026, month: 6, day: 1)
+        let author = CurrentRecordingDevice.preview.id
         let primaryRegions = [
-            PrimaryRegion(region: .newYork, appearance: nil, order: 0),
-            PrimaryRegion(region: .california, appearance: nil, order: 1),
+            PrimaryRegion(region: .newYork, appearance: nil, order: 0, changedByDeviceID: author),
+            PrimaryRegion(
+                region: .california,
+                appearance: nil,
+                order: 1,
+                changedByDeviceID: author,
+            ),
         ]
         try await store.perform {
             try await store.setPrimaryRegions(primaryRegions)
             try await store.setManualDay(DayPresence(
                 day: CalendarDay(year: 2019, month: 12, day: 31),
                 regions: [.ontario, .other],
+                changedByDeviceID: author,
             ))
             try await store.add(sample: LocationSample(
                 timestamp: WhereCoreTestSupport.iso("2026-06-01T23:59:59-07:00"),
@@ -64,10 +72,15 @@ struct ReportReaderTests {
                 source: .gpsVisit,
                 recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
-            try await store.setManualDay(DayPresence(day: lastDay, regions: [.newYork]))
+            try await store.setManualDay(DayPresence(
+                day: lastDay,
+                regions: [.newYork],
+                changedByDeviceID: author,
+            ))
             try await store.setManualDay(DayPresence(
                 day: lastDay.adding(days: 1),
                 regions: [.california],
+                changedByDeviceID: author,
             ))
             try await store.add(sample: ElsewhereTestSupport.sample(
                 ElsewhereTestSupport.portland,
@@ -105,6 +118,7 @@ struct ReportReaderTests {
                 day: overriddenDay,
                 regions: [.ontario],
                 isAuthoritative: true,
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -158,12 +172,14 @@ struct ReportReaderTests {
                 date: WhereCoreTestSupport.iso("2026-02-01T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.newYork],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
             // A day just before the requested year (Pacific) must be excluded.
             try await store.setManualDay(DayPresence(
                 date: WhereCoreTestSupport.iso("2025-12-31T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.california],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -310,7 +326,7 @@ struct ReportReaderTests {
                 PrimaryRegion(region: .california, appearance: nil, order: 0),
                 PrimaryRegion(region: .newYork, appearance: nil, order: 1),
                 PrimaryRegion(region: .ontario, appearance: nil, order: 2),
-            ])
+            ], changedBy: WhereCoreTestSupport.authorID)
             for coordinate in [
                 Coordinate(latitude: 37.7749, longitude: -122.4194),
                 Coordinate(latitude: 40.7128, longitude: -74.0060),
@@ -425,6 +441,7 @@ struct ReportReaderTests {
                 coordinate: sf,
                 horizontalAccuracy: 0,
                 source: .manual,
+                assertedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 

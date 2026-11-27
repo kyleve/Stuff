@@ -1,6 +1,6 @@
 # 02 — Name devices during setup and in history
 
-- Status: executing
+- Status: complete
 - Depends on: [01 — Location provenance](01-location-provenance.md). Build on its delivered archive format and shared-data history entry.
 - Shared context: [Overview](README.md)
 
@@ -54,4 +54,4 @@ The eight selected Core and UI suites passed 168 simulator tests. The offline co
 
 ## Resume point
 
-Verify the dependent [action attribution PR](https://github.com/kyleve/Stuff/pull/577) with the revised profile and archive. The owner deferred the physical two-device CloudKit exercise.
+The [action attribution PR](https://github.com/kyleve/Stuff/pull/577) builds on the verified profile revision `856b08823`. The owner deferred the physical two-device CloudKit exercise.

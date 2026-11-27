@@ -60,11 +60,13 @@ struct OnboardingFlowModelTests {
             try await store.setManualDay(DayPresence(
                 day: CalendarDay(year: 2026, month: 3, day: 1),
                 regions: [.california],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
             try await store.setPrimaryRegions([.init(
                 region: .california,
                 appearance: nil,
                 order: 0,
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             )])
         }
         let archive = try await services.backup.exportBackup()

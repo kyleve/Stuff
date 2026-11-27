@@ -47,6 +47,7 @@ extension WhereServices {
             widgetRefresher: NoopWidgetTimelineRefresher(),
             locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: { _ in },
             now: now,
         )
     }

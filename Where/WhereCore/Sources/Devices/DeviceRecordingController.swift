@@ -13,6 +13,7 @@ public actor DeviceRecordingController: WhereShutdownable {
     public nonisolated let currentDevice: CurrentRecordingDevice
     private let registeredAt: Date
     private let initialNickname: String?
+    private let updateShareAuthor: @Sendable (WhereDataGenerationID?) async throws -> Void
     private let now: @Sendable () -> Date
     private let onPolicyChanged: @Sendable () async -> Void
     private let configurationBroadcaster = RecordingConfigurationBroadcaster()
@@ -56,6 +57,9 @@ public actor DeviceRecordingController: WhereShutdownable {
         store: any WhereStore,
         ingestor: LocationIngestor,
         installationContext: InstallationRecordingContext,
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws
+            -> Void = { _ in
+            },
         now: @escaping @Sendable () -> Date,
         onPolicyChanged: @escaping @Sendable () async -> Void,
     ) {
@@ -71,6 +75,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         )
         registeredAt = installationContext.registeredAt
         initialNickname = installationContext.initialNickname
+        self.updateShareAuthor = updateShareAuthor
         if automaticRecordingEnabled {
             guard let enabledAt = installationContext.recordingEnabledAt else {
                 preconditionFailure("An enabled installation context must carry its consent date.")
@@ -240,6 +245,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         guard !isRewritePaused else {
             throw RecordingPersistenceError.recordingRewriteInProgress
         }
+        try await updateShareAuthor(nil)
         isRewritePaused = true
         shouldResumeAfterPause = shouldResumeAfterPause || recordingLifecycleStarted
         recordingLifecycleStarted = false
@@ -330,6 +336,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         observationTask = nil
         await ingestor.pause()
         do {
+            try await updateShareAuthor(nil)
             try await ingestor.discardRetryBacklog()
             publishRuntimeState(.removed)
             endExclusive()
@@ -462,6 +469,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         let removed = snapshot.removals.contains { $0.deviceID == currentDevice.id }
         if removed || snapshot.currentDeviceResetBarrier != nil {
             await ingestor.revokeRecordingAuthorization()
+            try await updateShareAuthor(nil)
             try await ingestor.discardRetryBacklog()
             needsReconciliation = false
             publishRuntimeState(.removed)
@@ -546,6 +554,7 @@ public actor DeviceRecordingController: WhereShutdownable {
             profile: profile,
             checkIn: checkIn,
         )
+        try await updateShareAuthor(generation.id)
         needsReconciliation = false
         publishRuntimeState(.applied(configuration))
         return configuration

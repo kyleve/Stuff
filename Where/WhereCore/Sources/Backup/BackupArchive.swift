@@ -26,10 +26,11 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// in existing region fields, including a manual-only archive. v9 requires the capturing
     /// device on GPS fixes and the editing device on correction and reset revisions.
     /// v10 stores current nicknames and hardware identifiers on device profiles.
+    /// v11 retains the author of each saved action.
     /// There is no in-app decode fallback for an older archive — it is reshaped out of band by
     /// `Tools/upgrade-backup.rb`, matching the module's no-migration-on-read rule (see
     /// `AGENTS.md`).
-    public static let currentFormatVersion = 10
+    public static let currentFormatVersion = 11
 
     public let formatVersion: Int
     public let exportedAt: Date
