@@ -21,7 +21,7 @@ struct BackupCoordinatorTests {
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let exported = try BackupService().readArchive(at: url).archive
-        #expect(exported.formatVersion == 9)
+        #expect(exported.formatVersion == 10)
         #expect(exported.manualDays == [day])
         #expect(exported.samples.isEmpty)
         #expect(!exported.trackedRegions.contains(ontario))
@@ -112,6 +112,90 @@ struct BackupCoordinatorTests {
             case .replace:
                 #expect(restored == revisions)
         }
+    }
+
+    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
+    func restoredRecorderAndEditorResolveTheirOwnModels(_ strategy: BackupCoordinator
+        .ImportStrategy) async throws
+    {
+        let source = try Self.makeHarness()
+        let destination = try Self.makeHarness()
+        let registered = Date(timeIntervalSinceReferenceDate: TimeInterval(800_000_000).nextUp)
+        let existingPhone = RecordingDeviceProfile(
+            id: .init(rawValue: UUID()),
+            systemName: "iPhone",
+            kind: .phone,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+        )
+        let phone = RecordingDeviceProfile(
+            id: existingPhone.id,
+            systemName: existingPhone.systemName,
+            kind: existingPhone.kind,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPhone16,1",
+        )
+        let tablet = RecordingDeviceProfile(
+            id: .init(rawValue: UUID()),
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "FutureTablet99,1",
+            nickname: "Travel iPad",
+        )
+        let sample = LocationSample(
+            timestamp: registered,
+            coordinate: Coordinate(latitude: 10, longitude: 20),
+            horizontalAccuracy: 10,
+            source: .gpsVisit,
+            recordingDeviceID: phone.id,
+        )
+        let revision = SampleAttributionRevision(
+            id: .init(rawValue: UUID()),
+            sampleID: sample.id,
+            updatedAt: registered,
+            changedByDeviceID: tablet.id,
+            replacementRegions: [],
+        )
+        try await source.store.perform {
+            try await source.store.addRecordingDeviceProfile(phone)
+            try await source.store.addRecordingDeviceProfile(tablet)
+            try await source.store.add(sample: sample)
+            try await source.store.addSampleAttributionRevision(revision)
+        }
+        try await destination.store.perform {
+            try await destination.store.addRecordingDeviceProfile(existingPhone)
+            try await destination.store.addSampleAttributionRevision(revision)
+        }
+        let url = try await source.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        _ = try await destination.coordinator.importAndAcknowledgeBackup(
+            from: url,
+            strategy: strategy,
+        )
+        if strategy == .merge {
+            _ = try await destination.coordinator.importAndAcknowledgeBackup(
+                from: url,
+                strategy: .merge,
+            )
+        }
+        let names = try await Dictionary(uniqueKeysWithValues: destination.store.recordingDevices()
+            .map { (
+                $0.id,
+                $0.displayName,
+            ) })
+        let reexport = try await destination.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: reexport.deletingLastPathComponent()) }
+        let restored = try BackupService().readArchive(at: reexport).archive
+        let capture = try #require(restored.samples.first?.recordingDeviceID)
+        let author = try #require(restored.sampleAttributionRevisions.first?.changedByDeviceID)
+        #expect(names[capture] == "iPhone 15 Pro")
+        #expect(names[author] == "Travel iPad")
+        let exported = try BackupService().readArchive(at: url).archive
+        #expect(Set(restored.recordingDeviceProfiles) == Set(exported.recordingDeviceProfiles))
+        #expect(restored.sampleAttributionRevisions == exported.sampleAttributionRevisions)
     }
 
     private struct Harness {
@@ -227,23 +311,16 @@ struct BackupCoordinatorTests {
             ))
             try await store.restoreDismissedIssue(dismissal)
             try await store.restorePlannedStayRecord(plannedStay())
-            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
+            let profile = RecordingDeviceProfile(
                 id: recordingDeviceID,
                 systemName: "iPad",
                 kind: .tablet,
                 registeredAt: dismissal.dismissedAt,
                 registrationGenerationID: .initial,
-            ))
-            try await store.addRecordingDeviceMetadataChange(RecordingDeviceMetadataChange(
-                id: .init(
-                    rawValue: UUID(uuidString: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD")!,
-                ),
-                deviceID: recordingDeviceID,
-                revision: 0,
-                changedAt: dismissal.dismissedAt,
-                changedByDeviceID: recordingDeviceID,
-                payload: .nickname("Travel iPad"),
-            ))
+                hardwareModelIdentifier: "iPad13,18",
+                nickname: "Travel iPad",
+            )
+            try await store.addRecordingDeviceProfile(profile)
             try await store.setRecordingDeviceCheckIn(RecordingDeviceCheckIn(
                 deviceID: recordingDeviceID,
                 revision: 0,
@@ -291,8 +368,6 @@ struct BackupCoordinatorTests {
         #expect(try await destination.store.plannedStayRecords() == [Self.plannedStay()])
         #expect(try await destination.store.recordingDeviceProfiles() == source.store
             .recordingDeviceProfiles())
-        #expect(try await destination.store.recordingDeviceMetadataChanges() == source.store
-            .recordingDeviceMetadataChanges())
         // Check-ins are live advisory status from a particular installation. A backup cannot
         // safely reproduce that status on another installation.
         #expect(try await destination.store.recordingDeviceCheckIns().isEmpty)
@@ -693,7 +768,6 @@ struct BackupCoordinatorTests {
             evidence: [],
             manualDays: [],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -823,8 +897,8 @@ struct BackupCoordinatorTests {
                 recorder.record(fraction)
             }
 
-        // Eight individual rows and two primary regions written as one batch.
-        let expected = (1 ... 8).map { Double($0) / 10 } + [1]
+        // Seven individual rows and two primary regions written as one batch.
+        let expected = (1 ... 7).map { Double($0) / 9 } + [1]
         #expect(recorder.fractions == expected)
     }
 
@@ -834,7 +908,6 @@ struct BackupCoordinatorTests {
             evidence: [],
             manualDays: [],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],

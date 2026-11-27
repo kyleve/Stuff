@@ -130,18 +130,18 @@ public protocol WhereStore: Sendable {
     /// Every assembled synced device read model, including removed devices.
     func recordingDevices() async throws -> [RecordingDevice]
 
-    /// Immutable installation profiles.
+    /// Installation profiles, including the hardware identifier and the current nickname.
     func recordingDeviceProfiles() async throws -> [RecordingDeviceProfile]
 
-    /// Insert a profile, accepting an identical retry and rejecting conflicting contents for
-    /// an existing installation id. Must run inside `perform { ... }`.
+    /// Register or import a profile. An import may fill a missing model and replaces the nickname.
+    /// The installation's original identity, registration date and known model stay fixed.
     func addRecordingDeviceProfile(_ profile: RecordingDeviceProfile) async throws
 
-    /// Full append-only nickname timeline.
-    func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange]
-
-    /// Insert an immutable metadata event. Must run inside `perform { ... }`.
-    func addRecordingDeviceMetadataChange(_ change: RecordingDeviceMetadataChange) async throws
+    /// Set or clear a profile's nickname without changing its registration or check-in.
+    func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
+    ) async throws
 
     /// Latest target-owned check-in for each installation.
     func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn]

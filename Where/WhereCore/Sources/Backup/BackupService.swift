@@ -19,6 +19,19 @@ public struct BackupService: Sendable {
     /// format version instead of failing first on a field introduced by a later format.
     private struct FormatEnvelope: Decodable {
         let formatVersion: Int
+        let containsLegacyDeviceNames: Bool
+
+        private enum CodingKeys: String, CodingKey {
+            case formatVersion
+            case recordingDeviceMetadataChanges
+        }
+
+        /// A development archive reused this version while its names still lived in a timeline.
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            formatVersion = try fields.decode(Int.self, forKey: .formatVersion)
+            containsLegacyDeviceNames = fields.contains(.recordingDeviceMetadataChanges)
+        }
     }
 
     /// Decoded contents of a backup archive: the manifest plus the evidence
@@ -43,8 +56,9 @@ public struct BackupService: Sendable {
         /// The manifest declares a `formatVersion` this build can't read (it
         /// must match `BackupArchive.currentFormatVersion` exactly).
         case unsupportedFormatVersion(Int)
-        /// Recording rows decoded structurally but violate persisted invariants (for example a
-        /// a negative causal revision or incomplete removal history).
+        case legacyDeviceNames
+        /// Recording rows decoded structurally but violate persisted invariants (for example an
+        /// inconsistent origin on two copies of a location).
         case invalidRecordingData
         /// Planning revisions violate identity or date-window invariants.
         case invalidPlanningData
@@ -55,6 +69,8 @@ public struct BackupService: Sendable {
                     String(localized: .backupErrorManifestMissing)
                 case let .unsupportedFormatVersion(version):
                     String(localized: .backupErrorUnsupportedFormatVersion(version))
+                case .legacyDeviceNames:
+                    String(localized: .backupErrorLegacyDeviceNames)
                 case .invalidRecordingData:
                     String(localized: .backupErrorInvalidRecordingData)
                 case .invalidPlanningData:
@@ -101,7 +117,6 @@ public struct BackupService: Sendable {
         trackedRegions: [Region] = [],
         primaryRegions: [PrimaryRegion] = [],
         recordingDeviceProfiles: [RecordingDeviceProfile],
-        recordingDeviceMetadataChanges: [RecordingDeviceMetadataChange],
         recordingDeviceRemovals: [RecordingDeviceRemoval],
         plannedStayRecords: [PlannedStayRecord],
         homeRegionRecords: [HomeRegionRecord],
@@ -113,7 +128,6 @@ public struct BackupService: Sendable {
         try Self.validateRecordingData(
             samples: samples,
             profiles: recordingDeviceProfiles,
-            metadataChanges: recordingDeviceMetadataChanges,
             sampleAttributionRevisions: sampleAttributionRevisions,
         )
         try Self.validatePlanningData(stays: plannedStayRecords, homes: homeRegionRecords)
@@ -148,7 +162,6 @@ public struct BackupService: Sendable {
             trackedRegions: trackedRegions,
             primaryRegions: primaryRegions,
             recordingDeviceProfiles: recordingDeviceProfiles,
-            recordingDeviceMetadataChanges: recordingDeviceMetadataChanges,
             recordingDeviceRemovals: recordingDeviceRemovals,
             plannedStayRecords: plannedStayRecords,
             homeRegionRecords: homeRegionRecords,
@@ -254,6 +267,7 @@ public struct BackupService: Sendable {
         guard envelope.formatVersion == BackupArchive.currentFormatVersion else {
             throw BackupError.unsupportedFormatVersion(envelope.formatVersion)
         }
+        guard !envelope.containsLegacyDeviceNames else { throw BackupError.legacyDeviceNames }
         let archive = try decoder.decode(BackupArchive.self, from: data)
         try validatePlanningData(
             stays: archive.plannedStayRecords,
@@ -262,7 +276,6 @@ public struct BackupService: Sendable {
         try validateRecordingData(
             samples: archive.samples,
             profiles: archive.recordingDeviceProfiles,
-            metadataChanges: archive.recordingDeviceMetadataChanges,
             sampleAttributionRevisions: archive.sampleAttributionRevisions,
         )
         return archive
@@ -292,7 +305,6 @@ public struct BackupService: Sendable {
     private static func validateRecordingData(
         samples: [LocationSample],
         profiles: [RecordingDeviceProfile],
-        metadataChanges: [RecordingDeviceMetadataChange],
         sampleAttributionRevisions: [SampleAttributionRevision],
     ) throws {
         var previousByID: [UUID: LocationSample] = [:]
@@ -306,10 +318,9 @@ public struct BackupService: Sendable {
             }
         }
         for duplicates in Dictionary(grouping: profiles, by: \.id).values {
-            guard Set(duplicates).count == 1 else { throw BackupError.invalidRecordingData }
-        }
-        guard metadataChanges.allSatisfy({ $0.revision >= 0 }) else {
-            throw BackupError.invalidRecordingData
+            guard duplicates.allSatisfy(\.hasValidHardwareModelIdentifier),
+                  Set(duplicates).count == 1
+            else { throw BackupError.invalidRecordingData }
         }
         for (_, revisions) in Dictionary(grouping: sampleAttributionRevisions, by: \.id) {
             guard Set(revisions).count == 1,

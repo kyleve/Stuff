@@ -1,12 +1,13 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Reshapes legacy Where backups into the current v9 manifest. The automatic-recording feature
+# Reshapes legacy Where backups into the current v10 manifest. The automatic-recording feature
 # was not shipped in v1 or v2, so upgrading adds empty recording tables without inventing consent.
 # v4 expands device kinds and groups metadata edit payloads; v5 adds the planned-stay register.
 # v6 preserves optional motion readings and adds per-sample attribution history.
 # v7 expands the stay register into independent plans and adds the forecast home-region register.
 # v8 admits Canadian subdivisions. v9 requires GPS capture and correction author device IDs.
+# v10 stores the latest nickname and raw hardware model identifier on each profile.
 
 require "json"
 require "tmpdir"
@@ -16,7 +17,7 @@ require "set"
 require "date"
 
 MANIFEST_NAME = "manifest.json"
-CURRENT_FORMAT_VERSION = 9
+CURRENT_FORMAT_VERSION = 10
 SUPPORTED_SOURCE_FORMAT_VERSIONS = (1..CURRENT_FORMAT_VERSION).freeze
 # All legacy singular records revised the same logical stay. Keep that identity across archives, including
 # clearing tombstones, so merging upgraded backups cannot revive superseded plans.
@@ -200,7 +201,7 @@ end
 UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 MANIFEST_COLLECTIONS = %w[
   samples evidence manualDays dismissedIssues trackedRegions primaryRegions recordingDeviceProfiles
-  recordingDeviceMetadataChanges recordingDeviceRemovals plannedStayRecords homeRegionRecords
+  recordingDeviceRemovals plannedStayRecords homeRegionRecords
   sampleAttributionRevisions assets
 ].freeze
 
@@ -316,7 +317,7 @@ end
 def upgrade_location_origins!(manifest, source_version, source_profile)
   profiles = index_profiles(manifest.fetch("recordingDeviceProfiles"))
   known = profiles.keys.to_set
-  manifest.fetch("recordingDeviceMetadataChanges").each do |change|
+  manifest.fetch("recordingDeviceMetadataChanges", []).each do |change|
     known << device_id(change.fetch("deviceID")) << device_id(change.fetch("changedByDeviceID"))
   end
   manifest.fetch("recordingDeviceRemovals").each do |removal|
@@ -330,7 +331,7 @@ def upgrade_location_origins!(manifest, source_version, source_profile)
   each_location_origin(manifest) do |row, key|
     record = [key, record_uuid(row["id"])]
     if row[key].nil?
-      die "current archive is missing #{key}" if source_version == CURRENT_FORMAT_VERSION
+      die "v#{source_version} archive is missing #{key}" if source_version >= 9
       missing << [row, key, record]
     else
       id = device_id(row[key])
@@ -359,7 +360,67 @@ def upgrade_location_origins!(manifest, source_version, source_profile)
   end
 end
 
-def upgrade_manifest(manifest, source_profile: nil)
+def hardware_model_identifier(value)
+  # Foundation's whitespacesAndNewlines also includes U+200B ZERO WIDTH SPACE.
+  die "hardware model identifier must be a nonblank string" unless value.is_a?(String) && value.match?(/[^[:space:]\u200b]/)
+  value
+end
+
+def device_model_map(mapping)
+  die "device model map must be an object keyed by installation UUID" unless mapping.is_a?(Hash)
+  mapping.each_with_object({}) do |(id, model), result|
+    uuid = record_uuid(id)
+    identifier = hardware_model_identifier(model)
+    die "conflicting model identifiers for the same installation UUID" if result.key?(uuid) && result[uuid] != identifier
+    result[uuid] = identifier
+  end
+end
+
+# The old register resolved nicknames by revision, then event UUID. A winning nil clears the name.
+def upgrade_device_names!(manifest, mapping, source_profile)
+  models = device_model_map(mapping)
+  profiles = manifest.fetch("recordingDeviceProfiles")
+  by_device = (manifest.delete("recordingDeviceMetadataChanges") || []).group_by { |event| device_id(event.fetch("deviceID")) }
+  profile_ids = profiles.map { |profile| device_id(profile.fetch("id")) }
+  missing = by_device.keys - profile_ids
+  unless missing.empty?
+    unless source_profile && source_profile.keys != ["id"] && missing == [device_id(source_profile.fetch("id"))]
+      die "device name history has no matching profile for #{missing.join(', ')}. Supply its full original profile with --source-profile"
+    end
+    profiles = profiles + [source_profile]
+  end
+
+  manifest["recordingDeviceProfiles"] = profiles.map do |original|
+    profile = original.dup
+    die "invalid profile nickname" unless profile["nickname"].nil? || profile["nickname"].is_a?(String)
+    id = device_id(profile.fetch("id"))
+    identifiers = [profile["hardwareModelIdentifier"], models[id.delete_prefix("store://devices/")]].compact
+    renames = {}
+    by_device.fetch(id, []).each do |event|
+      payload = event.fetch("payload")
+      case payload.fetch("field")
+      when "nickname"
+        revision = event.fetch("revision")
+        die "invalid nickname revision" unless revision.is_a?(Integer) && revision.between?(0, 2**63 - 1)
+        die "invalid nickname" unless payload["nickname"].nil? || payload["nickname"].is_a?(String)
+        key = [revision, record_uuid(event.fetch("id"))]
+        die "conflicting values for the same nickname revision" if renames.key?(key) && renames[key] != payload["nickname"]
+        renames[key] = payload["nickname"]
+      when "hardwareModelIdentifier"
+        identifiers << payload.fetch("hardwareModelIdentifier")
+      else
+        die "unknown device metadata field"
+      end
+    end
+    identifiers.map! { |value| hardware_model_identifier(value) }
+    die "conflicting hardware identifiers for #{id}" if identifiers.uniq.size > 1
+    profile["hardwareModelIdentifier"] = identifiers.first unless identifiers.empty?
+    profile["nickname"] = renames.fetch(renames.keys.max) unless renames.empty?
+    profile
+  end
+end
+
+def upgrade_manifest(manifest, source_profile: nil, device_models: {})
   source_version = source_format_version(manifest)
   manifest = manifest.except("recordingDevices", "recordingDeviceCheckIns", "recordingPolicyChanges")
   # Released v7 and v8 already have the current region, day, date and planning shapes.
@@ -370,9 +431,13 @@ def upgrade_manifest(manifest, source_profile: nil)
   MANIFEST_COLLECTIONS.each do |key|
     die "manifest is missing array #{key}" unless manifest[key].is_a?(Array)
   end
+  if (source_version < 10 || manifest.key?("recordingDeviceMetadataChanges")) && !manifest["recordingDeviceMetadataChanges"].is_a?(Array)
+    die "manifest is missing array recordingDeviceMetadataChanges"
+  end
   upgrade_location_origins!(manifest, source_version, source_profile)
   validate_duplicate_samples!(manifest.fetch("samples"))
   validate_revisions!(manifest.fetch("sampleAttributionRevisions"))
+  upgrade_device_names!(manifest, device_models, source_profile)
   manifest.merge("formatVersion" => CURRENT_FORMAT_VERSION)
 end
 
@@ -426,9 +491,11 @@ end
 
 def main(argv)
   profile_path = nil
+  model_map_path = nil
   parser = OptionParser.new do |options|
-    options.banner = "Usage: ruby Where/Tools/upgrade-backup.rb INPUT.zip [OUTPUT.zip] [--source-profile FILE]"
+    options.banner = "Usage: ruby Where/Tools/upgrade-backup.rb INPUT.zip [OUTPUT.zip] [--source-profile FILE] [--device-models FILE]"
     options.on("--source-profile FILE", "Original installation profile or selection JSON") { |path| profile_path = path }
+    options.on("--device-models FILE", "JSON object mapping installation UUIDs to raw hardware model identifiers") { |path| model_map_path = path }
     options.on("-h", "--help", "Show usage") { puts options; return }
   end
   arguments = parser.parse(argv)
@@ -443,13 +510,20 @@ def main(argv)
     die "output would overwrite the source profile" if File.identical?(profile_path, output)
   end
 
+  models = {}
+  if model_map_path
+    die "output would overwrite the device model map" if File.identical?(model_map_path, output)
+    models = JSON.parse(File.read(model_map_path))
+  end
+
   Dir.mktmpdir("where-backup-upgrade") do |work|
     run_or_die("unzip", "-q", File.expand_path(input), "-d", work)
     manifest_path = File.join(work, MANIFEST_NAME)
     die "#{MANIFEST_NAME} not found in archive (is this a Where backup?)" unless File.exist?(manifest_path)
 
     manifest = JSON.parse(File.read(manifest_path))
-    File.write(manifest_path, JSON.pretty_generate(sort_deep(upgrade_manifest(manifest, source_profile: source_profile))) + "\n")
+    upgraded = upgrade_manifest(manifest, source_profile: source_profile, device_models: models)
+    File.write(manifest_path, JSON.pretty_generate(sort_deep(upgraded)) + "\n")
     Dir.mktmpdir(".where-backup-output-", File.dirname(output)) do |staging|
       zipped = File.join(staging, "backup.zip")
       Dir.chdir(work) { run_or_die("zip", "-q", "-r", zipped, ".") }

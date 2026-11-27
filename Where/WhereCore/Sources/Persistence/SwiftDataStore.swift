@@ -308,33 +308,6 @@ private enum GenerationScopedFetch {
         })
     }
 
-    static func metadataChanges(
-        belongingTo generationID: WhereDataGenerationID,
-        sortBy: [SortDescriptor<SDRecordingDeviceMetadataChange>] = [],
-    ) -> FetchDescriptor<SDRecordingDeviceMetadataChange> {
-        let membership = GenerationMembership(generationID)
-        let storedGenerationID = membership.storedID
-        let includesLegacy = membership.includesLegacy
-        return descriptor(predicate: #Predicate {
-            $0.generationID == storedGenerationID ||
-                (includesLegacy && $0.generationID == nil)
-        }, sortBy: sortBy)
-    }
-
-    static func metadataChanges(
-        belongingTo generationID: WhereDataGenerationID,
-        changeID: RecordingDeviceMetadataChange.ID,
-    ) -> FetchDescriptor<SDRecordingDeviceMetadataChange> {
-        let membership = GenerationMembership(generationID)
-        let storedGenerationID = membership.storedID
-        let includesLegacy = membership.includesLegacy
-        let storedChangeID = changeID.rawValue
-        return descriptor(predicate: #Predicate {
-            ($0.generationID == storedGenerationID ||
-                (includesLegacy && $0.generationID == nil)) && $0.id == storedChangeID
-        })
-    }
-
     static func checkIns(
         belongingTo generationID: WhereDataGenerationID,
         sortBy: [SortDescriptor<SDRecordingDeviceCheckIn>] = [],
@@ -652,7 +625,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             SDPlannedStay.self,
             SDHomeRegion.self,
             SDRecordingDeviceProfile.self,
-            SDRecordingDeviceMetadataChange.self,
             SDRecordingDeviceCheckIn.self,
             SDRecordingDeviceRemoval.self,
         ]
@@ -866,16 +838,12 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         @_spi(Testing)
         public func simulateRemoteRecordingImport(
             profiles: [RecordingDeviceProfile],
-            metadataChanges: [RecordingDeviceMetadataChange],
             checkIns: [RecordingDeviceCheckIn],
             removals: [RecordingDeviceRemoval],
         ) async throws {
             try await perform(sendsChange: false, expectedDataGenerationID: nil) {
                 for profile in profiles {
                     try await self.addRecordingDeviceProfile(profile)
-                }
-                for metadataChange in metadataChanges {
-                    try await self.addRecordingDeviceMetadataChange(metadataChange)
                 }
                 for checkIn in checkIns {
                     try await self.setRecordingDeviceCheckIn(checkIn)
@@ -1094,6 +1062,14 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         // because CloudKit is eventually consistent; they remain inert, and deleting them is an
         // opportunistic storage cleanup rather than the correctness boundary.
         try Self.deleteRows(in: context, belongingTo: current.id)
+        // Profiles survive replacement and account reset. Restore will copy any archived
+        // nicknames onto them after discarding the names from the old data.
+        let namedProfiles = FetchDescriptor<SDRecordingDeviceProfile>(
+            predicate: #Predicate { $0.nickname != nil },
+        )
+        for profile in try context.fetch(namedProfiles) {
+            profile.nickname = nil
+        }
 
         // One semantic destructive operation causally joins every observed real head. Resolve
         // this single persisted node before any following write asks `mutationGenerationID()` for
@@ -1315,11 +1291,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         )) {
             context.delete(record)
         }
-        for record in try context.fetch(GenerationScopedFetch.metadataChanges(
-            belongingTo: generationID,
-        )) {
-            context.delete(record)
-        }
         for record in try context.fetch(GenerationScopedFetch.checkIns(
             belongingTo: generationID,
         )) {
@@ -1426,7 +1397,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             guard let canonical = duplicates.first else {
                 preconditionFailure("A grouped revision must contain at least one value.")
             }
-            guard duplicates.allSatisfy({ $0 == canonical }) else {
+            guard duplicates.allSatisfy({ $0.hasSamePortableValue(as: canonical) }) else {
                 Self.logImmutableConflict(
                     type: String(describing: SampleAttributionRevision.self),
                     id: revisionID.rawValue.uuidString,
@@ -1455,7 +1426,8 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             context.insert(SDSampleAttributionRevision(value: revision, generationID: generationID))
             return
         }
-        guard existing.allSatisfy({ $0.toValue() == revision }) else {
+        guard existing.allSatisfy({ $0.toValue()?.hasSamePortableValue(as: revision) == true })
+        else {
             throw SampleAttributionPersistenceError.conflictingRevision(id: revision.id)
         }
         for duplicate in existing.dropFirst() {
@@ -1467,20 +1439,13 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
 
     public func recordingDevices() async throws -> [RecordingDevice] {
         async let profiles = recordingDeviceProfiles()
-        async let metadataChanges = recordingDeviceMetadataChanges()
         async let checkIns = recordingDeviceCheckIns()
         async let removals = recordingDeviceRemovals()
-        let (resolvedProfiles, resolvedMetadata, resolvedCheckIns, resolvedRemovals) = try await (
+        let (resolvedProfiles, resolvedCheckIns, resolvedRemovals) = try await (
             profiles,
-            metadataChanges,
             checkIns,
-            removals,
+            removals
         )
-        let latestNicknames = Dictionary(
-            grouping: resolvedMetadata.filter { $0.field == .nickname },
-            by: \.deviceID,
-        )
-        .compactMapValues { $0.max(by: RecordingDeviceMetadataChange.isOrderedBefore) }
         let checkInsByDevice = Dictionary(uniqueKeysWithValues: resolvedCheckIns.map {
             ($0.deviceID, $0)
         })
@@ -1490,7 +1455,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             .map {
                 RecordingDevice(
                     profile: $0,
-                    nicknameChange: latestNicknames[$0.id],
                     checkIn: checkInsByDevice[$0.id],
                     removal: removalsByDevice[$0.id],
                 )
@@ -1516,12 +1480,15 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             }
             return value
         }
-        // CloudKit cannot enforce uniqueness. Profiles are immutable, so identical retries
-        // converge naturally; a conflicting duplicate resolves deterministically to the
-        // earliest registration and is prevented on every local write path below.
-        return Dictionary(grouping: values, by: \.id)
+        // Separate imports can insert two rows for the same installation.
+        return try Dictionary(grouping: values, by: \.id)
             .compactMap { id, duplicates in
-                if Set(duplicates).count > 1 {
+                guard Set(duplicates.compactMap(\.hardwareModelIdentifier)).count <= 1 else {
+                    throw RecordingPersistenceError.conflictingImmutableRecord(id: id.rawValue)
+                }
+                if let first = duplicates.first,
+                   !duplicates.allSatisfy({ $0.hasSameRegistration(as: first) })
+                {
                     Self.logImmutableConflict(
                         type: String(describing: RecordingDeviceProfile.self),
                         id: id.storeURL.absoluteString,
@@ -1534,74 +1501,52 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func addRecordingDeviceProfile(_ profile: RecordingDeviceProfile) async throws {
+        guard profile.hasValidHardwareModelIdentifier else {
+            throw RecordingPersistenceError.invalidHardwareModelIdentifier
+        }
+        try pinMutationHistory()
         let context = mutationContext()
         let id = profile.id.rawValue
         let existing = try context.fetch(
             FetchDescriptor<SDRecordingDeviceProfile>(predicate: #Predicate { $0.id == id }),
         )
-        guard !existing.isEmpty else {
+        guard let row = existing.first else {
             context.insert(SDRecordingDeviceProfile(value: profile))
             return
         }
-        guard existing.allSatisfy({ $0.toValue() == profile }) else {
+        var modelIdentifiers = Set(existing
+            .compactMap { RecordingDeviceName.nonblank($0.hardwareModelIdentifier) })
+        if let identifier = profile.hardwareModelIdentifier {
+            modelIdentifiers.insert(identifier)
+        }
+        guard modelIdentifiers.count <= 1,
+              existing.allSatisfy({ $0.toValue()?.hasSameRegistration(as: profile) == true })
+        else {
             throw RecordingPersistenceError.conflictingImmutableRecord(id: id)
         }
+        if row.hardwareModelIdentifier != modelIdentifiers.first {
+            row.hardwareModelIdentifier = modelIdentifiers.first
+        }
+        if row.nickname != profile.nickname {
+            row.nickname = profile.nickname
+        }
         for duplicate in existing.dropFirst() {
             context.delete(duplicate)
         }
     }
 
-    public func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange] {
-        let context = readContext()
-        let generationID = try readGenerationID(in: context)
-        let descriptor = GenerationScopedFetch.metadataChanges(
-            belongingTo: generationID,
-            sortBy: [SortDescriptor(\.revision), SortDescriptor(\.id)],
-        )
-        let values: [RecordingDeviceMetadataChange] = try context.fetch(descriptor)
-            .compactMap { record in
-                let value = record.toValue()
-                if value == nil {
-                    Self.logFault(forCorrupt: record)
-                }
-                return value
-            }
-        return Dictionary(grouping: values, by: \.id)
-            .compactMap { id, duplicates in
-                if Set(duplicates).count > 1 {
-                    Self.logImmutableConflict(
-                        type: String(describing: RecordingDeviceMetadataChange.self),
-                        id: id.rawValue.uuidString,
-                        count: duplicates.count,
-                    )
-                }
-                return duplicates.min(by: RecordingDeviceMetadataChange.isCanonicalBefore)
-            }
-            .sorted(by: RecordingDeviceMetadataChange.isOrderedBefore)
-    }
-
-    public func addRecordingDeviceMetadataChange(
-        _ change: RecordingDeviceMetadataChange,
+    public func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
     ) async throws {
         let context = mutationContext()
-        let generationID = mutationGenerationID()
-        let storedChangeID = change.id.rawValue
-        let existing = try context.fetch(GenerationScopedFetch.metadataChanges(
-            belongingTo: generationID,
-            changeID: change.id,
-        ))
-        guard !existing.isEmpty else {
-            context.insert(SDRecordingDeviceMetadataChange(
-                value: change,
-                generationID: generationID,
-            ))
-            return
-        }
-        guard existing.allSatisfy({ $0.toValue() == change }) else {
-            throw RecordingPersistenceError.conflictingImmutableRecord(id: storedChangeID)
-        }
-        for duplicate in existing.dropFirst() {
-            context.delete(duplicate)
+        let id = deviceID.rawValue
+        let profiles = try context.fetch(
+            FetchDescriptor<SDRecordingDeviceProfile>(predicate: #Predicate { $0.id == id }),
+        )
+        guard !profiles.isEmpty else { throw RecordingPersistenceError.deviceNotFound(deviceID) }
+        for profile in profiles where profile.nickname != nickname {
+            profile.nickname = nickname
         }
     }
 
@@ -2853,12 +2798,13 @@ final class SDHomeRegion {
     }
 }
 
-/// Immutable identity row written once by its installation. Every field is optional because
-/// CloudKit may materialize a partial record before all fields arrive.
+/// Registration identity, hardware, and the editable synced name for an installation.
 @Model
 final class SDRecordingDeviceProfile {
     var id: UUID?
     var systemName: String?
+    var nickname: String?
+    var hardwareModelIdentifier: String?
     var kindRaw: String?
     var kindDetail: String?
     var registeredAt: Date?
@@ -2870,6 +2816,8 @@ final class SDRecordingDeviceProfile {
         self.init()
         id = value.id.rawValue
         systemName = value.systemName
+        nickname = value.nickname
+        hardwareModelIdentifier = value.hardwareModelIdentifier
         kindRaw = value.kind.persistenceDiscriminator
         kindDetail = value.kind.persistenceDetail
         registeredAt = value.registeredAt
@@ -2893,53 +2841,8 @@ final class SDRecordingDeviceProfile {
             kind: kind,
             registeredAt: registeredAt,
             registrationGenerationID: WhereDataGenerationID(rawValue: registrationGenerationID),
-        )
-    }
-}
-
-/// Append-only nickname edit. Effective archive authority is a policy state.
-@Model
-final class SDRecordingDeviceMetadataChange {
-    var generationID: UUID?
-    var id: UUID?
-    var deviceID: UUID?
-    var fieldRaw: String?
-    var revision: Int64?
-    var changedAt: Date?
-    var changedByDeviceID: UUID?
-    var nickname: String?
-
-    init() {}
-
-    convenience init(value: RecordingDeviceMetadataChange, generationID: WhereDataGenerationID) {
-        self.init()
-        self.generationID = generationID.rawValue
-        id = value.id.rawValue
-        deviceID = value.deviceID.rawValue
-        fieldRaw = value.field.rawValue
-        revision = value.revision
-        changedAt = value.changedAt
-        changedByDeviceID = value.changedByDeviceID.rawValue
-        nickname = value.nickname
-    }
-
-    func toValue() -> RecordingDeviceMetadataChange? {
-        guard let id,
-              let deviceID,
-              let fieldRaw,
-              let field = RecordingDeviceMetadataField(rawValue: fieldRaw),
-              let revision,
-              revision >= 0,
-              let changedAt,
-              let changedByDeviceID,
-              field == .nickname else { return nil }
-        return RecordingDeviceMetadataChange(
-            id: .init(rawValue: id),
-            deviceID: RecordingDeviceID(rawValue: deviceID),
-            revision: revision,
-            changedAt: changedAt,
-            changedByDeviceID: RecordingDeviceID(rawValue: changedByDeviceID),
-            payload: .nickname(nickname),
+            hardwareModelIdentifier: RecordingDeviceName.nonblank(hardwareModelIdentifier),
+            nickname: nickname,
         )
     }
 }

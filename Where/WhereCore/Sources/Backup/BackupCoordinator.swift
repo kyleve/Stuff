@@ -165,7 +165,6 @@ public actor BackupCoordinator {
                     dismissedIssues: store.allDismissedIssues(),
                     primaryRegions: store.primaryRegions(),
                     recordingDeviceProfiles: store.recordingDeviceProfiles(),
-                    recordingDeviceMetadataChanges: store.recordingDeviceMetadataChanges(),
                     recordingDeviceRemovals: store.recordingDeviceRemovals(),
                     plannedStayRecords: store.plannedStayRecords(),
                     homeRegionRecords: store.homeRegionRecords(),
@@ -204,7 +203,6 @@ public actor BackupCoordinator {
                 trackedRegions: tables.primaryRegions.map(\.region),
                 primaryRegions: tables.primaryRegions,
                 recordingDeviceProfiles: tables.recordingDeviceProfiles,
-                recordingDeviceMetadataChanges: tables.recordingDeviceMetadataChanges,
                 recordingDeviceRemovals: tables.recordingDeviceRemovals,
                 plannedStayRecords: tables.plannedStayRecords,
                 homeRegionRecords: tables.homeRegionRecords,
@@ -232,7 +230,6 @@ public actor BackupCoordinator {
         let dismissedIssues: [DismissedIssue]
         let primaryRegions: [PrimaryRegion]
         let recordingDeviceProfiles: [RecordingDeviceProfile]
-        let recordingDeviceMetadataChanges: [RecordingDeviceMetadataChange]
         let recordingDeviceRemovals: [RecordingDeviceRemoval]
         let plannedStayRecords: [PlannedStayRecord]
         let homeRegionRecords: [HomeRegionRecord]
@@ -437,7 +434,6 @@ public actor BackupCoordinator {
             + archive.manualDays.count + archive.dismissedIssues.count
             + archive.primaryRegions.count
             + archive.recordingDeviceProfiles.count
-            + archive.recordingDeviceMetadataChanges.count
             + archive.recordingDeviceRemovals.count
             + archive.plannedStayRecords.count
             + archive.homeRegionRecords.count
@@ -522,10 +518,6 @@ public actor BackupCoordinator {
                     }
                     for profile in archive.recordingDeviceProfiles {
                         try await store.addRecordingDeviceProfile(profile)
-                        report()
-                    }
-                    for metadataChange in archive.recordingDeviceMetadataChanges {
-                        try await store.addRecordingDeviceMetadataChange(metadataChange)
                         report()
                     }
                     for removal in preservedRemovals {

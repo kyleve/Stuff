@@ -102,11 +102,15 @@ private struct DeviceNicknameRow: View {
 
     var body: some View {
         HStack {
-            TextField(String(localized: .settingsDevicesName), text: $row.nickname)
-                .submitLabel(.done)
-                .onSubmit {
-                    Task { await model.saveNickname(row) }
-                }
+            TextField(
+                String(localized: .settingsDevicesName),
+                text: $row.nickname,
+                prompt: Text(row.modelName),
+            )
+            .submitLabel(.done)
+            .onSubmit {
+                Task { await model.saveNickname(row) }
+            }
 
             if row.hasUnsavedNickname {
                 DeviceNicknameSaveButton(model: model, row: row)

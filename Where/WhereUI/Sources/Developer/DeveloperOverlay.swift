@@ -61,7 +61,7 @@
             }
             .fullScreenCover(isPresented: $isPresentingOnboarding) {
                 DeveloperOnboardingView(
-                    deviceKind: appModel.installationRecordingContext.currentDevice.kind,
+                    device: appModel.installationRecordingContext.currentDevice,
                     diagnostics: appModel.diagnosticReporting.effectiveConfiguration,
                 )
             }

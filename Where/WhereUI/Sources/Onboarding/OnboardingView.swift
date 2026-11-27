@@ -383,6 +383,7 @@ struct OnboardingPage: Identifiable {
                             lastSeenAt: InstallationRecordingContext.testing.registeredAt,
                             removedAt: nil,
                             status: .recording,
+                            hardwareModelIdentifier: "iPhone16,2",
                         ),
                     )),
                 ),
@@ -407,7 +408,27 @@ struct OnboardingPage: Identifiable {
                             id: LaunchStepID.onboarding,
                             reason: .userForeground,
                         ),
-                        installationContext: .testing,
+                        installationContext: unconfirmedPhone,
+                        startsAtRecordingChoice: true,
+                    )
+                    .environment(PreviewSupport.onboardingModel())
+                },
+                onboardingSnapshot(
+                    name: "ConfirmedCustomName",
+                    configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                ) {
+                    OnboardingView(
+                        gate: LifecycleGateHandle(
+                            id: LaunchStepID.onboarding,
+                            reason: .userForeground,
+                        ),
+                        installationContext: InstallationRecordingContext(
+                            currentDevice: .preview,
+                            registeredAt: InstallationRecordingContext.testing.registeredAt,
+                            recordingChoice: .off,
+                            isRejoining: false,
+                            initialNickname: "Travel Phone",
+                        ),
                         startsAtRecordingChoice: true,
                     )
                     .environment(PreviewSupport.onboardingModel())
@@ -430,6 +451,7 @@ struct OnboardingPage: Identifiable {
                                 ),
                                 systemName: "iPad",
                                 kind: .tablet,
+                                hardwareModelIdentifier: "iPad99,7",
                             ),
                             registeredAt: InstallationRecordingContext.testing.registeredAt,
                             recordingChoice: .unconfirmed,
@@ -464,6 +486,15 @@ struct OnboardingPage: Identifiable {
             }
         }
 
+        private static var unconfirmedPhone: InstallationRecordingContext {
+            InstallationRecordingContext(
+                currentDevice: .preview,
+                registeredAt: InstallationRecordingContext.testing.registeredAt,
+                recordingChoice: .unconfirmed,
+                isRejoining: false,
+            )
+        }
+
         fileprivate static func phaseSnapshot(
             name: String,
             phase: OnboardingFlowModel.Phase,
@@ -489,7 +520,7 @@ struct OnboardingPage: Identifiable {
             return onboardingSnapshot(name: name, configurations: configurations) {
                 let flow = OnboardingFlowModel(
                     gate: LifecycleGateHandle(id: LaunchStepID.onboarding, reason: .userForeground),
-                    installationContext: .testing,
+                    installationContext: phase == .location ? unconfirmedPhone : .testing,
                     startsAtRecordingChoice: false,
                     initialTheme: .standard,
                 )

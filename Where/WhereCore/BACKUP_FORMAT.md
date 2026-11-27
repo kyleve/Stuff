@@ -1,4 +1,4 @@
-# Where backup format v9
+# Where backup format v10
 
 `BackupArchive` is the authoritative manifest schema. A ZIP contains its JSON
 manifest and the referenced evidence assets. The production `BackupService`
@@ -23,6 +23,7 @@ Current imports require the current schema, including its required collections.
 | 7 | Adds independent stay identities, arrival/departure windows, and `homeRegionRecords`. | [`BackupArchive.swift`](Sources/Backup/BackupArchive.swift) |
 | 8 | Adds Canadian province and territory IDs to the region values a writer can store. | [`BackupArchive.swift`](Sources/Backup/BackupArchive.swift) |
 | 9 | Requires a capture installation on every GPS observation and an author on every sample-attribution revision. | [Version 9 contents](#version-9-contents) |
+| 10 | Moves the current nickname and raw model identifier onto each device profile. | [Version 10 contents](#version-10-contents) |
 
 The device feature also used prototype versions 4–7 before its merge.
 Those versions described recording assignments, registration epochs, causal parents, and merge barriers.
@@ -144,9 +145,44 @@ conflicting immutable profile values and adds a supplied profile only when it
 uses that profile to fill a missing origin.
 
 ```sh
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb old.zip upgraded.zip --source-profile original-phone.json
+ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb old.zip upgraded.zip --source-profile original-phone.json --device-models models.json
 ```
 
-A current v9 archive must already carry the required origins. The production
+An archive declaring v9 or later must already carry the required origins. The production
 decoder checks it before restoring any rows. Preserve the original ZIP and
 verify a separate upgraded copy before replacing an old phone's store.
+
+## Version 10 contents
+
+Each entry in `recordingDeviceProfiles` carries the installation identity, its
+optional `nickname` and its raw `hardwareModelIdentifier` when known. A cleared
+nickname uses the model-based fallback. Importing an overlapping profile applies
+the archive’s nickname, including a clear. Recording consent and check-ins stay local.
+
+Development archives with a `recordingDeviceMetadataChanges` table also require
+offline conversion, even when they declare the current version.
+
+The offline upgrader folds each old nickname timeline into its profile using the
+highest revision and then highest event UUID, including an explicit clear. The
+original ZIP retains the old timeline. If the archive contains name events
+without a target profile, supply the matching full profile with `--source-profile`.
+Conversion stops if any name still has no matching profile. Capture and
+correction author IDs, removal tombstones and evidence assets keep their values.
+
+For an older archive, supply a JSON model map keyed by the original installation
+UUID to fill a missing hardware identifier. When no identifier is available,
+the installation keeps its existing system label. An existing hardware fact or
+profile field supplies its own identifier. Supplied values must agree with it.
+
+```json
+{
+  "50a308e2-1630-41c1-af3c-b42e8b1c4588": "iPhone16,1",
+  "853cdc06-e235-44c7-86ca-3edd0f14aeef": "iPad14,5"
+}
+```
+
+```sh
+ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb v9.zip v10.zip --device-models models.json
+```
+
+An older ZIP that also needs a historical source profile accepts both mapping flags.
