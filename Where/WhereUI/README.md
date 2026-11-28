@@ -790,8 +790,11 @@ while recorded points refresh. Each surface owns its resolutions and rendering.
 ### Locations composition
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
-card presentation state. Its ranked content and short states render through
-separate named views, with shared flight-notice and estimate-panel components.
+card presentation state. The selected card, title, and calendar share one navigation
+selection. Each opening owns its zoom state. Reopening a region creates a fresh
+calendar so an earlier exit animation cannot remove it. Ranked content and
+short states render through separate named views, with shared flight-notice and
+estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 

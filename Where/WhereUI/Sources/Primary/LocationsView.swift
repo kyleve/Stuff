@@ -12,22 +12,33 @@ import WhereCore
 struct LocationsView: View {
     @MainActor @Observable
     final class Navigation {
-        var selectedRegion: Region?
+        private let report: YearReportModel
+        private(set) var calendar: CalendarOpening?
+        var selectedRegion: Region? {
+            calendar?.selection.region
+        }
+
         var compactColumn = NavigationSplitViewColumn.sidebar
         var flightReview: GPSCorrectionReview?
-
         var showingResolution = false
         var planningDestination: PlannedStaysDestination?
 
+        init(report: YearReportModel) {
+            self.report = report
+        }
+
         func select(region: Region) {
-            guard selectedRegion != region || compactColumn != .detail else { return }
-            selectedRegion = region
-            compactColumn = .detail
+            if selectedRegion != region {
+                calendar = CalendarOpening(region: region, report: report)
+            }
+            if compactColumn != .detail {
+                compactColumn = .detail
+            }
         }
 
         func toggleSelection(of region: Region) {
             if selectedRegion == region {
-                selectedRegion = nil
+                calendar = nil
                 compactColumn = .sidebar
             } else {
                 select(region: region)
@@ -41,46 +52,31 @@ struct LocationsView: View {
 
     /// Each opening has a distinct ID because an earlier opening may still be animating.
     struct CalendarSelection: Identifiable, Hashable {
-        let id: PresentationID<CalendarSelection>
+        let id = PresentationID<CalendarSelection>()
         let region: Region
     }
 
-    /// Keeps the zoom state of the selected calendar and any calendars still animating out.
-    @MainActor @Observable
-    final class CalendarPresentations {
-        private(set) var selected: CalendarSelection?
-        private var presentations: [CalendarSelection.ID: CalendarPresentationState] = [:]
-
-        func select(region: Region, presentation: CalendarPresentationState) {
-            let selection = CalendarSelection(id: PresentationID(), region: region)
-            presentations[selection.id] = presentation
-            selected = selection
+    /// Navigation owns the current opening. An outgoing pane keeps its zoom state until its exit
+    /// ends.
+    final class CalendarOpening: Identifiable {
+        let selection: CalendarSelection
+        let zoom: CalendarPresentationState
+        var id: CalendarSelection.ID {
+            selection.id
         }
 
-        func deselect() {
-            selected = nil
-        }
-
-        subscript(_ selection: CalendarSelection) -> CalendarPresentationState? {
-            presentations[selection.id]
-        }
-
-        func discard(_ selection: CalendarSelection) {
-            guard selection.id != selected?.id else { return }
-            presentations.removeValue(forKey: selection.id)
-        }
-
-        func retain(_ displayed: [CalendarSelection]) {
-            let visibleIDs = Set(displayed.map(\.id))
-            presentations = presentations
-                .filter { $0.key == selected?.id || visibleIDs.contains($0.key) }
+        @MainActor
+        init(region: Region, report: YearReportModel) {
+            selection = CalendarSelection(region: region)
+            let overview = CalendarModel(report: report, persistenceKey: .region(region))
+                .isOverview(fallback: false)
+            zoom = CalendarPresentationState(mode: overview ? .overview : .detail)
         }
     }
 
     let report: YearReportModel
     var openElsewhere: (() -> Void)?
     @State private var navigation: LocationsView.Navigation
-    @State private var calendarPresentations: CalendarPresentations
     @State private var cardPresentation: LocationCardsPresentationModel
     @State private var tilt = TiltProvider()
     @Namespace private var calendarTransition
@@ -94,15 +90,11 @@ struct LocationsView: View {
     ) {
         self.report = report
         self.openElsewhere = openElsewhere
-        let navigation = navigation ?? LocationsView.Navigation()
+        let navigation = navigation ?? LocationsView.Navigation(report: report)
         if let initialRegion {
             navigation.select(region: initialRegion)
         }
         _navigation = State(initialValue: navigation)
-        _calendarPresentations = State(initialValue: Self.makeCalendarPresentations(
-            for: navigation.selectedRegion,
-            report: report,
-        ))
         _cardPresentation = State(initialValue: LocationCardsPresentationModel(
             preferences: report.preferences,
             year: report.selectedYear,
@@ -111,6 +103,7 @@ struct LocationsView: View {
 
     var body: some View {
         @Bindable var navigation = navigation
+        let calendarTitle = selectedCalendarTitle
         AdaptivePaneContainer { arrangement in
             if report.report == nil {
                 browsePane
@@ -119,7 +112,7 @@ struct LocationsView: View {
                     browse: expandedBrowseContent,
                     detail: detailContent(arrangement: .columns),
                     browseWidth: stylesheet.adaptivePane.minimumControlsWidth,
-                    title: selectedCalendarTitle ?? "",
+                    title: calendarTitle ?? "",
                 )
             } else {
                 LocationsCompactNavigation(
@@ -127,7 +120,7 @@ struct LocationsView: View {
                     detail: detailContent(arrangement: .compact),
                     report: report,
                     navigation: navigation,
-                    title: selectedCalendarTitle ?? String(localized: .primaryCalendar),
+                    title: calendarTitle ?? String(localized: .primaryCalendar),
                     calendarTransition: calendarTransition,
                 )
             }
@@ -145,36 +138,6 @@ struct LocationsView: View {
             report: report,
             destination: $navigation.planningDestination,
         ))
-        .onChange(of: navigation.selectedRegion) { _, region in
-            Self.selectCalendar(for: region, in: calendarPresentations, report: report)
-        }
-        .environment(calendarPresentations)
-    }
-
-    static func makeCalendarPresentations(
-        for region: Region?,
-        report: YearReportModel,
-    ) -> CalendarPresentations {
-        let calendars = CalendarPresentations()
-        selectCalendar(for: region, in: calendars, report: report)
-        return calendars
-    }
-
-    private static func selectCalendar(
-        for region: Region?,
-        in calendars: CalendarPresentations,
-        report: YearReportModel,
-    ) {
-        guard let region else {
-            calendars.deselect()
-            return
-        }
-        let overview = CalendarModel(report: report, persistenceKey: .region(region))
-            .isOverview(fallback: false)
-        calendars.select(
-            region: region,
-            presentation: CalendarPresentationState(mode: overview ? .overview : .detail),
-        )
     }
 
     private var selectedCalendarTitle: String? {
@@ -212,7 +175,6 @@ struct LocationsView: View {
         LocationsDetailContent(
             report: report,
             navigation: navigation,
-            selection: calendarPresentations.selected,
             arrangement: arrangement,
         )
     }
@@ -261,7 +223,7 @@ struct LocationsBrowsePane: View {
     ) {
         self.report = report
         self.openElsewhere = openElsewhere
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation())
+        _navigation = State(initialValue: navigation ?? LocationsView.Navigation(report: report))
         _cardPresentation = State(initialValue: cardPresentation ?? LocationCardsPresentationModel(
             preferences: report.preferences,
             year: report.selectedYear,
@@ -498,7 +460,6 @@ private struct ResolveIssueCountBadge: View {
             theme: WhereTheme = .standard,
             reduceTransparency: Bool = false,
             cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-            selectedRegion: Region? = nil,
             openElsewhere _: (() -> Void)? = nil,
         ) -> SnapshotCase {
             let cache = PreviewSupport.snapshotArtworkCache
@@ -521,11 +482,8 @@ private struct ResolveIssueCountBadge: View {
                     }
                 },
             ) {
-                let navigation = LocationsView.Navigation()
-                let _ = navigation.selectedRegion = selectedRegion
                 browsePane(
                     report: report,
-                    navigation: navigation,
                     cardVariant: cardVariant,
                 )
                 .environment(\.regionOutlinePathCache, cache)
@@ -541,10 +499,9 @@ private struct ResolveIssueCountBadge: View {
 
         private static func browsePane(
             report: YearReportModel,
-            navigation: LocationsView.Navigation? = nil,
             cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
         ) -> some View {
-            LocationsBrowsePane(report: report, navigation: navigation, cardVariant: cardVariant)
+            LocationsBrowsePane(report: report, cardVariant: cardVariant)
                 .visitedRegionsBackground(report)
         }
 

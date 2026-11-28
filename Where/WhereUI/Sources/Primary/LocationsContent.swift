@@ -50,7 +50,7 @@ struct LocationsContent: View {
         showsToolbarActions: Bool = true,
         openElsewhere: (() -> Void)? = nil,
     ) {
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation())
+        _navigation = State(initialValue: navigation ?? LocationsView.Navigation(report: report))
         self.report = report
         self.openElsewhere = openElsewhere
         self.cardVariant = cardVariant

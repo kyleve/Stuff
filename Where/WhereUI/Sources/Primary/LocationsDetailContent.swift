@@ -6,65 +6,49 @@ import WhereCore
 struct LocationsDetailContent: View {
     let report: YearReportModel
     let navigation: LocationsView.Navigation
-    let selection: LocationsView.CalendarSelection?
     let arrangement: AdaptivePaneArrangement
-
-    @Environment(LocationsView.CalendarPresentations.self) private var calendars
 
     var body: some View {
         Group {
             if arrangement == .columns {
-                LocationDetailPaneContainer(
-                    report: report,
-                    navigation: navigation,
-                    selection: selection,
-                )
-            } else if let selection {
+                LocationDetailPaneContainer(report: report, navigation: navigation)
+            } else if let calendar = navigation.calendar {
                 LocationsRegionCalendar(
                     report: report,
                     navigation: navigation,
-                    selection: selection,
+                    calendar: calendar,
                     showsEstimateCard: true,
                 )
-                .id(selection.id)
+                .id(calendar.id)
             } else {
                 LocationsNoRegion(showsDescription: !report.locationRegions.isEmpty)
             }
         }
         .toolbar { LocationsToolbar(report: report, navigation: navigation) }
-        .onChange(of: selection) { previous, _ in
-            if arrangement == .compact, let previous {
-                calendars.discard(previous)
-            }
-        }
     }
 }
 
 struct LocationsRegionCalendar: View {
     let report: YearReportModel
     @Bindable var navigation: LocationsView.Navigation
-    let selection: LocationsView.CalendarSelection
+    let calendar: LocationsView.CalendarOpening
     let showsEstimateCard: Bool
     var showsZoomAction = true
     var onPresentationReady: (() -> Void)?
 
-    @Environment(LocationsView.CalendarPresentations.self) private var calendars
-
     var body: some View {
-        if let presentation = calendars[selection] {
-            CalendarContentView(
-                focusedRegion: selection.region,
-                report: report,
-                showsEstimateCard: showsEstimateCard,
-                showsPlanningAction: false,
-                showsZoomAction: showsZoomAction,
-                presentationState: presentation,
-                persistenceKey: .region(selection.region),
-                scrollRole: LocationsView.ScrollRole.calendar,
-                planningDestination: $navigation.planningDestination,
-                onPresentationReady: onPresentationReady,
-            )
-        }
+        CalendarContentView(
+            focusedRegion: calendar.selection.region,
+            report: report,
+            showsEstimateCard: showsEstimateCard,
+            showsPlanningAction: false,
+            showsZoomAction: showsZoomAction,
+            presentationState: calendar.zoom,
+            persistenceKey: .region(calendar.selection.region),
+            scrollRole: LocationsView.ScrollRole.calendar,
+            planningDestination: $navigation.planningDestination,
+            onPresentationReady: onPresentationReady,
+        )
     }
 }
 
@@ -85,18 +69,15 @@ struct LocationsNoRegion: View {
 #if DEBUG
     #Preview {
         let report = PreviewSupport.loadedYearReportModel()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: report)
         let _ = navigation.select(region: .california)
-        let calendars = LocationsView.makeCalendarPresentations(for: .california, report: report)
         NavigationStack {
             LocationsDetailContent(
                 report: report,
                 navigation: navigation,
-                selection: calendars.selected,
                 arrangement: .compact,
             )
         }
-        .environment(calendars)
         .whereBroadwayRoot()
     }
 #endif
