@@ -25,6 +25,11 @@ count to inline child views and helpers that return `some View`.
 - At 5–19 lines, extract a named `View` type in the parent's Swift file.
 - At 20 or more lines, put the named `View` type in its own Swift file.
 
+For a button, measure the whole control, including its action or intent, label,
+hit area, styling, disabled state, and accessibility modifiers. If a named
+view already represents that button, move it intact when its body reaches
+20 lines. [Region picker example](../../../Where/WhereUI/Sources/Regions/RegionPickerRegionRow.swift)
+
 ## Required task references
 
 Read only the references for the affected behavior, including review work.

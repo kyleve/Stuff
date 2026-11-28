@@ -6,7 +6,7 @@ The audit found **194 child-helper candidates in 88 files**. Their current bodie
 
 On November 27, 2026 the maintainer requested an audit and an implementation plan for the rule merged in [PR #576](https://github.com/kyleve/Stuff/pull/576). The November 27 revision covers every confirmed finding and measures buttons as complete controls. The maintainer reviewed the plan and authorized execution of the full series on November 27. Source evidence uses `5b1747d01`. The pilot passed four behavior tests and both snapshot suites. [PR #594](https://github.com/kyleve/Stuff/pull/594) publishes it above the [plan PR](https://github.com/kyleve/Stuff/pull/593). [STU-352](https://linear.app/kve/issue/STU-352) tracks the migration. On November 27, the review of plans 02–04 checked the pilot measurements, each succeeding slice’s source boundaries, suite names and overlapping open PRs. The first three batches are the region picker, the Year mode picker and the Installer browser. The coordinator integrates their isolated source changes into the stack, runs tests and publishes each verified slice. `next_horizon` owns the region picker, Settings, Developer and widget surfaces, `pilot_review` owns Where composition and system hosts, and `pilot_source` owns shared packages. The coordinator owns the remaining feature slices and the final inventory reconciliation.
 
-The implementation is published in [stack #595](https://github.com/kyleve/Stuff/stack/595). Plans 01–03 have delivered their verified changes. The physical-device Siri check in plan 04 is deferred by the maintainer. The next repository maintenance action is the merged-revision guidance check below. [STU-352](https://linear.app/kve/issue/STU-352) remains In Review.
+[PR #593](https://github.com/kyleve/Stuff/pull/593) merged the implementation on November 28. Plans 01–03 are complete. The maintainer deferred the physical-device Siri check in plan 04. [STU-352](https://linear.app/kve/issue/STU-352) stays open for that check.
 
 ## What the audit measured
 
@@ -96,7 +96,7 @@ The recount also reports 117 small views with a matching filename. These include
 - Broadway Catalog launched on the simulator. RegionViewer selected Alabama, reset with Show all, switched from Display to Tracking, and toggled the selection off on iOS 27.2. Its Mac Catalyst build succeeded. The binary requires macOS 27.2 and this Mac runs 27.0, so the live interaction ran in the iPhone host.
 - The physical-device Siri or Shortcuts invocation remains pending at the maintainer’s request.
 
-After maintainer review and merge, run the recount on the merged source, update the agent guidance against the verified examples, and close STU-352 when the acceptance record is complete.
+The November 28 recount on merge commit `46cd3ca1d` matched the implementation audit across all 1,687 tracked Swift files. It found zero qualifying helpers, zero large named bodies flagged for placement, and the same four exceptions among 90 complete button expressions. The [UI skill](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) now uses the merged region picker as its whole-button example. The [Settings contract](../../Where/WhereUI/Sources/Settings/AGENTS.md) records the native personal-data confirmation and its revision binding. Guidance sync, its check, and skill validation passed in [PR #619](https://github.com/kyleve/Stuff/pull/619).
 
 ### Verification
 
