@@ -25,6 +25,7 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
   Remote-log revisions apply live. A runtime failure invalidates in-flight
   applies. An older completion must never win.
 - Keep the combined personal-data switch scoped to its named controls. Preserve consumer-defined grants and use effective policy for privacy disclosures.
+  Keep the destructive grant and Cancel in the toggle’s native confirmation dialog. Confirm against the revision presented when the dialog opened.
 
 ## Feature discovery
 
