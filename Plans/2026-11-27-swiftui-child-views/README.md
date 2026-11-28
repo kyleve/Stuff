@@ -96,7 +96,7 @@ The recount also reports 117 small views with a matching filename. These include
 - Broadway Catalog launched on the simulator. RegionViewer selected Alabama, reset with Show all, switched from Display to Tracking, and toggled the selection off on iOS 27.2. Its Mac Catalyst build succeeded. The binary requires macOS 27.2 and this Mac runs 27.0, so the live interaction ran in the iPhone host.
 - The physical-device Siri or Shortcuts invocation remains pending at the maintainer’s request.
 
-The November 28 recount on merge commit `46cd3ca1d` matched the implementation audit across all 1,687 tracked Swift files. It found zero qualifying helpers, zero large named bodies flagged for placement, and the same four exceptions among 90 complete button expressions. The [UI skill](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) now uses the merged region picker as its whole-button example. The [Settings contract](../../Where/WhereUI/Sources/Settings/AGENTS.md) records the native personal-data confirmation and its revision binding.
+The November 28 recount on merge commit `46cd3ca1d` matched the implementation audit across all 1,687 tracked Swift files. It found zero qualifying helpers, zero large named bodies flagged for placement, and the same four exceptions among 90 complete button expressions. The [UI skill](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) now uses the merged region picker as its whole-button example. The [Settings contract](../../Where/WhereUI/Sources/Settings/AGENTS.md) records the native personal-data confirmation and its revision binding. Guidance sync, its check, and skill validation passed in [PR #619](https://github.com/kyleve/Stuff/pull/619).
 
 ### Verification
 
