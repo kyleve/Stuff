@@ -679,3 +679,103 @@ struct MainTabs: View {
         MainTabs.PreviewScenarios.snapshotPreviews
     }
 #endif
+
+/// Settings tab label that owns the warning badge's refresh lifecycle and accessible meaning.
+private struct RecordingConfigurationWarningTabLabel: View {
+    let model: RecordingConfigurationWarningModel
+    let source: RecordingConfigurationWarningModel.Source
+    var updateTitle: String?
+
+    var body: some View {
+        let inputs = source.localInputs
+        Label(String(localized: .tabSettings), systemSymbol: .gearshapeFill)
+            .accessibilityValue(
+                [
+                    model.isPresented ? String(localized: .settingsRecordingWarningTitle) : nil,
+                    updateTitle,
+                ]
+                .compactMap(\.self).joined(separator: ", "),
+            )
+            .task(id: inputs) {
+                await model.refresh(inputs, from: source)
+            }
+            .task {
+                await model.observeAuthorityChanges(from: source)
+            }
+    }
+}
+
+#if DEBUG
+    #Preview("Recording warning tab label") {
+        let session = PreviewSupport.loadedSession()
+        let model = PreviewSupport.recordingConfigurationWarningModel()
+        TabView(selection: .constant(0)) {
+            Tab(value: 0) {
+                Color.clear
+            } label: {
+                RecordingConfigurationWarningTabLabel(
+                    model: model,
+                    source: RecordingConfigurationWarningModel.Source(session: session),
+                )
+            }
+            .badge(model.isPresented ? 1 : 0)
+        }
+    }
+#endif
+
+/// Compact acquisition or recovery status hosted above the app's tab bar.
+struct LocationWelcomeStatusAccessory: View {
+    let accessory: LocationWelcomeModel.Accessory
+
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        switch accessory {
+            case .locating:
+                LocationFindingStatus(style: style)
+
+            case let .actionRequired(action):
+                LocationSettingsButton(style: style, action: action)
+        }
+    }
+
+    private var style: WhereStylesheet.LocationWelcomeStyle.Accessory {
+        stylesheet.locationWelcome.accessory
+    }
+}
+
+private struct LocationFindingStatus: View {
+    let style: WhereStylesheet.LocationWelcomeStyle.Accessory
+    @MotionIsStatic private var motionIsStatic
+
+    var body: some View {
+        HStack(spacing: style.contentSpacing) {
+            if motionIsStatic {
+                Image(systemSymbol: .locationFill)
+                    .font(.system(size: style.symbolSize, weight: .semibold))
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            }
+            Text(String(localized: .locationWelcomeFinding))
+                .font(style.titleFont)
+        }
+        .padding(.horizontal, style.horizontalPadding)
+        .padding(.vertical, style.verticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+#if DEBUG
+    #Preview("Finding") {
+        LocationWelcomeStatusAccessory(accessory: .locating)
+            .whereBroadwayRoot()
+    }
+
+    #Preview("Action required") {
+        LocationWelcomeStatusAccessory(accessory: .actionRequired(.preciseLocation))
+            .whereBroadwayRoot()
+    }
+#endif

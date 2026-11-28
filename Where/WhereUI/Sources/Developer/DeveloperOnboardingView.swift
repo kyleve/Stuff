@@ -41,20 +41,7 @@
             }
             .safeAreaInset(edge: .top) {
                 if !preview.model.onboardingWelcome.isPresented {
-                    HStack {
-                        Text(String(localized: .developerOnboardingTitle))
-                            .font(.headline)
-                        Spacer()
-                        Button(String(localized: .developerClose), systemSymbol: .xmark) {
-                            preview.close()
-                            dismiss()
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                    }
-                    .padding()
-                    .background(.background)
+                    DeveloperOnboardingHeader(close: close)
                 }
             }
             .modifier(OnboardingWelcomePresentation(
@@ -74,10 +61,41 @@
             }
         }
 
+        private func close() {
+            preview.close()
+            dismiss()
+        }
+
         private func dismissAfterWelcome() {
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { dismiss() }
+        }
+    }
+
+    private struct DeveloperOnboardingHeader: View {
+        let close: () -> Void
+
+        var body: some View {
+            HStack {
+                Text(String(localized: .developerOnboardingTitle))
+                    .font(.headline)
+                Spacer()
+                DeveloperOnboardingCloseButton(action: close)
+            }
+            .padding()
+            .background(.background)
+        }
+    }
+
+    private struct DeveloperOnboardingCloseButton: View {
+        let action: () -> Void
+
+        var body: some View {
+            Button(String(localized: .developerClose), systemSymbol: .xmark, action: action)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
         }
     }
 

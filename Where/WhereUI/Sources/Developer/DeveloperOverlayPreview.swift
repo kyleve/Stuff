@@ -17,15 +17,7 @@
             Group {
                 if let context {
                     DeveloperOverlay(model: context.overlayModel)
-                        .whereEnvironment(.app(.init(
-                            model: context.model,
-                            updates: nil,
-                            developer: .init(
-                                inspector: context.inspector,
-                                launchController: context.modeController,
-                                cardDesigner: nil,
-                            ),
-                        )))
+                        .whereEnvironment(context.environment)
                 } else {
                     ProgressView()
                 }
