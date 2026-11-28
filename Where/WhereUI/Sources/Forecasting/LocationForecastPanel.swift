@@ -94,7 +94,7 @@ struct LocationForecastPanel: View {
     #Preview {
         let report = PreviewSupport.plannedStayYearReportModel()
         LocationForecastPanel(
-            forecasts: report.forecasts.leadingForecasts(report: report.report),
+            forecasts: report.primaryRegionForecasts,
             microprintRegions: report.ranking.primary.map(\.region),
             homeRegion: report.forecasts.planning.homeRegion,
             planningAction: {},
@@ -113,7 +113,7 @@ struct LocationForecastPanel: View {
         }
 
         private static func snapshot() -> SnapshotCase {
-            let cache = RegionOutlinePathCache()
+            let cache = PreviewSupport.snapshotArtworkCache
             let artwork = RegionArtworkModel<[Region], [Path]>()
             let report = PreviewSupport.plannedStayYearReportModel()
             let regions = report.ranking.primary.map(\.region)
@@ -121,7 +121,7 @@ struct LocationForecastPanel: View {
                 name: "Expanded",
                 configurations: .componentRepresentative,
                 measurementReadiness: .immediate,
-                onReadyToSnapshot: {
+                prepareForCapture: {
                     await artwork.load(for: regions) {
                         await LocationForecastArtworkLoader.load(regions: regions, cache: cache)
                     }
@@ -129,7 +129,7 @@ struct LocationForecastPanel: View {
             ) {
                 let report = PreviewSupport.plannedStayYearReportModel()
                 var panel = LocationForecastPanel(
-                    forecasts: report.forecasts.leadingForecasts(report: report.report),
+                    forecasts: report.primaryRegionForecasts,
                     microprintRegions: regions,
                     homeRegion: report.forecasts.planning.homeRegion,
                     planningAction: {},

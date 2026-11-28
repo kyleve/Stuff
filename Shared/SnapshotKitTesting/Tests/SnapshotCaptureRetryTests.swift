@@ -86,6 +86,8 @@ struct SnapshotCaptureRetryTests {
         .measurementHookRequiresIntrinsicSizing(name: "probe"),
         .measurementReadinessTimedOut(name: "probe", budget: 1),
         .invalidMeasurementHookTimeout(name: "probe", budget: 0),
+        .capturePreparationTimedOut(name: "probe", budget: 1),
+        .invalidCapturePreparationTimeout(name: "probe", budget: 0),
         .intrinsicHeightDidNotConverge(name: "probe", measuredHeights: [1, 2]),
         .fullContentSizeDidNotConverge(name: "probe", measuredSizes: [.zero]),
         .fullContentSizeExceedsLimit(
@@ -131,7 +133,9 @@ struct SnapshotCaptureRetryTests {
     func cancellationPreventsAnotherAttempt(cancelBeforeCapture: Bool) async {
         var attempts = 0
         let task = Task { @MainActor in
-            if cancelBeforeCapture { withUnsafeCurrentTask { $0?.cancel() } }
+            if cancelBeforeCapture {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
             return try await SnapshotCaptureRetry.capture(
                 named: "cancelled",
                 makeViewController: { UIViewController() },
@@ -189,7 +193,9 @@ struct SnapshotCaptureRetryTests {
                         #expect(controller.view.window != nil)
                         #expect(controller.traitCollection[SnapshotCaptureTrait.self])
                         #expect(UIView.areAnimationsEnabled == false)
-                        if attempts < 3 { throw snapshotRetryTimeout(attempt: attempts) }
+                        if attempts < 3 {
+                            throw snapshotRetryTimeout(attempt: attempts)
+                        }
                     },
                     settle: .immediate,
                     onReadyToSnapshot: nil,

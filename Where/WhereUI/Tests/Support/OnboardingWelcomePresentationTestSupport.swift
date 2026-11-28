@@ -1,6 +1,5 @@
 import Observation
 import SwiftUI
-import TestHostSupport
 @testable import WhereUI
 
 @MainActor
@@ -29,17 +28,6 @@ final class OnboardingWelcomePresentationTestSupport {
                     support.renderedDestination = destination
                 }
                 .whereBroadwayRoot()
-        }
-    }
-
-    func waitForState(_ predicate: () -> Bool) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
-        while !predicate() {
-            try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
-                throw TestHostError("Timed out waiting for the onboarding welcome presentation")
-            }
-            try await Task.sleep(for: .milliseconds(10))
         }
     }
 }

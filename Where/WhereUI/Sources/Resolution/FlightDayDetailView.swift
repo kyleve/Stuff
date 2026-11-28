@@ -162,7 +162,9 @@ struct FlightDayDetailView: View {
                     Button(String(localized: .flightReviewApply)) {
                         Task {
                             await model.apply()
-                            if model.saveState == .applied { dismiss() }
+                            if model.saveState == .applied {
+                                dismiss()
+                            }
                         }
                     }
                     .disabled(!model.canApply)
@@ -210,6 +212,8 @@ struct FlightDayDetailView: View {
                 whereSnapshot(
                     name: state == .ready ? "Default" : state.rawValue,
                     configurations: configurations(for: state),
+                    // The review is seeded; the fixture report has no later scan to publish.
+                    measurementReadiness: .immediate,
                 ) {
                     NavigationStack {
                         FlightDayDetailView(
@@ -227,6 +231,7 @@ struct FlightDayDetailView: View {
                     configurations: review
                         .proposal == nil ? .fullContentPhoneLightDark :
                         .fullContentScreenRepresentative,
+                    measurementReadiness: .immediate,
                 ) {
                     NavigationStack {
                         FlightDayDetailView(

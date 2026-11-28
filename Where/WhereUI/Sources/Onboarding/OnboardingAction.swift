@@ -2,7 +2,10 @@ import SwiftUI
 
 /// The first-run primary action, with an opaque accessibility alternative.
 struct OnboardingAction: View {
-    enum Prominence { case primary, secondary }
+    enum Prominence {
+        case primary
+        case secondary
+    }
 
     let title: LocalizedStringResource
     var prominence: Prominence = .primary

@@ -18,6 +18,7 @@ struct WhereStylesheet: BStylesheet {
     var size = Size()
     var card = CardStyles.standard
     var locationsBackground = LocationsBackgroundStyle()
+    var locationsDetail = LocationsDetailStyle.standard
     var locationCardStack = LocationCardStackStyle.standard
     var locationWelcome = LocationWelcomeStyle.standard
     var flightStatus = FlightStatusStyle()
@@ -36,6 +37,9 @@ struct WhereStylesheet: BStylesheet {
     var onboarding = OnboardingStyle()
     var themePicker = ThemePickerStyle()
     var yearModePicker = YearModePickerStyle()
+    var loggedDay = LoggedDayStyle()
+    var contentRoot = ContentRootStyle()
+    var adaptivePane = AdaptivePaneStyle()
     var settings = SettingsStyle.standard
     var featureDiscovery = FeatureDiscoveryStyle.standard
     var passportSeal = PassportSealStyle.standard
@@ -43,6 +47,7 @@ struct WhereStylesheet: BStylesheet {
     var openSourceStamp = StampBannerStyle.openSource
     var plannedStayWarningStamp = StampBannerStyle.plannedStayWarning
     var developerOverlay = DeveloperOverlayStyle.standard
+    var deviceLayoutLab = DeviceLayoutLabStyle()
 
     init() {}
 
@@ -52,6 +57,15 @@ struct WhereStylesheet: BStylesheet {
         // stays constant, so a default/system context reproduces `default`.
         let traits = context.traits
         theme = context.themes[WhereTheme.self]
+        adaptivePane.selection.borderTint
+            .color = BModeVarying(light: Color.black, dark: .white)[traits.mode]
+
+        if traits.horizontalSizeClass == .regular,
+           traits.verticalSizeClass == .regular,
+           !traits.contentSizeCategory.isAccessibilitySize
+        {
+            adaptivePane.panes = .multiple
+        }
 
         developerOverlay.launcher.diameter = BScaledDimension.value(
             developerOverlay.launcher.diameter,
@@ -72,6 +86,7 @@ struct WhereStylesheet: BStylesheet {
             privacyPassportCard.disclosure.layout = .stacked
             themePicker.layout = .stacked
             yearModePicker.layout = .stacked
+            loggedDay.layout = .stacked
             openSourceStamp.layout = .stacked
             plannedStayWarningStamp.layout = .stacked
             featureDiscovery.appIcon.layout = .stacked
@@ -123,6 +138,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
+            regionPicker.selectionAnimation = nil
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
@@ -132,6 +148,7 @@ struct WhereStylesheet: BStylesheet {
             settings.flashAnimation = nil
             card.dayCount = .reducedMotion
             locationCardStack.overtake = .reducedMotion
+            locationsDetail = .reducedMotion
             locationWelcome.motion = .reduced
             developerOverlay.menu.motion = .reduced
         }
@@ -214,7 +231,11 @@ extension WhereStylesheet {
         }
 
         struct Accessory: Equatable {
-            enum Copy: Equatable { case full, compact }
+            enum Copy: Equatable {
+                case full
+                case compact
+            }
+
             var copy = Copy.full
             var contentSpacing: CGFloat
             var horizontalPadding: CGFloat
@@ -322,6 +343,25 @@ extension WhereStylesheet {
                 titleFont: .subheadline.weight(.semibold),
             ),
             motion: .standard,
+        )
+    }
+}
+
+// MARK: - Locations detail
+
+extension WhereStylesheet {
+    struct LocationsDetailStyle: Equatable {
+        var animation: Animation
+        var calendarScale: CGFloat?
+
+        static let standard = LocationsDetailStyle(
+            animation: .smooth(duration: 0.3),
+            calendarScale: 0.86,
+        )
+
+        static let reducedMotion = LocationsDetailStyle(
+            animation: Motion.standard.reducedReveal,
+            calendarScale: nil,
         )
     }
 }
@@ -622,12 +662,25 @@ extension WhereStylesheet {
     /// the app-icon picker) lives on the component style groups instead.
     struct Size: Equatable {
         var statusIconWidth: CGFloat = 28
+        var compatibilityIcon: CGFloat = 72
         /// Edge of the selected app icon shown as the hero on the launch splash.
         var launchIcon: CGFloat = 120
         /// Inset from the bottom edge for the launch splash's status caption
         /// (the "updating your data" line shown during a slow store open), kept
         /// clear of the home indicator.
         var launchCaptionBottomInset: CGFloat = 72
+    }
+}
+
+// MARK: - Developer tools
+
+extension WhereStylesheet {
+    /// Illustrative device chrome outside the lab's unchanged synthetic screen bounds.
+    struct DeviceLayoutLabStyle: Equatable {
+        var screenCornerRadius: CGFloat = 32
+        var bezelWidth: CGFloat = 8
+        var bezelColor: Color = .black
+        var outlineWidth: CGFloat = 1
     }
 }
 
@@ -790,6 +843,7 @@ extension WhereStylesheet {
             case regular
             case compact
             case elsewhere
+            case column
         }
 
         var cornerRadius: CGFloat
@@ -1293,6 +1347,7 @@ extension WhereStylesheet {
             switch variant {
                 case .regular: return regular
                 case .compact: return compact
+                case .column: return column
                 case .elsewhere:
                     var card = compact
                     card.paper = elsewherePaper
@@ -1302,6 +1357,20 @@ extension WhereStylesheet {
                     card.contentTint = elsewherePaper.contentTint
                     return card
             }
+        }
+
+        /// Retains the Locations artwork while fitting a browse column.
+        private var column: CardStyle {
+            var style = regular
+            style.padding = compact.padding
+            style.contentSpacing = compact.contentSpacing
+            style.progressBarHeight = compact.progressBarHeight
+            style.entryStamp = compact.entryStamp
+            style.regionNameTypography = compact.regionNameTypography
+            style.regionNameTracking = compact.regionNameTracking
+            style.heroNumberTypography = compact.heroNumberTypography
+            style.dayUnitTypography = compact.dayUnitTypography
+            return style
         }
 
         /// The fixed card geometry, migrated from the former split
@@ -1797,26 +1866,13 @@ extension WhereStylesheet {
 // MARK: - Region picker / customization
 
 extension WhereStylesheet {
-    /// Style for the primary-region picker (`RegionPickerView`) and per-region
-    /// customization (`RegionAppearanceEditor`): the selectable-state map fills,
-    /// the color swatch and emoji/symbol tile geometry, and the default US map
-    /// framing. Generic spacing (grid gaps, section stacks) still comes from
-    /// ``Spacing``. The camera is stored as raw degrees so the stylesheet stays
-    /// MapKit-free; the view assembles the `MKCoordinateRegion`.
+    /// Selection motion for the primary-region picker, plus the swatches
+    /// and glyph tiles in the appearance editor.
     struct RegionPickerStyle: Equatable {
         // Picker artwork stays inside fixed, tappable tiles at every text size.
         var emojiFontSize: CGFloat = 22
         var symbolFontSize: CGFloat = 20
-        /// Corner radius of the map's rounded container.
-        var mapCornerRadius: CGFloat
-        /// Polygon fill opacity for a selected vs unselected state.
-        var selectedFillOpacity: Double
-        var unselectedFillOpacity: Double
-        /// Polygon stroke opacity + width for a selected vs unselected state.
-        var selectedStrokeOpacity: Double
-        var unselectedStrokeOpacity: Double
-        var selectedStrokeWidth: CGFloat
-        var unselectedStrokeWidth: CGFloat
+        var selectionAnimation: Animation? = .smooth(duration: 0.4)
         /// Diameter of a color swatch and the width of its selection ring.
         var colorSwatchSize: CGFloat
         var colorSwatchSelectionRing: CGFloat
@@ -1830,20 +1886,8 @@ extension WhereStylesheet {
         var glyphSelectionStrokeWidth: CGFloat
         /// Background tint opacity of a selected glyph tile.
         var glyphSelectedBackgroundOpacity: Double
-        /// Default map camera framing the contiguous US (raw degrees).
-        var mapCenterLatitude: Double
-        var mapCenterLongitude: Double
-        var mapSpanLatitude: Double
-        var mapSpanLongitude: Double
 
         static let standard = RegionPickerStyle(
-            mapCornerRadius: 12,
-            selectedFillOpacity: 0.55,
-            unselectedFillOpacity: 0.12,
-            selectedStrokeOpacity: 0.9,
-            unselectedStrokeOpacity: 0.35,
-            selectedStrokeWidth: 2,
-            unselectedStrokeWidth: 1,
             colorSwatchSize: 40,
             colorSwatchSelectionRing: 3,
             colorSwatchMinWidth: 44,
@@ -1852,10 +1896,6 @@ extension WhereStylesheet {
             glyphCornerRadius: 6,
             glyphSelectionStrokeWidth: 2,
             glyphSelectedBackgroundOpacity: 0.2,
-            mapCenterLatitude: 39.5,
-            mapCenterLongitude: -98.35,
-            mapSpanLatitude: 45,
-            mapSpanLongitude: 55,
         )
     }
 }
@@ -2765,8 +2805,9 @@ extension View {
     /// passes `WhereSession`'s live resolver, the widget process one built from
     /// its `WidgetSnapshot`, and intents one from their services; the default
     /// empty resolver yields fallback looks (previews, the region-map viewer).
-    /// The root also owns and injects the region-outline `Path` cache so cards
-    /// share render artifacts without a process-global UI singleton.
+    /// The root reuses an injected region-outline `Path` cache, or owns one
+    /// when none is supplied. Nested roots share render artifacts with their
+    /// parent without a process-global UI singleton.
     public func whereBroadwayRoot(
         theme: WhereTheme = .standard,
         regionStyles: RegionStyleResolver = .default,
@@ -2775,19 +2816,22 @@ extension View {
     }
 }
 
-/// Owns UI render resources once per Where root and injects them alongside the
-/// Broadway/design context. Keeping the path cache here shares it across cards
-/// without introducing a process-global UI singleton.
+/// Reuses inherited render resources, with a root-owned fallback, and injects
+/// them alongside the Broadway/design context.
 private struct WhereBroadwayRootModifier: ViewModifier {
     let theme: WhereTheme
     let regionStyles: RegionStyleResolver
+    @Environment(\.regionOutlinePathCache) private var inheritedOutlinePathCache
     @State private var regionOutlinePathCache = RegionOutlinePathCache()
 
     func body(content: Content) -> some View {
         content
             .broadwayRoot(themes: WhereThemes.current(theme: theme))
             .environment(\.regionStyles, regionStyles)
-            .environment(\.regionOutlinePathCache, regionOutlinePathCache)
+            .environment(
+                \.regionOutlinePathCache,
+                inheritedOutlinePathCache ?? regionOutlinePathCache,
+            )
     }
 }
 
@@ -2843,9 +2887,15 @@ extension WhereStylesheet {
         var layout = ContentLayout.inline
     }
 
+    struct LoggedDayStyle: Equatable {
+        var layout = ContentLayout.inline
+    }
+
     struct ThemePickerStyle: Equatable {
         var layout = ContentLayout.inline
         var spacing: CGFloat = 12
+        /// Two 176-point specimens plus their gap keep counts readable in a narrow pane.
+        var minimumInlineWidth: CGFloat = 364
     }
 }
 

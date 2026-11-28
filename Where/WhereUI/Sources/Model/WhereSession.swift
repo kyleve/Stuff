@@ -1,3 +1,4 @@
+import BroadwayCore
 import Foundation
 import Observation
 import PeriscopeCore
@@ -30,7 +31,28 @@ import WhereCore
 /// view-scoped models) from the injected coordinator.
 @MainActor
 @Observable
-public final class WhereSession {
+public final class WhereSession: WhereShutdownable {
+    let scope: WhereScope
+    var onDeviceRemoved: @MainActor (RecordingDeviceID) -> Void = { _ in }
+
+    public func shutdown() async {
+        isRetiring = true
+        let notificationTasks = Array(notificationConfigurationTasks.values)
+        let observers = [authorizationTask, recordingConfigurationTask, regionStyleTask]
+        observers.forEach { $0?.cancel() }
+        authorizationTask = nil
+        recordingConfigurationTask = nil
+        regionStyleTask = nil
+        await scope.shutdown()
+        for observer in observers {
+            await observer?.value
+        }
+        for task in notificationTasks {
+            await task.value
+        }
+        notificationConfigurationTasks.removeAll()
+    }
+
     /// A process-unique, monotonically increasing identity for this session.
     /// `RootView` keys `MainTabs` (and thus the scene-scoped `YearReportModel`) on
     /// it, so a reset that rebuilds the session forces a fresh scene. Unlike an
@@ -52,7 +74,11 @@ public final class WhereSession {
     }
 
     public var isCurrentDeviceRemoved: Bool {
-        if case .removed = recordingRuntimeState { true } else { false }
+        if case .removed = recordingRuntimeState {
+            true
+        } else {
+            false
+        }
     }
 
     /// Stable installation identity used by the Devices settings screen to mark
@@ -125,6 +151,18 @@ public final class WhereSession {
     private var warnedSummaryUnauthorized = false
     private var warnedIssueAlertsUnauthorized = false
 
+    enum NotificationConfiguration: Hashable {
+        case reminder
+        case summary
+        case issueAlert
+    }
+
+    @ObservationIgnored private var isRetiring = false
+    @ObservationIgnored private var notificationConfigurationTasks: [
+        NotificationConfiguration: Task<Void, Never>
+    ] = [:]
+    private(set) var notificationConfigurationTrigger = EventTrigger()
+
     /// Whether this session has performed its explicit, idempotent registration operation.
     private var didRegisterRecordingDevice = false
     /// Orders local recording intents across permission prompts; a newer Off must not be
@@ -164,6 +202,7 @@ public final class WhereSession {
         installationContextStore: (any InstallationRecordingContextStoring)? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
     ) {
+        self.scope = scope
         id = Self.mintID()
         services = scope.services
         preferences = scope.preferences
@@ -410,6 +449,7 @@ public final class WhereSession {
             didRegisterRecordingDevice = false
         } else if case .removed = update.state {
             didRegisterRecordingDevice = false
+            onDeviceRemoved(services.recording.currentDevice.id)
         }
     }
 
@@ -527,12 +567,51 @@ public final class WhereSession {
         try await services.recording.retireForRejoin()
     }
 
+    /// Each family waits for its last reconciliation before reading current preferences.
+    /// Different families can run in parallel at launch. The issue-alert toggle supplies
+    /// its alert reconciliation as a prerequisite for updating the app badge.
+    @discardableResult
+    func enqueueNotificationConfiguration(
+        _ configuration: NotificationConfiguration,
+        after prerequisite: Task<Void, Never>? = nil,
+    ) -> Task<Void, Never>? {
+        guard !isRetiring else { return nil }
+        let previous = notificationConfigurationTasks[configuration]
+        let task = Task { [weak self] in
+            await previous?.value
+            await prerequisite?.value
+            guard let self, !isRetiring else { return }
+
+            switch configuration {
+                case .reminder: await reconcileReminderConfiguration()
+                case .summary: await reconcileSummaryConfiguration()
+                case .issueAlert: await reconcileIssueAlertConfiguration()
+            }
+            guard !isRetiring else { return }
+            notificationConfigurationTrigger.fire()
+        }
+        notificationConfigurationTasks[configuration] = task
+        return task
+    }
+
+    func applyReminderConfiguration() async {
+        await enqueueNotificationConfiguration(.reminder)?.value
+    }
+
+    func applySummaryConfiguration() async {
+        await enqueueNotificationConfiguration(.summary)?.value
+    }
+
+    func applyIssueAlertConfiguration() async {
+        await enqueueNotificationConfiguration(.issueAlert)?.value
+    }
+
     /// Push the persisted reminder intent to the reminder reconciler and warn if
     /// notifications are enabled but unauthorized. Reads `WherePreferences`
     /// directly (the single source of truth the `RemindersSettingsModel` also
     /// writes), so it re-applies whatever the user last chose. A launch step
     /// (see `WhereLaunch.plan(for:)`); also runs on every foreground.
-    func applyReminderConfiguration() async {
+    private func reconcileReminderConfiguration() async {
         let enabled = preferences.remindersEnabled
         // The reminder reconciler also owns the app-icon badge, whose value folds
         // in the unresolved-issue count — so it needs the issue-alert intent and
@@ -558,7 +637,7 @@ public final class WhereSession {
     /// if enabled but unauthorized. Reads `WherePreferences` directly, mirroring
     /// `applyReminderConfiguration()`. A launch step (see `WhereLaunch.plan(for:)`);
     /// also runs on every foreground.
-    func applySummaryConfiguration() async {
+    private func reconcileSummaryConfiguration() async {
         let enabled = preferences.summaryEnabled
         await services.summary.configure(enabled: enabled, time: preferences.summaryTime)
         let authorized = await services.reminders.isAuthorized()
@@ -577,7 +656,7 @@ public final class WhereSession {
     /// time and scans at the current drift threshold. Reads `WherePreferences`
     /// directly, mirroring `applyReminderConfiguration()`. A launch step (see
     /// `WhereLaunch.plan(for:)`); also runs on every foreground.
-    func applyIssueAlertConfiguration() async {
+    private func reconcileIssueAlertConfiguration() async {
         let enabled = preferences.issueAlertsEnabled
         await services.issueAlerts.configure(
             enabled: enabled,

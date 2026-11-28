@@ -8,11 +8,11 @@ import RegionKit
 /// sees a rebuild the moment the tracked set changes — a local edit or a remote
 /// CloudKit import, both of which arrive on `store.changes()`.
 ///
-/// `region(at:)` / `distanceToBoundary(_:from:)` forward to the current
-/// snapshot. Rebuilding (re-parsing the per-region GeoJSON) happens only when
+/// Each lookup reads one immutable snapshot, including a match with its
+/// boundary distance. Rebuilding the polygon lookup happens only when
 /// the tracked *set* actually changes, so reacting to every `changes()` ping
 /// stays cheap on the GPS hot path (a fetch + a set compare).
-final class RegionAttribution: RegionAttributing {
+final class RegionAttribution: RegionAttributing, WhereShutdownable {
     /// Serializes the background observer with explicit full-fan-out reconciliations. Actor
     /// isolation alone would still be reentrant across the store read, so ownership is handed
     /// directly to one waiter at a time.
@@ -47,8 +47,8 @@ final class RegionAttribution: RegionAttributing {
     private let store: any WhereStore
     private let state: OSAllocatedUnfairLock<State>
     private let reconciliationGate = ReconciliationGate()
-    /// Set once in `init` and only cancelled in `deinit`, so there's no
-    /// concurrent access to guard.
+    /// Assigned once in `init`, then only read by shutdown/deinit. Task cancellation
+    /// and joining are safe concurrently; the property is never reassigned.
     private nonisolated(unsafe) var observer: Task<Void, Never>?
 
     /// - Parameters:
@@ -80,6 +80,11 @@ final class RegionAttribution: RegionAttributing {
         observer?.cancel()
     }
 
+    func shutdown() async {
+        observer?.cancel()
+        await observer?.value
+    }
+
     private var current: RegionAttributor {
         state.withLock { $0.attributor }
     }
@@ -88,12 +93,22 @@ final class RegionAttribution: RegionAttributing {
     /// A pending change-stream callback must not change an authority decision.
     func snapshot(for tracked: Set<Region>) -> RegionAttributor {
         let existing = state.withLock { $0 }
-        if existing.trackedIDs == Set(tracked.map(\.rawValue)) { return existing.attributor }
+        if existing.trackedIDs == Set(tracked.map(\.rawValue)) {
+            return existing.attributor
+        }
         return RegionAttributor(for: Region.inCanonicalOrder(tracked))
     }
 
     func region(at coordinate: Coordinate) -> Region {
         current.region(at: coordinate)
+    }
+
+    func matchWithBoundaryDistance(at coordinate: Coordinate) -> RegionBoundaryMatch? {
+        current.matchWithBoundaryDistance(at: coordinate)
+    }
+
+    func distance(to region: Region, from coordinate: Coordinate) -> Double? {
+        current.distance(to: region, from: coordinate)
     }
 
     func distanceToBoundary(of region: Region, from coordinate: Coordinate) -> Double? {
@@ -130,9 +145,8 @@ final class RegionAttribution: RegionAttributing {
         let ids = Set(tracked.map(\.rawValue))
         let changed = state.withLock { $0.trackedIDs != ids }
         guard changed else { return }
-        // Canonical order so the rebuilt attributor's first-match priority is
-        // deterministic (see WhereServices.make). Re-parsing every tracked
-        // region's GeoJSON is the expensive part, hence the span.
+        // Catalog order gives overlapping unrelated regions a stable tiebreak.
+        // The span includes loading and indexing the tracked regions' polygons.
         let rebuilt = Self.logger.measure(.rebuild, budget: .seconds(1)) {
             RegionAttributor(for: Region.inCanonicalOrder(tracked))
         }

@@ -1,3 +1,4 @@
+import BroadwayCore
 import Foundation
 import Observation
 import PeriscopeCore
@@ -61,7 +62,7 @@ public final class YearReportModel {
         /// Bumped by `rescanForIssues()` so a manual "Find issues now" re-keys
         /// the inputs and reloads the Resolve list even when nothing else
         /// (year / report / threshold) changed.
-        let manualScanToken: Int
+        let manualScanTrigger: EventTrigger
         let evidenceRevision: UUID
         let scanRevision: UUID?
         let scanError: String?
@@ -70,7 +71,7 @@ public final class YearReportModel {
     /// Incremented by `rescanForIssues()`; folded into `dataIssueScanInputs` so a
     /// forced rescan reloads the Resolve list. Observed (so the `.task(id:)`
     /// re-fires), never persisted.
-    private var manualScanToken = 0
+    private var manualScanTrigger = EventTrigger()
     private var evidenceRevision = UUID()
     private var scanRequestID = UUID()
     private var isActive = false
@@ -285,7 +286,7 @@ public final class YearReportModel {
             year: selectedYear,
             report: report,
             driftThreshold: driftThreshold,
-            manualScanToken: manualScanToken,
+            manualScanTrigger: manualScanTrigger,
             evidenceRevision: evidenceRevision,
             scanRevision: dataIssueScan?.revision,
             scanError: dataIssueScanError,
@@ -304,6 +305,14 @@ public final class YearReportModel {
         guard let loadedYear else { return [] }
         return RegionRanking.ranked(report: loadedYear.details.report)
             .filter { loadedYear.details.primaryRegions.contains($0.region) && $0.region != .other }
+    }
+
+    var primaryRegionForecasts: [LocationForecast] {
+        forecasts.primaryRegionForecasts(in: loadedYear?.details)
+    }
+
+    func primaryRegionForecast(for region: Region) -> LocationForecast? {
+        forecasts.primaryRegionForecast(for: region, in: loadedYear?.details)
     }
 
     var elsewhereInput: ElsewhereInput? {
@@ -473,7 +482,9 @@ public final class YearReportModel {
         do {
             let keys = try await services.evidence.dayKeys(for: requestedYear)
             guard requestedYear == selectedYear else { return }
-            if evidenceDayKeys != keys { evidenceDayKeys = keys }
+            if evidenceDayKeys != keys {
+                evidenceDayKeys = keys
+            }
         } catch {
             Self.logger.evidenceDayKeysLoadFailed(
                 year: .restricted(.domainValue, requestedYear),
@@ -486,7 +497,7 @@ public final class YearReportModel {
     /// live writes. Its token also refreshes an already-open review after failure.
     public func rescanForIssues() async {
         await refreshDataIssueCount(force: true)
-        manualScanToken += 1
+        manualScanTrigger.fire()
     }
 
     /// Reassess raw evidence even if its aggregate region/day set did not change.
@@ -580,7 +591,9 @@ public final class YearReportModel {
         // initial load or a year switch (which nils `report` first). A background
         // refresh keeps the current report visible (no spinner flicker), and the
         // equality guards below make an unrelated commit a no-op.
-        if report == nil { loadState = .loading }
+        if report == nil {
+            loadState = .loading
+        }
         do {
             let details = try await services.reports.yearReportDetails(
                 for: requestedYear,
@@ -589,8 +602,12 @@ public final class YearReportModel {
                   requestedYear == selectedYear, requestedLifecycle == lifecycleRevision,
                   !Task.isCancelled else { return }
             let changed = loadedYear?.details != details
-            if changed { loadedYear = LoadedYear(details: details, previous: loadedYear) }
-            if loadState != .loaded { loadState = .loaded }
+            if changed {
+                loadedYear = LoadedYear(details: details, previous: loadedYear)
+            }
+            if loadState != .loaded {
+                loadState = .loaded
+            }
             if changed {
                 Self.logger.reportLoaded(
                     year: .restricted(.domainValue, requestedYear),

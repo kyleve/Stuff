@@ -9,8 +9,7 @@ struct OnboardingFooter<Content: View>: View {
         VStack(spacing: stylesheet.spacing.medium, content: content)
             .padding(.horizontal, stylesheet.onboarding.padding)
             .padding(.vertical, stylesheet.spacing.large)
-            .frame(maxWidth: stylesheet.onboarding.maxWidth)
-            .frame(maxWidth: .infinity)
+            .whereContentRoot()
             .background {
                 Color(uiColor: .systemGroupedBackground)
                     .opacity(stylesheet.onboarding.footer.backgroundOpacity)

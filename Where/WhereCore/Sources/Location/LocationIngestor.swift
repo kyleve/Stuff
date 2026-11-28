@@ -7,7 +7,7 @@ import PeriscopeCore
 /// relaunches), and authorization. Persisted samples are reported back through
 /// an injected post-persist hook, so this actor stays unaware of reminders and
 /// widgets — the assembler wires those in.
-public actor LocationIngestor {
+public actor LocationIngestor: WhereShutdownable {
     /// What a persist batch changed, handed to the post-persist hook so the
     /// assembler can reconcile reminders + republish widgets appropriately.
     struct IngestOutcome {
@@ -64,6 +64,7 @@ public actor LocationIngestor {
     /// separately from `ingestTask` because the ingestion task outlives a
     /// `stop()` pause (see `start()` for why).
     private var isMonitoring = false
+    private var isRetired = false
 
     /// Whether the resolved device policy currently authorizes automatic samples. Closed before
     /// registration, while policy is Off/unavailable, and during teardown. This is independent
@@ -139,9 +140,14 @@ public actor LocationIngestor {
     /// already-finished stream and silently drop every subsequent sample.
     public func start(effectiveAt: Date, dataGenerationID: WhereDataGenerationID) async throws {
         try await authorizeRecording(effectiveAt: effectiveAt, dataGenerationID: dataGenerationID)
+        guard !isRetired else { throw CancellationError() }
         guard !isMonitoring else { return }
         isMonitoring = true
         await locationSource.start()
+        guard !isRetired else {
+            await locationSource.stop()
+            throw CancellationError()
+        }
         guard isMonitoring else { return }
         Self.logger.monitoringStarted()
         installIngestTaskIfNeeded()
@@ -154,6 +160,7 @@ public actor LocationIngestor {
         effectiveAt: Date,
         dataGenerationID: WhereDataGenerationID,
     ) async throws {
+        guard !isRetired else { throw CancellationError() }
         let currentGenerationID: WhereDataGenerationID
         do {
             currentGenerationID = try await store
@@ -162,6 +169,7 @@ public actor LocationIngestor {
             await closeRecordingAuthority()
             throw error
         }
+        guard !isRetired else { throw CancellationError() }
         guard currentGenerationID == dataGenerationID else {
             await closeRecordingAuthority()
             throw RecordingPersistenceError.dataGenerationChanged
@@ -190,6 +198,7 @@ public actor LocationIngestor {
         guard confirmedGenerationID == dataGenerationID else {
             throw RecordingPersistenceError.dataGenerationChanged
         }
+        guard !isRetired else { throw CancellationError() }
         recordingAuthority = .open(dataGenerationID: dataGenerationID, effectiveAt: effectiveAt)
         await Self.logger.measure(.postPersist, budget: .seconds(2)) {
             await onPersisted(IngestOutcome(
@@ -217,11 +226,13 @@ public actor LocationIngestor {
     }
 
     private func installIngestTaskIfNeeded() {
-        guard ingestTask == nil else { return }
+        guard !isRetired, ingestTask == nil else { return }
         let stream = locationSource.sampleStream
         ingestTask = Task { [weak self] in
             for await sample in stream {
-                if Task.isCancelled { break }
+                if Task.isCancelled {
+                    break
+                }
                 guard let self else { break }
                 await ingest(sample)
                 #if DEBUG
@@ -281,6 +292,25 @@ public actor LocationIngestor {
         await revokeRecordingAuthorization()
     }
 
+    /// Permanently closes this scope before its controller joins work already in flight.
+    func retire() async {
+        isRetired = true
+        await pause()
+    }
+
+    /// Scope retirement retains the durable outbox but joins every owned stream/capture task.
+    public func shutdown() async {
+        await retire()
+        let ingestion = ingestTask
+        let capture = captureTask
+        ingestion?.cancel()
+        capture?.cancel()
+        await ingestion?.value
+        await capture?.value
+        ingestTask = nil
+        captureTask = nil
+    }
+
     /// Pause GPS ingestion by stopping the underlying location monitoring.
     /// Idempotent and safe to call from teardown paths that may run before any
     /// `start()`. The ingestion task is intentionally left running (see
@@ -326,7 +356,11 @@ public actor LocationIngestor {
 
     /// Whether the current device policy authorizes automatic location samples.
     public var isRecordingAuthorized: Bool {
-        if case .open = recordingAuthority { true } else { false }
+        if case .open = recordingAuthority {
+            true
+        } else {
+            false
+        }
     }
 
     /// Number of samples currently waiting to be re-persisted. Exposed for
@@ -383,7 +417,9 @@ public actor LocationIngestor {
                 $0.source.isGPS
                     && ($0.recordingDeviceID == recordingDeviceID
                         || $0.recordingDeviceID == nil)
-            }) { return }
+            }) {
+                return
+            }
         } catch {
             // Fail closed: if today's samples can't be read we skip rather than
             // risk logging a duplicate fix. Surfaced, not silently swallowed.
@@ -594,7 +630,11 @@ public actor LocationIngestor {
 
         /// Whether the automatic-sample authority gate is currently open.
         @_spi(Testing) public var testingIsAcceptingSamples: Bool {
-            if case .open = recordingAuthority { true } else { false }
+            if case .open = recordingAuthority {
+                true
+            } else {
+                false
+            }
         }
 
         @_spi(Testing) public func testingHasConsumedSample(id: UUID) -> Bool {

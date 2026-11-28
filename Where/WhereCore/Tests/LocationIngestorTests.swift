@@ -6,6 +6,44 @@ import Testing
 /// Covers the GPS ingestion lifecycle, the post-persist hook, and the retry
 /// queue the controller delegates all of `startGPS`/`stopGPS`/auth to.
 struct LocationIngestorTests {
+    @Test func shutdownRejectsAuthorizationSuspendedInOutboxLoad() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let source = ScriptedLocationSource(authorizationStatus: .always)
+        let outbox = SuspendingLocationOutbox()
+        let ingestor = Self.makeIngestor(
+            store: store,
+            source: source,
+            recorder: OutcomeRecorder(),
+            outbox: outbox,
+        )
+        let start = Task { try await ingestor.start() }
+        try await waitForCompatibility { await outbox.suspension.isHeld }
+        await ingestor.shutdown()
+        await outbox.suspension.release()
+        await #expect(throws: CancellationError.self) { try await start.value }
+        #expect(await !ingestor.isActive)
+        await #expect(throws: CancellationError.self) { try await ingestor.start() }
+    }
+
+    @Test func shutdownRejectsPhysicalStartAfterSuspendedOutput() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let source = ScriptedLocationSource(authorizationStatus: .always)
+        let output = RecordingRetirementSuspension()
+        let ingestor = LocationIngestor(
+            store: store,
+            locationSource: source,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
+            calendar: WhereCoreTestSupport.calendar(),
+            onPersisted: { _ in await output.hold() },
+        )
+        let start = Task { try await ingestor.start() }
+        try await waitForCompatibility { await output.isHeld }
+        await ingestor.shutdown()
+        await output.release()
+        await #expect(throws: CancellationError.self) { try await start.value }
+        #expect(await !ingestor.isActive)
+    }
+
     private enum OutboxFailure: Error {
         case clear
         case save
@@ -50,12 +88,16 @@ struct LocationIngestorTests {
         }
 
         func save(_ entries: [LocationOutboxEntry]) async throws {
-            if failsToSave { throw OutboxFailure.save }
+            if failsToSave {
+                throw OutboxFailure.save
+            }
             self.entries = entries
         }
 
         func clear() async throws {
-            if failsToClear { throw OutboxFailure.clear }
+            if failsToClear {
+                throw OutboxFailure.clear
+            }
             entries = []
         }
 
@@ -813,7 +855,9 @@ struct LocationIngestorTests {
     ) async throws {
         let deadline = ContinuousClock.now.advanced(by: timeout)
         while await !predicate() {
-            if ContinuousClock.now >= deadline { throw WaitTimeout() }
+            if ContinuousClock.now >= deadline {
+                throw WaitTimeout()
+            }
             try await Task.sleep(for: .milliseconds(2))
         }
     }
@@ -866,7 +910,9 @@ private final class GatedLocationSource: LocationSource, @unchecked Sendable {
                 waiters.append(continuation)
                 return false
             }
-            if openedBeforeRegistration { continuation.resume() }
+            if openedBeforeRegistration {
+                continuation.resume()
+            }
         }
         return .success(fix)
     }
@@ -1041,7 +1087,9 @@ private actor ToggleFailingStore: WhereStore {
     }
 
     func add(sample: LocationSample) async throws {
-        if shouldFail { throw ToggleFailingStoreError() }
+        if shouldFail {
+            throw ToggleFailingStoreError()
+        }
         try await backing.add(sample: sample)
     }
 

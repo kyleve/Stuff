@@ -6,12 +6,10 @@ import WhereCore
 
 /// Editor for one region's look: color, emoji, and icon grids picked from the
 /// predefined `RegionAppearanceCatalog`, above a live `RegionSummaryCard`
-/// preview that reflects the in-progress draft. Writes straight into the shared
-/// ``PrimaryRegionSelectionModel`` draft; reused by the onboarding stepping flow
-/// and the Settings editor.
-struct RegionAppearanceEditor: View {
-    @Bindable var model: PrimaryRegionSelectionModel
+/// preview that reflects the in-progress appearance. The caller owns the draft.
+struct RegionAppearanceEditor: WhereScreen {
     let region: Region
+    @Binding var appearance: RegionAppearance
     var presentation: RegionSetupPresentation = .settings
 
     /// Matches the Locations card's live sheen response while this editor is
@@ -20,30 +18,25 @@ struct RegionAppearanceEditor: View {
 
     @Environment(\.stylesheet) private var stylesheet
 
-    private var appearance: RegionAppearance {
-        model.appearance(for: region)
+    var contentPadding: WhereContentPadding {
+        .none
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: stylesheet.spacing.xLarge) {
-                preview
+    var content: some View {
+        VStack(spacing: stylesheet.spacing.xLarge) {
+            preview
 
-                section(String(localized: .regionCustomizeColor)) {
-                    colorGrid
-                }
-                section(String(localized: .regionCustomizeEmoji)) {
-                    emojiGrid
-                }
-                section(String(localized: .regionCustomizeSymbol)) {
-                    symbolGrid
-                }
+            section(String(localized: .regionCustomizeColor)) {
+                colorGrid
             }
-            .padding(stylesheet.spacing.large)
-            .frame(maxWidth: presentation == .onboarding ? stylesheet.onboarding
-                .maxWidth : .infinity)
-            .frame(maxWidth: .infinity)
+            section(String(localized: .regionCustomizeEmoji)) {
+                emojiGrid
+            }
+            section(String(localized: .regionCustomizeSymbol)) {
+                symbolGrid
+            }
         }
+        .padding(stylesheet.spacing.large)
         .observesTilt(tilt, enabled: stylesheet.card.regular.surface.usesReflection)
     }
 
@@ -91,7 +84,7 @@ struct RegionAppearanceEditor: View {
             ForEach(RegionAppearanceCatalog.colors, id: \.self) { token in
                 let isSelected = appearance.color == token
                 Button {
-                    model.setColor(token, for: region)
+                    appearance.color = token
                 } label: {
                     Circle()
                         .fill(token.color)
@@ -127,7 +120,7 @@ struct RegionAppearanceEditor: View {
             ForEach(RegionAppearanceCatalog.emojis, id: \.self) { emoji in
                 let isSelected = appearance.emoji == emoji
                 Button {
-                    model.setEmoji(emoji, for: region)
+                    appearance.emoji = emoji
                 } label: {
                     Text(emoji)
                         .font(.system(size: style.emojiFontSize))
@@ -145,7 +138,7 @@ struct RegionAppearanceEditor: View {
             ForEach(RegionAppearanceCatalog.symbols, id: \.self) { symbol in
                 let isSelected = appearance.symbolName == symbol
                 Button {
-                    model.setSymbol(symbol, for: region)
+                    appearance.symbolName = symbol
                 } label: {
                     Image(systemSymbol: symbol.sfSymbol)
                         .font(.system(size: style.symbolFontSize))
@@ -182,7 +175,7 @@ struct RegionAppearanceEditor: View {
 /// when they go back before the first (so onboarding returns to the picker and
 /// the Settings editor returns to its pick phase).
 struct RegionCustomizeView: View {
-    @Bindable var model: PrimaryRegionSelectionModel
+    @Bindable var draft: PrimaryRegionDraft
     var onBack: () -> Void = {}
     var onFinish: () -> Void = {}
     var presentation: RegionSetupPresentation = .settings
@@ -192,18 +185,24 @@ struct RegionCustomizeView: View {
     @Environment(\.stylesheet) private var stylesheet
 
     private var regions: [Region] {
-        model.selectedRegions
+        draft.selectedRegions
     }
 
     var body: some View {
         Group {
             if let region = currentRegion {
-                RegionAppearanceEditor(model: model, region: region, presentation: presentation)
-                    .background {
-                        if presentation == .onboarding { OnboardingBackground(regions: [region]) }
+                RegionAppearanceEditor(
+                    region: region,
+                    appearance: $draft[appearanceFor: region],
+                    presentation: presentation,
+                )
+                .background {
+                    if presentation == .onboarding {
+                        OnboardingBackground(regions: [region])
                     }
-                    .id(region)
-                    .transition(.opacity)
+                }
+                .id(region)
+                .transition(.opacity)
             } else {
                 // No selection to customize — nothing to step through.
                 ContentUnavailableView(
@@ -285,11 +284,9 @@ struct RegionCustomizeView: View {
 
 #if DEBUG
     #Preview("Editor") {
-        RegionAppearanceEditor(
-            model: PreviewSupport.primaryRegionSelectionModel(),
-            region: .california,
-        )
-        .whereBroadwayRoot()
+        @Previewable @Bindable var draft = PreviewSupport.primaryRegionDraft()
+        RegionAppearanceEditor(region: .california, appearance: $draft[appearanceFor: .california])
+            .whereBroadwayRoot()
     }
 
     extension RegionCustomizeView: SnapshotProviding {
@@ -300,7 +297,7 @@ struct RegionCustomizeView: View {
                 measurementReadiness: .immediate,
             ) {
                 NavigationStack {
-                    RegionCustomizeView(model: PreviewSupport.primaryRegionSelectionModel())
+                    RegionCustomizeView(draft: PreviewSupport.primaryRegionDraft())
                 }
             }
 
@@ -310,15 +307,15 @@ struct RegionCustomizeView: View {
                 measurementReadiness: .immediate,
             ) {
                 NavigationStack {
-                    RegionCustomizeView(model: neutralPreviewModel())
+                    RegionCustomizeView(draft: neutralPreviewDraft())
                 }
             }
         }
 
-        private static func neutralPreviewModel() -> PrimaryRegionSelectionModel {
-            let model = PreviewSupport.primaryRegionSelectionModel()
-            model.setColor(.slate, for: .california)
-            return model
+        private static func neutralPreviewDraft() -> PrimaryRegionDraft {
+            let draft = PreviewSupport.primaryRegionDraft()
+            draft[appearanceFor: .california].color = .slate
+            return draft
         }
     }
 
@@ -334,7 +331,7 @@ struct RegionCustomizeView: View {
             title: "Customize Regions",
         ) { _ in
             RegionCustomizeView(
-                model: PreviewSupport.primaryRegionSelectionModel(),
+                draft: PreviewSupport.primaryRegionDraft(),
             )
         }
     }

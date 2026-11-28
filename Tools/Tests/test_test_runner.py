@@ -12,6 +12,7 @@ from test_runner import (
     ProgressReporter,
     affected_bundles,
     failure_report,
+    grouped_filters,
     main,
     snapshot_bundles,
 )
@@ -26,13 +27,42 @@ class Clock:
 
 
 class TestRunnerTests(unittest.TestCase):
+    def test_grouped_filters_keep_the_owner_of_each_module_and_nested_test(self):
+        from grouped_tests import GroupedTestSuites
+
+        suites = GroupedTestSuites(
+            bundles={"CoreTests", "UITests"},
+            owners={"Writes": "CoreTests", "Reads": "CoreTests", "Views": "UITests"},
+        )
+        self.assertEqual(
+            grouped_filters(
+                [
+                    "CoreTests",
+                    "UITests/Views/Nested/works()",
+                    "CoreTests/Writes/Nested",
+                    "HostTests/Separate",
+                    "CoreTests/Reads",
+                ],
+                suites,
+            ),
+            [
+                "GroupedLibraryTests/Reads",
+                "GroupedLibraryTests/Writes",
+                "GroupedLibraryTests/Views/Nested/works()",
+                "GroupedLibraryTests/Writes/Nested",
+                "HostTests/Separate",
+            ],
+        )
+        with self.assertRaisesRegex(ValueError, "CoreTests has no grouped test suite"):
+            grouped_filters(["CoreTests/Views"], suites)
+
     def test_affected_bundles_follows_package_dependents_and_test_ownership(self):
         package = {
             "targets": [
-                {"name": "Core", "path": "Shared/Core", "dependencies": []},
+                {"name": "Core", "path": "Shared/Core/Sources", "dependencies": []},
                 {
                     "name": "UI",
-                    "path": "Shared/UI",
+                    "path": "Shared/UI/Sources",
                     "dependencies": [{"target": ["Core"]}],
                 },
             ]
@@ -58,7 +88,7 @@ class TestRunnerTests(unittest.TestCase):
         selected = affected_bundles(["Project.swift"], {"targets": []}, project)
         self.assertEqual(len(selected), 15)
 
-        selected = affected_bundles([".xcode-build-version"], {"targets": []}, project)
+        selected = affected_bundles([".xcode-version"], {"targets": []}, project)
         self.assertEqual(len(selected), 15)
 
         with self.assertRaisesRegex(ValueError, "only found 0 test bundles"):
@@ -90,6 +120,40 @@ class TestRunnerTests(unittest.TestCase):
             reporter.consume('SNAPSHOT_TIMING {"id":"one"}')
 
             self.assertIn("1 images", output.getvalue())
+
+    def test_progress_counts_named_parameterized_and_known_issue_tests_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = io.StringIO()
+            counts = Path(directory) / "counts.json"
+            reporter = ProgressReporter(
+                heartbeat=0,
+                status_path=None,
+                counts_path=counts,
+                scheme="Unit",
+                is_terminal=False,
+                count_images=False,
+                output=output,
+                clock=Clock(),
+            )
+            reporter.run(
+                [
+                    '◇ Suite "Readable suite" started.',
+                    '◇ Test "Stores the wrapped value" started.',
+                    '✔ Test "Stores the wrapped value" passed after 0.001 seconds.',
+                    "\u200b✔ Test values(_:) with 200 test cases passed after 0.064 seconds.",
+                    "━ Test expectedIssue() passed after 0.075 seconds with 1 known issue.",
+                    "\u200b━ Test retry(_:) with 2 test cases passed after 0.069 seconds with 2 known issues.",
+                    '✘ Test "Reports a failure" failed after 0.001 seconds.',
+                    '\u200b➜ Test manualProbe() skipped: "Opt-in probe."',
+                    "✔ Test run with 6 tests in 1 suite passed after 0.2 seconds.",
+                ]
+            )
+
+            self.assertEqual(reporter.tests, 5)
+            self.assertEqual(reporter.failures, 1)
+            self.assertIn('"Readable suite"/"Reports a failure"', output.getvalue())
+            self.assertIn("5 tests", output.getvalue())
+            self.assertEqual(json.loads(counts.read_text()), {"tests": 5, "images": 0})
 
     def test_retry_diagnostics_are_visible_without_counting_as_tests_or_images(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -292,6 +356,49 @@ class TestRunnerTests(unittest.TestCase):
         self.assertIn("./test --only 'CoreTests/ValueTests'", report)
         self.assertIn("Result bundle: /tmp/tests.xcresult", report)
 
+        bundle = document["testNodes"][0]
+        bundle["name"] = "GroupedLibraryTests"
+        suite = bundle["children"][0]
+        suite["name"] = "Displayed title"
+        for suite_path in ("ValueTests", "ValueTests/Nested", "ValueTests.Nested"):
+            with self.subTest(suite_path=suite_path):
+                suite["children"][0]["nodeIdentifier"] = f"{suite_path}/fails()"
+                with patch("grouped_tests.GroupedTestSuites.from_repository") as load:
+                    load.return_value.owners = {"ValueTests": "CoreTests"}
+                    report = failure_report(document, "/tmp/grouped.xcresult")
+                self.assertIn("CoreTests/Displayed title/fails()", report)
+                self.assertIn(f"./test --only 'CoreTests/{suite_path}'", report)
+
+    def test_failed_file_scope_case_reruns_only_the_original_function(self):
+        from grouped_tests import GroupedTestSuites
+
+        document = {
+            "testNodes": [
+                {
+                    "nodeType": "Unit test bundle",
+                    "name": "GroupedLibraryTests",
+                    "children": [
+                        {
+                            "nodeType": "Test Case",
+                            "name": "standalone()",
+                            "nodeIdentifier": "standalone()",
+                            "result": "Failed",
+                        }
+                    ],
+                }
+            ]
+        }
+        inventory = GroupedTestSuites({"CoreTests"}, {"standalone()": "CoreTests"})
+        with patch.object(
+            GroupedTestSuites, "from_manifest_or_repository", return_value=inventory
+        ):
+            report = failure_report(document, "/tmp/grouped.xcresult")
+        self.assertIn("./test --only 'CoreTests/standalone()'", report)
+        self.assertEqual(
+            grouped_filters(["CoreTests/standalone()"], inventory),
+            ["GroupedLibraryTests/standalone()"],
+        )
+
     def test_discovers_snapshot_bundles(self):
         project = 'name: "WhereUISnapshotTests"\nname: "WhereUISnapshotTests"\nname: "CoreTests"'
         self.assertEqual(snapshot_bundles(project), ["WhereUISnapshotTests"])
@@ -316,7 +423,16 @@ class TestRunnerTests(unittest.TestCase):
                     ]
                 )
             )
-        return "\n".join(windows)
+        helper = """
+func unitTests() -> Target {
+    var dependencies: [TargetDependency] = [.package(product: productDependency),]
+    for product in extraPackageProducts {
+        dependencies.append(.package(product: product))
+    }
+    return .target(name: name, dependencies: dependencies)
+}
+"""
+        return helper + "\n".join(windows)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,24 @@ final class FlyoverModel<ScreenID: Hashable> {
     let previewReadiness = FlyoverPreviewReadiness<ScreenID>()
     private let frameStates: [ScreenID: FlyoverFrameState]
     private(set) var hasAppliedInitialCanvasZoom = false
+    @ObservationIgnored private var canvasSettlingOperation: @MainActor () async throws -> Void = {
+        // Wait for 200 ms without viewport movement before constructing replacement trees.
+        try await Task.sleep(for: .milliseconds(200))
+    }
+
+    func waitForCanvasToSettle() async throws {
+        try await canvasSettlingOperation()
+        try Task.checkCancellation()
+    }
+
+    #if DEBUG
+        @_spi(Testing)
+        public func setCanvasSettlingOperation(
+            _ operation: @escaping @MainActor () async throws -> Void,
+        ) {
+            canvasSettlingOperation = operation
+        }
+    #endif
 
     init(catalog: FlyoverCatalog<ScreenID>) {
         frameStates = catalog.screens.reduce(into: [:]) { states, screen in
@@ -61,7 +79,7 @@ final class FlyoverModel<ScreenID: Hashable> {
         return FlyoverPreviewReadiness<ScreenID>.LoadKey(
             screenID: screen.id,
             variantID: variant(for: screen).id,
-            generation: state.generation,
+            resetTrigger: state.resetTrigger,
         )
     }
 
@@ -93,7 +111,7 @@ final class FlyoverModel<ScreenID: Hashable> {
         screen.resetAction()
         let state = state(for: screen)
         state.variantID = screen.variants[0].id
-        state.generation += 1
+        state.resetTrigger.fire()
     }
 
     func resetAll(_ catalog: FlyoverCatalog<ScreenID>) {
@@ -117,11 +135,31 @@ final class FlyoverModel<ScreenID: Hashable> {
             contrast: contrast,
             layoutDirection: layoutDirection,
             legibilityWeight: legibilityWeight,
+            layoutTraits: layoutTraits(for: screen),
             device: SnapshotConfiguration.Frame(
                 name: "Flyover",
                 size: .fixed(size(for: screen)),
             ),
         )
+    }
+
+    private func layoutTraits(for screen: FlyoverScreen<ScreenID>) -> SnapshotConfiguration
+        .LayoutTraits?
+    {
+        switch screen.viewport {
+            case .fixed:
+                nil
+            case .device:
+                switch device {
+                    case .phone:
+                        switch orientation {
+                            case .portrait: .phonePortrait
+                            case .landscape: .phoneLandscape
+                        }
+                    case .tablet:
+                        .tabletPortrait
+                }
+        }
     }
 
     func size(for screen: FlyoverScreen<ScreenID>) -> CGSize {

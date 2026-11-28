@@ -73,6 +73,7 @@ private struct WhereEnvironmentModifier: ViewModifier {
             .environment(environment.session)
             .environment(environment.app?.updates)
             .environment(\.isInDemoMode, environment.isInDemoMode)
+            .environment(\.demoExitPresentation, environment.app == nil ? .embedded : .session)
         #if DEBUG
             .environment(\.periscopeInspector, environment.app?.developer.inspector)
             .environment(environment.app?.developer.launchController)

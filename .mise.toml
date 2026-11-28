@@ -4,7 +4,7 @@
 # every `mise exec --`) succeed on a Linux cloud agent instead of dying on
 # `unsupported env: linux/amd64`.
 tuist = { version = "4.200.5", os = ["macos"] }
-swiftformat = "0.60.1"
+swiftformat = "0.64.7"
 ruby = "3.4.10"
 shellcheck = "0.11.0"
 node = "24.22.0"
@@ -20,6 +20,10 @@ ruff = "0.17.2"
 postinstall = "./sync-agents --install"
 
 [settings]
+# Keep pinned tools ahead of macOS system tools during login-shell setup.
+# The sync-agents hook resolves Ruby through PATH.
+activate_aggressive = true
+
 # Use mise's precompiled Ruby binaries instead of building from source with
 # ruby-build. Source builds need a full C toolchain plus libyaml/openssl and
 # routinely fail (e.g. the `psych` extension), which would break `./ide

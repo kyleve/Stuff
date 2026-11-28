@@ -49,6 +49,8 @@ extension FlightPointCorrection.Action {
 
     extension FlightReviewPointRow: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
+            // Point content is supplied synchronously and the map has a fixed height.
+            // Keep final settling for the hosted Form and map surface.
             let review = PreviewSupport.flightReview(state: .ready)
             let point = review.points[1]
             let include = FlightPointCorrection(
@@ -57,7 +59,14 @@ extension FlightPointCorrection.Action {
                 day: review.day.day,
                 resultingRegions: [.california, .newYork],
             )
-            whereSnapshot(name: "Gap", configurations: .fullContentScreenRepresentative) {
+            whereSnapshot(
+                name: "Gap",
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations + [
+                    SnapshotConfiguration(contrast: .increased, device: .iPhoneFullContent),
+                    SnapshotConfiguration(device: .iPadFullContent),
+                ],
+                measurementReadiness: .immediate,
+            ) {
                 Form {
                     FlightReviewPointRow(point: .init(
                         point: point,
@@ -69,7 +78,11 @@ extension FlightPointCorrection.Action {
                     ), select: { _ in })
                 }
             }
-            whereSnapshot(name: "Restore", configurations: .fullContentPhoneLightDark) {
+            whereSnapshot(
+                name: "Restore",
+                configurations: .fullContentPhoneLightDark,
+                measurementReadiness: .immediate,
+            ) {
                 Form {
                     FlightReviewPointRow(point: .init(
                         point: SampleCorrectionPoint(sample: point.sample, regions: []),
@@ -83,7 +96,11 @@ extension FlightPointCorrection.Action {
                     ), select: { _ in })
                 }
             }
-            whereSnapshot(name: "Ground", configurations: .fullContentPhoneLightDark) {
+            whereSnapshot(
+                name: "Ground",
+                configurations: .fullContentPhoneLightDark,
+                measurementReadiness: .immediate,
+            ) {
                 Form {
                     FlightReviewPointRow(point: .init(
                         point: review.points[0],

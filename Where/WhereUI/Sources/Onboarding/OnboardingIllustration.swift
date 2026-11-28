@@ -40,7 +40,9 @@ struct OnboardingIllustration: View {
                         )
                 }
             }
-            if page != .privacy { sampleLabel }
+            if page != .privacy {
+                sampleLabel
+            }
         }
         .allowsHitTesting(false)
     }

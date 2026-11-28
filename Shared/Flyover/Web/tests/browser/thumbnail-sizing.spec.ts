@@ -1,7 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect as baseExpect, type Page } from '@playwright/test';
 import { largeFixture } from './large-fixture.ts';
 
 test.use({ deviceScaleFactor: 3 });
+
+// Under CI load, WebKit can take over five seconds to return a matching browser
+// observation. Use the same bounded wait for thumbnail sources and decoded pixels.
+const expect = baseExpect.configure({ timeout: 15_000 });
 
 async function openFittedAtlas(page: Page) {
     const requests: string[] = [];
@@ -43,9 +47,9 @@ test('production-sized atlas upgrades and downgrades thumbnails across selection
     expect(requests.every(url => /-thumbnail(?:-\d+)?\.png$/.test(url))).toBe(true);
     // A retained selection must pick the new profile at the same small size.
     await page.locator('.header-profile select').selectOption('phone-dark');
-    await expect.poll(loadedPixels).toBe(fittedPixels);
     await expect.poll(() => page.locator('.screen-card img[src]').evaluateAll(images =>
         images.every(image => image.getAttribute('src')?.includes('phone-dark')))).toBe(true);
+    await expect.poll(loadedPixels).toBe(fittedPixels);
     await page.locator('.screen-card select').nth(30).selectOption('alternate');
     await expect(page.locator('.screen-card img').nth(30)).toHaveAttribute('src', /alternate\/phone-dark-thumbnail/);
     await expect.poll(loadedPixels).toBe(fittedPixels);

@@ -62,6 +62,7 @@ struct AboutSettingsView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())
             }
+            .whereFormRoot()
         }
         .navigationTitle(String(localized: .settingsAboutHeader))
         .navigationBarTitleDisplayMode(.inline)
@@ -138,6 +139,7 @@ struct AboutSettingsView: View {
                     // one group would need its own `navigationDestination`.
                     NavigationLink {
                         LicenseView(credit: credit)
+                            .whereScreenBoundary()
                     } label: {
                         LabeledContent(credit.name) {
                             Text(credit.version)
@@ -184,7 +186,9 @@ struct AboutSettingsView: View {
                 // Only the prose is dimmed — a link tinted secondary alongside
                 // it stops reading as tappable.
                 Group {
-                    Text(WhereFormat.regionDataSourceRegionCount(source.regions.count))
+                    Text(source.purposes.map(WhereFormat.regionMapKind)
+                        .formatted(.list(type: .and)))
+                    Text(WhereFormat.regionDataSourceRegionCount(source.nodes.count))
                     Text(WhereFormat.regionDataSourceFidelity(source.fidelity))
                     Text(WhereFormat.regionDataSourceLicense(source.license))
                 }
@@ -192,12 +196,17 @@ struct AboutSettingsView: View {
                 if let url = source.sourceURL {
                     Link(WhereFormat.regionDataSourcePublisher(url), destination: url)
                 }
+                if let url = source.licenseURL {
+                    Link(destination: url) { Text(verbatim: "Open Government Licence – Canada") }
+                }
                 if let url = source.obtainedFromURL {
                     Link(WhereFormat.regionDataSourceObtainedFrom(url), destination: url)
                 }
             }
             .font(.caption)
         }
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -245,7 +254,10 @@ extension AboutSettingsView: SettingsSection {
         static var snapshots: [SnapshotCase] {
             whereSnapshot(
                 name: "Default",
-                configurations: .fullContentScreenRepresentative,
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations + [
+                    SnapshotConfiguration(contrast: .increased, device: .iPhoneFullContent),
+                    SnapshotConfiguration(device: .iPadFullContent),
+                ],
                 measurementReadiness: .immediate,
                 // The navigation bar's scroll-edge shadow adapts after the
                 // form reaches its full-content height. Wait through that

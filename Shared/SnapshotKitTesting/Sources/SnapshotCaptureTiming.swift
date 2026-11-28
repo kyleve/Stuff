@@ -17,6 +17,8 @@ import SnapshotKit
     /// Attaching the capture wrapper to the host root and laying it out — the
     /// real UIKit appearance transition, so SwiftUI `onAppear` / `.task` start.
     case host
+    /// Fixture readiness after hosting, before the first capture settle.
+    case preparationHook
     /// The content settle phase.
     case settle
     /// A case's `onReadyToSnapshot` hook plus the re-settle of its effects.
@@ -74,6 +76,7 @@ import SnapshotKit
 
     private let identifier: String
     private let isEnabled: Bool
+    var captureMode: SnapshotCaptureMode = .standard
     private let sizing: String
     private let measurementReadiness: String
     private let captureSettle: String
@@ -164,6 +167,7 @@ import SnapshotKit
         guard isEnabled else { return nil }
         let payload = SnapshotCaptureTimingLine(
             id: identifier,
+            captureMode: captureMode.rawValue,
             sizing: sizing,
             measurementReadiness: measurementReadiness,
             captureSettle: captureSettle,
@@ -205,6 +209,7 @@ import SnapshotKit
 /// a diagnostic format read by `./test --timings`, not a persisted one.
 private struct SnapshotCaptureTimingLine: Encodable {
     let id: String
+    let captureMode: String
     let sizing: String
     let measurementReadiness: String
     let captureSettle: String

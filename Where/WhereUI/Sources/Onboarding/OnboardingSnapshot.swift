@@ -11,22 +11,22 @@
         configurations: [SnapshotConfiguration],
         theme: WhereTheme = .standard,
         reduceTransparency: Bool = false,
+        measurementReadiness: SnapshotMeasurementReadiness = .sameAsCapture,
         @ViewBuilder content: @escaping @MainActor () -> some View,
     ) -> SnapshotCase {
-        let cache = RegionOutlinePathCache()
-        return whereSnapshot(
+        whereSnapshot(
             name: name,
             configurations: configurations,
             theme: theme,
-            onReadyToSnapshot: {
+            measurementReadiness: measurementReadiness,
+            prepareForCapture: {
                 await PreviewSupport.loadCardArtwork(
                     for: OnboardingSampleHistory.regions,
-                    cache: cache,
+                    cache: PreviewSupport.snapshotArtworkCache,
                 )
             },
         ) {
             content()
-                .environment(\.regionOutlinePathCache, cache)
                 .bTraitOverrides { traits, overrides in
                     var accessibility = traits.accessibility
                     accessibility.isReduceTransparencyEnabled = reduceTransparency
@@ -41,18 +41,17 @@
         configurations: [SnapshotConfiguration],
         @ViewBuilder content: @escaping @MainActor () -> some View,
     ) -> SnapshotCase {
-        let cache = RegionOutlinePathCache()
-        return whereThemeSnapshot(
+        whereThemeSnapshot(
             name: name,
             configurations: configurations,
-            onReadyToSnapshot: {
+            prepareForCapture: {
                 await PreviewSupport.loadCardArtwork(
                     for: OnboardingSampleHistory.regions,
-                    cache: cache,
+                    cache: PreviewSupport.snapshotArtworkCache,
                 )
             },
         ) {
-            content().environment(\.regionOutlinePathCache, cache)
+            content()
         }
     }
 #endif

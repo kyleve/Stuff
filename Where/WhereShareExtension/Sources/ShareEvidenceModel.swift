@@ -42,15 +42,18 @@ final class ShareEvidenceModel {
     /// Storage the extension opens; injectable so a future test can point it at
     /// an in-memory store instead of the shared container.
     private let storage: SwiftDataStore.Storage
+    private let compatibilityAccess: any DataCompatibilityAccessChecking
     private static let logger = WhereLog.root(ShareExtensionLog.self)
 
     init(
         items: [NSExtensionItem],
         storage: SwiftDataStore.Storage,
+        compatibilityAccess: any DataCompatibilityAccessChecking,
         now: @Sendable () -> Date = { Date() },
     ) {
         self.items = items
         self.storage = storage
+        self.compatibilityAccess = compatibilityAccess
         capturedAt = now()
     }
 
@@ -61,7 +64,9 @@ final class ShareEvidenceModel {
     /// The save error message, if the last save failed. Backing for the alert
     /// binding below.
     var saveErrorMessage: String? {
-        if case let .failed(message) = phase { return message }
+        if case let .failed(message) = phase {
+            return message
+        }
         return nil
     }
 
@@ -70,7 +75,11 @@ final class ShareEvidenceModel {
     /// single source of truth (no closure-based `Binding`).
     var isShowingSaveError: Bool {
         get { saveErrorMessage != nil }
-        set { if !newValue { phase = .composing } }
+        set {
+            if !newValue {
+                phase = .composing
+            }
+        }
     }
 
     /// Pull every usable attachment out of the shared items and open the form.
@@ -91,6 +100,13 @@ final class ShareEvidenceModel {
     /// the write error.
     func save() async -> Bool {
         phase = .saving
+        do {
+            _ = try compatibilityAccess.requireAccess(version: .current)
+        } catch {
+            phase = .failed(String(localized: .shareCompatibilityOpenWhere))
+            Self.logger.saveFailed(error: .restricted(.errorDetails, error))
+            return false
+        }
         let pending = buildPendingEvidence()
         do {
             let store = try SwiftDataStore.make(storage: storage)

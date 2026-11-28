@@ -38,7 +38,9 @@ private func waitUntil(
 ) async throws {
     let deadline = ContinuousClock.now.advanced(by: timeout)
     while !predicate() {
-        if ContinuousClock.now >= deadline { throw WaitTimeout() }
+        if ContinuousClock.now >= deadline {
+            throw WaitTimeout()
+        }
         try await Task.sleep(for: .milliseconds(1))
     }
 }
@@ -52,7 +54,9 @@ private func waitUntilAsync(
 ) async throws {
     let deadline = ContinuousClock.now.advanced(by: timeout)
     while await !predicate() {
-        if ContinuousClock.now >= deadline { throw WaitTimeout() }
+        if ContinuousClock.now >= deadline {
+            throw WaitTimeout()
+        }
         try await Task.sleep(for: .milliseconds(1))
     }
 }
@@ -77,7 +81,13 @@ struct WhereLaunchTests {
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
-        return WhereModel(services: services, preferences: preferences, logSystem: .isolated())
+        return WhereModel(
+            services: services,
+            preferences: preferences,
+            logSystem: .isolated(),
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
+        )
     }
 
     /// Like `makeModel`, but returns the backing store and location source so a
@@ -97,7 +107,13 @@ struct WhereLaunchTests {
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
         return (
-            WhereModel(services: services, preferences: preferences, logSystem: .isolated()),
+            WhereModel(
+                services: services,
+                preferences: preferences,
+                logSystem: .isolated(),
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
+            ),
             store,
             source,
         )
@@ -136,6 +152,8 @@ struct WhereLaunchTests {
                 installationContextStore: installationContextStore,
                 makeBootstrap: { _ in bootstrap },
                 logSystem: .isolated(),
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
                 now: now,
             ),
             bootstrap,
@@ -159,6 +177,7 @@ struct WhereLaunchTests {
         let model = try makeModel(preferences: makePreferences())
         let ids = WhereLaunch.plan(for: model).nodeIDs
         #expect(ids == [
+            .compatibility,
             .activateDemo,
             .onboarding,
             .resolveScope,
@@ -327,6 +346,8 @@ struct WhereLaunchTests {
             installationContextStore: installationStore,
             makeBootstrap: { _ in bootstrap },
             logSystem: .isolated(),
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
 
         let isNeeded = await OnboardingGate(model: model).isNeeded(())
@@ -356,6 +377,8 @@ struct WhereLaunchTests {
             installationContextStore: installationStore,
             makeBootstrap: { _ in bootstrap },
             logSystem: .isolated(),
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
 
         let isNeeded = await OnboardingGate(model: model).isNeeded(())
@@ -378,6 +401,8 @@ struct WhereLaunchTests {
             installationContextStore: installationStore,
             makeBootstrap: { _ in FailingBootstrap() },
             logSystem: .isolated(),
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
 
         let isNeeded = await OnboardingGate(model: model).isNeeded(())
@@ -488,6 +513,8 @@ struct WhereLaunchTests {
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in FailingBootstrap() },
             logSystem: .isolated(),
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
 
         let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
@@ -532,6 +559,8 @@ struct WhereLaunchTests {
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in ScriptedBootstrap(services: services) },
             logSystem: logSystem,
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
         model.activate(scope: .fake(
             services: services,
@@ -571,6 +600,8 @@ struct WhereLaunchTests {
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in ScriptedBootstrap(services: services) },
             logSystem: logSystem,
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
         model.activate(scope: .fake(
             services: services,

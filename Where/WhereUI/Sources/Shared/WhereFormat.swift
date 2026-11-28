@@ -305,11 +305,22 @@ enum WhereFormat {
     }
 
     static func regionPickerSelectionCount(selected: Int, max: Int) -> String {
-        String(localized: .regionPickerSelectionCount(selected, max))
+        if selected > max {
+            return String(localized: .regionPickerOverflowCount(max, selected))
+        }
+        return String(localized: .regionPickerSelectionCount(selected, max))
     }
 
     static func regionPickerAtCapacity(max: Int) -> String {
         String(localized: .regionPickerAtCapacity(max))
+    }
+
+    static func regionPickerRegionCount(_ count: Int) -> String {
+        String(localized: .regionPickerRegionCount(count))
+    }
+
+    static func regionPickerRemoveSelection(_ region: Region) -> String {
+        String(localized: .regionPickerRemoveSelection(region.localizedName))
     }
 
     static func regionCustomizeSubtitle(region: String) -> String {
@@ -627,17 +638,17 @@ enum WhereFormat {
 
     // MARK: Region map (developer)
 
-    static func regionMapKind(_ kind: RegionGeometryKind) -> String {
+    static func regionMapKind(_ kind: RegionGeometryPurpose) -> String {
         switch kind {
-            case .attribution: String(localized: .regionMapKindAttribution)
-            case .source: String(localized: .regionMapKindSource)
+            case .tracking: String(localized: .regionMapKindTracking)
+            case .display: String(localized: .regionMapKindDisplay)
         }
     }
 
-    static func regionMapKindFooter(_ kind: RegionGeometryKind) -> String {
+    static func regionMapKindFooter(_ kind: RegionGeometryPurpose) -> String {
         switch kind {
-            case .attribution: String(localized: .regionMapKindAttributionFooter)
-            case .source: String(localized: .regionMapKindSourceFooter)
+            case .tracking: String(localized: .regionMapKindTrackingFooter)
+            case .display: String(localized: .regionMapKindDisplayFooter)
         }
     }
 
@@ -676,6 +687,8 @@ enum WhereFormat {
                 String(localized: .settingsAboutDataSourcePublicDomain(rationale))
             case .originalWork:
                 String(localized: .settingsAboutDataSourceOriginalWork)
+            case .openGovernmentCanada:
+                String(localized: .settingsAboutDataSourceOpenGovernmentCanada)
         }
     }
 

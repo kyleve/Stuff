@@ -44,7 +44,11 @@ struct ShareEvidenceView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(.shareSave) {
-                        Task { if await model.save() { onSave() } }
+                        Task {
+                            if await model.save() {
+                                onSave()
+                            }
+                        }
                     }
                     .disabled(model.isSaving || model.phase == .loading)
                 }
@@ -127,7 +131,16 @@ struct ShareEvidenceView: View {
 #if DEBUG
     #Preview {
         ShareEvidenceView(
-            model: ShareEvidenceModel(items: [], storage: .inMemory),
+            model: ShareEvidenceModel(
+                items: [],
+                storage: .inMemory,
+                compatibilityAccess: FixedDataCompatibilityAccess(receipt: .init(
+                    domain: .local,
+                    version: .current,
+                    access: .verified,
+                    removedDeviceID: nil,
+                )),
+            ),
             onSave: {},
             onCancel: {},
         )

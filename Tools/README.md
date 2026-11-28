@@ -1,5 +1,16 @@
 # Stuff Tools
 
+## Swift layout
+
+`./swiftformat` expands comma-separated enum cases and closure bodies passed to
+`ObservableHostingView`. Put a single enum case on its own line as well. When
+the model factory is a closure literal, write it as the first trailing closure
+and label the view closure `content:`. A named factory stays inside parentheses.
+
+The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
+`python3 -m Tools.swift_layout_lint` to check tracked Swift files or pass paths
+to check individual files.
+
 ## Python and web lint
 
 Run `mise install` and `mise exec -- npm ci` after a tool-pin change.
@@ -11,6 +22,53 @@ The shared lint command checks formatting without changing files. Keep formattin
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.
 The standard duplicate-property rule permits different CSS syntaxes, but rejects repeated declarations with different values in the same syntax.
 
+## Browser prototypes
+
+`./prototype` manages an existing Astro project, usually beside its plan in `Plans/`.
+It reuses the root lockfile, installed dependencies, pinned Node, and `astro_site.py` launcher.
+Install missing dependencies once with `mise exec -- npm ci`; the command does not install or scaffold them.
+The project needs `astro.config.mjs` and a working route at `/`.
+For another route or Astro `base`, pass `--path /demo/` to both `start` and `status`.
+This selects the URL to verify/share; it does not change Astro configuration or persist a preference.
+Astro's server metadata omits its configured base, so the command does not infer it.
+
+```sh
+./prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
+./prototype status Plans/YYYY-MM-DD-topic/Prototype
+./prototype logs Plans/YYYY-MM-DD-topic/Prototype
+./prototype check Plans/YYYY-MM-DD-topic/Prototype
+./prototype build Plans/YYYY-MM-DD-topic/Prototype
+./prototype stop Plans/YYYY-MM-DD-topic/Prototype
+```
+
+Paths resolve from the caller's directory; absolute paths work across checkouts.
+The command always selects tools from its own checkout. `start` defaults to port 4321,
+loopback only; `--lan` binds all IPv4 interfaces. Use `--port NUMBER` to choose another port.
+An existing owned server is reused. Changing its port or enabling LAN on a loopback server
+requires an explicit stop/start. Port conflicts fail without stopping another process.
+Use `vite.server.strictPort: true` in the prototype config to also reject a startup port race.
+
+Astro owns the daemon, `.astro/dev.json`, and `.astro/dev.log`.
+The wrapper serializes its start/stop operations with `.astro/prototype-command.lock`;
+use the wrapper consistently and keep project paths stable during lifecycle operations.
+Before reusing or stopping a live PID, it checks the Astro executable, absolute project argument,
+and working directory. It supports macOS and Linux; unusual manually launched commands are refused.
+Inspection errors and malformed records remain errors. `status` is read-only, including stale records;
+`logs` can read failure output after the server exits. `stop` is idempotent when nothing is running.
+
+`start` waits for Astro's bounded startup and then checks HTTP readiness.
+`status` checks HTTP again and reports currently reachable IPv4 interface URLs, ignoring cached
+startup addresses. These checks bypass proxies and do not follow redirects.
+Run status again before sharing a URL. Interface names distinguish local-network and VPN addresses;
+a successful host request does not establish physical-phone connectivity or browser live reload.
+A failed HTTP/LAN check leaves the server available for diagnosis through `logs` and `stop`.
+`status` exits 1 when absent or unhealthy; check/build and native lifecycle failures preserve child status.
+
+Keep `.astro/`, `dist/`, and Vite state ignored and local to the project.
+Keep source inside Astro's watched import graph and restrict `vite.server.fs.allow` to the
+prototype and required dependencies. The [planning guidance](../.agents/skills/planning/references/browser-prototypes.md)
+owns experiment design, browser verification, and handoff evidence.
+
 ## Daily Flyover publication
 
 `.github/flyover-apps.json` owns hosted capture registration. `flyover_apps.py` validates it before capture.
@@ -18,6 +76,9 @@ The standard duplicate-property rule permits different CSS syntaxes, but rejects
 `flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
 `flyover_pages.py` includes the latest bundle in the existing install-site deployment.
 `circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
+Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
+The client closes discarded HTTP error responses before each retry.
+Other HTTP failures propagate immediately, including missing jobs or artifacts.
 
 The daily controller uses the existing `INSTALLER_CIRCLECI_PROJECT`, `INSTALLER_CIRCLECI_PIPELINE`, and `INSTALLER_CIRCLECI_TOKEN` configuration.
 The names remain compatible with the existing installation setup. Flyover does not use its signing context.
@@ -44,6 +105,11 @@ result reporting without requiring Java in its tests. The Xcode-facing root
 commands keep process and simulator orchestration in shell; `xcode_results.py`
 shares xcresult traversal, `snapshot_reports.py` shares capture reports, and
 the command-specific Python modules retain each command's distinct policy.
+The profiler and CI JUnit export use precise execution durations from `xcode_results.py`.
+Parameterized tests retain one test identity and sum their argument and repetition durations.
+These sums measure elapsed test work. Concurrent executions can overlap, so the sum is not the suite wall time.
+The progress report counts completed test functions, including named tests and tests with expected issues.
+Skipped functions and parameter arguments do not add separate completion counts.
 `flyover_cli.py` parses the public Flyover commands and reports exit status.
 `flyover_png.py` validates PNG dimensions, chunk checksums, scanline filters, and the complete compressed stream before publication.
 It accepts native non-interlaced grayscale and RGB captures, with optional alpha, at 8 or 16 bits per channel.
@@ -91,7 +157,122 @@ Tests use the same module imports without changing Python's search path.
 The [Astro project](InstallerKit/Site/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Where/DISTRIBUTION.md) owns its signing setup and device validation.
 
+## PR change counts
+
+Run `./pr-change-counts` for a Markdown table of changed files, added and deleted lines, and binary files. It compares the merge base of `origin/main` and `HEAD` with `HEAD` using committed trees. Use `./pr-change-counts --base <ref> --head <ref>` for a different base or head.
+
+Rows sort by the sum of added and deleted lines, largest first. File count breaks ties. The total stays at the bottom.
+
+Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
+
+## Documentation-only CI
+
+[`ci_changes.py`](ci_changes.py) owns the shared documentation policy for GitHub Actions and CircleCI.
+It compares the complete PR from its merge base to the event's head commit.
+Regular `.md` and `.markdown` files qualify, including mixed-case extensions and nested paths.
+The classifier excludes executable files, symlinks, and Markdown in directories that contain build inputs, rendered content, or fixtures.
+`INPUT_DIRECTORIES` in the classifier owns those exclusions.
+
+The Git diff includes additions, edits, deletions, and both paths of a rename.
+It has no API file-count limit.
+A later documentation commit cannot hide an earlier code change in the PR.
+An empty diff, unavailable history, or classification error selects full CI and prints the reason.
+The existing `NO-CI` title marker remains available for prototypes.
+
+GitHub runs one Linux classification job and checks agent guidance before skipping the existing required jobs for documentation-only PRs.
+That job checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
+If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+The workflow retains its triggers and required job names.
+Workflow-level path filters can leave required checks pending, so selection uses job conditions.
+See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
+
+Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
+
+CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
+[`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
+Documentation-only PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Other PRs retain the existing macOS build and test graph.
+Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
+If setup fails before publication starts, both controllers stop on the next poll and report failure.
+The setup and continuation configurations declare the same original parameters. The continuation request passes only the new classification parameter.
+
+This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
+After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
+See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/guides/orchestrate/dynamic-config/).
+
+### Reusing PR validation on main
+
+On a non-forced push to main, the selectors look up the merged PR for the exact pushed commit. The final PR head and the landed checkout must have the same Git tree. This also works for squash merges, which create a different commit SHA.
+
+[`ci-validation-jobs.json`](ci-validation-jobs.json) lists the jobs each provider must complete. Update it alongside the workflow when adding or renaming a validation job. The workflow tests check the lists against the actual job declarations.
+
+- GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
+- CircleCI runs on the PR head. The selector verifies the configured native job statuses from the CircleCI app, then checks the workflow and pipeline for the PR number, repository, checkout and configuration.
+- Auto-merge can trigger main before the APIs show the merged PR or its successful checks. If either is missing, the Linux selector logs what it could not verify and checks the full evidence once more after 65 seconds, allowing GitHub’s 60-second response cache to expire.
+- A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the Markdown policy to the full change that landed on main. GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's matching branch activity.
+- Each selector logs both run links when it reuses validation. Direct changes, forced pushes, partial checks, and missing evidence select full CI. Runs predating the GitHub tree marker also take that path.
+
+Manual full runs always execute. Signed archives and publication run from the landed commit; this shortcut reuses test results only.
+
+The focused regression command covers Git history, command output, continuation failures, and required-check wiring:
+
+```bash
+python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'
+python3 -m unittest Tools.Tests.test_flyover_workflows
+```
+
+### Daily Where audience builds
+
+CircleCI's native **Daily Where audience builds** trigger checks `main` at 06:00 UTC each day. The `build-and-test` pipeline reads both configuration and source from `main`. Its scheduled workflow owns the **Where Beta** and **Where App Store** compile checks.
+
+The Linux selector checks the most recent daily audience workflow in CircleCI Insights. A successful compile of both schemes on the current commit lets it stop before starting the Macs. A new commit, a failed build, or missing history starts both builds. This also picks up changes after a missed day. Each scheme compiles on its own `m4pro.medium` worker with the repository's pinned Xcode.
+
+To inspect or change the schedule, open **Project Settings → Project Setup** for the CircleCI pipeline. CircleCI can offset the start by up to ten minutes. [CircleCI schedule triggers](https://circleci.com/docs/guides/orchestrate/schedule-triggers/)
+
+## Worktree cleanup
+
+`./worktree --cleanup` removes the current checkout's DerivedData and registered simulator.
+It attempts both operations. If either operation fails, the command reports failure.
+Add `--dry-run` to preview cache removal and the simulator command without changes.
+
+`./worktree --prune-derived-data` removes caches for absent Codex worktrees of this repository.
+It recognizes `$CODEX_HOME/worktrees`, `~/.codex/worktrees`, and the older `~/.codex-workspaces/worktrees` location.
+It requires an available worktree root and preserves existing checkouts, even when their generated workspace is absent.
+Add `--dry-run` to preview removal. Both modes accept `--derived-data-root PATH` for a custom cache location.
+The default location is `~/Library/Developer/Xcode/DerivedData`.
+
+`worktree_cleanup.py` reads each cache's `info.plist` and matches its absolute `WorkspacePath` to the checkout.
+Root-level projects, workspaces, and workspaces embedded in root-level projects are supported.
+Ownership paths with `..` components are rejected before normalization.
+Cache names alone never establish ownership. Shared caches and caches without usable metadata remain untouched.
+Before removal, the command checks the directory identity, metadata, and resolved checkout ownership again.
+The orphan sweep also checks that the checkout is still absent.
+It reports parse errors, skipped repository caches, and removal failures on stderr.
+
+Before cleanup, stop builds for the affected checkouts.
+Keep checkout and cache paths stable until cleanup finishes.
+Validation and deletion are separate operations.
+The command does not coordinate concurrent builds, checkout restoration, or path changes.
+
 ## Snapshot shard policy
+
+Suite discovery reads each target's literal source array in `Project.swift`.
+Arrays can span lines and include shared support files. Only `SnapshotTests/**`
+paths define suite roots. Unsupported declarations fail before shard selection.
+
+Changes to the project, snapshot Swift sources or the inventory check itself
+also trigger unfiltered Xcode discovery. After exporting unit test results,
+the CircleCI unit worker uses its booted simulator and the attached snapshot
+scheme to check the source inventory against every compiled suite. This catches
+a suite missing from every shard’s selection.
+
+`./snapshot-shards hydrate --assignment shard.txt` fetches the tracked PNGs in
+each assigned suite's `__Snapshots__` directory, including theme and trait
+subdirectories. Probes without references need no download. Each selected
+file must exist and contain hydrated content before the worker starts testing.
+If a suite directory contains Git LFS pattern characters, the command reports
+the fallback and pulls all snapshot references. Filenames inside the directory
+can contain punctuation without affecting the filter.
 
 `snapshot_shards.py` keeps weekly assignments stable. Its bounded greedy search
 places intake first, then stops existing-suite moves at a 5% reduction in the
@@ -104,7 +285,77 @@ metadata remain readable. No-op writes preserve their original bytes.
 The [rebalance skill](../.agents/skills/rebalance-snapshot-shards/SKILL.md)
 owns sample selection and publication.
 
+## Agent guidance tools
+
+`./sync-agents --check` checks guidance without writing, fetching, installing, or staging files.
+It rejects combinations with mutating options. Run ordinary `./sync-agents` to migrate legacy copies and create Claude skill links.
+
+The checker reads tracked and untracked, nonignored repository files through Git.
+It validates every repository `AGENTS.md` and `AGENTS.override.md` chain, including hidden directories.
+At each directory, a nonempty override replaces the ordinary file for chain accounting. An empty override falls back to the ordinary file.
+Each root instruction file has an 8 KiB limit. Each selected chain has a 28 KiB limit, including two newline bytes between files.
+Each repo-owned skill entry point has a 12 KiB limit. These are UTF-8 byte counts; conditional references are not part of discovery-chain accounting.
+User-level instructions and custom Codex loading settings are outside this repository check.
+
+Skills need valid YAML frontmatter with a nonempty name and description, a matching directory name, and one canonical entry point.
+Names must be unique across owned skills and the external manifest. Installed external skills receive layout checks; absent installations are reported and allowed.
+External skill contents have no repository entry-point budget and are not rewritten by the checker.
+
+Local Markdown links and anchors are checked in instruction files, module `Guidance/` documents, and owned `.agents/` documentation.
+Inline links, reference links, angle-wrapped destinations, titles, ATX/setext headings, and HTML anchors are supported.
+Fenced examples, inline code, and HTML comments do not produce links. Network destinations are not fetched.
+Markdown under skill `assets/` is template input and is excluded from link parsing; links to those assets must still resolve.
+Markdown links are checked from both canonical and Claude skill paths, even when the local symlinks are absent.
+This is a targeted Markdown check, not a renderer or a model activation evaluation.
+
+Legacy generated instructions, skill copies, and incorrect skill links fail validation. Missing skill links are reported and allowed on clean checkouts.
+The checker counts canonical instructions and skill names once. Preserved local Claude instructions produce a warning about native discovery.
+User settings, the Claude version, and instructions outside the checkout are not inspected.
+
+`AgentCompatibility` migrates marked generated instructions and matching skill copies through `FileTransaction`.
+Its preflight runs before external installation changes canonical content. Unknown entries, differing copies, and linked parents stop migration without deletion.
+Approved copy migrations commit before installation, so later fetch failures remain retryable. Successful migrations remain applied after such failures.
+The new `.claude/skills/` directory contains relative symlinks to `.agents/skills/<name>/`, with no copied skill contents.
+Recognized links for removed skills are removed on the next sync. Hand-written instruction files and instruction symlinks are preserved.
+Use stable checkout paths during sync. The command does not coordinate concurrent edits.
+The [maintenance procedure](../.agents/references/agent-maintenance.md) owns Claude version and discovery requirements.
+
+`./sync-agents --install` fetches missing or invalid external skills at their manifest revisions.
+An optional `exclude` array removes relative packaging paths from the staged copy.
+It cannot remove the root `SKILL.md` or traverse outside the selected skill directory.
+The installed package must contain exactly one root entry point with the manifest name.
+Excluded paths are never traversed or copied. Symlinks elsewhere in the package are rejected.
+
+Add, install, and update use the same validation and transactional replacement.
+A failed fetch, copy, validation, or replacement preserves the previous skill.
+When add or update changes the manifest, that change commits with the skill directory.
+Valid existing installations are left alone by `--install`; `--update` explicitly selects newer revisions.
+
 ## Testing
+
+`./test` selects affected logical bundles from the complete merge-base diff against `origin/main`, plus staged, unstaged, and untracked files.
+The selection follows package products, target dependencies, test hosts, shared source files, resources, and generated installer-site inputs.
+Unknown inputs and unavailable Git history select all bundles and host macro tests.
+Unsupported manifest expressions stop with an error; use `./test --everything` while adding parser support.
+
+Preview the decision before running tests:
+
+```bash
+./test --dry-run
+./test --dry-run --json
+./test --dry-run --base COMMIT_BEFORE_PR --head MERGED_PR_COMMIT
+```
+
+The preview lists selected and skipped bundles, reasons, host tests, and independent checks.
+It evaluates the Swift package manifest but runs no checks, project generation, builds, or simulators.
+`--head` requires `--dry-run`. It excludes local edits and uses the **current checkout's graph** for the historical diff.
+JSON reports preserve paths containing spaces and newlines.
+Preview supports affected selection only; explicit bundle and test filters remain execution options.
+
+Normal execution still runs architecture and host checks. Selection limits test execution; builds still compile the chosen schemes.
+CI continues to run its full unit and snapshot validation.
+
+`./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 
 Install the site dependencies before the retained installer tests or snapshot builds:
 
@@ -127,8 +378,8 @@ The install site's image tests run on the pinned iOS simulator:
 ./test ToolsSnapshotTests --review
 ```
 
-Each build runs [the fixture generator](Tests/Fixtures/installer_update_site_snapshots.py)
-against the production Astro build. The bundle loads those pages in offline
+Local builds run [the fixture generator](Tests/Fixtures/installer_update_site_snapshots.py)
+against the production Astro build. The CircleCI iOS test builder reuses the generated JSON when its inputs and content digest match. A miss installs the locked npm dependencies and regenerates the fixture. The bundle loads those pages in offline
 `WKWebView` instances through `SnapshotKitTesting.assertHTMLSnapshots`.
 The generator inlines the emitted CSS and artwork for offline capture.
 References cover the main-build homepage, app PR pages, release details, unavailable commit history,

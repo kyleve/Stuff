@@ -1,5 +1,6 @@
 import RegionKit
 import SFSafeSymbols
+import SnapshotKit
 import SwiftUI
 
 /// A passport-inspired acknowledgement of the user's current tracked region.
@@ -208,12 +209,12 @@ struct RegionWelcomeCard: View {
 
     extension RegionWelcomeCard: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            let cache = RegionOutlinePathCache()
+            let cache = PreviewSupport.snapshotArtworkCache
             return [whereThemeSnapshot(
                 name: "Welcome",
                 configurations: .componentRepresentative,
                 measurementReadiness: .immediate,
-                onReadyToSnapshot: {
+                prepareForCapture: {
                     _ = await cache.path(for: .newYork, resolution: .medium)
                     _ = await cache.path(for: .newYork, resolution: .micro)
                 },

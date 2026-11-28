@@ -207,9 +207,7 @@ public struct OnboardingView: View {
 
     private var pickRegions: some View {
         NavigationStack {
-            RegionPickerView(model: flow.selection, presentation: .onboarding)
-                .frame(maxWidth: stylesheet.onboarding.maxWidth)
-                .frame(maxWidth: .infinity)
+            RegionPickerView(draft: flow.selection, presentation: .onboarding)
                 .scrollContentBackground(.hidden)
                 .background(OnboardingBackground(regions: flow.selection.hasSelection
                         ? flow.selection.selectedRegions : [.california, .newYork]))
@@ -228,7 +226,7 @@ public struct OnboardingView: View {
     private var customize: some View {
         NavigationStack {
             RegionCustomizeView(
-                model: flow.selection,
+                draft: flow.selection,
                 onBack: { flow.phase = .pickRegions },
                 onFinish: { flow.phase = .location },
                 presentation: .onboarding,
@@ -301,12 +299,12 @@ public struct OnboardingView: View {
                             in: .rect(cornerRadius: stylesheet.onboarding.cornerRadius),
                         )
                     }
-                    .disabled(flow.isFinishing || flow.deviceDiscovery == .loading)
+                    .disabled(isRecordingChoiceDisabled)
                 }
                 .padding(.horizontal, stylesheet.spacing.xxxLarge)
                 .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .frame(maxWidth: stylesheet.onboarding.maxWidth, minHeight: geometry.size.height)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                .whereContentRoot()
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollEdgeEffectHidden()
@@ -314,10 +312,14 @@ public struct OnboardingView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             OnboardingFooter {
                 OnboardingAction(title: .onboardingContinue) { flow.finish(using: model) }
-                    .disabled(flow.isFinishing || flow.deviceDiscovery == .loading)
+                    .disabled(isRecordingChoiceDisabled)
             }
         }
         .task { await flow.discoverRecordingDevices(using: model) }
+    }
+
+    private var isRecordingChoiceDisabled: Bool {
+        flow.isFinishing || model.isCompletingOnboarding || flow.deviceDiscovery == .loading
     }
 
     private var recordingTitle: LocalizedStringResource {
@@ -389,17 +391,23 @@ final class OnboardingIntroState {
     var activity: Activity = .browsing
 
     var isRestoringBackup: Bool {
-        if case .restoringBackup = activity { return true }
+        if case .restoringBackup = activity {
+            return true
+        }
         return false
     }
 
     var isBuildingDemo: Bool {
-        if case .buildingDemo = activity { return true }
+        if case .buildingDemo = activity {
+            return true
+        }
         return false
     }
 
     var failure: Failure? {
-        if case let .failed(failure) = activity { return failure }
+        if case let .failed(failure) = activity {
+            return failure
+        }
         return nil
     }
 
@@ -407,14 +415,23 @@ final class OnboardingIntroState {
     /// which is the only way `activity` leaves `.failed`.
     var isShowingFailure: Bool {
         get { failure != nil }
-        set { if !newValue { activity = .browsing } }
+        set {
+            if !newValue {
+                activity = .browsing
+            }
+        }
     }
 }
 
 /// One page of the onboarding intro. A plain value (not a view) so the page
 /// list reads declaratively and stays easy to reorder.
 struct OnboardingPage: Identifiable {
-    enum ID: Hashable { case welcome, automatic, privacy }
+    enum ID: Hashable {
+        case welcome
+        case automatic
+        case privacy
+    }
+
     let id: ID
     let title: String
     let description: String
@@ -442,7 +459,15 @@ struct OnboardingPage: Identifiable {
     extension OnboardingView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
             [
-                onboardingSnapshot(name: "Default", configurations: .screenRepresentative) {
+                onboardingSnapshot(name: "Default", configurations: .phoneLightDark + [
+                    SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
+                    SnapshotConfiguration(contrast: .increased, device: .iPhone),
+                    SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
+                    SnapshotConfiguration(device: .iPad),
+                    SnapshotConfiguration(device: .iPad, snapshotType: .accessibility),
+                    // The wider text column has its own pager/footer fit at AX5.
+                    SnapshotConfiguration(dynamicType: .accessibility5, device: .iPad),
+                ]) {
                     // `onboardingModel()` (not `loadedModel()`) so `hasOnboarded`
                     // is false and the capture lands on the intro flow.phase.
                     OnboardingView(
@@ -592,7 +617,11 @@ struct OnboardingPage: Identifiable {
                     flow.recordingEnabled = recommendation.isEnabled
                 }
                 if phase == .customize {
-                    flow.selection = PreviewSupport.primaryRegionSelectionModel()
+                    let sample = PreviewSupport.primaryRegionDraft()
+                    for region in sample.selectedRegions {
+                        flow.selection.toggle(region)
+                        flow.selection[appearanceFor: region] = sample[appearanceFor: region]
+                    }
                 }
                 return OnboardingView(flow: flow).environment(PreviewSupport.onboardingModel())
             }

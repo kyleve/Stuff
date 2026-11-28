@@ -10,8 +10,12 @@ import WhereCore
 @MainActor
 @Suite(.serialized)
 struct CalendarContentViewTests {
-    @Test(arguments: [false, true])
-    func zoomReturnsToTheSelectedMonthAndEstimate(reduceMotion: Bool) async throws {
+    @Test(arguments: [false, true], [CGFloat(402), 1210])
+    func zoomReturnsToTheSelectedMonthAndEstimate(
+        reduceMotion: Bool,
+        viewportWidth: CGFloat,
+    ) async throws {
+        let frames = CalendarFrameProbe()
         let root = NavigationStack {
             CalendarContentView(
                 report: PreviewSupport.plannedStayYearReportModel(
@@ -22,15 +26,31 @@ struct CalendarContentViewTests {
             .bTraitOverrides { _, overrides in
                 overrides.accessibility = BAccessibility(isReduceMotionEnabled: reduceMotion)
             }
+            .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
+                Color.clear
+                    .onGeometryChange(for: CalendarZoomTransitionState.Measurement?.self) { proxy in
+                        CalendarZoomFrames.measure(
+                            anchors[.detail] ?? [:],
+                            in: proxy,
+                            mode: .detail,
+                            scrollOffset: .zero,
+                        )
+                    } action: { frames.measurement = $0 }
+                    .allowsHitTesting(false)
+            }
         }
         .whereBroadwayRoot()
 
-        try await show(UIHostingController(rootView: root)) { host in
+        let host = UIHostingController(rootView: root)
+        host.safeAreaRegions = []
+        try await show(host) { host in
+            host.view.frame.size = CGSize(width: viewportWidth, height: 834)
+            host.view.layoutIfNeeded()
             host.view.window?.layer.speed = 1
             try await waitForCalendar("overview to load") {
                 element("November", in: host.view) != nil && isEnabled("Show Months", in: host.view)
             }
-            for _ in 0 ..< 3 {
+            for iteration in 0 ..< 6 {
                 try activate(#require(element("November", in: host.view)))
                 if !reduceMotion {
                     try await waitForCalendar("month transition to start") {
@@ -38,9 +58,33 @@ struct CalendarContentViewTests {
                             .contains(.notEnabled) == true
                     }
                 }
-                try await waitForCalendar("November to expand") {
+                try await waitForCalendar("November to expand on iteration \(iteration)") {
                     isEnabled("Show Year", in: host.view)
                         && isVisible("November", in: host.view, expanded: true)
+                }
+                let monthFrame = try #require(element("November", in: host.view)?
+                    .accessibilityFrame)
+                let viewport = host.view.convert(host.view.bounds, to: nil)
+                #expect(monthFrame.width <= 600)
+                #expect(abs(monthFrame.midX - viewport.midX) < 1)
+                let november = CalendarPresentationState.Target.month(CalendarDay(
+                    year: PreviewSupport.year,
+                    month: 11,
+                    day: 1,
+                ))
+                try await waitForCalendar("zoom measurement matches the visible column") {
+                    guard let measured = frames.measurement?.frames[november] else { return false }
+                    return abs(measured.width - monthFrame.width) < 1
+                }
+                let measured = try #require(frames.measurement?.frames[november])
+                #expect(abs(measured.minX + viewport.minX - monthFrame.minX) < 1)
+                if iteration == 2 {
+                    // Keep the same calendar mounted while changing the gutter width.
+                    host.view.frame.size.width = viewportWidth == 402 ? 1210 : 402
+                    host.view.layoutIfNeeded()
+                    try await waitForCalendar("selected month after resizing") {
+                        isVisible("November", in: host.view, expanded: true)
+                    }
                 }
                 try activate(#require(element("Show Year", in: host.view)))
                 if !reduceMotion {
@@ -63,8 +107,14 @@ struct CalendarContentViewTests {
         }
     }
 
+    @MainActor
+    private final class CalendarFrameProbe {
+        var measurement: CalendarZoomTransitionState.Measurement?
+    }
+
     private func element(_ prefix: String, in view: UIView) -> NSObject? {
-        accessibilityObjects(in: view).first { $0.accessibilityLabel?.hasPrefix(prefix) == true }
+        HostedAccessibility.objects(in: view)
+            .first { $0.accessibilityLabel?.hasPrefix(prefix) == true }
     }
 
     private func isEnabled(_ label: String, in view: UIView) -> Bool {
@@ -74,10 +124,13 @@ struct CalendarContentViewTests {
 
     private func isVisible(_ label: String, in view: UIView, expanded: Bool) -> Bool {
         guard let frame = element(label, in: view)?.accessibilityFrame else { return false }
+        let columnWidth = min(
+            view.bounds.width,
+            WhereStylesheet.default.contentRoot.regularMaximumWidth,
+        )
         return frame.intersects(view.convert(view.bounds, to: nil))
             &&
-            (expanded ? frame.width > view.bounds.width / 2 : frame.width < view.bounds
-                .width / 2)
+            (expanded ? frame.width > columnWidth / 2 : frame.width < columnWidth / 2)
     }
 
     private func activate(_ element: NSObject) throws {
@@ -85,6 +138,21 @@ struct CalendarContentViewTests {
             control.sendActions(for: .touchUpInside)
         } else {
             try #require(element.accessibilityActivate())
+        }
+    }
+
+    private func selectMonth(_ month: String, in view: UIView) async throws {
+        try activate(#require(element("Show Year", in: view)))
+        try await waitForCalendar("overview before selecting month") {
+            isEnabled("Show Months", in: view) && isVisible(month, in: view, expanded: false)
+        }
+        try activate(#require(element(month, in: view)))
+        try await waitForCalendar("selected month in detail") {
+            isEnabled("Show Year", in: view) && isVisible(
+                month,
+                in: view,
+                expanded: true,
+            )
         }
     }
 
@@ -99,24 +167,316 @@ struct CalendarContentViewTests {
         }
     }
 
-    private func accessibilityObjects(in root: NSObject) -> [NSObject] {
-        var visited: Set<ObjectIdentifier> = []
-        func visit(_ object: NSObject) -> [NSObject] {
-            guard visited.insert(ObjectIdentifier(object)).inserted else { return [] }
-            var result = [object]
-            if let view = object as? UIView {
-                result += view.subviews.flatMap(visit)
+    @Test func overviewDoesNotReplaceTheForecastAnchor() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let host =
+            UIHostingController(rootView: NavigationStack { CalendarContentView(report: report) }
+                .whereBroadwayRoot().bScrollRestorationScope())
+        try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
+            try await waitForCalendar("initial forecast") {
+                guard let frame = element("Planned stays", in: host.view)?.accessibilityFrame
+                else { return false }
+                let bottom = host.view.convert(host.view.safeAreaLayoutGuide.layoutFrame, to: nil)
+                    .maxY
+                    - WhereStylesheet.default.locationForecast.padding
+                return abs(frame.maxY - bottom) < 1
             }
-            let count = object.accessibilityElementCount()
-            if count > 0, count < 10000 {
-                for index in 0 ..< count {
-                    if let child = object.accessibilityElement(at: index) as? NSObject {
-                        result += visit(child)
-                    }
+            let initialBottom = try #require(element("Planned stays", in: host.view)?
+                .accessibilityFrame.maxY)
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("overview transition starts") {
+                element("Show Months", in: host.view)?.accessibilityTraits
+                    .contains(.notEnabled) == true
+            }
+            try await waitForCalendar("overview") {
+                isEnabled("Show Months", in: host.view) && isVisible(
+                    "July",
+                    in: host.view,
+                    expanded: false,
+                )
+            }
+            try activate(#require(element("Show Months", in: host.view)))
+            try await waitForCalendar("detail transition starts") {
+                element("Show Year", in: host.view)?.accessibilityTraits
+                    .contains(.notEnabled) == true
+            }
+            do {
+                try await waitForCalendar("forecast after overview") {
+                    isEnabled("Show Year", in: host.view) && element("Planned stays", in: host.view)
+                        .map { abs($0.accessibilityFrame.maxY - initialBottom) < 1 } == true
+                }
+            } catch {
+                throw TestHostError(
+                    "\(error); expectedBottom=\(initialBottom), frame=\(String(describing: element("Planned stays", in: host.view)?.accessibilityFrame)), enabled=\(isEnabled("Show Year", in: host.view))",
+                )
+            }
+        }
+    }
+
+    @Test func selectedLocationsCalendarKeepsItsOverviewAcrossDuoPoses() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, initialRegion: .california)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            try await AdaptivePaneTestSupport.resize(
+                controller,
+                state: state,
+                to: .innerLandscape,
+            )
+            try await waitForCalendar("California detail calendar") { isEnabled(
+                "Show Year",
+                in: host.view,
+            ) }
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("California overview") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) }
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .tabletop)
+            try await waitForCalendar("portrait tabletop keeps the year overview") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) && isVisible(
+                "July",
+                in: host.view,
+                expanded: false,
+            ) }
+            try await AdaptivePaneTestSupport.resize(
+                controller,
+                state: state,
+                to: .innerLandscape,
+            )
+            try await waitForCalendar("California overview after folding") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) }
+            #expect(report.preferences.calendarOverview(forKey: .region(.california)) == true)
+            #expect(report.preferences.calendarOverview(forKey: .year) == nil)
+        }
+    }
+
+    @Test func changingRegionsResetsTheAnchorButKeepsEachZoomPreference() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        report.preferences.setCalendarOverview(true, forKey: .region(.california))
+        report.preferences.setCalendarOverview(false, forKey: .region(.newYork))
+        let navigation = LocationsView.Navigation()
+        navigation.select(region: .california)
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, navigation: navigation)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            try await AdaptivePaneTestSupport.resize(
+                controller,
+                state: state,
+                to: .innerLandscape,
+            )
+            try await waitForCalendar("California overview") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) }
+            try activate(#require(element("March", in: host.view)))
+            try await waitForCalendar("California March") {
+                isEnabled("Show Year", in: host.view) && isVisible(
+                    "March",
+                    in: host.view,
+                    expanded: true,
+                )
+            }
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("saved California overview") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) }
+            navigation.select(region: .newYork)
+            try await waitForCalendar("New York detail") {
+                isEnabled("Show Year", in: host.view) && isVisible(
+                    "July",
+                    in: host.view,
+                    expanded: true,
+                )
+            }
+            navigation.select(region: .california)
+            try await waitForCalendar("restored California overview preference") { isEnabled(
+                "Show Months",
+                in: host.view,
+            ) }
+            try activate(#require(element("Show Months", in: host.view)))
+            try await waitForCalendar("fresh California context") { isEnabled(
+                "Show Year",
+                in: host.view,
+            ) && isVisible("July", in: host.view, expanded: true) && !isVisible(
+                "March",
+                in: host.view,
+                expanded: true,
+            ) }
+        }
+    }
+
+    @Test func hidingTheEstimateCardReplacesItsRetainedAnchorWithoutDisablingPlanning(
+    ) async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let store = BScrollRestorationStore()
+        let first = UIHostingController(rootView: CalendarContentView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope(store))
+        try await show(first) { host in
+            try await waitForCalendar("initial estimate card") {
+                element("Planned stays", in: host.view)?.accessibilityFrame
+                    .intersects(host.view.convert(host.view.bounds, to: nil)) == true
+            }
+        }
+        let second = UIHostingController(rootView: NavigationStack {
+            CalendarContentView(report: report, showsEstimateCard: false)
+        }.whereBroadwayRoot().bScrollRestorationScope(store))
+        try await show(second) { host in
+            host.view.window?.layer.speed = 1
+            try await waitForCalendar("month fallback with estimate card hidden") {
+                isVisible("July", in: host.view, expanded: true)
+            }
+            #expect(element("Estimated Time", in: host.view) == nil)
+            #expect(report.showsEstimatedTimeAndPlanning)
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("overview without an estimate card") {
+                isEnabled("Show Months", in: host.view)
+                    && isVisible("July", in: host.view, expanded: false)
+            }
+            #expect(element("Estimated Time", in: host.view) == nil)
+            #expect(report.showsEstimatedTimeAndPlanning)
+        }
+    }
+
+    @Test func removingTheForecastFallsBackToTheInitialMonth() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let host = UIHostingController(rootView: CalendarContentView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope())
+        try await show(host) { _ in
+            try await waitForCalendar("initial forecast") {
+                element("Planned stays", in: host.view) != nil
+            }
+            try await report.setEstimatedTimeAndPlanningEnabled(false)
+            try await waitForCalendar("fallback after forecast removal") { element(
+                "Planned stays",
+                in: host.view,
+            ) == nil && isVisible("July", in: host.view, expanded: true) }
+        }
+    }
+
+    @Test func delayedCalendarDataUsesTheInitialPosition() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        await store.enableFirstSamplesGate()
+        let load = Task { await report.refresh() }
+        await store.awaitFirstSamplesCall()
+        let host = UIHostingController(rootView: CalendarContentView(
+            report: report,
+        ).whereBroadwayRoot().bScrollRestorationScope())
+        do {
+            try await show(host) { _ in
+                #expect(element("September", in: host.view) == nil)
+                await store.releaseFirstSamplesCall()
+                await load.value
+                try await waitForCalendar("initial calendar after delayed data") {
+                    isVisible(
+                        "September",
+                        in: host.view,
+                        expanded: true,
+                    )
                 }
             }
-            return result
+        } catch {
+            await store.releaseFirstSamplesCall()
+            await load.value
+            throw error
         }
-        return visit(root)
+    }
+
+    @Test func mountedCalendarPositionsAfterTheNewYearsMonthsArrive() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let host =
+            UIHostingController(rootView: NavigationStack { CalendarContentView(report: report) }
+                .whereBroadwayRoot().bScrollRestorationScope())
+        try await show(host) { _ in
+            host.view.window?.layer.speed = 1
+            try await waitForCalendar("initial forecast") {
+                element("Planned stays", in: host.view) != nil
+            }
+            try await selectMonth("February", in: host.view)
+            try await waitForCalendar("February before year change") { isVisible(
+                "February",
+                in: host.view,
+                expanded: true,
+            ) }
+            await report.select(year: report.selectedYear - 1)
+            try await waitForCalendar("December after year change") { isVisible(
+                "December",
+                in: host.view,
+                expanded: true,
+            ) }
+        }
+    }
+
+    @Test func aRemountedCalendarPreservesTheInitialEstimateAlignment() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let store = BScrollRestorationStore()
+        let first = UIHostingController(rootView: CalendarContentView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope(store))
+        var initialBottom: CGFloat?
+        try await show(first) { _ in
+            try await waitForCalendar("initial estimate to reach the viewport bottom") {
+                guard let frame = element("Planned stays", in: first.view)?.accessibilityFrame
+                else { return false }
+                let bottom = first.view.convert(first.view.safeAreaLayoutGuide.layoutFrame, to: nil)
+                    .maxY
+                    - WhereStylesheet.default.locationForecast.padding
+                return abs(frame.maxY - bottom) < 1
+            }
+            initialBottom = element("Planned stays", in: first.view)?.accessibilityFrame.maxY
+        }
+        let expectedBottom = try #require(initialBottom)
+        let second = UIHostingController(rootView: CalendarContentView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope(store))
+        try await show(second) { _ in
+            try await waitForCalendar("remounted estimate to retain its bottom alignment") {
+                guard let bottom = element("Planned stays", in: second.view)?.accessibilityFrame
+                    .maxY else { return false }
+                return abs(bottom - expectedBottom) <= 1
+            }
+        }
+    }
+
+    @Test func aRemountedCalendarUsesItsRenderedMonthAnchor() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let store = BScrollRestorationStore()
+        let first =
+            UIHostingController(rootView: NavigationStack { CalendarContentView(report: report) }
+                .whereBroadwayRoot().bScrollRestorationScope(store))
+        try await show(first) { _ in
+            first.view.window?.layer.speed = 1
+            try await waitForCalendar("initial forecast") { element(
+                "Planned stays",
+                in: first.view,
+            ) != nil }
+            try await selectMonth("February", in: first.view)
+            try await waitForCalendar("rendered February anchor") { isVisible(
+                "February",
+                in: first.view,
+                expanded: true,
+            ) }
+        }
+        // Only the retained native position can restore February in a replacement view.
+        let second = UIHostingController(rootView: CalendarContentView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope(store))
+        try await show(second) { _ in
+            try await waitForCalendar("restored February anchor") { isVisible(
+                "February",
+                in: second.view,
+                expanded: true,
+            ) }
+        }
     }
 }

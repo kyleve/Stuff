@@ -16,6 +16,32 @@ feature [`Where/AGENTS.md`](../AGENTS.md). This file is the human-facing tour.
 
 ## What you get
 
+### Data compatibility
+
+`DataCompatibilityCoordinator` decides whether the app can open history before SwiftData starts.
+`DataModelVersion.current` describes data semantics independently of the app version. Version 1 also covers data from builds without this gate.
+Append each incompatible version to the version history with its user-facing reason from the WhereCore string catalog. The last entry sets `current`.
+Version 2 admits Canadian province and territory IDs in existing region fields. A
+version-1 reader can discard an unfamiliar ID when it reads a stored manual day.
+The private CloudKit control record lives outside SwiftData's zone. Conditional saves only advance its version.
+Only a locally enabled installation with Always location permission can advance the version. A known removed installation cannot advance it.
+Other devices wait for their recording device when the shared version is older. Any device can use an equal version.
+A newer shared version requires an app update. The publishing device includes every bundled translation of the reason in the same CloudKit save. The lockout screen matches the reader’s preferred languages, falls back to English, and uses the standard update instructions when no reason is available.
+The [publication model](../Specifications/CompatibilityPublication/README.md) checks bounded competing writes, recording eligibility, and receipt-based admission.
+
+The atomic App Group receipt preserves the highest observed version and its reason so the lockout can explain the change on relaunch. The receipt is excluded from backups.
+Transient failures permit offline access only after the same account and version passed verification.
+CloudKit must still identify that account. Missing, corrupt, unreadable, or blocked receipts do not grant offline access.
+`LocalDataCompatibilityTransport` reports this build's format through the same coordinator, which still checks the durable floor and saves a receipt. The cloud transport delegates to it only after CloudKit confirms `.noAccount`; restricted, indeterminate, and temporarily unavailable accounts remain blocking. A local receipt never substitutes for cloud publication or cloud offline evidence.
+
+`DataCompatibilityAdmission` binds an allowed decision to its domain and process epoch. Bootstrap selects local or cloud storage from that decision and checks the token after opening. An account change revokes it before a replacement container can be used, even if the same account returns.
+
+`AppGroupDataAccess` owns the durable receipt and requires an exact verified receipt before the share extension opens its local store in any audience. Widget reads use this same boundary: the published envelope must match the receipt's version and local/cloud domain, and a second receipt read rejects changes observed during the read. Missing or old-format payloads are empty caches; missing, withdrawn, or mismatched access is blocked. It does not contact CloudKit. Cloud account identity retains both its container identifier and CloudKit user-record name; the wire record still stores the user-record name in `accountID`.
+
+`WhereShutdownable.shutdown()` is terminal, idempotent retirement: cancel and join owned background tasks without erasing data, consent, or pending location samples. `WhereServices` retires recording first, then drains remote reconciliation, its explicitly owned live attribution observer, and issue invalidation. Immutable geometry readers own no observation. `LocationSource.stop()` is reversible physical acquisition control; it does not retire the source or recording authority. Derived App Intents services share the same ownership; only the app scope shuts them down.
+The app discards that service scope. Recovery creates a fresh scope after verification succeeds.
+This is a scope boundary: operations already in flight can finish, and existing data APIs have no new per-operation checks.
+
 `WhereServices` is a small struct of focused collaborators — add behavior to the
 one it belongs to rather than to a god-object:
 
@@ -46,7 +72,7 @@ one it belongs to rather than to a god-object:
   `setTrackedRegion(_:id:)`, plus `primaryRegions()` / `setPrimaryRegions(_:)`
   which surface and persist each region's picked `RegionAppearance` — color
   token, emoji, typed `RegionSymbol` — and pick order alongside the synced rows) — one row
-  per region, defaulting to the four until the user chooses in the onboarding /
+  per region, defaulting to California, New York and the EU until the user chooses in the onboarding /
   Settings region picker. Recording identity and synced status are split into
   immutable profiles, append-only nickname events and removal tombstones, and target-owned
   advisory check-ins rather than one mutable device row. Recording consent stays local.
@@ -62,13 +88,13 @@ one it belongs to rather than to a god-object:
   app + App Intents process attribute against the same synced set. Assemble
   services with `WhereServices.make(...)` (async — it reads the tracked set) in
   production. The synchronous `WhereServices.init` uses `RegionAttributor.shared`
-  (the default four) for tests/previews.
+  (the default set) for tests/previews.
 - **`DayJournal`** — the user-sourced writes: manual-day overlays
   (`addManualDay` / `overrideDay` / `addManualDays`), clears
   (`clearManualDay` / `clearYear` / `eraseAllData`), evidence, and issue
   dismissals. Writes await reminder/issue reconciliation and widget publication
   after committing. The local fan-out does not yet refresh daily summaries;
-  that gap is tracked in [`../TODOs.md`](../TODOs.md).
+  that gap is tracked in [Where backlog](https://linear.app/kve/view/1cdf347a9c54).
 - **`PlannedStayCoordinator`** — stores independent travel plans and an optional forecast home
   region. Each plan has a stable identity and inclusive arrival and departure windows.
   `create(_:)`, `update(_:)`, and `delete(stayID:)` affect one plan. Completed plans remain
@@ -91,7 +117,9 @@ one it belongs to rather than to a god-object:
 - **`DemoDataBuilder`** — writes the dataset the app's demo mode runs on into a
   given `WhereServices`: a plausible current year of living in New York with
   California trips, plus the backfills and corrected attributions a real year
-  has. Its configuration independently includes missing-day, border-drift,
+  has. The journal commits the GPS and manual entries together and publishes
+  one widget snapshot of the completed year.
+  Its configuration independently includes missing-day, border-drift,
   abrupt-change, and detected-flight fixtures; unchecked detector categories
   stay absent. The standard onboarding demo includes missing days. Bound to the
   current year and derived from it, so it normally stops at today and is the
@@ -276,12 +304,17 @@ one it belongs to rather than to a god-object:
   badge), `DailySummaryReconciler` (year-to-date recap),
   `DataIssueAlertReconciler` ("issues to resolve").
 - **`WidgetSnapshotPublisher`** — republishes the App Group snapshot the widgets
-  read, with a freshness policy for the independently aggregated data.
+  read, with a freshness policy for the independently aggregated data. The production
+  refresher captures its scope's admission and checks it before writing a
+  `PersistedWidgetSnapshot` envelope through `AppGroupDataAccess`. A retired
+  publisher cannot overwrite the recovered scope's payload. Access withdrawal and
+  recovery also request timeline reloads; WidgetKit owns delivery timing.
 - **`WidgetPresentationPublisher`** — atomically writes the device-local `WhereTheme`
   to its own App Group file and reloads WidgetKit without reading or rebuilding widget data.
 - **`BackupCoordinator`** — ZIP export/import via `ZIPFoundation`. Export pins
   tables, planned-stay and home-region revisions, sample-attribution revisions, and evidence blobs
-  to one generation-consistent snapshot. Merge preserves queued locations
+  to one generation-consistent snapshot. Export observes caller cancellation before compression
+  and reclaims an archive if compression finishes after cancellation. Merge preserves queued locations
   and the installation-local recording choice. Replace writes the archive into a new child generation,
   retains existing removal tombstones, and preserves the local choice before pending fixes are
   discarded. A prepared
@@ -293,7 +326,9 @@ one it belongs to rather than to a god-object:
   sidecar tombstone before clearing recovery, so a cold launch can repair a preference write
   that did not reach disk without offering the same archive again.
   Check-ins are deliberately neither exported nor restored because they are live advisory status.
-  Backup format **v7** retains independent stays, date windows, Home choices, optional motion,
+  Backup format **v8** adds Canadian subdivision IDs. An older importer rejects the
+  archive before changing any user data, including a manual-only backup moved between
+  accounts. Version 8 retains independent stays, date windows, Home choices, optional motion,
   and every sample-attribution revision. Merge preserves revision IDs and timestamps.
   Replace restores revisions into its new generation.
   The offline [`upgrade-backup.rb`](../Tools/upgrade-backup.rb) command upgrades earlier archives.
@@ -387,7 +422,7 @@ import WhereCore
 // Production wiring reads the tracked regions from the store to build the
 // attributor, so `make(...)` is the one public entry and is async. Tests and
 // previews use the synchronous `@_spi(Testing)` `init` instead (an explicit
-// attributor, default four) via `@_spi(Testing) import WhereCore`.
+// attributor, default set) via `@_spi(Testing) import WhereCore`.
 let services = try await WhereServices.make(
     store: try SwiftDataStore.make(storage: .cloudKit(
         appGroupIdentifier: "group.com.stuff.where"
@@ -451,7 +486,7 @@ rotates to a Reset child generation, and discards the retry queue only after com
 - **Failures surface.** Store methods are `async throws`. Errors are logged via
   `WhereLog`. Most callers propagate failure or retain honest failed state.
   The reminder badge still logs a failed scan and returns zero; that exception
-  is tracked in [`../TODOs.md`](../TODOs.md).
+  is tracked in [Where backlog](https://linear.app/kve/view/1cdf347a9c54).
 ## Testing
 
 Swift Testing in [`Tests/`](Tests) (`WhereCoreTests`), hosted in `StuffTestHost`.

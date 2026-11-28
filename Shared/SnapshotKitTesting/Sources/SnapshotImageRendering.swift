@@ -46,6 +46,10 @@ public enum SnapshotRenderingError: Error, Equatable, Sendable {
     case measurementReadinessTimedOut(name: String, budget: TimeInterval)
     /// A readiness timeout must be finite and positive.
     case invalidMeasurementHookTimeout(name: String, budget: TimeInterval)
+    /// Capture preparation did not complete before the effective settle ceiling.
+    case capturePreparationTimedOut(name: String, budget: TimeInterval)
+    /// A preparation timeout must be finite and positive.
+    case invalidCapturePreparationTimeout(name: String, budget: TimeInterval)
     /// Full-content measurement did not reach a stable height within the
     /// bounded fixed-point pass budget.
     case intrinsicHeightDidNotConverge(name: String, measuredHeights: [CGFloat])
@@ -87,6 +91,10 @@ extension SnapshotRenderingError: LocalizedError {
                 return "Snapshot \(name) has invalid measurement timeout \(budget); use a finite positive number of seconds."
             case let .measurementReadinessTimedOut(name, budget):
                 return "Snapshot \(name) measurement readiness did not complete within \(budget.formatted())s."
+            case let .capturePreparationTimedOut(name, budget):
+                return "Snapshot \(name) capture preparation did not complete within \(budget.formatted())s."
+            case let .invalidCapturePreparationTimeout(name, budget):
+                return "Snapshot \(name) has invalid capture preparation timeout \(budget); use a finite positive number of seconds."
             case let .intrinsicHeightDidNotConverge(name, measuredHeights):
                 let heights = measuredHeights.map { String(format: "%.1f", $0) }
                     .joined(separator: ", ")
@@ -97,12 +105,12 @@ extension SnapshotRenderingError: LocalizedError {
                     .joined(separator: ", ")
                 return "Snapshot \(name) two-axis full-content size did not converge: \(sizes)."
             case let .fullContentSizeExceedsLimit(
-            name,
-            pixelWidth,
-            pixelHeight,
-            maximumPixelDimension,
-            maximumPixelCount,
-        ):
+                name,
+                pixelWidth,
+                pixelHeight,
+                maximumPixelDimension,
+                maximumPixelCount,
+            ):
                 return "Snapshot \(name) would render at \(pixelWidth)×\(pixelHeight) pixels; two-axis captures are limited to \(maximumPixelDimension) pixels per dimension and \(maximumPixelCount) pixels total."
             case let .pngEncodingFailed(name):
                 return "Snapshot \(name) could not be encoded as a PNG image."
@@ -131,6 +139,11 @@ extension SnapshotRenderingError: LocalizedError {
 /// trait-bridged key in `SnapshotKit`) and can render a deterministic end-state
 /// of motion that would otherwise never settle.
 ///
+/// `prepareForCapture` runs after capture hosting and layout, before the first
+/// settle. Use it for deterministic fixture readiness that does not need settled
+/// UI. It must not change measured height; use `onReadyToMeasure` for that work.
+/// The effective settle ceiling bounds preparation. Errors abort capture, and
+/// hooks must cooperate with cancellation.
 /// `onReadyToSnapshot` (a case's pre-capture hook) runs once, after the content
 /// has settled and before the accessibility parse / cursor hiding / capture —
 /// the deterministic point to focus a field or trigger a presented state. Its
@@ -178,11 +191,13 @@ public func renderSnapshotImage(
     named name: String,
     sizing: SnapshotSizing = .fixed,
     safeAreaInsets: UIEdgeInsets? = .zero,
+    scenePolicy: SnapshotConfiguration.Frame.ScenePolicy = .automatic,
     isAccessibility: Bool = false,
     measurementReadiness: SnapshotMeasurementReadiness = .sameAsCapture,
     onReadyToMeasure: (@MainActor () async throws -> Void)? = nil,
     measurementHookTimeout: TimeInterval? = nil,
     settle: SnapshotSettle = .settled,
+    prepareForCapture: (@MainActor () async throws -> Void)? = nil,
     onReadyToSnapshot: (@MainActor () async -> Void)? = nil,
 ) async throws -> UIImage {
     let settleTimeoutPolicy = try SnapshotSettleTimeoutPolicy.fromEnvironment()
@@ -191,11 +206,13 @@ public func renderSnapshotImage(
         named: name,
         sizing: sizing,
         safeAreaInsets: safeAreaInsets,
+        scenePolicy: scenePolicy,
         isAccessibility: isAccessibility,
         measurementReadiness: measurementReadiness,
         onReadyToMeasure: onReadyToMeasure,
         measurementHookTimeout: measurementHookTimeout,
         settle: settle,
+        prepareForCapture: prepareForCapture,
         onReadyToSnapshot: onReadyToSnapshot,
         settleTimeoutPolicy: settleTimeoutPolicy,
         timing: SnapshotCaptureTiming(identifier: name, isEnabled: false),
@@ -205,16 +222,24 @@ public func renderSnapshotImage(
 /// A finished capture: the image to compare, and the PNG bytes it was
 /// round-tripped through.
 ///
-/// Both, because they answer different questions and re-deriving either costs a
-/// full encode or decode: `assertSnapshot` wants the image, while the reference
-/// byte-comparison (``compareAgainstReference(capturedPNG:referenceURL:)``) wants
-/// exactly the bytes that would be written to disk.
+/// Sheets compose the normalized panel images and attach their map to the composed PNG.
+/// Ordinary reference assertions, review diagnostics, and PNG export reuse the encoded bytes.
 @_spi(Testing) public struct SnapshotCapture {
     public let image: UIImage
     public let pngData: Data
 }
 
-/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:onReadyToSnapshot:)``
+extension SnapshotCapture {
+    /// Preserve scale so comparison sees the same pixels as the PNG on disk.
+    init(normalizing image: UIImage, named name: String) throws {
+        guard let pngData = image.pngData(),
+              let decoded = UIImage(data: pngData, scale: image.scale)
+        else { throw SnapshotRenderingError.pngEncodingFailed(name: name) }
+        self.init(image: decoded, pngData: pngData)
+    }
+}
+
+/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:scenePolicy:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:prepareForCapture:onReadyToSnapshot:)``
 /// with a caller-supplied phase recorder, so `assertSnapshots` can attribute the
 /// capture *and* the comparison that follows it to one line of output, and can
 /// compare the captured bytes against the reference without re-encoding.
@@ -224,27 +249,33 @@ public func renderSnapshotImage(
     named name: String,
     sizing: SnapshotSizing,
     safeAreaInsets: UIEdgeInsets?,
+    scenePolicy: SnapshotConfiguration.Frame.ScenePolicy = .automatic,
     isAccessibility: Bool,
     measurementReadiness: SnapshotMeasurementReadiness,
     onReadyToMeasure: (@MainActor () async throws -> Void)?,
     measurementHookTimeout: TimeInterval? = nil,
     settle: SnapshotSettle,
+    captureAfterMeasurement: Bool = false,
+    prepareForCapture: (@MainActor () async throws -> Void)? = nil,
     onReadyToSnapshot: (@MainActor () async -> Void)?,
     settleTimeoutPolicy: SnapshotSettleTimeoutPolicy,
     timing: SnapshotCaptureTiming,
 ) async throws -> SnapshotCapture {
-    try await SnapshotCaptureLock.withLock {
-        try Task.checkCancellation()
-        return try await renderSnapshotImageLocked(
+    try await SnapshotCaptureLock.withHost { window in
+        try await renderSnapshotCaptureLocked(
             of: viewController,
+            hostWindow: window,
             named: name,
             sizing: sizing,
             safeAreaInsets: safeAreaInsets,
+            scenePolicy: scenePolicy,
             isAccessibility: isAccessibility,
             measurementReadiness: measurementReadiness,
             onReadyToMeasure: onReadyToMeasure,
             measurementHookTimeout: measurementHookTimeout,
             settle: settle,
+            captureAfterMeasurement: captureAfterMeasurement,
+            prepareForCapture: prepareForCapture,
             onReadyToSnapshot: onReadyToSnapshot,
             settleTimeoutPolicy: settleTimeoutPolicy,
             timing: timing,
@@ -253,41 +284,85 @@ public func renderSnapshotImage(
 }
 
 /// The capture body of
-/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:onReadyToSnapshot:)``,
+/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:scenePolicy:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:prepareForCapture:onReadyToSnapshot:)``,
 /// run while holding ``SnapshotCaptureLock``.
 @MainActor
-private func renderSnapshotImageLocked(
+func renderSnapshotCaptureLocked(
     of viewController: UIViewController,
+    hostWindow window: UIWindow,
     named name: String,
     sizing: SnapshotSizing,
     safeAreaInsets: UIEdgeInsets?,
+    scenePolicy: SnapshotConfiguration.Frame.ScenePolicy = .automatic,
     isAccessibility: Bool,
     measurementReadiness: SnapshotMeasurementReadiness,
     onReadyToMeasure: (@MainActor () async throws -> Void)?,
     measurementHookTimeout: TimeInterval?,
     settle: SnapshotSettle,
+    captureAfterMeasurement: Bool = false,
+    prepareForCapture: (@MainActor () async throws -> Void)? = nil,
     onReadyToSnapshot: (@MainActor () async -> Void)?,
     settleTimeoutPolicy: SnapshotSettleTimeoutPolicy,
     timing: SnapshotCaptureTiming,
 ) async throws -> SnapshotCapture {
+    let initialContentFrame = viewController.view.frame
+    // Reparent before configuring the host so an existing hierarchy cannot apply
+    // the requested insets once before and once after capture hosting.
+    if viewController.parent != nil || viewController.view.superview != nil {
+        removeChildAfterCapture(viewController)
+    }
+
     func capture() async throws -> SnapshotCapture {
-        // `hostKeyWindow()` is the specific window `StuffTestHost` stamps with
-        // `isMainTestHostWindow` — the guaranteed root window we set up, not
-        // merely whatever window happens to be key. So this is stable regardless
-        // of any transient key-window changes during a capture.
-        guard let window = hostKeyWindow(), let hostRoot = window.rootViewController else {
+        guard let hostRoot = window.rootViewController else {
             preconditionFailure(
                 "SnapshotKitTesting requires the StuffTestHost key window. Run snapshot tests in a hosted bundle.",
             )
         }
 
-        let initialContentFrame = viewController.view.frame
+        let initialScene = window.windowScene
+        let initialKeyWindow = initialScene?.keyWindow
+        let initialWindowFrame = window.frame
+        let initialHostFrame = hostRoot.view.frame
+        let initialAdditionalInsets = hostRoot.additionalSafeAreaInsets
+        let wasKeyWindow = window.isKeyWindow
+        let wasHidden = window.isHidden
         let animationsWereEnabled = UIView.areAnimationsEnabled
         UIView.setAnimationsEnabled(false)
         defer {
             viewController.view.frame = initialContentFrame
             viewController.traitOverrides.remove(SnapshotCaptureTrait.self)
+            hostRoot.additionalSafeAreaInsets = initialAdditionalInsets
+            window.windowScene = initialScene
+            window.frame = initialWindowFrame
+            hostRoot.view.frame = initialHostFrame
+            window.isHidden = wasHidden
+            if wasKeyWindow {
+                window.makeKey()
+            } else {
+                window.resignKey()
+                initialKeyWindow?.makeKey()
+            }
+            window.layoutIfNeeded()
             UIView.setAnimationsEnabled(animationsWereEnabled)
+        }
+
+        if let safeAreaInsets {
+            // Regular-width phone bars require a scene to keep their height stable.
+            // Other synthetic layouts detach unless explicitly retained, so physical regions cannot
+            // truncate their titles or move controls into overflow.
+            let retainsScene: Bool = if scenePolicy == .retained {
+                true
+            } else if case .fixed = sizing {
+                viewController.traitCollection.horizontalSizeClass == .regular
+                    && viewController.traitCollection.userInterfaceIdiom == .phone
+            } else {
+                false
+            }
+            if !retainsScene {
+                window.windowScene = nil
+                window.makeKeyAndVisible()
+            }
+            hostRoot.additionalSafeAreaInsets = safeAreaInsets
         }
 
         // Set on the content controller itself (not a wrapper) so it survives
@@ -296,7 +371,11 @@ private func renderSnapshotImageLocked(
         // surfaces it to SwiftUI as `\.isCapturingSnapshot`.
         viewController.traitOverrides[SnapshotCaptureTrait.self] = true
 
-        try await resolveContentSize(
+        if case .fixed = sizing {
+            resizeHostWindow(window, root: hostRoot, to: initialContentFrame.size)
+        }
+
+        let measuredWrapper = try await resolveContentSize(
             of: viewController,
             named: name,
             sizing: sizing,
@@ -305,7 +384,10 @@ private func renderSnapshotImageLocked(
             measurementHookMaximumDuration: measurementHookTimeout
                 .map { $0 * settleTimeoutPolicy.multiplier }
                 ?? settleTimeoutPolicy.maximumDuration(for: settle),
+            safeAreaInsets: safeAreaInsets,
             hostedIn: hostRoot,
+            retainWrapper: captureAfterMeasurement && !isAccessibility && settle == .settled
+                && prepareForCapture == nil && onReadyToSnapshot == nil,
             window: window,
             timing: timing,
             settleTimeoutPolicy: settleTimeoutPolicy,
@@ -314,26 +396,57 @@ private func renderSnapshotImageLocked(
         let captureViewController: UIViewController = isAccessibility
             ? AccessibilitySnapshotViewController(wrapping: viewController)
             : viewController
-        let wrappingViewController = SnapshotWrappingViewController(captureViewController)
+        let wrappingViewController = measuredWrapper ??
+            SnapshotWrappingViewController(captureViewController)
 
         // Host inside the already-appeared StuffTestHost root VC. Adding a child VC
         // (and its view) to an on-screen, appeared parent drives the real UIKit
         // appearance lifecycle (verified: `viewWillAppear`/`viewDidAppear`/SwiftUI
         // `onAppear` all fire through the containment forwarding — no manual
         // `beginAppearanceTransition` needed).
-        timing.measure(.host) {
-            hostChildForCapture(wrappingViewController, in: hostRoot)
+        let adjustedInsetsAfterHosting = timing.measure(.host) {
+            if measuredWrapper != nil {
+                wrappingViewController.view.frame.size = viewController.view.frame.size
+                timing.captureMode = .afterMeasurement
+            } else {
+                hostChildForCapture(wrappingViewController, in: hostRoot)
+            }
             wrappingViewController.view.setNeedsLayout()
             CATransaction.performWithoutAnimation(wrappingViewController.view.layoutIfNeeded)
+            return reconcileCaptureInsets(safeAreaInsets, in: hostRoot)
         }
-        defer { removeChildAfterCapture(wrappingViewController) }
+        defer {
+            removeChildAfterCapture(viewController)
+            if captureViewController !== viewController {
+                removeChildAfterCapture(captureViewController)
+            }
+            removeChildAfterCapture(wrappingViewController)
+        }
 
+        if let prepareForCapture {
+            try await timing.measure(.preparationHook) {
+                try await runSnapshotPreparationHook(
+                    named: name,
+                    maximumDuration: settleTimeoutPolicy.maximumDuration(for: settle),
+                    hook: prepareForCapture,
+                )
+            }
+            wrappingViewController.view.setNeedsLayout()
+            CATransaction.performWithoutAnimation(wrappingViewController.view.layoutIfNeeded)
+            reconcileCaptureInsets(safeAreaInsets, in: hostRoot)
+        }
+
+        // A detached measurement host can apply its synthetic insets during layout.
+        // Native scene chrome can continue moving after a correction. In either case,
+        // check the insets again after yielding to UIKit below.
+        let canDrawAfterLayout = measuredWrapper != nil &&
+            !(adjustedInsetsAfterHosting && window.windowScene != nil)
         try await throwIfUnsettled(
             timing.measure(.settle) {
                 await settleForCapture(
                     wrappingViewController.view,
                     named: name,
-                    settle: settle,
+                    settle: canDrawAfterLayout ? .immediate : settle,
                     timing: timing,
                     timeoutPolicy: settleTimeoutPolicy,
                 )
@@ -342,6 +455,23 @@ private func renderSnapshotImageLocked(
             of: viewController,
             named: name,
         )
+
+        if reconcileCaptureInsets(safeAreaInsets, in: hostRoot) {
+            try await throwIfUnsettled(
+                timing.measure(.settle) {
+                    await settleForCapture(
+                        wrappingViewController.view,
+                        named: name,
+                        settle: settle,
+                        timing: timing,
+                        timeoutPolicy: settleTimeoutPolicy,
+                    )
+                },
+                phase: "native inset reconciliation",
+                of: viewController,
+                named: name,
+            )
+        }
 
         // The pre-capture hook sees fully settled content, then its own
         // effects (a focused field, a presented state) are settled before the
@@ -368,6 +498,36 @@ private func renderSnapshotImageLocked(
             )
         }
 
+        // A pane can restore its anchor when the measurement host is replaced.
+        // Full-content sizing must include its first row even when that late
+        // scroll request survives expansion to the complete content height.
+        if case .intrinsic = sizing,
+           let scrollView = viewController.view.viewportFillingScrollContentExtent?.scrollView,
+           abs(scrollView.contentOffset.y + scrollView.adjustedContentInset.top) > 0.5
+        {
+            CATransaction.performWithoutAnimation {
+                scrollView.setContentOffset(
+                    CGPoint(x: scrollView.contentOffset.x, y: -scrollView.adjustedContentInset.top),
+                    animated: false,
+                )
+                wrappingViewController.view.layoutIfNeeded()
+            }
+            try await throwIfUnsettled(
+                timing.measure(.settle) {
+                    await settleForCapture(
+                        wrappingViewController.view,
+                        named: name,
+                        settle: settle,
+                        timing: timing,
+                        timeoutPolicy: settleTimeoutPolicy,
+                    )
+                },
+                phase: "full-content scroll reset",
+                of: viewController,
+                named: name,
+            )
+        }
+
         // Parse accessibility only after the content has settled, so the
         // annotation reflects the loaded/revealed state (not a placeholder).
         // A raised settle floor opts accessibility rendering into a preparation
@@ -382,9 +542,6 @@ private func renderSnapshotImageLocked(
         {
             func parseAccessibility() {
                 accessibilityViewController.parseAccessibility()
-                wrappingViewController.view.frame.size = accessibilityViewController.view.frame.size
-                wrappingViewController.view.setNeedsLayout()
-                CATransaction.performWithoutAnimation(wrappingViewController.view.layoutIfNeeded)
             }
 
             if case .settledAtLeast = settle {
@@ -408,6 +565,10 @@ private func renderSnapshotImageLocked(
             }
             timing.measure(.accessibilityParse) {
                 parseAccessibility()
+                accessibilityViewController.sizeToFitAnnotations()
+                wrappingViewController.view.frame.size = accessibilityViewController.view.frame.size
+                wrappingViewController.view.setNeedsLayout()
+                CATransaction.performWithoutAnimation(wrappingViewController.view.layoutIfNeeded)
             }
         }
 
@@ -417,34 +578,28 @@ private func renderSnapshotImageLocked(
 
         // Drain rendering intermediates before returning to the async caller.
         // Only the normalized image and PNG bytes escape this synchronous pool.
-        return try autoreleasepool {
-            let image = timing.measure(.tileStitch) {
-                tileAndStitchImage(of: wrappingViewController, timing: timing)
-            }
-            // Preserve scale so comparison sees the same pixels as the disk artifact.
-            return try timing.measure(.pngRoundTrip) {
-                guard let pngData = image.pngData(),
-                      let decoded = UIImage(data: pngData, scale: image.scale)
-                else {
-                    throw SnapshotRenderingError.pngEncodingFailed(name: name)
+        func render() throws -> SnapshotCapture {
+            try autoreleasepool {
+                let image = timing.measure(.tileStitch) {
+                    tileAndStitchImage(of: wrappingViewController, timing: timing)
                 }
-                return SnapshotCapture(image: decoded, pngData: pngData)
+                return try timing.measure(.pngRoundTrip) {
+                    try SnapshotCapture(normalizing: image, named: name)
+                }
             }
         }
-    }
-
-    if let safeAreaInsets {
-        return try await swizzle(
-            safeAreaInsets: safeAreaInsets,
-            for: viewController,
-            operation: capture,
-        )
+        if let safeAreaInsets {
+            return try await swizzle(safeAreaInsets: safeAreaInsets, for: viewController) {
+                try render()
+            }
+        }
+        return try render()
     }
     return try await capture()
 }
 
 extension SnapshotMeasurementReadiness {
-    fileprivate func resolvedSettle(captureSettle: SnapshotSettle) -> SnapshotSettle {
+    func resolvedSettle(captureSettle: SnapshotSettle) -> SnapshotSettle {
         switch self {
             case .sameAsCapture:
                 captureSettle
@@ -460,7 +615,7 @@ extension SnapshotMeasurementReadiness {
 /// via the full `addChild` → attach-view → `didMove` contract, so the child — and
 /// the SwiftUI content it hosts — runs its real appearance lifecycle.
 @MainActor
-private func hostChildForCapture(_ child: UIViewController, in hostRoot: UIViewController) {
+func hostChildForCapture(_ child: UIViewController, in hostRoot: UIViewController) {
     hostRoot.addChild(child)
     child.view.frame = CGRect(origin: .zero, size: child.view.frame.size)
     hostRoot.view.addSubview(child.view)
@@ -469,10 +624,38 @@ private func hostChildForCapture(_ child: UIViewController, in hostRoot: UIViewC
 
 /// Tears down a controller hosted by ``hostChildForCapture(_:in:)``.
 @MainActor
-private func removeChildAfterCapture(_ child: UIViewController) {
+func removeChildAfterCapture(_ child: UIViewController) {
     child.willMove(toParent: nil)
     child.view.removeFromSuperview()
     child.removeFromParent()
+}
+
+/// Reconciles native ancestor clearance after containment has updated scene geometry.
+@MainActor
+@discardableResult
+private func reconcileCaptureInsets(_ requested: UIEdgeInsets?, in root: UIViewController) -> Bool {
+    guard let requested else { return false }
+    let actual = root.view.safeAreaInsets
+    guard actual != requested else { return false }
+    let additional = root.additionalSafeAreaInsets
+    root.additionalSafeAreaInsets = UIEdgeInsets(
+        top: additional.top + requested.top - actual.top,
+        left: additional.left + requested.left - actual.left,
+        bottom: additional.bottom + requested.bottom - actual.bottom,
+        right: additional.right + requested.right - actual.right,
+    )
+    root.view.setNeedsLayout()
+    CATransaction.performWithoutAnimation(root.view.layoutIfNeeded)
+    return true
+}
+
+/// Keeps native chrome aligned with the synthetic viewport after scene isolation.
+@MainActor
+private func resizeHostWindow(_ window: UIWindow, root: UIViewController, to size: CGSize) {
+    window.frame.size = size
+    root.view.frame = window.bounds
+    window.setNeedsLayout()
+    CATransaction.performWithoutAnimation(window.layoutIfNeeded)
 }
 
 /// For measured-content sizing, hosts the content at the initial viewport with
@@ -496,11 +679,8 @@ private func removeChildAfterCapture(_ child: UIViewController) {
 /// follows the same bounded process with one viewport-filling scroll descendant
 /// supplying both dimensions, then validates the rendered pixel allocation.
 ///
-/// The content is hosted through a throwaway wrapper added as a child of the
-/// appeared host root (not a bare subview): only a real appearance transition
-/// starts the content's `.task`/`onAppear`. The wrapper is torn down and the
-/// content detached before returning, so the caller can re-parent the same view
-/// controller into the capture wrapper.
+/// The appeared host root drives the content's `.task` and `onAppear`. When
+/// requested, successful measurement transfers the attached wrapper to capture.
 @MainActor
 private func resolveContentSize(
     of viewController: UIViewController,
@@ -509,18 +689,20 @@ private func resolveContentSize(
     settle: SnapshotSettle,
     onReadyToMeasure: (@MainActor () async throws -> Void)?,
     measurementHookMaximumDuration: TimeInterval,
+    safeAreaInsets: UIEdgeInsets?,
     hostedIn hostRoot: UIViewController,
+    retainWrapper: Bool,
     window: UIWindow,
     timing: SnapshotCaptureTiming,
     settleTimeoutPolicy: SnapshotSettleTimeoutPolicy,
-) async throws {
+) async throws -> SnapshotWrappingViewController? {
     let probeSize: CGSize
     switch sizing {
         case .fixed:
             if onReadyToMeasure != nil {
                 throw SnapshotRenderingError.measurementHookRequiresIntrinsicSizing(name: name)
             }
-            return
+            return nil
         case let .intrinsic(width, _):
             probeSize = CGSize(width: width, height: max(window.bounds.height, 1))
         case let .fullContent2D(minimumSize):
@@ -531,21 +713,23 @@ private func resolveContentSize(
     }
 
     let probeWrapper = timing.measure(.intrinsicMeasure) {
+        resizeHostWindow(window, root: hostRoot, to: probeSize)
         viewController.view.frame = CGRect(origin: .zero, size: probeSize)
 
         let wrapper = SnapshotWrappingViewController(viewController)
         hostChildForCapture(wrapper, in: hostRoot)
         wrapper.view.setNeedsLayout()
         CATransaction.performWithoutAnimation(wrapper.view.layoutIfNeeded)
+        reconcileCaptureInsets(safeAreaInsets, in: hostRoot)
         return wrapper
     }
+    var transferred = false
     defer {
-        // Detach the content VC from the probe wrapper first (so the caller can
-        // re-wrap it), then tear the probe wrapper down — including on a hook
-        // timeout or cancellation.
-        viewController.willMove(toParent: nil)
-        viewController.removeFromParent()
-        removeChildAfterCapture(probeWrapper)
+        if !transferred {
+            viewController.willMove(toParent: nil)
+            viewController.removeFromParent()
+            removeChildAfterCapture(probeWrapper)
+        }
     }
 
     if let onReadyToMeasure {
@@ -605,6 +789,7 @@ private func resolveContentSize(
                 var measuredHeights = [measured.height]
                 var didConverge = false
                 for _ in 0 ..< 10 {
+                    resizeHostWindow(window, root: hostRoot, to: measured)
                     viewController.view.frame = CGRect(origin: .zero, size: measured)
                     probeWrapper.view.frame.size = measured
                     CATransaction.performWithoutAnimation(probeWrapper.view.layoutIfNeeded)
@@ -666,6 +851,7 @@ private func resolveContentSize(
                     named: name,
                 )
                 timing.measure(.intrinsicMeasure) {
+                    resizeHostWindow(window, root: hostRoot, to: measurement.size)
                     viewController.view.frame = CGRect(origin: .zero, size: measurement.size)
                     probeWrapper.view.frame.size = measurement.size
                     CATransaction.performWithoutAnimation(probeWrapper.view.layoutIfNeeded)
@@ -705,6 +891,8 @@ private func resolveContentSize(
                 }
             }
     }
+    transferred = retainWrapper
+    return retainWrapper ? probeWrapper : nil
 }
 
 private let maximumTwoAxisPixelDimension = 32000
@@ -769,7 +957,7 @@ extension UIView {
     /// does not reliably report its full height through `sizeThatFits`. Restricting the
     /// fallback to full-width scrolling content avoids expanding an intentionally
     /// narrow nested scroller inside an otherwise intrinsic component.
-    fileprivate func fullScrollContentHeight(exceeding intrinsicHeight: CGFloat) -> CGFloat? {
+    func fullScrollContentHeight(exceeding intrinsicHeight: CGFloat) -> CGFloat? {
         scrollMeasurementDescendants
             .compactMap { view -> CGFloat? in
                 guard let scrollView = view as? UIScrollView else { return nil }

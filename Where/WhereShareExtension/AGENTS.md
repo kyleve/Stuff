@@ -20,9 +20,14 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   generated `LocalizedStringResource` symbols.
 - No test bundle. The store write contract is covered from **WhereCore** store
   tests. This target's own compose/save model (`ShareEvidenceModel`) is
-  untested. Tracked in [`Where/TODOs.md`](../TODOs.md).
+  untested. Tracked in [Where backlog](https://linear.app/kve/view/1cdf347a9c54).
 
 ## Invariants
+
+- Before any shared store opens locally, require the app's verified receipt for this exact data version.
+  Missing, unreadable, blocked, or mismatched receipts show Open Where and must not open history.
+  Keep the receipt read local and require an access checker in every build. Preview fixtures supply a concrete verified receipt.
+  Guard: `DataCompatibilityReceiptTests` in WhereCore.
 
 - **Writes directly through `SwiftDataStore.perform { write(evidence:blob:) }`,
   not `WhereServices`/`DayJournal`.** A short-lived share process must not spin

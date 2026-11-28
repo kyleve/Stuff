@@ -28,8 +28,8 @@ struct OnboardingThemeSelectionView: View {
                 }
                 .padding(.horizontal, stylesheet.spacing.xxxLarge)
                 .padding(.vertical, stylesheet.spacing.xxxLarge)
-                .frame(maxWidth: stylesheet.onboarding.maxWidth, minHeight: geometry.size.height)
-                .frame(maxWidth: .infinity)
+                .frame(minHeight: geometry.size.height)
+                .whereContentRoot()
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
@@ -46,7 +46,6 @@ struct OnboardingThemeSelectionView: View {
 #if DEBUG
     private struct OnboardingThemeSelectionSnapshotRoot: View {
         @State var selection: WhereTheme
-        @Environment(\.stylesheet) private var stylesheet
 
         var body: some View {
             ZStack {
@@ -63,18 +62,29 @@ struct OnboardingThemeSelectionView: View {
 
     extension OnboardingThemeSelectionView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            let configurations = [SnapshotConfiguration].fullContentScreenRepresentative + [
-                SnapshotConfiguration(layoutDirection: .rightToLeft, device: .iPhoneFullContent),
-                SnapshotConfiguration(layoutDirection: .rightToLeft, device: .iPadFullContent),
-            ]
+            // Selection is supplied and specimen artwork preserves layout. Load it
+            // before final settling, which still covers publication into mounted cards.
+            let configurations = [SnapshotConfiguration]
+                .fullContentPhoneLightDarkWithAX5AndAnnotations + [
+                    SnapshotConfiguration(contrast: .increased, device: .iPhoneFullContent),
+                    SnapshotConfiguration(device: .iPadFullContent),
+                    SnapshotConfiguration(device: .iPadFullContent, snapshotType: .accessibility),
+                    // Keep the wider-column wrapping and picker placement at AX5.
+                    SnapshotConfiguration(dynamicType: .accessibility5, device: .iPadFullContent),
+                ]
             return [
-                onboardingSnapshot(name: "Standard", configurations: configurations) {
+                onboardingSnapshot(
+                    name: "Standard",
+                    configurations: configurations,
+                    measurementReadiness: .immediate,
+                ) {
                     OnboardingThemeSelectionSnapshotRoot(selection: .standard)
                 },
                 onboardingSnapshot(
                     name: "Alternate",
                     configurations: .fullContentPhoneLightDark,
                     theme: .alternate,
+                    measurementReadiness: .immediate,
                 ) {
                     OnboardingThemeSelectionSnapshotRoot(selection: .alternate)
                 },

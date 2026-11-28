@@ -18,53 +18,80 @@ func captureConfiguredSnapshot(
     onReadyToMeasure: (@MainActor () async throws -> Void)?,
     measurementHookTimeout: TimeInterval?,
     settle: SnapshotSettle,
+    prepareForCapture: (@MainActor () async throws -> Void)? = nil,
     onReadyToSnapshot: (@MainActor () async -> Void)?,
+    captureMode: SnapshotCaptureMode = .standard,
     timeoutPolicy: SnapshotSettleTimeoutPolicy,
     backgroundColor: UIColor = .clear,
 ) async throws -> ConfiguredSnapshotCapture {
-    let sizing: SnapshotSizing = switch configuration.device.size {
-        case .fixed: .fixed
-        case let .intrinsic(width): .intrinsic(
-                width: width ?? UIScreen.main.bounds.width,
-                minimumHeight: 0,
+    var retainedTiming: SnapshotCaptureTiming?
+    return try await SnapshotCaptureRetry.capture(named: name, operation: {
+        try await SnapshotCaptureLock.withHost { window in
+            let sizing: SnapshotSizing = switch configuration.device.size {
+                case .fixed: .fixed
+                case let .intrinsic(width): .intrinsic(
+                        width: width ?? window.bounds.width,
+                        minimumHeight: 0,
+                    )
+                case let .fullContent(width, minimumHeight): .intrinsic(
+                        width: width,
+                        minimumHeight: minimumHeight ?? 0,
+                    )
+                case let .fullContent2D(minimumSize): .fullContent2D(minimumSize: minimumSize)
+            }
+            let timing = retainedTiming ?? SnapshotCaptureTiming(
+                identifier: name,
+                isEnabled: SnapshotCaptureTiming.isEnabledByEnvironment,
+                sizing: sizing,
+                measurementReadiness: measurementReadiness,
+                captureSettle: settle,
             )
-        case let .fullContent(width, minimumHeight): .intrinsic(
-                width: width,
-                minimumHeight: minimumHeight ?? 0,
-            )
-        case let .fullContent2D(minimumSize): .fullContent2D(minimumSize: minimumSize)
-    }
-    let timing = SnapshotCaptureTiming(
-        identifier: name,
-        isEnabled: SnapshotCaptureTiming.isEnabledByEnvironment,
-        sizing: sizing,
-        measurementReadiness: measurementReadiness,
-        captureSettle: settle,
-    )
-    let capture = try await SnapshotCaptureRetry.capture(
-        named: name,
-        makeViewController: {
-            let controller = makeHostingController(for: view, configuration: configuration)
-            controller.view.backgroundColor = backgroundColor
-            return controller
-        },
-        capture: { controller in
-            try await renderSnapshotCapture(
-                of: controller,
+            retainedTiming = timing
+            timing.captureMode = .standard
+            let makeController = {
+                let controller = makeHostingController(
+                    for: view,
+                    configuration: configuration,
+                    hostWidth: window.bounds.width,
+                )
+                controller.view.backgroundColor = backgroundColor
+                return controller
+            }
+            if captureMode == .immediateComponent,
+               configuration.snapshotType == .standard,
+               settle == .immediate,
+               measurementReadiness.resolvedSettle(captureSettle: settle) == .immediate,
+               onReadyToMeasure == nil, prepareForCapture == nil, onReadyToSnapshot == nil,
+               let capture = try await captureImmediateComponentIfPossible(
+                   of: makeController(),
+                   in: window,
+                   configuration: configuration,
+                   named: name,
+                   timing: timing,
+                   timeoutPolicy: timeoutPolicy,
+               )
+            {
+                return ConfiguredSnapshotCapture(capture: capture, timing: timing)
+            }
+            let capture = try await renderSnapshotCaptureLocked(
+                of: makeController(),
+                hostWindow: window,
                 named: name,
                 sizing: sizing,
                 safeAreaInsets: configuration.device.safeAreaInsets.uiEdgeInsets,
+                scenePolicy: configuration.device.scenePolicy,
                 isAccessibility: configuration.snapshotType == .accessibility,
                 measurementReadiness: measurementReadiness,
                 onReadyToMeasure: onReadyToMeasure,
                 measurementHookTimeout: measurementHookTimeout,
                 settle: settle,
+                captureAfterMeasurement: captureMode == .afterMeasurement,
+                prepareForCapture: prepareForCapture,
                 onReadyToSnapshot: onReadyToSnapshot,
                 settleTimeoutPolicy: timeoutPolicy,
                 timing: timing,
             )
-        },
-        report: { print($0) },
-    )
-    return ConfiguredSnapshotCapture(capture: capture, timing: timing)
+            return ConfiguredSnapshotCapture(capture: capture, timing: timing)
+        }
+    }, report: { print($0) })
 }

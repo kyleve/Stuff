@@ -118,6 +118,8 @@ An invalid catalog renders a diagnostic instead of a partial map.
 
 The bottom bar switches between canvas/list modes and controls zoom, device, orientation, color scheme, Dynamic Type, contrast, layout direction, and bold text.
 These settings are kept only for the current Flyover session and are applied to screen content through SnapshotKit's trait renderer.
+Device-sized previews apply the selected phone or tablet idiom and orientation size classes.
+Fixed-size component previews inherit the host layout traits.
 On compact widths, the bar scrolls horizontally so every control remains reachable.
 Flyover seeds its own Broadway root for chrome.
 Registered screen content keeps the isolated styling environment supplied by its host app.
@@ -125,11 +127,14 @@ Registered screen content keeps the isolated styling environment supplied by its
 Overview content deliberately ignores hit testing so dozens of embedded navigation stacks cannot compete with the canvas.
 Its controls stay live.
 Open a card's inspector for native scrolling, navigation, buttons, and forms.
-The canvas live-loads the six visible frames nearest its viewport center and unloads them as they leave that set.
+The canvas live-loads the six visible frames nearest its viewport center after 200 milliseconds without viewport movement.
+Existing previews remain live while they stay in that set. Departed previews unload immediately.
+Panning and zooming defer replacement previews until movement settles, which limits repeated view and model construction.
 Other cards remain lightweight placeholders.
 Requesting one manually replaces automatic loading with that single pinned preview until it is paused.
 Opening the focused inspector unloads the underlying canvas previews.
 Variant builders are deferred and serialized, with a render opportunity between builds, so expensive preview-model construction cannot accumulate in one SwiftUI update.
+Cancelled queued requests finish without waiting for the active builder. Cancellation does not release another request's loading slot.
 The canvas also tracks the latest nonempty set of visible variant/generation loads.
 Snapshot capture awaits that production loading signal before intrinsic measurement, so a slow runner cannot size or capture a partially loaded canvas.
 Viewport or variant changes supersede stale completions.
@@ -190,6 +195,8 @@ before the exporter resets a screen, builds content, or captures an image.
 
 Hosted variants have a `FlyoverExportPolicy` with a fixed viewport by default.
 Snapshot-backed variants inherit their settle, readiness, and hook behavior.
+This includes `prepareForCapture`, which the hosted PNG adapter runs before the
+first capture settle. `onReadyToSnapshot` retains its post-settle behavior.
 Their frame matrix must resolve to one capture extent: fixed, intrinsic,
 full-content, or two-axis full-content. A mixed matrix has no resolved policy.
 The app must supply an explicit policy before export.

@@ -33,17 +33,19 @@ class XcodeCommandFixture:
             self._copy(command)
         for module in (
             "flaky_results.py",
+            "grouped_tests.py",
             "profile_results.py",
             "snapshot_reports.py",
             "test_runner.py",
+            "test_selection.py",
+            "repository.py",
             "xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
+        (self.root / ".git").mkdir()
         self._copy(".circleci/test_artifacts.py")
-        self._copy(".xcode-build-version")
-        self.expected_xcode_build = (
-            (self.root / ".xcode-build-version").read_text().strip()
-        )
+        self._copy(".xcode-version")
+        self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
         (self.root / "Project.swift").write_text('name: "ExampleSnapshotTests"\n')
         self._write_executable(
             self.root / "simulator",
@@ -56,14 +58,19 @@ import signal
 import sys
 import time
 
-Path(sys.argv[1]).write_text(str(os.getpid()))
+def publish(path, value):
+    destination = Path(path)
+    pending = destination.with_name(destination.name + ".tmp")
+    pending.write_text(str(value))
+    pending.replace(destination)
 
 def finish(received, _frame):
-    Path(sys.argv[2]).write_text(str(received))
+    publish(sys.argv[2], received)
     raise SystemExit(128 + received)
 
 signal.signal(signal.SIGINT, finish)
 signal.signal(signal.SIGTERM, finish)
+publish(sys.argv[1], os.getpid())
 while True:
     time.sleep(1)
 """
@@ -93,7 +100,8 @@ while True:
             "MISE_STATUS": "0",
             "TEST_STATUS": "0",
             "XCODE_OUTPUT": "passing",
-            "FAKE_XCODE_BUILD": self.expected_xcode_build,
+            "FAKE_XCODE_BUILD": "27B52",
+            "FAKE_XCODE_VERSION": self.expected_xcode_version,
             "XCRUN_OUTPUT": "valid",
         }
         environment.update(overrides or {})
@@ -102,6 +110,43 @@ while True:
 
     def command_log(self) -> str:
         return self.log.read_text() if self.log.exists() else ""
+
+    def grouped_modules(self):
+        self._write_executable(
+            self.bin / "swift",
+            """#!/bin/bash
+cat >/dev/null
+echo '{"CoreTests":["ReadTests","WriteTests"],"UITests":["ViewTests"]}'
+""",
+        )
+        (self.root / "Project.swift").write_text("""
+private let groupedLibraryTestNames: Set<String> = [
+    "CoreTests",
+    "UITests",
+]
+let targets = [
+        unitTests(
+            name: "CoreTests",
+            productDependency: "Core",
+            sources: ["Core/Tests/**"],
+        ),
+        unitTests(
+            name: "UITests",
+            productDependency: "UI",
+            sources: ["UI/Tests/**"],
+        ),
+]
+""")
+        for module, suites in (
+            ("Core", ["ReadTests", "WriteTests"]),
+            ("UI", ["ViewTests"]),
+        ):
+            folder = self.root / module / "Tests"
+            folder.mkdir(parents=True)
+            for suite in suites:
+                (folder / f"{suite}.swift").write_text(
+                    f"struct {suite} {{\n    @Test func works() {{}}\n}}\n"
+                )
 
     def test_artifacts(self, scheme: str) -> Path:
         root = self.root / "ci-test-build"
@@ -121,7 +166,7 @@ while True:
             "productsRoot": str(products.relative_to(root)),
             "schemes": {scheme: str(xctestrun.relative_to(root))},
             "sdkBuild": "fixture-sdk-build",
-            "xcodeBuild": self.expected_xcode_build,
+            "xcodeBuild": "27B52",
         }
         (root / "manifest.json").write_text(json.dumps(manifest))
         return root
@@ -165,7 +210,7 @@ exit "$status"
             """#!/bin/bash
 printf 'xcodebuild %s\\n' "$*" >>"$TOOL_LOG"
 if [ "$*" = "-version" ]; then
-  printf 'Xcode 27.0\\nBuild version %s\\n' "${FAKE_XCODE_BUILD:?}"
+  printf 'Xcode %s\\nBuild version %s\\n' "${FAKE_XCODE_VERSION:?}" "${FAKE_XCODE_BUILD:?}"
   exit 0
 fi
 case " $* " in
@@ -201,6 +246,11 @@ for argument in "$@"; do
   fi
   previous="$argument"
 done
+# The test treats a visible PID file as readiness to interrupt this process.
+publish_pid() {
+  printf '%s\\n' "$$" >"$XCODE_PID_FILE.tmp"
+  /bin/mv "$XCODE_PID_FILE.tmp" "$XCODE_PID_FILE"
+}
 case "${XCODE_OUTPUT:-passing}" in
   passing)
     printf '◇ Suite ValueTests started\\n'
@@ -213,19 +263,22 @@ case "${XCODE_OUTPUT:-passing}" in
     printf '✘ Test fails() failed after 0.001 seconds\\n'
     ;;
   zero) printf '** TEST SUCCEEDED **\\n' ;;
+  parameterized)
+    /usr/bin/python3 -c 'print("\\u200b✔ Test values(_:) with 5 test cases passed after 0.2 seconds.")'
+    ;;
   invalid-bytes)
     /usr/bin/printf '\\377split output\\n'
     printf '◇ Test works() started\\n'
     printf '✔ Test works() passed after 0.001 seconds\\n'
     ;;
   pipe-source)
-    printf '%s\\n' "$$" >"$XCODE_PID_FILE"
+    publish_pid
     exec /usr/bin/yes '◇ Test stillRunning() started'
     ;;
   hang)
-    printf '%s\\n' "$$" >"$XCODE_PID_FILE"
     trap 'printf INT >"$XCODE_EXIT_MARKER"; exit 130' INT
     trap 'printf TERM >"$XCODE_EXIT_MARKER"; exit 143' TERM
+    publish_pid
     if [ "${SPAWN_GRANDCHILD:-0}" = 1 ]; then
       /usr/bin/python3 "$SIGNAL_CHILD_SCRIPT" \
         "$XCODE_GRANDCHILD_PID_FILE" "$XCODE_GRANDCHILD_EXIT_MARKER" &
@@ -243,6 +296,10 @@ exit "${TEST_STATUS:-0}"
             self.bin / "xcrun",
             """#!/bin/bash
 printf 'xcrun %s\\n' "$*" >>"$TOOL_LOG"
+if [ "$*" = "--find swift" ]; then
+  command -v swift
+  exit
+fi
 if [ "$1" = xctest ]; then
   printf 'Host macro tests\\n'
   exit "${MACRO_TEST_STATUS:-0}"
@@ -334,6 +391,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                 skip_host_tests=skip_host_tests, macro_status=macro_status
             ):
                 fixture = self.fixture()
+                fixture.grouped_modules()
                 artifacts = fixture.root / "ci test build"
                 arguments = [
                     "--everything",
@@ -357,7 +415,8 @@ class XcodeCommandContractTests(unittest.TestCase):
                 )
                 manifest = json.loads((artifacts / "manifest.json").read_text())
                 self.assertEqual(
-                    {"Stuff-iOS-Tests", "StuffSnapshotTests"}, set(manifest["schemes"])
+                    {"Stuff-iOS-FullTests", "StuffSnapshotTests"},
+                    set(manifest["schemes"]),
                 )
                 self.assertIn(
                     "-destination generic/platform=iOS Simulator", fixture.command_log()
@@ -436,7 +495,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertIn("did not produce PeriscopeMacrosTests.xctest", result.stderr)
         self.assertNotIn("xcrun xctest", fixture.command_log())
 
-    def test_snapshot_run_rejects_a_different_xcode_build_before_generation(self):
+    def test_snapshot_run_rejects_a_different_xcode_minor_before_generation(self):
         fixture = self.fixture()
 
         result = fixture.run(
@@ -445,15 +504,36 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--skip-architecture",
             "--no-generate",
             "--no-build",
+            FAKE_XCODE_VERSION="27.1",
             FAKE_XCODE_BUILD="27A5228h",
         )
 
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn(
-            f"snapshot tests require Xcode build {fixture.expected_xcode_build}",
+            f"snapshot tests require Xcode {fixture.expected_xcode_version}",
             result.stderr,
         )
         self.assertNotIn("test-without-building", fixture.command_log())
+
+    def test_snapshot_run_accepts_builds_and_patches_of_the_same_minor(self):
+        for version, build in [
+            ("27.2", "27B48"),
+            ("27.2", "27B52"),
+            ("27.2.1", "27B99"),
+        ]:
+            with self.subTest(version=version, build=build):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--snapshots",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--no-build",
+                    FAKE_XCODE_VERSION=version,
+                    FAKE_XCODE_BUILD=build,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertIn("test-without-building", fixture.command_log())
 
     def test_unit_run_does_not_require_the_snapshot_xcode_build(self):
         fixture = self.fixture()
@@ -464,6 +544,7 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--no-generate",
             "--no-build",
             "CoreTests",
+            FAKE_XCODE_VERSION="27.1",
             FAKE_XCODE_BUILD="27A5228h",
         )
 
@@ -506,6 +587,64 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertNotIn("Testing flyover command", result.stdout)
         self.assertIn("test-without-building -xctestrun", fixture.command_log())
 
+    def test_grouped_artifacts_expand_module_filters_without_running_other_modules(
+        self,
+    ):
+        fixture = self.fixture()
+        fixture.grouped_modules()
+        artifacts = fixture.root / "ci-test-build"
+        build = fixture.run(
+            "test",
+            "--all",
+            "--no-generate",
+            "--skip-architecture",
+            "--skip-host-tests",
+            "--build-artifacts",
+            str(artifacts),
+        )
+        self.assertEqual(0, build.returncode, build.stdout + build.stderr)
+        manifest = json.loads((artifacts / "manifest.json").read_text())
+        self.assertEqual(
+            {
+                "ReadTests": "CoreTests",
+                "WriteTests": "CoreTests",
+                "ViewTests": "UITests",
+            },
+            manifest["groupedSuiteOwners"],
+        )
+        fixture.log.write_text("")
+        paths = fixture.root / "selected modules.txt"
+        paths.write_text("CoreTests\n")
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only-file",
+            str(paths),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        command = fixture.command_log()
+        self.assertIn("test-without-building -xctestrun", command)
+        self.assertIn("-only-testing:GroupedLibraryTests/ReadTests", command)
+        self.assertIn("-only-testing:GroupedLibraryTests/WriteTests", command)
+        self.assertNotIn("-only-testing:GroupedLibraryTests/ViewTests", command)
+        self.assertNotIn("xcrun --find swift", command)
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only",
+            "CoreTests/ViewTests",
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("CoreTests has no grouped test suite", result.stderr)
+        self.assertEqual(
+            1, fixture.command_log().count("test-without-building -xctestrun")
+        )
+
     def test_test_preserves_xcode_failure_through_the_progress_pipeline(self):
         fixture = self.fixture()
 
@@ -539,6 +678,22 @@ class XcodeCommandContractTests(unittest.TestCase):
 
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("this run matched no tests", result.stdout)
+
+    def test_parameterized_only_selection_is_not_reported_as_empty(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            XCODE_OUTPUT="parameterized",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("1 tests", result.stdout)
+        self.assertNotIn("this run matched no tests", result.stdout)
 
     def test_test_tolerates_unexpected_output_bytes_without_losing_test_counts(self):
         fixture = self.fixture()
@@ -591,6 +746,7 @@ exec /usr/bin/python3 "$@"
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("-only-testing:CoreTests", bundles_last.command_log())
+        self.assertIn("-scheme Stuff-iOS-Tests", bundles_last.command_log())
 
         all_last = self.fixture()
         result = all_last.run(
@@ -603,7 +759,22 @@ exec /usr/bin/python3 "$@"
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn("-only-testing:CoreTests", all_last.command_log())
-        self.assertIn("-scheme Stuff-iOS-Tests", all_last.command_log())
+        self.assertIn("-scheme Stuff-iOS-FullTests", all_last.command_log())
+
+        filtered = self.fixture()
+        result = filtered.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--all",
+            "--only",
+            "CoreTests/ValueTests",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-scheme Stuff-iOS-Tests", filtered.command_log())
+        self.assertNotIn("-scheme Stuff-iOS-FullTests", filtered.command_log())
+        self.assertIn("-only-testing:CoreTests/ValueTests", filtered.command_log())
 
         snapshots_last = self.fixture()
         result = snapshots_last.run(

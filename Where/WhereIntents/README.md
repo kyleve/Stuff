@@ -10,18 +10,22 @@ device-local `WhereTheme` atomically through the `@Dependency`-injected
 `AppDependencyManager`. The launch installs a stack built with
 [`WhereServices.forIntents(sharingStoreOf:)`](../WhereCore/Sources/WhereServices+Intents.swift)
 over the same `SwiftDataStore` it opened. An intent that fires earlier waits
-for that install rather than opening its own store. No GPS starts via
-`WhereCore`'s `IdleLocationSource`). They do read/write through the existing
+for that install rather than opening its own store. The handoff shares the app's exact services;
+intent handlers never start GPS). They do read/write through the existing
 collaborators (`reports`, `journal`) using a Gregorian calendar
 (`Calendar.whereIntents`, matching the domain's aggregation so year/day math
-lines up). They render with [`WhereUI`](../WhereUI/) snippet views. The
+lines up). They render with [`WhereUI`](../WhereUI) snippet views. The
 `AppShortcutsProvider` that gives Siri its spoken phrases lives in the **Where**
 app target (`WhereShortcuts`), not here, so App Intents metadata extraction
 always discovers it.
 
 The host injects its audience-specific App Group through `IntentServices`.
 `TodayRegionsIntent` uses that group for the optional widget-snapshot fast path
-and logs an App Group-open failure before falling back to the store report.
+through `AppGroupDataAccess`; missing or rejected evidence falls back to the
+already-admitted service report. The intent still resolves `currentContext()` first.
+
+A compatibility lockout releases installed services and fails pending and new intents with an actionable error.
+An intent that already resolved services can finish. The next verified session installs fresh services for later intents.
 
 ## Intents
 
@@ -31,7 +35,7 @@ and logs an App Group-open failure before falling back to the store report.
 |--------|---------|-------|
 | `DaysInRegionIntent` | "How many days in California this year?" | `ReportReader.yearReport` → `totals[region]` |
 | `RegionOnDateIntent` | "What region was I in on June 3?" | `yearReport.days` for that day |
-| `TodayRegionsIntent` | "Where am I today?" | `WidgetSnapshotStore` fast path, `yearReport` fallback |
+| `TodayRegionsIntent` | "Where am I today?" | `AppGroupDataAccess` verified snapshot fast path, `yearReport` fallback |
 
 ### Action (write)
 
@@ -51,7 +55,8 @@ The interactive wrapper that wires the button to an intent lives here, since `Wh
 ## Spotlight
 
 `RegionEntity` conforms to `IndexedEntity`.
-The user's **tracked** regions are indexed into Spotlight (`RegionSpotlightIndexer.indexRegions()`, called at app launch, re-run picks up changes).
+At launch, `RegionSpotlightIndexer.indexRegions()` removes any previously indexed country parents
+and indexes the user's **tracked** regions.
 A search for a region name surfaces Where and its day-count query.
 
 ## Shared types
@@ -59,7 +64,8 @@ A search for a region name surfaces Where and its day-count query.
 - `RegionEntity` (+ `RegionEntityQuery`) — the region parameter every intent operates on, the Spotlight-indexable entity, and the reload-safe parameter of the interactive snippet.
   It is an `AppEntity` (not an `AppEnum`) so its per-instance `displayRepresentation` can read `Region.localizedName` at runtime.
   App Intents requires an `AppEnum`'s `caseDisplayRepresentations` to be compile-time-constant literals, which would force restating RegionKit's region names here.
-  `entities(for:)` resolves **any available** region by id (so "days in Texas" answers even when untracked).
+  The query resolves any available region by ID and searches its localized name,
+  including untracked places such as Ontario.
   `suggestedEntities()` and the Spotlight index surface the user's **tracked** set (via `WhereServices.trackedRegions()`).
 
 ## Timing

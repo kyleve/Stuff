@@ -75,7 +75,9 @@ func waitUntil(
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: timeout)
     while clock.now < deadline {
-        if predicate() { return true }
+        if predicate() {
+            return true
+        }
         try? await Task.sleep(for: .milliseconds(2))
     }
     return predicate()
@@ -305,8 +307,9 @@ enum AppLogs {
 
 @LogScope("PhotoLogs")
 enum PhotoLogs {
+    /// The grouped test build needs this conformance visible to LogAttachment.json in another file.
     @LogEvent("event", level: .notice)
-    struct Event {
+    struct Event: Codable {
         @LogField(exposure: .restricted, kind: .identifier)
         var photoID: String
 

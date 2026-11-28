@@ -7,6 +7,39 @@
     "%lld" : {
 
     },
+    "adaptive.month.next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next month"
+          }
+        }
+      }
+    },
+    "adaptive.month.picker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
+          }
+        }
+      }
+    },
+    "adaptive.month.previous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous month"
+          }
+        }
+      }
+    },
     "appIcon.appearance.dark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2472,6 +2505,162 @@
         }
       }
     },
+    "compatibility.checking.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking that this version of Where can use your data."
+          }
+        }
+      }
+    },
+    "compatibility.checking.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking iCloud"
+          }
+        }
+      }
+    },
+    "compatibility.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "compatibility.permission.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device has recording turned on. Allow Always location access in Settings before it updates your shared data."
+          }
+        }
+      }
+    },
+    "compatibility.permission.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Background Recording"
+          }
+        }
+      }
+    },
+    "compatibility.preview.updateReason" : {
+      "comment" : "Example data change for the update-required screen preview and snapshots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The newer version changes how Where saves corrections to your location history."
+          }
+        }
+      }
+    },
+    "compatibility.recording.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Where needs a data update. Open the latest version on a device that records your location, then try again here."
+          }
+        }
+      }
+    },
+    "compatibility.recording.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Your Recording Device"
+          }
+        }
+      }
+    },
+    "compatibility.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "compatibility.update.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install a newer version of Where to open your location history on this device."
+          }
+        }
+      }
+    },
+    "compatibility.update.reasonTitle" : {
+      "comment" : "Label above the specific data format change that requires this device to update Where.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changed"
+          }
+        }
+      }
+    },
+    "compatibility.update.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Where"
+          }
+        }
+      }
+    },
+    "compatibility.verification.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the internet and check that you are signed in to iCloud, then try again. Your data will stay closed until Where can verify its version."
+          }
+        }
+      }
+    },
+    "compatibility.verification.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Verify Your Data"
+          }
+        }
+      }
+    },
     "demo.building.subtitle" : {
       "comment" : "Interstitial subtitle shown while demo mode's sample year is generated.",
       "extractionState" : "manual",
@@ -2804,6 +2993,105 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Next Launch Demo"
+          }
+        }
+      }
+    },
+    "developer.device.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "developer.device.layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display configuration"
+          }
+        }
+      }
+    },
+    "developer.device.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthetic layouts. Safe areas, system bars, keyboard behavior, and physical folding still require native validation."
+          }
+        }
+      }
+    },
+    "developer.device.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Demo"
+          }
+        }
+      }
+    },
+    "developer.device.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "developer.device.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device Layout Lab"
+          }
+        }
+      }
+    },
+    "developer.devices.duo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duo"
+          }
+        }
+      }
+    },
+    "developer.devices.phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        }
+      }
+    },
+    "developer.devices.tablet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
           }
         }
       }
@@ -4513,6 +4801,30 @@
         }
       }
     },
+    "locations.noRegion.description" : {
+      "comment" : "Instruction in the empty Locations detail pane when there are region cards to select.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select a region to see its calendar."
+          }
+        }
+      }
+    },
+    "locations.noRegion.title" : {
+      "comment" : "Heading in the empty Locations detail pane before a region is selected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No Region Selected"
+          }
+        }
+      }
+    },
     "locations.planning.assign" : {
       "comment" : "Menu action for assigning the planned stay to a primary-card region. The placeholder is the localized region name.",
       "extractionState" : "manual",
@@ -5925,6 +6237,18 @@
         }
       }
     },
+    "primary.card.clearSelectionHint" : {
+      "comment" : "Accessibility hint on a selected region card in the wide Locations layout.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deselects this region and closes its calendar."
+          }
+        }
+      }
+    },
     "primary.elsewhereOnly.description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6318,24 +6642,24 @@
         }
       }
     },
-    "regionMap.kind.attribution" : {
+    "regionMap.kind.display" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attribution"
+            "value" : "Display"
           }
         }
       }
     },
-    "regionMap.kind.attribution.footer" : {
+    "regionMap.kind.display.footer" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The simplified polygons the app uses to attribute coordinates today."
+            "value" : "The coastlines and region outlines shown on cards and maps."
           }
         }
       }
@@ -6351,24 +6675,24 @@
         }
       }
     },
-    "regionMap.kind.source" : {
+    "regionMap.kind.tracking" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Source"
+            "value" : "Tracking"
           }
         }
       }
     },
-    "regionMap.kind.source.footer" : {
+    "regionMap.kind.tracking.footer" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every feature decoded straight from the bundled GeoJSON, at full authored fidelity."
+            "value" : "The boundaries the app uses to match coordinates to regions."
           }
         }
       }
@@ -6436,7 +6760,18 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "That's the maximum of %lld — deselect one to choose another."
+            "value" : "You can select up to %lld regions. Tap a selected row to remove it."
+          }
+        }
+      }
+    },
+    "regionPicker.browseByCountry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse by country"
           }
         }
       }
@@ -6454,61 +6789,48 @@
         }
       }
     },
-    "regionPicker.loadError.title" : {
-      "comment" : "Title of an alert when the map fails to load.",
+    "regionPicker.overflowCount" : {
+      "comment" : "Selection heading after a backup merge has brought the total above the picker limit. The first number is how many rows appear at the top.",
       "extractionState" : "manual",
-      "isCommentAutoGenerated" : true,
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Couldn't load the map"
+            "state" : "translated",
+            "value" : "Showing %1$lld of %2$lld selected"
           }
         }
       }
     },
-    "regionPicker.map.accessibility" : {
+    "regionPicker.regionCount" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Map for picking your regions"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld region"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regions"
+                }
+              }
+            }
           }
         }
       }
     },
-    "regionPicker.mode.list" : {
+    "regionPicker.removeSelection" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "List"
-          }
-        }
-      }
-    },
-    "regionPicker.mode.map" : {
-      "comment" : "Title of the \"Map\" tab in the region picker.",
-      "extractionState" : "manual",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Map"
-          }
-        }
-      }
-    },
-    "regionPicker.mode.picker" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "View"
+            "state" : "translated",
+            "value" : "Remove %@"
           }
         }
       }
@@ -6520,6 +6842,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Search regions"
+          }
+        }
+      }
+    },
+    "regionPicker.searchResults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search results"
           }
         }
       }
@@ -7144,7 +7477,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simplified from the published boundary set."
+            "value" : "Based on the publisher’s official boundaries."
           }
         }
       }
@@ -7156,6 +7489,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obtained from %@"
+          }
+        }
+      }
+    },
+    "settings.about.dataSource.openGovernmentCanada" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapted from Statistics Canada. Contains information licensed under the Open Government Licence – Canada."
           }
         }
       }
@@ -8699,7 +9043,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Historical estimates begin April 1. Choose a Home region to estimate earlier. Annual estimates cover the current year; you can plan stays for any future date."
+            "value" : "Estimates show time in regions saved in Settings → Regions for the current year. Historical estimates begin April 1. With Home selected, estimates can start January 1. You can plan stays for any future date."
           }
         }
       }
@@ -9802,7 +10146,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log my trip to Canada from July 8 through July 12."
+            "value" : "Log my trip to Ontario from July 8 through July 12."
           }
         }
       }
@@ -9813,7 +10157,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I logged 5 days in Canada."
+            "value" : "I logged 5 days in Ontario."
           }
         }
       }
@@ -11572,6 +11916,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Updates"
+          }
+        }
+      }
+    },
+    "widget.compatibility.message" : {
+      "comment" : "Widget recovery explanation; the widget does not open history while access is blocked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your data needs to be checked before it can appear here."
+          }
+        }
+      }
+    },
+    "widget.compatibility.title" : {
+      "comment" : "Widget recovery title when the app must verify access to history.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open Where"
           }
         }
       }

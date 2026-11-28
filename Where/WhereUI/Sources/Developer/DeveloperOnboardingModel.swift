@@ -10,7 +10,7 @@
     final class DeveloperOnboardingModel {
         let model: WhereModel
         let runner: LifecycleRunner<Void>
-        private var isClosed = false
+        private var cleanup: Task<Void, Never>?
 
         init(
             deviceKind: RecordingDeviceKind,
@@ -36,6 +36,10 @@
                     DeveloperOnboardingAssembler(installationContextStore: $0, now: now)
                 },
                 logSystem: Periscope(configuration: Periscope.Configuration(), sinks: []),
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: {
+                    ScriptedLocationSource(authorizationStatus: .always)
+                }),
                 effectiveDiagnosticReportingConfiguration: diagnostics,
                 now: now,
             )
@@ -46,24 +50,29 @@
             )
         }
 
-        private var pendingGate: LifecycleGateHandle? {
-            if case let .awaitingGate(handle) = runner.phase { handle } else { nil }
-        }
-
-        func close() {
-            isClosed = true
-            if case let .awaitingGate(handle) = runner.phase {
-                handle.fail(CancellationError())
+        @discardableResult
+        func close() -> Task<Void, Never> {
+            if let cleanup {
+                return cleanup
             }
+            let onboarding = model.cancelPendingOnboarding()
+            runner.phase.gateHandle?.fail(CancellationError())
+            let cleanup = Task {
+                await onboarding?.value
+                await model.endSession()
+            }
+            self.cleanup = cleanup
+            return cleanup
         }
 
         func run() async {
-            guard !isClosed else { return }
+            await model.compatibility.refresh(model: model)
+            guard cleanup == nil else { return }
             // The runner owns its drive task. Watch a late-arriving gate too, so
             // dismissing during initial launch cannot leave that task parked forever.
             let gateObserver = Task {
-                for await handle in Observations({ self.pendingGate }) {
-                    if isClosed, let handle {
+                for await handle in Observations({ self.runner.phase.gateHandle }) {
+                    if cleanup != nil, let handle {
                         handle.fail(CancellationError())
                     }
                 }
@@ -71,10 +80,6 @@
             await runner.run()
             gateObserver.cancel()
             await gateObserver.value
-        }
-
-        func releaseScope() async {
-            await model.endSession()
         }
     }
 #endif

@@ -6,7 +6,7 @@ let package = Package(
     name: "Stuff",
     defaultLocalization: "en",
     platforms: [
-        .iOS("27.0"),
+        .iOS("27.1"),
         .macOS(.v26),
     ],
     products: [
@@ -41,8 +41,8 @@ let package = Package(
         .package(url: "https://github.com/bitdriftlabs/capture-ios.git", from: "0.23.11"),
         // Snapshot-testing engine + accessibility parser. Consumed only by
         // SnapshotKitTesting and test bundles, never a shipping app.
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.18.0"),
-        .package(url: "https://github.com/cashapp/AccessibilitySnapshot", from: "0.12.0"),
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.7"),
+        .package(url: "https://github.com/cashapp/AccessibilitySnapshot", from: "0.13.1"),
         .package(url: "https://github.com/SFSafeSymbols/SFSafeSymbols", from: "7.0.0"),
         .package(url: "https://github.com/swiftlang/swift-syntax", exact: "603.0.2"),
     ],
@@ -128,6 +128,7 @@ let package = Package(
         .target(
             name: "Inspector",
             dependencies: [
+                .target(name: "BroadwayCore"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
             path: "Shared/Inspector/Sources",
@@ -145,6 +146,7 @@ let package = Package(
         .target(
             name: "SnapshotKit",
             path: "Shared/SnapshotKit/Sources",
+            resources: [.process("Resources")],
         ),
         .target(
             name: "SnapshotKitTesting",
@@ -172,7 +174,9 @@ let package = Package(
             ],
             path: "Where/RegionKit/Sources",
             resources: [
-                .process("Resources"),
+                .process("Resources/Localizable.xcstrings"),
+                .process("Resources/regions.json"),
+                .copy("Resources/regions"),
             ],
         ),
         .target(

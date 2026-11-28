@@ -3,6 +3,7 @@
 import json
 import re
 import time
+from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
@@ -120,7 +121,15 @@ class CircleCI:
         return uuid(response["id"])
 
     def artifact(self, pipeline):
-        state = self.request("GET", f"pipeline/{pipeline}")
+        try:
+            state = self.request("GET", f"pipeline/{pipeline}")
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            # Accepted pipelines can precede their availability on the read API.
+            # The caller's polling deadline bounds discovery retries.
+            error.close()
+            return None
         if (
             state.get("project_slug") != self.project
             or state.get("errors")
@@ -129,12 +138,29 @@ class CircleCI:
             raise ValueError(
                 "CircleCI pipeline failed configuration or project validation"
             )
-        workflows = [
-            item
-            for item in self.items(f"pipeline/{pipeline}/workflow")
-            if item["name"] == self.workflow
-        ]
+        try:
+            pipeline_workflows = self.items(f"pipeline/{pipeline}/workflow")
+            workflows = [
+                item for item in pipeline_workflows if item["name"] == self.workflow
+            ]
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            error.close()
+            return None
         if not workflows:
+            # Setup can fail before continuation creates the requested workflow.
+            for workflow in pipeline_workflows:
+                if workflow.get("tag") == "setup" and workflow["status"] in (
+                    "failed",
+                    "canceled",
+                    "error",
+                    "unauthorized",
+                    "not_run",
+                ):
+                    raise ValueError(
+                        f"CircleCI setup workflow ended with status {workflow['status']}"
+                    )
             return None
         if len(workflows) != 1 or workflows[0]["pipeline_id"] != pipeline:
             raise ValueError(
@@ -158,13 +184,12 @@ class CircleCI:
             or type(jobs[0].get("job_number")) is not int
         ):
             raise ValueError("CircleCI artifact job did not succeed")
-        artifacts = [
-            item
-            for item in self.items(
-                f"project/{self.project}/{jobs[0]['job_number']}/artifacts"
-            )
-            if item["path"] == self.artifact_path
-        ]
+        return self.select_artifact(
+            self.items(f"project/{self.project}/{jobs[0]['job_number']}/artifacts")
+        )
+
+    def select_artifact(self, items):
+        artifacts = [item for item in items if item["path"] == self.artifact_path]
         if len(artifacts) != 1:
             raise ValueError("CircleCI job must contain exactly one requested artifact")
         return artifact_url(artifacts[0]["url"])

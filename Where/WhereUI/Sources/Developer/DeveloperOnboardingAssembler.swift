@@ -10,8 +10,6 @@
         let installationContextStore: any InstallationRecordingContextStoring
         let now: @Sendable () -> Date
 
-        func prepareLocation() {}
-
         func discoverRecordingDevices() async throws -> [RecordingDevice] {
             []
         }

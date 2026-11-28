@@ -17,6 +17,11 @@
     public enum PreviewSupport {
         public static let year = 2026
 
+        /// Reuses immutable region/resolution paths across snapshot fixtures and
+        /// their previews. Fixture models and worlds retain their existing ownership;
+        /// initial-load tests can still inject a fresh cache.
+        static let snapshotArtworkCache = RegionOutlinePathCache()
+
         /// A private logging system for fixtures, so a preview's or snapshot's
         /// log sinks never join the process-wide pipeline (and a long-running
         /// snapshot host doesn't accumulate them).
@@ -42,7 +47,7 @@
         static let spread: [RegionDays] = [
             RegionDays(region: .california, days: 148),
             RegionDays(region: .newYork, days: 96),
-            RegionDays(region: .canada, days: 21),
+            RegionDays(region: .ontario, days: 21),
             RegionDays(region: .europeanUnion, days: 13),
             RegionDays(region: .other, days: 7),
         ]
@@ -50,6 +55,12 @@
         /// A believable `YearReport` built directly (no services needed), so
         /// `#Preview` blocks can render real content synchronously.
         public static func sampleReport() -> YearReport {
+            fixedReport
+        }
+
+        /// Fixed value data is shared; report models, services, and resolver
+        /// calendars are still constructed for each fixture.
+        private static let fixedReport: YearReport = {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
             let startOfYear = calendar.date(from: DateComponents(year: year, month: 1, day: 1))!
@@ -66,7 +77,7 @@
                 }
             }
             return YearReport(year: year, days: days, totals: totals)
-        }
+        }()
 
         /// A month with a shared travel day, a recording gap, and dated badges.
         static func calendarAccessibilityMonth(calendar: Calendar) -> CalendarMonth {
@@ -231,10 +242,7 @@
         /// Settings reminders and alerts sub-screen previews/tests.
         @MainActor
         public static func remindersSettingsModel() -> RemindersSettingsModel {
-            RemindersSettingsModel(
-                services: previewServices(),
-                preferences: previewPreferences(),
-            )
+            RemindersSettingsModel(session: loadedSession())
         }
 
         /// A backup export/import model over in-memory services, for the Settings
@@ -323,10 +331,10 @@
             }
         }
 
-        /// A primary-region selection model seeded with a few US picks + looks,
+        /// A primary-region draft seeded with a few US picks + looks,
         /// for the picker/customization previews and tests.
         @MainActor
-        public static func primaryRegionSelectionModel() -> PrimaryRegionSelectionModel {
+        public static func primaryRegionDraft() -> PrimaryRegionDraft {
             let texas = Region(rawValue: "us-TX")
             let existing: [PrimaryRegion] = [
                 PrimaryRegion(
@@ -350,7 +358,7 @@
             ] + (texas.map {
                 [PrimaryRegion(region: $0, appearance: nil, order: 2)]
             } ?? [])
-            return PrimaryRegionSelectionModel(existing: existing)
+            return PrimaryRegionDraft(existing: existing)
         }
 
         // MARK: - Report models (scene / report + year views)
@@ -402,7 +410,7 @@
                         days: recordedDays,
                         totals: recordedTotals,
                     ),
-                    primaryRegionLocations: sampleRegionLocations(),
+                    primaryRegionLocations: fixedRegionLocations,
                 ),
                 selectedYear: year,
                 preferences: preferences,
@@ -478,7 +486,7 @@
             YearReportDetails(
                 primaryRegions: [.california, .newYork],
                 report: sampleReport(),
-                primaryRegionLocations: sampleRegionLocations(),
+                primaryRegionLocations: fixedRegionLocations,
             )
         }
 
@@ -509,43 +517,41 @@
 
         /// Deterministic point clouds for the Locations card constellations.
         /// Dates fall inside the corresponding region's block in `sampleReport`.
-        private static func sampleRegionLocations() -> [Region: [RegionDayLocations]] {
-            [
-                .california: [RegionDayLocations(
-                    day: CalendarDay(year: year, month: 2, day: 1),
-                    points: [
-                        regionPoint(37.7749, -122.4194),
-                        regionPoint(37.8044, -122.2712),
-                        regionPoint(37.3382, -121.8863),
-                        regionPoint(38.5816, -121.4944),
-                        regionPoint(36.7378, -119.7871),
-                        regionPoint(34.0522, -118.2437),
-                        regionPoint(33.7701, -118.1937),
-                        regionPoint(32.7157, -117.1611),
-                        regionPoint(34.4208, -119.6982),
-                        regionPoint(35.3733, -119.0187),
-                        regionPoint(39.0968, -120.0324),
-                        regionPoint(40.5865, -122.3917),
-                    ],
-                )],
-                .newYork: [RegionDayLocations(
-                    day: CalendarDay(year: year, month: 6, day: 15),
-                    points: [
-                        regionPoint(40.7128, -74.0060),
-                        regionPoint(40.6782, -73.9442),
-                        regionPoint(40.7282, -73.7949),
-                        regionPoint(40.9176, -73.7004),
-                        regionPoint(41.7004, -73.9210),
-                        regionPoint(42.6526, -73.7562),
-                        regionPoint(43.0481, -76.1474),
-                        regionPoint(43.1566, -77.6088),
-                        regionPoint(42.8864, -78.8784),
-                        regionPoint(43.0962, -79.0377),
-                        regionPoint(44.6995, -73.4529),
-                    ],
-                )],
-            ]
-        }
+        private static let fixedRegionLocations: [Region: [RegionDayLocations]] = [
+            .california: [RegionDayLocations(
+                day: CalendarDay(year: year, month: 2, day: 1),
+                points: [
+                    regionPoint(37.7749, -122.4194),
+                    regionPoint(37.8044, -122.2712),
+                    regionPoint(37.3382, -121.8863),
+                    regionPoint(38.5816, -121.4944),
+                    regionPoint(36.7378, -119.7871),
+                    regionPoint(34.0522, -118.2437),
+                    regionPoint(33.7701, -118.1937),
+                    regionPoint(32.7157, -117.1611),
+                    regionPoint(34.4208, -119.6982),
+                    regionPoint(35.3733, -119.0187),
+                    regionPoint(39.0968, -120.0324),
+                    regionPoint(40.5865, -122.3917),
+                ],
+            )],
+            .newYork: [RegionDayLocations(
+                day: CalendarDay(year: year, month: 6, day: 15),
+                points: [
+                    regionPoint(40.7128, -74.0060),
+                    regionPoint(40.6782, -73.9442),
+                    regionPoint(40.7282, -73.7949),
+                    regionPoint(40.9176, -73.7004),
+                    regionPoint(41.7004, -73.9210),
+                    regionPoint(42.6526, -73.7562),
+                    regionPoint(43.0481, -76.1474),
+                    regionPoint(43.1566, -77.6088),
+                    regionPoint(42.8864, -78.8784),
+                    regionPoint(43.0962, -79.0377),
+                    regionPoint(44.6995, -73.4529),
+                ],
+            )],
+        ]
 
         private static func regionPoint(
             _ latitude: Double,
@@ -707,7 +713,7 @@
                 DayPresence(
                     date: day(6, 2),
                     in: calendar,
-                    regions: [.canada],
+                    regions: [Region(rawValue: "ca-BC")!],
                     isAuthoritative: true,
                     audit: ManualEntryAudit(
                         recordedAt: day(6, 3),
@@ -832,6 +838,8 @@
                 selectedYear: year,
                 preferences: preferences,
                 logSystem: logSystem,
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
                 now: { referenceNow },
             )
         }
@@ -852,6 +860,8 @@
                 selectedYear: year,
                 preferences: preferences,
                 logSystem: logSystem,
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
                 effectiveDiagnosticReportingConfiguration: effectiveDiagnosticReporting,
                 now: { referenceNow },
             )
@@ -886,6 +896,8 @@
                 selectedYear: year,
                 preferences: preferences,
                 logSystem: logSystem,
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
                 now: { referenceNow },
             )
         }
@@ -905,6 +917,8 @@
                 services: previewServices(),
                 preferences: previewPreferences(),
                 logSystem: logSystem,
+                compatibility: .init(coordinator: .local(version: .current)),
+                installationLocation: .init(makeSource: { ScriptedLocationSource() }),
                 now: { referenceNow },
             )
         }
@@ -945,7 +959,7 @@
                 totals: totals ?? [
                     .california: 132,
                     .newYork: 41,
-                    .canada: 9,
+                    .ontario: 9,
                     .europeanUnion: 4,
                     .other: 2,
                 ],

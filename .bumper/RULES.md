@@ -75,6 +75,13 @@ through injection. Add another owner only when a genuinely separate process is
 introduced and its module documentation names that composition root. Delete the
 rule if production store construction becomes compiler-enforced by the API.
 
+## Compatibility transport ownership
+
+`where.compatibility_transport_ownership` confines production construction of `CloudKitDataCompatibilityTransport` to `RegularApplicationRuntime`.
+Inject its coordinator into consumers. The mutation test accepts runtime construction and rejects a competing UI owner with error severity.
+This rule checks construction ownership, not runtime admission or shutdown ordering. `WhereCompatibilityModelTests` and Core compatibility tests cover those decisions.
+Remove the rule if the type system enforces construction ownership.
+
 ## Checked concurrency boundaries
 
 `where.checked_concurrency_boundaries` rejects `@preconcurrency` throughout
@@ -92,6 +99,13 @@ This rule follows the typed-query pattern proven by TheButtonHeist's
 audited and retained: Where needs the same check plus explicit exceptions for
 its documented observation-task lifecycle.
 
+## Reserved-region layout ownership
+
+`where.reserved_region_layout_ownership` permits `reservedRegions` calls only in `AdaptivePaneGeometry` within WhereUI.
+Views use that adapter or `AdaptivePaneContainer`. Keep the system margins and physical coordinate mapping there.
+The syntax guard checks member-call spelling; it does not resolve aliases or function references.
+`WhereProjectRulesTests` covers direct member-call mutations.
+
 ## Composition ownership
 
 `where.services_composition_ownership` keeps direct `WhereServices`
@@ -100,7 +114,7 @@ construction in WhereCore, with one production-source exception for
 the assembled services through injection.
 
 `where.live_location_source_ownership` permits `CoreLocationSource`
-construction only in `WhereLaunch`. This makes the "intents never start GPS"
+construction only in `InstallationLocation`. This makes the "intents never start GPS"
 contract executable and keeps the live location source at the app process
 composition root.
 
@@ -119,7 +133,7 @@ fully expresses Where's constructor facts.
 `where.gregorian_calendar` rejects explicitly spelled `Calendar.current` in
 Where's production sources. It does not catch an implicit `.current` whose
 contextual type is `Calendar`. The enforcement gap and missing mutation test
-are tracked in the root [`TODOs.md`](../TODOs.md).
+are tracked in the root [Repo backlog](https://linear.app/kve/view/df229f7aa2f4).
 Day and year math still requires an injected Gregorian calendar or,
 inside WhereIntents, `Calendar.whereIntents`.
 

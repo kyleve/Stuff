@@ -10,6 +10,12 @@ import WhereCore
 /// catalog value. A removed/renamed key is caught by the compiler, so these
 /// tests focus on the runtime logic, not that every simple symbol exists.
 struct WhereFormatTests {
+    @Test func pickerHeadingDistinguishesSavedRegionsFromVisibleRowsAfterABackupMerge() {
+        #expect(WhereFormat.regionPickerSelectionCount(selected: 2, max: 5) == "2 of 5 selected")
+        #expect(WhereFormat
+            .regionPickerSelectionCount(selected: 6, max: 5) == "Showing 5 of 6 selected")
+    }
+
     @Test func forecastBoundsPreserveExactPluralizationAndBothRangeEndpoints() {
         #expect(WhereFormat.dayCount(DayBounds(exact: 1)) == "1 day")
         #expect(WhereFormat.dayCount(DayBounds(lower: 94, upper: 105)) == "94–105 days")
@@ -339,16 +345,16 @@ struct WhereFormatTests {
     }
 
     @Test func regionMapKindSwitchesResolve() {
-        #expect(WhereFormat.regionMapKind(.attribution) == "Attribution")
-        #expect(WhereFormat.regionMapKind(.source) == "Source")
+        #expect(WhereFormat.regionMapKind(.tracking) == "Tracking")
+        #expect(WhereFormat.regionMapKind(.display) == "Display")
         #expect(
-            WhereFormat.regionMapKindFooter(.attribution)
-                == "The simplified polygons the app uses to attribute coordinates today.",
+            WhereFormat.regionMapKindFooter(.tracking)
+                == "The boundaries the app uses to match coordinates to regions.",
         )
         #expect(
-            WhereFormat.regionMapKindFooter(.source)
+            WhereFormat.regionMapKindFooter(.display)
                 ==
-                "Every feature decoded straight from the bundled GeoJSON, at full authored fidelity.",
+                "The coastlines and region outlines shown on cards and maps.",
         )
     }
 
@@ -379,7 +385,7 @@ struct WhereFormatTests {
     @Test func regionDataSourceFidelitySwitchesResolve() {
         #expect(
             WhereFormat.regionDataSourceFidelity(.authoritative)
-                == "Simplified from the published boundary set.",
+                == "Based on the publisher’s official boundaries.",
         )
         #expect(
             WhereFormat.regionDataSourceFidelity(.approximate)
@@ -392,6 +398,8 @@ struct WhereFormatTests {
             WhereFormat.regionDataSourceLicense(.publicDomain("17 U.S.C. § 105"))
                 == "Public domain — 17 U.S.C. § 105",
         )
+        #expect(WhereFormat.regionDataSourceLicense(.openGovernmentCanada)
+            .contains("Contains information licensed under the Open Government Licence – Canada."))
         #expect(
             WhereFormat.regionDataSourceLicense(.originalWork)
                 == "No external source; covered by the app's own license.",

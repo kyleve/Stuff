@@ -160,6 +160,8 @@ Custom presentations can render `state` and use the validated `installURL` direc
 **App Dev Distribution** uses the shared `installer-distribution.yml` entry point.
 It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
+The installer uses the shared CircleCI transport, which preserves HTTP errors for discovery retries.
+Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
 The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
 
 [Where's setup guide](../../Where/DISTRIBUTION.md) lists its signing secrets and device checks.
@@ -208,6 +210,10 @@ It authorizes signing that branch's code, including later commits. Fork PRs are 
 The controller runs from `main` through `pull_request_target`, including when a PR has merge conflicts.
 CircleCI archives the selected commit, while GitHub publishes the returned IPA.
 The handoff verifies the successful pipeline, job, artifact path, and signed build identity.
+If `main` advances before checkout, CircleCI emits a superseded marker and stops before signing.
+GitHub confirms the new head, skips the IPA upload and publication, and clears preparing status for the same commit, run, and current or earlier attempt.
+A retry can redeploy the cleared catalog if the previous attempt saved it but failed to dispatch Pages. A replacement build keeps its own progress.
+A missing IPA without that marker, an ineligible PR archive, or a failed build still fails the archive job.
 The label trusts branch build code with the signing identity. A temporary keychain does not isolate secrets from that code.
 Conflicts fail the installable build before signing. Removing the label or closing the PR still retires its channels.
 

@@ -71,7 +71,6 @@
             }
             .onDisappear {
                 preview.close()
-                Task { await preview.releaseScope() }
             }
         }
 

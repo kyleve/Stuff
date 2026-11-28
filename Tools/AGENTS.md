@@ -28,14 +28,61 @@ These rules also apply when changing a root command or installer that calls this
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
   Guard: [simulator_registry_test.rb](Tests/simulator_registry_test.rb).
+- Remove DerivedData only when its regular `info.plist` identifies the owning checkout through `WorkspacePath`.
+  Reject ownership paths with `..` components before resolving or normalizing them.
+  Preserve shared caches, linked directories, and caches without usable ownership metadata.
+  For orphan removal, require an absent checkout under an available Codex worktree root, including the legacy root.
+  Treat only a missing-path error as checkout absence. Propagate permission and other inspection errors before removal.
+  Recheck resolved ownership, directory identity, and checkout absence before removal.
+  Run cleanup with stable checkout and cache paths. Validation and deletion do not coordinate concurrent path changes.
+  Guards: [test_worktree_cleanup.py](Tests/test_worktree_cleanup.py) and [test_worktree_command.py](Tests/test_worktree_command.py).
 - Keep dry runs free of the mutations they preview. Test the public command
   with fake processes and temporary destinations, not developer devices or installed apps.
+- Propagate simulator creation failures before recording ownership, including failures that write diagnostics to stdout.
+  Guard: `SimulatorCommandTest#test_interrupted_creation_never_records_an_owner`.
 
 ## Snapshot shard plans
 
+- Discover each snapshot source root from its owning target's literal source array, including multiline arrays with shared support files. Reject unsupported declarations without borrowing the next target's sources. Guard: `test_snapshot_shards.py`.
 - Keep measured timings in balance reports, not the persisted execution plan.
 - Preserve assignments unless intake, the improvement threshold, or an explicit shard-count change requires an update.
   Guard: [test_snapshot_shards.py](Tests/test_snapshot_shards.py).
+
+## CI selection
+
+- Keep documentation classification in `ci_changes.py` for both CI providers.
+  Compare the complete PR from its merge base to the event's head SHA, including both sides of renames.
+  Empty diffs, unavailable history, and classification failures must select full CI.
+- Add Markdown build, rendered-content, or fixture directories to the classifier's exclusions before introducing those consumers.
+  Keep executable and symlink changes outside the documentation shortcut.
+- Preserve required check names when skipping work. Allocate CircleCI macOS runners only after selection.
+  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its full checks. A PR that passed both providers' documentation checks also qualifies if the complete pushed range passes the same Markdown policy. Run full validation when evidence is missing or ambiguous.
+  Manual full runs and publication workflows keep their own gates.
+  Guards: [test_ci_changes.py](Tests/test_ci_changes.py), [test_ci_circleci.py](Tests/test_ci_circleci.py), and [test_ci_workflows.py](Tests/test_ci_workflows.py).
+- Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
+  A guidance failure must fail classification and reach required lint through its failure fallback.
+- Stop publication polling when a setup workflow fails before the requested publication workflow exists.
+  Guards: [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
+
+## Agent skills
+
+- Validate every manifest entry before installation. Exclusions are relative paths within the selected upstream skill directory.
+- Install exactly one root `SKILL.md` with the manifest name. Reject symlinks and nested entry points after exclusions.
+- Repair invalid installations at the pinned revision. Stage and validate each candidate before replacing its directory and manifest through `FileTransaction`.
+  Guards: [agent_skill_installer_test.rb](Tests/agent_skill_installer_test.rb), [sync_agents_test.rb](Tests/sync_agents_test.rb), and [sync_agents_command_test.rb](Tests/sync_agents_command_test.rb).
+- Keep Claude skills as relative links to canonical folders. Remove only marked generated instructions and replace only matching skill copies or recognized links.
+  Reject conflicting local content and linked parent directories before mutation. Guard: [agent_compatibility_test.rb](Tests/agent_compatibility_test.rb).
+- Keep `--check` read-only and offline. Allow absent external installations and skill links, but reject legacy copies and incorrect links.
+  Count UTF-8 bytes with directory override precedence. Check Markdown links from both canonical and Claude skill paths.
+  Guards: [agent_guidance_test.rb](Tests/agent_guidance_test.rb), [agent_markdown_test.rb](Tests/agent_markdown_test.rb), and [sync_agents_command_test.rb](Tests/sync_agents_command_test.rb).
+
+## Prototype servers
+
+Use Astro's own background lifecycle and the shared `astro_site.py` launcher.
+Keep status read-only; distinguish missing or dead processes from inspection errors.
+Before reuse or stop, require the Astro command, absolute project argument, and working directory to agree.
+Discover and HTTP-check current network addresses at handoff; cached startup URLs are not current evidence.
+Guards: [test_prototype.py](Tests/test_prototype.py) and [test_prototype_command.py](Tests/test_prototype_command.py).
 
 ## Installer publication
 
@@ -48,6 +95,7 @@ Keep generated Astro and Vite state isolated per invocation.
 - Keep app registration in `.github/flyover-apps.json`. Keep CircleCI credentials on the GitHub controller, not the capture worker.
 - Skip shared cache restore and save for publication builds. Guard: `test_flyover_workflows.py`.
 - Report only error categories and HTTP status codes from credential-bearing CircleCI controllers. Never print arbitrary exception text, headers, or response data.
+- Bound CircleCI discovery retries with the polling deadline. Close discarded HTTP error responses before retrying. Keep job and artifact HTTP failures visible. Guard: `test_circleci_pipeline.py`.
 - Publish immutable release bundles only after validation. The existing Pages workflow owns the complete site, including `/flyover/`.
 - Run release retention only after successful Pages deployment. Keep seven days, the deployed bundle, and the newest published bundle. Never delete drafts or unrelated releases.
 - Reject unsafe ZIP entries, wrong capture identities, dirty captures, and oversized bundles before deployment. Retain the previous release on capture failure.
@@ -63,8 +111,8 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 ## Install-site snapshots
 
 - Generate the HTML fixtures through `installer_update_site.render_site` and the production
-  [Astro project](InstallerKit/Site/AGENTS.md) during each `ToolsSnapshotTests` build.
-  Keep fixture catalogs deterministic and offline. Install dependencies before the build.
+  [Astro project](InstallerKit/Site/AGENTS.md). Local builds generate fresh fixtures. The iOS test builder may reuse verified output keyed by all renderer inputs, including registered artwork.
+  Keep fixture catalogs deterministic and offline.
   Inline the generated CSS and artwork in those fixtures without changing the rendered layout.
   Do not copy generated HTML into the test sources.
 - Capture through `SnapshotKitTesting.assertHTMLSnapshots` in the shared
@@ -75,6 +123,9 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 
 ## Validation
 
+- Use `xcode_results.test_duration` for profiler and JUnit execution totals.
+  Sum argument and repetition durations instead of Xcode's parent averages or rounded display durations.
+  Guards: `test_xcode_results.py`, `test_profile_results.py`, and `.circleci/Tests/test_xcresult_to_junit.py`.
 - For policy changes, exercise both the policy and its public command boundary.
   Assert exit status, stdout, stderr, and resulting filesystem or process operations.
   Do not rely only on helper return values.

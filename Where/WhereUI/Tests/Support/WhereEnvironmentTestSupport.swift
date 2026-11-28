@@ -54,7 +54,9 @@ final class WhereEnvironmentTestSupport {
             services: PreviewSupport.previewServices(),
             preferences: PreviewSupport.previewPreferences(),
             logSystem: .isolated(),
-            now: { PreviewSupport.referenceNow },
+            compatibility: .init(coordinator: .local(version: .current)),
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
+            now: earlyJanuaryDemoDate,
         )
     }
 
@@ -67,6 +69,7 @@ final class WhereEnvironmentTestSupport {
         let session: ObjectIdentifier?
         let updates: ObjectIdentifier?
         let isInDemoMode: Bool
+        let showsDemoExit: Bool
         let theme: WhereTheme
         let regionStyles: RegionStyleResolver
         let cache: ObjectIdentifier?
@@ -84,6 +87,7 @@ final class WhereEnvironmentTestSupport {
         @Environment(WhereDeveloperLaunchController.self) private var launchController:
             WhereDeveloperLaunchController?
         @Environment(\.isInDemoMode) private var isInDemoMode
+        @Environment(\.demoExitPresentation) private var demoExitPresentation
         @Environment(\.stylesheet) private var stylesheet
         @Environment(\.regionStyles) private var regionStyles
         @Environment(\.regionOutlinePathCache) private var cache
@@ -92,8 +96,9 @@ final class WhereEnvironmentTestSupport {
         @Environment(\.cardDesignerConfiguration) private var cardConfiguration
 
         var body: some View {
-            Color.clear.onChange(of: values, initial: true) { _, values in
-                reads.latest = values
+            let current = values
+            Color.clear.task(id: current) {
+                reads.latest = current
             }
         }
 
@@ -103,6 +108,7 @@ final class WhereEnvironmentTestSupport {
                 session: session.map(ObjectIdentifier.init),
                 updates: updates.map(ObjectIdentifier.init),
                 isInDemoMode: isInDemoMode,
+                showsDemoExit: demoExitPresentation == .session,
                 theme: stylesheet.theme,
                 regionStyles: regionStyles,
                 cache: cache.map(ObjectIdentifier.init),

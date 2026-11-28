@@ -1,3 +1,4 @@
+import BroadwayUI
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
@@ -7,15 +8,28 @@ import WhereCore
 /// A floating Liquid Glass pill at the bottom (Photos-style) zooms between the
 /// calendar (month detail) and the timeline (year overview).
 struct YearView: View {
+    enum ScrollRole: Hashable {
+        case calendar
+    }
+
     let report: YearReportModel
 
     @State private var mode: YearMode
+    @State private var planningDestination: PlannedStaysDestination?
+    @State private var calendarPresentation: CalendarPresentationState
 
     @Environment(\.stylesheet) private var stylesheet
 
-    init(report: YearReportModel, initialMode: YearMode = .calendar) {
+    init(
+        report: YearReportModel,
+        initialMode: YearMode = .calendar,
+    ) {
         self.report = report
         _mode = State(initialValue: initialMode)
+        _calendarPresentation = State(initialValue: CalendarPresentationState(mode: CalendarModel(
+            report: report,
+            persistenceKey: .year,
+        ).isOverview(fallback: false) ? .overview : .detail))
     }
 
     var body: some View {
@@ -23,11 +37,21 @@ struct YearView: View {
             Group {
                 switch mode {
                     case .calendar:
-                        CalendarContentView(report: report, persistenceKey: .year)
+                        CalendarContentView(
+                            report: report,
+                            presentationState: calendarPresentation,
+                            persistenceKey: .year,
+                            scrollRole: ScrollRole.calendar,
+                            planningDestination: $planningDestination,
+                        )
                     case .timeline:
-                        PresenceTimelineList(report: report)
+                        PresenceTimelineList(
+                            report: report,
+                            planningDestination: $planningDestination,
+                        )
                 }
             }
+            .containerBackground(.clear, for: .navigation)
             // Crossfade between the two views rather than hard-cutting.
             .animation(.default, value: mode)
             .navigationTitle(mode.title)
@@ -42,6 +66,8 @@ struct YearView: View {
                     .padding(.bottom, stylesheet.spacing.xLarge)
             }
         }
+        .visitedRegionsBackground(report)
+        .modifier(PlanningPresentation(report: report, destination: $planningDestination))
     }
 }
 
@@ -131,18 +157,22 @@ private struct YearModePicker: View {
         static var snapshots: [SnapshotCase] {
             whereSnapshot(
                 name: "Loaded",
-                configurations: .fullContentScreenRepresentative,
+                // Full scroll/chrome integration stays here; CalendarContentView owns months.
+                configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
                 YearView(report: PreviewSupport.loadedYearReportModel())
             }
             whereSnapshot(
-                name: "Empty",
-                configurations: .fullContentPhoneLightDark,
+                name: "ModePicker",
+                configurations: .componentRepresentative,
                 measurementReadiness: .immediate,
+                settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                YearView(report: PreviewSupport.emptyYearReportModel())
+                YearModePicker(mode: .constant(.calendar))
+                    .padding()
+                    .background(Color(.systemBackground))
             }
             whereSnapshot(
                 name: "RestoredOverview",
@@ -158,6 +188,11 @@ private struct YearModePicker: View {
 
     #Preview {
         YearView.snapshotPreviews
+    }
+
+    #Preview("Empty") {
+        YearView(report: PreviewSupport.emptyYearReportModel())
+            .whereBroadwayRoot()
     }
 #endif
 

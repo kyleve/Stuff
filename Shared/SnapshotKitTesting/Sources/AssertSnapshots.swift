@@ -1,7 +1,6 @@
 @_spi(Capture) import SnapshotKit
 import SnapshotTesting
 import SwiftUI
-import TestHostSupport
 import Testing
 import UIKit
 
@@ -14,10 +13,11 @@ import UIKit
 ///
 /// `async` because the render pipeline must suspend for SwiftUI `.task`-driven
 /// content to load before capture — see
-/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:onReadyToSnapshot:)``.
+/// ``renderSnapshotImage(of:named:sizing:safeAreaInsets:isAccessibility:measurementReadiness:onReadyToMeasure:measurementHookTimeout:settle:prepareForCapture:onReadyToSnapshot:)``.
 @MainActor
 public func assertSnapshots(
     of provider: (some SnapshotProviding).Type,
+    captureMode: SnapshotCaptureMode = .standard,
     record: SnapshotTestingConfiguration.Record? = nil,
     fileID: StaticString = #fileID,
     file filePath: StaticString = #filePath,
@@ -25,7 +25,31 @@ public func assertSnapshots(
     line: UInt = #line,
     column: UInt = #column,
 ) async {
-    guard simulatorMatchesSnapshotExpectations() else { return }
+    await assertSnapshots(
+        of: provider,
+        captureMode: { _, _ in captureMode },
+        record: record,
+        fileID: fileID,
+        file: filePath,
+        testName: testName,
+        line: line,
+        column: column,
+    )
+}
+
+/// Choose capture behavior per case and configuration in a mixed fixture matrix.
+@MainActor
+public func assertSnapshots(
+    of provider: (some SnapshotProviding).Type,
+    captureMode: (SnapshotCase, SnapshotConfiguration) -> SnapshotCaptureMode,
+    record: SnapshotTestingConfiguration.Record? = nil,
+    fileID: StaticString = #fileID,
+    file filePath: StaticString = #filePath,
+    testName: String = #function,
+    line: UInt = #line,
+    column: UInt = #column,
+) async {
+    guard await validateSnapshotEnvironment() else { return }
     do {
         _ = try SnapshotSettleTimeoutPolicy.fromEnvironment()
     } catch {
@@ -52,6 +76,7 @@ public func assertSnapshots(
             case .cutsheet:
                 await assertComparisonSnapshots(
                     snapshotCase,
+                    captureMode: captureMode,
                     record: record,
                     fileID: fileID,
                     file: filePath,
@@ -60,22 +85,27 @@ public func assertSnapshots(
                     column: column,
                 )
             case let .single(content):
-                await assertSnapshots(
-                    of: content(),
-                    named: snapshotCase.name,
-                    configurations: snapshotCase.configurations,
-                    referenceGroup: snapshotCase.referenceGroup,
-                    measurementReadiness: snapshotCase.measurementReadiness,
-                    onReadyToMeasure: snapshotCase.onReadyToMeasure,
-                    settle: snapshotCase.settle,
-                    onReadyToSnapshot: snapshotCase.onReadyToSnapshot,
-                    record: record,
-                    fileID: fileID,
-                    file: filePath,
-                    testName: testName,
-                    line: line,
-                    column: column,
-                )
+                for configuration in snapshotCase.configurations {
+                    guard !Task.isCancelled else { return }
+                    await assertSnapshots(
+                        of: content(),
+                        named: snapshotCase.name,
+                        configurations: [configuration],
+                        referenceGroup: snapshotCase.referenceGroup,
+                        measurementReadiness: snapshotCase.measurementReadiness,
+                        onReadyToMeasure: snapshotCase.onReadyToMeasure,
+                        settle: snapshotCase.settle,
+                        prepareForCapture: snapshotCase.prepareForCapture,
+                        onReadyToSnapshot: snapshotCase.onReadyToSnapshot,
+                        captureMode: captureMode(snapshotCase, configuration),
+                        record: record,
+                        fileID: fileID,
+                        file: filePath,
+                        testName: testName,
+                        line: line,
+                        column: column,
+                    )
+                }
         }
     }
 }
@@ -96,7 +126,9 @@ public func assertSnapshots(
     onReadyToMeasure: (@MainActor () async throws -> Void)? = nil,
     measurementHookTimeout: TimeInterval? = nil,
     settle: SnapshotSettle = .settled,
+    prepareForCapture: (@MainActor () async throws -> Void)? = nil,
     onReadyToSnapshot: (@MainActor () async -> Void)? = nil,
+    captureMode: SnapshotCaptureMode = .standard,
     record: SnapshotTestingConfiguration.Record? = nil,
     fileID: StaticString = #fileID,
     file filePath: StaticString = #filePath,
@@ -104,14 +136,7 @@ public func assertSnapshots(
     line: UInt = #line,
     column: UInt = #column,
 ) async {
-    guard simulatorMatchesSnapshotExpectations() else { return }
-    do {
-        try waitFor { hostKeyWindow() != nil }
-    } catch {
-        Issue.record("Snapshot host window never appeared: \(error)")
-        return
-    }
-
+    guard await validateSnapshotEnvironment() else { return }
     // Record-mode precedence, resolved here so callers need no per-suite trait:
     // an explicit `record:` argument wins, then the environment override
     // (`SNAPSHOT_RECORD`, forwarded as TEST_RUNNER_SNAPSHOT_RECORD on the command
@@ -149,7 +174,9 @@ public func assertSnapshots(
                 onReadyToMeasure: onReadyToMeasure,
                 measurementHookTimeout: measurementHookTimeout,
                 settle: settle,
+                prepareForCapture: prepareForCapture,
                 onReadyToSnapshot: onReadyToSnapshot,
+                captureMode: captureMode,
                 timeoutPolicy: settleTimeoutPolicy,
             )
         } catch is CancellationError {
@@ -160,7 +187,7 @@ public func assertSnapshots(
         }
         await capture.timing.measure(.compare) {
             await assertSnapshotReference(
-                .image(capture.capture.image),
+                .imagePNG(capture.capture.pngData),
                 identifier: identifier,
                 configuration: configuration,
                 referenceGroup: referenceGroup,
@@ -226,7 +253,7 @@ func environmentRecordMode() -> SnapshotTestingConfiguration.Record? {
 /// When the expectation variables are absent (direct `renderSnapshotImage`
 /// callers, non-scheme invocations), the guard is inert.
 @MainActor
-private func simulatorMatchesSnapshotExpectations() -> Bool {
+private func simulatorMatchesSnapshotExpectations(in hostWindow: UIWindow) -> Bool {
     let environment = ProcessInfo.processInfo.environment
     var mismatches: [String] = []
 
@@ -240,7 +267,7 @@ private func simulatorMatchesSnapshotExpectations() -> Bool {
     }
 
     if let expectedScale = environment["SNAPSHOT_EXPECTED_SCREEN_SCALE"] {
-        let actualScale = Double(UIScreen.main.scale)
+        let actualScale = Double(hostWindow.traitCollection.displayScale)
         if Double(expectedScale) != actualScale {
             mismatches.append(
                 """
@@ -276,4 +303,19 @@ private func simulatorMatchesSnapshotExpectations() -> Bool {
         return false
     }
     return true
+}
+
+/// Resolve native environment only while the marked host is available.
+@MainActor
+private func validateSnapshotEnvironment() async -> Bool {
+    do {
+        return try await SnapshotCaptureLock.withHost { window in
+            simulatorMatchesSnapshotExpectations(in: window)
+        }
+    } catch is CancellationError {
+        return false
+    } catch {
+        Issue.record(error)
+        return false
+    }
 }

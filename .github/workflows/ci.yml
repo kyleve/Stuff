@@ -21,16 +21,62 @@ env:
   MISE_NO_HOOKS: "1"
 
 jobs:
-  # Prototype and exploratory PRs opt out with `NO-CI` in their title. Main
-  # pushes still run every job.
-  format:
+  # If checkout or classification fails, dependent jobs default to full CI.
+  changes:
+    name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      skip_validation: ${{ steps.classify.outputs.skip_validation }}
+      run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          lfs: false
+      - name: Select validation for this checkout
+        id: classify
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
+          # A synchronize event also has a before SHA, pointing to the previous PR head.
+          CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+          python3 -m Tools.ci_changes \
+            --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
+            --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
+            --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: ruby
+      - name: >-
+          ${{ github.event_name == 'pull_request' &&
+          format('Check agent guidance for PR #{0} on tree {1}', github.event.number, steps.classify.outputs.tree)
+          || 'Agent guidance check' }}
+        run: mise exec ruby -- ./sync-agents --check
+
+  format:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Lint & Formatting
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
+      - name: Agent guidance check
+        run: mise exec ruby -- ./sync-agents --check
       - name: Install web lint dependencies
         run: mise exec -- npm ci
       - name: ShellCheck
@@ -57,7 +103,8 @@ jobs:
         run: ./attribution --check
 
   test-tools:
-    if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Tool Tests
     runs-on: xcode-27
     timeout-minutes: 20
@@ -73,6 +120,13 @@ jobs:
         run: |
           python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
           mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+      - name: RegionKit boundary converter tests
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
+        run: |
+          venv="$RUNNER_TEMP/regionkit-gis"
+          mise exec python@3.12 -- python -m venv "$venv"
+          "$venv/bin/python" -m pip install --only-binary=:all: -r Where/RegionKit/Tools/requirements-boundaries.txt
+          mise exec -- "$venv/bin/python" -B -m unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
       - name: CircleCI helper tests and snapshot plan
         run: |
           python3 .circleci/Tests/test_xcresult_to_junit.py
@@ -80,13 +134,18 @@ jobs:
           ./snapshot-shards check
 
   test-web:
-    if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Web Checks & Tests
     runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      MISE_ENABLE_TOOLS: node
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
+        with:
+          install_args: node
       - name: Install site dependencies
         run: mise exec -- npm ci
       - name: Astro and TypeScript checks
@@ -95,7 +154,7 @@ jobs:
         run: mise exec -- npm run test:unit --workspaces --if-present
       - name: Flyover browser regressions
         run: |
-          mise exec -- npx playwright install chromium webkit
+          mise exec -- npx playwright install --only-shell chromium webkit
           mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line
       - name: Upload browser failure diagnostics
         if: ${{ failure() }}
@@ -107,7 +166,8 @@ jobs:
           retention-days: 7
 
   architecture:
-    if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Bumper Bowling
     runs-on: xcode-27
     env:
@@ -135,7 +195,8 @@ jobs:
           key: ${{ steps.bumper-cache.outputs.cache-primary-key }}
 
   test-macos:
-    if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27

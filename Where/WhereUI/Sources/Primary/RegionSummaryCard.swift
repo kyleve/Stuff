@@ -82,6 +82,7 @@ struct RegionSummaryCard: View {
     }
 
     @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.regionStyles) private var regionStyles
     #if DEBUG
         // The live designer draft is a runtime override, outside the cached base slice.
@@ -304,7 +305,7 @@ struct RegionSummaryCard: View {
         let regionName = Text(regionDays.region.localizedName)
             .font(card.regionNameTypography.font)
             .tracking(card.regionNameTracking)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .allowsTightening(true)
             .minimumScaleFactor(0.7)
             .foregroundStyle(contentTint)
@@ -613,7 +614,12 @@ private struct ArcText: View {
 
     extension RegionSummaryCard: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            for variant in [WhereStylesheet.CardStyle.Variant.regular, .compact, .elsewhere] {
+            for variant in [
+                WhereStylesheet.CardStyle.Variant.regular,
+                .compact,
+                .column,
+                .elsewhere,
+            ] {
                 themedSnapshot(variant: variant, reduceTransparency: false)
                 themedSnapshot(variant: variant, reduceTransparency: true)
             }
@@ -623,16 +629,19 @@ private struct ArcText: View {
             variant: WhereStylesheet.CardStyle.Variant,
             reduceTransparency: Bool,
         ) -> SnapshotCase {
-            let cache = RegionOutlinePathCache()
+            let cache = PreviewSupport.snapshotArtworkCache
             let name = switch variant {
                 case .regular: "Regular"
                 case .compact: "Compact"
+                case .column: "Column"
                 case .elsewhere: "Elsewhere"
             }
             return whereThemeSnapshot(
                 name: name + (reduceTransparency ? "ReduceTransparency" : ""),
                 configurations: reduceTransparency ? .componentLightDark : .componentRepresentative,
-                onReadyToMeasure: {
+                // Artwork changes only the fixed stamp and backgrounds, never card height.
+                measurementReadiness: .immediate,
+                prepareForCapture: {
                     _ = await cache.path(for: .california, resolution: .medium)
                     _ = await cache.path(for: .california, resolution: .small)
                     _ = await cache.path(for: .california, resolution: .micro)

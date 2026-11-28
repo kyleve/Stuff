@@ -62,6 +62,7 @@
             [
                 LaunchSplashView.flyoverData,
                 WhereLifecycleFailureView.flyoverData,
+                DataCompatibilityView.flyoverData,
                 OnboardingView.flyoverData,
                 OnboardingWelcomeView.flyoverData,
                 RegionPickerView.flyoverData,
@@ -121,12 +122,14 @@
                 WhereFlyoverLogView.flyoverData,
                 OpenSpansView.flyoverData,
                 RegionMapView.flyoverData,
+                DeviceLayoutLabView.flyoverData,
             ]
         }
 
         private static var widgetRegistrations: [WhereFlyoverData] {
             [
                 TodayWidgetView.flyoverData,
+                WidgetCompatibilityView.flyoverData,
                 TodayInlineAccessoryView.flyoverData,
                 TodayCircularAccessoryView.flyoverData,
                 YearTotalsWidgetView.flyoverData,

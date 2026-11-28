@@ -9,15 +9,12 @@ struct OnboardingIntroPage: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: stylesheet.onboarding.contentSpacing) {
-                OnboardingHeader(title: page.title, detail: page.description)
-                OnboardingIllustration(page: page.id, privacy: privacy)
-            }
-            .padding(.vertical, stylesheet.onboarding.padding)
-            .frame(maxWidth: stylesheet.onboarding.maxWidth)
-            .frame(maxWidth: .infinity)
+        VStack(spacing: stylesheet.onboarding.contentSpacing) {
+            OnboardingHeader(title: page.title, detail: page.description)
+            OnboardingIllustration(page: page.id, privacy: privacy)
         }
+        .padding(.vertical, stylesheet.onboarding.padding)
+        .whereScreenRoot(padding: .none)
         .scrollBounceBehavior(.basedOnSize)
         .scrollEdgeEffectHidden()
     }

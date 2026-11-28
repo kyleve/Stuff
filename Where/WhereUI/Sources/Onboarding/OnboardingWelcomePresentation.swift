@@ -39,10 +39,14 @@ struct OnboardingWelcomePresentation: ViewModifier {
             }
         }
         .onChange(of: isPresentationVisible, initial: true) { _, visible in
-            if !visible { model.pause() }
+            if !visible {
+                model.pause()
+            }
         }
         .onChange(of: destination, initial: true) { _, destination in
-            if destination == .failed { model.cancel() }
+            if destination == .failed {
+                model.cancel()
+            }
         }
         .onChange(of: model.isPresented) { _, _ in
             UIAccessibility.post(notification: .screenChanged, argument: nil)

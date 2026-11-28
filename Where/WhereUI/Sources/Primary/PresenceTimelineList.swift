@@ -1,3 +1,4 @@
+import BroadwayUI
 import RegionKit
 import SFSafeSymbols
 import SnapshotKit
@@ -6,7 +7,6 @@ import WhereCore
 
 #if DEBUG
     import BroadwayCore
-    import BroadwayUI
 #endif
 
 /// A chronological list of continuous stays (`RegionStint`s) for the selected
@@ -18,14 +18,54 @@ struct PresenceTimelineList: View {
         case excerpt
     }
 
+    enum RowID: Hashable {
+        case recorded(RegionStint.ID)
+        case flight(FlightAssessment.ID)
+        case planned(PlanningTimelineItem.ID)
+        case estimate
+
+        init(_ item: PresenceJourneyItem) {
+            self = switch item {
+                case let .stay(stint): .recorded(stint.id)
+                case let .flight(flight): .flight(flight.id)
+            }
+        }
+    }
+
     let report: YearReportModel
-    var presentation: Presentation = .full
+    let presentation: Presentation
+    private let suppliedPlanningDestination: Binding<PlannedStaysDestination?>?
+    @State private var localPlanningDestination: PlannedStaysDestination?
+    @BScrollPosition<RowID, Int> private var position: ScrollPosition
+    enum ScrollRole: Hashable {
+        case timeline
+    }
+
+    private var planningDestination: Binding<PlannedStaysDestination?> {
+        suppliedPlanningDestination ?? $localPlanningDestination
+    }
 
     @Environment(\.stylesheet) private var stylesheet
-    @State private var planningDestination: PlannedStaysDestination?
+
+    init(
+        report: YearReportModel,
+        presentation: Presentation = .full,
+        planningDestination: Binding<PlannedStaysDestination?>? = nil,
+    ) {
+        self.report = report
+        self.presentation = presentation
+        suppliedPlanningDestination = planningDestination
+        _position = BScrollPosition(
+            Self.self,
+            role: ScrollRole.timeline,
+            context: { report.selectedYear },
+            idType: RowID.self,
+        )
+    }
 
     var body: some View {
         let yearReport = report.report
+        let today = report.forecasts.today
         let stints = yearReport
             .map { PresenceTimeline.stints(from: $0, calendar: report.calendar) } ?? []
         let recordedItems = PresenceJourneyItem.items(
@@ -38,9 +78,20 @@ struct PresenceTimelineList: View {
             ? PlanningTimelineItem.items(
                 planning: report.forecasts.planning,
                 year: report.selectedYear,
-                today: report.forecasts.today,
+                today: today,
             )
             : []
+        let forecasts = presentation == .full && report.showsEstimatedTimeAndPlanning
+            ? report.primaryRegionForecasts : []
+        let items = PresenceTimelineRows.Item.ordered(
+            recorded: recordedItems,
+            planned: plannedItems,
+            estimateDay: forecasts.isEmpty ? nil : today,
+            calendar: report.calendar,
+        )
+        let awaitsForecast = report.showsEstimatedTimeAndPlanning && report.selectedYear == today
+            .year
+            && !report.forecasts.hasLoaded && report.forecasts.loadFailure == nil
 
         Group {
             if presentation == .excerpt {
@@ -50,9 +101,12 @@ struct PresenceTimelineList: View {
                     Text(.settingsExploreHistoryEmpty).font(.subheadline)
                 } else {
                     VStack(spacing: 0) {
-                        journeyRows(
-                            recordedItems: Array(recordedItems.suffix(2)),
-                            plannedItems: Array(plannedItems.prefix(2)),
+                        PresenceTimelineRows(
+                            items: recordedItems.suffix(2).map(PresenceTimelineRows.Item.recorded)
+                                + plannedItems.prefix(2).map(PresenceTimelineRows.Item.planned),
+                            report: report,
+                            forecasts: [],
+                            openPlanning: nil,
                         )
                     }
                 }
@@ -74,39 +128,10 @@ struct PresenceTimelineList: View {
                     Text(String(localized: .timelineEmptyDescription))
                 }
             } else {
-                let pinsOverview = stylesheet.timeline.overview.pinsToViewport
+                let pinsOverview = presentation == .full && stylesheet.timeline.overview
+                    .pinsToViewport
 
-                ScrollView {
-                    LazyVStack(spacing: stylesheet.spacing.large) {
-                        if !pinsOverview {
-                            YearRibbon(
-                                days: yearReport?.days ?? [],
-                                year: report.selectedYear,
-                                calendar: report.calendar,
-                            )
-                        }
-
-                        LazyVStack(spacing: 0) {
-                            journeyRows(recordedItems: recordedItems, plannedItems: plannedItems)
-                        }
-
-                        if showsForecast {
-                            LocationForecastPanel(
-                                forecasts: timelineForecasts,
-                                microprintRegions: report.ranking.primary.map(\.region),
-                                homeRegion: report.forecasts.planning.homeRegion,
-                                planningAction: { planningDestination = .list },
-                            )
-                        }
-                    }
-                    .padding(.horizontal, stylesheet.spacing.xxLarge)
-                    .padding(.top, pinsOverview ? 0 : stylesheet.spacing.large)
-                    .padding(.bottom, stylesheet.spacing.large)
-                }
-                .safeAreaInset(
-                    edge: .top,
-                    spacing: 0,
-                ) {
+                VStack(spacing: 0) {
                     if pinsOverview {
                         YearRibbon(
                             days: yearReport?.days ?? [],
@@ -114,105 +139,95 @@ struct PresenceTimelineList: View {
                             calendar: report.calendar,
                         )
                         .padding(.horizontal, stylesheet.spacing.xxLarge)
-                        .padding(.top, stylesheet.spacing.large)
-                        .padding(.bottom, stylesheet.spacing.large)
+                        .padding(.vertical, stylesheet.spacing.large)
+                        .whereContentRoot()
                     }
+                    ScrollView {
+                        // Measure this year's overview, stays, and forecast together.
+                        // Lazy row estimates can move the overview above the content
+                        // origin when a bottom-anchored viewport expands.
+                        VStack(spacing: stylesheet.spacing.large) {
+                            if presentation == .full, !pinsOverview {
+                                YearRibbon(
+                                    days: yearReport?.days ?? [],
+                                    year: report.selectedYear,
+                                    calendar: report.calendar,
+                                )
+                            }
+
+                            VStack(spacing: 0) {
+                                PresenceTimelineRows(
+                                    items: items,
+                                    report: report,
+                                    forecasts: forecasts,
+                                    openPlanning: { planningDestination.wrappedValue = $0 },
+                                )
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .padding(.horizontal, stylesheet.spacing.xxLarge)
+                        .padding(
+                            .top,
+                            pinsOverview ? 0 : stylesheet.spacing.large,
+                        )
+                        .padding(.bottom, items.last == .estimate ? 0 : stylesheet.spacing.large)
+                        .whereContentRoot()
+                    }
+                    .scrollPosition($position)
+                    .task(id: TimelineLayoutID(
+                        year: report.selectedYear,
+                        items: items,
+                        awaitsForecast: awaitsForecast,
+                    )) {
+                        guard !Task.isCancelled, !awaitsForecast else { return }
+                        positionTimeline(items: items, hasEstimate: !forecasts.isEmpty)
+                    }
+                    .defaultScrollAnchor(.bottom, for: .initialOffset)
+                    .id(report.selectedYear)
                 }
-                .defaultScrollAnchor(.bottom, for: .initialOffset)
-                .id(report.selectedYear)
             }
         }
-        .sheet(item: $planningDestination) { destination in
-            PlannedStaysDestinationView(destination: destination, report: report)
-        }
+        .modifier(PlanningPresentation(
+            report: report,
+            destination: planningDestination,
+            isEnabled: suppliedPlanningDestination == nil,
+        ))
         .toolbar {
-            if presentation == .full, report.showsEstimatedTimeAndPlanning {
+            if presentation != .excerpt, report.showsEstimatedTimeAndPlanning {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(
                         String(localized: .plannedStaysTitle),
                         systemSymbol: .calendarBadgeClock,
                     ) {
-                        planningDestination = .list
+                        planningDestination.wrappedValue = .list
                     }
                 }
             }
         }
     }
 
-    /// Both presentations share recorded and planned row rendering.
-    @ViewBuilder
-    private func journeyRows(
-        recordedItems: [PresenceJourneyItem],
-        plannedItems: [PlanningTimelineItem],
-    ) -> some View {
-        let lastStint: RegionStint? = if case let .stay(stint) = recordedItems.last { stint }
-        else { nil }
-        let joinsRecorded = lastStint.map { last in
-            plannedItems.first?.continues(last, calendar: report.calendar) == true
-        } ?? false
-        ForEach(recordedItems) { item in
-            Group {
-                switch item {
-                    case let .stay(stint):
-                        PresenceJourneyRow(
-                            stint: stint,
-                            calendar: report.calendar,
-                            daysInYear: report.daysInSelectedYear,
-                            isFirst: item.id == recordedItems.first?.id,
-                            isLast: plannedItems.isEmpty && item.id == recordedItems.last?.id,
-                            cardPosition: joinsRecorded && item.id == recordedItems.last?
-                                .id ? .top : .standalone,
-                        )
-                    case let .flight(flight):
-                        FlightJourneyRow(
-                            flight: flight,
-                            calendar: report.calendar,
-                            isFirst: item.id == recordedItems.first?.id,
-                            isLast: plannedItems.isEmpty && item.id == recordedItems
-                                .last?.id,
-                        )
-                }
-            }
-            .fixedSize(horizontal: false, vertical: presentation == .excerpt)
-        }
-        ForEach(plannedItems) { item in
-            let row = PlannedPresenceJourneyRow(
-                item: item,
-                calendar: report.calendar,
-                daysInYear: report.daysInSelectedYear,
-                isFirst: recordedItems.isEmpty && item.id == plannedItems.first?.id,
-                isLast: item.id == plannedItems.last?.id,
-                cardPosition: joinsRecorded && item.id == plannedItems.first?
-                    .id ? .bottom : .standalone,
-            )
-            .fixedSize(horizontal: false, vertical: presentation == .excerpt)
+    private struct TimelineLayoutID: Equatable {
+        let year: Int
+        let items: [PresenceTimelineRows.Item]
+        let awaitsForecast: Bool
+    }
 
-            if presentation == .full {
-                Button {
-                    if case let .stay(interval) = item,
-                       let stay = report.forecasts.planning.stays
-                       .first(where: { $0.id == interval.stayID })
-                    {
-                        planningDestination = .edit(stay)
-                    } else {
-                        planningDestination = .list
-                    }
-                } label: {
-                    row
-                }
-                .buttonStyle(.plain)
+    private func positionTimeline(items: [PresenceTimelineRows.Item], hasEstimate: Bool) {
+        if hasEstimate {
+            _position.initialize(id: .estimate, anchor: .bottom)
+        } else {
+            _position.initialize(edge: .bottom)
+        }
+
+        if let target = position.viewID(type: RowID.self),
+           !items.contains(where: { $0.id == target })
+        {
+            if hasEstimate {
+                _position.scrollTo(id: .estimate, anchor: .bottom)
             } else {
-                row
+                _position.scrollTo(edge: .bottom)
             }
         }
-    }
-
-    private var showsForecast: Bool {
-        report.showsEstimatedTimeAndPlanning && !timelineForecasts.isEmpty
-    }
-
-    private var timelineForecasts: [LocationForecast] {
-        report.forecasts.leadingForecasts(report: report.report)
     }
 }
 

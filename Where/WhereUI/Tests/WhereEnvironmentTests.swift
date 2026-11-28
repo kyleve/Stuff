@@ -20,13 +20,14 @@ struct WhereEnvironmentTests {
         let host = UIHostingController(rootView: WhereEnvironmentTestSupport.Probe(reads: reads)
             .whereEnvironment(support.environment))
 
-        try show(host) { _ in
-            try waitFor { reads.latest?.theme == .alternate }
+        try await show(host) { _ in
+            try await waitForAsync { reads.latest?.theme == .alternate }
             let values = try #require(reads.latest)
             #expect(values.model == ObjectIdentifier(support.model))
             #expect(values.session == ObjectIdentifier(session))
             #expect(values.updates == ObjectIdentifier(support.updates))
             #expect(values.isInDemoMode == false)
+            #expect(values.showsDemoExit)
             #expect(values.regionStyles == session.regionStyles)
             #expect(values.regionStyles != .default)
             #expect(values.cache != nil)
@@ -49,11 +50,12 @@ struct WhereEnvironmentTests {
             .whereEnvironment(.isolated(model: child, session: session))
             .whereEnvironment(parent.environment))
 
-        try show(host) { _ in
-            try waitFor { reads.latest?.model == ObjectIdentifier(child) }
+        try await show(host) { _ in
+            try await waitForAsync { reads.latest?.model == ObjectIdentifier(child) }
             let values = try #require(reads.latest)
             #expect(values.session == session.map(ObjectIdentifier.init))
             #expect(values.isInDemoMode)
+            #expect(!values.showsDemoExit)
             #expect(child.isInDemoMode == false)
             #expect(values.theme == .standard)
             #expect(values.regionStyles == session?.regionStyles ?? .default)
@@ -80,21 +82,26 @@ struct WhereEnvironmentTests {
             ))))
 
         try await show(host) { _ in
-            try waitFor { reads.latest?.session == ObjectIdentifier(initialSession) }
+            try await waitForAsync { reads.latest?.session == ObjectIdentifier(initialSession) }
             let cache = reads.latest?.cache
             model.previewTheme(.alternate)
-            try waitFor { reads.latest?.theme == .alternate }
+            try await waitForAsync { reads.latest?.theme == .alternate }
             #expect(reads.latest?.cache == cache)
 
-            try await model.activateDemo(model.makeDemoScope())
-            try waitFor { reads.latest?.isInDemoMode == true && reads.latest?.session == nil }
+            await model.compatibility.refresh(model: model)
+            #expect(try await model.activateDemo(model.makeDemoScope()))
+            try await waitForAsync {
+                reads.latest?.isInDemoMode == true && reads.latest?.session == nil
+            }
             let scope = try #require(model.activeScope)
             let demoSession = model.startSession(scope: scope)
-            try waitFor { reads.latest?.session == ObjectIdentifier(demoSession) }
+            try await waitForAsync { reads.latest?.session == ObjectIdentifier(demoSession) }
             #expect(reads.latest?.theme == model.theme)
 
             await model.deactivateDemo()
-            try waitFor { reads.latest?.isInDemoMode == false && reads.latest?.session == nil }
+            try await waitForAsync {
+                reads.latest?.isInDemoMode == false && reads.latest?.session == nil
+            }
             #expect(reads.latest?.cache == cache)
         }
     }

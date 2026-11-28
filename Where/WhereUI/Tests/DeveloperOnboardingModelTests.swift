@@ -1,6 +1,7 @@
 #if DEBUG
     import Foundation
     import LifecycleKit
+    import TestHostSupport
     import Testing
     import WhereCore
     @testable import WhereUI
@@ -41,7 +42,7 @@
             #expect(live.session === liveSession)
             #expect(live.theme == liveTheme)
             #expect(live.installationRecordingContext == liveContext)
-            await preview.releaseScope()
+            await preview.close().value
             #expect(preview.model.activeScope == nil)
         }
 
@@ -65,7 +66,7 @@
             #expect(live.installationRecordingContext == liveContext)
             #expect(live.theme == liveTheme)
             #expect(!live.onboardingWelcome.isPresented)
-            await preview.releaseScope()
+            await preview.close().value
             #expect(preview.model.activeScope == nil)
             #expect(!preview.model.onboardingWelcome.isPresented)
         }
@@ -75,9 +76,8 @@
             let drive = Task { await preview.run() }
             _ = try await gate(in: preview)
             preview.model.previewTheme(.alternate)
-            preview.close()
+            await preview.close().value
             await drive.value
-            await preview.releaseScope()
             let reopened = makePreview()
             #expect(reopened.model.activeScope == nil)
             #expect(!reopened.model.hasOnboarded)
@@ -85,6 +85,43 @@
             #expect(reopened.model.theme == .standard)
             #expect(reopened.model.installationRecordingContext.currentDevice.id
                 != preview.model.installationRecordingContext.currentDevice.id)
+        }
+
+        @Test func closingDrainsPendingOnboardingBeforeReleasingTheScope() async throws {
+            let preview = makePreview()
+            let drive = Task { await preview.run() }
+            _ = try await gate(in: preview)
+            _ = try preview.model.confirmInitialRecordingChoice(isEnabled: false)
+            let scope = try await preview.model.resolveScope()
+            let hold = CompatibilityWorkHold()
+            var wasCancelled = false
+            preview.model.performOnboarding {
+                await hold.wait()
+                wasCancelled = Task.isCancelled
+            }
+            try await waitForAsync { hold.isWaiting }
+            let cleanup = preview.close()
+            await drive.value
+            #expect(preview.model.activeScope === scope)
+            hold.release()
+            await cleanup.value
+            #expect(wasCancelled)
+            #expect(!preview.model.isCompletingOnboarding)
+            #expect(preview.model.activeScope == nil)
+            #expect(!preview.model.onboardingWelcome.isPresented)
+        }
+
+        @Test func closingWhileEnteringDemoLeavesThePreviewLoggedOut() async throws {
+            let preview = makePreview()
+            let drive = Task { await preview.run() }
+            let flow = try await makeFlow(preview, gate: gate(in: preview))
+            flow.enterDemoMode(using: preview.model)
+            #expect(preview.model.isCompletingOnboarding)
+            await preview.close().value
+            await drive.value
+            #expect(!preview.model.isCompletingOnboarding)
+            #expect(preview.model.activeScope == nil)
+            #expect(!preview.model.onboardingWelcome.isPresented)
         }
 
         @Test func closingDuringStartupDoesNotLeaveAParkedDrive() async {
@@ -122,8 +159,8 @@
             #expect(try await restored.services.primaryRegions().map(\.region) == [.newYork])
             #expect(try Data(contentsOf: archive) == archiveData)
             #expect(preview.model.session == nil)
-            await preview.releaseScope()
-            await source.releaseScope()
+            await preview.close().value
+            await source.close().value
         }
 
         @Test func privacyDisclosureUsesTheInjectedProcessConfiguration() {
@@ -162,7 +199,9 @@
         {
             let deadline = ContinuousClock.now.advanced(by: .seconds(5))
             while ContinuousClock.now < deadline {
-                if case let .awaitingGate(handle) = preview.runner.phase { return handle }
+                if case let .awaitingGate(handle) = preview.runner.phase {
+                    return handle
+                }
                 try await Task.sleep(for: .milliseconds(1))
             }
             throw GateTimeout()

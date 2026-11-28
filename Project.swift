@@ -1,7 +1,7 @@
 import ProjectDescription
 
 let destinations: Destinations = [.iPhone, .iPad]
-let deployment: DeploymentTargets = .iOS("27.0")
+let deployment: DeploymentTargets = .iOS("27.1")
 
 /// Local Swift package (see root `Package.swift`) for the library products
 /// (WhereCore, WhereUI, TestHostSupport, the Broadway modules, …).
@@ -18,6 +18,21 @@ private let sfSafeSymbolsPackage = Package.remote(
 /// When unset — e.g. on CI or a fresh clone — no `DEVELOPMENT_TEAM` is written and
 /// Xcode falls back to its defaults.
 private let developmentTeam = Environment.developmentTeam.getString(default: "")
+
+private let installerSiteFixtureScript: String = if Environment.prebuiltInstallerSiteFixture
+    .getString(default: "") == "1"
+{
+    """
+    cp "$SRCROOT/.build/installer-site-fixture/InstallerSiteSnapshots.json" \\
+        "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
+    """
+} else {
+    """
+    cd "$SRCROOT"
+    PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
+        --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
+    """
+}
 
 private struct WhereAudience {
     struct Installer {
@@ -258,7 +273,7 @@ let whereAppEntitlements: Entitlements = .dictionary([
 /// linking entirely; simulator processes read host paths, so the
 /// built-products directory is always reachable. Remove this only when a
 /// later Xcode makes the default candidates resolve for hosted tests again —
-/// prove it by deleting the variable and running the full `Stuff-iOS-Tests`
+/// prove it by deleting the variable and running the full `Stuff-iOS-FullTests`
 /// scheme on the Xcode CI uses.
 let packageResourceEnvironment: [String: EnvironmentVariable] = [
     "PACKAGE_RESOURCE_BUNDLE_PATH": "$(BUILT_PRODUCTS_DIR)",
@@ -266,7 +281,7 @@ let packageResourceEnvironment: [String: EnvironmentVariable] = [
 
 let snapshotEnvironment: [String: EnvironmentVariable] =
     packageResourceEnvironment.merging([
-        "SNAPSHOT_EXPECTED_SIMULATOR_RUNTIME_VERSION": "27.0",
+        "SNAPSHOT_EXPECTED_SIMULATOR_RUNTIME_VERSION": "27.2",
         "SNAPSHOT_EXPECTED_SCREEN_SCALE": "3",
         "SNAPSHOT_EXPECTED_TIMEZONE": "America/Los_Angeles",
         "TZ": "America/Los_Angeles",
@@ -326,6 +341,96 @@ func testScheme(
     )
 }
 
+private let groupedLibraryTestNames: Set<String> = [
+    "BroadwayCoreTests",
+    "BroadwayUITests",
+    "CreditKitTests",
+    "FlyoverTests",
+    "InspectorTests",
+    "InstallerKitTests",
+    "InstallerKitUITests",
+    "JournalKitTests",
+    "PeriscopeCoreTests",
+    "RegionKitTests",
+    "SnapshotKitTests",
+    "WhereCrashReportingTests",
+]
+
+private let groupedLibraryTargetName = "GroupedLibraryTests"
+
+/// Full runs compile these modules' existing tests into one hosted bundle.
+/// Their individual targets continue to own the sources, resources and links for focused runs.
+private func addingGroupedLibraryTests(to targets: [Target]) -> [Target] {
+    let members = targets.filter { groupedLibraryTestNames.contains($0.name) }
+    precondition(
+        Set(members.map(\.name)) == groupedLibraryTestNames,
+        "Unknown grouped library test target",
+    )
+    precondition(
+        members
+            .allSatisfy {
+                $0.scripts.isEmpty && $0.environmentVariables == packageResourceEnvironment
+            },
+        "Grouped library tests must share the test host environment and have no per-target build scripts",
+    )
+    var linked = Set<TargetDependency>()
+    let group = Target.target(
+        name: groupedLibraryTargetName,
+        destinations: destinations,
+        product: .unitTests,
+        bundleId: "com.stuff.groupedlibrary.tests",
+        deploymentTargets: deployment,
+        sources: .init(globs: members.flatMap { $0.sources?.globs ?? [] }),
+        resources: .resources(members.flatMap { $0.resources?.resources ?? [] }),
+        dependencies: members.flatMap(\.dependencies).filter { linked.insert($0).inserted },
+        environmentVariables: packageResourceEnvironment,
+    )
+    return targets + [group]
+}
+
+private let ordinaryTestNames = [
+    "CreditKitTests",
+    "WhereCrashReportingTests",
+    "LifecycleKitTests",
+    "LifecycleKitUITests",
+    "JournalKitTests",
+    "PeriscopeCoreTests",
+    "PeriscopeUITests",
+    "PeriscopeToolsTests",
+    "InspectorTests",
+    "FlyoverTests",
+    "SnapshotKitTests",
+    "SnapshotKitTestingTests",
+    "RegionKitTests",
+    "InstallerKitTests",
+    "InstallerKitUITests",
+    "WhereCoreTests",
+    "WhereTests",
+    "WhereUITests",
+    "WhereIntentsTests",
+    "BroadwayCoreTests",
+    "BroadwayUITests",
+    "BroadwayCatalogTests",
+]
+
+private func ordinaryTestScheme(name: String, testNames: [String]) -> Scheme {
+    let hostsAndApps = ["Where", "RegionViewer", "StuffTestHost", "BroadwayCatalog"]
+    return .scheme(
+        name: name,
+        shared: true,
+        buildAction: .buildAction(targets: (hostsAndApps + testNames).map { .target($0) }),
+        testAction: .targets(
+            testNames.map {
+                .testableTarget(
+                    target: .target($0),
+                    parallelization: .disabled,
+                )
+            },
+            arguments: .arguments(environmentVariables: packageResourceEnvironment),
+        ),
+    )
+}
+
 private let whereAudienceSchemes: [Scheme] = [
     // Reserve the autogenerated target scheme's name but keep audience-neutral
     // entry points out of Xcode's visible scheme picker.
@@ -366,7 +471,7 @@ let project = Project(
     ),
     packages: [stuffPackage, sfSafeSymbolsPackage],
     settings: projectSettings,
-    targets: [
+    targets: addingGroupedLibraryTests(to: [
         .target(
             name: "Where",
             destinations: destinations,
@@ -661,13 +766,11 @@ let project = Project(
         // through `renderSnapshotImage` (so they need the `StuffTestHost` key
         // window) but assert on probed pixels rather than LFS reference images,
         // so — unlike `StuffSnapshotTests` — this bundle is fast, has no
-        // `__Snapshots__/`, and runs in the main `Stuff-iOS-Tests` scheme /
+        // `__Snapshots__/`, and runs in the `Stuff-iOS-FullTests` scheme /
         // `test` CI job. `SnapshotKitTesting` embeds its dependency closure
         // (SnapshotKit, SnapshotTesting, AccessibilitySnapshot) into the
-        // `.xctest`, as every bundle here embeds what it links. That means the
-        // `Stuff-iOS-Tests` host process holds a SnapshotKit copy per bundle
-        // that links one, but no lookup crosses between them: each bundle's
-        // capture writes and reads resolve within its own image.
+        // `.xctest`. Each hosted bundle resolves capture reads and writes
+        // through its own SnapshotKit image.
         unitTests(
             name: "SnapshotKitTestingTests",
             bundleIdSuffix: "snapshotkittesting",
@@ -734,7 +837,7 @@ let project = Project(
         // Image snapshot bundles: one per module that owns image references,
         // all gathered into the single `StuffSnapshotTests` scheme below so CI
         // runs them in one `snapshot` job. They are slow and LFS-backed, so
-        // they are deliberately NOT in the `Stuff-iOS-Tests` scheme.
+        // they run separately from the ordinary iOS schemes.
         //
         // One bundle per module rather than one shared bundle, because a
         // module's image suite should link only what that module needs: the
@@ -770,7 +873,12 @@ let project = Project(
             name: "WhereUISnapshotTests",
             bundleIdSuffix: "whereui.snapshot",
             productDependency: "WhereUI",
-            sources: ["Where/WhereUI/SnapshotTests/**"],
+            sources: [
+                "Where/WhereUI/SnapshotTests/**",
+                "Where/WhereUI/Tests/Support/AdaptivePaneLoadFixture.swift",
+                "Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
+                "Where/WhereUI/Tests/Support/TestStore.swift",
+            ],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
@@ -789,12 +897,8 @@ let project = Project(
             sources: ["Tools/SnapshotTests/**"],
             environmentVariables: snapshotEnvironment,
             scripts: [.post(
-                script: """
-                cd "$SRCROOT"
-                PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
-                    --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
-                """,
-                name: "Generate install-site snapshot fixtures",
+                script: installerSiteFixtureScript,
+                name: "Prepare install-site snapshot fixtures",
                 basedOnDependencyAnalysis: false,
             )],
         ),
@@ -866,7 +970,7 @@ let project = Project(
                 "BroadwayCore",
             ],
         ),
-    ],
+    ]),
     // Tuist's autogeneration doesn't emit working standalone test actions for
     // these unit-test bundles (only the aggregate `Stuff-Workspace` scheme
     // runs them), so declare them explicitly. This lets `tuist test
@@ -882,67 +986,11 @@ let project = Project(
             buildAction: .buildAction(targets: ["RegionViewer"]),
             runAction: .runAction(executable: "RegionViewer"),
         ),
-        // CI scheme. Rather than the autogenerated `Stuff-Workspace` scheme,
-        // CI drives this explicit aggregate of every buildable/testable target
-        // (see .github/workflows/ci.yml).
-        .scheme(
-            name: "Stuff-iOS-Tests",
-            shared: true,
-            buildAction: .buildAction(targets: [
-                "Where",
-                "RegionViewer",
-                "StuffTestHost",
-                "CreditKitTests",
-                "WhereCrashReportingTests",
-                "LifecycleKitTests",
-                "LifecycleKitUITests",
-                "JournalKitTests",
-                "PeriscopeCoreTests",
-                "PeriscopeUITests",
-                "PeriscopeToolsTests",
-                "InspectorTests",
-                "FlyoverTests",
-                "SnapshotKitTests",
-                "SnapshotKitTestingTests",
-                "RegionKitTests",
-                "InstallerKitTests",
-                "InstallerKitUITests",
-                "WhereCoreTests",
-                "WhereTests",
-                "WhereUITests",
-                "WhereIntentsTests",
-                "BroadwayCatalog",
-                "BroadwayCoreTests",
-                "BroadwayUITests",
-                "BroadwayCatalogTests",
-            ]),
-            testAction: .targets(
-                [
-                    "CreditKitTests",
-                    "WhereCrashReportingTests",
-                    "LifecycleKitTests",
-                    "LifecycleKitUITests",
-                    "JournalKitTests",
-                    "PeriscopeCoreTests",
-                    "PeriscopeUITests",
-                    "PeriscopeToolsTests",
-                    "InspectorTests",
-                    "FlyoverTests",
-                    "SnapshotKitTests",
-                    "SnapshotKitTestingTests",
-                    "RegionKitTests",
-                    "InstallerKitTests",
-                    "InstallerKitUITests",
-                    "WhereCoreTests",
-                    "WhereTests",
-                    "WhereUITests",
-                    "WhereIntentsTests",
-                    "BroadwayCoreTests",
-                    "BroadwayUITests",
-                    "BroadwayCatalogTests",
-                ],
-                arguments: .arguments(environmentVariables: packageResourceEnvironment),
-            ),
+        ordinaryTestScheme(name: "Stuff-iOS-Tests", testNames: ordinaryTestNames),
+        ordinaryTestScheme(
+            name: "Stuff-iOS-FullTests",
+            testNames: [groupedLibraryTargetName] + ordinaryTestNames
+                .filter { !groupedLibraryTestNames.contains($0) },
         ),
         testScheme(name: "CreditKitTests"),
         testScheme(name: "WhereCrashReportingTests"),

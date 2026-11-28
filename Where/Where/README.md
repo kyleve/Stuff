@@ -40,7 +40,7 @@ A failed cleanup forces the Inspector runtime and keeps the request visible inst
 In the regular runtime, `didFinishLaunching` does the wiring — not a SwiftUI `.task` — because CoreLocation can relaunch the app with no UI at all, and only the delegate callback is guaranteed to run.
 It registers the App Intents dependency, starts logging, and builds a [`LifecycleKit`](../../Shared/LifecycleKit) runner with the reason `.undetermined`, since the UIScene lifecycle cannot yet distinguish a user tap from a headless wake.
 The runner drives the background-safe launch steps immediately and builds no view tree.
-When a scene actually activates, `RootView` promotes the launch to `.userForeground` and the remaining steps run.
+When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground`, starts compatibility polling, verifies access, and activates the admitted session. Duplicate activity values coalesce; inactive/background transitions stop polling and cancel the remaining activation work. The launcher keeps owning its background-safe drive. `RootView` only supplies its scene-specific visibility to the first-reveal presentation.
 
 Before either the regular or Inspector runtime receives that callback, the app
 captures diagnostic preferences. It starts Bitdrift only if crash reports,
@@ -84,11 +84,42 @@ CloudKit). The manifest injects audience values into the app and extensions;
 only those host targets receive the matching `WHERE_*` compiler condition.
 Generate the workspace with `./ide --no-open`, or install to a connected iPhone
 from the command line with [`./Where/install`](../install) (macOS only, needs a
-signing team — see [`Where/AGENTS.md`](../AGENTS.md#installing-to-a-device)).
+signing team — see [`Where/AGENTS.md`](../Guidance/installation.md#installing-to-a-device)).
 Use `./Where/install --dry-run` to resolve the exact paired physical device and
 report the build/install/launch plan without performing it.
 
 ## CloudKit rollout and device validation
+
+The regular runtime verifies a separate compatibility record before opening SwiftData.
+Every build injects a transport and receipt store into the same coordinator. Development uses a local transport; the cloud-capable transport also uses local mode when CloudKit confirms no account. Restricted or unavailable account states do not grant local access. The host build environment resolves compiler flags once, and the runtime retains its configured storage policy. Bootstrap applies the verified domain before opening the container. Demo is subject to the same lockout screen; its simulated permission/recording and removal events never advance or invalidate real CloudKit metadata. The regular runtime creates one compatibility coordinator and one installation location owner and injects both into the model and real bootstrap.
+The control record uses the private `WhereStoreCompatibility` zone and record type, with `requiredVersion` (Int64) and `accountID` (String).
+Advancing past version 1 writes the localized explanation to the optional `changeReason` (Bytes) field. Readers also accept records that omit it.
+Its `where-store-compatibility` zone subscription requests silent notifications. Notifications are advisory; foreground polling also refreshes the decision.
+
+The Canadian subdivision release uses data version 2. Confirm these rollout steps
+before distributing it to installations with synced history.
+
+1. Use a CloudKit-enabled version-2 validation build with recording enabled and Always permission to publish the control record in the Development CloudKit environment. Verify that `requiredVersion` is 2 and `changeReason` contains the localized explanation.
+2. Deploy the control record schema, including `changeReason`, to Production through CloudKit Console.
+3. Distribute the version-1 compatibility gate to all supported installations before advancing their shared version.
+4. Update the recording device to the version-2 build so it can advance the shared version.
+   A version-2 viewer waits while the shared version is 1. A version-1 reader that
+   observes version 2 must update to reopen history.
+
+Builds that predate the gate cannot obey it. A version increase does not make an existing unsupported build safe.
+The protocol stops the entire session after detection. It does not make metadata and SwiftData synchronization atomic across devices.
+
+Compatibility acceptance on two devices:
+
+1. Keep one recording device on version 1. Install a version-2 validation build on a viewer and verify that it waits without opening history.
+2. Install version 2 on the recording device. Verify that it publishes before opening history and that the viewer recovers.
+3. Keep a version-1 device that supports change reasons open during publication. Verify that it hides history, stops GPS, releases its scope, and shows the version-2 reason in its own language. Relaunch offline and verify that the cached reason still appears.
+4. Repeat through foreground entry, a control-record push, a remote import, and Retry after a network outage.
+5. After successful verification, test offline relaunch on the same account and version. CloudKit must still resolve the account identity.
+6. Test an unverified cloud upgrade, restricted/unavailable account, missing permission for publication, and malformed receipt. Each must remain blocked.
+7. Sign out with compatible data and verify local recording, then sign in and verify that the old scope retires before CloudKit opens. Repeat with a higher cached version: signing out must not bypass the update requirement. Check Development share access after the app writes its local receipt.
+7. During lockout, invoke an intent and save from the share sheet. Verify an actionable error and no new store open.
+8. Restore network access and the matching version. Verify one fresh scope, preserved consent, and the retained location outbox.
 
 The app target owns `iCloud.com.stuff.where`, the Push Notifications
 entitlement, and the remote-notification background mode. Widgets and the share

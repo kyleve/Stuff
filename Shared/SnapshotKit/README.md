@@ -13,12 +13,11 @@ capture + comparison pipeline lives in the sibling
 
 ## What's in the box
 
-- **`SnapshotConfiguration`** — one rendering variant. It specifies appearance
-  traits, device layout traits, a device `Frame`, and a `snapshotType`.
-  Appearance traits include color scheme, Dynamic Type size, contrast, layout
-  direction, and legibility weight. This `Hashable` value has an `identifier`
-  that **omits default axes**, so common cases stay terse. The `snapshotType`
-  is `.standard` or `.accessibility`.
+- **`SnapshotConfiguration`** — one rendering variant: color scheme, Dynamic
+  Type size, contrast, layout direction (`rtl` token), legibility weight (bold
+  text, `bold` token), a device `Frame`, and a `snapshotType` (`.standard` or
+  `.accessibility`). `Hashable`, with an `identifier` (built from
+  `identifierParts`) that **omits default axes** so common cases stay terse.
   Frames come in four sizing strategies: fixed device viewports (`.iPhone`,
   `.iPad`), the intrinsic `.component` frame, `.fullContent(name:width:)`, and
   `.fullContent2D(name:minimumSize:)`. The ordinary full-content frame has a
@@ -30,9 +29,9 @@ capture + comparison pipeline lives in the sibling
   snapshot its shared scrolling child directly, without snapshot-only layout
   behavior. The iPhone/iPad
   full-content presets retain their normal viewport height as a minimum and
-  grow when content is taller. Custom full-content frames shrink-wrap unless
+  grow when content is taller. custom full-content frames shrink-wrap unless
   given a minimum. A frame also carries `safeAreaInsets` (default zero, keeping
-  images device-independent). The `.iPhoneNotched` preset simulates real device
+  images device-independent). the `.iPhoneNotched` preset simulates real device
   chrome (Dynamic Island top 47pt, home-indicator bottom 34pt) for cases that
   must prove layout under it.
 - **`SnapshotConfiguration.LayoutTraits`** — an explicit interface idiom and
@@ -47,13 +46,16 @@ capture + comparison pipeline lives in the sibling
   Focused `WithAX5`, `WithAnnotations`, and `WithAX5AndAnnotations` variants
   add separate light-mode captures for text wrapping and accessibility annotations;
   see the [preset declarations](Sources/SnapshotConfiguration+Combinations.swift).
+  Default matrices use left-to-right layout. RTL image coverage is currently omitted;
+  explicit layout-direction support remains available when a concrete need returns.
 - **Full-content frames** (`.iPhoneFullContent`, `.iPadFullContent`, and
   `.fullContent(name:width:)`) — capture the settled intrinsic height of
   scrolling content, including UIKit-backed SwiftUI `List` and `Form`
   containers, including when they are nested under production screen chrome.
   Device presets render at least one normal viewport tall, then expand to show
-  content that would otherwise scroll. fixed-height device frames are for
-  non-scrolling subjects.
+  content that would otherwise scroll. Fixed-height device frames are for
+  non-scrolling subjects. Explicit `Frame.viewport` captures also cover bounded adaptive shells
+  when paired with full-content captures of their scrolling panes.
 - **Two-axis full-content frames** (`.iPhoneFullContent2D`,
   `.iPadFullContent2D`, and `.fullContent2D(name:minimumSize:)`) — start at a
   normal viewport and expand to one viewport-filling scroll view's complete
@@ -63,11 +65,9 @@ capture + comparison pipeline lives in the sibling
   `static var snapshots: [SnapshotCase]`.
 - **`SnapshotCase`** — a named group of configurations plus a lazy content
   builder. Declaring a matrix does not instantiate its views or models. The
-  current test runner evaluates an ordinary single-view builder once per case
-  and re-hosts that value across configurations, sharing captured reference models
-  (see [`TODOs.md`](TODOs.md)). Cutsheet panel builders run per configuration
-  and must construct fresh fixtures. Settling retries reuse the supplied view and
-  captured models in either path. `SnapshotCase` is
+  test runner evaluates the builder once per configuration. Models captured outside
+  that builder and shared readiness hooks still need independent cases (see
+  [STU-114](https://linear.app/kve/issue/STU-114)). Cutsheet builders also run per configuration. Retries reuse the supplied view. SnapshotCase is
   also a `View`, so `snapshotPreviews` can render the whole matrix as a
   scrollable cutsheet inside a `#Preview`. Its `settle` axis
   (`SnapshotSettle`) declares whether the content needs the capture pipeline's
@@ -86,15 +86,22 @@ capture + comparison pipeline lives in the sibling
   a deterministic completion signal after the intrinsic probe is hosted and
   laid out but before it settles and measures. The hook is invalid for fixed
   sizing and is bounded by the capture's effective settle ceiling.
+  `prepareForCapture` awaits fixture or artwork readiness after capture hosting
+  and layout, before the first capture settle. It avoids an extra settle cycle
+  when preparation does not need settled UI. It must preserve measured height;
+  height-changing work still belongs in `onReadyToMeasure`. Preparation can throw,
+  must cooperate with cancellation, and uses the effective settle ceiling as its
+  timeout. Capture retries invoke it again. Previews ignore capture hooks.
   An optional `onReadyToSnapshot` hook runs in the capture pipeline after the
   content has settled and before the image is taken — the deterministic
   point to focus a field or trigger a presented state. its effects are settled
   again before capture. The preview cutsheet ignores the hook (only the test
   pipeline can re-settle around it).
 - **`snapshotTraits(_:)`** — applies a configuration's traits to a view for the
-  preview cutsheet. This includes explicit device layout traits. Thus, previews
-  and test captures stay in lockstep. Simulated frame insets are capture-only.
-  A preview cannot simulate safe areas.
+  preview cutsheet (color scheme, Dynamic Type, layout direction, legibility
+  weight, and an increased-contrast trait override), so previews and test
+  captures stay in lockstep. Simulated frame insets are capture-only — a
+  preview can't fake safe areas.
 - **`\.isCapturingSnapshot`** — an environment flag that is `true` while
   `SnapshotKitTesting` captures the view (and in the preview cutsheet, which
   mirrors the tests). A view may read it **only** to render a deterministic
@@ -207,3 +214,55 @@ when their identities differ. Raw capture content is available only through the
 `SnapshotCase.ID` stores the reference group and case name separately. A slash in
 an ungrouped case name cannot impersonate a grouped case in previews. Reference
 filenames and configuration identifiers remain unchanged.
+
+## Adaptive containers
+
+Frame presets include explicit size classes and interface idiom. Component frames inherit these traits from their host.
+Preview and capture hosts apply the same traits. Existing frame names and reference filenames stay unchanged.
+Use `Frame.viewport` to capture bounded adaptive shells. Pair these images with full-content captures of each scrolling pane.
+Create independent models and readiness hooks for each configuration. Keep one mounted model only in deliberate resize tests.
+Device-specific profiles require measured runtime bounds, scale, insets, and reserved regions.
+Synthetic windows test layout policy; they do not validate native folding or system bars.
+`Frame.scenePolicy` defaults to `.automatic`. Opt into `.retained` only when a subject needs scene-backed native chrome.
+Retention preserves the frame’s size, traits, and insets, but physical reserved regions can affect native chrome.
+It does not change reference identifiers; name variants explicitly when comparing both policies. Previews remain an approximation.
+
+The Duo presets use native simulator measurements collected on 2026-10-15 with iOS 27.1, Xcode build `27A9275`, and runtime build `24A94232`.
+Device Hub selected each pose. A native UIKit app read `UIWindowScene.screen`, `UIWindow.safeAreaInsets`, `UIView.traitCollection`, and `UIView.reservedRegions(kind:options:)`.
+These measurements have not been verified on hardware.
+Re-measurement on the native 27.2 Duo runtime remains pending; see [native release validation in PR #372](https://github.com/kyleve/Stuff/pull/372).
+Synthetic captures on the current runtime verify layout against these recorded profiles, not current native geometry.
+All four profiles use 3× scale and the phone idiom.
+
+`SnapshotConfiguration.DuoPose` composes these frames into seven synthetic poses for
+previews, captures, and hosted tests. It supplies typed reserved regions and their
+activation state. Tabletop and book activate the same divisions as their flat
+counterparts without changing frame identifiers. It also owns the localized pose labels. Consumers adapt the generic regions to
+their production geometry seam.
+
+| Frame | Bounds (points) | Horizontal / vertical size class | Insets (top, left, bottom, right) |
+| --- | --- | --- | --- |
+| `duoOuterPortrait` | 466 × 678 | compact / regular | 0, 0, 34, 84 |
+| `duoOuterLandscape` | 678 × 466 | compact / compact | 0, 0, 34, 84 |
+| `duoInnerPortrait` | 669 × 951 | regular / regular | 82, 0, 34, 0 |
+| `duoInnerLandscape` | 951 × 669 | regular / regular | 0, 0, 34, 84 |
+
+The inner display reports a 40-point division with 20-point margins on each adjoining side. Its frame already includes these margins.
+The division is active when partially folded. Flat layouts must ignore inactive divisions.
+Use current region geometry in production; the measurements describe specific simulator poses.
+
+Explicit configuration layout traits override frame traits and retain their identifier tokens. With no explicit override, previews and captures use the frame’s measured traits.
+
+### Ordinary device layout fixtures
+
+`SnapshotConfiguration.DeviceProfile` provides portrait and landscape viewports
+for iPhone SE (3rd generation), iPhone 17, iPhone 17 Pro Max, iPad mini (A17 Pro),
+and iPad Pro 11-inch and 13-inch (M5). Point dimensions come from the installed
+CoreSimulator `capabilities.plist` display width/height divided by display scale
+(Xcode 27.2 profiles). Insets and size classes are authored synthetic layout
+fixtures, not measured native safe areas. Modern phone portrait margins reuse
+`Frame.iPhoneNotched`; existing frame names and capture identifiers are unchanged.
+
+Use these fixtures for bounded previews and shell captures, with full-content
+coverage for scrolling panes. They do not emulate system bars, keyboards, or
+physical hardware. Duo measurement provenance remains separate.
