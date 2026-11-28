@@ -132,7 +132,7 @@ struct MainTabsTestsDuo {
 
     @Test func foldingKeepsOnePresentedEditorAndItsUnsavedDate() async throws {
         let world = try await WhereFlyoverWorld.build()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: world.report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: world.report, navigation: navigation)
