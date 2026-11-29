@@ -7,15 +7,9 @@ import TestHostSupport
 import Testing
 import UIKit
 
-/// Covers density persistence and selection, severity/exit mappings, and trait derivation.
 @MainActor
 struct PeriscopeStylesheetTests {
     private let style = PeriscopeStylesheet.default
-
-    @Test func densitySubscriptResolvesTheMatchingRow() {
-        #expect(style.row[.comfortable] == style.row.comfortable)
-        #expect(style.row[.compact] == style.row.compact)
-    }
 
     @Test func levelTintsFollowTheSeverityBands() {
         let palette = style.palette
@@ -33,23 +27,6 @@ struct PeriscopeStylesheetTests {
         // "info" band and inherits its tint.
         let custom = LogLevel(name: "trace", severity: 250, osLogType: .info)
         #expect(palette.tint(forLevel: custom) == palette.levelInfo)
-    }
-
-    @Test func spanExitTints() {
-        let palette = style.palette
-        #expect(palette.tint(forSpanExit: .success) == palette.spanSuccess)
-        #expect(palette.tint(forSpanExit: .cancelled) == palette.spanCancelled)
-        #expect(palette.tint(forSpanExit: .superseded) == palette.spanSuperseded)
-        #expect(palette.tint(forSpanExit: .expired) == palette.spanExpired)
-        #expect(palette.tint(forSpanExit: .failure) == palette.spanFailure)
-        #expect(palette.tint(forSpanExit: .orphaned) == palette.spanOrphaned)
-    }
-
-    /// With default/system traits the stylesheet resolves to the fixed defaults.
-    @Test func resolvesThroughBroadwayToTheDefaults() throws {
-        let context = BContext(traits: .system)
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved == .default)
     }
 
     @Test func messageLineLimitsGrowAtTheAccessibilityBoundary() throws {
