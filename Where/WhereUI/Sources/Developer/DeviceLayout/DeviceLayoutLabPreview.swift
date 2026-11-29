@@ -9,6 +9,7 @@
         let initialRegion: Region?
 
         @Environment(\.stylesheet) private var stylesheet
+        @Environment(\.regionOutlinePathCache) private var artworkCache
         /// Forward the live appearance into the synthetic UIKit and SwiftUI trait host.
         @Environment(\.colorScheme) private var colorScheme
 
@@ -40,7 +41,7 @@
                     .frame(width: configuration.size.width, height: configuration.size.height)
                     .background(.background)
                     .adaptivePaneReservedRegions(configuration.regions)
-                    .whereBroadwayRoot()
+                    .environment(\.regionOutlinePathCache, artworkCache)
                     .snapshotTraits(SnapshotConfiguration(
                         colorScheme: colorScheme,
                         device: configuration.frame,
@@ -84,10 +85,7 @@
 
         var body: some View {
             MainTabs(world: world, region: initialRegion)
-                .environment(world.model)
-                .environment(world.session)
-                .environment(\.isInDemoMode, true)
-                .environment(\.demoExitPresentation, .embedded)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         }
     }
 
