@@ -163,7 +163,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   `MainTabs`, the Liquid Glass tab bar with Locations, optional Elsewhere,
   Your Year, and Settings. Elsewhere has its own navigation stack. Resolve is
   a Locations toolbar button, and the data screens (attachments, logged days, regions) sit in the
-  Settings "Data" group. **Explore Features** starts with Your Places & Your Year
+  Settings list. **Alerts** holds notification choices. **Data resolution** follows Alerts and contains the drift threshold and manual issue scan.
+  **Data** and **Privacy & Diagnostics** sit directly above **Explore Features**, which starts with Your Places & Your Year
   and Recording & Devices. These guides explain cards, Elsewhere, calendars,
   Timeline, welcomes, automatic recording, and manual entries.
   Privacy & Backups explains effective diagnostics choices, archive export,

@@ -93,6 +93,7 @@
                 RegionsSettingsView.flyoverData,
                 DevicesSettingsView.flyoverData,
                 AlertsSettingsView.flyoverData,
+                DataResolutionSettingsView.flyoverData,
                 AppearanceSettingsView.flyoverData,
                 CardDesignerStudioView.flyoverData,
                 RankingAnimationLabView.flyoverData,

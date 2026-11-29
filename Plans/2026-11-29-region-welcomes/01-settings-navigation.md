@@ -1,6 +1,6 @@
 # 01 — Separate Alerts and Data resolution
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md)
 
@@ -51,8 +51,8 @@ Run from the repository root.
 
 A partially moved search item is detectable through catalog uniqueness and focus tests. Move its registration and row focus together before recording snapshots. Check outgoing feature-guide and Flyover routes before committing.
 
-- [ ] Move routes, controls and copy.
-- [ ] Verify search, runtime navigation and rendered screens.
-- [ ] Review and publish the implementation.
-
-November 29 decision from the owner’s request: Data resolution and Find issues share a page below Alerts. Execution has not started. After an execution request, begin with the destination and its focused search tests.
+- [x] Move routes, controls, searchable rows, Flyover links and localized copy.
+- [x] Verify search and runtime navigation. On November 29, 2026, 27 tests in `SettingsSearchTests`, `AlertsSettingsViewTests`, `DataResolutionSettingsViewTests`, `WhereFlyoverCatalogTests` and `InsightsAccuracyFeaturesViewTests` passed on iPhone 17, iOS 27.2. The mounted tests opened the Data resolution and Issue alerts routes, activated Find issues, compared the displayed count with the report badge, and verified the previous result disappeared after a threshold change. The result records the year and threshold that produced it. The assertion reads the current VoiceOver hierarchy so recycled Form cells cannot masquerade as visible content.
+- [x] `./xcstrings --lint` verified all nine catalogs. SF Symbol lint, host checks and architecture enforcement passed. The integration uses the existing typed route and Settings section groups.
+- [x] Verify 85 image references across `AlertsSettingsViewSnapshotTests`, `DataResolutionSettingsViewSnapshotTests`, `SettingsViewSnapshotTests`, `InsightsAccuracyFeaturesViewSnapshotTests` and `MainTabsSnapshotTests`. The six selected tests passed with `--record never --review`. The review identified the old combined Alerts title at the bottom of one adaptive AX5 image within its pixel tolerance. Refreshing that reference and repeating the 59 MainTabs captures passed. Thirty-six new or updated references cover the affected screens. Inspection included light, dark, large type and adaptive layouts.
+- [ ] Complete the combined review and publish on [PR #624](https://github.com/kyleve/Stuff/pull/624). The Settings implementation and isolated checks are complete. Resume with the coordinating agent’s publication and verification of the combined series.

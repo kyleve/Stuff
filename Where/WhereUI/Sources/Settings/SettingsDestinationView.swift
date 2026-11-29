@@ -25,7 +25,9 @@ struct SettingsDestinationView: View {
                 // routed here; this arm only keeps the switch exhaustive.
                 EmptyView()
             case .alerts:
-                AlertsSettingsDestination(report: report, session: session, focus: route.focus)
+                AlertsSettingsDestination(session: session, focus: route.focus)
+            case .dataResolution:
+                DataResolutionSettingsView(report: report, focus: route.focus)
             case .appearance:
                 AppearanceSettingsView(report: report, focus: route.focus)
             case .year:

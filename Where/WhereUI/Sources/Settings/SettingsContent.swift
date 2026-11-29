@@ -119,7 +119,7 @@ struct SettingsContent: View {
             case .regions:
                 navigation.showRegions = true
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
-                 .alerts, .appearance, .year, .siri,
+                 .alerts, .dataResolution, .appearance, .year, .siri,
                  .widgets, .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization,
                  .data, .privacyDiagnostics, .updates, .about:
                 assertionFailure("\(destination) is a push destination, not a sheet")
@@ -139,7 +139,7 @@ struct SettingsContent: View {
             case .year:
                 report.selectedYear.formatted(.number.grouping(.never))
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .regions,
-                 .alerts, .appearance, .siri, .widgets,
+                 .alerts, .dataResolution, .appearance, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .data,
                  .privacyDiagnostics, .about:
                 nil

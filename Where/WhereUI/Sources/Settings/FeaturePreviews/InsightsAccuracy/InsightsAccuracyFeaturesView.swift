@@ -97,6 +97,7 @@ extension InsightsAccuracyFeaturesView: SettingsSection {
             title: "Insights & Accuracy",
             routes: [
                 .modal(to: ResolutionView.flyoverID),
+                .push(to: DataResolutionSettingsView.flyoverID),
                 .push(to: LoggedDaysView.flyoverID),
                 .push(to: AlertsSettingsView.flyoverID),
             ],

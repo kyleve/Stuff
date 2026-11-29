@@ -7665,7 +7665,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerts & Data Resolution"
+            "value" : "Alerts"
           }
         }
       }
@@ -9272,7 +9272,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Resolve to inspect a suggested issue before applying a correction. Use Logged Days to add or edit your own records. Browsing this guide does not scan or change your history."
+            "value" : "Use Data resolution to adjust the drift threshold or scan for issues. Open Resolve to review a suggested correction, or Logged Days to edit your own records."
           }
         }
       }
@@ -10433,7 +10433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan the selected year for data issues right now — such as GPS drift or missed days — instead of waiting for the periodic check. Anything found appears in the Resolve tab."
+            "value" : "Check the selected year for GPS drift, missed days, and other data issues. Open Resolve in Locations to review any issues you find."
           }
         }
       }
@@ -10512,7 +10512,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Badge the app icon and send a reminder when there are data issues waiting in the Resolve tab."
+            "value" : "Badge the app icon and send a reminder when data issues need review. Open Resolve in Locations to see them."
           }
         }
       }
@@ -10611,7 +10611,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "drift, gps, border, threshold, resolution, distance"
+            "value" : "drift, gps, border, threshold, data resolution, distance"
           }
         }
       }

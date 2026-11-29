@@ -55,7 +55,7 @@ struct SettingsSearchTests {
         let results = SettingsCatalog.results(matching: "gps")
         let destinations = Set(results.map(\.destination))
         #expect(destinations.contains(.devices))
-        #expect(destinations.contains(.alerts))
+        #expect(destinations.contains(.dataResolution))
         #expect(destinations.contains(.appearance))
     }
 
@@ -93,8 +93,21 @@ struct SettingsSearchTests {
         #expect(results.contains { $0.destination == .about })
     }
 
-    @Test func privacyDiagnosticsFollowsDataInTheSameBlock() {
+    @Test func dataResolutionFollowsAlertsAndStoragePrecedesExploreFeatures() throws {
+        #expect(SettingsListSection.notifications.destinations == [.alerts, .dataResolution])
         #expect(SettingsListSection.storage.destinations == [.data, .privacyDiagnostics])
+        let sections = SettingsListSection.allCases
+        let storage = try #require(sections.firstIndex(of: .storage))
+        let explore = try #require(sections.firstIndex(of: .exploreFeatures))
+        #expect(explore == storage + 1)
+    }
+
+    @Test(arguments: DataResolutionSettingsView.Item.allCases)
+    func dataResolutionSearchFocusesTheOwningRow(item: DataResolutionSettingsView.Item) throws {
+        let result = try #require(SettingsCatalog.results(matching: item.title).first {
+            $0.focus == SettingsFocus(item)
+        })
+        #expect(SettingsRoute(result).destination == .dataResolution)
     }
 
     @Test(arguments: ["crash", "session replay", "remote", "metadata"])
