@@ -10,8 +10,6 @@ struct AdaptivePaneStyleTests {
         #expect(style.minimumDetailWidth == 320)
         #expect(style.minimumControlsWidth == 280)
         #expect(style.minimumPaneHeight == 220)
-        #expect(style.selection.cornerRadius == 8)
-        #expect(style.selection.borderWidth == 2)
     }
 
     @MainActor

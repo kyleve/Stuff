@@ -34,7 +34,7 @@ struct InstallerStylesheetTests {
         #expect(accessible.details.arrangement == .stacked)
         #expect(accessible.summary.columns == .single)
         #expect(accessible.hero.iconSize == BScaledDimension.value(
-            100,
+            InstallerStylesheet.default.hero.iconSize,
             relativeTo: .title2,
             category: .accessibilityMedium,
         ))

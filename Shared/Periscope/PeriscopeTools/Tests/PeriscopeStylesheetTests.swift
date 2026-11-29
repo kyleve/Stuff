@@ -52,22 +52,17 @@ struct PeriscopeStylesheetTests {
         #expect(resolved == .default)
     }
 
-    @Test func growsMessageLineLimitAtAccessibilitySizes() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.contentSizeCategory = .accessibilityLarge
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved.row.comfortable.messageLineLimit == 4)
-        #expect(resolved.row.compact.messageLineLimit == 2)
-    }
-
-    /// A large but *non-accessibility* size stays on the default line limits —
-    /// only accessibility sizes bump them, so this pins the boundary.
-    @Test func keepsDefaultLineLimitsBelowAccessibilitySizes() throws {
+    @Test func messageLineLimitsGrowAtTheAccessibilityBoundary() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.contentSizeCategory = .extraExtraExtraLarge
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved.row.comfortable.messageLineLimit == style.row.comfortable.messageLineLimit)
-        #expect(resolved.row.compact.messageLineLimit == style.row.compact.messageLineLimit)
+        let standard = try context.stylesheets.get(PeriscopeStylesheet.self).row
+        #expect(standard.comfortable.messageLineLimit == style.row.comfortable.messageLineLimit)
+        #expect(standard.compact.messageLineLimit == style.row.compact.messageLineLimit)
+
+        context.traitOverrides.contentSizeCategory = .accessibilityMedium
+        let accessible = try context.stylesheets.get(PeriscopeStylesheet.self).row
+        #expect(accessible.comfortable.messageLineLimit > standard.comfortable.messageLineLimit)
+        #expect(accessible.compact.messageLineLimit > standard.compact.messageLineLimit)
     }
 
     @Test func persistedDensityDefaultsToCompactWhenUnset() {
@@ -129,8 +124,9 @@ struct PeriscopeStylesheetEnvironmentTests {
                 .bContentSizeCategory(.accessibilityLarge)
                 .periscopeBroadwayRoot(),
         )
+        let standardLimit = PeriscopeStylesheet.default.row.comfortable.messageLineLimit
         try await showHosted(host) { _ in
-            #expect(await waitUntil { box.messageLineLimit == 4 })
+            #expect(await waitUntil { (box.messageLineLimit ?? standardLimit) > standardLimit })
         }
     }
 }

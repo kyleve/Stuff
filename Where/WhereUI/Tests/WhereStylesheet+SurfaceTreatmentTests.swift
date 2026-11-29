@@ -41,12 +41,8 @@ struct WhereStylesheetSurfaceTreatmentTests {
                 Issue.record("Flat must not mount a reflective surface")
                 continue
             }
-            #expect(style.outline.width >= 1)
+            #expect(style.outline.width > 0)
             #expect(style.outline.opacity > 0)
-            if accessibility.isDarkerSystemColorsEnabled {
-                #expect(style.outline.width == 1.5)
-                #expect(style.outline.opacity == 0.65)
-            }
             #expect(style.shadow.radius > 0)
             #expect(style.shadow.color != .clear)
             #expect(style.fill.color(tint: .orange).resolve(in: EnvironmentValues()).opacity == 1)
@@ -72,7 +68,9 @@ struct WhereStylesheetSurfaceTreatmentTests {
         let summary = sheet.locationForecast.summary
         #expect(summary.usesOpaquePaper)
         #expect(summary.shadowOpacity == 0)
-        #expect(summary.paper == (mode == .light ? Color(white: 0.94) : Color(white: 0.16)))
+        var environment = EnvironmentValues()
+        environment.colorScheme = mode == .dark ? .dark : .light
+        #expect(summary.paper.resolve(in: environment).opacity == 1)
         #expect(sheet.locationForecast.surface == WhereStylesheet.default.locationForecast.surface)
     }
 

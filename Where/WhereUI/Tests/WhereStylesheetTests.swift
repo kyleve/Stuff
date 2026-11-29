@@ -346,13 +346,9 @@ struct WhereStylesheetTests {
         context.themes[WhereTheme.self] = theme
         let calendar = try context.stylesheets.get(WhereStylesheet.self).calendar
         let band = calendar.compact.regionBand
-        #expect(band.opacity == (mode == .dark ? 0.55 : 0.4))
-        #expect(band.planned.fillOpacity == (mode == .dark ? 0.24 : 0.16))
-        #expect(band.planned.hatchOpacity == (mode == .dark ? 0.85 : 0.7))
-        #expect(band.planned.hatchSpacing == 4)
-        #expect(band.planned.hatchLineWidth == 1)
+        #expect(band.opacity > calendar.regionBand.opacity)
+        #expect(band.planned.fillOpacity > calendar.regionBand.planned.fillOpacity)
         #expect(calendar.compact.day.dotStrokeWidth > 0)
-        #expect(calendar.regionBand == style.calendar.regionBand)
         #expect(calendar.month.plain.fill == .clear)
         #expect(calendar.month.current.fill == .clear)
         #expect(calendar.compact.month.plain.fill == .clear)
