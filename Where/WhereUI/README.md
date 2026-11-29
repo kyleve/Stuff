@@ -224,8 +224,10 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   durable store is ready it reports whether the open is still running,
   unavailable, or failed with the actual error.
   **Onboarding Preview** opens the production flow in a full-screen cover with
-  a fresh in-memory model, preferences, installation identity, and store. It
-  reuses demo's scripted location and no-op system collaborators. Finishing or
+  a fresh in-memory model, preferences, installation identity, and store.
+  Its prototype background tiles the 13 provinces and territories for a Canadian
+  device region and the 50 US states otherwise. Reduce Transparency hides the print.
+  It reuses demo's scripted location and no-op system collaborators. Finishing or
   choosing Demo shows the completion welcome, then reveals the existing app.
   Close cancels pending setup or demo work before releasing the preview scope.
 - **App icons** — `AppIcons.json` catalogs asset names, while the host injects

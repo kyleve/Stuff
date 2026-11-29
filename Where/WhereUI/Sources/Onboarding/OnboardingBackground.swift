@@ -5,48 +5,35 @@ import SwiftUI
 struct OnboardingBackground: View {
     var regions: [Region] = [.california, .newYork]
     @Environment(\.stylesheet) private var stylesheet
-    @State private var artwork = RegionArtworkModel<[Region], [Path]>()
+    #if DEBUG
+        @Environment(\.previewsOnboardingRegionPrint) private var previewsRegionPrint
+    #endif
 
     var body: some View {
-        let style = stylesheet.onboarding
         ZStack {
-            style.backgroundColor
-            if style.showsArtwork {
-                SecurityPrintRosette(
-                    tint: .primary,
-                    wobble: style.rosette.wobble,
-                    lineWidth: style.rosette.lineWidth,
-                    primaryRingSpacing: style.rosette.primaryRingSpacing,
-                    secondaryRingSpacing: style.rosette.secondaryRingSpacing,
-                    primaryOpacity: style.rosetteOpacity,
-                    secondaryOpacity: style.rosetteOpacity,
-                )
-                if let paths = artwork.artwork(for: regions) {
-                    HStack {
-                        ForEach(paths.indices, id: \.self) { index in
-                            RegionOutlineArtwork(
-                                path: paths[index],
-                                tint: .primary,
-                                style: style.outline,
-                            )
-                        }
+            stylesheet.onboarding.backgroundColor
+            if stylesheet.onboarding.showsArtwork {
+                #if DEBUG
+                    if previewsRegionPrint {
+                        OnboardingRegionPrintPrototype()
+                    } else {
+                        OnboardingPassportArtwork(regions: regions)
                     }
-                }
+                #else
+                    OnboardingPassportArtwork(regions: regions)
+                #endif
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .regionArtworkTask(id: regions, model: artwork) { cache in
-            var paths: [Path] = []
-            for region in regions {
-                await paths.append(cache.path(for: region, resolution: .medium))
-            }
-            return paths
-        }
     }
 }
 
 #if DEBUG
+    extension EnvironmentValues {
+        @Entry var previewsOnboardingRegionPrint = false
+    }
+
     #Preview { OnboardingBackground().whereBroadwayRoot() }
 #endif

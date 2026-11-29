@@ -12,6 +12,7 @@
         theme: WhereTheme = .standard,
         reduceTransparency: Bool = false,
         measurementReadiness: SnapshotMeasurementReadiness = .sameAsCapture,
+        prepareForCapture: (@MainActor () async -> Void)? = nil,
         @ViewBuilder content: @escaping @MainActor () -> some View,
     ) -> SnapshotCase {
         whereSnapshot(
@@ -24,6 +25,7 @@
                     for: OnboardingSampleHistory.regions,
                     cache: PreviewSupport.snapshotArtworkCache,
                 )
+                await prepareForCapture?()
             },
         ) {
             content()
