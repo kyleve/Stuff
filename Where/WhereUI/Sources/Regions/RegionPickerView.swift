@@ -6,17 +6,50 @@ import SwiftUI
 struct RegionPickerView: View {
     private let makeModel: () -> RegionPickerModel
 
-    init(draft: PrimaryRegionDraft, usedThisYear: Set<Region> = []) {
-        self.init { RegionPickerModel(draft: draft, usedThisYear: usedThisYear) }
+    private let presentation: RegionSetupPresentation
+
+    init(
+        draft: PrimaryRegionDraft,
+        usedThisYear: Set<Region> = [],
+        presentation: RegionSetupPresentation = .settings,
+    ) {
+        self.init(presentation: presentation) {
+            RegionPickerModel(draft: draft, usedThisYear: usedThisYear)
+        }
     }
 
-    private init(makeModel: @escaping () -> RegionPickerModel) {
+    private init(
+        presentation: RegionSetupPresentation = .settings,
+        makeModel: @escaping () -> RegionPickerModel,
+    ) {
+        self.presentation = presentation
         self.makeModel = makeModel
     }
 
     var body: some View {
-        ObservableHostingView(makeModel) {
-            RegionPickerContent(model: $0)
+        ObservableHostingView(makeModel) { model in
+            switch presentation {
+                case .settings:
+                    RegionPickerContent(model: model).listStyle(.plain)
+                case .onboarding:
+                    OnboardingRegionPickerContent(model: model)
+            }
+        }
+    }
+}
+
+private struct OnboardingRegionPickerContent: View {
+    let model: RegionPickerModel
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        VStack(spacing: stylesheet.spacing.medium) {
+            Text(.onboardingRegionsTitle)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, stylesheet.onboarding.padding)
+            RegionPickerContent(model: model).listStyle(.insetGrouped)
         }
     }
 }

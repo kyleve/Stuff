@@ -105,14 +105,32 @@ struct WhereStylesheetTests {
     @Test func reduceMotionRemovesSpatialTransitions() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.accessibility = BAccessibility()
-        let regular = try context.stylesheets.get(WhereStylesheet.self).card.dayCount
-        #expect(regular.transition(days: 148) == .numericText(value: 148))
+        let regular = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(regular.card.dayCount.transition(days: 148) == .numericText(value: 148))
+        #expect(regular.onboarding.welcome.reveal == .zoom)
 
         context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
         let reduced = try context.stylesheets.get(WhereStylesheet.self)
         #expect(reduced.card.dayCount.transition(days: 148) == .opacity)
         #expect(reduced.locationsDetail.calendarScale == nil)
         #expect(reduced.locationWelcome.motion.usesSpatialMotion == false)
+        #expect(reduced.onboarding.welcome.reveal == .crossfade)
+        #expect(reduced.onboarding.welcome.revealAnimation == reduced.motion.reducedReveal)
+    }
+
+    @MainActor
+    @Test func reduceTransparencyReplacesOnboardingArtworkWithOpaqueSurfaces() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).onboarding
+        #expect(regular.showsArtwork)
+        #expect(!regular.usesOpaqueSurfaces)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceTransparencyEnabled: true)
+        let reduced = try context.stylesheets.get(WhereStylesheet.self).onboarding
+        #expect(!reduced.showsArtwork)
+        #expect(reduced.usesOpaqueSurfaces)
+        #expect(reduced.footer.backgroundOpacity == 1)
     }
 
     @Test func staggeredRevealRespectsMotionAndOrder() {

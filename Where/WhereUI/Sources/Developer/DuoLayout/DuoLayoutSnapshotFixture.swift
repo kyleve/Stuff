@@ -112,10 +112,7 @@
                     .selection == .settings ? SettingsRoute(.appearance) : nil,
                 yearMode: fixture.selection == .timeline ? .timeline : .calendar,
             )
-            .environment(world.model)
-            .environment(world.session)
-            .environment(\.isInDemoMode, true)
-            .environment(\.demoExitPresentation, .embedded)
+            .whereEnvironment(.isolated(model: world.model, session: world.session))
             .environment(\.regionOutlinePathCache, fixture.artwork)
         }
     }

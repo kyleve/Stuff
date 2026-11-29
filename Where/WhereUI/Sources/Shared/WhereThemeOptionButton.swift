@@ -63,7 +63,6 @@ private struct WhereThemeOptionCaption: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .lineLimit(3...)
         }
     }
 }

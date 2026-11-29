@@ -198,6 +198,58 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { finished && !model.isCompletingOnboarding }
     }
 
+    @Test func compatibilityRetirementCancelsDemoDuringItsOwnLogout() async throws {
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+            now: earlyJanuaryDemoDate,
+        )
+        await model.compatibility.refresh(model: model)
+        let demo = try await model.makeDemoScope()
+        let logout = CompatibilityWorkHold()
+        model.onLoggedOut = { await logout.wait() }
+        var activated: Bool?
+        model.performOnboarding { activated = await model.activateDemo(demo) }
+        try await waitForAsync { logout.isWaiting }
+
+        await transport.setRejectsReads(true)
+        await model.compatibility.refresh(model: model)
+        #expect(!model.compatibility.coordinator.state.allowsStore)
+        let retirement = Task.immediate { await model.shutdownForCompatibility() }
+        await transport.setRejectsReads(false)
+        await model.compatibility.refresh(model: model)
+        #expect(model.compatibility.coordinator.state.allowsStore)
+        logout.release()
+        await retirement.value
+        #expect(activated == false)
+        #expect(!model.isCompletingOnboarding)
+        #expect(model.activeScope == nil)
+    }
+
+    @Test func cancelledOnboardingCannotWaitOnItsOwnRetirement() async throws {
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: LaunchCompatibilityTransport(version: 1),
+        )
+        let hold = CompatibilityWorkHold()
+        model.performOnboarding {
+            await hold.wait()
+            await #expect(throws: CancellationError.self) { try await model.resolveScope() }
+            await model.endSession()
+        }
+        try await waitForAsync { hold.isWaiting }
+        let retirement = Task.immediate { await model.shutdownForCompatibility() }
+        hold.release()
+        try await waitForAsync { !model.isCompletingOnboarding }
+        await retirement.value
+        #expect(model.activeScope == nil)
+    }
+
     @Test func retirementCancelsOnboardingAndPreservesInstallationState() async throws {
         let harness = CompatibilityLaunchHarness()
         let model = model(

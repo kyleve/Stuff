@@ -15,4 +15,17 @@ struct WhereThemeOverridesTests {
         overrides.apply(to: &sheet)
         #expect(sheet == expected)
     }
+
+    @Test func onboardingSurfaceOverridePreservesResolvedArtworkAndSpacing() {
+        var sheet = WhereStylesheet.default
+        sheet.onboarding.showsArtwork = false
+        sheet.onboarding.contentSpacing = 37
+        var expected = sheet
+        expected.onboarding.usesOpaqueSurfaces = true
+
+        var overrides = WhereThemeOverrides()
+        overrides.onboarding.usesOpaqueSurfaces = true
+        overrides.apply(to: &sheet)
+        #expect(sheet == expected)
+    }
 }

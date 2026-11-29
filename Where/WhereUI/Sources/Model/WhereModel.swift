@@ -142,6 +142,8 @@ public final class WhereModel {
 
     /// Process reporting state stays real even while the active data scope is a demo.
     public let diagnosticReporting: DiagnosticReportingSettingsModel
+    /// Scene presentation only; completion never changes which scope owns the user's data.
+    let onboardingWelcome = OnboardingWelcomeModel()
 
     /// The active presentation theme. Onboarding can preview this value in
     /// memory before committing; Appearance Settings persists immediately.
@@ -506,6 +508,7 @@ public final class WhereModel {
     /// later attempt can try again.
     public func resolveScope() async throws -> WhereScope {
         await compatibility.refresh(model: self)
+        try Task.checkCancellation()
         try compatibility.coordinator.requireAccess()
         if case let .retiring(task) = startupState {
             await task.value
@@ -640,9 +643,13 @@ public final class WhereModel {
     /// real app rather than instead of it.
     @discardableResult
     public func activateDemo(_ scope: WhereScope) async -> Bool {
+        guard !Task.isCancelled else {
+            await scope.shutdown()
+            return false
+        }
         guard !isInDemoMode else { return true }
         await logOut()
-        guard compatibility.coordinator.state.allowsStore else {
+        guard !Task.isCancelled, compatibility.coordinator.state.allowsStore else {
             await scope.shutdown()
             return false
         }
@@ -710,9 +717,16 @@ public final class WhereModel {
     func performOnboarding(_ operation: @escaping @MainActor () async -> Void) {
         guard onboardingTask == nil else { return }
         onboardingTask = Task {
+            defer { onboardingTask = nil }
+            guard !Task.isCancelled else { return }
             await operation()
-            onboardingTask = nil
         }
+    }
+
+    /// Cancel immediately; callers that dispose the world must also drain the captured task.
+    func cancelPendingOnboarding() -> Task<Void, Never>? {
+        onboardingTask?.cancel()
+        return onboardingTask
     }
 
     public func endSession() async {
@@ -739,13 +753,16 @@ public final class WhereModel {
     }
 
     private func retireScope(cancelOnboarding: Bool) async {
+        onboardingWelcome.cancel()
+        let onboarding = cancelOnboarding ? cancelPendingOnboarding() : nil
         if case let .retiring(task) = startupState {
+            // A cancelled onboarding operation can reach logout while retirement is draining it.
+            guard cancelOnboarding || !Task.isCancelled else { return }
             await task.value
+            await onboarding?.value
             return
         }
         let resources = startupState
-        let onboarding = cancelOnboarding ? onboardingTask : nil
-        onboarding?.cancel()
         compatibility.stopScopeObservation()
         let retirement = Task {
             await resources.scope?.services.recording.shutdown()

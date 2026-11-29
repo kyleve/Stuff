@@ -212,18 +212,22 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   duration even when a headless-ready launch completes foreground promotion
   between SwiftUI renders. The tabs warm beneath it. Later foreground resumes do
   not replay it. Leaving before the first reveal keeps that reveal owed. Returning
-  shows the full splash instead of expiring it offscreen. The app injects the
-  launch-built model + runner (`init(model:launcher:)`). A no-arg `init()` builds
-  its own for previews and the hosted UI test.
+  shows the full splash instead of expiring it offscreen. The app injects its
+  launch-built model and runner. Previews and hosted tests supply their own.
 - **Developer tools** — DEBUG-only logging, span, region-map, Flyover, forced-crash,
   and next-launch Inspector/demo controls. The demo sheet selects which Resolve
   issue categories appear in a one-shot, in-memory launch. Forced crashes cover Swift traps, Objective-C
   exceptions, abort signals, and invalid memory access so crash reporters can be
-  checked end to end. The global launcher's accordion only updates
+  checked end to end. The global launcher's next-launch controls only update
   `WhereDeveloperLaunchController`. The current regular runtime continues until the
   developer relaunches. The Logs destination is always present. Before its
   durable store is ready it reports whether the open is still running,
   unavailable, or failed with the actual error.
+  **Onboarding Preview** opens the production flow in a full-screen cover with
+  a fresh in-memory model, preferences, installation identity, and store. It
+  reuses demo's scripted location and no-op system collaborators. Finishing or
+  choosing Demo shows the completion welcome, then reveals the existing app.
+  Close cancels pending setup or demo work before releasing the preview scope.
 - **App icons** — `AppIcons.json` catalogs asset names, while the host injects
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
@@ -353,11 +357,27 @@ journal intent.
   Welcome cards must be enabled, and the device must confidently resolve a
   tracked region with recording active.
 
+- **Onboarding presentation** uses `WhereStylesheet.onboarding` for shared headings,
+  actions, and passport backgrounds. Every setup step anchors its primary and
+  secondary actions in one vertical stack in a shared safe-area footer.
+  The region cards, year ribbon, and privacy passport sit directly on the page
+  background. The cards and ribbon label their sample history. The privacy
+  passport uses process-effective diagnostics.
+  Artwork uses the root-injected region cache; illustrations do not open a store.
+  The picker and customization editor retain their Settings presentation.
+  Successful setup and Demo entry show **Welcome to Where** through the shared
+  launch artwork. The destination warms behind the cover. Once the destination
+  is ready and the scene is active, the welcome stays for at least 1.5 seconds
+  before a 0.6-second startup-style zoom reveal. Reduce Motion uses a crossfade.
+  An interrupted hold or reveal starts a fresh visible hold on return.
+  A launch failure removes the cover so the failure remains actionable.
+  The developer preview uses the same presentation, then dismisses without
+  an additional sheet animation. It never starts a session for the demo.
 - **`OnboardingView` / `OnboardingFlowModel`** — the rendered first-run flow and its view-scoped
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  there is no session behind it: a paged intro,
+  there is no session behind it: a paged intro and theme selection,
   then picking up to five regions in the United States and Canada and
   giving each a look, then verifying this installation's automatic-recording
   choice. After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
@@ -382,8 +402,9 @@ journal intent.
   the recording device, so Replace cleanup finishes before GPS can reopen or
   drain an obsolete outbox. `OnboardingImportRecoveryModel` owns that reconciliation rather than
   the process-wide `WhereModel`. Settings offers export only.
-- **`RegionPickerView` / `RegionCustomizeView`** — the shared primary-region
-  picker and the stepped color/emoji/icon editor for onboarding.
+- **Primary-region setup** uses `RegionPickerView` to choose regions and
+  `RegionCustomizationSteps` to visit their appearance editors in selection order.
+  Onboarding supplies footer actions and a regional background. The standalone editor uses toolbar actions.
   Each picker visit owns a fresh `RegionPickerModel`. The onboarding flow and the Settings
   sheet each retain a `PrimaryRegionDraft` for edits across screens. The `RegionsSettingsView`
   screen opens on selected regions and edits one appearance at a time. It uses the shared
@@ -469,7 +490,21 @@ struct WhereApp: App {
 
 The regular runtime owns the model and launch runner. The DEBUG Inspector
 runtime supplies an entirely separate root. `RootView` applies
-`whereBroadwayRoot()` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+
+The shared environment modifier also seeds the Broadway root. Its typed
+`WhereEnvironment.app` context requires the model, optional updater, and DEBUG
+developer dependencies. The session, demo status, theme, and region styles come
+from that model. Model changes update the mounted tree, including session
+replacement and logout. This replaces the standalone `demoMode(of:)` modifier.
+
+Onboarding preview and Flyover use `WhereEnvironment.isolated(model:session:)`.
+The session argument is required: onboarding passes `nil`; Flyover passes its
+sibling session. Both replace the inherited model, session, and style root,
+enable demo UI restrictions, and clear inherited updates, log inspector,
+next-launch controller, and card designer state. The host's installed app icon
+identity remains available. This wiring does not create services; each host
+still owns its in-memory world.
 
 ## Design system
 

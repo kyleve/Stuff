@@ -82,9 +82,7 @@ struct MainTabsTestsDuo {
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             MainTabs(world: world, tab: .settings)
-                .environment(world.model)
-                .environment(world.session)
-                .environment(\.isInDemoMode, true)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         })
         host.safeAreaRegions = []
         try await show(host) { controller in
@@ -137,9 +135,7 @@ struct MainTabsTestsDuo {
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: world.report, navigation: navigation)
                 .bScrollRestorationScope()
-                .environment(world.model)
-                .environment(world.session)
-                .environment(\.isInDemoMode, true)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         })
         host.safeAreaRegions = []
         try await show(host) { controller in

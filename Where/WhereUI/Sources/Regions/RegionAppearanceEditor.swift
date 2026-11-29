@@ -7,9 +7,20 @@ import WhereCore
 /// Editor for one region's look: color, emoji, and icon grids picked from the
 /// predefined `RegionAppearanceCatalog`, above a live `RegionSummaryCard`
 /// preview that reflects the in-progress appearance. The caller owns the draft.
-struct RegionAppearanceEditor: WhereScreen {
+struct RegionAppearanceEditor<SectionStyle: ViewModifier>: WhereScreen {
     let region: Region
     @Binding var appearance: RegionAppearance
+    let sectionStyle: SectionStyle
+
+    init(
+        region: Region,
+        appearance: Binding<RegionAppearance>,
+        sectionStyle: SectionStyle = EmptyModifier(),
+    ) {
+        self.region = region
+        _appearance = appearance
+        self.sectionStyle = sectionStyle
+    }
 
     /// Matches the Locations card's live sheen response while this editor is
     /// visible; the card uses its static pose until the first sample arrives.
@@ -25,15 +36,24 @@ struct RegionAppearanceEditor: WhereScreen {
         VStack(spacing: stylesheet.spacing.xLarge) {
             RegionAppearanceCardPreview(region: region, appearance: appearance, tilt: tilt)
 
-            RegionAppearanceSection(title: String(localized: .regionCustomizeColor)) {
+            RegionAppearanceSection(
+                title: String(localized: .regionCustomizeColor),
+            ) {
                 RegionColorChoices(appearance: $appearance)
             }
-            RegionAppearanceSection(title: String(localized: .regionCustomizeEmoji)) {
+            .modifier(sectionStyle)
+            RegionAppearanceSection(
+                title: String(localized: .regionCustomizeEmoji),
+            ) {
                 RegionEmojiChoices(appearance: $appearance)
             }
-            RegionAppearanceSection(title: String(localized: .regionCustomizeSymbol)) {
+            .modifier(sectionStyle)
+            RegionAppearanceSection(
+                title: String(localized: .regionCustomizeSymbol),
+            ) {
                 RegionSymbolChoices(appearance: $appearance)
             }
+            .modifier(sectionStyle)
         }
         .padding(stylesheet.spacing.large)
         .observesTilt(tilt, enabled: stylesheet.card.regular.surface.usesReflection)
@@ -128,7 +148,7 @@ private struct RegionEmojiButton: View {
             appearance.emoji = emoji
         } label: {
             Text(emoji)
-                .font(.title2)
+                .font(.system(size: style.emojiFontSize))
                 .frame(width: style.glyphTileSize, height: style.glyphTileSize)
                 .background(GlyphSelectionBackground(isSelected: isSelected, style: style))
         }
@@ -169,7 +189,7 @@ private struct RegionSymbolButton: View {
             appearance.symbolName = symbol
         } label: {
             Image(systemSymbol: symbol.sfSymbol)
-                .font(.title3)
+                .font(.system(size: style.symbolFontSize))
                 .foregroundStyle(appearance.color.color)
                 .frame(width: style.glyphTileSize, height: style.glyphTileSize)
                 .background(GlyphSelectionBackground(isSelected: isSelected, style: style))
