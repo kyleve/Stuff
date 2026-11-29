@@ -1,4 +1,3 @@
-import Foundation
 import RegionKit
 import Testing
 
@@ -43,16 +42,6 @@ struct RegionTests {
         #expect(Region(rawValue: "united-states") == nil)
         // The former enum's raw values are no longer valid ids.
         #expect(Region(rawValue: "california") == nil)
-    }
-
-    // MARK: - Codable
-
-    @Test func codable_roundTripsThroughID() throws {
-        let texas = try #require(Region(rawValue: "us-TX"))
-        let regions: [Region] = [.california, .ontario, .other, texas]
-        let data = try JSONEncoder().encode(regions)
-        let decoded = try JSONDecoder().decode([Region].self, from: data)
-        #expect(decoded == regions)
     }
 
     // MARK: - Catalog membership

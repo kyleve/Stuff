@@ -8,12 +8,13 @@ import SwiftUI
 /// Reveal and removal use each opening's ID because the user can reopen the same region
 /// before its previous exit animation finishes.
 struct LocationDetailPaneContainer: View {
-    private struct Presentation {
-        var current: LocationsView.CalendarSelection?
+    @MainActor @Observable
+    fileprivate final class Presentation {
+        var current: LocationsView.CalendarOpening?
         var revealedID: LocationsView.CalendarSelection.ID?
-        var calendars: [LocationsView.CalendarSelection]
+        var calendars: [LocationsView.CalendarOpening]
 
-        init(current: LocationsView.CalendarSelection?) {
+        init(current: LocationsView.CalendarOpening?) {
             self.current = current
             revealedID = current?.id
             calendars = current.map { [$0] } ?? []
@@ -22,20 +23,13 @@ struct LocationDetailPaneContainer: View {
 
     let report: YearReportModel
     let navigation: LocationsView.Navigation
-    let selection: LocationsView.CalendarSelection?
     @State private var presentation: Presentation
     @Environment(\.stylesheet) private var stylesheet
-    @Environment(LocationsView.CalendarPresentations.self) private var calendars
 
-    init(
-        report: YearReportModel,
-        navigation: LocationsView.Navigation,
-        selection: LocationsView.CalendarSelection?,
-    ) {
+    init(report: YearReportModel, navigation: LocationsView.Navigation) {
         self.report = report
         self.navigation = navigation
-        self.selection = selection
-        _presentation = State(initialValue: Presentation(current: selection))
+        _presentation = State(initialValue: Presentation(current: navigation.calendar))
     }
 
     var body: some View {
@@ -60,35 +54,33 @@ struct LocationDetailPaneContainer: View {
                 )
             }
         }
-        .onAppear { calendars.retain(presentation.calendars) }
-        .onChange(of: selection?.id) { updateSelection() }
+        .onChange(of: navigation.calendar?.id, initial: true) { updateSelection() }
         .onDisappear {
-            for calendar in presentation.calendars where calendar.id != presentation.current?.id {
-                calendars.discard(calendar)
-            }
+            presentation.calendars.removeAll { $0.id != presentation.current?.id }
         }
     }
 
     private func updateSelection() {
-        let outgoing = presentation.current
+        let incoming = navigation.calendar
+        let outgoingID = presentation.current?.id
+        guard outgoingID != incoming?.id else { return }
         withAnimation(stylesheet.locationsDetail.animation, completionCriteria: .removed) {
-            presentation.current = selection
+            presentation.current = incoming
             presentation.revealedID = nil
-            if let selection {
+            if let incoming {
                 // A region can only have one calendar attached to its scroll position.
-                presentation.calendars.removeAll { $0.region == selection.region }
-                presentation.calendars.append(selection)
+                presentation.calendars
+                    .removeAll { $0.selection.region == incoming.selection.region }
+                presentation.calendars.append(incoming)
             }
-            calendars.retain(presentation.calendars)
         } completion: {
-            guard let outgoing, presentation.current?.id != outgoing.id else { return }
-            presentation.calendars.removeAll { $0.id == outgoing.id }
-            calendars.discard(outgoing)
+            guard let outgoingID else { return }
+            presentation.calendars.removeAll { $0.id == outgoingID }
         }
     }
 
     private func reveal(_ id: LocationsView.CalendarSelection.ID) {
-        guard presentation.current?.id == id, calendars.selected?.id == id,
+        guard presentation.current?.id == id, navigation.calendar?.id == id,
               presentation.revealedID != id
         else { return }
         withAnimation(stylesheet.locationsDetail.animation) {
@@ -100,7 +92,7 @@ struct LocationDetailPaneContainer: View {
 private struct LocationsPaneCalendar: View {
     let report: YearReportModel
     let navigation: LocationsView.Navigation
-    let calendar: LocationsView.CalendarSelection
+    let calendar: LocationsView.CalendarOpening
     let isVisible: Bool
     let isCurrent: Bool
     let scale: CGFloat?
@@ -110,7 +102,7 @@ private struct LocationsPaneCalendar: View {
         LocationsRegionCalendar(
             report: report,
             navigation: navigation,
-            selection: calendar,
+            calendar: calendar,
             showsEstimateCard: false,
             showsZoomAction: isVisible,
             onPresentationReady: onReady,
@@ -127,13 +119,9 @@ private struct LocationsPaneCalendar: View {
 #if DEBUG
     #Preview {
         let report = PreviewSupport.loadedYearReportModel()
-        let calendars = LocationsView.makeCalendarPresentations(for: .california, report: report)
-        LocationDetailPaneContainer(
-            report: report,
-            navigation: LocationsView.Navigation(),
-            selection: calendars.selected,
-        )
-        .environment(calendars)
-        .whereBroadwayRoot()
+        let navigation = LocationsView.Navigation(report: report)
+        let _ = navigation.select(region: .california)
+        LocationDetailPaneContainer(report: report, navigation: navigation)
+            .whereBroadwayRoot()
     }
 #endif
