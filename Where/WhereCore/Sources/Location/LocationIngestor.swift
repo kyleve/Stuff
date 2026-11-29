@@ -545,6 +545,7 @@ public actor LocationIngestor: WhereShutdownable {
             generation: generation,
             now: now,
             expectedRevision: revision,
+            isCommittedObservation: isCommittedObservation,
         )
         guard await welcome.arrivals.revision == revision, !Task.isCancelled,
               case let .open(activeGeneration, effectiveAt) = recordingAuthority,

@@ -22,6 +22,7 @@ struct AlertsSettingsView: View {
     var focus: SettingsFocus?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         SettingsFocusScope(focus: focus) {
@@ -29,12 +30,18 @@ struct AlertsSettingsView: View {
                 DailyReminderSection(reminders: reminders, openSettings: openNotificationSettings)
                 DailySummarySection(reminders: reminders, openSettings: openNotificationSettings)
                 IssueAlertsSection(reminders: reminders, openSettings: openNotificationSettings)
+                ArrivalNotificationsSection(
+                    reminders: reminders,
+                    openSettings: openNotificationSettings,
+                )
             }
             .whereFormRoot()
         }
         .navigationTitle(String(localized: .settingsAlertsGroup))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: reminders.authorizationRefreshTrigger) {
+        .task { await reminders.observeWelcomeScope() }
+        .task(id: scenePhase == .active ? reminders.authorizationRefreshTrigger : nil) {
+            guard scenePhase != .background else { return }
             await reminders.refreshNotificationAuthorization()
         }
     }
@@ -53,12 +60,14 @@ extension AlertsSettingsView: SettingsSection {
         case dailyReminder
         case dailySummary
         case issueAlerts
+        case arrivalNotifications
 
         var title: String {
             switch self {
                 case .dailyReminder: String(localized: .settingsRemindersToggle)
                 case .dailySummary: String(localized: .settingsSummaryToggle)
                 case .issueAlerts: String(localized: .settingsIssueAlertsToggle)
+                case .arrivalNotifications: String(localized: .settingsArrivalNotificationsTitle)
             }
         }
 
@@ -67,6 +76,9 @@ extension AlertsSettingsView: SettingsSection {
                 case .dailyReminder: splitKeywords(String(localized: .settingsKeywordsReminder))
                 case .dailySummary: splitKeywords(String(localized: .settingsKeywordsSummary))
                 case .issueAlerts: splitKeywords(String(localized: .settingsKeywordsIssueAlerts))
+                case .arrivalNotifications: splitKeywords(
+                        String(localized: .settingsKeywordsArrivalNotifications),
+                    )
             }
         }
     }
@@ -138,6 +150,17 @@ struct NotificationOptionToggle: View {
             whereSnapshot(name: "Default", configurations: .fullContentPhoneLightDarkWithAX5) {
                 NavigationStack {
                     AlertsSettingsView(reminders: PreviewSupport.remindersSettingsModel())
+                }
+            }
+            whereSnapshot(
+                name: "ArrivalsSilenced",
+                configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+            ) {
+                let session = PreviewSupport.loadedSession()
+                session.preferences.regionWelcomeScope = .none
+                session.preferences.arrivalNotificationsEnabled = true
+                return NavigationStack {
+                    AlertsSettingsView(reminders: RemindersSettingsModel(session: session))
                 }
             }
         }

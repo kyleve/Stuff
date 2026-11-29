@@ -68,6 +68,12 @@ struct SettingsSearchTests {
         })
     }
 
+    @Test func arrivalNotificationsSearchFocusesTheAlertsSwitch() {
+        let item = AlertsSettingsView.Item.arrivalNotifications
+        let results = SettingsCatalog.results(matching: "arrival")
+        #expect(results.contains { $0.destination == .alerts && $0.focus == SettingsFocus(item) })
+    }
+
     @Test func matchesLocationWelcomeVisibilityOnGreetingKeyword() {
         let results = SettingsCatalog.results(matching: "greeting")
 

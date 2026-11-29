@@ -119,6 +119,10 @@ one it belongs to rather than to a god-object:
   selected welcome scope so a return home can produce a new greeting. The installation and
   data generation own the pending card. Changing scope or importing history cannot create
   an arrival. The journal and its tracked-day counts use their existing attribution.
+  When arrival notifications are enabled, a committed eligible background stop can submit
+  one immediate notification. The actor saves its claim before calling the notification center.
+  If the process stops at that boundary the alert can be missed. Opening Where can still
+  present the card for the same stop.
 
 - **`DemoDataBuilder`** — writes the dataset the app's demo mode runs on into a
   given `WhereServices`: a plausible current year of living in New York with

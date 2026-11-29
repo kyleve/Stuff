@@ -206,6 +206,29 @@ struct RemindersSettingsModelTests {
         #expect(await summarySpy.lastEnabled == true)
     }
 
+    @Test func arrivalAlertsAreOptInAndKeepTheirChoiceWhenPermissionIsDenied() async throws {
+        let preferences = makePreferences()
+        preferences.regionWelcomeScope = .none
+        let scheduler = SpyReminderScheduler(authorized: false)
+        let services = try makeServices(
+            reminderScheduler: scheduler,
+            summaryScheduler: NoopDailySummaryScheduler(),
+        )
+        let model = makeModel(services: services, preferences: preferences)
+        #expect(!model.arrivalNotificationsEnabled)
+        await model.refreshNotificationAuthorization()
+        #expect(await scheduler.authorizationRequests == 0)
+        model.arrivalNotificationsEnabled = true
+        await waitUntil { await scheduler.authorizationRequests == 1 }
+        await model.refreshNotificationAuthorization()
+        #expect(!model.notificationsAuthorized)
+        let reopened = makeModel(services: services, preferences: preferences)
+        #expect(reopened.welcomeScope == .none && reopened.arrivalNotificationsEnabled)
+        model.arrivalNotificationsEnabled = false
+        #expect(!preferences.arrivalNotificationsEnabled)
+        #expect(await scheduler.reconcileCount == 0)
+    }
+
     // MARK: - Issue alerts
 
     @Test func issueAlertsDefaultOnAndPersistAcrossModels() throws {
@@ -316,13 +339,19 @@ private actor SpyReminderScheduler: LoggingReminderScheduling {
     private(set) var lastEnabled: Bool?
     private(set) var lastReminderTime: ReminderTime?
 
+    let authorized: Bool
+
+    init(authorized: Bool = true) {
+        self.authorized = authorized
+    }
+
     func requestAuthorization() async -> Bool {
         authorizationRequests += 1
-        return true
+        return authorized
     }
 
     func isAuthorized() async -> Bool {
-        true
+        authorized
     }
 
     func reconcile(

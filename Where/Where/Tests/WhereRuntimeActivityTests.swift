@@ -8,9 +8,25 @@ import Testing
 
 @MainActor
 struct WhereRuntimeActivityTests {
+    @Test func arrivalsRequireKnownBackgroundActivityOrALocationWake() throws {
+        let runtime = try RuntimeActivityFixture(reason: .undetermined).runtime
+        #expect(!runtime.arrivalActivity.allowsDelivery)
+        runtime.recordLaunchActivity(options: [:])
+        runtime.scenePhaseChanged(.background)
+        #expect(!runtime.arrivalActivity.allowsDelivery)
+        runtime.recordLaunchActivity(options: [.location: true])
+        #expect(runtime.arrivalActivity.allowsDelivery)
+        runtime.scenePhaseChanged(.active)
+        #expect(!runtime.arrivalActivity.allowsDelivery)
+        runtime.scenePhaseChanged(.inactive)
+        #expect(!runtime.arrivalActivity.allowsDelivery)
+        runtime.scenePhaseChanged(.background)
+        #expect(runtime.arrivalActivity.allowsDelivery)
+    }
+
     @Test func inactiveInputPreservesTheHeadlessRunner() async throws {
         let fixture = try RuntimeActivityFixture(reason: .undetermined)
-        fixture.runtime.sceneActivityChanged(isActive: false)
+        fixture.runtime.scenePhaseChanged(.inactive)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(fixture.launcher.reason == .undetermined)
         #expect(await fixture.transport.readCount == 0)
@@ -19,8 +35,8 @@ struct WhereRuntimeActivityTests {
 
     @Test func activeThenInactiveBeforeTheTaskStartsDoesNotPromote() async throws {
         let fixture = try RuntimeActivityFixture(reason: .undetermined)
-        fixture.runtime.sceneActivityChanged(isActive: true)
-        fixture.runtime.sceneActivityChanged(isActive: false)
+        fixture.runtime.scenePhaseChanged(.active)
+        fixture.runtime.scenePhaseChanged(.inactive)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(fixture.launcher.reason == .undetermined)
         #expect(await fixture.transport.readCount == 0)
@@ -31,20 +47,20 @@ struct WhereRuntimeActivityTests {
         let fixture = try RuntimeActivityFixture(reason: .undetermined)
         await fixture.launcher.run()
         let before = await fixture.source.authorizationReadCount
-        fixture.runtime.sceneActivityChanged(isActive: true)
-        defer { fixture.runtime.sceneActivityChanged(isActive: false) }
+        fixture.runtime.scenePhaseChanged(.active)
+        defer { fixture.runtime.scenePhaseChanged(.inactive) }
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(fixture.launcher.reason == .userForeground)
         #expect(fixture.model.compatibility.isBlocking(fixture.model) == false)
         let activated = await fixture.source.authorizationReadCount
         #expect(activated > before)
 
-        fixture.runtime.sceneActivityChanged(isActive: true)
+        fixture.runtime.scenePhaseChanged(.active)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(await fixture.source.authorizationReadCount == activated)
 
-        fixture.runtime.sceneActivityChanged(isActive: false)
-        fixture.runtime.sceneActivityChanged(isActive: true)
+        fixture.runtime.scenePhaseChanged(.inactive)
+        fixture.runtime.scenePhaseChanged(.active)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(await fixture.source.authorizationReadCount > activated)
     }
@@ -54,9 +70,9 @@ struct WhereRuntimeActivityTests {
         await fixture.launcher.run()
         let before = await fixture.source.authorizationReadCount
         await fixture.transport.holdNextRead()
-        fixture.runtime.sceneActivityChanged(isActive: true)
+        fixture.runtime.scenePhaseChanged(.active)
         try await waitForRuntimeCondition { await fixture.transport.isReadHeld }
-        fixture.runtime.sceneActivityChanged(isActive: false)
+        fixture.runtime.scenePhaseChanged(.inactive)
         await fixture.transport.releaseRead()
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(await fixture.source.authorizationReadCount == before)
@@ -68,8 +84,8 @@ struct WhereRuntimeActivityTests {
         await fixture.launcher.run()
         let before = await fixture.source.authorizationReadCount
         await fixture.transport.setVersion(.init(rawValue: 2))
-        fixture.runtime.sceneActivityChanged(isActive: true)
-        defer { fixture.runtime.sceneActivityChanged(isActive: false) }
+        fixture.runtime.scenePhaseChanged(.active)
+        defer { fixture.runtime.scenePhaseChanged(.inactive) }
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(fixture.model.compatibility.isBlocking(fixture.model))
         #expect(await fixture.source.authorizationReadCount == before)
@@ -80,11 +96,11 @@ struct WhereRuntimeActivityTests {
         await fixture.launcher.run()
         let clock = RuntimeActivityPollClock()
         fixture.model.compatibility.setPollWait { try await clock.wait() }
-        fixture.runtime.sceneActivityChanged(isActive: true)
-        defer { fixture.runtime.sceneActivityChanged(isActive: false) }
+        fixture.runtime.scenePhaseChanged(.active)
+        defer { fixture.runtime.scenePhaseChanged(.inactive) }
         try await waitForRuntimeCondition { await clock.waitCount == 1 }
         await fixture.runtime.waitForSceneActivityForTesting()
-        fixture.runtime.sceneActivityChanged(isActive: false)
+        fixture.runtime.scenePhaseChanged(.inactive)
         try await waitForRuntimeCondition { await clock.cancellationCount == 1 }
     }
 }

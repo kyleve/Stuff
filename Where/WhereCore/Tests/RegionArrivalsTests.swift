@@ -150,30 +150,12 @@ struct RegionArrivalsTests {
         #expect(await arrivals.pendingCard == nil)
     }
 
-    @Test func debugResetCanGreetTheSameStopWithoutPublishingAnAlert() async throws {
-        let arrivals = await makeActor()
-        await stop(arrivals, in: .newYork, at: 0)
-        var events = await arrivals.events().makeAsyncIterator()
-        await arrivals.resetCard()
-        await stop(arrivals, in: .newYork, at: 30)
-        let reset = try #require(await arrivals.pendingCard)
-        #expect(reset.region == .newYork)
-        await stop(arrivals, in: .ontario, at: 60)
-        let destination = try #require(await arrivals.pendingCard)
-        #expect(destination.region == .ontario)
-        #expect(await events.next() == destination)
-    }
-
-    @Test func savedTransitionsAreOwnedAndDismissalIsIndependentOfAlerts() async throws {
+    @Test func restoredCardCanBeDismissedOnlyByItsOwnID() async throws {
         let prefs = WherePreferences(store: InMemoryKeyValueStore())
         prefs.locationWelcomeHistory = .init(lastRegion: .newYork)
         let arrivals = await makeActor(prefs)
-        var events = await arrivals.events().makeAsyncIterator()
         await stop(arrivals, in: .ontario, at: 0)
         let card = try #require(await arrivals.pendingCard)
-        #expect(await events.next() == card)
-        await arrivals.acknowledgeNotification(id: card.id)
-        #expect(await arrivals.pendingCard == card)
         await arrivals.shutdown()
 
         let restored = await makeActor(prefs)

@@ -7781,6 +7781,54 @@
         }
       }
     },
+    "settings.arrivalNotifications.denied" : {
+      "comment" : "Directs users to allow arrival notifications in system Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow notifications in system Settings to receive a welcome when you arrive."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.footer" : {
+      "comment" : "Explains opt-in background arrival notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a welcome notification when you stop in a region while Where is in the background. Choose which regions in Regions settings."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.none" : {
+      "comment" : "Explains why the saved notification choice is silenced.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region welcome cards is set to None. Choose All regions or My regions in Regions settings to receive arrival notifications."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.title" : {
+      "comment" : "Switch for local notifications after a confirmed region arrival.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival notifications"
+          }
+        }
+      }
+    },
     "settings.attachments.row" : {
       "comment" : "Row title for the attachments (evidence) screen in the Settings Data group.",
       "extractionState" : "manual",
@@ -9170,7 +9218,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerts offers a daily logging reminder, a daily summary, and issue notifications. Choose the alerts you want and allow notifications when you enable them."
+            "value" : "Choose daily logging reminders, daily summaries, issue alerts, or a welcome notification when you stop in a region. Arrival notifications follow your Region welcome cards setting."
           }
         }
       }
@@ -9622,7 +9670,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where can welcome you after you stop in a region it can identify. Choose All regions, My regions, or None in Regions settings."
+            "value" : "Where can welcome you after you stop in a region it can identify. Choose All regions, My regions, or None in Regions settings. Turn on Arrival notifications in Alerts for a welcome while Where is in the background."
           }
         }
       }
@@ -10532,6 +10580,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "app icon, icon, home screen, appearance"
+          }
+        }
+      }
+    },
+    "settings.keywords.arrivalNotifications" : {
+      "comment" : "Search terms for arrival notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrival, welcome, greeting, travel, stop, notification, alert"
           }
         }
       }

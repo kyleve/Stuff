@@ -91,7 +91,7 @@ extension UNNotificationRequest {
     }
 }
 
-private final class FakeNotificationReminderCenter: NotificationReminderCenter,
+final class FakeNotificationReminderCenter: NotificationReminderCenter,
     @unchecked Sendable
 {
     var status: UNAuthorizationStatus = .authorized

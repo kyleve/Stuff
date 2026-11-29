@@ -294,12 +294,14 @@ public final class WhereBootstrap: WhereScopeAssembling {
     }
 
     private var storeState = StoreState.empty
+    private let arrivalActivity: RegionArrivalNotificationActivity
     private let preferences: WherePreferences
     private let compatibility: DataCompatibilityCoordinator
 
     public init(
         installationContextStore: any InstallationRecordingContextStoring,
         preferences: WherePreferences,
+        arrivalActivity: RegionArrivalNotificationActivity,
         storeStorage: SwiftDataStore.Storage,
         makeWidgetRefresher: @escaping @MainActor (DataCompatibilityAdmission)
             -> any WidgetTimelineRefreshing,
@@ -308,6 +310,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
         installationLocation: InstallationLocation,
     ) {
         self.installationContextStore = installationContextStore
+        self.arrivalActivity = arrivalActivity
         self.preferences = preferences
         self.storeStorage = storeStorage
         self.makeWidgetRefresher = makeWidgetRefresher
@@ -358,6 +361,8 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 reminderScheduler: UserNotificationReminderScheduler(),
                 summaryScheduler: UserNotificationDailySummaryScheduler(),
                 issueAlertScheduler: UserNotificationDataIssueAlertScheduler(),
+                arrivalScheduler: UserNotificationRegionArrivalScheduler(),
+                arrivalActivity: arrivalActivity,
                 widgetRefresher: makeWidgetRefresher(admission),
                 locationOutbox: locationOutbox,
                 importRecoveryPersistence: installationContextStore,
@@ -486,8 +491,13 @@ final class ForegroundNotificationPresenter:
 
     func userNotificationCenter(
         _: UNUserNotificationCenter,
-        willPresent _: UNNotification,
+        willPresent notification: UNNotification,
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .badge]
+        Self.presentationOptions(for: notification.request.identifier)
+    }
+
+    static func presentationOptions(for identifier: String) -> UNNotificationPresentationOptions {
+        UserNotificationRegionArrivalScheduler.isArrival(identifier: identifier)
+            ? [] : [.banner, .sound, .badge]
     }
 }

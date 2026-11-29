@@ -149,6 +149,8 @@ public struct WhereServices: WhereShutdownable {
         reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
         summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
         issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
+        arrivalScheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
+        arrivalActivity: RegionArrivalNotificationActivity = .init(),
         widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
         locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
         importRecoveryPersistence: any BackupImportRecoveryPersisting =
@@ -166,6 +168,8 @@ public struct WhereServices: WhereShutdownable {
             reminderScheduler: reminderScheduler,
             summaryScheduler: summaryScheduler,
             issueAlertScheduler: issueAlertScheduler,
+            arrivalScheduler: arrivalScheduler,
+            arrivalActivity: arrivalActivity,
             widgetRefresher: widgetRefresher,
             locationOutbox: locationOutbox,
             importRecoveryPersistence: importRecoveryPersistence,
@@ -184,6 +188,8 @@ public struct WhereServices: WhereShutdownable {
         reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
         summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
         issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
+        arrivalScheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
+        arrivalActivity: RegionArrivalNotificationActivity = .init(),
         widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
         locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
         importRecoveryPersistence: any BackupImportRecoveryPersisting =
@@ -191,7 +197,12 @@ public struct WhereServices: WhereShutdownable {
         now: @escaping @Sendable () -> Date = { Date() },
     ) {
         let currentDevice = installationContext.currentDevice
-        let arrivals = RegionArrivals(preferences: preferences, deviceID: currentDevice.id)
+        let arrivals = RegionArrivals(
+            preferences: preferences,
+            deviceID: currentDevice.id,
+            scheduler: arrivalScheduler,
+            activity: arrivalActivity,
+        )
         let elsewhere = ElsewhereResolver()
         let welcome = WelcomeTracking(
             arrivals: arrivals,
@@ -401,12 +412,14 @@ public struct WhereServices: WhereShutdownable {
     public static func make(
         store: any WhereStore,
         locationSource: any LocationSource,
-        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
+        preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
         aggregator: DayAggregator = DayAggregator(),
         reminderScheduler: any LoggingReminderScheduling,
         summaryScheduler: any DailySummaryScheduling,
         issueAlertScheduler: any DataIssueAlertScheduling,
+        arrivalScheduler: any RegionArrivalNotificationScheduling,
+        arrivalActivity: RegionArrivalNotificationActivity,
         widgetRefresher: any WidgetTimelineRefreshing,
         locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
         importRecoveryPersistence: any BackupImportRecoveryPersisting,
@@ -432,6 +445,8 @@ public struct WhereServices: WhereShutdownable {
             reminderScheduler: reminderScheduler,
             summaryScheduler: summaryScheduler,
             issueAlertScheduler: issueAlertScheduler,
+            arrivalScheduler: arrivalScheduler,
+            arrivalActivity: arrivalActivity,
             widgetRefresher: widgetRefresher,
             locationOutbox: locationOutbox,
             importRecoveryPersistence: importRecoveryPersistence,

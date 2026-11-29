@@ -34,6 +34,7 @@ struct WherePreferencesTests {
         #expect(preferences.hasOnboarded == false)
         #expect(preferences.showsRecordedLocationDots)
         #expect(preferences.regionWelcomeScope == .all)
+        #expect(!preferences.arrivalNotificationsEnabled)
         #expect(preferences.theme == .standard)
         #expect(preferences.showsEstimatedTimeAndPlanning)
         #expect(preferences.remindersEnabled)
@@ -244,6 +245,20 @@ struct WherePreferencesTests {
         #expect(preferences.regionWelcomeScope == .all)
     }
 
+    @Test func reEnablingArrivalNotificationsCreatesANewOptIn() throws {
+        let store = InMemoryKeyValueStore()
+        let preferences = WherePreferences(store: store)
+        preferences.arrivalNotificationsEnabled = true
+        let initial = try #require(preferences.arrivalNotificationOptInID)
+        preferences.arrivalNotificationsEnabled = true
+        #expect(WherePreferences(store: store).arrivalNotificationOptInID == initial)
+        preferences.arrivalNotificationsEnabled = false
+        #expect(preferences.arrivalNotificationOptInID == nil)
+        preferences.arrivalNotificationsEnabled = true
+        let next = try #require(preferences.arrivalNotificationOptInID)
+        #expect(initial != next)
+    }
+
     @Test func estimatedTimeUsesTheLegacyLocationsVisibilityKey() {
         let store = InMemoryKeyValueStore()
         store.set(false, forKey: "where.showsLocationForecastsOnLocationsTab")
@@ -298,6 +313,7 @@ struct WherePreferencesTests {
         preferences.hasOnboarded = true
         preferences.showsRecordedLocationDots = false
         preferences.regionWelcomeScope = .none
+        preferences.arrivalNotificationsEnabled = true
         preferences.theme = .alternate
         preferences.showsEstimatedTimeAndPlanning = false
         preferences.remindersEnabled = false
@@ -329,6 +345,7 @@ struct WherePreferencesTests {
         #expect(preferences.hasOnboarded == false)
         #expect(preferences.showsRecordedLocationDots)
         #expect(preferences.regionWelcomeScope == .all)
+        #expect(!preferences.arrivalNotificationsEnabled)
         #expect(preferences.theme == .standard)
         #expect(preferences.showsEstimatedTimeAndPlanning)
         #expect(preferences.remindersEnabled)

@@ -22,6 +22,8 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
     private let buildEnvironment: WhereBuildEnvironment
     private let configuredStorage: SwiftDataStore.Storage
     private let widgetPresentationPublisher: WidgetPresentationPublisher
+    let arrivalActivity = RegionArrivalNotificationActivity()
+    private var hasObservedForegroundOrLocationWake = false
     private var isSceneActive = false
     private var foregroundTask: Task<Void, Never>?
     private(set) var launcher: LifecycleRunner<WhereSession>!
@@ -49,6 +51,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
             model = Self.makeModel(
                 buildEnvironment: buildEnvironment,
                 storeStorage: configuredStorage,
+                arrivalActivity: arrivalActivity,
                 preferences: preferences,
                 effectiveDiagnosticReportingConfiguration: effectiveDiagnosticReportingConfiguration,
                 applyRemoteLogging: applyRemoteLogging,
@@ -77,6 +80,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
             model = Self.makeModel(
                 buildEnvironment: buildEnvironment,
                 storeStorage: configuredStorage,
+                arrivalActivity: arrivalActivity,
                 preferences: preferences,
                 effectiveDiagnosticReportingConfiguration: effectiveDiagnosticReportingConfiguration,
                 applyRemoteLogging: applyRemoteLogging,
@@ -131,6 +135,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
     private static func makeModel(
         buildEnvironment: WhereBuildEnvironment,
         storeStorage: SwiftDataStore.Storage,
+        arrivalActivity: RegionArrivalNotificationActivity,
         preferences: WherePreferences,
         effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration,
         applyRemoteLogging: @escaping DiagnosticReportingSettingsModel.ApplyRemoteLogging,
@@ -166,6 +171,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
                 WhereBootstrap(
                     installationContextStore: $0,
                     preferences: preferences,
+                    arrivalActivity: arrivalActivity,
                     storeStorage: storeStorage,
                     makeWidgetRefresher: {
                         buildEnvironment.makeWidgetRefresher(
@@ -188,11 +194,12 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
 
     func didFinishLaunching(
         application: UIApplication,
-        options _: [UIApplication.LaunchOptionsKey: Any]?,
+        options: [UIApplication.LaunchOptionsKey: Any]?,
     ) -> Bool {
         AppDependencyManager.shared
             .add(dependency: { [intentServices = self.intentServices] in intentServices })
 
+        recordLaunchActivity(options: options)
         WhereLaunch.startAmbientLogging(on: .shared)
         model.compatibility
             .onBlocked = { [intentServices] failure in await intentServices.block(failure) }
@@ -239,8 +246,25 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         return .newData
     }
 
+    func recordLaunchActivity(options: [UIApplication.LaunchOptionsKey: Any]?) {
+        if options?[.location] != nil {
+            hasObservedForegroundOrLocationWake = true
+            arrivalActivity.update(.locationWake)
+        }
+    }
+
     /// App-level scene activity is aggregate: one inactive window cannot stop another active one.
-    func sceneActivityChanged(isActive: Bool) {
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        switch phase {
+            case .active:
+                hasObservedForegroundOrLocationWake = true
+                arrivalActivity.update(.active)
+            case .background where hasObservedForegroundOrLocationWake:
+                arrivalActivity.update(.background)
+            default:
+                arrivalActivity.update(.inactive)
+        }
+        let isActive = phase == .active
         guard isActive != isSceneActive else { return }
         isSceneActive = isActive
         foregroundTask?.cancel()

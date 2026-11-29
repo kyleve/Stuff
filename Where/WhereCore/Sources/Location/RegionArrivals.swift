@@ -1,4 +1,5 @@
 import Foundation
+import PeriscopeCore
 import RegionKit
 
 public struct RegionArrival: Identifiable, Codable, Equatable, Sendable {
@@ -24,19 +25,28 @@ struct RegionArrivalState: Codable, Sendable {
 public actor RegionArrivals: WhereShutdownable {
     private let preferences: WherePreferences
     private let deviceID: RecordingDeviceID
+    private let scheduler: any RegionArrivalNotificationScheduling
+    private let activity: RegionArrivalNotificationActivity
+    private static let logger = WhereLog.reminders(RegionArrivalNotificationLog.self)
     private var state: RegionArrivalState?
     private var evidence = RegionStopEvidence()
     private var trackedRegions: Set<Region>?
     private var retired = false
     private var liveCardID: UUID?
     private var cards: [UUID: AsyncStream<RegionArrival?>.Continuation] = [:]
-    private var arrivals: [UUID: AsyncStream<RegionArrival>.Continuation] = [:]
 
     public private(set) var revision: UInt64 = 0
 
-    init(preferences: WherePreferences, deviceID: RecordingDeviceID) {
+    init(
+        preferences: WherePreferences,
+        deviceID: RecordingDeviceID,
+        scheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
+        activity: RegionArrivalNotificationActivity = RegionArrivalNotificationActivity(),
+    ) {
         self.preferences = preferences
         self.deviceID = deviceID
+        self.scheduler = scheduler
+        self.activity = activity
     }
 
     public var isEnabled: Bool {
@@ -122,7 +132,8 @@ public actor RegionArrivals: WhereShutdownable {
         generation: WhereDataGenerationID,
         now: Date,
         expectedRevision: UInt64? = nil,
-    ) -> Bool {
+        isCommittedObservation: Bool = true,
+    ) async -> Bool {
         guard isEnabled, state?.generation == generation,
               expectedRevision.map({ $0 == revision }) ?? true,
               sample.source.isGPS, sample.recordingDeviceID == deviceID,
@@ -134,8 +145,22 @@ public actor RegionArrivals: WhereShutdownable {
             case .inconclusive: return false
             case .needsVisitFix: return true
             case let .stopped(support):
-                if let named {
-                    confirm(region: named, isTracked: isTracked, support: support)
+                // Snapshot intent and activity before publishing the stop to card subscribers.
+                let optInID = preferences.arrivalNotificationOptInID
+                let period = activity.deliveryPeriod
+                if let named, let arrival = confirm(
+                       region: named,
+                       isTracked: isTracked,
+                       support: support,
+                   ),
+                   isCommittedObservation, let optInID, let period
+                {
+                    await submitNotification(
+                        for: arrival,
+                        optInID: optInID,
+                        backgroundPeriod: period,
+                        admission: revision,
+                    )
                 }
                 return false
         }
@@ -157,31 +182,36 @@ public actor RegionArrivals: WhereShutdownable {
         return stream
     }
 
-    /// Future eligible live transitions only. A subscription or explicit card reset never alerts.
-    public func events() -> AsyncStream<RegionArrival> {
-        let (stream, continuation) = AsyncStream<RegionArrival>.makeStream()
-        guard !retired else {
-            continuation.finish()
-            return stream
-        }
-        let id = UUID()
-        arrivals[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeArrivalSubscriber(id) }
-        }
-        return stream
-    }
-
     public func dismissCard(id: UUID) {
         guard pendingCard?.id == id else { return }
         state?.dismissedCardID = id
         saveAndPublish()
     }
 
-    func acknowledgeNotification(id: UUID) {
-        guard state?.latestArrival?.id == id else { return }
-        state?.notifiedID = id
-        preferences.regionArrivalState = state
+    private func submitNotification(
+        for arrival: RegionArrival,
+        optInID: UUID,
+        backgroundPeriod: UInt64,
+        admission: UInt64,
+    ) async {
+        guard await scheduler.isAuthorized(),
+              !Task.isCancelled, revision == admission,
+              activity.deliveryPeriod == backgroundPeriod,
+              isEnabled, preferences.arrivalNotificationOptInID == optInID,
+              var current = state, current.latestArrival?.id == arrival.id,
+              current.notifiedID != arrival.id
+        else { return }
+
+        // Claim before crossing into iOS. A failed or interrupted submission remains claimed;
+        // the independent pending card survives. Relaunch never resubmits a previous stop.
+        current.notifiedID = arrival.id
+        state = current
+        preferences.regionArrivalState = current
+        do {
+            try await scheduler.postWelcome(arrival)
+        } catch {
+            Self.logger.submissionFailed()
+        }
     }
 
     #if DEBUG
@@ -208,15 +238,15 @@ public actor RegionArrivals: WhereShutdownable {
         for subscriber in cards.values {
             subscriber.finish()
         }
-        for subscriber in arrivals.values {
-            subscriber.finish()
-        }
         cards.removeAll()
-        arrivals.removeAll()
     }
 
-    private func confirm(region: Region, isTracked: Bool, support: Set<RegionStopSupport>) {
-        guard var confirmed = state else { return }
+    private func confirm(
+        region: Region,
+        isTracked: Bool,
+        support: Set<RegionStopSupport>,
+    ) -> RegionArrival? {
+        guard var confirmed = state else { return nil }
         let previous = confirmed.lastStop
         let eligible = preferences.regionWelcomeScope == .all || isTracked
         let firstCard = eligible && confirmed.requestsFirstCard
@@ -224,7 +254,7 @@ public actor RegionArrivals: WhereShutdownable {
         guard previous != region || firstCard else {
             state = confirmed
             preferences.regionArrivalState = confirmed
-            return
+            return nil
         }
         confirmed.lastStop = region
         confirmed.isTracked = isTracked
@@ -240,11 +270,8 @@ public actor RegionArrivals: WhereShutdownable {
         state = confirmed
         liveCardID = confirmed.latestArrival?.id
         saveAndPublish()
-        if previous != nil, previous != region, let arrival = confirmed.latestArrival {
-            for subscriber in arrivals.values {
-                subscriber.yield(arrival)
-            }
-        }
+        guard let previous, previous != region else { return nil }
+        return confirmed.latestArrival
     }
 
     private func clearHistory() {
@@ -289,10 +316,6 @@ public actor RegionArrivals: WhereShutdownable {
 
     private func removeCardSubscriber(_ id: UUID) {
         cards[id] = nil
-    }
-
-    private func removeArrivalSubscriber(_ id: UUID) {
-        arrivals[id] = nil
     }
 }
 

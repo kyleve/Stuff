@@ -6,10 +6,10 @@ import Testing
 
 @MainActor
 struct AlertsSettingsViewTests {
-    @Test func searchRoutesIssueAlertsBackToTheAlertsControls() async throws {
-        let issueAlerts = AlertsSettingsView.Item.issueAlerts
-        let result = try #require(SettingsCatalog.results(matching: issueAlerts.title).first {
-            $0.focus == SettingsFocus(issueAlerts)
+    @Test(arguments: [AlertsSettingsView.Item.issueAlerts, .arrivalNotifications])
+    func searchRoutesToTheMatchingAlertsControl(item: AlertsSettingsView.Item) async throws {
+        let result = try #require(SettingsCatalog.results(matching: item.title).first {
+            $0.focus == SettingsFocus(item)
         })
         let navigation = SettingsView.Navigation()
         let root = SettingsView(
@@ -27,8 +27,8 @@ struct AlertsSettingsViewTests {
                 HostedAccessibility.isVisible(scan, in: controller.view)
             }
             navigation.selectedRoute = SettingsRoute(result)
-            try await waitForHostedState("Show Issue alerts", in: controller.view) {
-                HostedAccessibility.isVisible(issueAlerts.title, in: controller.view)
+            try await waitForHostedState("Show the focused Alerts control", in: controller.view) {
+                HostedAccessibility.isVisible(item.title, in: controller.view)
             }
             #expect(!HostedAccessibility.isVisible(scan, in: controller.view))
         }

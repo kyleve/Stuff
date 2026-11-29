@@ -33,12 +33,18 @@ struct CurrentRegionResolverTests {
         let source = ScriptedLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        preferences.arrivalNotificationsEnabled = true
+        let scheduler = CapturingWelcomeScheduler()
+        let activity = RegionArrivalNotificationActivity()
+        activity.update(.background)
         let clock = now
         let services = try WhereServices(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             preferences: preferences,
             attributor: RegionAttributor(for: [.newYork]),
+            arrivalScheduler: scheduler,
+            arrivalActivity: activity,
             now: { clock },
         )
         let toronto = Coordinate(latitude: 43.65, longitude: -79.38)
@@ -50,14 +56,15 @@ struct CurrentRegionResolverTests {
             horizontalAccuracy: 25,
             source: .gpsVisit,
         )
-        var events = await services.regionArrivals.events().makeAsyncIterator()
         // The launch callback is buffered before profile registration opens recording.
         source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
         try await services.recording.register(authorization: .always)
         source.emit(current) // Core Location also streams the reply to the bounded request.
-        let arrival = try #require(await events.next())
+        var submitted = scheduler.submissions.makeAsyncIterator()
+        let arrival = try #require(await submitted.next())
         #expect(arrival.region == .ontario)
         let id = arrival.id
+        activity.update(.active)
         #expect(await services.currentRegion.resolve(now: now) == .resolved(.ontario))
         #expect(await services.regionArrivals.pendingCard?.id == id)
         await services.regionArrivals.dismissCard(id: id)
@@ -329,5 +336,20 @@ private actor GatedWelcomeLocationSource: LocationSource {
     func resolve(with result: CurrentLocationResult) {
         requestContinuation?.resume(returning: result)
         requestContinuation = nil
+    }
+}
+
+private struct CapturingWelcomeScheduler: RegionArrivalNotificationScheduling {
+    private let stream = AsyncStream<RegionArrival>.makeStream()
+    var submissions: AsyncStream<RegionArrival> {
+        stream.stream
+    }
+
+    func isAuthorized() async -> Bool {
+        true
+    }
+
+    func postWelcome(_ arrival: RegionArrival) async throws {
+        stream.continuation.yield(arrival)
     }
 }

@@ -57,11 +57,14 @@ struct WhereServicesTests {
         let services = try await WhereServices.make(
             store: store,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
             aggregator: Self.makeAggregator(),
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
         )

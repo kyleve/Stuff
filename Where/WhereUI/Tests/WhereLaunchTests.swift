@@ -66,6 +66,13 @@ private func waitUntilAsync(
 /// background path.
 @MainActor
 struct WhereLaunchTests {
+    @Test func arrivalDeliveredDuringActivationDefersToCard() {
+        let id = UserNotificationRegionArrivalScheduler.identifier(for: UUID())
+        #expect(ForegroundNotificationPresenter.presentationOptions(for: id).isEmpty)
+        #expect(ForegroundNotificationPresenter.presentationOptions(for: "daily-summary")
+            == [.banner, .sound, .badge])
+    }
+
     /// A model with injected services (in-memory store, no-op schedulers)
     /// so the launch sequence runs without touching real CoreLocation, the
     /// disk, or the notification center.

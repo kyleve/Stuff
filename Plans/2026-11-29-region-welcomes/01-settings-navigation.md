@@ -1,6 +1,6 @@
 # 01 — Separate Alerts and Data resolution
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md)
 
@@ -55,4 +55,4 @@ A partially moved search item is detectable through catalog uniqueness and focus
 - [x] Verify search and runtime navigation. On November 29, 2026, 27 tests in `SettingsSearchTests`, `AlertsSettingsViewTests`, `DataResolutionSettingsViewTests`, `WhereFlyoverCatalogTests` and `InsightsAccuracyFeaturesViewTests` passed on iPhone 17, iOS 27.2. The mounted tests opened the Data resolution and Issue alerts routes, activated Find issues, compared the displayed count with the report badge, and verified the previous result disappeared after a threshold change. The result records the year and threshold that produced it. The assertion reads the current VoiceOver hierarchy so recycled Form cells cannot masquerade as visible content.
 - [x] `./xcstrings --lint` verified all nine catalogs. SF Symbol lint, host checks and architecture enforcement passed. The integration uses the existing typed route and Settings section groups.
 - [x] Verify 85 image references across `AlertsSettingsViewSnapshotTests`, `DataResolutionSettingsViewSnapshotTests`, `SettingsViewSnapshotTests`, `InsightsAccuracyFeaturesViewSnapshotTests` and `MainTabsSnapshotTests`. The six selected tests passed with `--record never --review`. The review identified the old combined Alerts title at the bottom of one adaptive AX5 image within its pixel tolerance. Refreshing that reference and repeating the 59 MainTabs captures passed. Thirty-six new or updated references cover the affected screens. Inspection included light, dark, large type and adaptive layouts.
-- [ ] Complete the combined review and publish on [PR #624](https://github.com/kyleve/Stuff/pull/624). The Settings implementation and isolated checks are complete. Resume with the coordinating agent’s publication and verification of the combined series.
+- [x] Independent review checked the new routes and their callers. Commit `6fe97c6b2` publishes the Settings changes and the 36 image references on [PR #624](https://github.com/kyleve/Stuff/pull/624).

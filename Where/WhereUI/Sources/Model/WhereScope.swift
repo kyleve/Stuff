@@ -279,6 +279,8 @@ public final class WhereScope: WhereShutdownable {
             reminderScheduler: NoopLoggingReminderScheduler(authorized: true),
             summaryScheduler: NoopDailySummaryScheduler(authorized: true),
             issueAlertScheduler: NoopDataIssueAlertScheduler(authorized: true),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
             locationOutbox: NoOpLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),

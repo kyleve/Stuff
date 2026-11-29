@@ -111,6 +111,31 @@ public final class RemindersSettingsModel {
         }
     }
 
+    /// The user's alert choice survives a denied system permission or a welcome scope of None.
+    public var arrivalNotificationsEnabled: Bool {
+        get { arrivalNotificationsEnabledStorage }
+        set {
+            guard newValue != arrivalNotificationsEnabledStorage else { return }
+            arrivalNotificationsEnabledStorage = newValue
+            preferences.arrivalNotificationsEnabled = newValue
+            if newValue {
+                session.enqueueNotificationConfiguration(.arrivalPermission)
+            }
+        }
+    }
+
+    private(set) var welcomeScope: RegionWelcomeScope
+
+    func observeWelcomeScope() async {
+        for await _ in await session.services.regionArrivals.updates() {
+            guard !Task.isCancelled else { return }
+            let scope = preferences.regionWelcomeScope
+            if scope != welcomeScope {
+                welcomeScope = scope
+            }
+        }
+    }
+
     /// Whether the system has granted notification permission. Lets the Settings
     /// UI route the user to the system Settings app when they've enabled
     /// reminders/summary but denied permission. Refreshed on appear and after
@@ -128,6 +153,7 @@ public final class RemindersSettingsModel {
     private var summaryTimeStorage: ReminderTime
     /// Observed backing storage for the issue-alert toggle.
     private var issueAlertsEnabledStorage: Bool
+    private var arrivalNotificationsEnabledStorage: Bool
 
     private let session: WhereSession
     private let preferences: WherePreferences
@@ -147,6 +173,8 @@ public final class RemindersSettingsModel {
         summaryEnabledStorage = preferences.summaryEnabled
         summaryTimeStorage = preferences.summaryTime
         issueAlertsEnabledStorage = preferences.issueAlertsEnabled
+        arrivalNotificationsEnabledStorage = preferences.arrivalNotificationsEnabled
+        welcomeScope = preferences.regionWelcomeScope
     }
 
     var authorizationRefreshTrigger: EventTrigger {

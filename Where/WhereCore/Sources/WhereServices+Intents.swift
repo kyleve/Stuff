@@ -36,10 +36,13 @@ extension WhereServices {
         try await make(
             store: store,
             locationSource: IdleLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: now,

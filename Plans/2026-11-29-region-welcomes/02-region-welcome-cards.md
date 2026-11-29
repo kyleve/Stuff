@@ -1,6 +1,6 @@
 # 02 — Welcome cards for confirmed stops
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md)
 
@@ -57,4 +57,4 @@ Discard invalid state and establish a quiet baseline. Preserve a committed event
 - [x] On November 29, 2026, `./test WhereCoreTests WhereUITests WhereTests` passed all 1,707 tests in the isolated implementation on iPhone 17, iOS 27.2. Recording integration tests covered the initial buffered location wake, the 15-minute check-in and a foreground permission downgrade. The active-scene regression covered a persisted card while authority was closed at activation and while a foreground lookup was still pending. An independently confirmed new stop survives a failed foreground lookup.
 - [x] `./test --architecture-only`, `./swiftformat --lint`, `./xcstrings --lint` and `git diff --check` passed. The catalog check covered all nine catalogs.
 - [x] All 90 image references passed with `./test --snapshots --record never --review` across Regions, Appearance, Make It Yours, Your Places & Your Year, RegionWelcomeCard and MainTabs. Review of 37 updated references included both themes, large type and the adaptive Settings detail where the previous toggle was visible. The five card theme sheets matched pixel for pixel. Unaffected adaptive and Elsewhere references passed within their tolerances.
-- [ ] Complete the combined review and publish on [PR #624](https://github.com/kyleve/Stuff/pull/624). The coordinating agent owns publication and verification of the combined series.
+- [x] Independently reviewed and delivered the confirmed-stop card in commit `8365d27cd` on [PR #624](https://github.com/kyleve/Stuff/pull/624). The combined notification path and device field-check limit are recorded in [03](03-arrival-notifications.md).

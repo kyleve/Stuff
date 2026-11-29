@@ -80,6 +80,27 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
         set { store.set(newValue.rawValue, forKey: Keys.regionWelcomeScope.rawValue) }
     }
 
+    /// A fresh opt-in identifies each enable. An in-flight alert checks the same token before
+    /// posting.
+    var arrivalNotificationOptInID: UUID? {
+        guard let stored = store
+            .object(forKey: Keys.arrivalNotificationsEnabled.rawValue) as? String
+        else { return nil }
+        return UUID(uuidString: stored)
+    }
+
+    public var arrivalNotificationsEnabled: Bool {
+        get { arrivalNotificationOptInID != nil }
+        set {
+            guard newValue != arrivalNotificationsEnabled else { return }
+            if newValue {
+                store.set(UUID().uuidString, forKey: Keys.arrivalNotificationsEnabled.rawValue)
+            } else {
+                store.removeObject(forKey: Keys.arrivalNotificationsEnabled.rawValue)
+            }
+        }
+    }
+
     /// The device-local presentation theme. Missing and unrecognized values
     /// resolve to Standard so upgrades preserve the app's familiar appearance.
     public var theme: WhereTheme {
@@ -335,6 +356,7 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
     private enum Keys: String, CaseIterable {
         case hasOnboarded = "where.hasOnboarded"
         case showsRecordedLocationDots = "where.showsRecordedLocationDots"
+        case arrivalNotificationsEnabled = "where.arrivalNotificationsEnabled"
         case regionWelcomeScope = "where.regionWelcomeScope"
         case showsLocationWelcome = "where.showsLocationWelcome"
         case theme = "where.theme"
