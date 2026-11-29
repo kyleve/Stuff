@@ -21,7 +21,6 @@ struct OnboardingIntroPages: View {
                     .padding(.top, stylesheet.onboarding.padding)
                     .padding(.bottom, stylesheet.onboarding.pageIndicatorClearance)
                     .tag(index)
-                    .padding(.horizontal, stylesheet.spacing.xxxLarge)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))

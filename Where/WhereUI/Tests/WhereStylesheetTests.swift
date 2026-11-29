@@ -268,7 +268,6 @@ struct WhereStylesheetTests {
         context.traitOverrides.contentSizeCategory = .accessibilityLarge
         let resolved = try context.stylesheets.get(WhereStylesheet.self)
         #expect(resolved.onboarding.contentSpacing == 20)
-        #expect(resolved.onboarding.phone.width == resolved.onboarding.maxWidth)
         #expect(resolved.calendar.overview.columns == 1)
         #expect(resolved.calendar.overview.titleFontSize == 22)
         #expect(resolved.calendar.compact.day.minHeight == 28)

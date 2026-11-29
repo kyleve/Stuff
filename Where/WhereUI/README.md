@@ -358,8 +358,9 @@ journal intent.
 - **Onboarding presentation** uses `WhereStylesheet.onboarding` for shared headings,
   actions, and passport backgrounds. Every setup step anchors its primary and
   secondary actions in one vertical stack in a shared safe-area footer.
-  Read-only region cards and a year ribbon sit in minimal device frames with
-  labeled sample history. The privacy passport uses process-effective diagnostics.
+  The region cards, year ribbon, and privacy passport sit directly on the page
+  background. The cards and ribbon label their sample history. The privacy
+  passport uses process-effective diagnostics.
   Artwork uses the root-injected region cache; illustrations do not open a store.
   The picker and customization editor retain their Settings presentation.
   Successful setup and Demo entry show **Welcome to Where** through the shared

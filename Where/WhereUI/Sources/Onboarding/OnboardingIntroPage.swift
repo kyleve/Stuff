@@ -14,6 +14,7 @@ struct OnboardingIntroPage: View {
             OnboardingIllustration(page: page.id, privacy: privacy)
         }
         .padding(.vertical, stylesheet.onboarding.padding)
+        .padding(.horizontal, stylesheet.spacing.xxxLarge)
         .whereScreenRoot(padding: .none)
         .scrollBounceBehavior(.basedOnSize)
         .scrollEdgeEffectHidden()
@@ -39,7 +40,6 @@ struct OnboardingIntroPage: View {
                     configurations: configurations,
                 ) {
                     OnboardingIntroPage(page: page, privacy: .defaults(isDebugBuild: false))
-                        .padding(.horizontal, WhereStylesheet.default.onboarding.padding)
                         .background(OnboardingBackground())
                 }
             }
