@@ -711,7 +711,7 @@ let project = Project(
             bundleIdSuffix: "lifecyclekitui",
             productDependency: "LifecycleKitUI",
             sources: ["Shared/LifecycleKitUI/Tests/**"],
-            extraPackageProducts: ["LifecycleKit"],
+            extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
         ),
         unitTests(
             name: "JournalKitTests",
