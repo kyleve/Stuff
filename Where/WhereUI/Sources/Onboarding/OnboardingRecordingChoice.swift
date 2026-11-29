@@ -14,6 +14,10 @@ struct OnboardingRecordingChoice: View {
         ) {
             OnboardingRecordingDeviceIcon(kind: flow.installationContext.currentDevice.kind)
             Spacer(minLength: 0)
+            if let conflicts = flow.photo.conflicts {
+                OnboardingPhotoConflicts(flow: flow, conflict: conflicts)
+                    .disabled(isRecordingChoiceDisabled)
+            }
             OnboardingRecordingSettings(flow: flow)
                 .disabled(isRecordingChoiceDisabled)
         } actions: {

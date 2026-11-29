@@ -55,6 +55,7 @@ struct RegionPickerContent: View {
         enum Message: Hashable {
             case selection
             case atCapacity
+            case suggested
             case usedThisYear
             case browse
             case search
@@ -95,6 +96,10 @@ struct RegionPickerContent: View {
             }
         } else {
             let browse = model.browse
+            if !browse.suggested.isEmpty {
+                rows.append(.message(.suggested))
+                rows += browse.suggested.map { .region($0, includesCountryCode: true) }
+            }
             if !browse.usedThisYear.isEmpty {
                 rows.append(.message(.usedThisYear))
                 rows += browse.usedThisYear.map { .region($0, includesCountryCode: true) }
@@ -127,6 +132,9 @@ private struct RegionPickerMessageRow: View {
                         .regionPickerAtCapacity(max: PrimaryRegionDraft.maxSelection))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                case .suggested: RegionPickerHeading(
+                        title: String(localized: .photoReviewSuggestions),
+                    )
                 case .usedThisYear:
                     RegionPickerHeading(title: String(localized: .regionGroupUsedThisYear))
                 case .browse:

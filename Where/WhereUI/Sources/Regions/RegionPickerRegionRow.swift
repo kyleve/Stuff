@@ -17,6 +17,7 @@ struct RegionPickerRegionRow: View {
         let codeLabel = model.code(for: region).map { code in
             includesCountryCode ? "\(code.country) · \(code.subdivision)" : code.subdivision
         }
+        let dayCount = model.draft.suggestedDays[region].map { WhereFormat.dayCount($0) }
         Button {
             withAnimation(stylesheet.regionPicker.selectionAnimation) {
                 model.draft.toggle(region)
@@ -32,8 +33,7 @@ struct RegionPickerRegionRow: View {
                             .foregroundStyle(.secondary)
                     }
                 } label: {
-                    Text(region.localizedName)
-                        .multilineTextAlignment(.leading)
+                    RegionPickerRegionLabel(region: region, dayCount: dayCount)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if selected {
@@ -47,10 +47,27 @@ struct RegionPickerRegionRow: View {
             .contentShape(.rect)
         }
         .accessibilityLabel(region.localizedName)
-        .accessibilityValue(codeLabel ?? "")
+        .accessibilityValue([codeLabel, dayCount].compactMap(\.self).joined(separator: ", "))
         .accessibilityHint(selected ? WhereFormat.regionPickerRemoveSelection(region) : "")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(!model.draft.canToggle(region))
+    }
+}
+
+private struct RegionPickerRegionLabel: View {
+    let region: Region
+    let dayCount: String?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(region.localizedName)
+                .multilineTextAlignment(.leading)
+            if let dayCount {
+                Text(dayCount)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

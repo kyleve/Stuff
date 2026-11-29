@@ -66,6 +66,7 @@ public struct OnboardingView: View {
     #endif
 
     public var body: some View {
+        @Bindable var photo = flow.photo
         Group {
             switch flow.phase {
                 case .intro: OnboardingIntroScreen(flow: flow)
@@ -75,7 +76,29 @@ public struct OnboardingView: View {
                         onSelect: { flow.selectTheme($0, using: model) },
                         onContinue: flow.continueAfterThemeSelection,
                     )
-                case .pickRegions: OnboardingRegionSelection(flow: flow)
+                case .photos:
+                    OnboardingPhotoOffer(photo: flow.photo, scan: flow.photo.begin) {
+                        flow.photo.cancel()
+                        flow.phase = .pickRegions
+                    }
+                    .task(id: flow.photo.attempt) {
+                        guard let id = flow.photo.attempt else { return }
+                        if await flow.photo
+                            .scan(id, using: model, selection: flow.selection)
+                        {
+                            flow.phase = .review
+                        }
+                    }
+                case .review:
+                    if let review = flow.photo.review {
+                        PhotoStayReviewView(model: review) { flow.phase = .pickRegions }
+                    }
+                case .pickRegions:
+                    OnboardingRegionPicker(
+                        draft: flow.selection,
+                        review: flow.photo.review == nil ? nil : { flow.phase = .review },
+                        next: { flow.phase = .customize },
+                    )
                 case .customize: OnboardingRegionCustomization(flow: flow)
                 case .location: OnboardingRecordingChoice(flow: flow)
             }
@@ -84,6 +107,12 @@ public struct OnboardingView: View {
         .background(OnboardingBackground())
         .animation(stylesheet.motion.reducedReveal, value: flow.phase)
         .onDisappear { flow.discardPendingRestore() }
+        .alert(
+            String(localized: .photoSaveFailed),
+            isPresented: $photo.isShowingSaveError,
+        ) {
+            Button { flow.photo.saveError = nil } label: { Text(.commonOk) }
+        } message: { Text(flow.photo.saveError ?? "") }
         // Log View Mode: reveal an inspect badge for onboarding events (region
         // commit / backup restore). A no-op in release.
         .debugLogInspectable(WhereLog.session(OnboardingViewLog.self))
@@ -114,19 +143,28 @@ private struct OnboardingIntroScreen: View {
     }
 }
 
-private struct OnboardingRegionSelection: View {
-    let flow: OnboardingFlowModel
+struct OnboardingRegionPicker: View {
+    let draft: PrimaryRegionDraft
+    let review: (() -> Void)?
+    let next: () -> Void
 
     var body: some View {
         NavigationStack {
-            RegionPickerView(draft: flow.selection, presentation: .onboarding)
+            RegionPickerView(draft: draft, presentation: .onboarding)
                 .scrollContentBackground(.hidden)
                 .containerBackground(.clear, for: .navigation)
                 .navigationTitle(String(localized: .onboardingRegionsHeading))
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     OnboardingFooter {
-                        OnboardingAction(title: .onboardingNext) { flow.phase = .customize }
-                            .disabled(!flow.selection.hasSelection)
+                        OnboardingAction(title: .onboardingNext, action: next)
+                            .disabled(!draft.hasSelection)
+                        if let review {
+                            OnboardingAction(
+                                title: .photoReviewTitle,
+                                prominence: .secondary,
+                                action: review,
+                            )
+                        }
                     }
                 }
         }
@@ -444,7 +482,7 @@ struct OnboardingPage: Identifiable {
                             device: .iPhoneFullContent,
                         ),
                     ]
-                case .theme, .location:
+                case .theme, .photos, .review, .location:
                     .fullContentPhoneLightDark
             }
             return onboardingSnapshot(name: name, configurations: configurations) {

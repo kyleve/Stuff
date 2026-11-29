@@ -36,7 +36,10 @@ struct RecordedMapLive: View {
                         lineWidth: stylesheet.regionMap.uncertaintyStrokeWidth,
                     )
                 }
-                Marker("", coordinate: pin.point.coordinate.clLocationCoordinate).tint(tint)
+                Marker(
+                    pin.point.isPhoto ? String(localized: .photoMapLocation) : "",
+                    coordinate: pin.point.coordinate.clLocationCoordinate,
+                ).tint(tint)
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
