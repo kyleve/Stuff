@@ -65,17 +65,15 @@ extension View {
             regions: [Region],
             reduceTransparency: Bool = false,
         ) -> SnapshotCase {
-            let cache = PreviewSupport.snapshotArtworkCache
-            return whereSnapshot(
+            whereSnapshot(
                 name: name,
                 configurations: .phoneLightDark,
                 measurementReadiness: .immediate,
                 prepareForCapture: {
-                    _ = await LocationsBackgroundArtwork.load(regions: regions, cache: cache)
+                    await PreviewSupport.snapshotArtworkCache.prewarm(regions, at: [.small])
                 },
             ) {
                 LocationsBackground(regions: regions)
-                    .environment(\.regionOutlinePathCache, cache)
                     .bTraitOverrides { traits, overrides in
                         var accessibility = traits.accessibility
                         accessibility.isReduceTransparencyEnabled = reduceTransparency

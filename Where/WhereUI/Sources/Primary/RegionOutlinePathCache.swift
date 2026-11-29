@@ -95,6 +95,18 @@ actor RegionOutlinePathCache {
         return built
     }
 
+    #if DEBUG
+        /// Loads the paths a snapshot will draw into this cache before capture.
+        func prewarm(_ regions: [Region], at resolutions: [Resolution]) async {
+            for region in regions {
+                for resolution in resolutions {
+                    guard !Task.isCancelled else { return }
+                    _ = await path(for: region, resolution: resolution)
+                }
+            }
+        }
+    #endif
+
     /// Projects raw fixes into the same local coordinate space as every cached
     /// path. Selection remains UI policy and is applied by the card after this
     /// method returns; user locations are never retained by this shared cache.
