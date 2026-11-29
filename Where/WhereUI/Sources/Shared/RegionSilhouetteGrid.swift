@@ -1,7 +1,7 @@
 import RegionKit
 import SwiftUI
 
-/// The region outlines shared by Locations, Elsewhere, and the onboarding preview.
+/// Draws a repeating grid of region outlines over the caller's paper.
 struct RegionSilhouetteGrid: View {
     let regions: [Region]
 

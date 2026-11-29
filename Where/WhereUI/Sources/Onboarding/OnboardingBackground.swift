@@ -1,27 +1,20 @@
 import RegionKit
 import SwiftUI
 
-/// Quiet passport print loaded through the same root-owned cache as Locations.
+/// Paper printed with the regions for the device's locale throughout first-run setup.
 struct OnboardingBackground: View {
-    var regions: [Region] = [.california, .newYork]
-    @Environment(\.stylesheet) private var stylesheet
-    #if DEBUG
-        @Environment(\.previewsOnboardingRegionPrint) private var previewsRegionPrint
-    #endif
+    @Environment(\.locale) private var locale
+    @Environment(\.stylesheet.onboarding) private var style
+    @State private var regions: [Region] = []
 
     var body: some View {
         ZStack {
-            stylesheet.onboarding.backgroundColor
-            if stylesheet.onboarding.showsArtwork {
-                #if DEBUG
-                    if previewsRegionPrint {
-                        OnboardingRegionPrintPrototype()
-                    } else {
-                        OnboardingPassportArtwork(regions: regions)
+            style.backgroundColor
+            if style.showsArtwork {
+                RegionSilhouetteGrid(regions: regions)
+                    .onChange(of: locale, initial: true) {
+                        regions = RegionCatalog.shared.subdivisions(for: locale)
                     }
-                #else
-                    OnboardingPassportArtwork(regions: regions)
-                #endif
             }
         }
         .ignoresSafeArea()
@@ -31,9 +24,5 @@ struct OnboardingBackground: View {
 }
 
 #if DEBUG
-    extension EnvironmentValues {
-        @Entry var previewsOnboardingRegionPrint = false
-    }
-
     #Preview { OnboardingBackground().whereBroadwayRoot() }
 #endif

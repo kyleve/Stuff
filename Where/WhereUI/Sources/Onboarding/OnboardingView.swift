@@ -81,8 +81,7 @@ public struct OnboardingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(OnboardingBackground(regions: flow.selection.hasSelection
-                ? flow.selection.selectedRegions : [.california, .newYork]))
+        .background(OnboardingBackground())
         .animation(stylesheet.motion.reducedReveal, value: flow.phase)
         .onDisappear { flow.discardPendingRestore() }
         // Log View Mode: reveal an inspect badge for onboarding events (region
@@ -122,8 +121,7 @@ private struct OnboardingRegionSelection: View {
         NavigationStack {
             RegionPickerView(draft: flow.selection, presentation: .onboarding)
                 .scrollContentBackground(.hidden)
-                .background(OnboardingBackground(regions: flow.selection.hasSelection
-                        ? flow.selection.selectedRegions : [.california, .newYork]))
+                .containerBackground(.clear, for: .navigation)
                 .navigationTitle(String(localized: .onboardingRegionsHeading))
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     OnboardingFooter {
@@ -150,7 +148,7 @@ private struct OnboardingRegionCustomization: View {
                     appearance: appearance,
                     sectionStyle: OnboardingRegionSectionStyle(),
                 )
-                .background(OnboardingBackground(regions: [region]))
+                .containerBackground(.clear, for: .navigation)
             } controls: { actions in
                 OnboardingRegionControls(actions: actions)
             }
@@ -300,7 +298,7 @@ struct OnboardingPage: Identifiable {
     extension OnboardingView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
             [
-                onboardingSnapshot(name: "Default", configurations: .phoneLightDark + [
+                welcomeSnapshot(name: "Default", configurations: .phoneLightDark + [
                     SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
                     SnapshotConfiguration(contrast: .increased, device: .iPhone),
                     SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
@@ -308,32 +306,17 @@ struct OnboardingPage: Identifiable {
                     SnapshotConfiguration(device: .iPad, snapshotType: .accessibility),
                     // The wider text column has its own pager/footer fit at AX5.
                     SnapshotConfiguration(dynamicType: .accessibility5, device: .iPad),
-                ]) {
-                    // `onboardingModel()` (not `loadedModel()`) so `hasOnboarded`
-                    // is false and the capture lands on the intro flow.phase.
-                    OnboardingView(
-                        gate: LifecycleGateHandle(
-                            id: LaunchStepID.onboarding,
-                            reason: .userForeground,
-                        ),
-                        installationContext: .testing,
-                    )
-                    .environment(PreviewSupport.onboardingModel())
-                },
-                onboardingSnapshot(
+                ]),
+                welcomeSnapshot(
+                    name: "Canada",
+                    configurations: .phoneLightDark,
+                    locale: PreviewSupport.canadianOnboardingLocale,
+                ),
+                welcomeSnapshot(
                     name: "ReduceTransparency",
                     configurations: .phoneLightDark,
                     reduceTransparency: true,
-                ) {
-                    OnboardingView(
-                        gate: LifecycleGateHandle(
-                            id: LaunchStepID.onboarding,
-                            reason: .userForeground,
-                        ),
-                        installationContext: .testing,
-                    )
-                    .environment(PreviewSupport.onboardingModel())
-                },
+                ),
                 phaseSnapshot(name: "Automatic", phase: .intro, page: 1),
                 phaseSnapshot(name: "Privacy", phase: .intro, page: 2),
                 phaseSnapshot(name: "Regions", phase: .pickRegions),
@@ -424,6 +407,26 @@ struct OnboardingPage: Identifiable {
     }
 
     extension OnboardingView {
+        fileprivate static func welcomeSnapshot(
+            name: String,
+            configurations: [SnapshotConfiguration],
+            locale: Locale = Locale(identifier: "en_US"),
+            reduceTransparency: Bool = false,
+        ) -> SnapshotCase {
+            onboardingSnapshot(
+                name: name,
+                configurations: configurations,
+                locale: locale,
+                reduceTransparency: reduceTransparency,
+            ) {
+                OnboardingView(
+                    gate: LifecycleGateHandle(id: LaunchStepID.onboarding, reason: .userForeground),
+                    installationContext: .testing,
+                )
+                .environment(PreviewSupport.onboardingModel())
+            }
+        }
+
         fileprivate static func phaseSnapshot(
             name: String,
             phase: OnboardingFlowModel.Phase,

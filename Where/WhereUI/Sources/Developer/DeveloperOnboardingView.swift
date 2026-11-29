@@ -34,7 +34,6 @@
                             gate: handle,
                             installationContext: preview.model.installationRecordingContext,
                         )
-                        .environment(\.previewsOnboardingRegionPrint, true)
                     }
                 },
             ) { _ in
@@ -91,25 +90,12 @@
 
     extension DeveloperOnboardingView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            [
-                welcomeSnapshot(name: "Welcome", locale: Locale(identifier: "en_US")),
-                welcomeSnapshot(name: "Canada", locale: Locale(identifier: "en_CA")),
-            ]
-        }
-
-        private static func welcomeSnapshot(name: String, locale: Locale) -> SnapshotCase {
-            onboardingSnapshot(name: name, configurations: .phoneLightDark, prepareForCapture: {
-                _ = await LocationsBackgroundArtwork.load(
-                    regions: OnboardingRegionPrintPrototype.regions(for: locale),
-                    cache: PreviewSupport.snapshotArtworkCache,
-                )
-            }) {
+            onboardingSnapshot(name: "Welcome", configurations: .phoneLightDark) {
                 DeveloperOnboardingView(preview: DeveloperOnboardingModel(
                     deviceKind: .phone,
                     diagnostics: .defaults(isDebugBuild: true),
                     now: { PreviewSupport.referenceNow },
                 ))
-                .environment(\.locale, locale)
             }
         }
     }

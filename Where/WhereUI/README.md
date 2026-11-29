@@ -225,9 +225,6 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   unavailable, or failed with the actual error.
   **Onboarding Preview** opens the production flow in a full-screen cover with
   a fresh in-memory model, preferences, installation identity, and store.
-  Its background uses the same region grid as Locations and Elsewhere. A Canadian
-  device region shows the 13 provinces and territories. Other locales show the
-  50 US states. Reduce Transparency hides the print.
   It reuses demo's scripted location and no-op system collaborators. Finishing or
   choosing Demo shows the completion welcome, then reveals the existing app.
   Close cancels pending setup or demo work before releasing the preview scope.
@@ -361,7 +358,10 @@ journal intent.
   tracked region with recording active.
 
 - **Onboarding presentation** uses `WhereStylesheet.onboarding` for shared headings,
-  actions, and passport backgrounds. Every setup step anchors its primary and
+  actions, and paper color. The page background shares the Locations and Elsewhere
+  region grid. A Canadian locale region shows all 13 provinces and territories.
+  Other locales show the 50 US states. Reduce Transparency hides the grid.
+  Every setup step anchors its primary and
   secondary actions in one vertical stack in a shared safe-area footer.
   The region cards, year ribbon, and privacy passport sit directly on the page
   background. The cards and ribbon label their sample history. The privacy

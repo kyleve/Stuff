@@ -1,5 +1,6 @@
 #if DEBUG
     import BroadwayUI
+    import RegionKit
     import SnapshotKit
     import SwiftUI
     import WhereCore
@@ -9,10 +10,10 @@
     func onboardingSnapshot(
         name: String,
         configurations: [SnapshotConfiguration],
+        locale: Locale = Locale(identifier: "en_US"),
         theme: WhereTheme = .standard,
         reduceTransparency: Bool = false,
         measurementReadiness: SnapshotMeasurementReadiness = .sameAsCapture,
-        prepareForCapture: (@MainActor () async -> Void)? = nil,
         @ViewBuilder content: @escaping @MainActor () -> some View,
     ) -> SnapshotCase {
         whereSnapshot(
@@ -25,15 +26,27 @@
                     for: OnboardingSampleHistory.regions,
                     cache: PreviewSupport.snapshotArtworkCache,
                 )
-                await prepareForCapture?()
+                if !reduceTransparency {
+                    await PreviewSupport.prewarmOnboardingBackground(for: locale)
+                }
             },
         ) {
             content()
+                .environment(\.locale, locale)
                 .bTraitOverrides { traits, overrides in
                     var accessibility = traits.accessibility
                     accessibility.isReduceTransparencyEnabled = reduceTransparency
                     overrides.accessibility = accessibility
                 }
+        }
+    }
+
+    extension PreviewSupport {
+        static let canadianOnboardingLocale = Locale(identifier: "en_CA")
+
+        static func prewarmOnboardingBackground(for locale: Locale) async {
+            let regions = RegionCatalog.shared.subdivisions(for: locale)
+            await snapshotArtworkCache.prewarm(regions, at: [.small])
         }
     }
 

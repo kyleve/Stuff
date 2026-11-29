@@ -13,6 +13,9 @@ struct WhereFlyoverWebExportTests {
             return
         }
 
+        // The atlas includes the Canadian first-run snapshot with its detailed coastlines.
+        await PreviewSupport
+            .prewarmOnboardingBackground(for: PreviewSupport.canadianOnboardingLocale)
         let world = try await WhereFlyoverWorld.buildForWebExport()
         let catalog = WhereFlyoverCatalog.make(world: world)
         let exporter = FlyoverWebExporter(
