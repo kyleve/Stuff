@@ -47,6 +47,20 @@ enum RegionHierarchyFixture {
 }
 
 struct RegionCatalogTests {
+    @Test(arguments: ["en_US", "fr_FR", "fr", "en_CA@rg=uszzzz"])
+    func defaultLocaleSubdivisionsAreTheFiftyStates(identifier: String) {
+        let states = RegionHierarchyFixture.usIDs.filter { $0 != "us-DC" && $0 != "us-PR" }
+        let regions = RegionCatalog.shared.subdivisions(for: Locale(identifier: identifier))
+        #expect(regions.map(\.rawValue) == states)
+    }
+
+    @Test(arguments: ["fr_CA", "en_CA", "en_US@rg=cazzzz"])
+    func canadianLocaleSubdivisionsIncludeProvincesAndTerritories(identifier: String) {
+        let regions = RegionCatalog.shared.subdivisions(for: Locale(identifier: identifier))
+        let codes = ["AB", "BC", "MB", "NB", "NL", "NT", "NS", "NU", "ON", "PE", "QC", "SK", "YT"]
+        #expect(regions.map(\.rawValue) == codes.map { "ca-" + $0 })
+    }
+
     @Test func hierarchyFollowsExplicitRelationshipsInManifestOrder() throws {
         let catalog = try RegionHierarchyFixture.catalog()
         let california = try #require(catalog.node(for: .california))

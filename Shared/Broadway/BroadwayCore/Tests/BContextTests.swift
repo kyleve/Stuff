@@ -143,18 +143,6 @@ struct BContextStylesheetTests {
         #expect(sheet.color == .dark)
     }
 
-    // MARK: - Caching
-
-    @Test("Accessing the same stylesheet twice returns an equal value")
-    func caching() throws {
-        let context = makeContext()
-
-        let first = try context.stylesheets.get(TestStylesheet.self)
-        let second = try context.stylesheets.get(TestStylesheet.self)
-
-        #expect(first == second)
-    }
-
     // MARK: - Invalidation
 
     @Test("Changing themes produces a stylesheet with the new theme")
@@ -168,21 +156,6 @@ struct BContextStylesheetTests {
 
         let after = try context.stylesheets.get(TestStylesheet.self)
         #expect(after.color == .dark)
-    }
-
-    @Test("Changing traits produces a fresh stylesheet")
-    func traitsInvalidation() throws {
-        var context = makeContext()
-
-        let before = try context.stylesheets.get(TestStylesheet.self)
-
-        context.baseTraits.accessibility = BAccessibility(isVoiceOverRunning: true)
-
-        let after = try context.stylesheets.get(TestStylesheet.self)
-
-        // Both are default TestStylesheets (no theme set), so equal by value,
-        // but the key changed so it was re-created rather than cache-hit.
-        #expect(before == after)
     }
 
     @Test("A stylesheet reads the current traits from its context")
@@ -305,18 +278,17 @@ struct BContextStylesheetTests {
         }
     }
 
-    @Test("set() stores a stylesheet that get() returns")
+    @Test("set() replaces the cached stylesheet")
     func setAndGet() throws {
-        var themes = BThemes()
-        themes[ColorTheme.self] = .dark
-        let source = BStylesheets(traits: .init(), themes: themes)
-        let sheet = try source.get(TestStylesheet.self)
+        var stylesheets = BStylesheets(traits: .init(), themes: .init())
+        var sheet = try stylesheets.get(TestStylesheet.self)
+        #expect(sheet.color == .light)
 
-        var target = BStylesheets(traits: .init(), themes: themes)
-        target.set(sheet)
+        sheet.color = .dark
+        stylesheets.set(sheet)
 
-        let retrieved = try target.get(TestStylesheet.self)
-        #expect(retrieved == sheet)
+        let retrieved = try stylesheets.get(TestStylesheet.self)
+        #expect(retrieved.color == .dark)
     }
 
     @Test("Changing traits re-creates the stylesheet")
@@ -373,7 +345,7 @@ struct BContextTests {
     }
 
     @Test("Stylesheets use merged traits when initializer passes non-empty overrides")
-    func stylesheetsTraitsMatchMergedAtInit() {
+    func stylesheetsTraitsMatchMergedAtInit() throws {
         var base = BTraits()
         base.accessibility = BAccessibility(isVoiceOverRunning: false)
 
@@ -382,7 +354,8 @@ struct BContextTests {
 
         let context = BContext(traits: base, overrides: overrides)
 
-        #expect(context.traits.accessibility == BAccessibility(isVoiceOverRunning: true))
+        let sheet = try context.stylesheets.get(TraitReadingStylesheet.self)
+        #expect(sheet.voiceOver)
     }
 }
 

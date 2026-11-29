@@ -25,6 +25,26 @@ final class OnboardingPhotoHistory {
     var reviewContext: OnboardingReviewContext?
     var saveError: String?
 
+    var isShowingSaveError: Bool {
+        get { saveError != nil }
+        set {
+            if !newValue {
+                saveError = nil
+            }
+        }
+    }
+
+    subscript(useReviewed day: CalendarDay) -> Bool {
+        get { useReviewedDays.contains(day) }
+        set {
+            if newValue {
+                useReviewedDays.insert(day)
+            } else {
+                useReviewedDays.remove(day)
+            }
+        }
+    }
+
     func begin() {
         review = nil
         state = .scanning(0, 0)
@@ -158,10 +178,12 @@ struct OnboardingPhotoOffer: View {
     let skip: () -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
-                Text(.photoOfferDescription)
-                if case let .scanning(scanned, total) = photo.state {
+        OnboardingScreen(
+            title: String(localized: .photoOfferTitle),
+            detail: String(localized: .photoOfferDescription),
+        ) {
+            switch photo.state {
+                case let .scanning(scanned, total):
                     if total > 0 {
                         ProgressView(value: Double(scanned), total: Double(total)) {
                             Text(.photoOfferProgress)
@@ -169,20 +191,19 @@ struct OnboardingPhotoOffer: View {
                     } else {
                         ProgressView { Text(.photoOfferProgress) }
                     }
-                    Button { photo.cancel() } label: { Text(.commonCancel) }
-                } else {
-                    switch photo.state {
-                        case .empty: Text(.photoOfferEmpty)
-                        case .unavailable: Text(.photoOfferUnavailable)
-                        case .failed: Text(.photoOfferFailed)
-                        case .idle, .scanning: EmptyView()
-                    }
-                    Button(action: scan) { Text(.photoOfferScan) }
-                }
-                Button(action: skip) { Text(.photoOfferSkip) }
+                case .empty: Text(.photoOfferEmpty)
+                case .unavailable: Text(.photoOfferUnavailable)
+                case .failed: Text(.photoOfferFailed)
+                case .idle: EmptyView()
             }
-            .whereFormRoot()
-            .navigationTitle(Text(.photoOfferTitle))
+            Spacer(minLength: 0)
+        } actions: {
+            if case .scanning = photo.state {
+                OnboardingAction(title: .commonCancel, action: photo.cancel)
+            } else {
+                OnboardingAction(title: .photoOfferScan, action: scan)
+            }
+            OnboardingAction(title: .photoOfferSkip, prominence: .secondary, action: skip)
         }
     }
 }
@@ -190,7 +211,7 @@ struct OnboardingPhotoOffer: View {
 #if DEBUG
     extension OnboardingPhotoOffer: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            [whereSnapshot(
+            [onboardingSnapshot(
                 name: "Offer",
                 configurations: [
                     .init(device: .iPhone),
@@ -199,6 +220,7 @@ struct OnboardingPhotoOffer: View {
                 measurementReadiness: .immediate,
             ) {
                 OnboardingPhotoOffer(photo: OnboardingPhotoHistory(), scan: {}, skip: {})
+                    .background(OnboardingBackground())
             }]
         }
     }

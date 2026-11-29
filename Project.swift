@@ -715,7 +715,7 @@ let project = Project(
             bundleIdSuffix: "lifecyclekitui",
             productDependency: "LifecycleKitUI",
             sources: ["Shared/LifecycleKitUI/Tests/**"],
-            extraPackageProducts: ["LifecycleKit"],
+            extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
         ),
         unitTests(
             name: "JournalKitTests",
@@ -743,6 +743,7 @@ let project = Project(
             productDependency: "PeriscopeTools",
             sources: ["Shared/Periscope/PeriscopeTools/Tests/**"],
             extraPackageProducts: [
+                "AccessibilitySnapshotParser",
                 "PeriscopeCore",
                 "PeriscopeUI",
             ],
@@ -752,6 +753,7 @@ let project = Project(
             bundleIdSuffix: "inspector",
             productDependency: "Inspector",
             sources: ["Shared/Inspector/Tests/**"],
+            extraPackageProducts: ["AccessibilitySnapshotParser"],
         ),
         unitTests(
             name: "FlyoverTests",
@@ -814,7 +816,7 @@ let project = Project(
         // does not add them to the test bundle's link command. Everything else arrives
         // through WhereUI; re-listing a statically absorbed product can still split
         // type-keyed lookups in the full multi-bundle scheme.
-        // Guard: WhereStylesheetTests.resolvesTraitAwareTokensFromTheBroadwayRoot.
+        // Guard: WhereStylesheetEnvironmentTests.updatesResolvedStylesWithEnvironmentChanges.
         // See "Never double-link a product WhereUI already carries" in the root
         // AGENTS.md; mechanism: PR #145.
         unitTests(

@@ -30,7 +30,7 @@ boundary. Every type-keyed lookup (SwiftUI `EnvironmentKey`s,
 
 It reproduces only in the full ordinary scheme (`./test --all`). It does not reproduce in an
 isolated `./test WhereUITests` run. Guard:
-`WhereStylesheetTests.resolvesTraitAwareTokensFromTheBroadwayRoot` fails if a
+`WhereStylesheetEnvironmentTests.updatesResolvedStylesWithEnvironmentChanges` fails if a
 duplicate copy answers.
 
 **Exception:** `WhereUITests` names `LifecycleKit` and `SFSafeSymbols` because

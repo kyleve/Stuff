@@ -113,10 +113,19 @@ struct PhotoStayReviewView: View {
                         }
                     } header: { Text(.photoReviewConfirmed) }
                 }
-                Button { model.preparePicker(); onContinue() } label: { Text(.photoReviewContinue) }
             }
             .whereFormRoot()
+            .scrollContentBackground(.hidden)
+            .containerBackground(.clear, for: .navigation)
             .navigationTitle(Text(.photoReviewTitle))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                OnboardingFooter {
+                    OnboardingAction(title: .photoReviewContinue) {
+                        model.preparePicker()
+                        onContinue()
+                    }
+                }
+            }
         }
         .sheet(item: $editing) { selected in
             PhotoStayEditor(model: model, original: selected.original)
@@ -229,7 +238,7 @@ private struct PhotoStayEditor: View {
                     phone.scenePolicy = .retained
                     pad.scenePolicy = .retained
                 }
-                return whereSnapshot(
+                return onboardingSnapshot(
                     name: state,
                     configurations: [
                         .init(device: phone),
@@ -263,6 +272,7 @@ private struct PhotoStayEditor: View {
                             PhotoStayReviewView(model: review, onContinue: {})
                         }
                     }
+                    .background(OnboardingBackground())
                 }
             }
         }

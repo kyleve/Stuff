@@ -29,7 +29,13 @@ struct AdaptivePaneContainerTests {
                     try await AdaptivePaneTestSupport.resize(controller, state: state, to: pose)
                     let expected: AdaptivePaneArrangement = switch pose {
                         case .outerPortrait, .outerLandscape, .narrow: .compact
-                        case .innerPortrait, .innerLandscape, .book, .tabletop: .columns
+                        case .innerPortrait, .innerLandscape: .columns(
+                                browseWidth: AdaptivePaneTestSupport.multiplePaneStyle
+                                    .minimumControlsWidth,
+                                spacing: 0,
+                            )
+                        case .tabletop: .columns(browseWidth: pose.size.width / 2, spacing: 0)
+                        case .book: .columns(browseWidth: 455.5, spacing: 40)
                     }
                     try await waitForAsync {
                         state.arrangement == expected

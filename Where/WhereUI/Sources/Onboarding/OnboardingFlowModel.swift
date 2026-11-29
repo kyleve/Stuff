@@ -208,6 +208,7 @@ final class OnboardingFlowModel {
             if !model.hasOnboarded {
                 model.completeOnboarding()
             }
+            model.onboardingWelcome.present()
             gate.complete()
         }
     }
@@ -215,15 +216,16 @@ final class OnboardingFlowModel {
     func enterDemoMode(using model: WhereModel) {
         guard !intro.isBuildingDemo else { return }
         intro.activity = .buildingDemo
-        Task {
+        model.performOnboarding { [self] in
             do {
                 async let scope = model.makeDemoScope()
                 async let settle: Void = Task.sleep(for: Self.demoBuildDisplayTime)
                 _ = try await settle
-                guard try await model.activateDemo(scope) else {
+                guard try await model.activateDemo(scope), !Task.isCancelled else {
                     intro.activity = .browsing
                     return
                 }
+                model.onboardingWelcome.present()
                 gate.complete()
             } catch is CancellationError {
                 intro.activity = .browsing

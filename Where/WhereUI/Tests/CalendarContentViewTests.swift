@@ -263,7 +263,7 @@ struct CalendarContentViewTests {
         let report = PreviewSupport.loadedYearReportModel()
         report.preferences.setCalendarOverview(true, forKey: .region(.california))
         report.preferences.setCalendarOverview(false, forKey: .region(.newYork))
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: report)
         navigation.select(region: .california)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {

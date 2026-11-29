@@ -35,6 +35,7 @@ Read the matching instructions before changing or reviewing that behavior, inclu
 - Composition is the one exception: `WhereScope` and `WhereModel` decide which
   world the app is logged in to and assemble it. That's launch wiring, not
   domain logic — see [Scopes and the launch](../Guidance/launch.md#scopes-and-the-launch).
+- Inject app and isolated worlds through `whereEnvironment(_:)`. Derive the app session, demo status, theme, and region styles from one model. Isolated hosts supply their session and clear inherited updates and developer tools. Guard: `WhereEnvironmentTests`.
 - Consumers (`WhereWidgets`, `WhereIntents`) get Broadway *through* WhereUI.
   They must **not** link `BroadwayUI`/`BroadwayCore` themselves (root
   [double-link rule](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries)).
