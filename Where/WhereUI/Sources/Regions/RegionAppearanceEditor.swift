@@ -7,10 +7,20 @@ import WhereCore
 /// Editor for one region's look: color, emoji, and icon grids picked from the
 /// predefined `RegionAppearanceCatalog`, above a live `RegionSummaryCard`
 /// preview that reflects the in-progress appearance. The caller owns the draft.
-struct RegionAppearanceEditor: WhereScreen {
+struct RegionAppearanceEditor<SectionStyle: ViewModifier>: WhereScreen {
     let region: Region
     @Binding var appearance: RegionAppearance
-    var presentation: RegionSetupPresentation = .settings
+    let sectionStyle: SectionStyle
+
+    init(
+        region: Region,
+        appearance: Binding<RegionAppearance>,
+        sectionStyle: SectionStyle = EmptyModifier(),
+    ) {
+        self.region = region
+        _appearance = appearance
+        self.sectionStyle = sectionStyle
+    }
 
     /// Matches the Locations card's live sheen response while this editor is
     /// visible; the card uses its static pose until the first sample arrives.
@@ -28,22 +38,22 @@ struct RegionAppearanceEditor: WhereScreen {
 
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeColor),
-                presentation: presentation,
             ) {
                 RegionColorChoices(appearance: $appearance)
             }
+            .modifier(sectionStyle)
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeEmoji),
-                presentation: presentation,
             ) {
                 RegionEmojiChoices(appearance: $appearance)
             }
+            .modifier(sectionStyle)
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeSymbol),
-                presentation: presentation,
             ) {
                 RegionSymbolChoices(appearance: $appearance)
             }
+            .modifier(sectionStyle)
         }
         .padding(stylesheet.spacing.large)
         .observesTilt(tilt, enabled: stylesheet.card.regular.surface.usesReflection)
@@ -72,7 +82,6 @@ private struct RegionAppearanceCardPreview: View {
 private struct RegionAppearanceSection<Content: View>: View {
     @Environment(\.stylesheet) private var stylesheet
     let title: String
-    let presentation: RegionSetupPresentation
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -82,13 +91,6 @@ private struct RegionAppearanceSection<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(presentation == .onboarding ? stylesheet.onboarding.padding : 0)
-        .background {
-            if presentation == .onboarding {
-                RoundedRectangle(cornerRadius: stylesheet.onboarding.cornerRadius)
-                    .fill(stylesheet.onboarding.controlBackgroundColor)
-            }
-        }
     }
 }
 

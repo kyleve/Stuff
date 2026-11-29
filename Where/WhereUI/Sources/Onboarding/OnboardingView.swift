@@ -140,12 +140,47 @@ private struct OnboardingRegionCustomization: View {
 
     var body: some View {
         NavigationStack {
-            RegionCustomizeView(
+            RegionCustomizationSteps(
                 draft: flow.selection,
                 onBack: { flow.phase = .pickRegions },
                 onFinish: { flow.phase = .location },
-                presentation: .onboarding,
-            )
+            ) { region, appearance in
+                RegionAppearanceEditor(
+                    region: region,
+                    appearance: appearance,
+                    sectionStyle: OnboardingRegionSectionStyle(),
+                )
+                .background(OnboardingBackground(regions: [region]))
+            } controls: { actions in
+                OnboardingRegionControls(actions: actions)
+            }
+        }
+    }
+}
+
+private struct OnboardingRegionSectionStyle: ViewModifier {
+    @Environment(\.stylesheet.onboarding) private var style
+
+    func body(content: Content) -> some View {
+        content
+            .padding(style.padding)
+            .background(style.controlBackgroundColor, in: .rect(cornerRadius: style.cornerRadius))
+    }
+}
+
+private struct OnboardingRegionControls: ViewModifier {
+    let actions: RegionCustomizationActions
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            OnboardingFooter {
+                OnboardingAction(title: actions.nextTitle, action: actions.next)
+                OnboardingAction(
+                    title: .onboardingBack,
+                    prominence: .secondary,
+                    action: actions.back,
+                )
+            }
         }
     }
 }

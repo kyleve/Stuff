@@ -402,8 +402,9 @@ journal intent.
   the recording device, so Replace cleanup finishes before GPS can reopen or
   drain an obsolete outbox. `OnboardingImportRecoveryModel` owns that reconciliation rather than
   the process-wide `WhereModel`. Settings offers export only.
-- **`RegionPickerView` / `RegionCustomizeView`** — the shared primary-region
-  picker and the stepped color/emoji/icon editor for onboarding.
+- **Primary-region setup** uses `RegionPickerView` to choose regions and
+  `RegionCustomizationSteps` to visit their appearance editors in selection order.
+  Onboarding supplies footer actions and a regional background. The standalone editor uses toolbar actions.
   Each picker visit owns a fresh `RegionPickerModel`. The onboarding flow and the Settings
   sheet each retain a `PrimaryRegionDraft` for edits across screens. The `RegionsSettingsView`
   screen opens on selected regions and edits one appearance at a time. It uses the shared

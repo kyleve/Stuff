@@ -1,4 +1,4 @@
-/// Selects first-run framing while keeping the shared region editor's settings layout.
+/// Chooses the region picker's list and heading for first run or Settings.
 enum RegionSetupPresentation {
     case settings
     case onboarding
