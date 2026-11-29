@@ -37,3 +37,6 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
   heavy-logging device unbounded inside it.
 
 - Bind each real store opening and scope to its compatibility admission, including the domain and invalidation epoch. Check it when returning prepared/opened stores and reusing scopes; mask a stale scope while retirement drains. Guard: `WhereCompatibilityModelTests` held-opening and recovered-scope cases.
+
+- Keep onboarding examples read-only and labeled as sample history. Reuse production renderers without constructing a scope. Privacy disclosures use process-effective diagnostics. Guard: `OnboardingIntroPageSnapshotTests`.
+- Start the completion welcome's minimum hold after the destination is ready and the scene is active. Restart interrupted holds and reveals, expose launch failures, and keep covered content unavailable to touches and accessibility until the reveal finishes. Guards: `OnboardingWelcomeModelTests`, `OnboardingWelcomePresentationTests`.

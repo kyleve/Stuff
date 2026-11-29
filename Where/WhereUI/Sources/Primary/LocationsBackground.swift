@@ -7,14 +7,9 @@ struct LocationsBackground: View {
     let regions: [Region]
 
     @Environment(\.stylesheet) private var stylesheet
-    @State private var artworkModel = RegionArtworkModel<[Region], LocationsBackgroundArtwork>()
 
     private var style: WhereStylesheet.LocationsBackgroundStyle {
         stylesheet.locationsBackground
-    }
-
-    private var requestedRegions: [Region] {
-        style.showsInk ? regions.filter { $0 != .other } : []
     }
 
     var body: some View {
@@ -30,52 +25,13 @@ struct LocationsBackground: View {
                     primaryOpacity: style.rosetteOpacity,
                     secondaryOpacity: style.rosetteOpacity,
                 )
-                silhouettes
+
+                RegionSilhouetteGrid(regions: regions)
             }
         }
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .regionArtworkTask(id: requestedRegions, model: artworkModel) { cache in
-            await LocationsBackgroundArtwork.load(regions: requestedRegions, cache: cache)
-        }
-    }
-
-    private var silhouettes: some View {
-        GeometryReader { proxy in
-            let items = artworkModel.artwork(for: requestedRegions)?
-                .items(for: requestedRegions) ?? []
-            let cells = LocationsBackgroundLayout.cells(
-                count: items.count,
-                in: proxy.size,
-                preferredCellSize: style.preferredCellSize,
-            )
-            ZStack(alignment: .topLeading) {
-                ForEach(cells) { cell in
-                    let item = items[cell.artworkIndex]
-                    RegionOutlineArtwork(
-                        path: item.path,
-                        tint: style.ink,
-                        style: balancedArtwork(for: item.path),
-                    )
-                    .frame(width: cell.frame.width, height: cell.frame.height)
-                    .position(x: cell.frame.midX, y: cell.frame.midY)
-                }
-            }
-        }
-    }
-
-    private func balancedArtwork(for path: Path) -> WhereStylesheet.CardStyle.RegionShape.Artwork {
-        var artwork = style.artwork
-        let bounds = path.boundingRect
-        let shortSide = min(bounds.width, bounds.height)
-        guard shortSide > 0 else { return artwork }
-        // Give slender regions more room without changing the shared geographic projection.
-        artwork.scale *= min(
-            style.maximumAspectScale,
-            sqrt(max(bounds.width, bounds.height) / shortSide),
-        )
-        return artwork
     }
 }
 
@@ -109,17 +65,15 @@ extension View {
             regions: [Region],
             reduceTransparency: Bool = false,
         ) -> SnapshotCase {
-            let cache = PreviewSupport.snapshotArtworkCache
-            return whereSnapshot(
+            whereSnapshot(
                 name: name,
                 configurations: .phoneLightDark,
                 measurementReadiness: .immediate,
                 prepareForCapture: {
-                    _ = await LocationsBackgroundArtwork.load(regions: regions, cache: cache)
+                    await PreviewSupport.snapshotArtworkCache.prewarm(regions, at: [.small])
                 },
             ) {
                 LocationsBackground(regions: regions)
-                    .environment(\.regionOutlinePathCache, cache)
                     .bTraitOverrides { traits, overrides in
                         var accessibility = traits.accessibility
                         accessibility.isReduceTransparencyEnabled = reduceTransparency

@@ -61,7 +61,7 @@ For large wrapped rows/Forms, a computed `some View` property does not bound the
 
 Use [Package.swift](../../../../Package.swift), [Project.swift](../../../../Project.swift), and the [Bumper catalog](../../../../.bumper/RULES.md).
 For package links, preserve the [WhereUI double-link exceptions](../../../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries).
-An isolated bundle pass misses the full-scheme duplicate-copy failure guarded by `resolvesTraitAwareTokensFromTheBroadwayRoot` in [WhereStylesheetTests](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift).
+An isolated bundle pass misses the full-scheme duplicate-copy failure guarded by `updatesResolvedStylesWithEnvironmentChanges` in [WhereStylesheetEnvironmentTests](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift).
 Architecture guards live in [WhereArchitectureTests](../../../../.bumper/Tests/WhereArchitectureTests.swift) and [WhereProjectRulesTests](../../../../.bumper/Tests/WhereProjectRulesTests.swift).
 
 ## Rendering and fixtures

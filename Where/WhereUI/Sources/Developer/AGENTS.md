@@ -2,11 +2,12 @@
 
 Read the [module contract](../../AGENTS.md) and the [repository contract](../../../../AGENTS.md) first.
 
-- The DEBUG developer accordion may only update
+- The DEBUG developer accordion’s next-launch controls may only update
   `WhereDeveloperLaunchController` for the next launch. Inspector and demo are
   mutually exclusive. It must not switch the current runtime. A demo request
   is consumed once before the onboarding gate and must never open a real store.
   Keep its synthetic clock scoped to the in-memory demo session.
+- Run the DEBUG onboarding preview on its own `WhereModel`, gate-only runner, in-memory preferences and installation context, and demo service wiring. On Close, cancel and drain pending onboarding work before releasing the scope. Dismiss successful previews after the shared welcome reveal. Guard: `DeveloperOnboardingModelTests`.
 - Keep the DEBUG Logs destination visible for every
   `WhereModel.logStoreState`. Opening, unavailable, and failed stores are
   diagnostics to render, not reasons to hide the tool.

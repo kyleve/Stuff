@@ -178,6 +178,17 @@ public struct RegionCatalog: Sendable {
         childrenByParent[node.id] ?? []
     }
 
+    /// Canadian locales use provinces and territories. Other locales use US states.
+    /// The result preserves manifest order.
+    public func subdivisions(for locale: Locale) -> [Region] {
+        let (country, kinds): (Node.ID, [Kind]) = locale.region == .canada
+            ? (.canada, [.province, .territory])
+            : (.unitedStates, [.state])
+        return childrenByParent[country, default: []].compactMap { node in
+            kinds.contains(node.kind) ? node.region : nil
+        }
+    }
+
     /// Every loggable region in manifest order. The separate `.other` sentinel is omitted.
     public var all: [Region] {
         entries.map(\.region)

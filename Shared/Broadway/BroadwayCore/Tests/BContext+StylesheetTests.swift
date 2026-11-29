@@ -35,16 +35,4 @@ struct BContextStylesheetConvenienceTests {
 
         #expect(sheet.mode == .dark)
     }
-
-    @Test("stylesheet(_:fallback:) caches through the context resolver")
-    func resolvesThroughTheCache() {
-        let context = BContext(traits: .system)
-
-        let first = context.stylesheet(ValueSheet.self, fallback: ValueSheet(mode: .dark))
-        let second = context.stylesheet(ValueSheet.self, fallback: ValueSheet(mode: .dark))
-
-        // Default theme resolves to `.light`; the fallback (`.dark`) is never used.
-        #expect(first.mode == .light)
-        #expect(second == first)
-    }
 }

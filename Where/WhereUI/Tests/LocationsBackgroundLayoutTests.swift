@@ -3,10 +3,16 @@ import Testing
 @testable import WhereUI
 
 struct LocationsBackgroundLayoutTests {
-    @Test(arguments: [1, 3, 40, 200])
-    func everyRegionHasAFullyVisibleCell(count: Int) {
-        let size = CGSize(width: 390, height: 844)
-        let cells = LocationsBackgroundLayout.cells(count: count, in: size, preferredCellSize: 64)
+    @Test(
+        arguments: [1, 3, 13, 40, 50, 200],
+        [CGSize(width: 390, height: 844), CGSize(width: 320, height: 568)],
+    )
+    func everyRegionHasAFullyVisibleCell(count: Int, size: CGSize) {
+        let cells = LocationsBackgroundLayout.cells(
+            count: count,
+            in: size,
+            preferredCellSize: WhereStylesheet.default.locationsBackground.preferredCellSize,
+        )
         let viewport = CGRect(origin: .zero, size: size).insetBy(dx: -0.001, dy: -0.001)
         let visibleRegions = cells.compactMap { cell -> Int? in
             guard viewport.contains(cell.frame) else { return nil }

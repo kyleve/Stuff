@@ -34,6 +34,7 @@ struct WhereStylesheet: BStylesheet {
     var motion = Motion.standard
     var launch = LaunchStyle.standard
     var typography = Typography.standard
+    var onboarding = OnboardingStyle()
     var themePicker = ThemePickerStyle()
     var yearModePicker = YearModePickerStyle()
     var loggedDay = LoggedDayStyle()
@@ -74,6 +75,7 @@ struct WhereStylesheet: BStylesheet {
 
         // Grow day-grid tap targets at accessibility Dynamic Type sizes.
         if traits.contentSizeCategory.isAccessibilitySize {
+            onboarding.contentSpacing = 20
             locationWelcome.accessory.copy = .compact
             locationForecast.header.layout = .stacked
             locationForecast.row.layout = .stacked
@@ -113,6 +115,9 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Transparency flattens the cards: drop the decorative rim-glow
         // layer (the translucent halo) on both card variants.
         if traits.accessibility.isReduceTransparencyEnabled {
+            onboarding.usesOpaqueSurfaces = true
+            onboarding.showsArtwork = false
+            onboarding.footer.backgroundOpacity = 1
             locationForecast.summary.usesOpaquePaper = true
             locationForecast.summary.shadowOpacity = 0
             locationsBackground.showsInk = false
@@ -135,6 +140,8 @@ struct WhereStylesheet: BStylesheet {
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
+            onboarding.welcome.reveal = .crossfade
+            onboarding.welcome.revealAnimation = motion.reducedReveal
             launch.captionAnimation = nil
             settings.flashAnimation = nil
             card.dayCount = .reducedMotion
@@ -1860,6 +1867,9 @@ extension WhereStylesheet {
     /// Selection motion for the primary-region picker, plus the swatches
     /// and glyph tiles in the appearance editor.
     struct RegionPickerStyle: Equatable {
+        // Picker artwork stays inside fixed, tappable tiles at every text size.
+        var emojiFontSize: CGFloat = 22
+        var symbolFontSize: CGFloat = 20
         var selectionAnimation: Animation? = .smooth(duration: 0.4)
         /// Diameter of a color swatch and the width of its selection ring.
         var colorSwatchSize: CGFloat
@@ -2884,5 +2894,32 @@ extension WhereStylesheet {
         var spacing: CGFloat = 12
         /// Two 176-point specimens plus their gap keep counts readable in a narrow pane.
         var minimumInlineWidth: CGFloat = 364
+    }
+}
+
+extension WhereStylesheet {
+    /// Shared first-run framing; illustrations reuse the production card renderers.
+    struct OnboardingStyle: Equatable {
+        var backgroundColor = Color(uiColor: .systemGroupedBackground)
+        var controlBackgroundColor = Color(uiColor: .secondarySystemGroupedBackground)
+        var footer = Footer()
+        var welcome = Welcome()
+
+        struct Welcome: Equatable {
+            var minimumDuration: Duration = .milliseconds(1500)
+            var reveal = LaunchStyle.Reveal.zoom
+            var revealAnimation: Animation = .easeInOut(duration: 0.6)
+        }
+
+        struct Footer: Equatable {
+            var backgroundOpacity: Double = 0.96
+        }
+
+        var pageIndicatorClearance: CGFloat = 44
+        var padding: CGFloat = 24
+        var contentSpacing: CGFloat = 28
+        var cornerRadius: CGFloat = 28
+        var usesOpaqueSurfaces = false
+        var showsArtwork = true
     }
 }

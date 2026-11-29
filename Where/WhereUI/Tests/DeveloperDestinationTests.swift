@@ -10,6 +10,7 @@
                         .tool(.logs),
                         .tool(.openSpans),
                         .flyover,
+                        .onboarding,
                         .tool(.deviceLayoutLab),
                         .tool(.regionMap),
                         .tool(.crashTesting),

@@ -27,6 +27,8 @@ into it for lookup. RegionKit depends only on
   boundaries.
   `parent(of:)` and `children(of:)` look up its immediate relatives entirely in
   memory. `all` and `entries` preserve the manifest order of loggable regions.
+  `subdivisions(for: locale)` returns Canada’s provinces and territories when
+  the locale’s region is Canada and the 50 US states otherwise, in manifest order.
 - **`Coordinate`** — a plain WGS84 latitude/longitude value type (no
   CoreLocation), plus geometry primitives `GeoPolygon`, `BoundingBox`, and the
   antimeridian-aware `LongitudeSpan`.

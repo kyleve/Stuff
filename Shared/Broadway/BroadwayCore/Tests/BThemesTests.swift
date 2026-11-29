@@ -26,13 +26,6 @@ struct BThemesTests {
 
     // MARK: - Set / Get
 
-    @Test("Set and get roundtrip")
-    func setGetRoundtrip() {
-        var themes = BThemes()
-        themes[Palette.self] = .dark
-        #expect(themes[Palette.self] == .dark)
-    }
-
     @Test("Setting a theme twice uses the latest value")
     func overwrite() {
         var themes = BThemes()

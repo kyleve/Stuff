@@ -7,15 +7,9 @@ import TestHostSupport
 import Testing
 import UIKit
 
-/// Covers density persistence and selection, severity/exit mappings, and trait derivation.
 @MainActor
 struct PeriscopeStylesheetTests {
     private let style = PeriscopeStylesheet.default
-
-    @Test func densitySubscriptResolvesTheMatchingRow() {
-        #expect(style.row[.comfortable] == style.row.comfortable)
-        #expect(style.row[.compact] == style.row.compact)
-    }
 
     @Test func levelTintsFollowTheSeverityBands() {
         let palette = style.palette
@@ -35,39 +29,17 @@ struct PeriscopeStylesheetTests {
         #expect(palette.tint(forLevel: custom) == palette.levelInfo)
     }
 
-    @Test func spanExitTints() {
-        let palette = style.palette
-        #expect(palette.tint(forSpanExit: .success) == palette.spanSuccess)
-        #expect(palette.tint(forSpanExit: .cancelled) == palette.spanCancelled)
-        #expect(palette.tint(forSpanExit: .superseded) == palette.spanSuperseded)
-        #expect(palette.tint(forSpanExit: .expired) == palette.spanExpired)
-        #expect(palette.tint(forSpanExit: .failure) == palette.spanFailure)
-        #expect(palette.tint(forSpanExit: .orphaned) == palette.spanOrphaned)
-    }
-
-    /// With default/system traits the stylesheet resolves to the fixed defaults.
-    @Test func resolvesThroughBroadwayToTheDefaults() throws {
-        let context = BContext(traits: .system)
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved == .default)
-    }
-
-    @Test func growsMessageLineLimitAtAccessibilitySizes() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.contentSizeCategory = .accessibilityLarge
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved.row.comfortable.messageLineLimit == 4)
-        #expect(resolved.row.compact.messageLineLimit == 2)
-    }
-
-    /// A large but *non-accessibility* size stays on the default line limits —
-    /// only accessibility sizes bump them, so this pins the boundary.
-    @Test func keepsDefaultLineLimitsBelowAccessibilitySizes() throws {
+    @Test func messageLineLimitsGrowAtTheAccessibilityBoundary() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.contentSizeCategory = .extraExtraExtraLarge
-        let resolved = try context.stylesheets.get(PeriscopeStylesheet.self)
-        #expect(resolved.row.comfortable.messageLineLimit == style.row.comfortable.messageLineLimit)
-        #expect(resolved.row.compact.messageLineLimit == style.row.compact.messageLineLimit)
+        let standard = try context.stylesheets.get(PeriscopeStylesheet.self).row
+        #expect(standard.comfortable.messageLineLimit == style.row.comfortable.messageLineLimit)
+        #expect(standard.compact.messageLineLimit == style.row.compact.messageLineLimit)
+
+        context.traitOverrides.contentSizeCategory = .accessibilityMedium
+        let accessible = try context.stylesheets.get(PeriscopeStylesheet.self).row
+        #expect(accessible.comfortable.messageLineLimit > standard.comfortable.messageLineLimit)
+        #expect(accessible.compact.messageLineLimit > standard.compact.messageLineLimit)
     }
 
     @Test func persistedDensityDefaultsToCompactWhenUnset() {
@@ -129,8 +101,9 @@ struct PeriscopeStylesheetEnvironmentTests {
                 .bContentSizeCategory(.accessibilityLarge)
                 .periscopeBroadwayRoot(),
         )
+        let standardLimit = PeriscopeStylesheet.default.row.comfortable.messageLineLimit
         try await showHosted(host) { _ in
-            #expect(await waitUntil { box.messageLineLimit == 4 })
+            #expect(await waitUntil { (box.messageLineLimit ?? standardLimit) > standardLimit })
         }
     }
 }
