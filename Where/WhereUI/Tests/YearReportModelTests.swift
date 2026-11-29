@@ -499,19 +499,56 @@ struct YearReportModelTests {
         #expect(preferences.showsEstimatedTimeAndPlanning)
     }
 
-    @Test func locationWelcomeVisibilityMirrorsAndPersists() throws {
+    @Test func welcomeScopeIsCommittedOnlyOnDoneEvenWithUnreadablePrimaryRegions() async throws {
         let preferences = makePreferences()
-        preferences.showsLocationWelcome = false
-        let report = try YearReportModel(
-            services: makeServices(),
+        let services = try WhereServices(
+            store: SwiftDataStore.inMemory(),
+            locationSource: ScriptedLocationSource(),
+            preferences: preferences,
+        )
+        let report = YearReportModel(
+            services: services,
             selectedYear: 2026,
             preferences: preferences,
         )
+        let saved = try await services.primaryRegions()
+        let draft = RegionsSettingsDraft(existing: nil, welcomeScope: report.regionWelcomeScope)
+        draft.welcomeScope = .tracked
+        #expect(draft.canSave && !draft.canEditRegions)
+        #expect(preferences.regionWelcomeScope == .all)
+        try await draft.save(using: report)
+        #expect(report.regionWelcomeScope == .tracked)
+        #expect(preferences.regionWelcomeScope == .tracked)
+        #expect(try await services.primaryRegions() == saved)
+    }
 
-        #expect(report.showsLocationWelcome == false)
+    @Test func failedRegionSaveRetainsTheWelcomeDraftForRetry() async throws {
+        let preferences = makePreferences()
+        let store = try TestStore()
+        let services = WhereServices(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            preferences: preferences,
+        )
+        let report = YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: preferences,
+        )
+        let saved = try await services.primaryRegions()
+        let draft = RegionsSettingsDraft(existing: saved, welcomeScope: .all)
+        draft.welcomeScope = .tracked
+        draft.regions.toggle(.ontario)
+        await store.failNextPrimaryRegionsWrite()
 
-        report.showsLocationWelcome = true
-        #expect(preferences.showsLocationWelcome)
+        await #expect(throws: PrimaryRegionSaveFailure.self) { try await draft.save(using: report) }
+        #expect(try await services.primaryRegions() == saved)
+        #expect(preferences.regionWelcomeScope == .all)
+        #expect(draft.welcomeScope == .tracked && draft.canSave)
+
+        try await draft.save(using: report)
+        #expect(try await services.primaryRegions().contains { $0.region == .ontario })
+        #expect(report.regionWelcomeScope == .tracked)
     }
 
     /// The Resolve list keys its scan `.task(id:)` on `dataIssueScanInputs`, so a

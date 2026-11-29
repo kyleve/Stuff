@@ -41,7 +41,10 @@ struct PersonalizationFeaturesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
-                case .regions: RegionsSettingsView(usedThisYear: regionsUsedThisYear)
+                case .regions: RegionsSettingsView(
+                        report: report,
+                        usedThisYear: regionsUsedThisYear,
+                    )
                 case .appIcon: AppIconView(model: iconModel)
             }
         }

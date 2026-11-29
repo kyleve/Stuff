@@ -870,7 +870,7 @@ private struct WaitTimeout: Error {}
 /// the single-flight guard drops an overlapping second request. Counts fix
 /// requests so the test can assert the dropped call never reached the source.
 private final class GatedLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream: AsyncStream<LocationSample>
+    let sampleStream: AsyncStream<LiveLocationObservation>
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { _ in }
     }
@@ -934,7 +934,7 @@ private final class GatedLocationSource: LocationSource, @unchecked Sendable {
 /// Models Core Location delivering a requested one-shot fix through both the direct callback and
 /// the passive sample stream. The stream echo must still obey the local recording gate.
 private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream: AsyncStream<LocationSample>
+    let sampleStream: AsyncStream<LiveLocationObservation>
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { _ in }
     }
@@ -944,13 +944,13 @@ private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
         fix.id
     }
 
-    private let continuation: AsyncStream<LocationSample>.Continuation
+    private let continuation: AsyncStream<LiveLocationObservation>.Continuation
     private let lock = NSLock()
     private var _didEchoFix = false
 
     init(fix: LocationSample) {
         self.fix = fix
-        let stream = AsyncStream.makeStream(of: LocationSample.self)
+        let stream = AsyncStream.makeStream(of: LiveLocationObservation.self)
         sampleStream = stream.stream
         continuation = stream.continuation
     }
@@ -969,7 +969,7 @@ private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
 
     func requestCurrentLocation() async -> CurrentLocationResult {
         lock.withLock { _didEchoFix = true }
-        continuation.yield(fix)
+        continuation.yield(.init(sample: fix))
         return .success(fix)
     }
 }

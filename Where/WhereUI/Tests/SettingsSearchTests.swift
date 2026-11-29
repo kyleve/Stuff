@@ -72,8 +72,8 @@ struct SettingsSearchTests {
         let results = SettingsCatalog.results(matching: "greeting")
 
         #expect(results.contains {
-            $0.destination == .appearance
-                && $0.title == String(localized: .settingsAppearanceLocationWelcomeToggle)
+            $0.destination == .regions
+                && $0.focus == SettingsFocus(RegionsSettingsView.Item.welcome)
         })
     }
 

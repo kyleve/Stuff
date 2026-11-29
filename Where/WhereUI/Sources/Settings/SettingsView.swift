@@ -41,7 +41,7 @@ struct SettingsView: View {
         }
 
         var searchText = ""
-        var showRegions = false
+        var regionsRoute: SettingsRoute?
     }
 
     let report: YearReportModel
@@ -96,9 +96,13 @@ struct SettingsView: View {
         )
         .bHorizontalSizeClass(stylesheet.adaptivePane.panes == .single ? .compact : .regular)
         .background(.background)
-        .sheet(isPresented: $navigation.showRegions) {
-            RegionsSettingsView(usedThisYear: regionsUsedThisYear)
-                .whereScreenBoundary()
+        .sheet(item: $navigation.regionsRoute) { route in
+            RegionsSettingsView(
+                report: report,
+                focus: route.focus,
+                usedThisYear: regionsUsedThisYear,
+            )
+            .whereScreenBoundary()
         }
     }
 

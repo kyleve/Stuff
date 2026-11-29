@@ -472,7 +472,25 @@ public actor DeviceRecordingController: WhereShutdownable {
             .filter { $0.deviceID == currentDevice.id }
             .min { $0.removedAt < $1.removedAt }
 
-        await ingestor.revokeRecordingAuthorization()
+        let generation = snapshot.generation
+        let effectiveAt: Date? = if case let .on(enabledAt) = automaticRecordingChoice {
+            max(enabledAt, generation.changedAt)
+        } else {
+            nil
+        }
+        let keepSession = if let effectiveAt, removal == nil, authorization.allowsForegroundFix {
+            await ingestor.canKeepRecordingSession(
+                generation: generation.id,
+                effectiveAt: effectiveAt,
+                monitorsInBackground: authorization.allowsBackgroundTracking,
+                isInitialRegistration: preparedGenerationID == nil,
+            )
+        } else {
+            false
+        }
+        if !keepSession {
+            await ingestor.revokeRecordingAuthorization()
+        }
         if removal != nil {
             try await ingestor.discardRetryBacklog()
             needsReconciliation = false
@@ -480,7 +498,6 @@ public actor DeviceRecordingController: WhereShutdownable {
             throw RecordingPersistenceError.currentDeviceRemoved(currentDevice.id)
         }
 
-        let generation = snapshot.generation
         if preparedGenerationID != generation.id {
             try await ingestor.discardRetryBacklog()
             preparedGenerationID = generation.id
@@ -491,9 +508,8 @@ public actor DeviceRecordingController: WhereShutdownable {
         } else {
             .off
         }
-        if case let .on(enabledAt) = automaticRecordingChoice {
+        if let effectiveAt {
             try await ingestor.prepareRetryBacklog()
-            let effectiveAt = max(enabledAt, generation.changedAt)
             if authorization.allowsBackgroundTracking {
                 try await ingestor.start(effectiveAt: effectiveAt, dataGenerationID: generation.id)
             } else {

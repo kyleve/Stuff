@@ -218,9 +218,8 @@ public final class YearReportModel {
     /// model publishes this value to both the Appearance toggle and Locations.
     private var showsRecordedLocationDotsStorage: Bool
 
-    /// Observed mirror of the live-region welcome visibility preference. The
-    /// Appearance toggle and mounted Locations root share this scene state.
-    private var showsLocationWelcomeStorage: Bool
+    /// Shared by the mounted tab shell and the Regions editor for this scene.
+    private(set) var regionWelcomeScope: RegionWelcomeScope
 
     /// Observed mirror of the estimated-time and planning visibility preference.
     /// `WherePreferences` is intentionally not observable, so the async intent
@@ -250,21 +249,19 @@ public final class YearReportModel {
         }
     }
 
-    /// Whether the app shell may resolve and present its live-region welcome.
-    /// Writes persist synchronously and hide a mounted welcome immediately.
-    var showsLocationWelcome: Bool {
-        get { showsLocationWelcomeStorage }
-        set {
-            guard newValue != showsLocationWelcomeStorage else { return }
-            showsLocationWelcomeStorage = newValue
-            preferences.showsLocationWelcome = newValue
-        }
+    func updateRegionWelcomeScope(_ scope: RegionWelcomeScope) {
+        guard scope != regionWelcomeScope else { return }
+        regionWelcomeScope = scope
+    }
+
+    func setRegionWelcomeScope(_ scope: RegionWelcomeScope) async {
+        await services.regionArrivals.setScope(scope)
+        regionWelcomeScope = preferences.regionWelcomeScope
     }
 
     #if DEBUG
-        /// Clears the acknowledgement so the next foreground lookup can welcome again.
-        func resetLocationWelcome() {
-            preferences.locationWelcomeHistory = .init(lastRegion: nil)
+        func resetLocationWelcome() async {
+            await services.regionArrivals.resetCard()
         }
     #endif
 
@@ -380,7 +377,7 @@ public final class YearReportModel {
         driftThresholdStorage = DriftThreshold(rawValue: preferences.driftThresholdMeters)
             ?? .default
         showsRecordedLocationDotsStorage = preferences.showsRecordedLocationDots
-        showsLocationWelcomeStorage = preferences.showsLocationWelcome
+        regionWelcomeScope = preferences.regionWelcomeScope
         showsEstimatedTimeAndPlanning = preferences.showsEstimatedTimeAndPlanning
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
@@ -398,6 +395,7 @@ public final class YearReportModel {
     /// when the scene becomes active. Safe to call repeatedly — the subscription
     /// is set up at most once until `deactivate()`.
     public func activate() async {
+        regionWelcomeScope = preferences.regionWelcomeScope
         lifecycleRevision = UUID()
         isActive = true
         observeDataChanges()

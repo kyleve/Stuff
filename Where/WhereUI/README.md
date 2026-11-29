@@ -343,16 +343,12 @@ journal intent.
   icon, outline, Liquid Glass card treatment, and passport ink. The card stamps into place
   with a quick tilted approach and spring settle, then lifts away on dismissal.
   The scrim fades independently. Reduce Motion uses a short fade for both layers.
-  Debug builds include **Reset Welcome Card** in Settings > Appearance beside the welcome-card toggle.
-  The reset clears the saved region so the next foreground activation can show the card again.
-  Without saved welcome history, the first successful lookup saves the current region quietly.
-  This applies to fresh installs and backup imports. Later region changes can show the card.
-  `MainTabs` requests one bounded fix on each active-scene entry. It shows a
-  native tab-bar accessory after one second; denied or restricted access and
-  disabled Precise Location remain actionable there, while transient or
-  low-confidence failures disappear.
-  Welcome cards must be enabled, and the device must confidently resolve a
-  tracked region with recording active.
+  In **Settings → Regions**, **Region welcome cards** offers **All regions**, **My regions** and **None**.
+  Done applies the scope with any tracked-region edits. Debug builds include **Reset Welcome Card** beside the picker.
+  A confirmed stop in a named untracked region advances the trip history under My regions, so a return to a tracked region can show a card.
+  The first confirmed stop on a fresh installation establishes a quiet baseline. All regions includes every confidently identified catalog destination.
+  The app requests one bounded fix on foreground entry and rechecks a pending card’s destination. The active scene also listens for newly confirmed stops.
+  Denied or restricted access and disabled Precise Location remain actionable in the tab-bar accessory. Transient or low-confidence failures disappear.
 
 - **`OnboardingView` / `OnboardingFlowModel`** — the rendered first-run flow and its view-scoped
   observable coordinator, registered for the launch's

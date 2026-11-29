@@ -273,7 +273,7 @@ public struct RootView: View {
         }
 
         private static func welcomeDisabled(_ model: WhereModel) -> WhereModel {
-            model.preferences.showsLocationWelcome = false
+            model.preferences.regionWelcomeScope = .none
             return model
         }
     }

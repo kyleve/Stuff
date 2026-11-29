@@ -8,17 +8,19 @@ import Foundation
 /// Each `set` round-trips the value through a binary property list, so a value
 /// that wouldn't survive `UserDefaults`' on-disk persistence fails here too —
 /// the round-trip guarantee a plain in-memory dictionary wouldn't give.
-public final class InMemoryKeyValueStore: KeyValueStore {
+public final class InMemoryKeyValueStore: KeyValueStore, @unchecked Sendable {
+    /// The main-actor Settings model and the arrival actor share one preference store.
+    private let lock = NSLock()
     private var storage: [String: Any] = [:]
 
     public init() {}
 
     public func object(forKey defaultName: String) -> Any? {
-        storage[defaultName]
+        lock.withLock { storage[defaultName] }
     }
 
     public func bool(forKey defaultName: String) -> Bool {
-        switch storage[defaultName] {
+        switch object(forKey: defaultName) {
             case let value as Bool: value
             case let value as NSNumber: value.boolValue
             default: false
@@ -26,15 +28,12 @@ public final class InMemoryKeyValueStore: KeyValueStore {
     }
 
     public func set(_ value: Any?, forKey defaultName: String) {
-        guard let value else {
-            storage[defaultName] = nil
-            return
-        }
-        storage[defaultName] = Self.roundTripped(value)
+        let restored = value.map(Self.roundTripped)
+        lock.withLock { storage[defaultName] = restored }
     }
 
     public func removeObject(forKey defaultName: String) {
-        storage[defaultName] = nil
+        lock.withLock { storage[defaultName] = nil }
     }
 
     /// Serialize then deserialize through a binary plist so only values that

@@ -4730,26 +4730,14 @@
         }
       }
     },
-    "locationWelcome.firstTitle" : {
-      "comment" : "Title shown for the first live tracked region. The argument is the localized region name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome to %@"
-          }
-        }
-      }
-    },
     "locationWelcome.message" : {
-      "comment" : "Explains automatic day counting. The argument is the localized region name.",
+      "comment" : "Explains why the region welcome card appeared for this stop.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starting today, days Where records you here will count toward %@."
+            "value" : "Where confirmed your stop here."
           }
         }
       }
@@ -4778,14 +4766,14 @@
         }
       }
     },
-    "locationWelcome.returnTitle" : {
-      "comment" : "Title shown after the user moves to another tracked region. The argument is the localized region name.",
+    "locationWelcome.title" : {
+      "comment" : "Card title for a confirmed stop. The argument is the localized region name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome back to %@"
+            "value" : "Welcome to %@"
           }
         }
       }
@@ -7771,52 +7759,6 @@
         }
       }
     },
-    "settings.appearance.locationWelcome.footer" : {
-      "comment" : "Explains when the live-region welcome card appears.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Show a welcome card when Where starts counting days toward a different tracked region."
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.reset.footer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer: Clear the saved welcome region, then return to Locations to show the card again."
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.reset.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset Welcome Card"
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.toggle" : {
-      "comment" : "Toggle that controls whether live-region welcome cards appear on the Locations tab.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Region welcome cards"
-          }
-        }
-      }
-    },
     "settings.appearance.theme.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9394,7 +9336,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appearance offers themes, recorded-location dots on cards, and arrival welcomes. Estimated Time & Planning has its own visibility control. Region styles stay consistent across your history."
+            "value" : "Appearance offers themes and recorded-location dots on cards. Regions settings controls arrival welcomes. Estimated Time & Planning has its own visibility control. Region styles stay consistent across your history."
           }
         }
       }
@@ -9680,7 +9622,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where can welcome you to your current tracked region when you open the app. Location access and Precise Location help Where identify the region. Manage welcomes in Appearance."
+            "value" : "Where can welcome you after you stop in a region it can identify. Choose All regions, My regions, or None in Regions settings."
           }
         }
       }
@@ -11238,6 +11180,78 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.footer" : {
+      "comment" : "Explains which places qualify for region welcome cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where shows a welcome card after you stop in a region it can identify. Choose My regions to see cards only for your tracked regions."
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.reset.title" : {
+      "comment" : "Developer action to reset the next card on Done.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Welcome Card"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.all" : {
+      "comment" : "Allow welcomes in all identifiable regions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.none" : {
+      "comment" : "Disable region welcomes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.tracked" : {
+      "comment" : "Allow welcomes in the user’s tracked regions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.title" : {
+      "comment" : "Title of the region welcome scope picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region welcome cards"
           }
         }
       }

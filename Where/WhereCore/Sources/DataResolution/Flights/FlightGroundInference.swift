@@ -59,6 +59,27 @@ enum FlightGroundInference {
     }
 
     static func episodes(anchors: [LocationSample], observations: [LocationSample]) -> [Episode] {
+        episodes(anchors: anchors, observations: observations, modes: Mode.allCases)
+    }
+
+    /// Arrival detection admits the stationary profiles only. The caller bounds the window
+    /// and rejects intervening observations that show movement beyond their uncertainty.
+    static func stationaryStopAnchors(_ anchors: [LocationSample]) -> ArraySlice<LocationSample>? {
+        let supportingEpisode = episodes(
+            anchors: anchors,
+            observations: anchors,
+            modes: [.stationary, .sparseStationary],
+            confirmationIndex: anchors.indices.last,
+        ).last
+        return supportingEpisode.map { anchors[$0.start ... $0.confirmation] }
+    }
+
+    private static func episodes(
+        anchors: [LocationSample],
+        observations: [LocationSample],
+        modes: [Mode],
+        confirmationIndex: Int? = nil,
+    ) -> [Episode] {
         guard anchors.count >= 3 else { return [] }
         var byLeg = [[LocationSample]](repeating: [], count: anchors.count - 1)
         var leg = 0
@@ -75,7 +96,7 @@ enum FlightGroundInference {
         }
         return anchors.indices.compactMap { start in
             var confirmation: Int?
-            for mode in Mode.allCases where mode.accepts(anchors[start], origin: anchors[start]) {
+            for mode in modes where mode.accepts(anchors[start], origin: anchors[start]) {
                 var end = start + 1
                 while end < anchors.count,
                       anchors[end].timestamp.timeIntervalSince(anchors[start].timestamp) <= mode
@@ -92,7 +113,7 @@ enum FlightGroundInference {
                               $1,
                           ) })
                 {
-                    if end - start >= 2,
+                    if confirmationIndex == nil || confirmationIndex == end, end - start >= 2,
                        anchors[end].timestamp.timeIntervalSince(anchors[start].timestamp) >= mode
                            .duration
                     {

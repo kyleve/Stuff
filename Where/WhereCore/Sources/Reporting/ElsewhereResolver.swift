@@ -7,7 +7,7 @@ public protocol ElsewhereResolving: Sendable {
 }
 
 /// Resolves only automatically attributed Other observations. Geometry is loaded
-/// lazily on this actor, outside the ingestion path and the main actor.
+/// lazily on this actor, off the main actor and shared with live welcome lookups.
 public actor ElsewhereResolver: ElsewhereResolving {
     private var catalog: (any RegionAttributing)?
     private static let logger = WhereLog.reporting(ElsewhereResolverLog.self)
@@ -101,13 +101,21 @@ public actor ElsewhereResolver: ElsewhereResolving {
     }
 
     private func catalogRegion(at coordinate: Coordinate) -> Region {
+        loadedCatalog().region(at: coordinate)
+    }
+
+    func catalogMatch(at coordinate: Coordinate) -> RegionBoundaryMatch? {
+        loadedCatalog().matchWithBoundaryDistance(at: coordinate)
+    }
+
+    private func loadedCatalog() -> any RegionAttributing {
         if let catalog {
-            return catalog.region(at: coordinate)
+            return catalog
         }
         let loaded = Self.logger.measure(.loadCatalog, budget: .seconds(1)) {
             RegionAttributor(for: RegionCatalog.shared.all)
         }
         catalog = loaded
-        return loaded.region(at: coordinate)
+        return loaded
     }
 }

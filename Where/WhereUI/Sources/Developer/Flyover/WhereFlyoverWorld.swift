@@ -85,8 +85,8 @@
         }
 
         static func preview() -> WhereFlyoverWorld {
-            let services = PreviewSupport.previewServices()
             let preferences = PreviewSupport.previewPreferences()
+            let services = PreviewSupport.previewServices(preferences: preferences)
             let logSystem = PreviewSupport.logSystem
             let now: @Sendable () -> Date = { PreviewSupport.referenceNow }
             let scope = WhereScope.fake(

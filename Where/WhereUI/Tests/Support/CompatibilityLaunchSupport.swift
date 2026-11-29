@@ -205,7 +205,7 @@ final class CompatibilityLocationSource: LocationSource {
         scripted = ScriptedLocationSource(authorizationStatus: status)
     }
 
-    nonisolated var sampleStream: AsyncStream<LocationSample> {
+    nonisolated var sampleStream: AsyncStream<LiveLocationObservation> {
         scripted.sampleStream
     }
 

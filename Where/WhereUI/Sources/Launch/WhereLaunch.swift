@@ -294,10 +294,12 @@ public final class WhereBootstrap: WhereScopeAssembling {
     }
 
     private var storeState = StoreState.empty
+    private let preferences: WherePreferences
     private let compatibility: DataCompatibilityCoordinator
 
     public init(
         installationContextStore: any InstallationRecordingContextStoring,
+        preferences: WherePreferences,
         storeStorage: SwiftDataStore.Storage,
         makeWidgetRefresher: @escaping @MainActor (DataCompatibilityAdmission)
             -> any WidgetTimelineRefreshing,
@@ -306,6 +308,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
         installationLocation: InstallationLocation,
     ) {
         self.installationContextStore = installationContextStore
+        self.preferences = preferences
         self.storeStorage = storeStorage
         self.makeWidgetRefresher = makeWidgetRefresher
         self.locationOutbox = locationOutbox
@@ -346,6 +349,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
             let services = try await WhereServices.make(
                 store: store,
                 locationSource: source,
+                preferences: preferences,
                 installationContext: installationContext,
                 // The real world's seams, named here because this is the only
                 // place that wants them: the demo scope builds the same stack

@@ -27,6 +27,44 @@ struct CurrentRegionResolverTests {
         #expect(await services.currentRegion.resolve(now: now) == .resolved(.newYork))
     }
 
+    @Test(
+        .timeLimit(.minutes(1)),
+    ) func backgroundVisitConfirmsUntrackedOntarioAndKeepsItsCardForForeground() async throws {
+        let source = ScriptedLocationSource()
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let clock = now
+        let services = try WhereServices(
+            store: SwiftDataStore.inMemory(),
+            locationSource: source,
+            preferences: preferences,
+            attributor: RegionAttributor(for: [.newYork]),
+            now: { clock },
+        )
+        let toronto = Coordinate(latitude: 43.65, longitude: -79.38)
+        let current = sample(coordinate: toronto)
+        source.setNextRequestedLocation(current)
+        let visit = LocationSample(
+            timestamp: now.addingTimeInterval(-90),
+            coordinate: toronto,
+            horizontalAccuracy: 25,
+            source: .gpsVisit,
+        )
+        var events = await services.regionArrivals.events().makeAsyncIterator()
+        // The launch callback is buffered before profile registration opens recording.
+        source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
+        try await services.recording.register(authorization: .always)
+        source.emit(current) // Core Location also streams the reply to the bounded request.
+        let arrival = try #require(await events.next())
+        #expect(arrival.region == .ontario)
+        let id = arrival.id
+        #expect(await services.currentRegion.resolve(now: now) == .resolved(.ontario))
+        #expect(await services.regionArrivals.pendingCard?.id == id)
+        await services.regionArrivals.dismissCard(id: id)
+        #expect(await services.regionArrivals.pendingCard == nil)
+        await services.shutdown()
+    }
+
     @Test func exactlyOneKilometerIsAccepted() async throws {
         let services = try await authorizedServices(
             sample: sample(accuracy: 1000),
@@ -97,7 +135,7 @@ struct CurrentRegionResolverTests {
             .resolve(now: now) == .unavailable(.boundaryUncertainty))
     }
 
-    @Test func untrackedQuebecFixIsOutsideTrackedOntario() async throws {
+    @Test func untrackedQuebecNearTheOntarioBorderRemainsUncertain() async throws {
         let fixture = CanadianAttributionFixture.self
         let source = ScriptedLocationSource()
         source.setNextRequestedLocation(sample(
@@ -111,15 +149,14 @@ struct CurrentRegionResolverTests {
         )
         try await services.ingestor.authorizeRecording()
         #expect(await services.currentRegion
-            .resolve(now: now) == .unavailable(.outsideTrackedRegions))
+            .resolve(now: now) == .unavailable(.boundaryUncertainty))
     }
 
-    @Test func locationOutsideTrackedRegionsIsRejected() async throws {
+    @Test func identifiedRegionOutsideTrackedRegionsIsResolved() async throws {
         let services = try await authorizedServices(sample: sample(), region: .other)
 
         #expect(
-            await services.currentRegion.resolve(now: now)
-                == .unavailable(.outsideTrackedRegions),
+            await services.currentRegion.resolve(now: now) == .resolved(.california),
         )
     }
 
@@ -173,6 +210,22 @@ struct CurrentRegionResolverTests {
         await source.resolve(with: .success(sample()))
 
         #expect(await resolution.value == .unavailable(.recordingInactive))
+    }
+
+    @Test func losingWhenInUsePermissionRejectsAnOutstandingForegroundFix() async throws {
+        let source = GatedWelcomeLocationSource()
+        let services = try WhereServices(
+            store: SwiftDataStore.inMemory(),
+            locationSource: source,
+            attributor: FixedRegionAttributor(),
+        )
+        try await services.recording.register(authorization: .whenInUse)
+        let resolution = Task { await services.currentRegion.resolve(now: now) }
+        await source.waitUntilRequested()
+        try await services.recording.reconcile(authorization: .denied)
+        await source.resolve(with: .success(sample()))
+        #expect(await resolution.value == .unavailable(.location(.cancellation)))
+        await services.shutdown()
     }
 
     private func authorizedServices(
@@ -243,7 +296,7 @@ private struct FixedRegionAttributor: RegionAttributing {
 }
 
 private actor GatedWelcomeLocationSource: LocationSource {
-    nonisolated let sampleStream = AsyncStream<LocationSample> { $0.finish() }
+    nonisolated let sampleStream = AsyncStream<LiveLocationObservation> { $0.finish() }
     nonisolated let authorizationUpdates = AsyncStream<LocationAuthorizationStatus> { $0.finish() }
 
     private var requestContinuation: CheckedContinuation<CurrentLocationResult, Never>?

@@ -325,7 +325,11 @@ enum SettingsCatalog {
 /// focus); a search result builds one from a ``SettingsSearchResult`` (which
 /// pairs the destination and focus from one owning screen). There is no
 /// memberwise init, so a mismatched "destination + foreign item" can't be spelt.
-struct SettingsRoute: Hashable {
+struct SettingsRoute: Hashable, Identifiable {
+    var id: Self {
+        self
+    }
+
     let destination: SettingsDestination
     let focus: SettingsFocus?
 

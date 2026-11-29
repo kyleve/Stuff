@@ -3,6 +3,8 @@ import RegionKit
 
 /// Rebuilds every projection affected by a remote, backup, or device-ledger write.
 private struct DerivedDataReconciler {
+    let store: any WhereStore
+    let arrivals: RegionArrivals
     let liveAttribution: RegionAttribution?
     let resolution: DataIssueScanner
     let reminders: ReminderReconciler
@@ -13,7 +15,9 @@ private struct DerivedDataReconciler {
     func reconcile() async {
         if let liveAttribution {
             await liveAttribution.reconcile()
+            await arrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))
         }
+        await arrivals.reconcileEvidence(using: store)
         await resolution.invalidate()
         await reminders.reconcile()
         await summary.reconcile()
@@ -67,6 +71,7 @@ public struct WhereServices: WhereShutdownable {
     public let plannedStayLocation: PlannedStayLocationVerifier
     /// Confidence-gated live tracked-region lookup for presentation acknowledgements.
     public let currentRegion: CurrentRegionResolver
+    public let regionArrivals: RegionArrivals
     /// Data-quality issue detection for the Resolve tab.
     public let resolution: DataIssueScanner
     /// Exact GPS correction reviews, transactional Apply, and reset tombstones.
@@ -113,6 +118,7 @@ public struct WhereServices: WhereShutdownable {
     /// Retire owned loops and GPS without erasing user data or the durable retry outbox.
     public func shutdown() async {
         await recording.shutdown()
+        await regionArrivals.shutdown()
         await remoteDataChangeReconciler.shutdown()
         await liveAttribution?.shutdown()
         await resolution.shutdown()
@@ -136,6 +142,7 @@ public struct WhereServices: WhereShutdownable {
     public init(
         store: any WhereStore,
         locationSource: any LocationSource,
+        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
         installationContext: InstallationRecordingContext = .testing,
         attributor: any RegionAttributing = RegionAttributor.shared,
         aggregator: DayAggregator = DayAggregator(),
@@ -151,6 +158,7 @@ public struct WhereServices: WhereShutdownable {
         self.init(
             store: store,
             locationSource: locationSource,
+            preferences: preferences,
             installationContext: installationContext,
             attributor: attributor,
             liveAttribution: nil,
@@ -168,6 +176,7 @@ public struct WhereServices: WhereShutdownable {
     init(
         store: any WhereStore,
         locationSource: any LocationSource,
+        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
         installationContext: InstallationRecordingContext = .testing,
         attributor: any RegionAttributing,
         liveAttribution: RegionAttribution?,
@@ -182,6 +191,14 @@ public struct WhereServices: WhereShutdownable {
         now: @escaping @Sendable () -> Date = { Date() },
     ) {
         let currentDevice = installationContext.currentDevice
+        let arrivals = RegionArrivals(preferences: preferences, deviceID: currentDevice.id)
+        let elsewhere = ElsewhereResolver()
+        let welcome = WelcomeTracking(
+            arrivals: arrivals,
+            tracked: attributor,
+            elsewhere: elsewhere,
+            now: now,
+        )
         let reports = ReportReader(store: store, aggregator: aggregator, attributor: attributor)
         let evidence = EvidenceReader(store: store, aggregator: aggregator)
         // Built before the reconcilers that consume it: the reminder reconciler
@@ -232,6 +249,8 @@ public struct WhereServices: WhereShutdownable {
             now: now,
         )
         let derivedData = DerivedDataReconciler(
+            store: store,
+            arrivals: arrivals,
             liveAttribution: liveAttribution,
             resolution: resolution,
             reminders: reminders,
@@ -250,6 +269,7 @@ public struct WhereServices: WhereShutdownable {
             recordingDeviceID: currentDevice.id,
             calendar: aggregator.calendar,
             outbox: locationOutbox,
+            welcome: welcome,
             onPersisted: { outcome in
                 if let sample = outcome.liveSample {
                     // Hot live-sample path: the reminder reconcile carries the
@@ -331,9 +351,10 @@ public struct WhereServices: WhereShutdownable {
             ingestor: ingestor,
             attributor: attributor,
         )
-        let currentRegion = CurrentRegionResolver(ingestor: ingestor, attributor: attributor)
+        let currentRegion = CurrentRegionResolver(ingestor: ingestor)
         self.reports = reports
-        elsewhere = ElsewhereResolver()
+        self.elsewhere = elsewhere
+        regionArrivals = arrivals
         self.evidence = evidence
         self.reminders = reminders
         self.summary = summary
@@ -380,6 +401,7 @@ public struct WhereServices: WhereShutdownable {
     public static func make(
         store: any WhereStore,
         locationSource: any LocationSource,
+        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
         installationContext: InstallationRecordingContext,
         aggregator: DayAggregator = DayAggregator(),
         reminderScheduler: any LoggingReminderScheduling,
@@ -399,9 +421,10 @@ public struct WhereServices: WhereShutdownable {
             initial: RegionAttributor(for: Region.inCanonicalOrder(tracked)),
             trackedIDs: Set(tracked.map(\.rawValue)),
         )
-        return WhereServices(
+        let services = WhereServices(
             store: store,
             locationSource: locationSource,
+            preferences: preferences,
             installationContext: installationContext,
             attributor: attribution,
             liveAttribution: attribution,
@@ -414,6 +437,8 @@ public struct WhereServices: WhereShutdownable {
             importRecoveryPersistence: importRecoveryPersistence,
             now: now,
         )
+        await services.regionArrivals.setTrackedRegions(tracked)
+        return services
     }
 
     /// A fresh stream that fires whenever persisted data changes — local commits
@@ -448,6 +473,12 @@ public struct WhereServices: WhereShutdownable {
     public func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
         try await store.performInCurrentGeneration {
             try await store.setPrimaryRegions(regions)
+        }
+        if let liveAttribution {
+            await liveAttribution.reconcile()
+            await regionArrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))
+        } else {
+            try await regionArrivals.setTrackedRegions(store.trackedRegions())
         }
     }
 

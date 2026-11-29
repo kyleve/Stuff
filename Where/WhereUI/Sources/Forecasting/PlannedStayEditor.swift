@@ -96,6 +96,7 @@ struct PlannedStayEditor: View {
             Task { await model.regionSelection.load() }
         }) {
             RegionsSettingsView(
+                report: model.report,
                 usedThisYear: Set(model.report.report?.totals.keys.map(\.self) ?? []),
             )
         }

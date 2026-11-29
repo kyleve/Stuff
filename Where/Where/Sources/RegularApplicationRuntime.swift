@@ -165,6 +165,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
             makeBootstrap: {
                 WhereBootstrap(
                     installationContextStore: $0,
+                    preferences: preferences,
                     storeStorage: storeStorage,
                     makeWidgetRefresher: {
                         buildEnvironment.makeWidgetRefresher(

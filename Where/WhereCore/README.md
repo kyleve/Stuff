@@ -110,9 +110,15 @@ one it belongs to rather than to a god-object:
 - **`CurrentRegionResolver`** — returns a typed live-region resolution only
   while automatic recording is authorized. A successful decision requires a
   fix no more than 60 seconds old, with valid horizontal accuracy at or below
-  1 km, inside a tracked region, and farther from its boundary than the fix's
+  1 km, inside a named region, and farther from its boundary than the fix's
   uncertainty radius. Its measured outcome logs contain only reason codes and
-  coarse age/accuracy buckets.
+  coarse age/accuracy buckets. A tracked match has priority. A tracked miss can use
+  the same lazy catalog reader as Elsewhere.
+- **`RegionArrivals`** — confirms a stationary episode or an ongoing system visit corroborated
+  by a fresh fix from this recording installation. It tracks confirmed stops outside the
+  selected welcome scope so a return home can produce a new greeting. The installation and
+  data generation own the pending card. Changing scope or importing history cannot create
+  an arrival. The journal and its tracked-day counts use their existing attribution.
 
 - **`DemoDataBuilder`** — writes the dataset the app's demo mode runs on into a
   given `WhereServices`: a plausible current year of living in New York with
@@ -351,8 +357,8 @@ one it belongs to rather than to a god-object:
   Calendar zoom choices use caller-supplied `CalendarZoomKey` namespaces. Your Year and each
   region have independent keys. Missing or invalid entries leave the caller's initial mode intact.
   `reset()` clears every calendar zoom namespace, including custom keys.
-  An explicit developer reset retains a history value with no region, which permits a greeting.
-  These preferences stay outside the backup archive. The former welcome-region key does not seed the new history.
+  An explicit developer reset allows a card on the next confirmed stop. The last welcome history
+  can seed the new installation-local baseline. These preferences stay outside the backup archive.
   It also owns the vendor-neutral
   `DiagnosticReportingConfiguration`: crash reports default On, replay Off,
   and remote logs Off in Release / Warning in Debug. `WherePreferences` encodes

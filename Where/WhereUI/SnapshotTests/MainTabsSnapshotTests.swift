@@ -22,7 +22,7 @@ struct MainTabsSnapshotTests {
             now: { now },
         )
         let preferences = PreviewSupport.previewPreferences()
-        preferences.showsLocationWelcome = false
+        preferences.regionWelcomeScope = .none
         let session = WhereSession(services: services, preferences: preferences, now: { now })
         let report = YearReportModel(
             services: services,

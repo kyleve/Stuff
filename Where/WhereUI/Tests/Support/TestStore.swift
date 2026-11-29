@@ -4,6 +4,8 @@ import WhereCore
 /// Thrown by `TestStore.setManualDay` when failure injection is enabled.
 struct ManualSaveFailure: Error, Equatable {}
 
+struct PrimaryRegionSaveFailure: Error, Equatable {}
+
 /// Thrown by planned-stay writes when failure injection is enabled.
 struct PlannedStaySaveFailure: Error, Equatable {}
 
@@ -87,6 +89,7 @@ actor TestStore: WhereStore {
     private var nextExportReadGate: OperationGate?
     private(set) var plannedStayWriteCount = 0
 
+    private var shouldFailNextPrimaryRegionsWrite = false
     private var shouldFailManualDay = false
     private var shouldFailPlannedStay = false
     private var shouldFailPlanningRead = false
@@ -332,6 +335,22 @@ actor TestStore: WhereStore {
 
     func evidenceBlob(for id: UUID) async throws -> Data? {
         try await backing.evidenceBlob(for: id)
+    }
+
+    func failNextPrimaryRegionsWrite() {
+        shouldFailNextPrimaryRegionsWrite = true
+    }
+
+    func primaryRegions() async throws -> [PrimaryRegion] {
+        try await backing.primaryRegions()
+    }
+
+    func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
+        if shouldFailNextPrimaryRegionsWrite {
+            shouldFailNextPrimaryRegionsWrite = false
+            throw PrimaryRegionSaveFailure()
+        }
+        try await backing.setPrimaryRegions(regions)
     }
 
     func setManualDay(_ day: DayPresence) async throws {

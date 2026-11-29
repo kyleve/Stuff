@@ -1,6 +1,7 @@
 import Foundation
 import InstallerKit
 import RegionKit
+import Synchronization
 import Testing
 @testable import WhereCore
 
@@ -32,7 +33,7 @@ struct WherePreferencesTests {
 
         #expect(preferences.hasOnboarded == false)
         #expect(preferences.showsRecordedLocationDots)
-        #expect(preferences.showsLocationWelcome)
+        #expect(preferences.regionWelcomeScope == .all)
         #expect(preferences.theme == .standard)
         #expect(preferences.showsEstimatedTimeAndPlanning)
         #expect(preferences.remindersEnabled)
@@ -114,17 +115,17 @@ struct WherePreferencesTests {
         for value: Any in ["not data", Data("not JSON".utf8), invalidLevel] {
             let store = InMemoryKeyValueStore()
             store.set(value, forKey: "where.diagnostics.configuration")
-            var messages: [String] = []
+            let messages = Mutex<[String]>([])
             let preferences = WherePreferences(
                 store: store,
-                invalidValue: { messages.append($0) },
+                invalidValue: { message in messages.withLock { $0.append(message) } },
             )
 
             let configuration = preferences.diagnosticReportingConfiguration
             #expect(configuration.sharesCrashReports)
             #expect(configuration.sharesSessionReplays == false)
             #expect(configuration.remoteLogging == .off)
-            #expect(messages.count == 1)
+            #expect(messages.withLock { $0.count } == 1)
         }
     }
 
@@ -216,19 +217,31 @@ struct WherePreferencesTests {
     @Test func invalidWelcomeHistoryRequiresAQuietBaseline() {
         let store = InMemoryKeyValueStore()
         store.set(Data("not JSON".utf8), forKey: "where.locationWelcomeHistory")
-        var messages: [String] = []
-        let preferences = WherePreferences(store: store, invalidValue: { messages.append($0) })
+        let messages = Mutex<[String]>([])
+        let preferences = WherePreferences(
+            store: store,
+            invalidValue: { message in messages.withLock { $0.append(message) } },
+        )
 
         #expect(preferences.locationWelcomeHistory == nil)
-        #expect(messages.count == 1)
+        #expect(messages.withLock { $0.count } == 1)
     }
 
-    @Test func locationWelcomeVisibilityRoundTrips() {
-        let preferences = preferences()
+    @Test(arguments: [nil, true, false] as [Bool?])
+    func regionWelcomeScopeUpgradesAndPreservesAnExplicitChoice(legacy: Bool?) {
+        let store = InMemoryKeyValueStore()
+        if let legacy {
+            store.set(legacy, forKey: "where.showsLocationWelcome")
+        }
+        let preferences = WherePreferences(store: store)
+        #expect(preferences.regionWelcomeScope == (legacy == false ? .none : .all))
 
-        preferences.showsLocationWelcome = false
-
-        #expect(preferences.showsLocationWelcome == false)
+        for scope in RegionWelcomeScope.allCases {
+            preferences.regionWelcomeScope = scope
+            #expect(WherePreferences(store: store).regionWelcomeScope == scope)
+        }
+        preferences.reset()
+        #expect(preferences.regionWelcomeScope == .all)
     }
 
     @Test func estimatedTimeUsesTheLegacyLocationsVisibilityKey() {
@@ -266,17 +279,17 @@ struct WherePreferencesTests {
         for value: Any in ["not data", Data("not JSON".utf8), invalidRegistration] {
             let store = InMemoryKeyValueStore()
             store.set(value, forKey: "where.recordingConfigurationWarningRegistration")
-            var messages: [String] = []
+            let messages = Mutex<[String]>([])
             let preferences = WherePreferences(
                 store: store,
-                invalidValue: { messages.append($0) },
+                invalidValue: { message in messages.withLock { $0.append(message) } },
             )
 
             #expect(
                 preferences.recordingConfigurationWarningRegistration
                     == RecordingConfigurationWarningRegistration(),
             )
-            #expect(messages.count == 1)
+            #expect(messages.withLock { $0.count } == 1)
         }
     }
 
@@ -284,7 +297,7 @@ struct WherePreferencesTests {
         let preferences = preferences()
         preferences.hasOnboarded = true
         preferences.showsRecordedLocationDots = false
-        preferences.showsLocationWelcome = false
+        preferences.regionWelcomeScope = .none
         preferences.theme = .alternate
         preferences.showsEstimatedTimeAndPlanning = false
         preferences.remindersEnabled = false
@@ -315,7 +328,7 @@ struct WherePreferencesTests {
 
         #expect(preferences.hasOnboarded == false)
         #expect(preferences.showsRecordedLocationDots)
-        #expect(preferences.showsLocationWelcome)
+        #expect(preferences.regionWelcomeScope == .all)
         #expect(preferences.theme == .standard)
         #expect(preferences.showsEstimatedTimeAndPlanning)
         #expect(preferences.remindersEnabled)

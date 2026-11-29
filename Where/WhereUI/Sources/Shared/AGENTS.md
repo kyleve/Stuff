@@ -45,9 +45,9 @@ The [README](../../README.md#design-system) owns the stylesheet API.
 
 - The DEBUG card designer overrides only presentation values owned by `CardStyles`; it cannot alter count animation or outline caching.
 - Keep the DEBUG Ranking Animation Lab session-only and limited to the Location-card stack, separate from designer persistence, exports, and app overrides.
-- The Appearance welcome reset stays DEBUG-only and clears only the saved welcome region through `YearReportModel.resetLocationWelcome()`.
+- The Regions welcome reset stays DEBUG-only. It applies on Done and affects only the card through `YearReportModel.resetLocationWelcome()`.
 - Welcome arrival/departure/scrim timing belongs to `locationWelcome.motion`; spatial transitions affect only the card layer.
-- `MainTabs` owns the welcome model, overlay, and bottom accessory. Resolve once per active-scene entry regardless of tab.
+- `MainTabs` owns the welcome model, overlay, and bottom accessory. Revalidate pending cards once per active-scene entry and subscribe to confirmed arrivals while active.
   Only denied/restricted access and disabled Precise Location remain visible recovery actions; transient/confidence failures return to idle.
-- The first successful live-region baseline produces no welcome, including after import.
+- The first confirmed stop establishes a quiet baseline, including after import.
   Preserve explicit DEBUG resets; cancelled/superseded lookups commit no history. Guard: `LocationWelcomeModelTests`.

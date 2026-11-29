@@ -84,7 +84,7 @@ private struct LocationWelcomeCardScroll: View {
 #if DEBUG
     #Preview {
         LocationWelcomeOverlay(
-            presentation: .init(region: .california, greeting: .first),
+            presentation: .init(region: .california),
             dismissAction: {},
             planStayAction: { _ in },
         )

@@ -1,63 +1,51 @@
 import Foundation
 import RegionKit
 
-/// Resolves the device's current tracked region while automatic recording is authorized.
+/// Resolves the device's current named region while automatic recording is authorized.
 public struct CurrentRegionResolver: Sendable {
-    private static let maximumFixAge: TimeInterval = 60
+    static let maximumFixAge: TimeInterval = 60
     private static let maximumHorizontalAccuracy = 1000.0
     private static let logger = WhereLog.location(CurrentRegionResolverLog.self)
 
     private let ingestor: LocationIngestor
-    private let attributor: any RegionAttributing
-
-    init(ingestor: LocationIngestor, attributor: any RegionAttributing) {
+    init(ingestor: LocationIngestor) {
         self.ingestor = ingestor
-        self.attributor = attributor
     }
 
-    /// Returns a tracked region only when a fresh live fix is confidently
-    /// attributable inside its boundary.
     public func resolve(now: Date) async -> CurrentRegionResolution {
         await Self.logger.measure(.resolve, budget: .seconds(10)) {
-            await resolveMeasured(now: now)
+            let (resolution, sample) = await ingestor.resolveWelcome(now: now)
+            return finish(resolution, sample: sample, now: now)
         }
     }
 
-    private func resolveMeasured(now: Date) async -> CurrentRegionResolution {
-        guard await ingestor.isRecordingAuthorized else {
-            return finish(.unavailable(.recordingInactive), sample: nil, now: now)
+    /// The tracked reader passed here is an immutable snapshot. Its match and membership
+    /// therefore describe the same selection even if a synced edit arrives during catalog lookup.
+    static func identify(
+        _ sample: LocationSample,
+        now: Date,
+        tracked: any RegionAttributing,
+        elsewhere: ElsewhereResolver,
+    ) async -> (CurrentRegionResolution, isTracked: Bool) {
+        guard sample.horizontalAccuracy >= 0 else { return (.unavailable(.invalidFix), false) }
+        guard abs(now.timeIntervalSince(sample.timestamp)) <= maximumFixAge else {
+            return (.unavailable(.staleFix), false)
         }
-        let locationResult = await ingestor.currentLocation()
-        guard !Task.isCancelled else {
-            return finish(.unavailable(.location(.cancellation)), sample: nil, now: now)
-        }
-        let sample: LocationSample
-        switch locationResult {
-            case let .success(locationSample):
-                sample = locationSample
-            case let .unavailable(reason):
-                return finish(.unavailable(.location(reason)), sample: nil, now: now)
-        }
-        guard await ingestor.isRecordingAuthorized else {
-            return finish(.unavailable(.recordingInactive), sample: sample, now: now)
-        }
-        guard sample.horizontalAccuracy >= 0 else {
-            return finish(.unavailable(.invalidFix), sample: sample, now: now)
-        }
-        guard abs(now.timeIntervalSince(sample.timestamp)) <= Self.maximumFixAge else {
-            return finish(.unavailable(.staleFix), sample: sample, now: now)
-        }
-        guard sample.horizontalAccuracy <= Self.maximumHorizontalAccuracy else {
-            return finish(.unavailable(.excessiveUncertainty), sample: sample, now: now)
+        guard sample.horizontalAccuracy <= maximumHorizontalAccuracy else {
+            return (.unavailable(.excessiveUncertainty), false)
         }
 
-        guard let match = attributor.matchWithBoundaryDistance(at: sample.coordinate) else {
-            return finish(.unavailable(.outsideTrackedRegions), sample: sample, now: now)
+        let trackedMatch = tracked.matchWithBoundaryDistance(at: sample.coordinate)
+        let match: RegionBoundaryMatch? = if let trackedMatch {
+            trackedMatch
+        } else {
+            await elsewhere.catalogMatch(at: sample.coordinate)
         }
+        guard let match else { return (.unavailable(.outsideTrackedRegions), false) }
         guard sample.horizontalAccuracy < match.boundaryDistance else {
-            return finish(.unavailable(.boundaryUncertainty), sample: sample, now: now)
+            return (.unavailable(.boundaryUncertainty), false)
         }
-        return finish(.resolved(match.region), sample: sample, now: now)
+        return (.resolved(match.region), trackedMatch != nil)
     }
 
     private func finish(
@@ -128,4 +116,12 @@ public struct CurrentRegionResolver: Sendable {
         }
         return .excessive
     }
+}
+
+/// The welcome collaborators owned by the recording scope.
+struct WelcomeTracking: Sendable {
+    let arrivals: RegionArrivals
+    let tracked: any RegionAttributing
+    let elsewhere: ElsewhereResolver
+    let now: @Sendable () -> Date
 }

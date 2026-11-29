@@ -264,9 +264,11 @@ public final class WhereScope: WhereShutdownable {
         let store = try await Task.detached(priority: .userInitiated) {
             try SwiftDataStore.inMemory()
         }.value
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
         let services = try await WhereServices.make(
             store: store,
             locationSource: locationSource,
+            preferences: preferences,
             installationContext: .demo,
             aggregator: aggregator,
             // Authorized, like the location source is: the demo presents a user
@@ -289,7 +291,6 @@ public final class WhereScope: WhereShutdownable {
         )
         .seed(into: services)
 
-        let preferences = WherePreferences(store: InMemoryKeyValueStore())
         // Onboarded, so the demo opens on the logged-in app rather than on a
         // first-run prompt. Recording starts from the demo installation context.
         // These are the demo's own preferences: the user's real ones are untouched,

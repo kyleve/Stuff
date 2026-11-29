@@ -134,7 +134,7 @@ private struct RuntimeActivityFixture {
 }
 
 private actor RuntimeActivityLocationSource: LocationSource {
-    nonisolated let sampleStream = AsyncStream<LocationSample> { $0.finish() }
+    nonisolated let sampleStream = AsyncStream<LiveLocationObservation> { $0.finish() }
     nonisolated let authorizationUpdates = AsyncStream<LocationAuthorizationStatus> { $0.finish() }
     private(set) var authorizationReadCount = 0
 
