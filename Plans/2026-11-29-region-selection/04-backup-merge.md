@@ -15,7 +15,7 @@ Each archived manual day goes through the ordinary day setter. Two additive rows
 | Data encountered during import | Write rule |
 | --- | --- |
 | Archived region choices | Inspect stored records by identity in the current generation. Leave omitted, unfamiliar and inactive destination rows intact. An archive with zero regions writes zero region records. Append genuinely new active IDs in archive order after existing picks. Preserve the destination order and all untouched fields. For explicitly supplied appearances on an overlapping known region, preserve the established import rule and carry the corresponding saved author. An absent archived appearance leaves the destination’s styling intact. Preserve the archived author on insertion. Apply phase 02’s ordering of explicit membership changes so an old active row cannot resurrect a later deselection. A destination with all regions inactive has zero active picks until the archive contributes a genuine addition or a provably later reactivation. |
-| Archived manual days | Add a previously unseen day with its saved audit and author. Compare the archived contributions with phase 03’s evidence for explicit removals of a day or one of its regions. A removal covering that contribution stays effective. Union compatible additions and keep the destination’s note, capture details and attribution on existing facts. Preserve the source of each imported contribution to the extent the format records it. Conflicts include incompatible authoritative selections and an older archive with too little provenance to distinguish a new addition from a removed one. The proposed default keeps the destination’s conflicting values and identifies the conflict in the import result. The import time and the importing phone confer no precedence or historical authorship. |
+| Archived manual days | Add a previously unseen day with its saved audit and author. Compare the archived contributions with phase 03’s evidence for explicit removals of a day or one of its regions. A removal covering that contribution stays effective. Union compatible additions and keep the destination’s note, capture details and attribution on existing facts. Preserve the source of each imported contribution to the extent the format records it. Conflicts include incompatible authoritative selections and an older archive with too little provenance to distinguish a new addition from a removed one. Keep the phone’s current version on conflict and complete the Merge. Flag the affected day in the import summary and say that the phone’s version was kept. The import time and the importing phone confer no precedence or historical authorship. |
 | Other families | Exercise existing sample, evidence and device import behavior as controls. A region or manual-day conflict cannot alter an unrelated row, its author or its attachment. |
 
 Keep these rules inside the existing import transaction with its expected data generation, ingestion barrier, recovery sidecar and commit receipt. Compare each touched identity against the destination at commit. Reuse the archive’s stable identities and original authors; reopening or reimporting the same ZIP must not create a second contribution. A retry of an already committed operation recovers its receipt. An explicit second Merge can have its own receipt and import summary. Preserve strict archive validation, including rejection of unrepresentable input. Continue to use the existing Replace path for a confirmed restore, including its generation rotation and preserved device-removal records and local consent. [Import and recovery](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
@@ -24,7 +24,7 @@ Keep these rules inside the existing import transaction with its expected data g
 flowchart TD
     A["Validate archive"] --> S{"Selected strategy"}
     S -->|Merge| M["Read affected identities in the destination generation"]
-    M --> U["Apply compatible additions and retain conflicting destination values"]
+    M --> U["Apply compatible additions. Keep the phone’s version on conflict and record the day for the summary."]
     U --> R["Commit changes and receipt together"]
     S -->|Replace| G["Rotate generation and restore the archive"]
     G --> R
@@ -33,15 +33,17 @@ flowchart TD
 Proposed import boundary, inside the coordinator’s existing transaction:
 
 ```swift
-// Each merge reads the affected stored identities and records any conflicts.
+// Store the flagged days with the import result so recovery can show the same summary.
 try await mergeRegionMemberships(archive.primaryRegions)
-try await mergeManualDayHistory(archive.manualDays)
+let flaggedDays = try await mergeManualDayHistory(archive.manualDays)
+summary.recordManualDayConflicts(flaggedDays)
 ```
 
 ## Evidence for acceptance
 
 - Seed a raw destination ID outside B’s catalog, two regions with custom styles and sparse order, and a retained deselection. Merge an archive with no regions, then one with an overlapping style, the older active Ontario and a genuinely new region. Verify the empty Merge emits zero region mutations, all untouched raw values survive, and only the new region appears at the end of the active list. Repeat with no active destination picks. Validate the effective list and historical recognition after reopening.
-- Seed Friday with Ontario, New York and a newer note. Merge an older additive Friday containing Ontario and Québec. Verify the union and the preserved note and provenance. Also exercise authoritative conflicts in both directions. Verify the destination result and the conflict indication. Repeat the Merge and compare record IDs, effective values and author fields.
+- Seed Friday with Ontario, New York and a newer note. Merge an older additive Friday containing Ontario and Québec. Verify the union and the preserved note and provenance. Repeat the Merge and compare record IDs, effective values and author fields.
+- Give Friday an explicit Ontario override in the archive and an explicit New York override on the phone. Include a compatible addition on Saturday. Merge finishes with Friday still set to New York and its authorship intact, Saturday updated, and Friday flagged in the summary as keeping the phone’s version. Swap the two overrides and verify the phone’s value still wins.
 - Export Friday, then remove Ontario on B. Merging the export twice preserves the later removal and the surviving region. Repeat after deleting the entire manual entry. A known older contribution stays deleted. A fixture whose format cannot establish the order exercises the conflict policy.
 - Keep an unrelated sample and evidence attachment on the destination. Verify their payloads and authors after the Merge. Interrupt immediately after commit and resume using the existing receipt. Compare the conflict result as well as the raw records; recovery must not duplicate a contribution.
 - Run a two-store integration case where B imports the archive while also receiving A’s saved edits. Inject a same-generation update to a touched identity before the merge write, a later unrelated import and a generation change during a suspended import. Verify the data and receipts after recovery and delivery. Separately use Replace on the same fixture to prove that archive-only restoration, generation rotation and preserved removals still work.
@@ -50,4 +52,4 @@ Extend [BackupCoordinatorTests](../../Where/WhereCore/Tests/BackupCoordinatorTes
 
 ## Refinement trigger and resume point
 
-November 29, 2026. [Phase 02](02-retain-deselected-regions.md) owns retained region history. [Phase 03](03-manual-day-edits.md) owns ordinary day edits. The region and day Merge cases can be investigated independently; refine the corresponding import rule once its representation is known. For full acceptance, exercise both via one real coordinator import. Begin with an unrelated archive deleting a raw region ID and an old Friday record undoing a newer edit. Resolve Q-09 and specify how to handle incomplete provenance in older archives before implementation. [Decision register](README.md#decisions-and-review)
+November 29, 2026. [Phase 02](02-retain-deselected-regions.md) owns retained region history. [Phase 03](03-manual-day-edits.md) owns ordinary day edits. The region and day Merge cases can be investigated independently; refine the corresponding import rule once its representation is known. For full acceptance, exercise both via one real coordinator import. Begin with an unrelated archive deleting a raw region ID and an old Friday record undoing a newer edit. Use Q-09’s confirmed conflict rule when specifying how the importer detects incomplete provenance in older archives. [Decision register](README.md#decisions-and-review)
