@@ -4,7 +4,9 @@ Where should welcome a traveler when the device confirms a stop in a new region.
 
 ## Planning checkpoint
 
-The owner requested planning and a review PR on November 29, 2026. Source baseline is `a55869134`. Discovery and product decisions are complete. The owner authorized execution of the complete series on November 29. The reviewed plan is in [PR #624](https://github.com/kyleve/Stuff/pull/624) at `c9ba19e51`. Steps 01 and 02 passed their isolated checks in commits `6fe97c6b2` and `8365d27cd`. Step 03 joins the same stop to opt-in background delivery. Independent implementation review and the combined Where unit suites are complete. The coordinating agent is publishing on `codex/region-welcomes-plan` and verifying the full Where UI snapshot bundle. The Settings, card and notification workers returned their source, acceptance checks and captures described in the numbered plans. On November 29 the owner reserved physical travel verification for field testing. See the numbered records for progress. [STU-354](https://linear.app/kve/issue/STU-354/add-region-welcome-choices-and-arrival-notifications-in-where-settings)
+The owner requested planning, review and execution on November 29, 2026. The reviewed plan is at `c9ba19e51`, based on `a55869134`. All three steps are complete. The Settings changes landed on the feature branch in `6fe97c6b2`, the shared stop and card in `8365d27cd`, and opt-in arrival notifications in `a0552d72b`. Independent review, all 1,720 Where unit tests and all 75 Where UI snapshot tests across 67 suites passed. The numbered plans record the checks for each step.
+
+The implementation is ready for review. The linked issue is In Review. The owner reserved background wake and delivery timing during physical travel for field testing. [PR #624](https://github.com/kyleve/Stuff/pull/624) · [STU-354](https://linear.app/kve/issue/STU-354/add-region-welcome-choices-and-arrival-notifications-in-where-settings)
 
 ## User stories
 
@@ -57,9 +59,9 @@ Turning alerts Off leaves the card behavior in the table. With alerts On, openin
 
 ## Execution order and horizon
 
-1. [Settings navigation](01-settings-navigation.md) moves existing controls and can ship independently.
-2. [Region welcome cards and confirmed stops](02-region-welcome-cards.md) adds the picker, recognition of stops outside tracked regions, and the shared event. The first two plans are the detailed horizon.
-3. [Arrival notifications](03-arrival-notifications.md) consumes the confirmed stop. Refine the outline against step 1’s Alerts destination and step 2’s actual event identity, persisted state and replay tests before implementation.
+1. [Settings navigation](01-settings-navigation.md) moved the controls and updated their search destinations.
+2. [Region welcome cards and confirmed stops](02-region-welcome-cards.md) added the picker, recognition of stops outside tracked regions, and the shared event.
+3. [Arrival notifications](03-arrival-notifications.md) used the Alerts destination from step 1 and the confirmed stop from step 2 to deliver optional background notifications.
 
 The numbered plans contain the Mermaid flows and Swift sketches. Each step owns its progress and execution evidence.
 

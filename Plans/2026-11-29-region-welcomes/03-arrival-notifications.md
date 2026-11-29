@@ -1,6 +1,6 @@
 # 03 — Send arrival notifications
 
-- Status: executing
+- Status: complete
 - Depends on: [01 — Settings navigation](01-settings-navigation.md) and [02 — Region welcome cards](02-region-welcome-cards.md)
 - Shared context: [Overview](README.md)
 
@@ -63,9 +63,10 @@ The runtime currently forwards only whether any scene is active. Preserve aggreg
 
 On restart the next live event is the only possible new submission. The saved claim prevents a duplicate if a process exits at the notification-center boundary. A failed add leaves card state intact. If authorization or the recording scope changes while awaiting the center, recheck before accepting a claim.
 
-Draft refined November 29 against the implemented Settings destination and `RegionArrivals` event/acknowledgement state. Q-05 uses at-most-once submission. Independent plan review verified the interruption policy and identified an event-routing race. The revised steps check activity and opt-in both at confirmation and just before submission, independent of card dismissal. The Alerts destination is reachable in the hosted Settings tests, and the shared stop actor passed its Core simulator checks. Delivery work now consumes those interfaces. Screenshot assertions and the broader test run continue across the series. The coordinating agent owns publication and the final device-validation record.
+On November 29, plan 03 was refined against the implemented Alerts destination and the shared `RegionArrivals` actor. Independent review identified a race between confirming a stop and submitting an alert. The scheduler checks activity and opt-in at both points. It claims the arrival before submission (Q-05), which prevents duplicate alerts and leaves the card available on next open.
 
 - [x] Verify the prerequisite Settings route and shared Core stop, then promote the reviewed plan.
 - [x] Implement delivery and exercise the host, permission, foreground delegate and scope-owned scheduler. The final `./test WhereCoreTests WhereUITests WhereTests` simulator run passed 1,720 tests. Focused runs also passed 84 lifecycle and arrival tests and 16 resolver tests, covering the buffered wake, sparse GPS heartbeats and loss of When In Use permission during a request.
 - [x] Inspect the final Alerts and feature-guide captures. `./test --record never --review` with `AlertsSettingsViewSnapshotTests`, `InsightsAccuracyFeaturesViewSnapshotTests` and `PlacesYearFeaturesViewSnapshotTests` compared all 17 images byte for byte. The None fixture shows the saved On switch and the effective silence.
-- [ ] Record device evidence or its limit, review and publish.
+- [x] Verify the combined changes at `a0552d72b`. The full `./test --record never WhereUISnapshotTests` run passed all 75 tests in 67 suites on iPhone 17, iOS 27.2. Architecture enforcement passed all 30 tests and found no violations. Swift formatting, all nine string catalogs, SF Symbols and `git diff --check` passed.
+- [x] Independent review covered the shared stop, opt-in, authority and foreground races. Commit `a0552d72b` delivers arrival alerts on [PR #624](https://github.com/kyleve/Stuff/pull/624). The simulator verified the local request and the card on reopening. The owner reserved actual iOS wake and delivery timing on a trip for field testing.
