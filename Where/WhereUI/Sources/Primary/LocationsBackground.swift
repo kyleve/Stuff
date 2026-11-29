@@ -7,14 +7,9 @@ struct LocationsBackground: View {
     let regions: [Region]
 
     @Environment(\.stylesheet) private var stylesheet
-    @State private var artworkModel = RegionArtworkModel<[Region], LocationsBackgroundArtwork>()
 
     private var style: WhereStylesheet.LocationsBackgroundStyle {
         stylesheet.locationsBackground
-    }
-
-    private var requestedRegions: [Region] {
-        style.showsInk ? regions.filter { $0 != .other } : []
     }
 
     var body: some View {
@@ -31,19 +26,12 @@ struct LocationsBackground: View {
                     secondaryOpacity: style.rosetteOpacity,
                 )
 
-                VisitedRegionSilhouettes(
-                    artworkModel: artworkModel,
-                    requestedRegions: requestedRegions,
-                    style: style,
-                )
+                RegionSilhouetteGrid(regions: regions)
             }
         }
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .regionArtworkTask(id: requestedRegions, model: artworkModel) { cache in
-            await LocationsBackgroundArtwork.load(regions: requestedRegions, cache: cache)
-        }
     }
 }
 

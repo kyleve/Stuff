@@ -1,12 +1,15 @@
 import RegionKit
 import SwiftUI
 
-struct VisitedRegionSilhouettes: View {
-    let artworkModel: RegionArtworkModel<[Region], LocationsBackgroundArtwork>
-    let requestedRegions: [Region]
-    let style: WhereStylesheet.LocationsBackgroundStyle
+/// The region outlines shared by Locations, Elsewhere, and the onboarding preview.
+struct RegionSilhouetteGrid: View {
+    let regions: [Region]
+
+    @Environment(\.stylesheet.locationsBackground) private var style
+    @State private var artworkModel = RegionArtworkModel<[Region], LocationsBackgroundArtwork>()
 
     var body: some View {
+        let requestedRegions = regions.filter { $0 != .other }
         GeometryReader { proxy in
             let items = artworkModel.artwork(for: requestedRegions)?
                 .items(for: requestedRegions) ?? []
@@ -28,6 +31,10 @@ struct VisitedRegionSilhouettes: View {
                 }
             }
         }
+        .clipped()
+        .regionArtworkTask(id: requestedRegions, model: artworkModel) { cache in
+            await LocationsBackgroundArtwork.load(regions: requestedRegions, cache: cache)
+        }
     }
 
     private func balancedArtwork(for path: Path) -> WhereStylesheet.CardStyle.RegionShape.Artwork {
@@ -45,8 +52,8 @@ struct VisitedRegionSilhouettes: View {
 }
 
 #if DEBUG
-    #Preview("Visited locations") {
-        LocationsBackground(regions: [.california, .newYork, .ontario])
+    #Preview("Region grid") {
+        RegionSilhouetteGrid(regions: [.california, .newYork, .ontario])
             .whereBroadwayRoot()
     }
 #endif

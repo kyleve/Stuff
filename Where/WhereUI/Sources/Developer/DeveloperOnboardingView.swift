@@ -99,10 +99,10 @@
 
         private static func welcomeSnapshot(name: String, locale: Locale) -> SnapshotCase {
             onboardingSnapshot(name: name, configurations: .phoneLightDark, prepareForCapture: {
-                let cache = PreviewSupport.snapshotArtworkCache
-                for region in OnboardingRegionPrintPrototype.regions(for: locale) {
-                    _ = await cache.path(for: region, resolution: .small)
-                }
+                _ = await LocationsBackgroundArtwork.load(
+                    regions: OnboardingRegionPrintPrototype.regions(for: locale),
+                    cache: PreviewSupport.snapshotArtworkCache,
+                )
             }) {
                 DeveloperOnboardingView(preview: DeveloperOnboardingModel(
                     deviceKind: .phone,
