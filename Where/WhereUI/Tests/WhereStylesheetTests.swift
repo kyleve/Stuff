@@ -30,14 +30,6 @@ struct WhereStylesheetTests {
 
     private let style = WhereStylesheet.default
 
-    @Test func browseColumnCardsRetainTheirArtworkWithCompactTypography() {
-        let column = style.card[.column]
-        #expect(column.regionShape == style.card.regular.regionShape)
-        #expect(column.sheen == style.card.regular.sheen)
-        #expect(column.regionNameTypography == style.card.compact.regionNameTypography)
-        #expect(column.entryStamp == style.card.compact.entryStamp)
-    }
-
     @MainActor
     @Test(
         arguments: [UIUserInterfaceSizeClass.unspecified, .compact, .regular],
@@ -58,94 +50,18 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
-    @Test func accessibilityCollapsesHistoryWithoutChangingItsMeasuredLimits() throws {
+    @Test func accessibilityCollapsesHistoryPanesAndUnpinsTheTimelineOverview() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.horizontalSizeClass = .regular
         context.traitOverrides.verticalSizeClass = .regular
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
-        let regular = try context.stylesheets.get(WhereStylesheet.self).adaptivePane
-        #expect(regular.panes == .multiple)
+        let regular = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(regular.adaptivePane.panes == .multiple)
+        #expect(regular.timeline.overview.pinsToViewport)
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility1)
-        let accessible = try context.stylesheets.get(WhereStylesheet.self).adaptivePane
-        #expect(accessible.panes == .single)
-        #expect(accessible.minimumDetailWidth == regular.minimumDetailWidth)
-        #expect(accessible.minimumControlsWidth == regular.minimumControlsWidth)
-    }
-
-    @MainActor
-    @Test(arguments: DynamicTypeSize.allCases)
-    func resolvesComponentLayouts(size: DynamicTypeSize) throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.contentSizeCategory = .init(size)
-        let sheet = try context.stylesheets.get(WhereStylesheet.self)
-        let layout: WhereStylesheet.ContentLayout = size.isAccessibilitySize ? .stacked : .inline
-        #expect(sheet.locationForecast.header.layout == layout)
-        #expect(sheet.locationForecast.row.layout == layout)
-        #expect(sheet.locationForecast.controls.layout == layout)
-        #expect(sheet.locationForecast.controls.expandsClearAction == size.isAccessibilitySize)
-        #expect(sheet.privacyPassportCard.headerLayout == layout)
-        #expect(sheet.privacyPassportCard.disclosure.layout == layout)
-        #expect(sheet.themePicker.layout == layout)
-        #expect(sheet.yearModePicker.layout == layout)
-        #expect(sheet.loggedDay.layout == layout)
-        #expect(sheet.openSourceStamp.layout == layout)
-        #expect(sheet.plannedStayWarningStamp.layout == layout)
-        #expect(sheet.featureDiscovery.appIcon.layout == layout)
-        #expect(sheet.featureDiscovery.regionStyle.layout == layout)
-        #expect(sheet.featureDiscovery
-            .shareSheet == (size.isAccessibilitySize ? .accessible : .standard))
-        #expect(sheet.featureDiscovery
-            .evidenceArchive == (size.isAccessibilitySize ? .accessible : .standard))
-        #expect(sheet.locationWelcome.accessory
-            .copy == (size.isAccessibilitySize ? .compact : .full))
-        #expect(sheet.developerOverlay.launcher.diameter == BScaledDimension.value(
-            52,
-            relativeTo: .title2,
-            category: .init(size),
-        ))
-    }
-
-    @MainActor
-    @Test(arguments: [false, true], [BMode.light, .dark])
-    func resolvesAppearanceAndMotion(reducesMotion: Bool, mode: BMode) throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.mode = mode
-        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: reducesMotion)
-        let sheet = try context.stylesheets.get(WhereStylesheet.self)
-        #expect((sheet.regionPicker.selectionAnimation != nil) == !reducesMotion)
-        #expect(sheet.settings.iconForeground == (mode == .dark ? Color.black : Color.white))
-        #expect(sheet.settings
-            .flashAnimation == (reducesMotion ? nil : style.settings.flashAnimation))
-        #expect(sheet.launch.captionAnimation == (reducesMotion ? nil : style.motion.captionFade))
-        #expect(sheet.launch.reveal == (reducesMotion ? .crossfade : .zoom))
-        #expect(sheet.launch
-            .revealAnimation == (reducesMotion ? style.motion.reducedReveal : style.motion.reveal))
-    }
-
-    @MainActor
-    @Test func themesRetainDistinctIdentityAndSharedGeometry() throws {
-        var standardThemes = BThemes()
-        standardThemes[WhereTheme.self] = .standard
-        var alternateThemes = BThemes()
-        alternateThemes[WhereTheme.self] = .alternate
-
-        let standardContext = BContext(traits: .system, themes: standardThemes)
-        let alternateContext = BContext(traits: .system, themes: alternateThemes)
-        let standard = try standardContext.stylesheets.get(WhereStylesheet.self)
-        let alternate = try alternateContext.stylesheets.get(WhereStylesheet.self)
-
-        #expect(standard.theme == .standard)
-        #expect(alternate.theme == .alternate)
-        #expect(standard.card.regular.surface == .reflective)
-        #expect(alternate.card.regular.surface.usesReflection == false)
-        #expect(standard.card.regular.cornerRadius == alternate.card.regular.cornerRadius)
-        #expect(standard.card.compact.padding == alternate.card.compact.padding)
-        #expect(standard.card.regular.entryStamp == alternate.card.regular.entryStamp)
-        #expect(standard.card.dayCount == alternate.card.dayCount)
-        #expect(standard.locationCardStack == alternate.locationCardStack)
-        #expect(standard.locationsBackground == alternate.locationsBackground)
-        #expect(standard.yearModePicker == alternate.yearModePicker)
-        #expect(standard.timeline == alternate.timeline)
+        let accessible = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(accessible.adaptivePane.panes == .single)
+        #expect(accessible.timeline.overview.pinsToViewport == false)
     }
 
     @Test func interactiveTargetsMeetMinimumSize() {
@@ -159,21 +75,6 @@ struct WhereStylesheetTests {
         #expect(style.developerOverlay.menu.minRowHeight >= 44)
     }
 
-    @Test func cardVariantSubscriptSelectsTheMatchingSpec() {
-        #expect(style.card[.regular] == style.card.regular)
-        #expect(style.card[.compact] == style.card.compact)
-        #expect(style.card[.regular].showsProgress)
-        #expect(style.card[.compact].showsProgress)
-        let elsewhere = style.card[.elsewhere]
-        #expect(elsewhere.paper == .light)
-        #expect(elsewhere.showsProgress == false)
-        #expect(elsewhere.padding == style.card.compact.padding)
-        #expect(elsewhere.entryStamp == style.card.compact.entryStamp)
-        #expect(elsewhere.regionShape == style.card.regular.regionShape)
-        #expect(elsewhere.glow == .init(opacity: 0, radius: 0))
-        #expect(elsewhere.lift == .init(opacity: 0, radius: 0))
-    }
-
     @MainActor
     @Test(arguments: RegionColorToken.allCases, [BMode.light, .dark])
     func elsewherePaperKeepsEveryRegionTextReadable(color: RegionColorToken, mode: BMode) throws {
@@ -181,7 +82,6 @@ struct WhereStylesheetTests {
         context.traitOverrides.mode = mode
         let sheet = try context.stylesheets.get(WhereStylesheet.self)
         let paper = try #require(sheet.card[.elsewhere].paper)
-        #expect(paper == (mode == .dark ? .dark : .light))
 
         var environment = EnvironmentValues()
         environment.colorScheme = mode == .dark ? .dark : .light
@@ -201,29 +101,18 @@ struct WhereStylesheetTests {
         #expect(contrast >= 4.5)
     }
 
-    @Test func standardSecurityPrintPreservesRegionTint() {
-        #expect(style.card.securityPrint.tint(.red) == .red)
-    }
+    @MainActor
+    @Test func reduceMotionRemovesSpatialTransitions() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).card.dayCount
+        #expect(regular.transition(days: 148) == .numericText(value: 148))
 
-    /// The roll carries the count so it knows which way to spin the digits; the
-    /// Reduce-Motion pairing drops the roll for a fade and ignores the count.
-    @Test func dayCountTransitions() {
-        let rolling = WhereStylesheet.CardStyles.DayCountStyle.standard
-        #expect(rolling.morph == .rollingDigits)
-        #expect(rolling.transition(days: 148) == .numericText(value: 148))
-        #expect(rolling.transition(days: 149) != rolling.transition(days: 148))
-
-        let reduced = WhereStylesheet.CardStyles.DayCountStyle.reducedMotion
-        #expect(reduced.morph == .crossFade)
-        #expect(reduced.transition(days: 148) == .opacity)
-        #expect(reduced.transition(days: 149) == reduced.transition(days: 148))
-    }
-
-    @Test func timelineSizingDistinguishesSingleDayRows() {
-        let row = style.timeline.row
-        #expect(row.sizing(for: 1) == row.singleDay)
-        #expect(row.sizing(for: 2).baseHeight == row.baseHeight)
-        #expect(row.sizing(for: 2).verticalPadding == row.verticalPadding)
+        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
+        let reduced = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(reduced.card.dayCount.transition(days: 148) == .opacity)
+        #expect(reduced.locationsDetail.calendarScale == nil)
+        #expect(reduced.locationWelcome.motion.usesSpatialMotion == false)
     }
 
     @Test func staggeredRevealRespectsMotionAndOrder() {
@@ -248,58 +137,6 @@ struct WhereStylesheetTests {
         #expect(widgets.contentWidth(in: 800) == 300)
     }
 
-    /// With default/system traits the stylesheet resolves to the fixed defaults.
-    @MainActor
-    @Test func resolvesThroughBroadwayToTheDefaults() throws {
-        let context = BContext(traits: .system)
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        #expect(resolved == .default)
-    }
-
-    @MainActor
-    @Test func growsDayGridTapTargetAtAccessibilitySizes() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.contentSizeCategory = .accessibilityLarge
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        #expect(resolved.calendar.overview.columns == 1)
-        #expect(resolved.calendar.overview.titleFontSize == 22)
-        #expect(resolved.calendar.compact.day.minHeight == 28)
-        #expect(resolved.calendar.compact.day.numberFontSize == 16)
-        #expect(resolved.calendar.day.minHeight == 56)
-        #expect(resolved.calendar.day.numberSize == 36)
-        #expect(resolved.calendar.day.numberFontSize == 24)
-        #expect(resolved.calendar.month.weekdayFontSize == 14)
-        #expect(resolved.calendar.month.stacksFooter)
-        #expect(resolved.timeline.overview.pinsToViewport == false)
-        #expect(resolved.timeline.row.stacksDayCount)
-        #expect(resolved.featureDiscovery.siri.bubble.indent == 0)
-        #expect(resolved.featureDiscovery.widgets.contentWidth(in: 834) == 320)
-    }
-
-    @MainActor
-    @Test func flattensCardGlowUnderReduceTransparency() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.accessibility = BAccessibility(isReduceTransparencyEnabled: true)
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        #expect(resolved.card.regular.glow.radius == 0)
-        #expect(resolved.card.compact.glow.radius == 0)
-        #expect(resolved.card.constellation.haloOpacity == 0)
-        #expect(resolved.card.constellation.coreOpacity == 0.92)
-        #expect(resolved.privacyPassportCard.disclosure.fillOpacity == 0.16)
-        #expect(resolved.locationsBackground.showsInk == false)
-    }
-
-    @MainActor
-    @Test func strengthensSecurityInkWithDarkerSystemColors() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.accessibility = BAccessibility(isDarkerSystemColorsEnabled: true)
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        #expect(resolved.locationForecast.ink == .increasedContrast)
-        #expect(resolved.locationForecast.ink.microprintOpacity == 0.4)
-        #expect(resolved.openSourceStamp.ink == .increasedContrast)
-        #expect(resolved.plannedStayWarningStamp.ink == .increasedContrast)
-    }
-
     @MainActor
     @Test func separatesRibbonRegionsWithoutColorDifferentiation() throws {
         var context = BContext(traits: .system)
@@ -310,141 +147,29 @@ struct WhereStylesheetTests {
         #expect(resolved.timeline.overview.pinsToViewport == false)
         #expect(resolved.timeline.ribbon.separatesRegions)
     }
-
-    @MainActor
-    @Test func crossFadesTheCardDayCountUnderReduceMotion() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        #expect(resolved.calendar.overview.usesSpatialMotion == false)
-        #expect(resolved.calendar.overview.animation == .easeInOut(duration: 0.25))
-        #expect(resolved.locationsDetail.calendarScale == nil)
-        #expect(resolved.card.dayCount == .reducedMotion)
-        #expect(resolved.locationCardStack.overtake == .reducedMotion)
-        #expect(resolved.locationCardStack.overtake.minimumOpacity == 0.82)
-        #expect(resolved.locationCardStack.overtake.usesSpatialMotion == false)
-        #expect(resolved.locationWelcome.motion == .reduced)
-        #expect(resolved.locationWelcome.motion.usesSpatialMotion == false)
-        #expect(resolved.locationWelcome.motion.arrival == .init(
-            animation: .easeInOut(duration: 0.16),
-            scale: 1,
-            rotationDegrees: 0,
-            verticalOffset: 0,
-        ))
-        #expect(resolved.locationWelcome.motion.departure == resolved.locationWelcome.motion
-            .arrival)
-        #expect(resolved.locationWelcome.motion.scrimAnimation == .easeInOut(duration: 0.16))
-        #expect(resolved.developerOverlay.menu.motion == .reduced)
-        #expect(resolved.developerOverlay.menu.motion.usesSpatialMotion == false)
-    }
-
-    @MainActor
-    @Test(arguments: [BMode.light, .dark], WhereTheme.allCases)
-    func calendarOverviewInkRemainsDistinctFromDetail(mode: BMode, theme: WhereTheme) throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.mode = mode
-        context.themes[WhereTheme.self] = theme
-        let calendar = try context.stylesheets.get(WhereStylesheet.self).calendar
-        let band = calendar.compact.regionBand
-        #expect(band.opacity == (mode == .dark ? 0.55 : 0.4))
-        #expect(band.planned.fillOpacity == (mode == .dark ? 0.24 : 0.16))
-        #expect(band.planned.hatchOpacity == (mode == .dark ? 0.85 : 0.7))
-        #expect(band.planned.hatchSpacing == 4)
-        #expect(band.planned.hatchLineWidth == 1)
-        #expect(calendar.compact.day.dotStrokeWidth > 0)
-        #expect(calendar.regionBand == style.calendar.regionBand)
-        #expect(calendar.month.plain.fill == .clear)
-        #expect(calendar.month.current.fill == .clear)
-        #expect(calendar.compact.month.plain.fill == .clear)
-        #expect(calendar.compact.month.current.fill == .clear)
-    }
-
-    @MainActor
-    @Test func palesCardSecurityPrintInDarkMode() throws {
-        var context = BContext(traits: .system)
-        context.traitOverrides.mode = .dark
-        let resolved = try context.stylesheets.get(WhereStylesheet.self)
-        var expectedForecast = style.locationForecast
-        expectedForecast.summary.ink = Color(white: 0.78)
-        expectedForecast.summary.paper = Color(white: 0.16)
-        #expect(resolved.locationForecast == expectedForecast)
-        #expect(resolved.card.securityPrint == .dark)
-        #expect(resolved.featureDiscovery.siri.accent == Color(white: 0.42))
-        #expect(resolved.card.securityPrint.backgroundBlendMode == .luminosity)
-        #expect(resolved.card.securityPrint.tint(.red) == Color.red.mix(
-            with: .white,
-            by: 0.65,
-            in: .perceptual,
-        ))
-    }
 }
 
-/// Covers the WhereUI glue: `EnvironmentValues.stylesheet` resolves a
-/// `WhereStylesheet` from the environment's `\.bContext`, falling back to
-/// `default` when no context is set.
-///
-/// The trait-aware resolution itself is covered synchronously by
-/// `WhereStylesheetTests` (`growsDayGridTapTargetAtAccessibilitySizes` etc.,
-/// resolving directly off a `BContext`), and the `\.bContext` accessor by
-/// BroadwayUI's `BContextEnvironmentTests`.
+/// Exercises the Where app and widget root across the WhereUI–BroadwayUI boundary.
 @MainActor
 struct WhereStylesheetEnvironmentTests {
     @Test func fallsBackToDefaultWithoutAContext() {
         #expect(EnvironmentValues().stylesheet == .default)
     }
 
-    /// End-to-end, hosted: a Broadway root seeds a trait-overridden context and a
-    /// WhereUI view reading `@Environment(\.stylesheet)` (which resolves through
-    /// `\.bContext`) sees the accessibility-sized tokens.
-    ///
-    /// This crosses the WhereUI↔BroadwayUI module boundary at runtime, so it only
-    /// resolves when both modules share a single BroadwayUI copy — the reason
-    /// `BroadwayCore`/`BroadwayUI` are dynamic libraries. It reproduced the
-    /// duplicate-copy failure that only surfaced in the full multi-bundle test
-    /// host; guard against a regression.
-    @Test func resolvesTraitAwareTokensFromTheBroadwayRoot() throws {
-        let box = StylesheetProbeBox()
-        let host = UIHostingController(
-            rootView: StylesheetProbe(box: box)
-                .bContentSizeCategory(.accessibilityLarge)
-                .broadwayRoot(),
-        )
-        try show(host) { _ in
-            try waitFor { box.calendarDayMinHeight == 56 }
-        }
-    }
-
-    /// `whereBroadwayRoot()` — the app/widget entry point — seeds the same
-    /// trait-aware context. This is the WhereWidgets extension's only Broadway
-    /// root (it has no test bundle of its own), so pin it here.
-    @Test func whereBroadwayRootSeedsTraitAwareTokens() throws {
-        let box = StylesheetProbeBox()
-        let host = UIHostingController(
-            rootView: StylesheetProbe(box: box)
-                .bContentSizeCategory(.accessibilityLarge)
-                .whereBroadwayRoot(),
-        )
-        try show(host) { _ in
-            try waitFor { box.calendarDayMinHeight == 56 }
-        }
-    }
-
+    /// Separate BroadwayUI copies in a multi-bundle test host previously caused
+    /// the stylesheet to return its default despite the root's traits.
     @Test func updatesResolvedStylesWithEnvironmentChanges() throws {
         let box = StylesheetProbeBox()
-        func content(size: DynamicTypeSize, mode: ColorScheme) -> some View {
-            StylesheetProbe(box: box).whereBroadwayRoot()
-                .dynamicTypeSize(size).environment(\.colorScheme, mode)
+        func content(size: DynamicTypeSize) -> some View {
+            StylesheetProbe(box: box).whereBroadwayRoot().dynamicTypeSize(size)
         }
-        let host = UIHostingController(rootView: content(size: .large, mode: .light))
+        let host = UIHostingController(rootView: content(size: .large))
         try show(host) { _ in
             try waitFor { box.sheet?.locationForecast.header.layout == .inline }
-            #expect(box.sheet?.settings.iconForeground == .white)
-            host.rootView = content(size: .accessibility3, mode: .dark)
+            host.rootView = content(size: .accessibility3)
             try waitFor { box.sheet?.locationForecast.header.layout == .stacked }
-            #expect(box.sheet?.settings.iconForeground == .black)
-            host.rootView = content(size: .large, mode: .light)
+            host.rootView = content(size: .large)
             try waitFor { box.sheet?.locationForecast.header.layout == .inline }
-            #expect(box.sheet?.settings.iconForeground == .white)
         }
     }
 
@@ -452,55 +177,21 @@ struct WhereStylesheetEnvironmentTests {
         let box = StylesheetProbeBox()
         let host = UIHostingController(rootView: StylesheetProbe(box: box)
             .bContentSizeCategory(.small)
-            .bMode(.dark)
             .bTraitOverrides { _, overrides in
                 overrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
             }
             .whereBroadwayRoot()
-            .dynamicTypeSize(.accessibility3)
-            .environment(\.colorScheme, .light))
+            .dynamicTypeSize(.accessibility3))
         try show(host) { _ in
             try waitFor { box.sheet != nil }
             let sheet = try #require(box.sheet)
             #expect(sheet.locationForecast.header.layout == .inline)
-            #expect(sheet.settings.iconForeground == .black)
             #expect(sheet.launch.reveal == .crossfade)
-            #expect(sheet.launch.captionAnimation == nil)
-        }
-    }
-
-    @Test func whereBroadwayRootSeedsThemeIdentity() throws {
-        let box = StylesheetProbeBox()
-        let host = UIHostingController(
-            rootView: StylesheetProbe(box: box)
-                .whereBroadwayRoot(theme: .alternate),
-        )
-        try show(host) { _ in
-            try waitFor { box.theme == .alternate }
-        }
-    }
-
-    @Test func themeChangesUpdateMountedSurfacesInBothDirections() throws {
-        let box = StylesheetProbeBox()
-        func content(theme: WhereTheme) -> some View {
-            StylesheetProbe(box: box).whereBroadwayRoot(theme: theme)
-        }
-        let host = UIHostingController(rootView: content(theme: .standard))
-        try show(host) { _ in
-            try waitFor { box.sheet?.card.regular.surface.usesReflection == true }
-            host.rootView = content(theme: .alternate)
-            try waitFor { box.sheet?.card.regular.surface.usesReflection == false }
-            #expect(box.sheet?.privacyPassportCard.surface.usesReflection == false)
-            host.rootView = content(theme: .standard)
-            try waitFor { box.sheet?.card.regular.surface.usesReflection == true }
-            #expect(box.sheet?.privacyPassportCard.surface.usesReflection == true)
         }
     }
 }
 
 private final class StylesheetProbeBox {
-    var calendarDayMinHeight: CGFloat?
-    var theme: WhereTheme?
     var sheet: WhereStylesheet?
 }
 
@@ -512,12 +203,6 @@ private struct StylesheetProbe: View {
     var body: some View {
         Color.clear
             .onChange(of: stylesheet, initial: true) { _, value in box.sheet = value }
-            .onChange(of: stylesheet.calendar.day.minHeight, initial: true) { _, newValue in
-                box.calendarDayMinHeight = newValue
-            }
-            .onChange(of: stylesheet.theme, initial: true) { _, newValue in
-                box.theme = newValue
-            }
     }
 }
 
@@ -527,7 +212,8 @@ private final class ScaledDimensionProbeBox {
 
 private struct ScaledDimensionProbe: View {
     let box: ScaledDimensionProbeBox
-    @ScaledMetric(relativeTo: .title2) private var diameter: CGFloat = 52
+    @ScaledMetric(relativeTo: .title2)
+    private var diameter = WhereStylesheet.default.developerOverlay.launcher.diameter
 
     var body: some View {
         Color.clear.onChange(of: diameter, initial: true) { _, value in

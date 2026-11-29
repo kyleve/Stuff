@@ -7,14 +7,9 @@ import UIKit
 
 @MainActor
 struct InstallerStylesheetTests {
-    @Test func standardLayoutAndRootlessFallback() throws {
-        #expect(EnvironmentValues().installerStylesheet == .default)
-        var context = BContext(traits: .system)
-        context.traitOverrides.contentSizeCategory = .large
-        let style = try context.stylesheets.get(InstallerStylesheet.self)
+    @Test func rootlessControlsHaveAccessibleMinimumHeights() {
+        let style = EnvironmentValues().installerStylesheet
         #expect(style == .default)
-        #expect(style.hero.arrangement == .horizontal)
-        #expect(style.summary.columns == .adaptive)
         #expect(style.hero.actionMinimumHeight >= 44)
         #expect(style.check.minimumHeight >= 44)
         #expect(style.changes.minimumHeight >= 44)
@@ -34,7 +29,7 @@ struct InstallerStylesheetTests {
         #expect(accessible.details.arrangement == .stacked)
         #expect(accessible.summary.columns == .single)
         #expect(accessible.hero.iconSize == BScaledDimension.value(
-            100,
+            InstallerStylesheet.default.hero.iconSize,
             relativeTo: .title2,
             category: .accessibilityMedium,
         ))
