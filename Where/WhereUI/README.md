@@ -118,8 +118,10 @@ Theme choices stack when the available pane cannot fit two readable card specime
 
 `AdaptivePaneGeometry` reads independent edge insets and the system's reserved regions.
 `AdaptivePaneArrangement` combines that geometry with the stylesheet's pane limits.
-Locations keeps the browse and detail columns side by side in one navigation stack
-across horizontal and vertical folds when both panes fit. Narrow layouts use
+Locations keeps the browse and detail columns side by side in one navigation stack.
+On a flat display the browse column uses its minimum width. In book posture each
+column fills its side of the fold, with the system's fold margins between them.
+In tabletop posture the columns share the width equally when their minimum widths allow it. Narrow layouts use
 native compact navigation. Both layouts reuse the same region cards and calendar
 and retain their selection and scroll positions through resizing.
 The adapter uses measured container geometry.

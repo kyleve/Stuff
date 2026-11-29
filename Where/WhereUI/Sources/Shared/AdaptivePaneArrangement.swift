@@ -4,7 +4,7 @@ import CoreGraphics
 /// checks.
 enum AdaptivePaneArrangement: Equatable {
     case compact
-    case columns
+    case columns(browseWidth: CGFloat, spacing: CGFloat)
 
     static func resolve(
         geometry: AdaptivePaneGeometry,
@@ -20,19 +20,21 @@ enum AdaptivePaneArrangement: Equatable {
             $0.isActive && $0.kind == .division && $0.frame.intersects(content)
         }
         guard divisions.count <= 1 else { return .compact }
-        if let division = divisions.first(where: { $0.frame.height >= $0.frame.width }) {
+        if let division = divisions.first, division.frame.height >= division.frame.width {
             let gap = division.frame.intersection(content)
-            let controlsWidth = geometry.layoutDirection == .leftToRight
-                ? gap.minX - content.minX : content.maxX - gap.maxX
-            let detailWidth = geometry.layoutDirection == .leftToRight
-                ? content.maxX - gap.maxX : gap.minX - content.minX
-            guard controlsWidth >= style.minimumControlsWidth,
-                  detailWidth >= style.minimumDetailWidth
+            let leftWidth = gap.minX - content.minX
+            let rightWidth = content.maxX - gap.maxX
+            let browseWidth = geometry.layoutDirection == .leftToRight ? leftWidth : rightWidth
+            let detailWidth = geometry.layoutDirection == .leftToRight ? rightWidth : leftWidth
+            guard browseWidth >= style.minimumControlsWidth, detailWidth >= style.minimumDetailWidth
             else { return .compact }
-        } else {
-            guard content.width >= style.minimumControlsWidth + style.minimumDetailWidth
-            else { return .compact }
+            return .columns(browseWidth: browseWidth, spacing: gap.width)
         }
-        return .columns
+
+        let maximumBrowseWidth = content.width - style.minimumDetailWidth
+        guard maximumBrowseWidth >= style.minimumControlsWidth else { return .compact }
+        let preferredWidth = divisions.isEmpty ? style.minimumControlsWidth : content.width / 2
+        let browseWidth = min(maximumBrowseWidth, max(style.minimumControlsWidth, preferredWidth))
+        return .columns(browseWidth: browseWidth, spacing: 0)
     }
 }

@@ -10,7 +10,7 @@ struct LocationsDetailContent: View {
 
     var body: some View {
         Group {
-            if arrangement == .columns {
+            if case .columns = arrangement {
                 LocationDetailPaneContainer(report: report, navigation: navigation)
             } else if let calendar = navigation.calendar {
                 LocationsRegionCalendar(
