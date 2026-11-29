@@ -157,7 +157,7 @@ Examples:
   ./test --snapshots --review             # snapshots, with the diffs described
   ./test --snapshots --timings            # where the capture time goes
   ./test --everything                     # all iOS unit and image bundles
-  ./test --only 'WhereUITests/WhereStylesheetTests/resolvesTraitAwareTokens()'
+  ./test --only 'WhereUITests/WhereStylesheetEnvironmentTests/updatesResolvedStylesWithEnvironmentChanges()'
 USAGE
 }
 
