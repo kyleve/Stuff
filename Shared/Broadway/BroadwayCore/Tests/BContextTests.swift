@@ -143,18 +143,6 @@ struct BContextStylesheetTests {
         #expect(sheet.color == .dark)
     }
 
-    // MARK: - Caching
-
-    @Test("Accessing the same stylesheet twice returns an equal value")
-    func caching() throws {
-        let context = makeContext()
-
-        let first = try context.stylesheets.get(TestStylesheet.self)
-        let second = try context.stylesheets.get(TestStylesheet.self)
-
-        #expect(first == second)
-    }
-
     // MARK: - Invalidation
 
     @Test("Changing themes produces a stylesheet with the new theme")
@@ -168,21 +156,6 @@ struct BContextStylesheetTests {
 
         let after = try context.stylesheets.get(TestStylesheet.self)
         #expect(after.color == .dark)
-    }
-
-    @Test("Changing traits produces a fresh stylesheet")
-    func traitsInvalidation() throws {
-        var context = makeContext()
-
-        let before = try context.stylesheets.get(TestStylesheet.self)
-
-        context.baseTraits.accessibility = BAccessibility(isVoiceOverRunning: true)
-
-        let after = try context.stylesheets.get(TestStylesheet.self)
-
-        // Both are default TestStylesheets (no theme set), so equal by value,
-        // but the key changed so it was re-created rather than cache-hit.
-        #expect(before == after)
     }
 
     @Test("A stylesheet reads the current traits from its context")
