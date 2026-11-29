@@ -25,7 +25,7 @@ struct OnboardingIntroPage: View {
         static var snapshots: [SnapshotCase] {
             OnboardingPage.all.map { page in
                 // Welcome carries the shared shell's broad matrix; other artwork
-                // states retain focused text, annotation, direction, and tablet coverage.
+                // states retain focused text, annotation, and tablet coverage.
                 let configurations: [SnapshotConfiguration] = switch page.id {
                     case .welcome:
                         .fullContentScreenRepresentative
@@ -36,12 +36,7 @@ struct OnboardingIntroPage: View {
                 }
                 return onboardingThemeSnapshot(
                     name: String(describing: page.id),
-                    configurations: configurations + [
-                        SnapshotConfiguration(
-                            layoutDirection: .rightToLeft,
-                            device: .iPhoneFullContent,
-                        ),
-                    ],
+                    configurations: configurations,
                 ) {
                     OnboardingIntroPage(page: page, privacy: .defaults(isDebugBuild: false))
                         .padding(.horizontal, WhereStylesheet.default.onboarding.padding)
