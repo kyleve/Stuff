@@ -1,18 +1,18 @@
 # 02. Keep historical region attribution after deselection
 
-**Status** `outline` · **Follows** [01. Safe onboarding](01-safe-onboarding.md) · **Shared context** [Overview](README.md) · [STU-189](https://linear.app/kve/issue/STU-189)
+**Status** `outline` · **Follows** [01. Seed and save the regular picker](01-safe-onboarding.md) · **Shared context** [Overview](README.md) · [STU-189 · Medium, originally P1](https://linear.app/kve/issue/STU-189)
 
 ## Intended outcome
 
-An owner can remove Ontario from their primary regions on phone B. Ontario leaves the active selection on both phones. An existing GPS visit to Ontario still counts when A or B recomputes the report, after reopening Where and after restoring a backup. A new GPS visit on another day also counts as Ontario. Until the owner reselects it, Ontario stays outside the primary list and primary suggestions. Plan 01 protects onboarding independently of storage changes.
+An owner can explicitly remove Ontario in the regular picker during onboarding or later in Settings. Ontario leaves the active selection on both phones. Yesterday’s visit remains Ontario after reopening Where or restoring a backup. Tomorrow’s visit also counts as Ontario. Until the owner reselects it, Ontario stays outside the primary list and primary suggestions.
 
 | Story | Requirement | Evidence this plan must deliver |
 | --- | --- | --- |
 | US-02 | R-04 | Verify the same raw GPS sample and effective day before and after deselection. A second fix on a later day counts for Ontario while the region remains inactive. |
-| US-02 | R-05 | An intentional Settings edit changes the selected membership or fields. Unseen changes from the other phone survive the save. |
+| US-02 | R-05 | Either picker sends the same explicit removal. The store retains the region and preserves other changes made since the picker opened. |
 | US-02 | R-06 | Both phones resolve duplicated and reordered imports consistently. Merge, Replace and the offline archive upgrade preserve the membership evidence needed to reproduce the history. |
 
-X-01–X-03 apply. The storage change belongs to an authorized implementation, and onboarding retains its limited initialization command from plan 01. Recovery of previously erased membership and general changes to the region catalog are outside this series.
+[Plan 01](01-safe-onboarding.md) delivers the shared picker’s edit-only Save and prevents deletion by omission. This phase implements retention when the person deselects a region. Roll out the editable picker on personal history after the history, sync and backup checks below pass. X-01–X-03 apply.
 
 ## Current behavior
 
@@ -24,7 +24,7 @@ The report projects raw coordinates through geometry loaded for the current trac
 
 ```mermaid
 flowchart TD
-    S["Settings draft and original selections"] -->|Explicit edits| W["WhereServices and store transaction"]
+    S["Regular picker in onboarding or Settings"] -->|Explicit removal| W["WhereServices and store transaction"]
     W --> H["Generation-scoped membership evidence"]
     H --> A["Active picks with order and appearance"]
     H --> G["Geometry for every retained region"]
@@ -33,42 +33,37 @@ flowchart TD
     G --> R["Current fixes, historical reports, maps and intent lookups"]
 ```
 
-The proposed reads expose the active selection and the region set for attribution in one generation. Each recognized region contributes its geometry independent of the sample time.
+Two reads of the same generation serve different uses. Primary lists display active regions. GPS attribution uses every retained region with known geometry, regardless of when the sample was recorded. The proposed store reads below run in the same report snapshot.
 
 ```swift
-let before = try await services.loadRegionSelectionForEditing()
-let edits = draft.changes(from: before)
-try await services.applyRegionEdits(edits, basedOn: before)
-// Inside readSnapshot for one generation:
 let active = try await store.activePrimaryRegions()
 let recognized = try await store.regionsForAttribution()
 ```
 
-- Keep three states distinguishable in the store: no saved decision, saved active picks, and saved evidence with zero active picks. Only the first can synthesize defaults. Preserve the explicit generation-scoped “regions chosen” marker from the setup design through deselection and all backup paths. A chosen marker without any rows is still a decision. Preserve unfamiliar and inactive row identities. B routes on the explicit marker even when rows arrive first. Only the verified source conversion uses rows and owner-declared intent to establish the initial marker. Settings keeps its current requirement for at least one selection. A peer import can still produce an empty active set.
-- Deselecting preserves the region ID, last saved appearance, order and original attribution alongside evidence of the removal and its author. Reactivation is an explicit edit. Duplicate physical rows for a region can arrive independently in SwiftData. Define a stable rule for concurrent edits and prove a repeated or stale active row cannot reverse a causally later removal. Apply the same rule to backup Merge.
-- Use the baseline captured when the Settings sheet loaded. Submit additions, explicit removals and changed appearance/order. An untouched or unrepresentable row survives. Re-read in the transaction and reject or refresh a touched edit whose baseline changed. Keep the draft and offer a retry after a load/save conflict. A failed load cannot grant replacement authority. [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Generation and snapshot guards](../../Where/WhereCore/AGENTS.md)
+- Implement an explicit removal as a membership change on the retained region. Preserve its ID, saved appearance, order and original attribution alongside the removal and its author. The active selection can be empty even while all those records exist. The picker shows the active choices it can display. Inactive or unfamiliar rows survive an unchanged save. Keep any display defaults out of persisted membership and backup exports.
+- Use 01’s edit-only Save in both callers. Apply the same retention rule to the direct untracking API. Reactivation requires an explicit addition. Specify how duplicate physical rows, a delayed earlier addition, or a later reactivation resolve on both phones and in backup Merge. Guard writes with the existing generation and transaction checks. [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Generation and snapshot guards](../../Where/WhereCore/AGENTS.md)
 - Active membership feeds primary lists, primary suggestions and the primary/Elsewhere partition. Every retained region with known geometry remains available to live GPS matching in the app and App Intents, reports, maps and derived day counts. Existing fix-age, accuracy and boundary-confidence checks still govern a current-region result. Keep all reads contributing to a report in one `readSnapshot`, with the existing removal-cutoff, explicit-correction and manual-day rules. Verify both live and historical outputs independently. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) · [CurrentRegionResolver](../../Where/WhereCore/Sources/Location/CurrentRegionResolver.swift)
 
 ## Owner decision and compatibility
 
-On November 29 the owner decided Q-02: “Keep recognizing visits there, but remove it from my primary list.” Use the current generation’s retained region set for fixes captured before, during and after deselection. An offline fix can arrive after a later visit and have the same attribution when replayed. Reactivation changes the active list. Recognition applies to recorded choices available at upgrade and subsequent edits. A legacy physical deletion leaves no evidence of prior membership. Defaults used when no choice was stored remain synthesized. A raw point inside a default region alone cannot establish that it was explicitly chosen. Keep default-only examples separate from the preservation guarantee for saved choices.
+On November 29 the owner chose to keep recognizing visits after removing a region from the primary list (Q-02). Use the current generation’s retained region set for fixes captured before, during and after deselection. An offline fix can arrive after a later visit and have the same attribution when replayed. Recognition applies to saved memberships available at upgrade and subsequent edits. A prior physical deletion leaves no record from which the upgrader could reconstruct membership.
 
-The owner confirmed one existing account and access to the offline backup upgrader. Before installing incompatible builds, export the owner’s existing data and retain the original archive. Upgrade a copy with the external tool, validate it through WhereCore’s strict current-format import, and check the result in a disposable store before restoring the owner’s account. Carry the decision established by [plan 00](00-verify-setup-decision.md) in the upgraded archive, including a recorded choice with zero active rows. Preserve the owner’s known decision separately from evidence about individual regions. An archive that omits an old region cannot establish its ID, appearance or selection history. This rollout requires no fleet discovery or in-app legacy conversion. [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
+Round-trip the active and retained region memberships through the archive. Existing membership rows in an older supported archive start active. Preserve their exported identities, order, appearances and recorded authors under the source format. When all saved regions are inactive, Merge and Replace must still carry their recognition history. A missing historical row provides no basis for creating a membership.
 
-Stack #574 introduces authored choices, a persisted-only read, shared model v5 and backup v11. Some earlier exports recorded synthesized defaults exactly like explicit choices. Preserve the actual exported rows, order, appearance and recorded actors under their source format. Once both phones use the integrated release, the new strict archive must round-trip the generation’s decision, active picks and retained deselections. Advance the shared data version when enabling incompatible semantics so an older installed build cannot delete or reinterpret the rows. Allocate the actual model and archive versions from the implementation base, accounting for plan 00’s marker. [Stack implementation](https://github.com/kyleve/Stuff/pull/577) · [Archive rules at the reviewed stack tip](https://github.com/kyleve/Stuff/blob/eac66013d9e8a538cf777ab73db3941dc5c223a8/Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+When refining the storage change, inspect the integrated model and archive versions. Version the representation as needed and use the existing compatibility gate to protect retained rows from older writers. Stack #574 introduces authored region choices and backup v11 at the reviewed tip. For the owner’s one populated phone, keep the original export, upgrade a copy with the existing tool when the format changes, then load that copy through WhereCore in an isolated store. [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md) · [Reviewed stack format](https://github.com/kyleve/Stuff/blob/f10d81c09c280ce549e64278e2c5e5eabf81796e/Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
 
 ## Evidence required for refinement and delivery
 
 | Scenario | Expected observation |
 | --- | --- |
-| A selects Ontario and New York, customizes Ontario, and records a GPS point inside it. B removes Ontario, then A relaunches. | Ontario leaves active choices. Both reports retain the historical day and source sample. A fresh confident Ontario fix on another day resolves there through app and intent lookup and adds that day to the report. Primary suggestions exclude Ontario until reactivation. Repeat with a delayed earlier fix and exercise both store mutation paths. |
-| B opens Settings. A adds a region or changes a style before B saves. | Unrelated remote fields and raw IDs survive. A same-field conflict yields the documented resolution. Repeated saves and two legal delivery orders yield the same effective result. |
+| A selects Ontario and New York, customizes Ontario, and records a GPS point inside it. B opens the seeded picker, removes Ontario and saves. A relaunches. | Ontario leaves active choices. Both reports retain the historical day and source sample. A fresh confident Ontario fix on another day resolves there through app and intent lookup and adds that day to the report. Primary suggestions exclude Ontario until reactivation. Repeat through onboarding, Settings and direct untracking, including a delayed earlier fix. |
+| A adds a region or changes a style after B opens the picker. B removes Ontario, then reopens the picker. | The retained Ontario row reflects the explicit removal. Unrelated fields and previously unseen IDs survive. Saving the reopened picker unchanged produces zero region writes. |
 | Compare two physical rows with the same logical region, a late pre-removal row and repeated delivery. | Identical membership evidence produces the same active state on either replica. The removal’s author and the original historical evidence remain attributable. |
-| Export after removal. Merge an older archive containing active Ontario, then repeat the Merge. Separately Replace into a new generation. | Merge preserves a known later deselection and existing order/appearance semantics for unrelated choices. Merge retains an established chosen marker, including zero active rows. Replace restores the archived decision, history and active set in its new generation. Late old-generation rows and markers remain invisible. An account reset begins with no persisted choices. |
+| Export after removal. Run Merge twice with the same earlier backup containing active Ontario. Separately Replace into a new generation from the post-removal backup. Repeat with all memberships inactive. | Merge preserves the known later removal and unrelated choices. Replace restores the archived history and exact active set, including empty. Inactive regions still match GPS fixes. Late rows from the prior generation stay outside the restored result. |
 | Upgrade a synthetic copy of the owner’s known prior archive shape with the offline tool, then load through WhereCore. Try a shared-version reader older than the new writer. | Surviving picks retain their IDs and facts. The conversion creates no evidence for a region already physically deleted. The compatibility gate blocks the incompatible reader. |
 
-Use [TrackedRegionStoreTests](../../Where/WhereCore/Tests/TrackedRegionStoreTests.swift), [PrimaryRegionStoreTests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift), [ReportReaderTests](../../Where/WhereCore/Tests/ReportReaderTests.swift) and [BackupCoordinatorTests](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) as starting points. Include the Settings commit, widget/intent projections and the offline upgrader under their owning targets. Synthetic in-memory imports can demonstrate ordering and replay. Signed-device propagation remains a separate acceptance check.
+Use [TrackedRegionStoreTests](../../Where/WhereCore/Tests/TrackedRegionStoreTests.swift), [PrimaryRegionStoreTests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift), [ReportReaderTests](../../Where/WhereCore/Tests/ReportReaderTests.swift) and [BackupCoordinatorTests](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) as starting points. Exercise both picker entry points, widget and intent reads, and the offline upgrade under their owning targets. Synthetic imports cover ordering and replay. Verify signed-device propagation separately.
 
 ## Refinement trigger and resume point
 
-November 29, 2026. The owner identified preserving old data on deselection while planning second-phone onboarding. After plan 01 establishes the read contract, inspect the integrated stack revision and actual fixture results. Select a representation and conflict rule, map the version upgrades and old-reader checks, and promote this outline for review before implementation.
+November 29, 2026. After 01 delivers the picker’s edit-only Save, inspect its removal operation and the integrated store and backup versions. Select the retained membership representation and conflict rules, then refine this outline with concrete fixtures and version checks. Final acceptance of an intentional deselection from either picker includes the historical and future GPS checks above.
