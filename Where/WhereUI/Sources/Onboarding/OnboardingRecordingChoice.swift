@@ -6,38 +6,19 @@ import SwiftUI
 struct OnboardingRecordingChoice: View {
     let flow: OnboardingFlowModel
     @Environment(WhereModel.self) private var model
-    @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: stylesheet.spacing.xxxLarge) {
-                    Spacer(minLength: 0)
-                    OnboardingHeader(
-                        title: String(localized: recordingTitle),
-                        detail: String(localized: .onboardingRecordingDescription),
-                    )
-                    OnboardingRecordingDeviceIcon(kind: flow.installationContext.currentDevice.kind)
-                    Spacer(minLength: 0)
-
-                    VStack(spacing: stylesheet.spacing.large) {
-                        OnboardingRecordingSettings(flow: flow)
-                    }
-                    .disabled(isRecordingChoiceDisabled)
-                }
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                .whereContentRoot()
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollEdgeEffectHidden()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            OnboardingFooter {
-                OnboardingAction(title: .onboardingContinue) { flow.finish(using: model) }
-                    .disabled(isRecordingChoiceDisabled)
-            }
+        OnboardingScreen(
+            title: String(localized: recordingTitle),
+            detail: String(localized: .onboardingRecordingDescription),
+        ) {
+            OnboardingRecordingDeviceIcon(kind: flow.installationContext.currentDevice.kind)
+            Spacer(minLength: 0)
+            OnboardingRecordingSettings(flow: flow)
+                .disabled(isRecordingChoiceDisabled)
+        } actions: {
+            OnboardingAction(title: .onboardingContinue) { flow.finish(using: model) }
+                .disabled(isRecordingChoiceDisabled)
         }
         .task { await flow.discoverRecordingDevices(using: model) }
     }

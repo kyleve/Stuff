@@ -9,36 +9,15 @@ struct OnboardingThemeSelectionView: View {
     let onSelect: (WhereTheme) -> Void
     let onContinue: () -> Void
 
-    @Environment(\.stylesheet) private var stylesheet
-
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: stylesheet.spacing.xxxLarge) {
-                    Spacer(minLength: 0)
-
-                    OnboardingHeader(
-                        title: String(localized: .onboardingThemeTitle),
-                        detail: String(localized: .onboardingThemeDescription),
-                    )
-
-                    WhereThemePicker(selection: selection, onSelect: onSelect)
-
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.vertical, stylesheet.spacing.xxxLarge)
-                .frame(minHeight: geometry.size.height)
-                .whereContentRoot()
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollEdgeEffectHidden()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            OnboardingFooter {
-                OnboardingAction(title: .onboardingContinue, action: onContinue)
-            }
+        OnboardingScreen(
+            title: String(localized: .onboardingThemeTitle),
+            detail: String(localized: .onboardingThemeDescription),
+        ) {
+            WhereThemePicker(selection: selection, onSelect: onSelect)
+            Spacer(minLength: 0)
+        } actions: {
+            OnboardingAction(title: .onboardingContinue, action: onContinue)
         }
     }
 }
