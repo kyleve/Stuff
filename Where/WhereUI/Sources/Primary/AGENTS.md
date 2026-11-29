@@ -23,7 +23,7 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
 - Show Locations selection indicators only when browsing and calendar panes are displayed together. Guard: `LocationsViewTestsDuo.selectedRegionIsIndicatedOnlyBesideItsCalendar`.
 - Keep navigation paths, search, sheets, and drafts in stable owning views above adaptive branches. Keep presented editors mounted while folding. Present Locations flight reviews in a sheet.
 - Read system reserved regions only in `AdaptivePaneGeometry`. Keep authored pane limits in the stylesheet and measured geometry in the adapter. Guard: `where.reserved_region_layout_ownership`.
-- Keep Locations in fixed side-by-side browse/detail columns inside one navigation stack when both panes fit. Use native compact navigation otherwise. Guard: `AdaptivePaneArrangementTests.portraitTabletopRetainsBrowseAndDetailColumns`.
+- Keep both Locations panes side by side in one navigation stack when they fit. Align their edges to an active vertical fold and prefer equal widths across a horizontal fold. Use native compact navigation when they do not fit. Guard: `AdaptivePaneArrangementTests`.
 - Use BroadwayUI scroll restoration for current-context anchors with caller-owned typed roles; scrolling must not select or move another pane.
 - Keep rendered calendar anchors typed as `CalendarPresentationState.Target`, preserving month and estimate destinations. Detail owns the retained native scroll position; overview must not overwrite it.
 - Show one initial loading or failure surface before Locations has a report. Keep the expanded columns visible together and show one shared toolbar. Guard: `LocationsViewSnapshotTests`.

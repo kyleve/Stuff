@@ -80,7 +80,6 @@ struct LocationsView: View {
     @State private var cardPresentation: LocationCardsPresentationModel
     @State private var tilt = TiltProvider()
     @Namespace private var calendarTransition
-    @Environment(\.stylesheet) private var stylesheet
 
     init(
         report: YearReportModel,
@@ -107,11 +106,12 @@ struct LocationsView: View {
         AdaptivePaneContainer { arrangement in
             if report.report == nil {
                 browsePane
-            } else if arrangement == .columns {
+            } else if case let .columns(browseWidth, spacing) = arrangement {
                 LocationsExpandedNavigation(
                     browse: expandedBrowseContent,
-                    detail: detailContent(arrangement: .columns),
-                    browseWidth: stylesheet.adaptivePane.minimumControlsWidth,
+                    detail: detailContent(arrangement: arrangement),
+                    browseWidth: browseWidth,
+                    spacing: spacing,
                     title: calendarTitle ?? "",
                 )
             } else {
@@ -182,11 +182,12 @@ struct LocationsView: View {
 
 private struct LocationsColumns<Browse: View, Detail: View>: View {
     let browseWidth: CGFloat
+    let spacing: CGFloat
     @ViewBuilder let browse: () -> Browse
     @ViewBuilder let detail: () -> Detail
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: spacing) {
             browse()
                 .frame(width: browseWidth)
                 // Draw the card halos above the neighboring calendar edge.
@@ -273,11 +274,12 @@ private struct LocationsExpandedNavigation: View {
     let browse: LocationsContent
     let detail: LocationsDetailContent
     let browseWidth: CGFloat
+    let spacing: CGFloat
     let title: String
 
     var body: some View {
         NavigationStack {
-            LocationsColumns(browseWidth: browseWidth) {
+            LocationsColumns(browseWidth: browseWidth, spacing: spacing) {
                 browse
             } detail: {
                 detail

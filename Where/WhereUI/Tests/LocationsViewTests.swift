@@ -39,6 +39,55 @@ struct LocationsViewTests {
 @MainActor
 @Suite(.serialized)
 struct LocationsViewTestsDuo {
+    @Test func expandedScrollViewsResizeAcrossFlatAndFoldedPoses() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, initialRegion: .california)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            @MainActor func measurePanes(
+                in pose: SnapshotConfiguration.DuoPose,
+                browseEnd: CGFloat,
+                detailStart: CGFloat,
+            ) async throws {
+                try await AdaptivePaneTestSupport.resize(controller, state: state, to: pose)
+                try await waitForStage("Locations scroll frames in \(pose)") {
+                    let frames = AdaptivePaneTestSupport.descendants(
+                        of: controller.view,
+                        matching: UIScrollView.self,
+                    ).map { $0.convert($0.bounds, to: controller.view) }
+                    // Native scroll frames can round a half point to a display pixel.
+                    return frames.contains { abs($0.minX) < 0.5 && abs($0.maxX - browseEnd) < 0.5 }
+                        && frames.contains {
+                            abs($0.minX - detailStart) < 0.5 && abs($0.maxX - pose.size.width) < 0.5
+                        }
+                }
+            }
+
+            let flatWidth = AdaptivePaneTestSupport.multiplePaneStyle.minimumControlsWidth
+            let book = SnapshotConfiguration.DuoPose.book
+            let fold = try #require(book.reservedRegions.first).frame
+            try await measurePanes(
+                in: .innerLandscape,
+                browseEnd: flatWidth,
+                detailStart: flatWidth,
+            )
+            try await measurePanes(in: book, browseEnd: fold.minX, detailStart: fold.maxX)
+            try await measurePanes(
+                in: .innerLandscape,
+                browseEnd: flatWidth,
+                detailStart: flatWidth,
+            )
+
+            let tabletop = SnapshotConfiguration.DuoPose.tabletop
+            let midpoint = tabletop.size.width / 2
+            try await measurePanes(in: tabletop, browseEnd: midpoint, detailStart: midpoint)
+            try await measurePanes(in: .innerPortrait, browseEnd: flatWidth, detailStart: flatWidth)
+        }
+    }
+
     @Test(arguments: [false, true])
     func calendarUsesLatestSelectionWhenLocationsMounts(initiallySelected: Bool) async throws {
         let report = PreviewSupport.loadedYearReportModel()
