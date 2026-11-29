@@ -35,23 +35,4 @@
         }
     }
 
-    @MainActor
-    func onboardingThemeSnapshot(
-        name: String,
-        configurations: [SnapshotConfiguration],
-        @ViewBuilder content: @escaping @MainActor () -> some View,
-    ) -> SnapshotCase {
-        whereThemeSnapshot(
-            name: name,
-            configurations: configurations,
-            prepareForCapture: {
-                await PreviewSupport.loadCardArtwork(
-                    for: OnboardingSampleHistory.regions,
-                    cache: PreviewSupport.snapshotArtworkCache,
-                )
-            },
-        ) {
-            content()
-        }
-    }
 #endif

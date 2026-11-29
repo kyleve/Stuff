@@ -25,19 +25,16 @@ struct OnboardingIntroPage: View {
     extension OnboardingIntroPage: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
             OnboardingPage.all.map { page in
-                // Welcome carries the shared shell's broad matrix; other artwork
-                // states retain focused text, annotation, and tablet coverage.
-                let configurations: [SnapshotConfiguration] = switch page.id {
-                    case .welcome:
-                        .fullContentScreenRepresentative
-                    case .automatic, .privacy:
-                        .fullContentPhoneLightDarkWithAX5AndAnnotations + [
-                            SnapshotConfiguration(device: .iPadFullContent),
-                        ]
-                }
-                return onboardingThemeSnapshot(
+                // The bounded pager can hide the end of a page at AX5. Capture the
+                // full scroll extent once per illustration; component suites own themes.
+                onboardingSnapshot(
                     name: String(describing: page.id),
-                    configurations: configurations,
+                    configurations: [
+                        SnapshotConfiguration(
+                            dynamicType: .accessibility5,
+                            device: .iPhoneFullContent,
+                        ),
+                    ],
                 ) {
                     OnboardingIntroPage(page: page, privacy: .defaults(isDebugBuild: false))
                         .background(OnboardingBackground())

@@ -15,12 +15,14 @@ struct OnboardingIllustration: View {
                     RegionSummaryCard(
                         regionDays: RegionDays(region: .california, days: 128),
                         variant: .compact,
+                        estimatedDays: DayBounds(lower: 224, upper: 232),
                         year: 2026,
                         showsRecordedPoints: false,
                     )
                     RegionSummaryCard(
                         regionDays: RegionDays(region: .newYork, days: 64),
                         variant: .compact,
+                        estimatedDays: DayBounds(lower: 113, upper: 121),
                         year: 2026,
                         showsRecordedPoints: false,
                     )
