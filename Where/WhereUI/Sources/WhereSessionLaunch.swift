@@ -41,6 +41,11 @@ struct WhereSessionLaunch: View {
         ) { session in
             WhereSessionDestination(model: model, session: session)
         }
+        .modifier(OnboardingWelcomePresentation(
+            model: model.onboardingWelcome,
+            destination: .init(phase: launcher.phase),
+            isPresentationVisible: isPresentationVisible,
+        ))
     }
 }
 

@@ -4,7 +4,7 @@ Where should welcome a traveler when the device confirms a stop in a new region.
 
 ## Planning checkpoint
 
-The owner requested planning, review and execution on November 29, 2026. The reviewed plan is at `c9ba19e51`, based on `a55869134`. All three steps are complete. The Settings changes landed on the feature branch in `6fe97c6b2`, the shared stop and card in `8365d27cd`, and opt-in arrival notifications in `a0552d72b`. Independent review, all 1,720 Where unit tests and all 75 Where UI snapshot tests across 67 suites passed. The numbered plans record the checks for each step.
+The owner requested planning, review and execution on November 29, 2026. The reviewed plan is at `c9ba19e51`, based on `a55869134`. All three steps are complete. The Settings changes landed on the feature branch in `6fe97c6b2`, the shared stop and card in `8365d27cd`, and opt-in arrival notifications in `a0552d72b`. After integrating the onboarding redesign from main at `f2a197cb6`, independent review, all 1,708 Where unit tests and all 78 Where UI snapshot tests across 70 suites passed. The numbered plans record the checks for each step.
 
 The implementation is ready for review. The linked issue is In Review. The owner reserved background wake and delivery timing during physical travel for field testing. [PR #624](https://github.com/kyleve/Stuff/pull/624) · [STU-354](https://linear.app/kve/issue/STU-354/add-region-welcome-choices-and-arrival-notifications-in-where-settings)
 

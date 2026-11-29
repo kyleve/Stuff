@@ -18,10 +18,10 @@
   user finishes choosing a world.
 - **At most one scope is active and log-routing at a time.** Logging out — a
   reset, or leaving a demo — releases and tears down the scope. Logging back in
-  builds a fresh one. Flyover is the narrow exception to "one open world". It
-  may retain one separately built, in-memory demo scope beside the active app
-  scope. It never activates or log-routes it. It never opens a second copy of
-  the real store. Guards:
+  builds a fresh one. Flyover and the DEBUG onboarding preview may retain separate
+  in-memory scopes beside the active app. Flyover never activates its scope.
+  The onboarding preview owns a separate model and logging system and never
+  starts a session. Both keep the real store closed in the sibling world. Guards:
   `WhereResetTests.loggingOutReleasesTheScopeBeforeTheNextLoginOpensOne`.
   `WhereFlyoverWorldTests.buildsASeededSiblingWithoutActivatingIt`.
 - **The onboarding gate declares `modes: .all`,** not the `.foreground`
@@ -66,7 +66,7 @@
   `authorized: true`. No surface nags about a permission the demo cannot obtain.
   Guard: `DemoModeTests.demoPresentsAFullyGrantedUser`.
 - **Views branch on `\.isInDemoMode`.** Seed once at `RootView` via
-  `demoMode(of:)`. Guard: `DemoModeEnvironmentTests`.
+  `whereEnvironment(_:)`. Guard: `WhereEnvironmentTests`.
 - App Intents answer from the demo store while it is active. That is
   process-scoped and self-correcting on exit. It is accepted rather than
   special-cased (#150).

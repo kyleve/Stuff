@@ -64,6 +64,7 @@
                 WhereLifecycleFailureView.flyoverData,
                 DataCompatibilityView.flyoverData,
                 OnboardingView.flyoverData,
+                OnboardingWelcomeView.flyoverData,
                 RegionPickerView.flyoverData,
                 RegionCustomizeView.flyoverData,
                 LocationsView.flyoverData,

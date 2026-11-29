@@ -285,7 +285,7 @@ public struct LifecycleContainer<
     /// state resolves to the *same* `.splash` case, so the splash keeps one
     /// identity (and its animation/caption timers) from `.launching` through
     /// the steps and the hold, instead of remounting at each boundary.
-    enum LaunchOverlay {
+    private enum LaunchOverlay {
         case splash(LifecycleStepContext?)
         case gate(LifecycleGateHandle)
         case failure(LifecycleFailure)
@@ -304,17 +304,7 @@ public struct LifecycleContainer<
     }
 
     private var launchOverlay: LaunchOverlay {
-        Self.overlay(for: runner.phase, canRevealReady: canRevealReady)
-    }
-
-    /// Pure so the surface decision — including the held-`.ready` case, which
-    /// depends on view `@State` and can't be reached from a test otherwise —
-    /// is checkable without hosting the container.
-    static func overlay(
-        for phase: LifecycleRunner<Launch>.Phase,
-        canRevealReady: Bool,
-    ) -> LaunchOverlay {
-        switch phase {
+        switch runner.phase {
             case .launching: .splash(nil)
             case let .running(context): .splash(context)
             case let .awaitingGate(handle): .gate(handle)

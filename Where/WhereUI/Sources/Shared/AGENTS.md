@@ -34,12 +34,12 @@ The [README](../../README.md#design-system) owns the stylesheet API.
 - Standard/Flat retain the `standard`/`alternate` identities. Standard is the base; resolve shared traits before applying theme overrides.
   Keep theme values and theme-specific trait decisions in their definition, and override application independent of selection/resolution.
   Omitted overrides inherit; explicit zero disables effects. Use `BModeVarying` for light/dark pairs and keep runtime region colors outside theme definitions.
-  Guards: `WhereThemeOverridesTests`, `WhereFlatThemeTests`.
+  Guard: `WhereThemeOverridesTests`.
 - Custom components support every theme through their owning style; views do not branch on theme.
   Reuse `matteSurface` for Flat. Keep its outline outside the clip without changing layout/hit bounds and use subtle pressed tint.
   Exclude glass, reflections, and glows from Flat's hierarchy; observe tilt only while visible sheen needs it.
   Preserve artwork/informational gradients, native system chrome, and lightweight widgets/snippets.
-  Guard: `WhereStylesheetSurfaceTreatmentTests`.
+  `RegionSummaryCardSnapshotTests` covers the rendered surfaces, and `TiltObservationModifierTests` checks tilt observation.
 
 ## Developer and welcome behavior
 

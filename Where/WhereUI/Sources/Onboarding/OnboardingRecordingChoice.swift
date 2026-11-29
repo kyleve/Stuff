@@ -6,41 +6,25 @@ import SwiftUI
 struct OnboardingRecordingChoice: View {
     let flow: OnboardingFlowModel
     @Environment(WhereModel.self) private var model
-    @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: stylesheet.spacing.xxxLarge) {
-                    Spacer(minLength: 0)
-                    Image(systemSymbol: flow.installationContext.currentDevice.kind.systemSymbol)
-                        .font(stylesheet.typography.onboardingIcon)
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
-                    OnboardingHeading(
-                        title: Text(recordingTitle),
-                        description: Text(String(localized: .onboardingRecordingDescription)),
-                    )
-                    Spacer(minLength: 0)
-
-                    VStack(spacing: stylesheet.spacing.large) {
-                        OnboardingRecordingSettings(flow: flow)
-                        // Request Always-location only after confirming enabled recording.
-                        OnboardingContinueButton { flow.finish(using: model) }
-                    }
-                    .disabled(
-                        flow.isFinishing || model.isCompletingOnboarding
-                            || flow.deviceDiscovery == .loading,
-                    )
-                }
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                .whereContentRoot()
-            }
-            .scrollBounceBehavior(.basedOnSize)
+        OnboardingScreen(
+            title: String(localized: recordingTitle),
+            detail: String(localized: .onboardingRecordingDescription),
+        ) {
+            OnboardingRecordingDeviceIcon(kind: flow.installationContext.currentDevice.kind)
+            Spacer(minLength: 0)
+            OnboardingRecordingSettings(flow: flow)
+                .disabled(isRecordingChoiceDisabled)
+        } actions: {
+            OnboardingAction(title: .onboardingContinue) { flow.finish(using: model) }
+                .disabled(isRecordingChoiceDisabled)
         }
         .task { await flow.discoverRecordingDevices(using: model) }
+    }
+
+    private var isRecordingChoiceDisabled: Bool {
+        flow.isFinishing || model.isCompletingOnboarding || flow.deviceDiscovery == .loading
     }
 
     private var recordingTitle: LocalizedStringResource {
@@ -49,6 +33,26 @@ struct OnboardingRecordingChoice: View {
             case .tablet: .onboardingRecordingTabletTitle
             case .computer, .watch, .other: .onboardingRecordingOtherTitle
         }
+    }
+}
+
+private struct OnboardingRecordingDeviceIcon: View {
+    let kind: RecordingDeviceKind
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        Image(systemSymbol: kind.systemSymbol)
+            .font(stylesheet.typography.onboardingIcon)
+            .foregroundStyle(Color.accentColor)
+            .padding(stylesheet.onboarding.padding)
+            .background {
+                if stylesheet.onboarding.usesOpaqueSurfaces {
+                    Circle().fill(stylesheet.onboarding.controlBackgroundColor)
+                } else {
+                    Circle().fill(.regularMaterial)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -68,6 +72,11 @@ private struct OnboardingRecordingSettings: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(stylesheet.onboarding.padding)
+        .background(
+            stylesheet.onboarding.controlBackgroundColor,
+            in: .rect(cornerRadius: stylesheet.onboarding.cornerRadius),
+        )
     }
 
     private var recordingRecommendation: LocalizedStringResource {
@@ -86,11 +95,16 @@ private struct OnboardingRecordingSettings: View {
 
 private struct OnboardingRecordingDiscovery: View {
     let discovery: OnboardingFlowModel.DeviceDiscovery
+    @MotionIsStatic private var motionIsStatic
 
     var body: some View {
         switch discovery {
             case .idle, .loading:
-                ProgressView(String(localized: .onboardingRecordingChecking))
+                if motionIsStatic {
+                    Label(String(localized: .onboardingRecordingChecking), systemSymbol: .icloud)
+                } else {
+                    ProgressView(String(localized: .onboardingRecordingChecking))
+                }
             case let .ready(recommendation):
                 if recommendation.recentRecordingDevice != nil {
                     Label(

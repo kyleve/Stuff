@@ -1,5 +1,4 @@
 import LifecycleKit
-import SFSafeSymbols
 import SwiftUI
 import UniformTypeIdentifiers
 @_spi(Testing) import WhereCore
@@ -11,20 +10,26 @@ struct OnboardingIntroPages: View {
     private let pages = OnboardingPage.all
 
     var body: some View {
-        VStack(spacing: stylesheet.spacing.xxxLarge) {
+        VStack(spacing: stylesheet.spacing.medium) {
             TabView(selection: $flow.page) {
                 ForEach(pages.indices, id: \.self) { index in
-                    OnboardingIntroPage(page: pages[index])
-                        .tag(index)
+                    // Keep headings below the native pager's top edge treatment.
+                    OnboardingIntroPage(
+                        page: pages[index],
+                        privacy: model.diagnosticReporting.effectiveConfiguration,
+                    )
+                    .padding(.top, stylesheet.onboarding.padding)
+                    .padding(.bottom, stylesheet.onboarding.pageIndicatorClearance)
+                    .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
-
-            OnboardingIntroFooter(flow: flow, pageCount: pages.count, model: model)
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .whereContentRoot()
+            .indexViewStyle(.page(backgroundDisplayMode: .always))
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            OnboardingIntroFooter(flow: flow, pageCount: pages.count, model: model)
+        }
+        .scrollEdgeEffectHidden()
         .fileImporter(
             isPresented: $flow.showImporter,
             allowedContentTypes: [.zip],
@@ -62,30 +67,6 @@ struct OnboardingIntroPages: View {
     }
 }
 
-private struct OnboardingIntroPage: View {
-    let page: OnboardingPage
-    @Environment(\.stylesheet) private var stylesheet
-
-    var body: some View {
-        GeometryReader { geometry in
-            VStack(spacing: stylesheet.spacing.xxxLarge) {
-                Spacer(minLength: 0)
-                Image(systemSymbol: page.symbol)
-                    .font(stylesheet.typography.onboardingIcon)
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
-                OnboardingHeading(title: Text(page.title), description: Text(page.description))
-                // Keep the final line clear of the page indicator while scrolling.
-                Spacer(minLength: stylesheet.spacing.xxxLarge)
-            }
-            .padding(.horizontal, stylesheet.spacing.xxxLarge)
-            .frame(minHeight: geometry.size.height)
-            .whereScreenRoot(padding: .none)
-            .scrollBounceBehavior(.basedOnSize)
-        }
-    }
-}
-
 private struct OnboardingIntroFooter: View {
     let flow: OnboardingFlowModel
     let pageCount: Int
@@ -93,19 +74,31 @@ private struct OnboardingIntroFooter: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        VStack(spacing: stylesheet.spacing.medium) {
-            OnboardingContinueButton { withAnimation { flow.advanceIntro(pageCount: pageCount) } }
-            // Returning users can skip the manual setup by restoring a backup;
-            // the restore's progress replaces the intro with the loading view.
-            Button(String(localized: .onboardingRestoreBackup)) { flow.showImporter = true }
-                .controlSize(.large)
+        OnboardingFooter {
+            OnboardingAction(title: .onboardingContinue) {
+                withAnimation(stylesheet.motion.reducedReveal) {
+                    flow.advanceIntro(pageCount: pageCount)
+                }
+            }
 
-            // And anyone can look around first, without handing over a
-            // location permission or leaving anything on their device.
-            Button(String(localized: .onboardingTryDemo)) { flow.enterDemoMode(using: model) }
-                .controlSize(.large)
+            OnboardingIntroSecondaryActions(flow: flow, model: model)
+                .font(.subheadline)
         }
         .disabled(flow.intro.isBuildingDemo)
+    }
+}
+
+private struct OnboardingIntroSecondaryActions: View {
+    let flow: OnboardingFlowModel
+    let model: WhereModel
+
+    var body: some View {
+        OnboardingAction(title: .onboardingRestoreBackup, prominence: .secondary) {
+            flow.showImporter = true
+        }
+        OnboardingAction(title: .onboardingTryDemo, prominence: .secondary) {
+            flow.enterDemoMode(using: model)
+        }
     }
 }
 

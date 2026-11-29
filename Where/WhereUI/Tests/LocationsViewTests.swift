@@ -482,7 +482,7 @@ struct LocationsViewTestsDuo {
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: report, navigation: navigation)
-                .environment(world.session).environment(world.model)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
         @MainActor func controllers(_ root: UIViewController) -> [UIViewController] {

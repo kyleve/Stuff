@@ -29,7 +29,6 @@ struct RegionPickerContent: View {
                     }
                 }
             }
-            .listStyle(.plain)
             .scrollDismissesKeyboard(.interactively)
             .whereFormRoot()
             .onChange(of: model.draft.selectedRegions.count) { previous, current in

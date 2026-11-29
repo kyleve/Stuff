@@ -62,6 +62,24 @@ struct LaunchSplashView: View {
         /// that happens to be slow. Nothing to fade in: the wait is expected,
         /// and saying so late would read as something having gone wrong.
         case work(title: String, subtitle: String)
+        /// Successful onboarding, shown while the prepared destination warms behind its cover.
+        case welcome
+
+        var title: String {
+            switch self {
+                case .slowLaunchReassurance: String(localized: .launchCaptionTitle)
+                case let .work(title, _): title
+                case .welcome: String(localized: .onboardingCompletionTitle)
+            }
+        }
+
+        var subtitle: String {
+            switch self {
+                case .slowLaunchReassurance: String(localized: .launchCaptionSubtitle)
+                case let .work(_, subtitle): subtitle
+                case .welcome: String(localized: .onboardingCompletionSubtitle)
+            }
+        }
     }
 
     private let caption: Caption
@@ -86,22 +104,8 @@ struct LaunchSplashView: View {
         switch caption {
             case .slowLaunchReassurance:
                 _showCaption = State(initialValue: previewShowsCaption)
-            case .work:
+            case .work, .welcome:
                 _showCaption = State(initialValue: true)
-        }
-    }
-
-    private var captionTitle: String {
-        switch caption {
-            case .slowLaunchReassurance: String(localized: .launchCaptionTitle)
-            case let .work(title, _): title
-        }
-    }
-
-    private var captionSubtitle: String {
-        switch caption {
-            case .slowLaunchReassurance: String(localized: .launchCaptionSubtitle)
-            case let .work(_, subtitle): subtitle
         }
     }
 
@@ -122,8 +126,7 @@ struct LaunchSplashView: View {
 
             if showCaption {
                 LaunchSplashCaptionPlacement(
-                    title: captionTitle,
-                    subtitle: captionSubtitle,
+                    caption: caption,
                     bottomInset: stylesheet.size.launchCaptionBottomInset,
                 )
             }
@@ -133,7 +136,7 @@ struct LaunchSplashView: View {
         .ignoresSafeArea()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            showCaption ? captionTitle : String(localized: .launchAccessibilityLabel),
+            showCaption ? caption.title : String(localized: .launchAccessibilityLabel),
         )
         .task {
             // A `.work` caption is already showing and never changes; only the
@@ -154,24 +157,41 @@ struct LaunchSplashView: View {
 }
 
 private struct LaunchSplashCaptionPlacement: View {
-    let title: String
-    let subtitle: String
+    let caption: LaunchSplashView.Caption
     let bottomInset: CGFloat
 
     var body: some View {
         VStack {
             Spacer()
-            LaunchSplashCaption(title: title, subtitle: subtitle)
+            LaunchSplashCaption(caption: caption)
                 .padding(.bottom, bottomInset)
         }
         .transition(.opacity)
     }
 }
 
+private struct LaunchSplashCaption: View {
+    let caption: LaunchSplashView.Caption
+    @Environment(\.stylesheet.spacing) private var spacing
+
+    var body: some View {
+        Group {
+            switch caption {
+                case .welcome: OnboardingHeader(title: caption.title, detail: caption.subtitle)
+                case .slowLaunchReassurance, .work:
+                    LaunchSplashCaptionText(title: caption.title, subtitle: caption.subtitle)
+            }
+        }
+        .foregroundStyle(.primary)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, spacing.xxxLarge)
+    }
+}
+
 /// The text below the icon — the slow-launch reassurance, or the named
 /// work being waited on. The radar and pulsing icon already say "working",
 /// so this is just text, pinned light since the backdrop is always dark.
-private struct LaunchSplashCaption: View {
+private struct LaunchSplashCaptionText: View {
     let title: String
     let subtitle: String
     @Environment(\.stylesheet.spacing) private var spacing
@@ -184,9 +204,6 @@ private struct LaunchSplashCaption: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
-        .foregroundStyle(.primary)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, spacing.xxxLarge)
     }
 }
 

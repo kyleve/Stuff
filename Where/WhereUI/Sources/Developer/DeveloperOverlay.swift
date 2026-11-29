@@ -13,8 +13,8 @@
     /// directly over the app; its clear backdrop consumes an outside tap without
     /// visually dimming the app. Choosing a route replaces the menu with the
     /// selected tool in a Liquid Glass HUD — draggable, resizable, and able to
-    /// grow into an inset full-screen modal. Flyover is the exception: it owns an
-    /// independent navigation domain and opens in a full-screen cover.
+    /// grow into an inset full-screen modal. Flyover and the onboarding preview each own
+    /// their navigation and open in a full-screen cover.
     ///
     /// The floating HUD reports its footprint through
     /// ``DeveloperOverlayInsetKey`` so app content scrolls clear of it. The tool
@@ -29,8 +29,10 @@
 
         @State private var model: DeveloperOverlayModel
         @State private var isPresentingFlyover = false
+        @State private var isPresentingOnboarding = false
         @State private var isPresentingDemoConfiguration = false
         @Environment(\.stylesheet) private var stylesheet
+        @Environment(WhereModel.self) private var appModel
         @Environment(WhereDeveloperLaunchController.self) private var launchController:
             WhereDeveloperLaunchController?
 
@@ -57,6 +59,12 @@
             .fullScreenCover(isPresented: $isPresentingFlyover) {
                 WhereFlyoverPresentationView()
             }
+            .fullScreenCover(isPresented: $isPresentingOnboarding) {
+                DeveloperOnboardingView(
+                    deviceKind: appModel.installationRecordingContext.currentDevice.kind,
+                    diagnostics: appModel.diagnosticReporting.effectiveConfiguration,
+                )
+            }
             .sheet(isPresented: $isPresentingDemoConfiguration) {
                 if let launchController {
                     DeveloperDemoLaunchSheet(controller: launchController)
@@ -73,10 +81,14 @@
             }
         }
 
-        private func configureDemo() {
+        private func closeMenu() {
             withAnimation(stylesheet.developerOverlay.menu.motion.animation) {
                 model.closeMenu()
             }
+        }
+
+        private func configureDemo() {
+            closeMenu()
             isPresentingDemoConfiguration = true
         }
 
@@ -87,10 +99,11 @@
                         model.open(tool)
                     }
                 case .flyover:
-                    withAnimation(stylesheet.developerOverlay.menu.motion.animation) {
-                        model.closeMenu()
-                    }
+                    closeMenu()
                     isPresentingFlyover = true
+                case .onboarding:
+                    closeMenu()
+                    isPresentingOnboarding = true
             }
         }
     }
@@ -142,7 +155,8 @@
         var body: some View {
             WhereFlyoverView()
                 .overlay(alignment: .topLeading) {
-                    WhereFlyoverCloseButton(action: dismiss.callAsFunction)
+                    DeveloperPreviewCloseButton(action: dismiss.callAsFunction)
+                        .padding()
                 }
         }
     }
@@ -151,7 +165,7 @@
         WhereFlyoverPresentationView()
     }
 
-    private struct WhereFlyoverCloseButton: View {
+    struct DeveloperPreviewCloseButton: View {
         let action: () -> Void
 
         var body: some View {
@@ -163,7 +177,6 @@
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
             .buttonBorderShape(.circle)
-            .padding()
         }
     }
 
