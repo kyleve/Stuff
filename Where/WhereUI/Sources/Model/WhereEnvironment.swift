@@ -4,11 +4,14 @@ import SwiftUI
     import PeriscopeTools
 #endif
 
-/// A complete app world, or a sibling world that cannot inherit app integrations.
-/// The app derives its session from its model; isolated hosts must choose a session explicitly.
+/// The world a Where view hierarchy reads from its environment.
 @MainActor
 enum WhereEnvironment {
+    /// The running app. Follows the model's active session and supplies this host's integrations.
     case app(App)
+
+    /// A self-contained demo or preview. The host chooses its session (nil during onboarding)
+    /// and clears inherited app integrations so actions stay inside the preview.
     case isolated(model: WhereModel, session: WhereSession?)
 
     struct App {
