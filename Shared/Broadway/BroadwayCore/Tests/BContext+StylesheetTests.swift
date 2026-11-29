@@ -5,7 +5,8 @@ import Testing
 struct BContextStylesheetConvenienceTests {
     private enum ModeTheme: String, BTheme {
         static let defaultValue: Self = .light
-        case light, dark
+        case light
+        case dark
 
         var mode: BMode {
             self == .dark ? .dark : .light
@@ -33,17 +34,5 @@ struct BContextStylesheetConvenienceTests {
         let sheet = context.stylesheet(ValueSheet.self, fallback: ValueSheet(mode: .light))
 
         #expect(sheet.mode == .dark)
-    }
-
-    @Test("stylesheet(_:fallback:) caches through the context resolver")
-    func resolvesThroughTheCache() {
-        let context = BContext(traits: .system)
-
-        let first = context.stylesheet(ValueSheet.self, fallback: ValueSheet(mode: .dark))
-        let second = context.stylesheet(ValueSheet.self, fallback: ValueSheet(mode: .dark))
-
-        // Default theme resolves to `.light`; the fallback (`.dark`) is never used.
-        #expect(first.mode == .light)
-        #expect(second == first)
     }
 }

@@ -12,51 +12,226 @@ struct LocationsViewTests {
     @Test func screenCompositionKeepsViewValuesWithinStackBudget() {
         #expect(MemoryLayout<LocationsView.Body>.size < 16384)
     }
+
+    @MainActor
+    @Test func returningToASelectedRegionReusesItsOpeningButReselectionGetsFreshZoom() throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let navigation = LocationsView.Navigation(report: report)
+        navigation.select(region: .california)
+        let first = try #require(navigation.calendar)
+        first.zoom.mode = .overview
+
+        navigation.compactColumn = .sidebar
+        navigation.select(region: .california)
+        #expect(navigation.calendar === first)
+        #expect(navigation.compactColumn == .detail)
+
+        navigation.toggleSelection(of: .california)
+        navigation.select(region: .california)
+        let reopened = try #require(navigation.calendar)
+        #expect(reopened.id != first.id)
+        #expect(reopened.zoom.mode == .detail)
+        #expect(first.zoom.mode == .overview)
+    }
 }
 
 /// These tests resize native navigation in the shared test host window.
 @MainActor
 @Suite(.serialized)
 struct LocationsViewTestsDuo {
-    @Test func openingWithoutARegionShowsAnEmptyDetailUntilSelection() async throws {
+    @Test func expandedScrollViewsResizeAcrossFlatAndFoldedPoses() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, initialRegion: .california)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            @MainActor func measurePanes(
+                in pose: SnapshotConfiguration.DuoPose,
+                browseEnd: CGFloat,
+                detailStart: CGFloat,
+            ) async throws {
+                try await AdaptivePaneTestSupport.resize(controller, state: state, to: pose)
+                try await waitForStage("Locations scroll frames in \(pose)") {
+                    let frames = AdaptivePaneTestSupport.descendants(
+                        of: controller.view,
+                        matching: UIScrollView.self,
+                    ).map { $0.convert($0.bounds, to: controller.view) }
+                    // Native scroll frames can round a half point to a display pixel.
+                    return frames.contains { abs($0.minX) < 0.5 && abs($0.maxX - browseEnd) < 0.5 }
+                        && frames.contains {
+                            abs($0.minX - detailStart) < 0.5 && abs($0.maxX - pose.size.width) < 0.5
+                        }
+                }
+            }
+
+            let flatWidth = AdaptivePaneTestSupport.multiplePaneStyle.minimumControlsWidth
+            let book = SnapshotConfiguration.DuoPose.book
+            let fold = try #require(book.reservedRegions.first).frame
+            try await measurePanes(
+                in: .innerLandscape,
+                browseEnd: flatWidth,
+                detailStart: flatWidth,
+            )
+            try await measurePanes(in: book, browseEnd: fold.minX, detailStart: fold.maxX)
+            try await measurePanes(
+                in: .innerLandscape,
+                browseEnd: flatWidth,
+                detailStart: flatWidth,
+            )
+
+            let tabletop = SnapshotConfiguration.DuoPose.tabletop
+            let midpoint = tabletop.size.width / 2
+            try await measurePanes(in: tabletop, browseEnd: midpoint, detailStart: midpoint)
+            try await measurePanes(in: .innerPortrait, browseEnd: flatWidth, detailStart: flatWidth)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func calendarUsesLatestSelectionWhenLocationsMounts(initiallySelected: Bool) async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let navigation = LocationsView.Navigation(report: report)
+        if initiallySelected {
+            navigation.select(region: .california)
+        }
+        let screen = LocationsView(report: report, navigation: navigation)
+        navigation.toggleSelection(of: .california)
+
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            screen
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .innerPortrait)
+            let emptyTitle = String(localized: .locationsNoRegionTitle)
+            let showYear = String(localized: .calendarShowYear)
+            try await waitForStage("calendar matches the selection made before mounting") {
+                HostedAccessibility.isVisible(emptyTitle, in: controller.view) == initiallySelected
+                    && HostedAccessibility
+                    .isVisible(showYear, in: controller.view) != initiallySelected
+            }
+        }
+    }
+
+    @Test func interruptedCardSelectionsShowOnlyTheLastRegionsDays() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        for region in [Region.california, .newYork] {
+            report.preferences.setCalendarOverview(true, forKey: .region(region))
+        }
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .innerPortrait)
+            let view = try #require(controller.view)
+            let emptyTitle = String(localized: .locationsNoRegionTitle)
+            @MainActor func selected(_ region: Region) -> Bool {
+                HostedAccessibility.objects(in: view).contains {
+                    $0.accessibilityLabel?.hasPrefix("\(region.localizedName):") == true
+                        && $0.accessibilityTraits.contains([.button, .selected])
+                }
+            }
+            // May has days in both regions. Its spoken date spans follow the same filter
+            // as the colored days, while its heading always lists both regions' totals.
+            @MainActor func visibleMayValues() -> [String] {
+                let bounds = view.convert(view.bounds, to: nil)
+                return HostedAccessibility.objects(in: view).compactMap {
+                    guard $0.accessibilityLabel?.hasPrefix("May ") == true,
+                          $0.accessibilityFrame.intersects(bounds)
+                    else { return nil }
+                    return $0.accessibilityValue
+                }
+            }
+            @MainActor func showsMay(for region: Region, excluding other: Region) -> Bool {
+                let values = visibleMayValues()
+                return !values.isEmpty && values.allSatisfy {
+                    $0.contains(region.localizedName) && !$0.contains(other.localizedName)
+                }
+            }
+
+            try await tapCard(for: .california, in: view)
+            try await waitForStage("California days in the visible May grid") {
+                selected(.california) && showsMay(for: .california, excluding: .newYork)
+            }
+            try await tapCard(for: .newYork, in: view)
+            // Interrupt the switch as soon as the card responds. Then reopen the region
+            // as soon as its selection clears, without waiting for either calendar to settle.
+            try await waitForStage("New York card selected") { selected(.newYork) }
+            try await tapCard(for: .newYork, in: view)
+            try await waitForStage("New York card deselected") { !selected(.newYork) }
+            try await tapCard(for: .newYork, in: view)
+            try await waitForStage("reopened New York days in the visible May grid") {
+                selected(.newYork) && showsMay(for: .newYork, excluding: .california)
+            }
+            try await tapCard(for: .newYork, in: view)
+            try await waitForStage("empty detail without calendar days") {
+                HostedAccessibility.isVisible(emptyTitle, in: view) && visibleMayValues().isEmpty
+            }
+        }
+    }
+
+    @Test func regionCardsSwitchAndClearTheExpandedCalendar() async throws {
         let world = try await WhereFlyoverWorld.build()
+        world.report.preferences.setCalendarOverview(true, forKey: .region(.newYork))
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: world.report)
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
         try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
             let emptyTitle = String(localized: .locationsNoRegionTitle)
+            let showYear = String(localized: .calendarShowYear)
+            let showMonths = String(localized: .calendarShowMonths)
+            @MainActor func isVisible(_ label: String) -> Bool {
+                HostedAccessibility.isVisible(label, in: controller.view)
+            }
+            @MainActor func calendarTitle(for region: Region) -> String {
+                WhereFormat.calendarRegionTitle(region: region, year: world.report.selectedYear)
+            }
             try await AdaptivePaneTestSupport.resize(controller, state: state, to: .innerPortrait)
             try await waitForStage("empty detail on the open Duo") {
-                HostedAccessibility.isVisible(emptyTitle, in: controller.view)
+                isVisible(emptyTitle)
             }
-            #expect(HostedAccessibility.isVisible(
-                String(localized: .calendarShowYear),
-                in: controller.view,
-            ) == false)
+            #expect(isVisible(String(localized: .primaryCalendar)) == false)
+            #expect(isVisible(showYear) == false)
 
-            let card = try #require(HostedAccessibility.objects(in: controller.view).first {
-                $0.accessibilityLabel?.hasPrefix("California:") == true
-                    && $0.accessibilityTraits.contains(.button)
-            })
-            if let control = card as? UIControl { control.sendActions(for: .touchUpInside) }
-            else { try #require(card.accessibilityActivate()) }
-
-            let calendarTitle = WhereFormat.calendarRegionTitle(
-                region: .california,
-                year: world.report.selectedYear,
-            )
-            try await waitForStage("selected region calendar") {
-                HostedAccessibility.isVisible(calendarTitle, in: controller.view)
+            let californiaTitle = calendarTitle(for: .california)
+            let newYorkTitle = calendarTitle(for: .newYork)
+            try await tapCard(for: .california, in: controller.view)
+            try await waitForStage("California detail calendar") {
+                isVisible(californiaTitle) && isVisible(showYear) && !isVisible(emptyTitle)
             }
-            #expect(HostedAccessibility.isVisible(emptyTitle, in: controller.view) == false)
+            try await tapCard(for: .newYork, in: controller.view)
+            try await waitForStage("New York calendar in its saved overview mode") {
+                isVisible(newYorkTitle) && isVisible(showMonths) && !isVisible(showYear)
+            }
+            try await tapCard(for: .newYork, in: controller.view)
+            try await waitForStage("empty detail after deselecting New York") {
+                isVisible(emptyTitle) && !isVisible(newYorkTitle) && !isVisible(showMonths)
+            }
+            #expect(world.report.preferences.calendarOverview(forKey: .region(.newYork)) == true)
+
+            try await tapCard(for: .california, in: controller.view)
+            try await waitForStage("California detail after reselection") {
+                isVisible(californiaTitle) && isVisible(showYear) && !isVisible(emptyTitle)
+            }
+
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .outerPortrait)
+            try await waitForStage("selected region calendar stays open when folded") {
+                isVisible(californiaTitle) && isVisible(showYear)
+            }
         }
     }
 
     @Test func estimateCardFollowsVisibleLocationsPanes() async throws {
         let world = try await WhereFlyoverWorld.build()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: world.report)
         navigation.select(region: .california)
         let state = AdaptivePaneHostState()
         let browse = ScrollPositionCapture()
@@ -90,7 +265,9 @@ struct LocationsViewTestsDuo {
                 guard let target = calendar.binding?.wrappedValue
                     .viewID(type: CalendarPresentationState.Target.self)
                 else { return false }
-                if case .estimate = target { return true }
+                if case .estimate = target {
+                    return true
+                }
                 return false
             }
             let estimate = try #require(calendar.binding?.wrappedValue
@@ -109,7 +286,9 @@ struct LocationsViewTestsDuo {
                 guard let target = calendar.binding?.wrappedValue
                     .viewID(type: CalendarPresentationState.Target.self)
                 else { return false }
-                if case .month = target { return true }
+                if case .month = target {
+                    return true
+                }
                 return false
             }
             let position = try #require(browse.binding)
@@ -144,7 +323,7 @@ struct LocationsViewTestsDuo {
 
     @Test func selectedRegionIsIndicatedOnlyBesideItsCalendar() async throws {
         let world = try await WhereFlyoverWorld.build()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: world.report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: world.report, navigation: navigation)
@@ -181,7 +360,7 @@ struct LocationsViewTestsDuo {
 
     @Test func initialBrowsePositionFollowsInsetsUntilARegionIsRestored() async throws {
         let world = try await WhereFlyoverWorld.build()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: world.report)
         let store = BScrollRestorationStore()
         let capture = ScrollPositionCapture()
         let host = UIHostingController(rootView: LocationsBrowsePane(
@@ -299,11 +478,11 @@ struct LocationsViewTestsDuo {
         let world = try await WhereFlyoverWorld.build()
         let report = PreviewSupport.flightYearReportModel(state: .ready)
         _ = try #require(report.liveFlightReview)
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: report, navigation: navigation)
-                .environment(world.session).environment(world.model)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
         @MainActor func controllers(_ root: UIViewController) -> [UIViewController] {
@@ -329,8 +508,11 @@ struct LocationsViewTestsDuo {
                 .first {
                     $0.accessibilityHint == String(localized: .flightStatusOpenReview)
                 })
-            if let control = banner as? UIControl { control.sendActions(for: .touchUpInside) }
-            else { try #require(banner.accessibilityActivate()) }
+            if let control = banner as? UIControl {
+                control.sendActions(for: .touchUpInside)
+            } else {
+                try #require(banner.accessibilityActivate())
+            }
             try await waitForStage("flight review sheet") {
                 controller.presentedViewController != nil
             }
@@ -345,11 +527,20 @@ struct LocationsViewTestsDuo {
             }
             let done = try #require(HostedAccessibility.objects(in: sheet.view)
                 .first { $0.accessibilityLabel == "Done" })
-            if let control = done as? UIControl { control.sendActions(for: .touchUpInside) }
-            else { try #require(done.accessibilityActivate()) }
+            if let control = done as? UIControl {
+                control.sendActions(for: .touchUpInside)
+            } else {
+                try #require(done.accessibilityActivate())
+            }
             try await waitForStage("return from flight review") {
                 controller.presentedViewController == nil
             }
+        }
+    }
+
+    private func tapCard(for region: Region, in view: UIView) async throws {
+        try await activateHostedButton(region.localizedName, in: view) {
+            $0.hasPrefix("\(region.localizedName):")
         }
     }
 
@@ -375,7 +566,7 @@ struct LocationsViewTestsDuo {
         await store.enableFirstSamplesGate()
         let olderRead = Task { await report.select(year: 2024) }
         await store.awaitFirstSamplesCall()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: report)
         navigation.select(region: .california)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {

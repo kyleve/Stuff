@@ -39,7 +39,9 @@ actor RegionOutlinePathCache {
         for region: Region,
         outlines: [RegionOutline],
     ) -> RegionArtworkProjection? {
-        if let cached = projections[region] { return cached }
+        if let cached = projections[region] {
+            return cached
+        }
         let projection = RegionArtworkProjection(outlines: outlines)
         projections[region] = projection
         return projection
@@ -47,13 +49,17 @@ actor RegionOutlinePathCache {
 
     func path(for region: Region, resolution: Resolution) async -> Path {
         let key = Key(region: region, resolution: resolution)
-        if let cached = paths[key] { return cached }
+        if let cached = paths[key] {
+            return cached
+        }
 
         let fullOutlines = await RegionGeometryCatalog.displayOutlines(for: region)
         guard !Task.isCancelled else { return Path() }
         // Another caller may have populated this key while the actor was
         // suspended on RegionKit's cache.
-        if let cached = paths[key] { return cached }
+        if let cached = paths[key] {
+            return cached
+        }
 
         guard let projection = projection(for: region, outlines: fullOutlines)
         else { return Path() }
@@ -88,6 +94,18 @@ actor RegionOutlinePathCache {
         paths[key] = built
         return built
     }
+
+    #if DEBUG
+        /// Loads the paths a snapshot will draw into this cache before capture.
+        func prewarm(_ regions: [Region], at resolutions: [Resolution]) async {
+            for region in regions {
+                for resolution in resolutions {
+                    guard !Task.isCancelled else { return }
+                    _ = await path(for: region, resolution: resolution)
+                }
+            }
+        }
+    #endif
 
     /// Projects raw fixes into the same local coordinate space as every cached
     /// path. Selection remains UI policy and is applied by the card after this

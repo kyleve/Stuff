@@ -27,8 +27,12 @@ struct UpdateBrowserTestHost: View {
             UpdateChannelsView(model: model)
                 .onAppear { navigation.visiblePage = .channels }
                 .navigationDestination(for: UpdateBrowserView.Route.self) { route in
-                    route.destination(model: model, branding: InstallerPreview.branding)
-                        .onAppear { navigation.visiblePage = .destination(route) }
+                    UpdateBrowserDestination(
+                        route: route,
+                        model: model,
+                        branding: InstallerPreview.branding,
+                    )
+                    .onAppear { navigation.visiblePage = .destination(route) }
                 }
         }
         .installerBroadwayRoot()
@@ -37,6 +41,8 @@ struct UpdateBrowserTestHost: View {
 
 @MainActor
 func installerNavigationController(in controller: UIViewController) -> UINavigationController? {
-    if let navigation = controller as? UINavigationController { return navigation }
+    if let navigation = controller as? UINavigationController {
+        return navigation
+    }
     return controller.children.lazy.compactMap { installerNavigationController(in: $0) }.first
 }

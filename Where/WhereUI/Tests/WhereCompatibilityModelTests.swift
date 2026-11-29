@@ -103,13 +103,19 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { harness.isOpening }
         let retirement = Task { await model.shutdownForCompatibility() }
         try await waitForAsync {
-            if case .retiring = model.startupState { true } else { false }
+            if case .retiring = model.startupState {
+                true
+            } else {
+                false
+            }
         }
         #expect(harness.opens == 1)
         harness.releaseOpen()
         await #expect(throws: CancellationError.self) { try await first.value }
         await retirement.value
-        if model.activeScope == nil { _ = try await model.resolveScope() }
+        if model.activeScope == nil {
+            _ = try await model.resolveScope()
+        }
         #expect(harness.opens == 2)
         #expect(harness.stores.first?.store == nil)
         await model.shutdownForCompatibility()
@@ -192,6 +198,58 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { finished && !model.isCompletingOnboarding }
     }
 
+    @Test func compatibilityRetirementCancelsDemoDuringItsOwnLogout() async throws {
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+            now: earlyJanuaryDemoDate,
+        )
+        await model.compatibility.refresh(model: model)
+        let demo = try await model.makeDemoScope()
+        let logout = CompatibilityWorkHold()
+        model.onLoggedOut = { await logout.wait() }
+        var activated: Bool?
+        model.performOnboarding { activated = await model.activateDemo(demo) }
+        try await waitForAsync { logout.isWaiting }
+
+        await transport.setRejectsReads(true)
+        await model.compatibility.refresh(model: model)
+        #expect(!model.compatibility.coordinator.state.allowsStore)
+        let retirement = Task.immediate { await model.shutdownForCompatibility() }
+        await transport.setRejectsReads(false)
+        await model.compatibility.refresh(model: model)
+        #expect(model.compatibility.coordinator.state.allowsStore)
+        logout.release()
+        await retirement.value
+        #expect(activated == false)
+        #expect(!model.isCompletingOnboarding)
+        #expect(model.activeScope == nil)
+    }
+
+    @Test func cancelledOnboardingCannotWaitOnItsOwnRetirement() async throws {
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: LaunchCompatibilityTransport(version: 1),
+        )
+        let hold = CompatibilityWorkHold()
+        model.performOnboarding {
+            await hold.wait()
+            await #expect(throws: CancellationError.self) { try await model.resolveScope() }
+            await model.endSession()
+        }
+        try await waitForAsync { hold.isWaiting }
+        let retirement = Task.immediate { await model.shutdownForCompatibility() }
+        hold.release()
+        try await waitForAsync { !model.isCompletingOnboarding }
+        await retirement.value
+        #expect(model.activeScope == nil)
+    }
+
     @Test func retirementCancelsOnboardingAndPreservesInstallationState() async throws {
         let harness = CompatibilityLaunchHarness()
         let model = model(
@@ -214,7 +272,11 @@ struct WhereCompatibilityModelTests {
             retirementFinished = true
         }
         try await waitForAsync {
-            if case .retiring = model.startupState { true } else { false }
+            if case .retiring = model.startupState {
+                true
+            } else {
+                false
+            }
         }
         #expect(!retirementFinished)
         #expect(model.isCompletingOnboarding)
@@ -342,10 +404,12 @@ struct WhereCompatibilityModelTests {
             try await activateButton(updatesLabel, in: controller.view)
             let updates = try await presentedSheet(from: controller)
 
-            try await activateButton("Other Builds", in: updates.view)
-            let browser = try await presentedSheet(from: updates)
-            try await activateButton(doneLabel, in: browser.view)
-            try await waitForAsync { updates.presentedViewController == nil }
+            for _ in 0 ..< 2 {
+                try await activateButton("Other Builds", in: updates.view)
+                let browser = try await presentedSheet(from: updates)
+                try await activateButton(doneLabel, in: browser.view)
+                try await waitForAsync { updates.presentedViewController == nil }
+            }
 
             try await activateButton(doneLabel, in: updates.view)
             try await waitForAsync {
@@ -361,8 +425,10 @@ struct WhereCompatibilityModelTests {
 
     private func activateButton(_ label: String, in view: UIView) async throws {
         try await waitForAsync { HostedAccessibility.isVisible(label, in: view) }
-        let button = try #require(HostedAccessibility.objects(in: view)
-            .first { $0.accessibilityLabel == label })
+        let button = try #require(HostedAccessibility.objects(in: view).first {
+            $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button)
+                && $0.accessibilityFrame.intersects(view.convert(view.bounds, to: nil))
+        }, "Visible button named \(label)")
         if let control = button as? UIControl {
             control.sendActions(for: .touchUpInside)
         } else {

@@ -1,14 +1,14 @@
-import Observation
-#if DEBUG
-    @_spi(Testing) import InstallerKitUI
-#endif
 import BroadwayUI
 import InstallerKit
+import Observation
 import RegionKit
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+#if DEBUG
+    @_spi(Testing) import InstallerKitUI
+#endif
 
 /// Settings tab: an iOS-Settings-style top-level list of icon rows that drill
 /// into grouped sub-screens — App Updates for eligible builds, then Data (attachments, logged days,
@@ -18,9 +18,8 @@ import WhereCore
 ///
 /// The top level owns nothing but navigation; behavior lives in the sub-screens
 /// (`DevicesSettingsView`, `AlertsSettingsView`, …). The scene injects its report.
-/// This view owns the backup and reminders models above the native navigation container;
-/// the `WhereSession` coordinator (recording/location) and
-/// `WhereModel` (reset) come from the environment via the sub-screens.
+/// Each destination owns its editing state. Sub-screens get the session and
+/// app coordinators from the environment.
 struct SettingsView: View {
     @MainActor @Observable
     final class Navigation {
@@ -35,7 +34,9 @@ struct SettingsView: View {
                 guard route != newValue else { return }
                 route = newValue
                 path = NavigationPath()
-                if newValue != nil { compactColumn = .detail }
+                if newValue != nil {
+                    compactColumn = .detail
+                }
             }
         }
 
@@ -45,8 +46,6 @@ struct SettingsView: View {
 
     let report: YearReportModel
     let recordingWarning: RecordingConfigurationWarningModel
-    @State private var backup: BackupModel
-    @State private var reminders: RemindersSettingsModel
     @State private var navigation: SettingsView.Navigation
 
     @Environment(\.stylesheet) private var stylesheet
@@ -58,18 +57,14 @@ struct SettingsView: View {
         initialRoute: SettingsRoute? = nil,
     ) {
         let navigation = navigation ?? SettingsView.Navigation()
-        if let initialRoute { navigation.selectedRoute = initialRoute }
+        if let initialRoute {
+            navigation.selectedRoute = initialRoute
+        }
         _navigation = State(initialValue: navigation)
         self.report = report
         self.recordingWarning = recordingWarning ?? RecordingConfigurationWarningModel(
             preferences: report.preferences,
         )
-        _backup = State(initialValue: BackupModel(services: report.services))
-        _reminders = State(initialValue: RemindersSettingsModel(
-            services: report.services,
-            preferences: report.preferences,
-            now: report.now,
-        ))
     }
 
     var body: some View {
@@ -88,24 +83,10 @@ struct SettingsView: View {
                 ideal: stylesheet.adaptivePane.minimumDetailWidth,
             )
         } detail: {
-            NavigationStack(path: $navigation.path) {
-                Group {
-                    if let route = navigation.selectedRoute {
-                        destination(for: route)
-                    } else {
-                        ContentUnavailableView(
-                            String(localized: .settingsTitle),
-                            systemSymbol: .gearshape,
-                        )
-                    }
-                }
-                .navigationDestination(for: SettingsRoute.self) { route in
-                    destination(for: route)
-                }
-            }
-            .navigationSplitViewColumnWidth(
-                min: stylesheet.adaptivePane.minimumDetailWidth,
-                ideal: stylesheet.adaptivePane.minimumDetailWidth,
+            SettingsDetailColumn(
+                navigation: navigation,
+                report: report,
+                minimumWidth: stylesheet.adaptivePane.minimumDetailWidth,
             )
         }
         .navigationSplitViewStyle(.balanced)
@@ -121,11 +102,6 @@ struct SettingsView: View {
         }
     }
 
-    private func destination(for route: SettingsRoute) -> some View {
-        SettingsDestinationView(route: route, report: report, backup: backup, reminders: reminders)
-            .whereScreenBoundary()
-    }
-
     /// Regions with days in the selected report year, so the region editor can
     /// surface a "used this year" group (grouping order only — it doesn't affect
     /// what's saved). `.other` isn't a pickable region, so it's dropped.
@@ -135,102 +111,36 @@ struct SettingsView: View {
     }
 }
 
-/// The shared typed destination builder for both adaptive navigation and standalone panes.
-private struct SettingsDestinationView: View {
-    let route: SettingsRoute
+private struct SettingsDetailColumn: View {
+    @Bindable var navigation: SettingsView.Navigation
     let report: YearReportModel
-    let backup: BackupModel
-    let reminders: RemindersSettingsModel
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
-    @Environment(\.isInDemoMode) private var isInDemoMode
-    @Environment(WhereSession.self) private var session
-    @Environment(WhereModel.self) private var model
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
+    let minimumWidth: CGFloat
 
     var body: some View {
-        switch route.destination {
-            case .attachments:
-                EvidenceListView(report: report)
-            case .loggedDays:
-                LoggedDaysView(report: report)
-            case .devices:
-                DevicesSettingsView(session: session, focus: route.focus)
-            case .regions:
-                // Regions is presented as a sheet (`isSheet`), so it's never
-                // routed here; this arm only keeps the switch exhaustive.
-                EmptyView()
-            case .alerts:
-                AlertsSettingsView(report: report, reminders: reminders, focus: route.focus)
-            case .appearance:
-                AppearanceSettingsView(report: report, focus: route.focus)
-            case .year:
-                VisibleYearSettingsView(report: report, focus: route.focus)
-            case .placesYear:
-                PlacesYearFeaturesView(report: report, focus: route.focus)
-            case .recording:
-                RecordingFeaturesView(
-                    authorizationStatus: session.authorizationStatus,
-                    isTracking: session.isTracking,
-                    focus: route.focus,
-                )
-            case .privacyBackups:
-                PrivacyBackupsFeaturesView(
-                    configuration: model.diagnosticReporting.effectiveConfiguration,
-                    focus: route.focus,
-                )
-            case .siri:
-                SiriFeaturesView(
-                    focus: route.focus,
-                    presentation: featureDiscoveryPresentation,
-                )
-            case .widgets:
-                WidgetFeaturesView(
-                    focus: route.focus,
-                    presentation: featureDiscoveryPresentation,
-                )
-            case .shareEvidence:
-                ShareEvidenceFeaturesView(
-                    report: report,
-                    focus: route.focus,
-                    presentation: featureDiscoveryPresentation,
-                )
-            case .estimatedTime:
-                EstimatedTimeFeaturesView(report: report, focus: route.focus)
-            case .insightsAccuracy:
-                InsightsAccuracyFeaturesView(
-                    report: report,
-                    focus: route.focus,
-                )
-            case .personalization:
-                PersonalizationFeaturesView(
-                    report: report,
-                    focus: route.focus,
-                    primaryAppIconName: primaryAppIconName,
-                )
-            case .data:
-                DataSettingsView(report: report, backup: backup, focus: route.focus)
-            case .privacyDiagnostics:
-                PrivacyDiagnosticsSettingsView(focus: route.focus)
-            case .updates:
-                if let updates, !isInDemoMode {
-                    DevelopmentUpdatesView(model: updates, focus: route.focus)
+        NavigationStack(path: $navigation.path) {
+            Group {
+                if let route = navigation.selectedRoute {
+                    destination(for: route)
+                } else {
+                    ContentUnavailableView(
+                        String(localized: .settingsTitle),
+                        systemSymbol: .gearshape,
+                    )
                 }
-            case .about:
-                AboutSettingsView(
-                    focus: route.focus,
-                    diagnosticReportingConfiguration: model.diagnosticReporting
-                        .effectiveConfiguration,
-                )
+            }
+            .navigationDestination(for: SettingsRoute.self) { route in
+                destination(for: route)
+            }
         }
+        .navigationSplitViewColumnWidth(
+            min: minimumWidth,
+            ideal: minimumWidth,
+        )
     }
 
-    private var featureDiscoveryPresentation: FeatureDiscoveryPresentation {
-        FeatureDiscoveryPresentation(
-            report: report.report,
-            selectedYear: report.selectedYear,
-            referenceDate: report.referenceDate,
-            calendar: report.calendar,
-        )
+    private func destination(for route: SettingsRoute) -> some View {
+        SettingsDestinationView(route: route, report: report)
+            .whereScreenBoundary()
     }
 }
 
@@ -242,7 +152,7 @@ private struct SettingsDestinationView: View {
                 configurations: [SnapshotConfiguration(device: DuoLayoutSnapshotFixture
                         .browseColumn)],
             ) {
-                snapshotList(report: PreviewSupport.loadedYearReportModel())
+                SettingsSnapshotList(report: PreviewSupport.loadedYearReportModel())
                     .environment(PreviewSupport.loadedModel())
                     .environment(PreviewSupport.loadedSession())
             }
@@ -254,7 +164,7 @@ private struct SettingsDestinationView: View {
                     SnapshotConfiguration(device: .iPadFullContent, snapshotType: .accessibility),
                 ],
             ) {
-                snapshotList(report: PreviewSupport.loadedYearReportModel())
+                SettingsSnapshotList(report: PreviewSupport.loadedYearReportModel())
                     .environment(PreviewSupport.loadedModel())
                     .environment(PreviewSupport.loadedSession())
             }
@@ -262,7 +172,7 @@ private struct SettingsDestinationView: View {
                 name: "UpdateAvailable",
                 configurations: .fullContentPhoneLightDark,
             ) {
-                snapshotList(report: PreviewSupport.loadedYearReportModel())
+                SettingsSnapshotList(report: PreviewSupport.loadedYearReportModel())
                     .environment(PreviewSupport.loadedModel())
                     .environment(PreviewSupport.loadedSession())
                     .environment(InstallerPreview.model(.available))
@@ -271,7 +181,7 @@ private struct SettingsDestinationView: View {
                 name: "LocalBuild",
                 configurations: .fullContentPhoneLightDark,
             ) {
-                snapshotList(report: PreviewSupport.loadedYearReportModel())
+                SettingsSnapshotList(report: PreviewSupport.loadedYearReportModel())
                     .environment(PreviewSupport.loadedModel())
                     .environment(PreviewSupport.loadedSession())
                     .environment(InstallerPreview.model(.local))
@@ -282,7 +192,7 @@ private struct SettingsDestinationView: View {
                 name: "DemoMode",
                 configurations: .fullContentPhoneLightDark,
             ) {
-                snapshotList(report: PreviewSupport.loadedYearReportModel())
+                SettingsSnapshotList(report: PreviewSupport.loadedYearReportModel())
                     .environment(PreviewSupport.loadedModel())
                     .environment(PreviewSupport.loadedSession())
                     .environment(\.isInDemoMode, true)
@@ -291,7 +201,7 @@ private struct SettingsDestinationView: View {
                 name: "RecordingConfigurationWarning",
                 configurations: .fullContentPhoneLightDark,
             ) {
-                snapshotList(
+                SettingsSnapshotList(
                     report: PreviewSupport.loadedYearReportModel(),
                     recordingWarning: PreviewSupport.recordingConfigurationWarningModel(),
                 )
@@ -299,26 +209,17 @@ private struct SettingsDestinationView: View {
                 .environment(PreviewSupport.loadedSession())
             }
         }
+    }
 
-        private static func snapshotList(
-            report: YearReportModel,
-            recordingWarning: RecordingConfigurationWarningModel? = nil,
-        ) -> some View {
-            let backup = BackupModel(services: report.services)
-            let reminders = RemindersSettingsModel(
-                services: report.services,
-                preferences: report.preferences,
-                now: report.now,
-            )
-            return NavigationStack {
+    private struct SettingsSnapshotList: View {
+        let report: YearReportModel
+        var recordingWarning: RecordingConfigurationWarningModel?
+
+        var body: some View {
+            NavigationStack {
                 SettingsContent(report: report, recordingWarning: recordingWarning)
                     .navigationDestination(for: SettingsRoute.self) { route in
-                        SettingsDestinationView(
-                            route: route,
-                            report: report,
-                            backup: backup,
-                            reminders: reminders,
-                        )
+                        SettingsDestinationView(route: route, report: report)
                     }
             }
         }

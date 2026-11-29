@@ -8,19 +8,7 @@ import UIKit
 @MainActor
 struct SnapshotImageRenderingTests {
     @Test func fixedViewportPreservesNativeTitleSpace() async throws {
-        let host = UIHostingController(rootView: NavigationStack {
-            Color.white
-                .navigationTitle("Calendar")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Overview", systemSymbol: .squareGrid3x3, action: {})
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Planning", systemSymbol: .calendarBadgeClock, action: {})
-                    }
-                }
-        })
+        let host = UIHostingController(rootView: NativeTitleSpaceFixture())
         SnapshotConfiguration(device: .iPhone).applyTraits(to: host)
         host.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
         _ = try await renderSnapshotImage(
@@ -128,7 +116,9 @@ struct SnapshotImageRenderingTests {
     }
 
     enum Attachment: CaseIterable {
-        case none, controller, view
+        case none
+        case controller
+        case view
     }
 
     @Test func aNilInsetOverrideKeepsTheNativeScene() async throws {
@@ -164,8 +154,11 @@ struct SnapshotImageRenderingTests {
     }
 
     private enum CaptureLayout: CaseIterable {
-        case compactViewport, regularViewport, fullContent, retainedTabletViewport,
-             retainedFullContent
+        case compactViewport
+        case regularViewport
+        case fullContent
+        case retainedTabletViewport
+        case retainedFullContent
     }
 
     private func verifyWindowRestoration(
@@ -210,8 +203,11 @@ struct SnapshotImageRenderingTests {
         host.view.frame = contentFrame
         let requestedInsets = UIEdgeInsets(top: 13, left: 0, bottom: 17, right: 0)
         let verifyHost: @MainActor @Sendable () -> Void = {
-            if expectsScene { #expect(window.windowScene === scene) }
-            else { #expect(window.windowScene == nil) }
+            if expectsScene {
+                #expect(window.windowScene === scene)
+            } else {
+                #expect(window.windowScene == nil)
+            }
             #expect(host.view.window === window)
             #expect(host.traitCollection
                 .userInterfaceIdiom == (layout == .retainedTabletViewport ? .pad : .phone))
@@ -223,9 +219,13 @@ struct SnapshotImageRenderingTests {
         let readiness: (@MainActor @Sendable () async throws -> Void)? = if intrinsic || fails {
             {
                 verifyHost()
-                if fails { throw WindowRestorationFailure.readiness }
+                if fails {
+                    throw WindowRestorationFailure.readiness
+                }
             }
-        } else { nil }
+        } else {
+            nil
+        }
 
         do {
             _ = try await renderSnapshotImage(
@@ -261,7 +261,9 @@ struct SnapshotImageRenderingTests {
         #expect(root.view.frame == rootFrame)
         #expect(root.additionalSafeAreaInsets == rootInsets)
         #expect(window.isKeyWindow == wasKey)
-        if anotherWindowIsKey { #expect(otherWindow.isKeyWindow) }
+        if anotherWindowIsKey {
+            #expect(otherWindow.isKeyWindow)
+        }
         #expect(window.isHidden == wasHidden)
         #expect(UIView.areAnimationsEnabled == animationsWereEnabled)
         #expect(host.view.frame == contentFrame)
@@ -286,7 +288,9 @@ private final class NativeBarGeometryProbe {
     func record(_ measurement: Measurement) {
         guard measurement.size.width > 0, measurement.size.height > 0 else { return }
         latest = measurement
-        if isRecording { measurements.append(measurement) }
+        if isRecording {
+            measurements.append(measurement)
+        }
     }
 
     func begin() {
@@ -296,6 +300,28 @@ private final class NativeBarGeometryProbe {
 
     func end() {
         isRecording = false
+    }
+}
+
+private struct NativeTitleSpaceFixture: View {
+    var body: some View {
+        NavigationStack {
+            Color.white
+                .navigationTitle("Calendar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { CalendarFixtureToolbar() }
+        }
+    }
+}
+
+private struct CalendarFixtureToolbar: ToolbarContent {
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Overview", systemSymbol: .squareGrid3x3, action: {})
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Planning", systemSymbol: .calendarBadgeClock, action: {})
+        }
     }
 }
 
@@ -310,48 +336,54 @@ private struct NativeBarGeometryFixture: View {
                     Text("Controls")
                         .navigationSplitViewColumnWidth(min: 280, ideal: 280)
                 } detail: {
-                    NavigationStack {
-                        ScrollView {
-                            VStack {
-                                ForEach(0 ..< 12, id: \.self) { month in
-                                    Text("Month \(month)")
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 240)
-                                        .background(.blue.opacity(0.2))
-                                        .id(month)
-                                }
-                            }
-                            .scrollTargetLayout()
-                            .padding()
-                        }
-                        .scrollPosition($position)
-                        .task { position.scrollTo(id: 11, anchor: .bottom) }
-                        .onScrollGeometryChange(for: NativeBarGeometryProbe.Measurement.self) {
-                            .init(
-                                size: $0.containerSize,
-                                topInset: $0.contentInsets.top,
-                                bottomInset: $0.contentInsets.bottom,
-                            )
-                        } action: { _, measurement in
-                            probe.record(measurement)
-                        }
-                        .navigationTitle("Calendar")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Overview", systemSymbol: .squareGrid3x3, action: {})
-                            }
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Planning", systemSymbol: .calendarBadgeClock, action: {})
-                            }
-                        }
-                    }
+                    NativeCalendarDetail(position: $position, probe: probe)
                 }
                 .navigationSplitViewStyle(.balanced)
             }
             Tab("Other", systemSymbol: .gear) { Color.gray }
         }
         .tabBarMinimizeBehavior(.never)
+    }
+}
+
+private struct NativeCalendarDetail: View {
+    @Binding var position: ScrollPosition
+    let probe: NativeBarGeometryProbe
+
+    var body: some View {
+        NavigationStack {
+            ScrollView { CalendarMonthRows() }
+                .scrollPosition($position)
+                .task { position.scrollTo(id: 11, anchor: .bottom) }
+                .onScrollGeometryChange(for: NativeBarGeometryProbe.Measurement.self) {
+                    .init(
+                        size: $0.containerSize,
+                        topInset: $0.contentInsets.top,
+                        bottomInset: $0.contentInsets.bottom,
+                    )
+                } action: { _, measurement in
+                    probe.record(measurement)
+                }
+                .navigationTitle("Calendar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { CalendarFixtureToolbar() }
+        }
+    }
+}
+
+private struct CalendarMonthRows: View {
+    var body: some View {
+        VStack {
+            ForEach(0 ..< 12, id: \.self) { month in
+                Text("Month \(month)")
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 240)
+                    .background(.blue.opacity(0.2))
+                    .id(month)
+            }
+        }
+        .scrollTargetLayout()
+        .padding()
     }
 }
 

@@ -8,7 +8,9 @@ import WhereCore
 /// A floating Liquid Glass pill at the bottom (Photos-style) zooms between the
 /// calendar (month detail) and the timeline (year overview).
 struct YearView: View {
-    enum ScrollRole: Hashable { case calendar }
+    enum ScrollRole: Hashable {
+        case calendar
+    }
 
     let report: YearReportModel
 
@@ -49,6 +51,7 @@ struct YearView: View {
                         )
                 }
             }
+            .containerBackground(.clear, for: .navigation)
             // Crossfade between the two views rather than hard-cutting.
             .animation(.default, value: mode)
             .navigationTitle(mode.title)
@@ -63,6 +66,7 @@ struct YearView: View {
                     .padding(.bottom, stylesheet.spacing.xLarge)
             }
         }
+        .visitedRegionsBackground(report)
         .modifier(PlanningPresentation(report: report, destination: $planningDestination))
     }
 }
@@ -102,7 +106,7 @@ private struct YearModePicker: View {
 
         layout {
             ForEach(YearMode.allCases, id: \.self) { candidate in
-                segment(candidate)
+                YearModeButton(candidate: candidate, mode: $mode, selection: selection)
             }
         }
         .padding(stylesheet.spacing.small)
@@ -121,10 +125,18 @@ private struct YearModePicker: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: .yearSegmentPicker))
     }
+}
 
-    private func segment(_ candidate: YearMode) -> some View {
+private struct YearModeButton: View {
+    let candidate: YearMode
+    @Binding var mode: YearMode
+    let selection: Namespace.ID
+
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
         let isSelected = candidate == mode
-        return Button {
+        Button {
             withAnimation(.snappy(duration: 0.28)) { mode = candidate }
         } label: {
             Label(candidate.title, systemSymbol: candidate.systemSymbol)

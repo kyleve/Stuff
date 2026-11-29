@@ -1,9 +1,7 @@
 import LifecycleKit
 import PeriscopeCore
-import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
-import UniformTypeIdentifiers
 @_spi(Testing) import WhereCore
 
 /// First-run onboarding, run as the launch's user-facing gate. A short paged
@@ -30,10 +28,6 @@ public struct OnboardingView: View {
     @Environment(WhereModel.self) private var model
     @Environment(\.stylesheet) private var stylesheet
     @State private var flow: OnboardingFlowModel
-
-    private var deviceKind: RecordingDeviceKind {
-        flow.installationContext.currentDevice.kind
-    }
 
     public init(
         gate: LifecycleGateHandle,
@@ -65,46 +59,41 @@ public struct OnboardingView: View {
         ))
     }
 
-    private let pages = OnboardingPage.all
+    #if DEBUG
+        private init(flow: OnboardingFlowModel) {
+            _flow = State(initialValue: flow)
+        }
+    #endif
 
     public var body: some View {
         Group {
             switch flow.phase {
-                case .intro: introScreen
+                case .intro: OnboardingIntroScreen(flow: flow)
                 case .theme:
                     OnboardingThemeSelectionView(
                         selection: flow.theme,
                         onSelect: { flow.selectTheme($0, using: model) },
                         onContinue: flow.continueAfterThemeSelection,
                     )
-                case .pickRegions: pickRegions
-                case .customize: customize
-                case .location: location
+                case .pickRegions: OnboardingRegionSelection(flow: flow)
+                case .customize: OnboardingRegionCustomization(flow: flow)
+                case .location: OnboardingRecordingChoice(flow: flow)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            LinearGradient(
-                colors: [
-                    stylesheet.palette.onboarding.backgroundTop,
-                    stylesheet.palette.onboarding.backgroundBottom,
-                ],
-                startPoint: .top,
-                endPoint: .bottom,
-            )
-            .ignoresSafeArea(),
-        )
+        .background(OnboardingBackground())
         .animation(stylesheet.motion.reducedReveal, value: flow.phase)
         .onDisappear { flow.discardPendingRestore() }
         // Log View Mode: reveal an inspect badge for onboarding events (region
         // commit / backup restore). A no-op in release.
         .debugLogInspectable(WhereLog.session(OnboardingViewLog.self))
     }
+}
 
-    // MARK: - Intro
+private struct OnboardingIntroScreen: View {
+    let flow: OnboardingFlowModel
 
-    @ViewBuilder
-    private var introScreen: some View {
+    var body: some View {
         if flow.intro.isBuildingDemo {
             // The launch splash, captioned for the work: entering demo mode
             // ends in a relaunch through that same splash, so borrowing it
@@ -120,232 +109,76 @@ public struct OnboardingView: View {
             // do) rather than an inline spinner.
             AppIconLoadingView(caption: String(localized: .onboardingRestoring))
         } else {
-            introPages
+            OnboardingIntroPages(flow: flow)
         }
     }
+}
 
-    private var introPages: some View {
-        VStack(spacing: stylesheet.spacing.xxxLarge) {
-            TabView(selection: $flow.page) {
-                ForEach(pages.indices, id: \.self) { index in
-                    GeometryReader { geometry in
-                        pageView(pages[index])
-                            .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                            .frame(minHeight: geometry.size.height)
-                            .whereScreenRoot(padding: .none)
-                            .scrollBounceBehavior(.basedOnSize)
-                    }
-                    .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
+private struct OnboardingRegionSelection: View {
+    let flow: OnboardingFlowModel
 
-            introFooter
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .whereContentRoot()
-        }
-        .fileImporter(
-            isPresented: $flow.showImporter,
-            allowedContentTypes: [.zip],
-            onCompletion: flow.handleRestoreSelection,
-        )
-        .confirmationDialog(
-            String(localized: .settingsBackupImportStrategyTitle),
-            isPresented: $flow.showRestoreStrategyDialog,
-            titleVisibility: .visible,
-            presenting: flow.restoreSelection.selectedURL,
-        ) { _ in
-            Button(String(localized: .onboardingRestoreMergeRecommended)) {
-                flow.chooseRestoreStrategy(OnboardingRestoreSelection.recommendedStrategy)
-            }
-            Button(String(localized: .settingsBackupReplace), role: .destructive) {
-                flow.chooseRestoreStrategy(.replace)
-            }
-            Button(String(localized: .settingsDataCancel), role: .cancel) {
-                flow.discardPendingRestore()
-            }
-        } message: { _ in
-            Text(String(localized: .settingsBackupImportStrategyMessage))
-        }
-        .alert(
-            flow.failureTitle,
-            isPresented: $flow.intro.isShowingFailure,
-            presenting: flow.intro.failure,
-        ) { _ in
-            Button(String(localized: .commonOk), role: .cancel) {}
-        } message: { failure in
-            // Formatted here rather than stored: the state keeps the error
-            // itself, so nothing has to decide how to say it before it's shown.
-            Text(failure.error.localizedDescription)
-        }
-    }
-
-    private func pageView(_ page: OnboardingPage) -> some View {
-        VStack(spacing: stylesheet.spacing.xxxLarge) {
-            Spacer(minLength: 0)
-            Image(systemSymbol: page.symbol)
-                .font(stylesheet.typography.onboardingIcon)
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
-            VStack(spacing: stylesheet.spacing.large) {
-                Text(page.title)
-                    .font(.largeTitle.bold())
-                    .multilineTextAlignment(.center)
-                Text(page.description)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            // Keep the final line clear of the page indicator when content scrolls.
-            Spacer(minLength: stylesheet.spacing.xxxLarge)
-        }
-    }
-
-    private var introFooter: some View {
-        VStack(spacing: stylesheet.spacing.medium) {
-            Button {
-                withAnimation { flow.advanceIntro(pageCount: pages.count) }
-            } label: {
-                Text(String(localized: .onboardingContinue))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            // Returning users can skip the manual setup by restoring a backup;
-            // the restore's progress replaces the intro with the loading view.
-            Button(String(localized: .onboardingRestoreBackup)) { flow.showImporter = true }
-                .controlSize(.large)
-
-            // And anyone can look around first, without handing over a
-            // location permission or leaving anything on their device.
-            Button(String(localized: .onboardingTryDemo)) { flow.enterDemoMode(using: model) }
-                .controlSize(.large)
-        }
-        .disabled(flow.intro.isBuildingDemo)
-    }
-
-    // MARK: - Pick regions
-
-    private var pickRegions: some View {
+    var body: some View {
         NavigationStack {
-            RegionPickerView(model: flow.selection)
-                .navigationTitle(String(localized: .onboardingRegionsTitle))
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: .onboardingNext)) { flow.phase = .customize }
+            RegionPickerView(draft: flow.selection, presentation: .onboarding)
+                .scrollContentBackground(.hidden)
+                .containerBackground(.clear, for: .navigation)
+                .navigationTitle(String(localized: .onboardingRegionsHeading))
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    OnboardingFooter {
+                        OnboardingAction(title: .onboardingNext) { flow.phase = .customize }
                             .disabled(!flow.selection.hasSelection)
                     }
                 }
         }
     }
+}
 
-    // MARK: - Customize
+private struct OnboardingRegionCustomization: View {
+    let flow: OnboardingFlowModel
 
-    private var customize: some View {
+    var body: some View {
         NavigationStack {
-            RegionCustomizeView(
-                model: flow.selection,
+            RegionCustomizationSteps(
+                draft: flow.selection,
                 onBack: { flow.phase = .pickRegions },
                 onFinish: { flow.phase = .location },
-            )
-        }
-    }
-
-    // MARK: - Location
-
-    private var location: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: stylesheet.spacing.xxxLarge) {
-                    Spacer(minLength: 0)
-                    Image(systemSymbol: deviceKind.systemSymbol)
-                        .font(stylesheet.typography.onboardingIcon)
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
-                    VStack(spacing: stylesheet.spacing.large) {
-                        Text(recordingTitle)
-                            .font(.largeTitle.bold())
-                            .multilineTextAlignment(.center)
-                        Text(String(localized: .onboardingRecordingDescription))
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    Spacer(minLength: 0)
-
-                    VStack(spacing: stylesheet.spacing.large) {
-                        VStack(alignment: .leading, spacing: stylesheet.spacing.small) {
-                            switch flow.deviceDiscovery {
-                                case .idle, .loading:
-                                    ProgressView(String(localized: .onboardingRecordingChecking))
-                                case let .ready(recommendation):
-                                    if recommendation.recentRecordingDevice != nil {
-                                        Label(
-                                            String(localized: .onboardingRecordingRecent),
-                                            systemSymbol: .iphoneRadiowavesLeftAndRight,
-                                        )
-                                    }
-                                case let .failed(description):
-                                    Label(description, systemSymbol: .icloudSlash)
-                                        .foregroundStyle(.secondary)
-                            }
-                            Toggle(
-                                String(localized: .settingsDevicesAutomaticRecording),
-                                isOn: $flow.recordingEnabled,
-                            )
-                            Text(recordingRecommendation)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                        Button {
-                            // Request Always-location only after the user confirms an
-                            // enabled choice; the launch's reconcile step picks up
-                            // whatever the system grants.
-                            flow.finish(using: model)
-                        } label: {
-                            Text(String(localized: .onboardingContinue))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                    }
-                    .disabled(
-                        flow.isFinishing || model.isCompletingOnboarding
-                            || flow.deviceDiscovery == .loading,
-                    )
-                }
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.bottom, stylesheet.spacing.xxxLarge)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                .whereContentRoot()
+            ) { region, appearance in
+                RegionAppearanceEditor(
+                    region: region,
+                    appearance: appearance,
+                    sectionStyle: OnboardingRegionSectionStyle(),
+                )
+                .containerBackground(.clear, for: .navigation)
+            } controls: { actions in
+                OnboardingRegionControls(actions: actions)
             }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .task { await flow.discoverRecordingDevices(using: model) }
-    }
-
-    private var recordingTitle: LocalizedStringResource {
-        switch deviceKind {
-            case .phone: .onboardingRecordingPhoneTitle
-            case .tablet: .onboardingRecordingTabletTitle
-            case .computer, .watch, .other: .onboardingRecordingOtherTitle
         }
     }
+}
 
-    private var recordingRecommendation: LocalizedStringResource {
-        let recommendsEnabled = if case let .ready(recommendation) = flow.deviceDiscovery {
-            recommendation.isEnabled
-        } else {
-            flow.installationContext.recommendedRecordingEnabled
-        }
-        if recommendsEnabled {
-            return .onboardingRecordingRecommendationOn
-        } else {
-            return .onboardingRecordingRecommendationOff
+private struct OnboardingRegionSectionStyle: ViewModifier {
+    @Environment(\.stylesheet.onboarding) private var style
+
+    func body(content: Content) -> some View {
+        content
+            .padding(style.padding)
+            .background(style.controlBackgroundColor, in: .rect(cornerRadius: style.cornerRadius))
+    }
+}
+
+private struct OnboardingRegionControls: ViewModifier {
+    let actions: RegionCustomizationActions
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            OnboardingFooter {
+                OnboardingAction(title: actions.nextTitle, action: actions.next)
+                OnboardingAction(
+                    title: .onboardingBack,
+                    prominence: .secondary,
+                    action: actions.back,
+                )
+            }
         }
     }
 }
@@ -397,17 +230,23 @@ final class OnboardingIntroState {
     var activity: Activity = .browsing
 
     var isRestoringBackup: Bool {
-        if case .restoringBackup = activity { return true }
+        if case .restoringBackup = activity {
+            return true
+        }
         return false
     }
 
     var isBuildingDemo: Bool {
-        if case .buildingDemo = activity { return true }
+        if case .buildingDemo = activity {
+            return true
+        }
         return false
     }
 
     var failure: Failure? {
-        if case let .failed(failure) = activity { return failure }
+        if case let .failed(failure) = activity {
+            return failure
+        }
         return nil
     }
 
@@ -415,34 +254,40 @@ final class OnboardingIntroState {
     /// which is the only way `activity` leaves `.failed`.
     var isShowingFailure: Bool {
         get { failure != nil }
-        set { if !newValue { activity = .browsing } }
+        set {
+            if !newValue {
+                activity = .browsing
+            }
+        }
     }
 }
 
 /// One page of the onboarding intro. A plain value (not a view) so the page
 /// list reads declaratively and stays easy to reorder.
 struct OnboardingPage: Identifiable {
-    let id: String
-    let symbol: SFSymbol
+    enum ID: Hashable {
+        case welcome
+        case automatic
+        case privacy
+    }
+
+    let id: ID
     let title: String
     let description: String
 
     static let all: [OnboardingPage] = [
         OnboardingPage(
-            id: "welcome",
-            symbol: .globeAmericasFill,
+            id: .welcome,
             title: String(localized: .onboardingWelcomeTitle),
             description: String(localized: .onboardingWelcomeDescription),
         ),
         OnboardingPage(
-            id: "automatic",
-            symbol: .locationFillViewfinder,
+            id: .automatic,
             title: String(localized: .onboardingAutomaticTitle),
             description: String(localized: .onboardingAutomaticDescription),
         ),
         OnboardingPage(
-            id: "privacy",
-            symbol: .lockShieldFill,
+            id: .privacy,
             title: String(localized: .onboardingPrivacyTitle),
             description: String(localized: .onboardingPrivacyDescription),
         ),
@@ -453,7 +298,7 @@ struct OnboardingPage: Identifiable {
     extension OnboardingView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
             [
-                whereSnapshot(name: "Default", configurations: .phoneLightDark + [
+                welcomeSnapshot(name: "Default", configurations: .phoneLightDark + [
                     SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
                     SnapshotConfiguration(contrast: .increased, device: .iPhone),
                     SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
@@ -461,19 +306,56 @@ struct OnboardingPage: Identifiable {
                     SnapshotConfiguration(device: .iPad, snapshotType: .accessibility),
                     // The wider text column has its own pager/footer fit at AX5.
                     SnapshotConfiguration(dynamicType: .accessibility5, device: .iPad),
-                ]) {
-                    // `onboardingModel()` (not `loadedModel()`) so `hasOnboarded`
-                    // is false and the capture lands on the intro flow.phase.
-                    OnboardingView(
-                        gate: LifecycleGateHandle(
-                            id: LaunchStepID.onboarding,
-                            reason: .userForeground,
+                ]),
+                welcomeSnapshot(
+                    name: "Canada",
+                    configurations: .phoneLightDark,
+                    locale: PreviewSupport.canadianOnboardingLocale,
+                ),
+                welcomeSnapshot(
+                    name: "ReduceTransparency",
+                    configurations: .phoneLightDark,
+                    reduceTransparency: true,
+                ),
+                phaseSnapshot(name: "Automatic", phase: .intro, page: 1),
+                phaseSnapshot(name: "Privacy", phase: .intro, page: 2),
+                phaseSnapshot(name: "Regions", phase: .pickRegions),
+                phaseSnapshot(name: "Customize", phase: .customize),
+                phaseSnapshot(
+                    name: "RecordingOff",
+                    phase: .location,
+                    discovery: .ready(RecordingOnboardingRecommendation(
+                        isEnabled: false,
+                        recentRecordingDevice: nil,
+                    )),
+                ),
+                phaseSnapshot(
+                    name: "RecordingElsewhere",
+                    phase: .location,
+                    discovery: .ready(RecordingOnboardingRecommendation(
+                        isEnabled: false,
+                        recentRecordingDevice: RecordingDevice(
+                            id: RecordingDeviceID(
+                                rawValue: UUID(uuidString: "00000000-0000-0000-0000-000000000008")!,
+                            ),
+                            systemName: "iPhone",
+                            nickname: nil,
+                            kind: .phone,
+                            registeredAt: InstallationRecordingContext.testing
+                                .registeredAt,
+                            lastSeenAt: InstallationRecordingContext.testing.registeredAt,
+                            removedAt: nil,
+                            status: .recording,
                         ),
-                        installationContext: .testing,
-                    )
-                    .environment(PreviewSupport.onboardingModel())
-                },
-                whereSnapshot(
+                    )),
+                ),
+                phaseSnapshot(name: "RecordingLoading", phase: .location, discovery: .loading),
+                phaseSnapshot(
+                    name: "RecordingFailure",
+                    phase: .location,
+                    discovery: .failed(String(localized: .settingsDevicesLoadFailed)),
+                ),
+                onboardingSnapshot(
                     name: "PhoneRecordingChoice",
                     configurations: SnapshotConfiguration
                         .combinations(devices: [.iPhoneFullContent]) + [
@@ -493,7 +375,7 @@ struct OnboardingPage: Identifiable {
                     )
                     .environment(PreviewSupport.onboardingModel())
                 },
-                whereSnapshot(
+                onboardingSnapshot(
                     name: "TabletRecordingChoice",
                     configurations: SnapshotConfiguration.combinations(devices: [.iPadFullContent]),
                 ) {
@@ -521,6 +403,72 @@ struct OnboardingPage: Identifiable {
                     .environment(PreviewSupport.onboardingModel())
                 },
             ]
+        }
+    }
+
+    extension OnboardingView {
+        fileprivate static func welcomeSnapshot(
+            name: String,
+            configurations: [SnapshotConfiguration],
+            locale: Locale = Locale(identifier: "en_US"),
+            reduceTransparency: Bool = false,
+        ) -> SnapshotCase {
+            onboardingSnapshot(
+                name: name,
+                configurations: configurations,
+                locale: locale,
+                reduceTransparency: reduceTransparency,
+            ) {
+                OnboardingView(
+                    gate: LifecycleGateHandle(id: LaunchStepID.onboarding, reason: .userForeground),
+                    installationContext: .testing,
+                )
+                .environment(PreviewSupport.onboardingModel())
+            }
+        }
+
+        fileprivate static func phaseSnapshot(
+            name: String,
+            phase: OnboardingFlowModel.Phase,
+            page: Int = 0,
+            discovery: OnboardingFlowModel.DeviceDiscovery = .idle,
+        ) -> SnapshotCase {
+            let configurations: [SnapshotConfiguration] = switch phase {
+                case .intro:
+                    .phoneLightDark
+                case .pickRegions, .customize:
+                    .fullContentPhoneLightDark + [
+                        SnapshotConfiguration(device: .iPadFullContent),
+                        SnapshotConfiguration(
+                            dynamicType: .accessibility5,
+                            device: .iPhoneFullContent,
+                        ),
+                    ]
+                case .theme, .location:
+                    .fullContentPhoneLightDark
+            }
+            return onboardingSnapshot(name: name, configurations: configurations) {
+                let flow = OnboardingFlowModel(
+                    gate: LifecycleGateHandle(id: LaunchStepID.onboarding, reason: .userForeground),
+                    installationContext: .testing,
+                    startsAtRecordingChoice: false,
+                    initialTheme: .standard,
+                )
+                flow.phase = phase
+                flow.page = page
+                flow.deviceDiscovery = discovery
+                if case let .ready(recommendation) = discovery {
+                    flow.recordingEnabled = recommendation.isEnabled
+                }
+                if phase == .customize {
+                    let sample = PreviewSupport.primaryRegionDraft()
+                    for region in sample.selectedRegions {
+                        flow.selection.toggle(region)
+                        flow.selection[appearanceFor: region] = sample[appearanceFor: region]
+                    }
+                }
+                return OnboardingView(flow: flow).environment(PreviewSupport.onboardingModel())
+            }
         }
     }
 

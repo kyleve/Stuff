@@ -9,47 +9,15 @@ struct OnboardingThemeSelectionView: View {
     let onSelect: (WhereTheme) -> Void
     let onContinue: () -> Void
 
-    @Environment(\.stylesheet) private var stylesheet
-
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: stylesheet.spacing.xxxLarge) {
-                    Spacer(minLength: 0)
-
-                    Image(systemSymbol: .square3Layers3d)
-                        .font(stylesheet.typography.onboardingIcon)
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
-
-                    VStack(spacing: stylesheet.spacing.large) {
-                        Text(.onboardingThemeTitle)
-                            .font(.largeTitle.bold())
-                            .multilineTextAlignment(.center)
-                        Text(.onboardingThemeDescription)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-
-                    WhereThemePicker(selection: selection, onSelect: onSelect)
-
-                    Button(action: onContinue) {
-                        Text(.onboardingContinue)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, stylesheet.spacing.xxxLarge)
-                .padding(.vertical, stylesheet.spacing.xxxLarge)
-                .frame(minHeight: geometry.size.height)
-                .whereContentRoot()
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
+        OnboardingScreen(
+            title: String(localized: .onboardingThemeTitle),
+            detail: String(localized: .onboardingThemeDescription),
+        ) {
+            WhereThemePicker(selection: selection, onSelect: onSelect)
+            Spacer(minLength: 0)
+        } actions: {
+            OnboardingAction(title: .onboardingContinue, action: onContinue)
         }
     }
 }
@@ -57,19 +25,10 @@ struct OnboardingThemeSelectionView: View {
 #if DEBUG
     private struct OnboardingThemeSelectionSnapshotRoot: View {
         @State var selection: WhereTheme
-        @Environment(\.stylesheet) private var stylesheet
 
         var body: some View {
             ZStack {
-                LinearGradient(
-                    colors: [
-                        stylesheet.palette.onboarding.backgroundTop,
-                        stylesheet.palette.onboarding.backgroundBottom,
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom,
-                )
-                .ignoresSafeArea()
+                OnboardingBackground()
 
                 OnboardingThemeSelectionView(
                     selection: selection,
@@ -84,7 +43,6 @@ struct OnboardingThemeSelectionView: View {
         static var snapshots: [SnapshotCase] {
             // Selection is supplied and specimen artwork preserves layout. Load it
             // before final settling, which still covers publication into mounted cards.
-            let cache = PreviewSupport.snapshotArtworkCache
             let configurations = [SnapshotConfiguration]
                 .fullContentPhoneLightDarkWithAX5AndAnnotations + [
                     SnapshotConfiguration(contrast: .increased, device: .iPhoneFullContent),
@@ -94,28 +52,20 @@ struct OnboardingThemeSelectionView: View {
                     SnapshotConfiguration(dynamicType: .accessibility5, device: .iPadFullContent),
                 ]
             return [
-                whereSnapshot(
+                onboardingSnapshot(
                     name: "Standard",
                     configurations: configurations,
                     measurementReadiness: .immediate,
-                    prepareForCapture: {
-                        await PreviewSupport.loadCardArtwork(for: [.california], cache: cache)
-                    },
                 ) {
                     OnboardingThemeSelectionSnapshotRoot(selection: .standard)
-                        .environment(\.regionOutlinePathCache, cache)
                 },
-                whereSnapshot(
+                onboardingSnapshot(
                     name: "Alternate",
                     configurations: .fullContentPhoneLightDark,
                     theme: .alternate,
                     measurementReadiness: .immediate,
-                    prepareForCapture: {
-                        await PreviewSupport.loadCardArtwork(for: [.california], cache: cache)
-                    },
                 ) {
                     OnboardingThemeSelectionSnapshotRoot(selection: .alternate)
-                        .environment(\.regionOutlinePathCache, cache)
                 },
             ]
         }

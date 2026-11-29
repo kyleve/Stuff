@@ -96,34 +96,42 @@ A report-year change waits for matching data before positioning. Stale visibilit
 Calendar sections and day rows measure eagerly so offscreen estimates cannot move a restored month.
 The timeline keeps its pinned overview outside the scrolling rows; large text places it in the content flow.
 Timeline stays also measure eagerly so resizing cannot shift the content origin.
-Timeline anchors refer to displayed stay segments or flight identities.
+Timeline anchors refer to displayed stays, flights, or the estimate. The timeline opens at the estimate when available, below the recorded rows through today and any directly joined planned segment. Later rows continue underneath.
 Switching between the calendar and timeline restores each view independently.
 
 On a wide window, Locations shows cards beside the selected region's calendar.
 The detail pane shows an empty state until a region is selected.
+Tap the selected card again to clear the detail pane. Calendars grow into view
+and shrink away as the selection changes. Reduce Motion uses a crossfade.
+One region-outline background spans both Locations panes and follows the selected year's visits.
 When Locations displays both panes, only browsing shows the estimate card.
-The compact calendar push retains its estimate card in detail and overview.
+In compact layouts, the region calendar carries its own patterned paper through the card zoom.
+It retains its estimate card in detail and overview.
 Planned-day markings and summaries remain in every layout. Other calendars retain their estimate card.
 Your Year uses one navigation stack and the bottom calendar/timeline selector at every window size.
+Its calendar and timeline share the same selected-year background as Locations.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
-Narrow windows and accessibility text sizes use one pane. Locations marks the selected region only while its browsing and calendar panes are shown together.
+Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
+the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
 Theme choices stack when the available pane cannot fit two readable card specimens.
 
 `AdaptivePaneGeometry` reads independent edge insets and the system's reserved regions.
 `AdaptivePaneArrangement` combines that geometry with the stylesheet's pane limits.
-Locations keeps native browse/detail columns across horizontal and vertical folds when
-both panes fit. Narrow layouts use the same split view's compact navigation.
-There is no separate tabletop calendar or navigation tree. Native containers own
-system-bar placement. The adapter uses container geometry, without device-name
-or hinge-angle checks.
+Locations keeps the browse and detail columns side by side in one navigation stack.
+On a flat display the browse column uses its minimum width. In book posture each
+column fills its side of the fold, with the system's fold margins between them.
+In tabletop posture the columns share the width equally when their minimum widths allow it. Narrow layouts use
+native compact navigation. Both layouts reuse the same region cards and calendar
+and retain their selection and scroll positions through resizing.
+The adapter uses measured container geometry.
 
 Locations shows one initial loading or failure surface before a report arrives.
-Once loaded, its expanded layout shows the index beside the calendar. SwiftUI
-removes the sidebar toggle; native split gestures retain their system behavior. Shared planning
-and review actions appear in the trailing pane; compact navigation keeps them on
-the visible screen. Calendar receives a caller-owned typed restoration role rather
-than knowing which tab hosts it. Timeline restores its own typed row IDs independently.
+In the expanded layout, card shadows can extend beyond the browse column.
+Shared planning and review actions appear once in the navigation toolbar.
+Compact navigation keeps those actions on the visible screen.
+The host supplies Calendar's typed restoration role.
+Timeline restores its own typed row IDs independently.
 Settings uses native split navigation and the stylesheet's compact-layout policy.
 
 Planning sheets remain above changing containers, with one owner per destination.
@@ -204,18 +212,22 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   duration even when a headless-ready launch completes foreground promotion
   between SwiftUI renders. The tabs warm beneath it. Later foreground resumes do
   not replay it. Leaving before the first reveal keeps that reveal owed. Returning
-  shows the full splash instead of expiring it offscreen. The app injects the
-  launch-built model + runner (`init(model:launcher:)`). A no-arg `init()` builds
-  its own for previews and the hosted UI test.
+  shows the full splash instead of expiring it offscreen. The app injects its
+  launch-built model and runner. Previews and hosted tests supply their own.
 - **Developer tools** — DEBUG-only logging, span, region-map, Flyover, forced-crash,
   and next-launch Inspector/demo controls. The demo sheet selects which Resolve
   issue categories appear in a one-shot, in-memory launch. Forced crashes cover Swift traps, Objective-C
   exceptions, abort signals, and invalid memory access so crash reporters can be
-  checked end to end. The global launcher's accordion only updates
+  checked end to end. The global launcher's next-launch controls only update
   `WhereDeveloperLaunchController`. The current regular runtime continues until the
   developer relaunches. The Logs destination is always present. Before its
   durable store is ready it reports whether the open is still running,
   unavailable, or failed with the actual error.
+  **Onboarding Preview** opens the production flow in a full-screen cover with
+  a fresh in-memory model, preferences, installation identity, and store.
+  It reuses demo's scripted location and no-op system collaborators. Finishing or
+  choosing Demo shows the completion welcome, then reveals the existing app.
+  Close cancels pending setup or demo work before releasing the preview scope.
 - **App icons** — `AppIcons.json` catalogs asset names, while the host injects
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
@@ -258,8 +270,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   **`LocationForecastModel`** itinerary and Home-assumption mirror, and
   **`ElsewhereModel`** catalog resolution and optional place labels), plus
   view-scoped **`ResolveModel`** (data-issue triage), **`BackupModel`**
-  (Settings export progress and failures),
-  **`RemindersSettingsModel`** (notification prefs),
+  (Data destination export progress and failures),
+  **`RemindersSettingsModel`** (Alerts destination notification choices),
   process-scoped **`DiagnosticReportingSettingsModel`** (saved versus effective
   launch channels and revisioned live log-policy application),
   **`DevicesSettingsModel`** (installation-local recording choice plus synced names, advisory
@@ -279,6 +291,11 @@ The reusable panes also support iPad layouts. There is no HomeView target.
 
 `DataSettingsView` owns the backup share sheet and error alert outside its `Form` sections.
 `BackupSettingsSection` shows export progress and forwards the export action to that screen.
+Leaving Data Settings cancels its export request. Reopening Data lets the user export again.
+The session applies saved notification choices in order per notification family, independently of the Alerts destination.
+The Home picker owns its search and selection state. A stay editor owns its draft for one sheet,
+including nested navigation and layout changes. Privacy & Diagnostics owns its personal-data
+confirmation, and the process reporting model applies and discloses the resulting policy.
 
 ### Flight status and GPS corrections
 
@@ -318,6 +335,13 @@ journal intent.
 
 ### Reusable views & styling
 
+- **`ObservableHostingView`** — give it a factory for an observable model and a
+  view builder that receives the model. The factory runs when the host mounts,
+  and the model is retained for that SwiftUI view identity. A changed factory
+  keeps the existing model. Use a new identity when the input calls for a fresh
+  model, and keep edits that span screens in their owning flow.
+  See the [usage example](Sources/Shared/ObservableHostingView.swift).
+
 - **`RegionWelcomeCard`** — an app-wide overlay over the selected tab that combines a region's emoji,
   icon, outline, Liquid Glass card treatment, and passport ink. The card stamps into place
   with a quick tilted approach and spring settle, then lifts away on dismissal.
@@ -333,12 +357,31 @@ journal intent.
   Welcome cards must be enabled, and the device must confidently resolve a
   tracked region with recording active.
 
+- **Onboarding presentation** uses `WhereStylesheet.onboarding` for shared headings,
+  actions, and paper color. The page background shares the Locations and Elsewhere
+  region grid. A Canadian locale region shows all 13 provinces and territories.
+  Other locales show the 50 US states. Reduce Transparency hides the grid.
+  Every setup step anchors its primary and
+  secondary actions in one vertical stack in a shared safe-area footer.
+  The region cards, year ribbon, and privacy passport sit directly on the page
+  background. The cards and ribbon label their sample history. The privacy
+  passport uses process-effective diagnostics.
+  Artwork uses the root-injected region cache; illustrations do not open a store.
+  The picker and customization editor retain their Settings presentation.
+  Successful setup and Demo entry show **Welcome to Where** through the shared
+  launch artwork. The destination warms behind the cover. Once the destination
+  is ready and the scene is active, the welcome stays for at least 1.5 seconds
+  before a 0.6-second startup-style zoom reveal. Reduce Motion uses a crossfade.
+  An interrupted hold or reveal starts a fresh visible hold on return.
+  A launch failure removes the cover so the failure remains actionable.
+  The developer preview uses the same presentation, then dismisses without
+  an additional sheet animation. It never starts a session for the demo.
 - **`OnboardingView` / `OnboardingFlowModel`** — the rendered first-run flow and its view-scoped
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  there is no session behind it: a paged intro,
-  then picking up to five regions in the United States and Canada (map or searchable list) and
+  there is no session behind it: a paged intro and theme selection,
+  then picking up to five regions in the United States and Canada and
   giving each a look, then verifying this installation's automatic-recording
   choice. After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
@@ -362,12 +405,18 @@ journal intent.
   the recording device, so Replace cleanup finishes before GPS can reopen or
   drain an obsolete outbox. `OnboardingImportRecoveryModel` owns that reconciliation rather than
   the process-wide `WhereModel`. Settings offers export only.
-- **`RegionPickerView` / `RegionCustomizeView`** — the shared primary-region
-  picker (segmented map/list) and the stepped color/emoji/icon editor for onboarding.
-  `PrimaryRegionSelectionModel` contains their shared state. The `RegionsSettingsView`
+- **Primary-region setup** uses `RegionPickerView` to choose regions and
+  `RegionCustomizationSteps` to visit their appearance editors in selection order.
+  Onboarding supplies footer actions and a regional background. The standalone editor uses toolbar actions.
+  Each picker visit owns a fresh `RegionPickerModel`. The onboarding flow and the Settings
+  sheet each retain a `PrimaryRegionDraft` for edits across screens. The `RegionsSettingsView`
   screen opens on selected regions and edits one appearance at a time. It uses the shared
-  picker for membership changes. The list offers US jurisdictions and Canadian provinces and territories in catalog order.
-  A tap on the map selects the subdivision at that coordinate and highlights it in its own color.
+  picker for membership changes. Picking a region moves its row to the top of the list,
+  newest first. Tap a selected row to remove it. If a backup merge brings the total above
+  five, the latest five appear at the top and the other saved regions stay checked in the list.
+  Browse US and Canadian regions by country or use the bottom search field on iPhone to
+  find a name or postal abbreviation across both countries. Settings also offers shortcuts
+  for regions used in the selected year.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
   can toggle recording. Remote rows can be renamed or removed while preserving their earlier
@@ -444,7 +493,21 @@ struct WhereApp: App {
 
 The regular runtime owns the model and launch runner. The DEBUG Inspector
 runtime supplies an entirely separate root. `RootView` applies
-`whereBroadwayRoot()` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+
+The shared environment modifier also seeds the Broadway root. Its typed
+`WhereEnvironment.app` context requires the model, optional updater, and DEBUG
+developer dependencies. The session, demo status, theme, and region styles come
+from that model. Model changes update the mounted tree, including session
+replacement and logout. This replaces the standalone `demoMode(of:)` modifier.
+
+Onboarding preview and Flyover use `WhereEnvironment.isolated(model:session:)`.
+The session argument is required: onboarding passes `nil`; Flyover passes its
+sibling session. Both replace the inherited model, session, and style root,
+enable demo UI restrictions, and clear inherited updates, log inspector,
+next-launch controller, and card designer state. The host's installed app icon
+identity remains available. This wiring does not create services; each host
+still owns its in-memory world.
 
 ## Design system
 
@@ -667,8 +730,11 @@ selector includes those years for Calendar and Timeline navigation.
 
 The estimate panel shows recorded, planned, and assumed or projected day counts.
 Flexible plans produce independent per-region ranges. A range describes possible
-date choices, not a statistical confidence interval. The panel includes destinations
-with no recorded visits. Recorded location-card rankings remain independent of plans.
+date choices, not a statistical confidence interval. Locations, Calendar, and Timeline
+show estimate rows for regions saved in Settings > Regions. A saved region can appear
+before its first recorded visit if a planned stay or the Home setting gives it
+estimated days. Stays in other regions still count as time away when calculating
+these estimates. Recorded location-card rankings remain independent of plans.
 
 Calendar and Timeline mark explicit plans, possible dates, and Home assumptions.
 Each timeline stay opens its own editor. Future intent never becomes recorded history
@@ -764,8 +830,11 @@ while recorded points refresh. Each surface owns its resolutions and rendering.
 ### Locations composition
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
-card presentation state. Its ranked content and short states render through
-separate named views, with shared flight-notice and estimate-panel components.
+card presentation state. The selected card, title, and calendar share one navigation
+selection. Each opening owns its zoom state. Reopening a region creates a fresh
+calendar so an earlier exit animation cannot remove it. Ranked content and
+short states render through separate named views, with shared flight-notice and
+estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 

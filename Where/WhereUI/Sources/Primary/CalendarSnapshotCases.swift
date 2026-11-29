@@ -71,21 +71,14 @@
                 } else {
                     nil
                 }
-                @ViewBuilder
-                func build() -> some View {
-                    if let readiness {
-                        MountedCalendarSnapshot(readiness: readiness, content: content)
-                    } else {
-                        content(nil)
-                    }
-                }
                 if includesThemes {
                     cases.append(whereThemeSnapshot(
                         name: name,
                         configurations: configurations,
                         measurementReadiness: awaitsLayout ? .immediate : .sameAsCapture,
                         onReadyToMeasure: hook,
-                        content: build,
+                        content: { CalendarSnapshotSubject(readiness: readiness, content: content)
+                        },
                     ))
                 } else {
                     cases.append(whereSnapshot(
@@ -93,11 +86,25 @@
                         configurations: configurations,
                         measurementReadiness: awaitsLayout ? .immediate : .sameAsCapture,
                         onReadyToMeasure: hook,
-                        content: build,
+                        content: { CalendarSnapshotSubject(readiness: readiness, content: content)
+                        },
                     ))
                 }
             }
             return cases
+        }
+    }
+
+    private struct CalendarSnapshotSubject<Content: View>: View {
+        let readiness: CalendarSnapshotReadiness?
+        let content: @MainActor (CalendarPresentationState?) -> Content
+
+        var body: some View {
+            if let readiness {
+                MountedCalendarSnapshot(readiness: readiness, content: content)
+            } else {
+                content(nil)
+            }
         }
     }
 
@@ -110,7 +117,11 @@
 
         var body: some View {
             Group {
-                if let preparedContent { preparedContent } else { Color.clear }
+                if let preparedContent {
+                    preparedContent
+                } else {
+                    Color.clear
+                }
             }
             .task {
                 guard preparedContent == nil, !Task.isCancelled else { return }
@@ -144,7 +155,9 @@
             // The mounted month task reconciles the year and initial scroll commands
             // in one synchronous transaction. Observe that specific view's state.
             for await ready in Observations({ presentation.year != nil }) {
-                if ready || Task.isCancelled { return }
+                if ready || Task.isCancelled {
+                    return
+                }
             }
         }
 

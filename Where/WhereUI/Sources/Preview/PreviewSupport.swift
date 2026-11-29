@@ -242,10 +242,7 @@
         /// Settings reminders and alerts sub-screen previews/tests.
         @MainActor
         public static func remindersSettingsModel() -> RemindersSettingsModel {
-            RemindersSettingsModel(
-                services: previewServices(),
-                preferences: previewPreferences(),
-            )
+            RemindersSettingsModel(session: loadedSession())
         }
 
         /// A backup export/import model over in-memory services, for the Settings
@@ -326,18 +323,13 @@
             for regions: [Region],
             cache: RegionOutlinePathCache,
         ) async {
-            for region in regions {
-                guard !Task.isCancelled else { return }
-                _ = await cache.path(for: region, resolution: .small)
-                _ = await cache.path(for: region, resolution: .medium)
-                _ = await cache.path(for: region, resolution: .micro)
-            }
+            await cache.prewarm(regions, at: [.small, .medium, .micro])
         }
 
-        /// A primary-region selection model seeded with a few US picks + looks,
+        /// A primary-region draft seeded with a few US picks + looks,
         /// for the picker/customization previews and tests.
         @MainActor
-        public static func primaryRegionSelectionModel() -> PrimaryRegionSelectionModel {
+        public static func primaryRegionDraft() -> PrimaryRegionDraft {
             let texas = Region(rawValue: "us-TX")
             let existing: [PrimaryRegion] = [
                 PrimaryRegion(
@@ -361,7 +353,7 @@
             ] + (texas.map {
                 [PrimaryRegion(region: $0, appearance: nil, order: 2)]
             } ?? [])
-            return PrimaryRegionSelectionModel(existing: existing)
+            return PrimaryRegionDraft(existing: existing)
         }
 
         // MARK: - Report models (scene / report + year views)

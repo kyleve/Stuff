@@ -17,11 +17,11 @@ struct RegionsSettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     /// The shared membership and appearance draft, built once the current picks load.
-    @State private var model: PrimaryRegionSelectionModel?
+    @State private var draft: PrimaryRegionDraft?
     @State private var isSaving = false
     @State private var saveError = SaveErrorAlertState()
 
-    private enum Destination: Hashable {
+    enum Destination: Hashable {
         case appearance(Region)
         case manage
     }
@@ -35,23 +35,18 @@ struct RegionsSettingsView: View {
         // explicit Cancel/Done points — making the commit boundary clear.
         NavigationStack {
             Group {
-                if let model {
-                    overview(model)
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .navigationTitle(String(localized: .settingsRegionsSection))
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(String(localized: .commonCancel)) { dismiss() }
-                            }
+                if let draft {
+                    RegionsSettingsOverview(draft: draft, isSaving: isSaving) { save(draft) }
+                        .navigationDestination(for: Destination.self) {
+                            RegionSettingsDestination(
+                                destination: $0,
+                                draft: draft,
+                                usedThisYear: usedThisYear,
+                            )
+                            .whereScreenBoundary()
                         }
-                }
-            }
-            .navigationDestination(for: Destination.self) { destination in
-                if let model {
-                    destinationView(destination, model: model)
-                        .whereScreenBoundary()
+                } else {
+                    RegionsSettingsLoading()
                 }
             }
         }
@@ -72,109 +67,29 @@ struct RegionsSettingsView: View {
         .debugLogInspectable(WhereLog.session(RegionsSettingsViewLog.self))
     }
 
-    private func overview(_ model: PrimaryRegionSelectionModel) -> some View {
-        List {
-            Section(String(localized: .regionGroupYours)) {
-                if model.selectedRegions.isEmpty {
-                    Text(String(localized: .settingsRegionsEmpty))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(model.selectedRegions, id: \.self) { region in
-                        NavigationLink(value: Destination.appearance(region)) {
-                            regionRow(region, model: model)
-                        }
-                    }
-                }
-            }
-
-            Section {
-                NavigationLink(value: Destination.manage) {
-                    Label(
-                        String(localized: .settingsRegionsManage),
-                        systemSymbol: .map,
-                    )
-                }
-            }
-        }
-        .whereFormRoot()
-        .disabled(isSaving)
-        .navigationTitle(String(localized: .settingsRegionsSection))
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: .commonCancel)) { dismiss() }
-                    .disabled(isSaving)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                if isSaving {
-                    ProgressView()
-                        .accessibilityLabel(String(localized: .commonSave))
-                } else {
-                    Button(String(localized: .commonDone)) { save(model) }
-                        .disabled(!model.hasSelection)
-                }
-            }
-        }
-    }
-
-    private func regionRow(
-        _ region: Region,
-        model: PrimaryRegionSelectionModel,
-    ) -> some View {
-        let appearance = model.appearance(for: region)
-        return HStack {
-            Text(appearance.emoji)
-                .accessibilityHidden(true)
-            Text(region.localizedName)
-            Spacer(minLength: 0)
-            Image(systemSymbol: appearance.symbolName.sfSymbol)
-                .foregroundStyle(appearance.color.color)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func destinationView(
-        _ destination: Destination,
-        model: PrimaryRegionSelectionModel,
-    ) -> some View {
-        switch destination {
-            case let .appearance(region):
-                RegionAppearanceEditor(model: model, region: region)
-                    .navigationTitle(region.localizedName)
-                    .navigationBarTitleDisplayMode(.inline)
-            case .manage:
-                RegionPickerView(model: model)
-                    .navigationTitle(String(localized: .settingsRegionsManage))
-                    .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
     private func loadIfNeeded() async {
-        guard model == nil else { return }
-        let built: PrimaryRegionSelectionModel
+        guard draft == nil else { return }
+        let built: PrimaryRegionDraft
         do {
             let existing = try await session.services.primaryRegions()
-            built = PrimaryRegionSelectionModel(existing: existing)
+            built = PrimaryRegionDraft(existing: existing)
         } catch {
             Self.logger.primaryRegionsLoadFailed(
                 error: .restricted(.errorDetails, error),
             )
             // Fall back to an empty picker rather than a stuck spinner.
-            built = PrimaryRegionSelectionModel()
+            built = PrimaryRegionDraft()
         }
-        // Group the list (Your regions / Used this year / More) — Settings only.
-        built.applyGrouping(usedThisYear: usedThisYear)
-        model = built
+        draft = built
     }
 
-    private func save(_ model: PrimaryRegionSelectionModel) {
+    private func save(_ draft: PrimaryRegionDraft) {
         guard !isSaving else { return }
         saveError.message = nil
         isSaving = true
         Task {
             do {
-                try await model.commit(using: session)
+                try await draft.commit(using: session)
                 dismiss()
             } catch {
                 Self.logger.primaryRegionsSaveFailed(
@@ -183,6 +98,40 @@ struct RegionsSettingsView: View {
                 saveError.message = error.localizedDescription
                 isSaving = false
             }
+        }
+    }
+}
+
+private struct RegionsSettingsLoading: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ProgressView()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle(String(localized: .settingsRegionsSection))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: .commonCancel)) { dismiss() }
+                }
+            }
+    }
+}
+
+private struct RegionSettingsDestination: View {
+    let destination: RegionsSettingsView.Destination
+    @Bindable var draft: PrimaryRegionDraft
+    let usedThisYear: Set<Region>
+
+    var body: some View {
+        switch destination {
+            case let .appearance(region):
+                RegionAppearanceEditor(region: region, appearance: $draft[appearanceFor: region])
+                    .navigationTitle(region.localizedName)
+                    .navigationBarTitleDisplayMode(.inline)
+            case .manage:
+                RegionPickerView(draft: draft, usedThisYear: usedThisYear)
+                    .navigationTitle(String(localized: .settingsRegionsManage))
+                    .navigationBarTitleDisplayMode(.inline)
         }
     }
 }

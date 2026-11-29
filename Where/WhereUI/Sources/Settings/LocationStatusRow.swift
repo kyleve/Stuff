@@ -13,11 +13,7 @@ struct LocationStatusRow: View {
 
     var body: some View {
         HStack(spacing: stylesheet.spacing.large) {
-            Image(systemSymbol: presentation.symbol)
-                .font(.title3)
-                .foregroundStyle(presentation.tint)
-                .frame(width: stylesheet.size.statusIconWidth)
-                .accessibilityHidden(true)
+            LocationStatusIcon(symbol: presentation.symbol, tint: presentation.tint)
 
             Text(presentation.title)
                 .font(.subheadline)
@@ -60,7 +56,9 @@ struct LocationStatusRow: View {
     /// The status line's title, shared with the Settings location row subtitle so
     /// the drill-in row summarizes the same state the screen shows.
     static func statusTitle(status: LocationAuthorizationStatus, isTracking: Bool) -> String {
-        if isTracking { return String(localized: .settingsStatusTracking) }
+        if isTracking {
+            return String(localized: .settingsStatusTracking)
+        }
         switch status {
             case .always: return String(localized: .settingsStatusAlwaysPaused)
             case .whenInUse: return String(localized: .settingsStatusWhenInUse)
@@ -68,6 +66,21 @@ struct LocationStatusRow: View {
             case .denied: return String(localized: .settingsStatusDenied)
             case .restricted: return String(localized: .settingsStatusRestricted)
         }
+    }
+}
+
+private struct LocationStatusIcon: View {
+    let symbol: SFSymbol
+    let tint: Color
+
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        Image(systemSymbol: symbol)
+            .font(.title3)
+            .foregroundStyle(tint)
+            .frame(width: stylesheet.size.statusIconWidth)
+            .accessibilityHidden(true)
     }
 }
 

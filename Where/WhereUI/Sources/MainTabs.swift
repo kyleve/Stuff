@@ -159,7 +159,9 @@ struct MainTabs: View {
             #endif
             await report.activate()
             #if DEBUG
-                if !Task.isCancelled { snapshotMount?.didActivate = true }
+                if !Task.isCancelled {
+                    snapshotMount?.didActivate = true
+                }
             #endif
         }
         .task(id: isUpdateCheckActive) {
@@ -361,7 +363,9 @@ struct MainTabs: View {
                     )
                 }
                 await report.refresh()
-                if let input = report.elsewhereInput { await report.elsewhere.refresh(input) }
+                if let input = report.elsewhereInput {
+                    await report.elsewhere.refresh(input)
+                }
             }
             return whereSnapshot(
                 name: theme == .standard ? "Elsewhere" : "FlatElsewhere",
@@ -430,7 +434,9 @@ struct MainTabs: View {
                 SnapshotConfiguration.DuoPose.allCases.filter { pose in
                     // These surfaces render identically at the same viewport size.
                     // Locations still uses the reserved regions, so keep every pose.
-                    if includingEquivalentPoses { return true }
+                    if includingEquivalentPoses {
+                        return true
+                    }
                     return switch tab {
                         case .year: pose != .tabletop
                         case .settings: pose != .tabletop && pose != .book
@@ -464,6 +470,13 @@ struct MainTabs: View {
                     )
                 }
             }
+            cases.append(adaptiveSnapshot(
+                tab: .locations,
+                pose: .outerPortrait,
+                configuration: SnapshotConfiguration(device: .duoOuterPortrait),
+                selection: .region,
+                buildWorld: buildWorld,
+            ))
             for pose in [SnapshotConfiguration.DuoPose.innerPortrait, .tabletop, .book] {
                 cases.append(adaptiveSnapshot(
                     tab: .locations,
@@ -664,5 +677,105 @@ struct MainTabs: View {
 
     #Preview("Scenarios") {
         MainTabs.PreviewScenarios.snapshotPreviews
+    }
+#endif
+
+/// Settings tab label that owns the warning badge's refresh lifecycle and accessible meaning.
+private struct RecordingConfigurationWarningTabLabel: View {
+    let model: RecordingConfigurationWarningModel
+    let source: RecordingConfigurationWarningModel.Source
+    var updateTitle: String?
+
+    var body: some View {
+        let inputs = source.localInputs
+        Label(String(localized: .tabSettings), systemSymbol: .gearshapeFill)
+            .accessibilityValue(
+                [
+                    model.isPresented ? String(localized: .settingsRecordingWarningTitle) : nil,
+                    updateTitle,
+                ]
+                .compactMap(\.self).joined(separator: ", "),
+            )
+            .task(id: inputs) {
+                await model.refresh(inputs, from: source)
+            }
+            .task {
+                await model.observeAuthorityChanges(from: source)
+            }
+    }
+}
+
+#if DEBUG
+    #Preview("Recording warning tab label") {
+        let session = PreviewSupport.loadedSession()
+        let model = PreviewSupport.recordingConfigurationWarningModel()
+        TabView(selection: .constant(0)) {
+            Tab(value: 0) {
+                Color.clear
+            } label: {
+                RecordingConfigurationWarningTabLabel(
+                    model: model,
+                    source: RecordingConfigurationWarningModel.Source(session: session),
+                )
+            }
+            .badge(model.isPresented ? 1 : 0)
+        }
+    }
+#endif
+
+/// Compact acquisition or recovery status hosted above the app's tab bar.
+struct LocationWelcomeStatusAccessory: View {
+    let accessory: LocationWelcomeModel.Accessory
+
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        switch accessory {
+            case .locating:
+                LocationFindingStatus(style: style)
+
+            case let .actionRequired(action):
+                LocationSettingsButton(style: style, action: action)
+        }
+    }
+
+    private var style: WhereStylesheet.LocationWelcomeStyle.Accessory {
+        stylesheet.locationWelcome.accessory
+    }
+}
+
+private struct LocationFindingStatus: View {
+    let style: WhereStylesheet.LocationWelcomeStyle.Accessory
+    @MotionIsStatic private var motionIsStatic
+
+    var body: some View {
+        HStack(spacing: style.contentSpacing) {
+            if motionIsStatic {
+                Image(systemSymbol: .locationFill)
+                    .font(.system(size: style.symbolSize, weight: .semibold))
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            }
+            Text(String(localized: .locationWelcomeFinding))
+                .font(style.titleFont)
+        }
+        .padding(.horizontal, style.horizontalPadding)
+        .padding(.vertical, style.verticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+#if DEBUG
+    #Preview("Finding") {
+        LocationWelcomeStatusAccessory(accessory: .locating)
+            .whereBroadwayRoot()
+    }
+
+    #Preview("Action required") {
+        LocationWelcomeStatusAccessory(accessory: .actionRequired(.preciseLocation))
+            .whereBroadwayRoot()
     }
 #endif

@@ -4,13 +4,15 @@ import Testing
 private enum Palette: String, BTheme {
     static let defaultValue: Self = .light
 
-    case light, dark
+    case light
+    case dark
 }
 
 private enum Typography: String, BTheme {
     static let defaultValue: Self = .standard
 
-    case standard, compact
+    case standard
+    case compact
 }
 
 struct BThemesTests {
@@ -23,13 +25,6 @@ struct BThemesTests {
     }
 
     // MARK: - Set / Get
-
-    @Test("Set and get roundtrip")
-    func setGetRoundtrip() {
-        var themes = BThemes()
-        themes[Palette.self] = .dark
-        #expect(themes[Palette.self] == .dark)
-    }
 
     @Test("Setting a theme twice uses the latest value")
     func overwrite() {

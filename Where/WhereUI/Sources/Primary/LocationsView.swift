@@ -1,3 +1,4 @@
+import BroadwayCore
 import BroadwayUI
 import Observation
 import PeriscopeCore
@@ -7,34 +8,78 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// Stable selection and sheet ownership around native browse/detail navigation.
+/// Stable selection and sheet ownership around the adaptive Locations layouts.
 struct LocationsView: View {
     @MainActor @Observable
     final class Navigation {
-        var selectedRegion: Region?
+        private let report: YearReportModel
+        private(set) var calendar: CalendarOpening?
+        var selectedRegion: Region? {
+            calendar?.selection.region
+        }
+
         var compactColumn = NavigationSplitViewColumn.sidebar
         var flightReview: GPSCorrectionReview?
-
         var showingResolution = false
         var planningDestination: PlannedStaysDestination?
 
+        init(report: YearReportModel) {
+            self.report = report
+        }
+
         func select(region: Region) {
-            guard selectedRegion != region || compactColumn != .detail else { return }
-            selectedRegion = region
-            compactColumn = .detail
+            if selectedRegion != region {
+                calendar = CalendarOpening(region: region, report: report)
+            }
+            if compactColumn != .detail {
+                compactColumn = .detail
+            }
+        }
+
+        func toggleSelection(of region: Region) {
+            if selectedRegion == region {
+                calendar = nil
+                compactColumn = .sidebar
+            } else {
+                select(region: region)
+            }
         }
     }
 
-    enum ScrollRole: Hashable { case calendar }
+    enum ScrollRole: Hashable {
+        case calendar
+    }
+
+    /// Each opening has a distinct ID because an earlier opening may still be animating.
+    struct CalendarSelection: Identifiable, Hashable {
+        let id = PresentationID<CalendarSelection>()
+        let region: Region
+    }
+
+    /// Navigation owns the current opening. An outgoing pane keeps its zoom state until its exit
+    /// ends.
+    final class CalendarOpening: Identifiable {
+        let selection: CalendarSelection
+        let zoom: CalendarPresentationState
+        var id: CalendarSelection.ID {
+            selection.id
+        }
+
+        @MainActor
+        init(region: Region, report: YearReportModel) {
+            selection = CalendarSelection(region: region)
+            let overview = CalendarModel(report: report, persistenceKey: .region(region))
+                .isOverview(fallback: false)
+            zoom = CalendarPresentationState(mode: overview ? .overview : .detail)
+        }
+    }
 
     let report: YearReportModel
     var openElsewhere: (() -> Void)?
     @State private var navigation: LocationsView.Navigation
-    @State private var calendarPresentation: CalendarPresentationState
     @State private var cardPresentation: LocationCardsPresentationModel
     @State private var tilt = TiltProvider()
     @Namespace private var calendarTransition
-    @Environment(\.stylesheet) private var stylesheet
 
     init(
         report: YearReportModel,
@@ -44,13 +89,11 @@ struct LocationsView: View {
     ) {
         self.report = report
         self.openElsewhere = openElsewhere
-        let navigation = navigation ?? LocationsView.Navigation()
-        if let initialRegion { navigation.select(region: initialRegion) }
+        let navigation = navigation ?? LocationsView.Navigation(report: report)
+        if let initialRegion {
+            navigation.select(region: initialRegion)
+        }
         _navigation = State(initialValue: navigation)
-        _calendarPresentation = State(initialValue: CalendarPresentationState(mode: CalendarModel(
-            report: report,
-            persistenceKey: navigation.selectedRegion.map(CalendarZoomKey.region),
-        ).isOverview(fallback: false) ? .overview : .detail))
         _cardPresentation = State(initialValue: LocationCardsPresentationModel(
             preferences: report.preferences,
             year: report.selectedYear,
@@ -59,58 +102,33 @@ struct LocationsView: View {
 
     var body: some View {
         @Bindable var navigation = navigation
+        let calendarTitle = selectedCalendarTitle
         AdaptivePaneContainer { arrangement in
             if report.report == nil {
-                LocationsBrowsePane(
-                    report: report,
-                    navigation: navigation,
-                    cardPresentation: cardPresentation,
-                    tilt: tilt,
-                    calendarTransition: calendarTransition,
-                    openElsewhere: openElsewhere,
+                browsePane
+            } else if case let .columns(browseWidth, spacing) = arrangement {
+                LocationsExpandedNavigation(
+                    browse: expandedBrowseContent,
+                    detail: detailContent(arrangement: arrangement),
+                    browseWidth: browseWidth,
+                    spacing: spacing,
+                    title: calendarTitle ?? "",
                 )
             } else {
-                NavigationSplitView(
-                    columnVisibility: .constant(.all),
-                    preferredCompactColumn: $navigation.compactColumn,
-                ) {
-                    LocationsBrowsePane(
-                        report: report,
-                        navigation: navigation,
-                        cardPresentation: cardPresentation,
-                        tilt: tilt,
-                        calendarTransition: calendarTransition,
-                        cardVariant: arrangement == .compact ? .regular : .column,
-                        showsSelection: arrangement != .compact,
-                        showsToolbarActions: arrangement == .compact,
-                        openElsewhere: openElsewhere,
-                    )
-                    .toolbar(removing: .sidebarToggle)
-                    .navigationSplitViewColumnWidth(
-                        min: stylesheet.adaptivePane.minimumControlsWidth,
-                        ideal: stylesheet.adaptivePane.minimumControlsWidth,
-                    )
-                } detail: {
-                    detailPane(
-                        showsEstimateCard: arrangement == .compact,
-                        usesZoomTransition: arrangement == .compact,
-                    )
-                    .navigationSplitViewColumnWidth(
-                        min: stylesheet.adaptivePane.minimumDetailWidth,
-                        ideal: stylesheet.adaptivePane.minimumDetailWidth,
-                    )
-                }
-                .navigationSplitViewStyle(.balanced)
-                .environment(\.horizontalSizeClass, arrangement == .compact ? .compact : .regular)
-                .bHorizontalSizeClass(arrangement == .compact ? .compact : .regular)
+                LocationsCompactNavigation(
+                    browse: browsePane,
+                    detail: detailContent(arrangement: .compact),
+                    report: report,
+                    navigation: navigation,
+                    title: calendarTitle ?? String(localized: .primaryCalendar),
+                    calendarTransition: calendarTransition,
+                )
             }
         }
+        .visitedRegionsBackground(report)
         .sheet(item: $navigation.flightReview) { review in
-            NavigationStack {
-                FlightDayDetailView(review: review, report: report)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: .commonDone)) { navigation.flightReview = nil }
-                    } }
+            LocationsFlightReviewSheet(review: review, report: report) {
+                navigation.flightReview = nil
             }
         }
         .sheet(isPresented: $navigation.showingResolution) {
@@ -120,67 +138,62 @@ struct LocationsView: View {
             report: report,
             destination: $navigation.planningDestination,
         ))
-        .onChange(of: navigation.selectedRegion) {
-            calendarPresentation = CalendarPresentationState(mode: CalendarModel(
-                report: report,
-                persistenceKey: navigation.selectedRegion.map(CalendarZoomKey.region),
-            ).isOverview(fallback: false) ? .overview : .detail)
+    }
+
+    private var selectedCalendarTitle: String? {
+        navigation.selectedRegion.map {
+            WhereFormat.calendarRegionTitle(region: $0, year: report.selectedYear)
         }
     }
 
-    private func detailPane(
-        showsEstimateCard: Bool,
-        usesZoomTransition: Bool,
-    ) -> some View {
-        @Bindable var navigation = navigation
-        let region = navigation.selectedRegion
-        return NavigationStack {
-            Group {
-                if let region {
-                    CalendarContentView(
-                        focusedRegion: region,
-                        report: report,
-                        showsEstimateCard: showsEstimateCard,
-                        showsPlanningAction: false,
-                        presentationState: calendarPresentation,
-                        persistenceKey: .region(region),
-                        scrollRole: ScrollRole.calendar,
-                        planningDestination: $navigation.planningDestination,
-                    )
-                    .id(region)
-                } else {
-                    ContentUnavailableView {
-                        Label(String(localized: .locationsNoRegionTitle), systemSymbol: .calendar)
-                    } description: {
-                        if !report.locationRegions.isEmpty {
-                            Text(String(localized: .locationsNoRegionDescription))
-                        }
-                    }
-                }
-            }
-            .toolbar { LocationsToolbar(report: report, navigation: navigation) }
-            .navigationTitle(region.map {
-                WhereFormat.calendarRegionTitle(region: $0, year: report.selectedYear)
-            } ?? String(localized: .primaryCalendar))
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .modifier(RegionCalendarTransition(
-            region: usesZoomTransition ? region : nil,
-            namespace: calendarTransition,
-        ))
+    private var browsePane: LocationsBrowsePane {
+        LocationsBrowsePane(
+            report: report,
+            navigation: navigation,
+            cardPresentation: cardPresentation,
+            tilt: tilt,
+            calendarTransition: calendarTransition,
+            openElsewhere: openElsewhere,
+        )
+    }
+
+    private var expandedBrowseContent: LocationsContent {
+        LocationsContent(
+            report: report,
+            navigation: navigation,
+            cardPresentation: cardPresentation,
+            tilt: tilt,
+            calendarTransition: calendarTransition,
+            cardVariant: .column,
+            showsSelection: true,
+            showsToolbarActions: false,
+            openElsewhere: openElsewhere,
+        )
+    }
+
+    private func detailContent(arrangement: AdaptivePaneArrangement) -> LocationsDetailContent {
+        LocationsDetailContent(
+            report: report,
+            navigation: navigation,
+            arrangement: arrangement,
+        )
     }
 }
 
-/// Native split navigation uses the same card zoom when its detail collapses to a push.
-private struct RegionCalendarTransition: ViewModifier {
-    let region: Region?
-    let namespace: Namespace.ID
+private struct LocationsColumns<Browse: View, Detail: View>: View {
+    let browseWidth: CGFloat
+    let spacing: CGFloat
+    @ViewBuilder let browse: () -> Browse
+    @ViewBuilder let detail: () -> Detail
 
-    func body(content: Content) -> some View {
-        if let region {
-            content.navigationTransition(.zoom(sourceID: region, in: namespace))
-        } else {
-            content
+    var body: some View {
+        HStack(spacing: spacing) {
+            browse()
+                .frame(width: browseWidth)
+                // Draw the card halos above the neighboring calendar edge.
+                .zIndex(1)
+            detail()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -211,7 +224,7 @@ struct LocationsBrowsePane: View {
     ) {
         self.report = report
         self.openElsewhere = openElsewhere
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation())
+        _navigation = State(initialValue: navigation ?? LocationsView.Navigation(report: report))
         _cardPresentation = State(initialValue: cardPresentation ?? LocationCardsPresentationModel(
             preferences: report.preferences,
             year: report.selectedYear,
@@ -236,130 +249,60 @@ struct LocationsBrowsePane: View {
                 showsToolbarActions: showsToolbarActions,
                 openElsewhere: openElsewhere,
             )
+            .containerBackground(.clear, for: .navigation)
         }
     }
 }
 
-/// Locations tab: the regions you spend the most days in for the selected year,
-/// shown as prominent Liquid Glass cards, with the Elsewhere summary folded in
-/// at the bottom (only when there are secondary regions), plus toolbar actions
-/// for planned stays and any data issues that need resolution.
-struct LocationsContent: View {
-    let report: YearReportModel
-    var openElsewhere: (() -> Void)?
-    let cardVariant: WhereStylesheet.CardStyle.Variant
-    let showsSelection: Bool
-    let showsToolbarActions: Bool
-
-    @State private var navigation: LocationsView.Navigation
-    @State private var isCardSurfaceVisible = false
-    @State private var cardPresentation: LocationCardsPresentationModel
-
-    /// Drives the region cards' tilt-reactive light sheen. Started/stopped
-    /// with the view's lifecycle; a no-op on hardware without device motion.
-    @State private var tilt = TiltProvider()
-
-    /// Pairs a tapped card with its pushed calendar so the navigation uses a
-    /// matched-geometry zoom (the card expands into the calendar) rather than a
-    /// plain slide.
-    @Namespace private var localCalendarTransition
-    private let transition: Namespace.ID?
-    private var calendarTransition: Namespace.ID {
-        transition ?? localCalendarTransition
-    }
-
-    @Environment(\.stylesheet.card.regular.surface) private var cardSurface
-
-    private var isCardSurfaceUncovered: Bool {
-        isCardSurfaceVisible
-            && navigation.flightReview == nil
-            && !navigation.showingResolution
-            && navigation.planningDestination == nil
-    }
-
-    init(
-        report: YearReportModel,
-        navigation: LocationsView.Navigation? = nil,
-        cardPresentation: LocationCardsPresentationModel? = nil,
-        tilt: TiltProvider? = nil,
-        calendarTransition: Namespace.ID? = nil,
-        cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-        showsSelection: Bool = false,
-        showsToolbarActions: Bool = true,
-        openElsewhere: (() -> Void)? = nil,
-    ) {
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation())
-        self.report = report
-        self.openElsewhere = openElsewhere
-        self.cardVariant = cardVariant
-        self.showsSelection = showsSelection
-        self.showsToolbarActions = showsToolbarActions
-        transition = calendarTransition
-        _tilt = State(initialValue: tilt ?? TiltProvider())
-        _cardPresentation = State(initialValue: cardPresentation ?? LocationCardsPresentationModel(
-            preferences: report.preferences,
-            year: report.selectedYear,
-        ))
-    }
+/// Measures one bounded destination. Navigation and presentation owners stay outside it.
+struct AdaptivePaneContainer<Content: View>: View {
+    @Environment(\.stylesheet) private var stylesheet
+    @ViewBuilder var content: (AdaptivePaneArrangement) -> Content
 
     var body: some View {
-        screen
+        AdaptivePaneGeometryReader { geometry in
+            content(AdaptivePaneArrangement.resolve(
+                geometry: geometry,
+                style: stylesheet.adaptivePane,
+            ))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                LocationsBackground(regions: backgroundRegions)
-                    .ignoresSafeArea()
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if showsToolbarActions {
-                    LocationsToolbar(report: report, navigation: navigation)
-                }
-            }
-            .observesTilt(tilt, enabled: isCardSurfaceUncovered && cardSurface.usesReflection)
-            .debugLogInspectable(WhereLog.session(YearReportModelLog.self))
-    }
-
-    @ViewBuilder
-    private var screen: some View {
-        switch report.loadState {
-            case .loading where report.report == nil, .failed where report.report == nil:
-                LocationsStateView(
-                    report: report,
-                    planningAction: openPlanning,
-                    openReview: { navigation.flightReview = $0 },
-                    openElsewhere: openElsewhere,
-                )
-            case .idle, .loaded, .loading, .failed:
-                if report.locationRegions.isEmpty {
-                    LocationsStateView(
-                        report: report,
-                        planningAction: openPlanning,
-                        openReview: { navigation.flightReview = $0 },
-                        openElsewhere: openElsewhere,
-                    )
-                } else {
-                    LocationsCardsView(
-                        report: report,
-                        cardPresentation: cardPresentation,
-                        tilt: tilt,
-                        calendarTransition: calendarTransition,
-                        isCardSurfaceUncovered: isCardSurfaceUncovered,
-                        isCardSurfaceVisible: $isCardSurfaceVisible,
-                        planningAction: openPlanning,
-                        navigation: navigation,
-                        cardVariant: cardVariant,
-                        showsSelection: showsSelection,
-                    )
-                }
         }
     }
+}
 
-    private var backgroundRegions: [Region] {
-        LocationsBackgroundArtwork.regions(in: report.ranking)
+private struct LocationsExpandedNavigation: View {
+    let browse: LocationsContent
+    let detail: LocationsDetailContent
+    let browseWidth: CGFloat
+    let spacing: CGFloat
+    let title: String
+
+    var body: some View {
+        NavigationStack {
+            LocationsColumns(browseWidth: browseWidth, spacing: spacing) {
+                browse
+            } detail: {
+                detail
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .containerBackground(.clear, for: .navigation)
+        }
     }
+}
 
-    private func openPlanning() {
-        navigation.planningDestination = .list
+private struct LocationsFlightReviewSheet: View {
+    let review: GPSCorrectionReview
+    let report: YearReportModel
+    let dismiss: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            FlightDayDetailView(review: review, report: report)
+                .toolbar { ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: .commonDone)) { dismiss() }
+                } }
+        }
     }
 }
 
@@ -368,24 +311,31 @@ struct LocationsContent: View {
 private struct ResolveToolbarLabel: View {
     let count: Int
 
-    @Environment(\.stylesheet.spacing) private var spacing
-
     var body: some View {
         Image(systemSymbol: .checklist)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
-                    Text(count, format: .number)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, spacing.xSmall)
-                        .padding(.vertical, spacing.xxSmall)
-                        .background(.red, in: Capsule())
-                        .offset(x: spacing.small, y: -spacing.small)
-                        .accessibilityHidden(true)
+                    ResolveIssueCountBadge(count: count)
                 }
             }
             .accessibilityLabel(String(localized: .tabResolution))
             .accessibilityValue(count > 0 ? Text(count, format: .number) : Text(""))
+    }
+}
+
+private struct ResolveIssueCountBadge: View {
+    let count: Int
+    @Environment(\.stylesheet.spacing) private var spacing
+
+    var body: some View {
+        Text(count, format: .number)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, spacing.xSmall)
+            .padding(.vertical, spacing.xxSmall)
+            .background(.red, in: Capsule())
+            .offset(x: spacing.small, y: -spacing.small)
+            .accessibilityHidden(true)
     }
 }
 
@@ -438,7 +388,7 @@ private struct ResolveToolbarLabel: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                LocationsBrowsePane(report: PreviewSupport.plannedStayYearReportModel())
+                browsePane(report: PreviewSupport.plannedStayYearReportModel())
             }
             whereSnapshot(
                 name: "ForecastsHidden",
@@ -446,7 +396,7 @@ private struct ResolveToolbarLabel: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                LocationsBrowsePane(report: forecastsHiddenReport())
+                browsePane(report: forecastsHiddenReport())
             }
             whereSnapshot(
                 name: "Empty",
@@ -454,7 +404,7 @@ private struct ResolveToolbarLabel: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                LocationsBrowsePane(report: PreviewSupport.emptyYearReportModel())
+                browsePane(report: PreviewSupport.emptyYearReportModel())
             }
             whereSnapshot(
                 name: "MissingDays",
@@ -462,7 +412,7 @@ private struct ResolveToolbarLabel: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                LocationsBrowsePane(report: PreviewSupport.missingDaysYearReportModel())
+                browsePane(report: PreviewSupport.missingDaysYearReportModel())
             }
             whereSnapshot(
                 name: "ElsewhereOnly",
@@ -490,7 +440,7 @@ private struct ResolveToolbarLabel: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                LocationsBrowsePane(
+                browsePane(
                     report: PreviewSupport.loadedYearReportModelWithLocationDotsHidden(),
                 )
             }
@@ -512,7 +462,6 @@ private struct ResolveToolbarLabel: View {
             theme: WhereTheme = .standard,
             reduceTransparency: Bool = false,
             cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-            selectedRegion: Region? = nil,
             openElsewhere _: (() -> Void)? = nil,
         ) -> SnapshotCase {
             let cache = PreviewSupport.snapshotArtworkCache
@@ -535,11 +484,8 @@ private struct ResolveToolbarLabel: View {
                     }
                 },
             ) {
-                let navigation = LocationsView.Navigation()
-                let _ = navigation.selectedRegion = selectedRegion
-                LocationsBrowsePane(
+                browsePane(
                     report: report,
-                    navigation: navigation,
                     cardVariant: cardVariant,
                 )
                 .environment(\.regionOutlinePathCache, cache)
@@ -551,6 +497,14 @@ private struct ResolveToolbarLabel: View {
                     }
                 }
             }
+        }
+
+        private static func browsePane(
+            report: YearReportModel,
+            cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
+        ) -> some View {
+            LocationsBrowsePane(report: report, cardVariant: cardVariant)
+                .visitedRegionsBackground(report)
         }
 
         private static func forecastsHiddenReport() -> YearReportModel {
@@ -603,8 +557,8 @@ private struct ResolveToolbarLabel: View {
     }
 #endif
 
-/// Shared screen actions appear in the trailing column, or on the visible compact screen.
-private struct LocationsToolbar: ToolbarContent {
+/// Shared actions for the expanded toolbar or the visible compact screen.
+struct LocationsToolbar: ToolbarContent {
     let report: YearReportModel
     let navigation: LocationsView.Navigation
 
@@ -613,23 +567,40 @@ private struct LocationsToolbar: ToolbarContent {
             // Pending reviews remain accessible without increasing
             // the actionable issue badge.
             if report.dataIssueCount > 0 || report.hasCorrectionReviews {
-                Button {
+                LocationsResolveButton(count: report.dataIssueCount) {
                     navigation.showingResolution = true
-                } label: {
-                    ResolveToolbarLabel(count: report.dataIssueCount)
                 }
-                .accessibilityIdentifier("where_resolution_button")
             }
 
             if report.showsEstimatedTimeAndPlanning {
-                Button(
-                    String(localized: .plannedStaysTitle),
-                    systemSymbol: .calendarBadgeClock,
-                ) {
-                    navigation.planningDestination = .list
-                }
-                .accessibilityIdentifier("where_planning_menu")
+                LocationsPlanningButton { navigation.planningDestination = .list }
             }
         }
+    }
+}
+
+private struct LocationsResolveButton: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ResolveToolbarLabel(count: count)
+        }
+        .accessibilityIdentifier("where_resolution_button")
+    }
+}
+
+private struct LocationsPlanningButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(
+            String(localized: .plannedStaysTitle),
+            systemSymbol: .calendarBadgeClock,
+        ) {
+            action()
+        }
+        .accessibilityIdentifier("where_planning_menu")
     }
 }

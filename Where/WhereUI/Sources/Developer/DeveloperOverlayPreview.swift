@@ -17,9 +17,7 @@
             Group {
                 if let context {
                     DeveloperOverlay(model: context.overlayModel)
-                        .environment(context.model)
-                        .environment(context.modeController as WhereDeveloperLaunchController?)
-                        .environment(\.periscopeInspector, context.inspector)
+                        .whereEnvironment(context.environment)
                 } else {
                     ProgressView()
                 }

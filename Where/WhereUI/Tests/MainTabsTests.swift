@@ -1,7 +1,7 @@
 import BroadwayUI
 import InstallerKit
-import SnapshotKit
 @_spi(Testing) import InstallerKitUI
+import SnapshotKit
 import SwiftUI
 import TestHostSupport
 import Testing
@@ -82,9 +82,7 @@ struct MainTabsTestsDuo {
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             MainTabs(world: world, tab: .settings)
-                .environment(world.model)
-                .environment(world.session)
-                .environment(\.isInDemoMode, true)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         })
         host.safeAreaRegions = []
         try await show(host) { controller in
@@ -106,7 +104,9 @@ struct MainTabsTestsDuo {
                     .contains { field in
                         var ancestor: UIView? = field
                         while let view = ancestor {
-                            if view.isHidden || view.alpha == 0 { return false }
+                            if view.isHidden || view.alpha == 0 {
+                                return false
+                            }
                             ancestor = view.superview
                         }
                         let frame = field.convert(field.bounds, to: controller.view)
@@ -130,14 +130,12 @@ struct MainTabsTestsDuo {
 
     @Test func foldingKeepsOnePresentedEditorAndItsUnsavedDate() async throws {
         let world = try await WhereFlyoverWorld.build()
-        let navigation = LocationsView.Navigation()
+        let navigation = LocationsView.Navigation(report: world.report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
             LocationsView(report: world.report, navigation: navigation)
                 .bScrollRestorationScope()
-                .environment(world.model)
-                .environment(world.session)
-                .environment(\.isInDemoMode, true)
+                .whereEnvironment(.isolated(model: world.model, session: world.session))
         })
         host.safeAreaRegions = []
         try await show(host) { controller in

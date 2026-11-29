@@ -19,11 +19,12 @@ public protocol SnapshotProviding {
     @MainActor @SnapshotCaseBuilder static var snapshots: [SnapshotCase] { get }
 }
 
+@MainActor
 extension SnapshotProviding {
     /// A scrollable cutsheet of every case's non-accessibility variants, for an
     /// Xcode `#Preview`. Accessibility captures are excluded because their
     /// annotation renderer belongs to the test-only `SnapshotKitTesting` product.
-    @MainActor public static var snapshotPreviews: some View {
+    public static var snapshotPreviews: some View {
         SnapshotCutsheet(cases: snapshots)
     }
 }
@@ -38,15 +39,23 @@ struct SnapshotCutsheet: View {
         {
             VStack(alignment: .leading, spacing: 32) {
                 ForEach(cases) { snapshotCase in
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(snapshotCase.name)
-                            .font(.headline)
-                        snapshotCase
-                    }
+                    SnapshotCutsheetSection(snapshotCase: snapshotCase)
                 }
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct SnapshotCutsheetSection: View {
+    let snapshotCase: SnapshotCase
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(snapshotCase.name)
+                .font(.headline)
+            snapshotCase
         }
     }
 }

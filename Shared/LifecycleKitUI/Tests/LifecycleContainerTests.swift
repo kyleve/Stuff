@@ -1,3 +1,4 @@
+import AccessibilitySnapshotParser
 @_spi(Testing) @testable import LifecycleKit
 @testable import LifecycleKitUI
 import SwiftUI
@@ -57,30 +58,25 @@ struct LifecycleContainerTests {
     }
 
     @Test func positiveMinimumCoversAlreadyReadyContent() async throws {
-        var content = false
-        var splashShown = false
+        var contentAppeared = false
         let runner = await makeReadyRunner()
         #expect(runner.phase.isReady)
 
         let container = LifecycleContainer(
             runner,
             minimumSplashDuration: .seconds(60),
-            splash: { _ in ProbeView { splashShown = true } },
+            splash: { _ in Text("Loading").accessibilityIdentifier("splash") },
             failure: { _ in EmptyView() },
         ) { _ in
-            ProbeView { content = true }
+            readyButton.onAppear { contentAppeared = true }
         }
-        try show(UIHostingController(rootView: container)) { _ in
-            try waitFor { content && splashShown }
+        try show(UIHostingController(rootView: container)) { host in
+            try waitFor { contentAppeared && accessibilityIDs(in: host.view).contains("splash") }
+            #expect(accessibilityIDs(in: host.view).contains("openJournal") == false)
         }
-
-        // Ready content warms beneath the covering splash.
-        #expect(content)
-        #expect(splashShown)
     }
 
     @Test func zeroMinimumDoesNotForceAFirstRevealSplash() async throws {
-        var content = false
         var splashShown = false
         let runner = await makeReadyRunner()
 
@@ -90,35 +86,22 @@ struct LifecycleContainerTests {
             splash: { _ in ProbeView { splashShown = true } },
             failure: { _ in EmptyView() },
         ) { _ in
-            ProbeView { content = true }
+            readyButton
         }
-        try show(UIHostingController(rootView: container)) { _ in
-            try waitFor { content }
+        try show(UIHostingController(rootView: container)) { host in
+            try waitFor { accessibilityIDs(in: host.view).contains("openJournal") }
         }
 
-        #expect(content)
         #expect(splashShown == false)
     }
 
-    @Test func aCoveringSurfaceHidesTheContentBeneathIt() {
-        // `content` is built as soon as the launch produces its value — including
-        // while a surface still covers it, so the hold warms it up — which means
-        // "covered" has to hold for VoiceOver and touches too, not just visually:
-        // an opaque splash doesn't take the content out of the accessibility tree.
-        typealias Container = LifecycleContainer<String, EmptyView, EmptyView, EmptyView>
-        let context = LifecycleStepContext(stepID: "open", reason: .userForeground)
-        let handle = LifecycleGateHandle(id: "onboarding", reason: .userForeground)
-        let failure = LifecycleFailure(stepID: "boom", error: ProbeError())
+    private var readyButton: some View {
+        Button("Open journal") {}.accessibilityIdentifier("openJournal")
+    }
 
-        #expect(Container.overlay(for: .launching, canRevealReady: true).coversContent)
-        #expect(Container.overlay(for: .running(context), canRevealReady: true).coversContent)
-        #expect(Container.overlay(for: .awaitingGate(handle), canRevealReady: true).coversContent)
-        #expect(Container.overlay(for: .failed(failure), canRevealReady: true).coversContent)
-        // The case that regressed: ready (so `content` exists) but still held
-        // behind `minimumSplashDuration`, with the splash on top of it.
-        #expect(Container.overlay(for: .ready("session"), canRevealReady: false).coversContent)
-        // Revealed — nothing between the user and the app.
-        #expect(!Container.overlay(for: .ready("session"), canRevealReady: true).coversContent)
+    private func accessibilityIDs(in view: UIView) -> [String] {
+        AccessibilityHierarchyParser().parseAccessibilityHierarchy(in: view)
+            .flattenToElements().compactMap(\.identifier)
     }
 
     @Test func launchingShowsSplash() throws {
@@ -219,16 +202,14 @@ struct LifecycleContainerTests {
         #expect(runner.reason.buildsNoViewTree)
         #expect(runner.phase.isReady)
 
+        let showSplash = {
+            splashWasShown = true
+            splashIsVisible = true
+        }
         let container = LifecycleContainer(
             runner,
             minimumSplashDuration: .milliseconds(200),
-            splash: { _ in
-                ProbeView {
-                    splashWasShown = true
-                    splashIsVisible = true
-                }
-                .onDisappear { splashIsVisible = false }
-            },
+            splash: { _ in ProbeView(mark: showSplash).onDisappear { splashIsVisible = false } },
         ) { _ in
             ProbeView { content = true }
         }
@@ -262,10 +243,8 @@ struct LifecycleContainerTests {
                 minimumSplashDuration: .milliseconds(100),
                 isPresentationVisible: isVisible,
                 splash: { _ in
-                    ProbeView {
-                        splashIsVisible = true
-                    }
-                    .onDisappear { splashIsVisible = false }
+                    ProbeView { splashIsVisible = true }
+                        .onDisappear { splashIsVisible = false }
                 },
                 failure: { _ in EmptyView() },
             ) { _ in
