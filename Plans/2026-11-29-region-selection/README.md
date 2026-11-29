@@ -1,10 +1,12 @@
-# Prefill onboarding from iCloud and preserve existing account data
+# Preserve shared Where data during onboarding and later edits
 
 On a new phone, open the regular region picker with the choices Where has imported. If New York and Ontario are already saved, show them selected with their saved order and appearance. Continue with no edits writes zero region records. If Ontario arrives while the picker is open and the person changes New York’s color, save only the color. Recording permission and consent still belong to the new phone.
 
+Once both phones are in use, an open editor or an older backup may contain only part of the current history. Four further steps cover adding or editing manual days, merging backups, saving planned stays, and deleting a logged entry or restoring GPS attribution. Each step names what that action can change and gives a regression where the other phone contributed data.
+
 ## Planning checkpoint
 
-November 29, 2026. The owner approved replacing automatic picker skipping with a prefilled editor and asked which other iCloud records can affect setup. This revision covers the real-account launch, recording, restore and proposed photo-review routes. It uses the current schema and the attribution stack. Only phone A has Where today. Start implementation with [00 · Import and persisted read](00-verify-setup-decision.md) upon a separate execution request. The owner is handling the stack merge. [Main at review](https://github.com/kyleve/Stuff/tree/443f03f0b833f0c9c4e33fedca8d7d83d35fb88e) · [Attribution stack at review](https://github.com/kyleve/Stuff/tree/f10d81c09c280ce549e64278e2c5e5eabf81796e)
+November 29, 2026. The owner approved the prefilled picker, the onboarding inventory and, following a review of whole-record writes, adding phases 03–06 to this plan. Only phone A has Where today. The owner is handling the attribution stack merge. Execution awaits a separate request. Start the onboarding work with [00 · Import and persisted read](00-verify-setup-decision.md). Manual-day and planned-stay edits have independent starting points below. [Main at review](https://github.com/kyleve/Stuff/tree/443f03f0b833f0c9c4e33fedca8d7d83d35fb88e) · [Attribution stack at review](https://github.com/kyleve/Stuff/tree/f10d81c09c280ce549e64278e2c5e5eabf81796e)
 
 ## First launch on the second phone
 
@@ -45,8 +47,9 @@ Theme and onboarding progress use Where’s preferences on the device. Installat
 | US-01 · Join an existing account on a fresh phone | R-01 observe the admitted store’s import and distinguish a valid empty read from failure. R-02 show the seeded regular editor and offer Retry on failure. R-03 save only deliberate edits, survive later imports and retain the draft after a failed save. | [00](00-verify-setup-decision.md), [01](01-safe-onboarding.md) |
 | US-02 · Remove a primary region without losing visit recognition | R-04 recognize past and future visits to retained regions. R-05 use explicit edits in both picker entry points. R-06 preserve the relevant membership history and authorship across sync, backup and upgrade. | [01](01-safe-onboarding.md), [02](02-retain-deselected-regions.md) |
 | US-03 · Set up a device on an account that already contains other data | R-07 derive admission, recording advice and recovery from the appropriate records while keeping permission local. R-08 preserve unrelated account records and verify the boundaries of explicit restore and photo actions. | [Inventory and tests above](#which-icloud-records-affect-onboarding), [00](00-verify-setup-decision.md), [01](01-safe-onboarding.md) |
+| US-04 · Edit shared history without losing another phone’s work | R-09 distinguish adding manual regions from editing or overriding a day. R-10 merge an archive without erasing omitted records or silently settling conflicting edits. R-11 save only changed stay fields. R-12 distinguish deleting a manual entry from resetting GPS corrections. | [03](03-manual-day-edits.md), [04](04-backup-merge.md), [05](05-planned-stay-edits.md), [06](06-delete-and-restore-gps.md) |
 
-**Boundaries.** X-01 covers planning for Development builds. X-02 confines normal region saving to intentional edits in the admitted store. X-03 limits visit recognition to retained known regions and existing correction rules. A historical membership that was physically deleted cannot be reconstructed reliably from a GPS coordinate.
+**Boundaries.** X-01 covers planning for the Development rollout. X-02 confines normal saving to the intended data in the admitted account and generation. X-03 limits visit recognition to retained known regions. X-04 preserves explicit Backup Replace and whole-account reset, and confines changes to GPS reset behavior to the reviewed actions in 06. A historical membership that was physically deleted cannot be reconstructed reliably from a GPS coordinate.
 
 ## Backlog and delivery order
 
@@ -55,6 +58,25 @@ The November 29 backlog check covered 354 Stuff issues, including completed and 
 1. **[00 · Import readiness and persisted choices](00-verify-setup-decision.md)** is ready. Prove an import can be matched to the real store on a supported OS, then share that observation between onboarding reads. The picker requires no decision marker or archive version change.
 2. **[01 · Prefilled picker and edit-only Save](01-safe-onboarding.md)** is an outline. Refine against 00’s actual opening and snapshot interfaces. Exercise the other routes in the inventory, including changes that arrive during setup.
 3. **[02 · Retain explicit deselections](02-retain-deselected-regions.md)** is an outline. Implement retained membership after the shared editor has an explicit removal operation. Verify past and future recognition before using removal against personal history. If this representation or the attribution stack changes the backup format, keep A’s original export and verify an upgraded copy before installing the incompatible build.
+4. **[03 · Manual days](03-manual-day-edits.md)** is an independent outline. Add and backfill should union ordinary manual regions. A note edit should preserve unrelated membership and authorship. Exercise both the app and Siri.
+5. **[04 · Backup Merge](04-backup-merge.md)** is an outline. The omitted-region fix can start independently. Complete its retained-membership and overlapping-day tests with 02 and 03. A backup with zero regions must make zero region writes during Merge.
+6. **[05 · Planned stays](05-planned-stay-edits.md)** is an independent outline. A clean Save produces no revision. A destination edit preserves the other phone’s new departure date. Also exercise disconnected edits that reach each phone in opposite orders.
+7. **[06 · Logged Days deletion and GPS restore](06-delete-and-restore-gps.md)** is an outline. Narrow deletion to the reviewed entry and validate an explicit GPS reset against the corrections it will affect. Integrate the manual-entry identity and delete/recreate rules from 03.
+
+For ordinary setup on phone B, verify 00–02. Verify 04 before using a personal archive with Merge, including during onboarding. Verify 03 and 05 before relying on shared manual or trip edits, and 06 before deleting a logged entry from either phone. The two-store fuzzer can keep each named regression alongside its generated scenarios. A phone receiving a change while a form is open and two phones writing before either receives the other’s change require separate traces.
+
+The arrows show which earlier work each step needs for full acceptance. The planned-stay fix can land on its own.
+
+```mermaid
+flowchart LR
+    I["00 · Import and read"] --> P["01 · Prefilled picker"] --> R["02 · Retain deselected regions"]
+    R --> B["04 · Backup Merge"]
+    M["03 · Manual-day edits"] --> B
+    M --> D["06 · Delete entry or restore GPS"]
+    S["05 · Planned-stay edits"]
+```
+
+The November 29 audit linked the four additions to [STU-357 · Manual days](https://linear.app/kve/issue/STU-357), [STU-358 · Backup day conflicts](https://linear.app/kve/issue/STU-358), [STU-359 · Planned stays](https://linear.app/kve/issue/STU-359) and [STU-360 · Logged Days deletion](https://linear.app/kve/issue/STU-360). The region-preservation part of Backup Merge also belongs to [STU-349 · Unfamiliar region IDs](https://linear.app/kve/issue/STU-349). The four new issues have no assigned priority.
 
 For the two-store fuzzer, replay a populated A and a fresh B. Deliver A’s other region while B’s editor is open, then verify B’s explicit edit and the untouched records on both phones. In the fuzzer plan’s earlier rollout example, replace “skip region selection” with “show imported choices and accept them without a region write.” The wider downstream refresh and catalog-compatibility work remains tracked separately. [Fuzzer plan](https://github.com/kyleve/Stuff/pull/626) · [STU-188](https://linear.app/kve/issue/STU-188) · [STU-349](https://linear.app/kve/issue/STU-349)
 
@@ -68,5 +90,11 @@ For the two-store fuzzer, replay a populated A and a fresh B. Deliver A’s othe
 | Q-04 | closed | The backlog and migration receipt identify explicit deselection as the historical P1. Fresh onboarding overwrite is High. [Migration receipt](../../Tools/BacklogMigration/manifest.json) |
 | Q-05 | closed | The owner initially suggested a “regions chosen” bit to skip the picker. The later decision to show the regular prefilled picker supersedes both the skip and its marker. |
 | Q-06 | closed | The owner requested an audit beyond regions. US-03 covers the other synced record families, device-local choices and route-specific writes in the inventory. |
+| Q-07 | closed | On November 29 the owner selected the four additional write paths for this series. Phases 03–06 and their Linear issues cover R-09 through R-12. They have separate rollout checks from onboarding. |
+| Q-08 | open | When deleting a Logged Days entry, should sample corrections survive? The proposed default removes only the manual entry and keeps Restore to GPS as a separate confirmed action. Confirm the product behavior before refining [06](06-delete-and-restore-gps.md). |
+| Q-09 | open | When Backup Merge finds irreconcilable versions of a day, should it keep the destination and report the conflict, or ask the person to choose before committing? The first is the proposed default. Confirm before refining [04](04-backup-merge.md). |
+| Q-10 | deferred | How will disconnected edits to the same field resolve? Replay independent and conflicting edits in both orders during refinement of [03](03-manual-day-edits.md) and [05](05-planned-stay-edits.md). Specify the resolution and its backup representation before those steps become ready. |
 
-Review on November 29 matched the inventory to the schema on main, the attribution stack and the optional photo PR. Independent review added the interrupted-onboarding relaunch with no new cloud writes, Continue without stepping through every appearance, and picker shortcuts backed by existing history. Phase 00 is ready for its initial store-identity proof. The signed-device check must also demonstrate that B can resume when A stays idle. Phases 01 and 02 retain their refinement triggers. Test the personal rollout first with two matching signed builds and disposable data.
+Review on November 29 matched the inventory to the schema on main, the attribution stack and the optional photo PR. Independent review added the interrupted-onboarding relaunch with no new cloud writes, Continue without stepping through every appearance, and picker shortcuts backed by existing history. Phase 00 is ready for its initial store-identity proof. The signed-device check must also demonstrate that B can resume when A stays idle. Test the personal rollout first with two matching signed builds and disposable data.
+
+A second source review traced the ordinary manual-day, backup, planned-stay and GPS-reset paths. The new regressions cover Siri logging over a human note, merging an older backup after a removal, and distinguishing a retried GPS reset from a second confirmed reset. Phases 01–06 retain their individual refinement triggers. Runtime reproduction and two-phone verification belong to execution.
