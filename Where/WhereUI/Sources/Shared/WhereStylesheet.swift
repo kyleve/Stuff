@@ -2921,19 +2921,5 @@ extension WhereStylesheet {
         var cornerRadius: CGFloat = 28
         var usesOpaqueSurfaces = false
         var showsArtwork = true
-        var rosette = CardStyle.Rosette(
-            wobble: 5,
-            lineWidth: 0.5,
-            primaryRingSpacing: 22,
-            secondaryRingSpacing: 31,
-        )
-        var rosetteOpacity: Double = 0.045
-        var outline = CardStyle.RegionShape.Artwork(
-            center: CGPoint(x: 0.8, y: 0.3),
-            extent: CGSize(width: 0.85, height: 0.7),
-            scale: 1,
-            fillOpacity: 0,
-            stroke: .init(opacity: 0.06, width: 1),
-        )
     }
 }

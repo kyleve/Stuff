@@ -1,49 +1,25 @@
 import RegionKit
 import SwiftUI
 
-/// Quiet passport print loaded through the same root-owned cache as Locations.
+/// Paper printed with the regions for the device's locale throughout first-run setup.
 struct OnboardingBackground: View {
-    var regions: [Region] = [.california, .newYork]
-    @Environment(\.stylesheet) private var stylesheet
-    @State private var artwork = RegionArtworkModel<[Region], [Path]>()
+    @Environment(\.locale) private var locale
+    @Environment(\.stylesheet.onboarding) private var style
+    @State private var regions: [Region] = []
 
     var body: some View {
-        let style = stylesheet.onboarding
         ZStack {
             style.backgroundColor
             if style.showsArtwork {
-                SecurityPrintRosette(
-                    tint: .primary,
-                    wobble: style.rosette.wobble,
-                    lineWidth: style.rosette.lineWidth,
-                    primaryRingSpacing: style.rosette.primaryRingSpacing,
-                    secondaryRingSpacing: style.rosette.secondaryRingSpacing,
-                    primaryOpacity: style.rosetteOpacity,
-                    secondaryOpacity: style.rosetteOpacity,
-                )
-                if let paths = artwork.artwork(for: regions) {
-                    HStack {
-                        ForEach(paths.indices, id: \.self) { index in
-                            RegionOutlineArtwork(
-                                path: paths[index],
-                                tint: .primary,
-                                style: style.outline,
-                            )
-                        }
+                RegionSilhouetteGrid(regions: regions)
+                    .onChange(of: locale, initial: true) {
+                        regions = RegionCatalog.shared.subdivisions(for: locale)
                     }
-                }
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .regionArtworkTask(id: regions, model: artwork) { cache in
-            var paths: [Path] = []
-            for region in regions {
-                await paths.append(cache.path(for: region, resolution: .medium))
-            }
-            return paths
-        }
     }
 }
 

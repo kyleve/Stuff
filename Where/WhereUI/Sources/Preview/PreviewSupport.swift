@@ -323,12 +323,7 @@
             for regions: [Region],
             cache: RegionOutlinePathCache,
         ) async {
-            for region in regions {
-                guard !Task.isCancelled else { return }
-                _ = await cache.path(for: region, resolution: .small)
-                _ = await cache.path(for: region, resolution: .medium)
-                _ = await cache.path(for: region, resolution: .micro)
-            }
+            await cache.prewarm(regions, at: [.small, .medium, .micro])
         }
 
         /// A primary-region draft seeded with a few US picks + looks,
