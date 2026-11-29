@@ -11,9 +11,9 @@
         /// Scene activity is a runtime input for the completion hold, not an appearance trait.
         @Environment(\.scenePhase) private var scenePhase
 
-        init(diagnostics: DiagnosticReportingConfiguration) {
+        init(deviceKind: RecordingDeviceKind, diagnostics: DiagnosticReportingConfiguration) {
             _preview = State(initialValue: DeveloperOnboardingModel(
-                deviceKind: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
+                deviceKind: deviceKind,
                 diagnostics: diagnostics,
                 now: { Date() },
             ))
@@ -81,21 +81,10 @@
                 Text(String(localized: .developerOnboardingTitle))
                     .font(.headline)
                 Spacer()
-                DeveloperOnboardingCloseButton(action: close)
+                DeveloperPreviewCloseButton(action: close)
             }
             .padding()
             .background(.background)
-        }
-    }
-
-    private struct DeveloperOnboardingCloseButton: View {
-        let action: () -> Void
-
-        var body: some View {
-            Button(String(localized: .developerClose), systemSymbol: .xmark, action: action)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
         }
     }
 
