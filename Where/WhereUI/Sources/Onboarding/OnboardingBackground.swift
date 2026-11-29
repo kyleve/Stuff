@@ -10,7 +10,7 @@ struct OnboardingBackground: View {
     var body: some View {
         let style = stylesheet.onboarding
         ZStack {
-            Color(uiColor: .systemGroupedBackground)
+            style.backgroundColor
             if style.showsArtwork {
                 SecurityPrintRosette(
                     tint: .primary,

@@ -11,7 +11,7 @@ struct OnboardingFooter<Content: View>: View {
             .padding(.vertical, stylesheet.spacing.large)
             .whereContentRoot()
             .background {
-                Color(uiColor: .systemGroupedBackground)
+                stylesheet.onboarding.backgroundColor
                     .opacity(stylesheet.onboarding.footer.backgroundOpacity)
                     .ignoresSafeArea(edges: .bottom)
             }

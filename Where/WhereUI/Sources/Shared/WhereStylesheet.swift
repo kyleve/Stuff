@@ -2900,6 +2900,8 @@ extension WhereStylesheet {
 extension WhereStylesheet {
     /// Shared first-run framing; illustrations reuse the production card renderers.
     struct OnboardingStyle: Equatable {
+        var backgroundColor = Color(uiColor: .systemGroupedBackground)
+        var controlBackgroundColor = Color(uiColor: .secondarySystemGroupedBackground)
         var footer = Footer()
         var welcome = Welcome()
 

@@ -86,7 +86,7 @@ private struct RegionAppearanceSection<Content: View>: View {
         .background {
             if presentation == .onboarding {
                 RoundedRectangle(cornerRadius: stylesheet.onboarding.cornerRadius)
-                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    .fill(stylesheet.onboarding.controlBackgroundColor)
             }
         }
     }

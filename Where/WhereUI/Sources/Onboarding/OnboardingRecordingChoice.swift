@@ -66,7 +66,7 @@ private struct OnboardingRecordingDeviceIcon: View {
             .padding(stylesheet.onboarding.padding)
             .background {
                 if stylesheet.onboarding.usesOpaqueSurfaces {
-                    Circle().fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    Circle().fill(stylesheet.onboarding.controlBackgroundColor)
                 } else {
                     Circle().fill(.regularMaterial)
                 }
@@ -93,7 +93,7 @@ private struct OnboardingRecordingSettings: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(stylesheet.onboarding.padding)
         .background(
-            Color(uiColor: .secondarySystemGroupedBackground),
+            stylesheet.onboarding.controlBackgroundColor,
             in: .rect(cornerRadius: stylesheet.onboarding.cornerRadius),
         )
     }
