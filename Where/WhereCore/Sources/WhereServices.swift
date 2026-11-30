@@ -124,77 +124,79 @@ public struct WhereServices: WhereShutdownable {
         await resolution.shutdown()
     }
 
-    /// Synchronous assembly with a fixed geometry reader; it owns no attribution observer.
-    /// Live attribution is assembled with its explicit lifecycle by `make(...)`.
-    /// The explicitly-provided `attributor` (default:
-    /// the historical four via `RegionAttributor.shared`). For **tests and
-    /// previews** — hence `@_spi(Testing)` — which build in-memory stacks without
-    /// an async store read. Production wiring (the app launch, the App Intents
-    /// process) goes through the public `make(...)`, which derives the attributor
-    /// from the store's tracked regions.
-    ///
-    /// The notification and widget seams default to **no-ops**, because this is
-    /// the test/preview seam and the reconcilers behind them fire on ordinary
-    /// writes: a suite that named nothing used to schedule real notifications
-    /// and reload the user's real widget timelines as a side effect of saving a
-    /// day. Production names its own, via `make(...)`.
-    @_spi(Testing)
-    public init(
-        store: any WhereStore,
-        locationSource: any LocationSource,
-        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
-        installationContext: InstallationRecordingContext = .testing,
-        attributor: any RegionAttributing = RegionAttributor.shared,
-        aggregator: DayAggregator = DayAggregator(),
-        reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
-        summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
-        issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
-        arrivalScheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
-        arrivalActivity: RegionArrivalNotificationActivity = .init(),
-        widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
-        importRecoveryPersistence: any BackupImportRecoveryPersisting =
-            NoopBackupImportRecoveryPersistence(),
-        now: @escaping @Sendable () -> Date = { Date() },
-    ) {
-        self.init(
-            store: store,
-            locationSource: locationSource,
-            preferences: preferences,
-            installationContext: installationContext,
-            attributor: attributor,
-            liveAttribution: nil,
-            aggregator: aggregator,
-            reminderScheduler: reminderScheduler,
-            summaryScheduler: summaryScheduler,
-            issueAlertScheduler: issueAlertScheduler,
-            arrivalScheduler: arrivalScheduler,
-            arrivalActivity: arrivalActivity,
-            widgetRefresher: widgetRefresher,
-            locationOutbox: locationOutbox,
-            importRecoveryPersistence: importRecoveryPersistence,
-            now: now,
-        )
-    }
+    #if DEBUG
+        /// Synchronous assembly with a fixed geometry reader; it owns no attribution observer.
+        /// Live attribution is assembled with its explicit lifecycle by `make(...)`.
+        /// The explicitly-provided `attributor` (default:
+        /// the historical four via `RegionAttributor.shared`). For **tests and
+        /// previews** — hence `@_spi(Testing)` — which build in-memory stacks without
+        /// an async store read. Production wiring (the app launch, the App Intents
+        /// process) goes through the public `make(...)`, which derives the attributor
+        /// from the store's tracked regions.
+        ///
+        /// The notification and widget seams default to **no-ops**, because this is
+        /// the test/preview seam and the reconcilers behind them fire on ordinary
+        /// writes: a suite that named nothing used to schedule real notifications
+        /// and reload the user's real widget timelines as a side effect of saving a
+        /// day. Production names its own, via `make(...)`.
+        @_spi(Testing)
+        public init(
+            store: any WhereStore,
+            locationSource: any LocationSource,
+            preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: InstallationRecordingContext = .testing,
+            attributor: any RegionAttributing = RegionAttributor.shared,
+            aggregator: DayAggregator = DayAggregator(),
+            reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
+            summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
+            issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
+            arrivalScheduler: any RegionArrivalNotificationScheduling =
+                NoopRegionArrivalScheduler(),
+            arrivalActivity: RegionArrivalNotificationActivity = .init(),
+            widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
+            locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
+            importRecoveryPersistence: any BackupImportRecoveryPersisting =
+                NoopBackupImportRecoveryPersistence(),
+            now: @escaping @Sendable () -> Date = { Date() },
+        ) {
+            self.init(
+                store: store,
+                locationSource: locationSource,
+                preferences: preferences,
+                installationContext: installationContext,
+                attributor: attributor,
+                liveAttribution: nil,
+                aggregator: aggregator,
+                reminderScheduler: reminderScheduler,
+                summaryScheduler: summaryScheduler,
+                issueAlertScheduler: issueAlertScheduler,
+                arrivalScheduler: arrivalScheduler,
+                arrivalActivity: arrivalActivity,
+                widgetRefresher: widgetRefresher,
+                locationOutbox: locationOutbox,
+                importRecoveryPersistence: importRecoveryPersistence,
+                now: now,
+            )
+        }
+    #endif
 
     init(
         store: any WhereStore,
         locationSource: any LocationSource,
-        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
-        installationContext: InstallationRecordingContext = .testing,
+        preferences: WherePreferences,
+        installationContext: InstallationRecordingContext,
         attributor: any RegionAttributing,
         liveAttribution: RegionAttribution?,
-        aggregator: DayAggregator = DayAggregator(),
-        reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
-        summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
-        issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
-        arrivalScheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
-        arrivalActivity: RegionArrivalNotificationActivity = .init(),
-        widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
-        importRecoveryPersistence: any BackupImportRecoveryPersisting =
-            NoopBackupImportRecoveryPersistence(),
-        now: @escaping @Sendable () -> Date = { Date() },
+        aggregator: DayAggregator,
+        reminderScheduler: any LoggingReminderScheduling,
+        summaryScheduler: any DailySummaryScheduling,
+        issueAlertScheduler: any DataIssueAlertScheduling,
+        arrivalScheduler: any RegionArrivalNotificationScheduling,
+        arrivalActivity: RegionArrivalNotificationActivity,
+        widgetRefresher: any WidgetTimelineRefreshing,
+        locationOutbox: any LocationOutbox,
+        importRecoveryPersistence: any BackupImportRecoveryPersisting,
+        now: @escaping @Sendable () -> Date,
     ) {
         let currentDevice = installationContext.currentDevice
         let arrivals = RegionArrivals(
@@ -414,16 +416,16 @@ public struct WhereServices: WhereShutdownable {
         locationSource: any LocationSource,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
-        aggregator: DayAggregator = DayAggregator(),
+        aggregator: DayAggregator,
         reminderScheduler: any LoggingReminderScheduling,
         summaryScheduler: any DailySummaryScheduling,
         issueAlertScheduler: any DataIssueAlertScheduling,
         arrivalScheduler: any RegionArrivalNotificationScheduling,
         arrivalActivity: RegionArrivalNotificationActivity,
         widgetRefresher: any WidgetTimelineRefreshing,
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
+        locationOutbox: any LocationOutbox,
         importRecoveryPersistence: any BackupImportRecoveryPersisting,
-        now: @escaping @Sendable () -> Date = { Date() },
+        now: @escaping @Sendable () -> Date,
     ) async throws -> WhereServices {
         let tracked = try await store.trackedRegions()
         let attribution = RegionAttribution(

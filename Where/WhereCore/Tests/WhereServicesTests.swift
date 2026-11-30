@@ -66,7 +66,9 @@ struct WhereServicesTests {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
+            locationOutbox: NoOpLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
+            now: { Date() },
         )
         // Two samples on the same Pacific day: one in California, one in New York.
         try await store.perform {
@@ -1112,10 +1114,19 @@ struct WhereServicesTests {
         let destination = WhereServices(
             store: destinationStore,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: .testing,
             attributor: attribution,
             liveAttribution: attribution,
             aggregator: Self.makeAggregator(),
+            reminderScheduler: NoopLoggingReminderScheduler(),
+            summaryScheduler: NoopDailySummaryScheduler(),
+            issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: widget,
+            locationOutbox: NoOpLocationOutbox(),
+            importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { austin.timestamp },
         )
 

@@ -423,23 +423,10 @@ target's dependencies in [`Package.swift`](../../Package.swift):
 
 ## Quick start
 
-Assemble a `WhereServices` (the app does this in its launch `resolve-scope` step)
-and talk to the collaborators:
+The app constructs `WhereServices` once in its [launch bootstrap](../WhereUI/Sources/Launch/WhereLaunch.swift), which supplies the recording source, schedulers, durable location outbox and widget refresher. App Intents share this stack. Consumers use its collaborators directly.
 
 ```swift
 import WhereCore
-
-// Production wiring reads the tracked regions from the store to build the
-// attributor, so `make(...)` is the one public entry and is async. Tests and
-// previews use the synchronous `@_spi(Testing)` `init` instead (an explicit
-// attributor, default set) via `@_spi(Testing) import WhereCore`.
-let services = try await WhereServices.make(
-    store: try SwiftDataStore.make(storage: .cloudKit(
-        appGroupIdentifier: "group.com.stuff.where"
-    )),
-    locationSource: CoreLocationSource(),
-    installationContext: installationContext, // resolved once by the app composition root
-)
 
 // Read a year, aggregated with the injected calendar + region attribution.
 let report = try await services.reports.yearReport(for: 2026)
@@ -515,11 +502,7 @@ everything in memory — is plain `public` API, as are the noop schedulers and
 refreshers. They back tests and previews, but they ship because the app's demo
 mode is built out of them.
 
-They are also what the `@_spi(Testing)` `WhereServices.init` defaults its
-notification and widget seams to, so a test or preview that names nothing
-posts nothing and reloads nothing. The public `WhereServices.make(...)`
-requires those seams instead: naming the real world is the composition root's
-job, not something a caller falls into by omission.
+The DEBUG-only `@_spi(Testing)` initializer supplies no-op defaults for isolated tests and previews. The shipping factory and the initializer it calls require every dependency explicitly.
 
 Calendar-day persistence keys use `CalendarDay.iso8601` (`YYYY-MM-DD`); diagnostic `description` is not a storage API.
 

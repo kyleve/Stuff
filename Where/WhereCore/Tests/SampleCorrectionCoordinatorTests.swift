@@ -442,9 +442,19 @@ struct SampleCorrectionCoordinatorTests {
         let services = WhereServices(
             store: store,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: .testing,
             attributor: live,
             liveAttribution: live,
             aggregator: SampleCorrectionTestSupport.aggregator,
+            reminderScheduler: NoopLoggingReminderScheduler(),
+            summaryScheduler: NoopDailySummaryScheduler(),
+            issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
+            widgetRefresher: NoopWidgetTimelineRefresher(),
+            locationOutbox: NoOpLocationOutbox(),
+            importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { FlightTrajectoryFixtures.date(minutes: 150) },
         )
         let day = CalendarDay(

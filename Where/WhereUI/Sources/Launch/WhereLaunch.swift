@@ -354,6 +354,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 locationSource: source,
                 preferences: preferences,
                 installationContext: installationContext,
+                aggregator: DayAggregator(),
                 // The real world's seams, named here because this is the only
                 // place that wants them: the demo scope builds the same stack
                 // out of no-ops, and every test and preview gets no-ops by
@@ -366,6 +367,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 widgetRefresher: makeWidgetRefresher(admission),
                 locationOutbox: locationOutbox,
                 importRecoveryPersistence: installationContextStore,
+                now: { Date() },
             )
             Self.logger.servicesAssembled()
             return services
