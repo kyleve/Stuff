@@ -399,7 +399,7 @@ extension CoreLocationSource: CLLocationManagerDelegate {
                 source: .gpsSignificantChange,
                 motion: Self.motion(from: location),
             )
-            sampleContinuation.yield(.init(sample: sample))
+            sampleContinuation.yield(.init(sample: sample, visit: nil))
             validSamples.append(sample)
         }
         // A one-shot `requestCurrentLocation()` is delivered here too; satisfy

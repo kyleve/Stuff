@@ -969,7 +969,7 @@ private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
 
     func requestCurrentLocation() async -> CurrentLocationResult {
         lock.withLock { _didEchoFix = true }
-        continuation.yield(.init(sample: fix))
+        continuation.yield(.init(sample: fix, visit: nil))
         return .success(fix)
     }
 }

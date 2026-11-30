@@ -25,7 +25,7 @@ public struct LiveLocationObservation: Sendable {
     public let sample: LocationSample
     public let visit: RegionVisitPhase?
 
-    public init(sample: LocationSample, visit: RegionVisitPhase? = nil) {
+    public init(sample: LocationSample, visit: RegionVisitPhase?) {
         self.sample = sample
         self.visit = visit
     }
