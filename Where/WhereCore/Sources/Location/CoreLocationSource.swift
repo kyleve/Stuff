@@ -80,7 +80,7 @@ public final class CoreLocationSource: NSObject, LocationSource {
         case pending(PendingCurrentLocationRequest)
     }
 
-    public nonisolated let sampleStream: AsyncStream<LocationSample>
+    public nonisolated let sampleStream: AsyncStream<LiveLocationObservation>
 
     /// Each access returns an independent subscription (see
     /// `AuthorizationStatusBroadcaster`), so multiple or serial observers — e.g.
@@ -92,7 +92,7 @@ public final class CoreLocationSource: NSObject, LocationSource {
 
     private let manager: CLLocationManager
     private var currentLocationDriver: any CurrentLocationRequestDriving
-    private nonisolated let sampleContinuation: AsyncStream<LocationSample>.Continuation
+    private nonisolated let sampleContinuation: AsyncStream<LiveLocationObservation>.Continuation
     private nonisolated let authorizationBroadcaster = AuthorizationStatusBroadcaster()
 
     /// Continuations for in-flight `requestPermission()` calls. Overlapping
@@ -116,7 +116,7 @@ public final class CoreLocationSource: NSObject, LocationSource {
         // stored property. The escaping init closure runs synchronously
         // inside `AsyncStream.init`, so `sampleCont` is guaranteed to
         // be assigned before the next line reads it.
-        var sampleCont: AsyncStream<LocationSample>.Continuation!
+        var sampleCont: AsyncStream<LiveLocationObservation>.Continuation!
         sampleStream = AsyncStream { sampleCont = $0 }
         sampleContinuation = sampleCont
 
@@ -399,7 +399,7 @@ extension CoreLocationSource: CLLocationManagerDelegate {
                 source: .gpsSignificantChange,
                 motion: Self.motion(from: location),
             )
-            sampleContinuation.yield(sample)
+            sampleContinuation.yield(.init(sample: sample, visit: nil))
             validSamples.append(sample)
         }
         // A one-shot `requestCurrentLocation()` is delivered here too; satisfy
@@ -448,7 +448,14 @@ extension CoreLocationSource: CLLocationManagerDelegate {
             horizontalAccuracy: visit.horizontalAccuracy,
             source: .gpsVisit,
         )
-        sampleContinuation.yield(sample)
+        let phase: RegionVisitPhase = if visit.departureDate != .distantFuture {
+            .ended(departure: visit.departureDate)
+        } else if visit.arrivalDate != .distantPast {
+            .ongoing(arrival: visit.arrivalDate)
+        } else {
+            .unknown
+        }
+        sampleContinuation.yield(.init(sample: sample, visit: phase))
     }
 
     public nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

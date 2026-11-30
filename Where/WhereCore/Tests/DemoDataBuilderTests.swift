@@ -17,7 +17,7 @@ struct DemoDataBuilderTests {
 
     private func makeServices(now clock: Date? = nil) throws -> WhereServices {
         let instant = clock ?? now
-        return try WhereServices(
+        return try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             aggregator: DayAggregator(calendar: calendar, timeZone: calendar.timeZone),

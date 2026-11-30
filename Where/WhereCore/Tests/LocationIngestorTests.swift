@@ -34,6 +34,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in await output.hold() },
         )
         let start = Task { try await ingestor.start() }
@@ -110,7 +112,7 @@ struct LocationIngestorTests {
         store: any WhereStore,
         source: ScriptedLocationSource,
         recorder: OutcomeRecorder,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
         retryQueueCapacity: Int = 1000,
     ) -> LocationIngestor {
         LocationIngestor(
@@ -120,6 +122,7 @@ struct LocationIngestorTests {
             calendar: WhereCoreTestSupport.calendar(),
             outbox: outbox,
             retryQueueCapacity: retryQueueCapacity,
+            welcome: nil,
             onPersisted: { outcome in await recorder.record(outcome) },
         )
     }
@@ -299,6 +302,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { outcome in await recorder.record(outcome) },
         )
         let now = WhereCoreTestSupport.iso("2026-03-15T08:00:00-07:00")
@@ -328,6 +333,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in },
         )
         try await ingestor.authorizeRecording()
@@ -365,6 +372,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in },
         )
         try await ingestor.start()
@@ -870,7 +879,7 @@ private struct WaitTimeout: Error {}
 /// the single-flight guard drops an overlapping second request. Counts fix
 /// requests so the test can assert the dropped call never reached the source.
 private final class GatedLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream: AsyncStream<LocationSample>
+    let sampleStream: AsyncStream<LiveLocationObservation>
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { _ in }
     }
@@ -934,7 +943,7 @@ private final class GatedLocationSource: LocationSource, @unchecked Sendable {
 /// Models Core Location delivering a requested one-shot fix through both the direct callback and
 /// the passive sample stream. The stream echo must still obey the local recording gate.
 private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream: AsyncStream<LocationSample>
+    let sampleStream: AsyncStream<LiveLocationObservation>
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { _ in }
     }
@@ -944,13 +953,13 @@ private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
         fix.id
     }
 
-    private let continuation: AsyncStream<LocationSample>.Continuation
+    private let continuation: AsyncStream<LiveLocationObservation>.Continuation
     private let lock = NSLock()
     private var _didEchoFix = false
 
     init(fix: LocationSample) {
         self.fix = fix
-        let stream = AsyncStream.makeStream(of: LocationSample.self)
+        let stream = AsyncStream.makeStream(of: LiveLocationObservation.self)
         sampleStream = stream.stream
         continuation = stream.continuation
     }
@@ -969,7 +978,7 @@ private final class EchoingLocationSource: LocationSource, @unchecked Sendable {
 
     func requestCurrentLocation() async -> CurrentLocationResult {
         lock.withLock { _didEchoFix = true }
-        continuation.yield(fix)
+        continuation.yield(.init(sample: fix, visit: nil))
         return .success(fix)
     }
 }

@@ -297,7 +297,7 @@ struct SampleCorrectionCoordinatorTests {
         let trace = FlightTrajectoryFixtures.sparseLayover()
         let attributor = SampleCorrectionTestSupport.SparseLayoverRegions()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: attributor,
@@ -348,7 +348,7 @@ struct SampleCorrectionCoordinatorTests {
         }
         let store = try SwiftDataStore.inMemory()
         let regions = F.Regions()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: regions,
@@ -442,9 +442,19 @@ struct SampleCorrectionCoordinatorTests {
         let services = WhereServices(
             store: store,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: .testing,
             attributor: live,
             liveAttribution: live,
             aggregator: SampleCorrectionTestSupport.aggregator,
+            reminderScheduler: NoopLoggingReminderScheduler(),
+            summaryScheduler: NoopDailySummaryScheduler(),
+            issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
+            widgetRefresher: NoopWidgetTimelineRefresher(),
+            locationOutbox: NoopLocationOutbox(),
+            importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { FlightTrajectoryFixtures.date(minutes: 150) },
         )
         let day = CalendarDay(

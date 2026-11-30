@@ -72,12 +72,16 @@
             routes: [Route] = [],
         ) -> Self {
             Self(id: id, routes: routes) { id, _ in
-                FlyoverScreen(
+                // Flyover supplies its own viewport for a case with no snapshot configurations.
+                let cases = Screen.snapshots.filter {
+                    $0.configurations.isEmpty || !$0.previewConfigurations.isEmpty
+                }
+                return FlyoverScreen(
                     id: id,
                     title: title,
                     viewport: viewport,
                     navigationContainer: navigationContainer,
-                    variants: Screen.snapshots.flatMap { snapshotCase in
+                    variants: cases.flatMap { snapshotCase in
                         FlyoverVariant.snapshots(
                             id: FlyoverVariantID(snapshotCase.name),
                             snapshotCase: snapshotCase,

@@ -41,7 +41,7 @@ struct RegionWelcomeDismissButton: View {
 #if DEBUG
     #Preview("Welcome") {
         RegionWelcomeCard(
-            presentation: .init(region: .newYork, greeting: .returnVisit),
+            presentation: .init(region: .newYork),
             dismissAction: {},
             planStayAction: { _ in },
         )

@@ -2,11 +2,7 @@ import BumperBowlingCore
 import SwiftSyntax
 
 let whereProjectRules = RuleSet {
-    Rules.constructionOwnership(
-        "WhereServices",
-        allowed: whereServicesConstructionScope.union(nonWhereProductionScope),
-        id: "where.services_composition_ownership",
-    )
+    whereServicesCompositionOwnershipRule
     Rules.constructionOwnership(
         "CoreLocationSource",
         allowed: RuleScope.files(["Where/WhereUI/Sources/Launch/InstallationLocation.swift"])
@@ -45,6 +41,63 @@ private let nonWhereProductionScope = RuleScope { file in
 private let whereServicesConstructionScope = RuleScope
     .component(WhereComponent.whereCore)
     .union(.files(["Where/WhereUI/Sources/Preview/PreviewSupport.swift"]))
+
+private let whereServicesCompositionOwnershipRule = Rules.files(
+    "where.services_composition_ownership",
+    severity: .error,
+    summary: "Direct WhereServices construction and its test factory stay in Core and PreviewSupport.",
+    scope: whereProductionScope.excluding(whereServicesConstructionScope),
+) { file in
+    functionCalls()
+        .filter { match in
+            let call = match.node
+            switch call.calleeName {
+                case "WhereServices", "WhereCore.WhereServices", "WhereServices.forTesting",
+                     "WhereCore.WhereServices.forTesting":
+                    return true
+                case "Self.forTesting":
+                    return isWhereServicesType("Self", at: call)
+                case "forTesting":
+                    let labels = call.arguments.prefix(2).map { $0.label?.text }
+                    guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+                          member.base == nil, labels == ["store", "locationSource"]
+                    else { return false }
+                    return implicitFactoryResultType(of: call)
+                        .map { isWhereServicesType($0, at: call) } ?? true
+                default:
+                    return false
+            }
+        }
+        .matches(in: file)
+        .map { match in
+            match.failure(
+                message: "WhereServices is constructed outside its allowed owners.",
+                evidence: ViolationEvidence(
+                    observed: "\(match.node.calledExpression.trimmedDescription)(...) in \(file.path.rawValue)",
+                    expectation: "inject the assembled services outside WhereCore and PreviewSupport",
+                ),
+            )
+        }
+}
+
+private func isWhereServicesType(_ spelling: String, at call: FunctionCallExprSyntax) -> Bool {
+    let name = spelling == "Self" ? call.enclosingNominalName : spelling
+    return name == "WhereServices" || name == "WhereCore.WhereServices"
+}
+
+/// An explicitly typed binding or direct function return can disambiguate another type's
+/// factory with the same labels. Calls nested in an argument have only their syntax to go on.
+private func implicitFactoryResultType(of call: FunctionCallExprSyntax) -> String? {
+    if let binding = call.parent?.as(InitializerClauseSyntax.self)?.parent?
+        .as(PatternBindingSyntax.self)
+    {
+        return binding.bumper.explicitTypeShape?.outerTypeName
+    }
+    let item = call.parent?.as(ReturnStmtSyntax.self)?.parent ?? call.parent
+    guard let body = item?.as(CodeBlockItemSyntax.self)?.parent?.parent?.as(CodeBlockSyntax.self),
+          let function = body.parent?.as(FunctionDeclSyntax.self) else { return nil }
+    return function.signature.returnClause?.type.bumper.typeShape.outerTypeName
+}
 
 private let whereLoggingScope = RuleScope
     .under("Where/RegionKit/Sources/Logging")

@@ -129,14 +129,14 @@ struct InstallationRecordingContextStoreTests {
             cleanupCompleted: true,
             onboardingAcknowledged: false,
         ))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             installationContext: installationContext,
             importRecoveryPersistence: installationStore,
         )
         let acknowledgedPreferences = makePreferences()
-        let acknowledgedModel = WhereModel(
+        let acknowledgedModel = WhereModel.forTesting(
             preferences: acknowledgedPreferences,
             installationContextStore: installationStore,
             makeBootstrap: { _ in ScriptedBootstrap(services: services) },
@@ -157,7 +157,7 @@ struct InstallationRecordingContextStoreTests {
         // cannot present Restore again.
         let relaunchedStore = fixture.makeStore()
         let lostPreferences = makePreferences()
-        let relaunchedModel = WhereModel(
+        let relaunchedModel = WhereModel.forTesting(
             preferences: lostPreferences,
             installationContextStore: relaunchedStore,
             makeBootstrap: { _ in UnusedBootstrap() },

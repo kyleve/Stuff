@@ -19,11 +19,8 @@ production API, not test scaffolding. Demo mode assembles a session out of
 them. Do not restore the `@_spi(Testing)` + `#if DEBUG` gating the first two
 once carried (#150).
 
-The notification and widget seams run the other way round from most defaults
-here. The `@_spi(Testing)` `init` defaults them to the **no-ops**. The
-public `make(...)` requires them. The reconcilers behind them fire on ordinary
-writes. A suite that named nothing would schedule real notifications and
-reload the user's widget timelines as a side effect of saving a day. Only
-`WhereBootstrap` names the real ones. `forIntents(sharingStoreOf:)` inherits
-them from its base for the same reason it inherits the attributor. A stack
-derived from the demo world must stay made of no-ops.
+Use `WhereServices.forTesting(...)` for isolated tests and previews. Its DEBUG-only
+testing SPI supplies no-op notification schedulers, a widget refresher and an outbox.
+Ordinary writes run the reconcilers, so tests that exercise delivery should inject
+the relevant spy. The shipping `make(...)` factory requires explicit collaborators.
+App Intents inherit those collaborators through `forIntents(sharingStoreOf:)`.

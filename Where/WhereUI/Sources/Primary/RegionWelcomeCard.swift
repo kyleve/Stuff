@@ -3,7 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 
-/// A passport-inspired acknowledgement of the user's current tracked region.
+/// A passport-inspired acknowledgement of the traveler's confirmed stop.
 struct RegionWelcomeCard: View {
     let presentation: LocationWelcomeModel.Presentation
     let dismissAction: () -> Void
@@ -26,15 +26,6 @@ struct RegionWelcomeCard: View {
         regionStyles.style(for: presentation.region)
     }
 
-    private var title: String {
-        switch presentation.greeting {
-            case .first:
-                String(localized: .locationWelcomeFirstTitle(presentation.region.localizedName))
-            case .returnVisit:
-                String(localized: .locationWelcomeReturnTitle(presentation.region.localizedName))
-        }
-    }
-
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: welcome.cornerRadius)
         VStack(alignment: .leading, spacing: welcome.contentSpacing) {
@@ -46,7 +37,7 @@ struct RegionWelcomeCard: View {
                 PassportSeal(systemSymbol: regionStyle.symbol, tint: regionStyle.tint)
             }
 
-            RegionWelcomeHeading(title: title, regionName: presentation.region.localizedName)
+            RegionWelcomeHeading(regionName: presentation.region.localizedName)
 
             if planStayAction != nil {
                 RegionWelcomePlanButton(tint: regionStyle.tint, planStay: planStay)
@@ -109,24 +100,21 @@ struct RegionWelcomeCard: View {
 }
 
 private struct RegionWelcomeHeading: View {
-    let title: String
     let regionName: String
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
         VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
-            Text(title)
+            Text(.locationWelcomeTitle(regionName))
                 .font(.title2.bold())
                 .fontDesign(.serif)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(String(localized: .locationWelcomeMessage(
-                regionName,
-            )))
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+            Text(.locationWelcomeMessage)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -168,7 +156,7 @@ private struct RegionWelcomePlanButton: View {
                 },
             ) {
                 RegionWelcomeCard(
-                    presentation: .init(region: .newYork, greeting: .returnVisit),
+                    presentation: .init(region: .newYork),
                     dismissAction: {},
                     planStayAction: { _ in },
                 )

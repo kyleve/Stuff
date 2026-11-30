@@ -1,8 +1,8 @@
 import RegionKit
 
-/// The confidence-gated result of resolving the device's current tracked region.
+/// The confidence-gated result of resolving the device's current named region.
 public enum CurrentRegionResolution: Sendable, Equatable {
-    /// Why a live fix did not produce a confident tracked-region decision.
+    /// Why a live fix did not produce a confident region decision.
     public enum UnavailableReason: Sendable, Equatable {
         case recordingInactive
         case location(CurrentLocationResult.UnavailableReason)

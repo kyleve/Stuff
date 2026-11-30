@@ -29,7 +29,7 @@ struct WhereSessionTrackingTests {
         let store = try store ?? SwiftDataStore.inMemory()
         let source = ScriptedLocationSource(authorizationStatus: status)
         let resolvedContext = try installationContextStore?.resolve() ?? installationContext
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             installationContext: resolvedContext,
@@ -122,7 +122,7 @@ struct WhereSessionTrackingTests {
 
     @Test func offWinsWhileAnEarlierEnableWaitsForPermission() async throws {
         let source = SuspendedPermissionLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             installationContext: installationContext(initialRecordingEnabled: false),
@@ -176,7 +176,7 @@ struct WhereSessionTrackingTests {
         let store = try SwiftDataStore.inMemory(remoteChangeSource: remoteChanges)
         let source = TrackingLocationSource()
         let now = Date(timeIntervalSinceReferenceDate: 1000)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             installationContext: .testing,
@@ -321,13 +321,13 @@ struct WhereSessionTrackingTests {
 /// Location source whose counters prove reconciliation reached the physical
 /// monitoring seam rather than only changing `WhereSession.isTracking`.
 private final class TrackingLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream: AsyncStream<LocationSample>
+    let sampleStream: AsyncStream<LiveLocationObservation>
 
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { $0.finish() }
     }
 
-    private let sampleContinuation: AsyncStream<LocationSample>.Continuation
+    private let sampleContinuation: AsyncStream<LiveLocationObservation>.Continuation
     private let lock = NSLock()
     private var _isMonitoring = false
     private var _startCount = 0
@@ -335,7 +335,7 @@ private final class TrackingLocationSource: LocationSource, @unchecked Sendable 
 
     init() {
         (sampleStream, sampleContinuation) = AsyncStream.makeStream(
-            of: LocationSample.self,
+            of: LiveLocationObservation.self,
             bufferingPolicy: .bufferingNewest(1),
         )
     }
@@ -384,7 +384,7 @@ private final class TrackingLocationSource: LocationSource, @unchecked Sendable 
 /// Permission seam that parks until the test resolves it, matching the
 /// suspension point of Core Location's real system prompt.
 private final class SuspendedPermissionLocationSource: LocationSource, @unchecked Sendable {
-    let sampleStream = AsyncStream<LocationSample> { _ in }
+    let sampleStream = AsyncStream<LiveLocationObservation> { _ in }
 
     var authorizationUpdates: AsyncStream<LocationAuthorizationStatus> {
         AsyncStream { _ in }

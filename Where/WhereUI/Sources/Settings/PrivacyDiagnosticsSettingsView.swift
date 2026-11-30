@@ -232,6 +232,7 @@ extension RemoteLogLevel {
             diagnosticSnapshot(
                 name: "ShippingDefault",
                 saved: .defaults(isDebugBuild: false),
+                configurations: .fullContentPhoneLightDarkWithAnnotations,
             )
             diagnosticSnapshot(
                 name: "DebugDefault",
@@ -266,10 +267,11 @@ extension RemoteLogLevel {
             name: String,
             saved: DiagnosticReportingConfiguration,
             effective: DiagnosticReportingConfiguration? = nil,
+            configurations: [SnapshotConfiguration] = .fullContentPhoneLightDark,
         ) -> SnapshotCase {
             whereSnapshot(
                 name: name,
-                configurations: .fullContentPhoneLightDark,
+                configurations: configurations,
                 measurementReadiness: .immediate,
             ) {
                 PrivacyDiagnosticsSnapshot(saved: saved, effective: effective ?? saved)

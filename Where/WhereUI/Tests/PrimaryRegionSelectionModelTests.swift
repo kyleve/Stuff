@@ -172,9 +172,11 @@ struct PrimaryRegionSelectionModelTests {
 
     @Test func settingsManageShowsNativeBottomSearchInItsPresentedNavigationStack() async throws {
         let session = PreviewSupport.loadedSession()
-        let sheet = UIHostingController(rootView: RegionsSettingsView()
-            .environment(session)
-            .whereBroadwayRoot())
+        let sheet =
+            UIHostingController(rootView: RegionsSettingsView(report: PreviewSupport
+                    .loadedYearReportModel())
+                .environment(session)
+                .whereBroadwayRoot())
         sheet.modalPresentationStyle = .pageSheet
         try await show(UIViewController()) { presenter in
             presenter.view.window?.layer.speed = 1

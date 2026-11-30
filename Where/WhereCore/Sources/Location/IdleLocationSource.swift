@@ -16,7 +16,7 @@ public final class IdleLocationSource: LocationSource {
 
     /// An immediately-finished stream: an intent's ingestor is never started,
     /// but should it iterate, it simply completes with no samples.
-    public var sampleStream: AsyncStream<LocationSample> {
+    public var sampleStream: AsyncStream<LiveLocationObservation> {
         AsyncStream { $0.finish() }
     }
 

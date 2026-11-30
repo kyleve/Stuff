@@ -4741,26 +4741,14 @@
         }
       }
     },
-    "locationWelcome.firstTitle" : {
-      "comment" : "Title shown for the first live tracked region. The argument is the localized region name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome to %@"
-          }
-        }
-      }
-    },
     "locationWelcome.message" : {
-      "comment" : "Explains automatic day counting. The argument is the localized region name.",
+      "comment" : "Explains why the region welcome card appeared for this stop.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starting today, days Where records you here will count toward %@."
+            "value" : "Where confirmed your stop here."
           }
         }
       }
@@ -4789,14 +4777,14 @@
         }
       }
     },
-    "locationWelcome.returnTitle" : {
-      "comment" : "Title shown after the user moves to another tracked region. The argument is the localized region name.",
+    "locationWelcome.title" : {
+      "comment" : "Card title for a confirmed stop. The argument is the localized region name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome back to %@"
+            "value" : "Welcome to %@"
           }
         }
       }
@@ -7722,7 +7710,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerts & Data Resolution"
+            "value" : "Alerts"
           }
         }
       }
@@ -7828,52 +7816,6 @@
         }
       }
     },
-    "settings.appearance.locationWelcome.footer" : {
-      "comment" : "Explains when the live-region welcome card appears.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Show a welcome card when Where starts counting days toward a different tracked region."
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.reset.footer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer: Clear the saved welcome region, then return to Locations to show the card again."
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.reset.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset Welcome Card"
-          }
-        }
-      }
-    },
-    "settings.appearance.locationWelcome.toggle" : {
-      "comment" : "Toggle that controls whether live-region welcome cards appear on the Locations tab.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Region welcome cards"
-          }
-        }
-      }
-    },
     "settings.appearance.theme.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7892,6 +7834,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theme"
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.denied" : {
+      "comment" : "Directs users to allow arrival notifications in system Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow notifications in system Settings to receive a welcome when you arrive."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.footer" : {
+      "comment" : "Explains opt-in background arrival notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a welcome notification when you stop in a region while Where is in the background. Choose which regions in Regions settings."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.none" : {
+      "comment" : "Explains how to enable the arrival notifications switch when the welcome scope is None.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival notifications follow Region welcome cards. In Settings → Regions, change None to All regions or My regions to enable this switch."
+          }
+        }
+      }
+    },
+    "settings.arrivalNotifications.title" : {
+      "comment" : "Switch for local notifications after a confirmed region arrival.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival notifications"
           }
         }
       }
@@ -9285,7 +9275,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerts offers a daily logging reminder, a daily summary, and issue notifications. Choose the alerts you want and allow notifications when you enable them."
+            "value" : "Choose daily logging reminders, daily summaries, issue alerts, or a welcome notification when you stop in a region. Arrival notifications follow your Region welcome cards setting."
           }
         }
       }
@@ -9329,7 +9319,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Resolve to inspect a suggested issue before applying a correction. Use Logged Days to add or edit your own records. Browsing this guide does not scan or change your history."
+            "value" : "Use Data resolution to adjust the drift threshold or scan for issues. Open Resolve to review a suggested correction, or Logged Days to edit your own records."
           }
         }
       }
@@ -9451,7 +9441,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appearance offers themes, recorded-location dots on cards, and arrival welcomes. Estimated Time & Planning has its own visibility control. Region styles stay consistent across your history."
+            "value" : "Appearance offers themes and recorded-location dots on cards. Regions settings controls arrival welcomes. Estimated Time & Planning has its own visibility control. Region styles stay consistent across your history."
           }
         }
       }
@@ -9737,7 +9727,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where can welcome you to your current tracked region when you open the app. Location access and Precise Location help Where identify the region. Manage welcomes in Appearance."
+            "value" : "Where can welcome you after you stop in a region it can identify. Choose All regions, My regions, or None in Regions settings. Turn on Arrival notifications in Alerts for a welcome while Where is in the background."
           }
         }
       }
@@ -10490,7 +10480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan the selected year for data issues right now — such as GPS drift or missed days — instead of waiting for the periodic check. Anything found appears in the Resolve tab."
+            "value" : "Check the selected year for GPS drift, missed days, and other data issues. Open Resolve in Locations to review any issues you find."
           }
         }
       }
@@ -10569,7 +10559,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Badge the app icon and send a reminder when there are data issues waiting in the Resolve tab."
+            "value" : "Badge the app icon and send a reminder when data issues need review. Open Resolve in Locations to see them."
           }
         }
       }
@@ -10651,6 +10641,18 @@
         }
       }
     },
+    "settings.keywords.arrivalNotifications" : {
+      "comment" : "Search terms for arrival notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrival, welcome, greeting, travel, stop, notification, alert"
+          }
+        }
+      }
+    },
     "settings.keywords.attachments" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10668,7 +10670,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "drift, gps, border, threshold, resolution, distance"
+            "value" : "drift, gps, border, threshold, data resolution, distance"
           }
         }
       }
@@ -11295,6 +11297,78 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.footer" : {
+      "comment" : "Explains which places qualify for region welcome cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where shows a welcome card after you stop in a region it can identify. Choose My regions to see cards only for your tracked regions."
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.reset.title" : {
+      "comment" : "Developer action to reset the next card on Done.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Welcome Card"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.all" : {
+      "comment" : "Allow welcomes in all identifiable regions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.none" : {
+      "comment" : "Disable region welcomes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.scope.tracked" : {
+      "comment" : "Allow welcomes in the user’s tracked regions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My regions"
+          }
+        }
+      }
+    },
+    "settings.regions.welcome.title" : {
+      "comment" : "Title of the region welcome scope picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region welcome cards"
           }
         }
       }

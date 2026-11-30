@@ -12,7 +12,7 @@ import WhereCore
 struct MainTabsTests {
     @Test func elsewhereTabAppearsForAVisitAndFallsBackAfterItsRemoval() async throws {
         let session = PreviewSupport.loadedSession()
-        session.preferences.showsLocationWelcome = false
+        session.preferences.regionWelcomeScope = .none
         let root = MainTabs(
             session: session,
             initialDetails: nil,
@@ -49,7 +49,7 @@ struct MainTabsTests {
 
     @Test func checksWhenTheSceneEntersAndReturnsToTheForeground() async throws {
         let session = PreviewSupport.loadedSession()
-        session.preferences.showsLocationWelcome = false
+        session.preferences.regionWelcomeScope = .none
         let fixture = UpdateSceneFixture()
         let client = UpdateSceneClient(InstallerPreview.catalog(.available))
         let updates = UpdateModel(service: UpdateService(

@@ -11,13 +11,14 @@ import WhereCore
 struct RegionsSettingsView: View {
     /// Regions with days in the selected year, so the picker can surface a
     /// "used this year" group. Passed by `SettingsView` from the report.
+    let report: YearReportModel
+    var focus: SettingsFocus?
     var usedThisYear: Set<Region> = []
 
-    @Environment(WhereSession.self) private var session
     @Environment(\.dismiss) private var dismiss
 
     /// The shared membership and appearance draft, built once the current picks load.
-    @State private var draft: PrimaryRegionDraft?
+    @State private var draft: RegionsSettingsDraft?
     @State private var isSaving = false
     @State private var saveError = SaveErrorAlertState()
 
@@ -36,15 +37,17 @@ struct RegionsSettingsView: View {
         NavigationStack {
             Group {
                 if let draft {
-                    RegionsSettingsOverview(draft: draft, isSaving: isSaving) { save(draft) }
-                        .navigationDestination(for: Destination.self) {
-                            RegionSettingsDestination(
-                                destination: $0,
-                                draft: draft,
-                                usedThisYear: usedThisYear,
-                            )
-                            .whereScreenBoundary()
-                        }
+                    SettingsFocusScope(focus: focus) {
+                        RegionsSettingsOverview(draft: draft, isSaving: isSaving) { save(draft) }
+                    }
+                    .navigationDestination(for: Destination.self) {
+                        RegionSettingsDestination(
+                            destination: $0,
+                            draft: draft.regions,
+                            usedThisYear: usedThisYear,
+                        )
+                        .whereScreenBoundary()
+                    }
                 } else {
                     RegionsSettingsLoading()
                 }
@@ -69,27 +72,27 @@ struct RegionsSettingsView: View {
 
     private func loadIfNeeded() async {
         guard draft == nil else { return }
-        let built: PrimaryRegionDraft
+        let existing: [PrimaryRegion]?
         do {
-            let existing = try await session.services.primaryRegions()
-            built = PrimaryRegionDraft(existing: existing)
+            existing = try await report.services.primaryRegions()
         } catch {
-            Self.logger.primaryRegionsLoadFailed(
-                error: .restricted(.errorDetails, error),
-            )
-            // Fall back to an empty picker rather than a stuck spinner.
-            built = PrimaryRegionDraft()
+            Self.logger.primaryRegionsLoadFailed(error: .restricted(.errorDetails, error))
+            existing = nil
         }
-        draft = built
+        guard !Task.isCancelled else { return }
+        draft = RegionsSettingsDraft(
+            existing: existing,
+            welcomeScope: report.preferences.regionWelcomeScope,
+        )
     }
 
-    private func save(_ draft: PrimaryRegionDraft) {
+    private func save(_ draft: RegionsSettingsDraft) {
         guard !isSaving else { return }
         saveError.message = nil
         isSaving = true
         Task {
             do {
-                try await draft.commit(using: session)
+                try await draft.save(using: report)
                 dismiss()
             } catch {
                 Self.logger.primaryRegionsSaveFailed(
@@ -143,16 +146,30 @@ extension RegionsSettingsView: SettingsSection {
 
     enum Item: SettingsItem {
         case regions
+        case welcome
+        #if DEBUG
+            case resetWelcome
+        #endif
 
         var title: String {
             switch self {
                 case .regions: String(localized: .settingsRegionsSection)
+                case .welcome: String(localized: .settingsRegionsWelcomeTitle)
+                #if DEBUG
+                    case .resetWelcome: String(localized: .settingsRegionsWelcomeResetTitle)
+                #endif
             }
         }
 
         var keywords: [String] {
             switch self {
                 case .regions: splitKeywords(String(localized: .settingsKeywordsRegions))
+                case .welcome: splitKeywords(String(localized: .settingsKeywordsLocationWelcome))
+                #if DEBUG
+                    case .resetWelcome: splitKeywords(
+                            String(localized: .settingsKeywordsLocationWelcome),
+                        )
+                #endif
             }
         }
     }
@@ -168,8 +185,7 @@ extension RegionsSettingsView: SettingsSection {
                     SnapshotConfiguration(device: .iPadFullContent),
                 ],
             ) {
-                RegionsSettingsView()
-                    .environment(PreviewSupport.loadedSession())
+                RegionsSettingsView(report: PreviewSupport.loadedYearReportModel())
             }
         }
     }
@@ -186,6 +202,7 @@ extension RegionsSettingsView: SettingsSection {
             title: "Regions",
         ) { world in
             RegionsSettingsView(
+                report: world.report,
                 usedThisYear: Set(
                     world.report.report.map { Array($0.totals.keys) } ?? [],
                 ),

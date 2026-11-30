@@ -60,7 +60,7 @@ extension RecordingFeaturesView: SettingsSection {
 #if DEBUG
     extension RecordingFeaturesView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Recording",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,

@@ -5,7 +5,7 @@ import Testing
 
 struct DeviceRecordingControllerTests {
     @Test func committedImportCannotResumeRetiredRecording() async throws {
-        let (controller, _, ingestor, _) = try makeController(enabled: true)
+        let (controller, _, ingestor, _) = try Self.makeController(enabled: true)
         _ = try await controller.register(authorization: .always)
         await controller.shutdown()
         await #expect(throws: CancellationError.self) {
@@ -19,11 +19,11 @@ struct DeviceRecordingControllerTests {
 
     private static let now = Date(timeIntervalSinceReferenceDate: 1000)
 
-    private func makeController(
+    private static func makeController(
         enabled: Bool,
         enabledAt: Date? = nil,
         authorization: LocationAuthorizationStatus = .always,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
     ) throws
         -> (DeviceRecordingController, SwiftDataStore, LocationIngestor, ScriptedLocationSource)
     {
@@ -36,6 +36,7 @@ struct DeviceRecordingControllerTests {
             calendar: WhereCoreTestSupport.calendar(),
             outbox: outbox,
             retryQueueCapacity: 1000,
+            welcome: nil,
             onPersisted: { _ in },
         )
         let registeredAt = Self.now.addingTimeInterval(-100)
@@ -60,7 +61,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func historicalNamesSurviveRemovalAndUseTheLatestNickname() async throws {
-        let (controller, store, _, _) = try makeController(enabled: false)
+        let (controller, store, _, _) = try Self.makeController(enabled: false)
         _ = try await controller.register(authorization: .always)
         let remoteID = RecordingDeviceID(rawValue: UUID())
         try await store.perform {
@@ -88,7 +89,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func registrationAppliesLocalChoiceAndWritesAdvisoryStatus() async throws {
-        let (controller, store, ingestor, _) = try makeController(enabled: true)
+        let (controller, store, ingestor, _) = try Self.makeController(enabled: true)
 
         let configuration = try await controller.register(authorization: .always)
 
@@ -101,7 +102,7 @@ struct DeviceRecordingControllerTests {
 
     @Test func registrationRestoresTheLatestEnableCutoff() async throws {
         let enabledAt = Self.now.addingTimeInterval(-50)
-        let (controller, store, _, source) = try makeController(
+        let (controller, store, _, source) = try Self.makeController(
             enabled: true,
             enabledAt: enabledAt,
         )
@@ -139,7 +140,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func localSettingsChoiceStopsAndRestartsOnlyThisInstallation() async throws {
-        let (controller, _, ingestor, _) = try makeController(enabled: true)
+        let (controller, _, ingestor, _) = try Self.makeController(enabled: true)
         _ = try await controller.register(authorization: .always)
 
         let off = try await controller.setAutomaticRecordingEnabled(
@@ -159,7 +160,7 @@ struct DeviceRecordingControllerTests {
 
     @Test func failedOffCleanupPublishesUnavailableAndBlocksReenable() async throws {
         let outbox = ScriptedLocationOutbox()
-        let (controller, _, ingestor, _) = try makeController(
+        let (controller, _, ingestor, _) = try Self.makeController(
             enabled: true,
             outbox: outbox,
         )
@@ -187,7 +188,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func removalStopsCurrentIdentityAndPublishesTerminalState() async throws {
-        let (controller, store, ingestor, _) = try makeController(enabled: true)
+        let (controller, store, ingestor, _) = try Self.makeController(enabled: true)
         _ = try await controller.register(authorization: .always)
         let deviceID = controller.currentDevice.id
         try await store.perform {
@@ -208,7 +209,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func remoteRowsNeverExposeALocalPreference() async throws {
-        let (controller, store, _, _) = try makeController(enabled: false)
+        let (controller, store, _, _) = try Self.makeController(enabled: false)
         _ = try await controller.register(authorization: .always)
         let remoteID = RecordingDeviceID(rawValue: UUID())
         try await store.perform {

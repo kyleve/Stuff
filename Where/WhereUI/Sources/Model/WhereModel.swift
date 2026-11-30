@@ -187,7 +187,7 @@ public final class WhereModel {
     private let now: @Sendable () -> Date
 
     /// The year the scene's `YearReportModel` opens on. Always the current year in
-    /// the app; a preview/test can pin it via the services init.
+    /// the app; the preloaded test factory can pin it to a fixture year.
     let initialSelectedYear: Int
 
     /// Preview/test seam: the complete value `MainTabs` seeds its
@@ -377,9 +377,7 @@ public final class WhereModel {
         compatibility: WhereCompatibilityModel,
         installationLocation: InstallationLocation,
         effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration? = nil,
-        applyRemoteLogging: @escaping DiagnosticReportingSettingsModel.ApplyRemoteLogging = {
-            _, _ in
-        },
+        applyRemoteLogging: @escaping DiagnosticReportingSettingsModel.ApplyRemoteLogging,
         now: @escaping @Sendable () -> Date = { Date() },
     ) {
         self.compatibility = compatibility
@@ -404,63 +402,116 @@ public final class WhereModel {
         initialYearDetails = nil
     }
 
-    /// Preview/test seam: inject already-built services (and optionally
-    /// preloaded year details) so SwiftUI previews and unit tests skip the live
-    /// SwiftData + CoreLocation wiring. Activates a scope over them and builds
-    /// the session up front, so the launch's `resolve-scope` step is a no-op and
-    /// the model's `session` is ready to drive immediately.
-    ///
-    /// Logging out and back in — a reset, or leaving demo mode — rebuilds over
-    /// these same services rather than reaching for a real store. Fixtures that
-    /// exercise recording after terminal retirement must use a bootstrap factory
-    /// that assembles fresh services for each scope.
-    public init(
-        services: WhereServices,
-        details: YearReportDetails? = nil,
-        selectedYear: Int = WhereModel.currentYear,
-        preferences: WherePreferences,
-        logSystem: Periscope,
-        compatibility: WhereCompatibilityModel,
-        installationLocation: InstallationLocation,
-        effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration? = nil,
-        applyRemoteLogging: @escaping DiagnosticReportingSettingsModel.ApplyRemoteLogging = {
-            _, _ in
-        },
-        now: @escaping @Sendable () -> Date = { Date() },
-    ) {
-        let installationContextStore = InMemoryInstallationRecordingContextStore(
-            context: .testing,
-        )
-        let scope = WhereScope.fake(
-            services: services,
-            preferences: preferences,
-            logSystem: logSystem,
-        )
-        self.compatibility = compatibility
-        self.installationLocation = installationLocation
-        self.preferences = preferences
-        diagnosticReporting = DiagnosticReportingSettingsModel(
-            preferences: preferences,
-            effectiveConfiguration: effectiveDiagnosticReportingConfiguration
-                ?? preferences.diagnosticReportingConfiguration,
-            applyRemoteLogging: applyRemoteLogging,
-        )
-        theme = preferences.theme
-        self.installationContextStore = installationContextStore
-        onboardingImportRecovery = OnboardingImportRecoveryModel(
-            installationContextStore: installationContextStore,
-        )
-        makeBootstrap = { _ in InjectedServicesAssembler(services: services) }
-        self.logSystem = logSystem
-        self.now = now
-        initialSelectedYear = selectedYear
-        initialYearDetails = details
-        startupState = .running(WhereSession(
-            scope: scope,
-            installationContextStore: installationContextStore,
-            now: now,
-        ))
-    }
+    #if DEBUG
+        /// A logged-out fixture applies diagnostic changes only to its isolated preferences.
+        @_spi(Testing)
+        public static func forTesting(
+            preferences: WherePreferences,
+            installationContextStore: any InstallationRecordingContextStoring,
+            makeBootstrap: @escaping @MainActor (
+                any InstallationRecordingContextStoring,
+            ) -> any WhereScopeAssembling,
+            logSystem: Periscope,
+            compatibility: WhereCompatibilityModel,
+            installationLocation: InstallationLocation,
+            effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration? = nil,
+            now: @escaping @Sendable () -> Date = { Date() },
+        ) -> WhereModel {
+            WhereModel(
+                preferences: preferences,
+                installationContextStore: installationContextStore,
+                makeBootstrap: makeBootstrap,
+                logSystem: logSystem,
+                compatibility: compatibility,
+                installationLocation: installationLocation,
+                effectiveDiagnosticReportingConfiguration: effectiveDiagnosticReportingConfiguration,
+                applyRemoteLogging: { _, _ in },
+                now: now,
+            )
+        }
+
+        /// Preview/test seam: inject already-built services (and optionally
+        /// preloaded year details) so SwiftUI previews and unit tests skip the live
+        /// SwiftData + CoreLocation wiring. Activates a scope over them and builds
+        /// the session up front, so the launch's `resolve-scope` step is a no-op and
+        /// the model's `session` is ready to drive immediately.
+        ///
+        /// Logging out and back in — a reset, or leaving demo mode — rebuilds over
+        /// these same services rather than reaching for a real store. Fixtures that
+        /// exercise recording after terminal retirement must use a bootstrap factory
+        /// that assembles fresh services for each scope.
+        @_spi(Testing)
+        public static func forTesting(
+            services: WhereServices,
+            details: YearReportDetails? = nil,
+            selectedYear: Int = WhereModel.currentYear,
+            preferences: WherePreferences,
+            logSystem: Periscope,
+            compatibility: WhereCompatibilityModel,
+            installationLocation: InstallationLocation,
+            effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration? = nil,
+            now: @escaping @Sendable () -> Date = { Date() },
+        ) -> WhereModel {
+            WhereModel(
+                services: services,
+                details: details,
+                selectedYear: selectedYear,
+                preferences: preferences,
+                logSystem: logSystem,
+                compatibility: compatibility,
+                installationLocation: installationLocation,
+                effectiveDiagnosticReportingConfiguration: effectiveDiagnosticReportingConfiguration,
+                applyRemoteLogging: { _, _ in },
+                now: now,
+            )
+        }
+
+        private init(
+            services: WhereServices,
+            details: YearReportDetails?,
+            selectedYear: Int,
+            preferences: WherePreferences,
+            logSystem: Periscope,
+            compatibility: WhereCompatibilityModel,
+            installationLocation: InstallationLocation,
+            effectiveDiagnosticReportingConfiguration: DiagnosticReportingConfiguration?,
+            applyRemoteLogging: @escaping DiagnosticReportingSettingsModel.ApplyRemoteLogging,
+            now: @escaping @Sendable () -> Date,
+        ) {
+            let installationContextStore = InMemoryInstallationRecordingContextStore(
+                context: .testing,
+            )
+            let scope = WhereScope.fake(
+                services: services,
+                preferences: preferences,
+                logSystem: logSystem,
+            )
+            self.compatibility = compatibility
+            self.installationLocation = installationLocation
+            self.preferences = preferences
+            diagnosticReporting = DiagnosticReportingSettingsModel(
+                preferences: preferences,
+                effectiveConfiguration: effectiveDiagnosticReportingConfiguration
+                    ?? preferences.diagnosticReportingConfiguration,
+                applyRemoteLogging: applyRemoteLogging,
+            )
+            theme = preferences.theme
+            self.installationContextStore = installationContextStore
+            onboardingImportRecovery = OnboardingImportRecoveryModel(
+                installationContextStore: installationContextStore,
+            )
+            makeBootstrap = { _ in InjectedServicesAssembler(services: services) }
+            self.logSystem = logSystem
+            self.now = now
+            initialSelectedYear = selectedYear
+            initialYearDetails = details
+            startupState = .running(WhereSession(
+                scope: scope,
+                installationContextStore: installationContextStore,
+                now: now,
+            ))
+        }
+    #endif
 
     /// Record a log store on the active scope for the developer surface to
     /// browse, without routing anything into it. Previews and tests only — the
@@ -811,28 +862,30 @@ public final class WhereModel {
     }
 }
 
-/// Hands back a service layer someone already assembled — the preview/test
-/// counterpart to `WhereBootstrap`.
-///
-/// It exists so a model built with injected services can be logged out of and
-/// back into without ever reaching for the real store: releasing a scope means
-/// the next login *builds* one, and without this the default assembler would
-/// quietly open the user's on-disk SwiftData and Periscope stores from inside
-/// a test host.
-private struct InjectedServicesAssembler: WhereScopeAssembling {
-    let services: WhereServices
+#if DEBUG
+    /// Hands back a service layer someone already assembled — the preview/test
+    /// counterpart to `WhereBootstrap`.
+    ///
+    /// It exists so a model built with injected services can be logged out of and
+    /// back into without ever reaching for the real store: releasing a scope means
+    /// the next login *builds* one, and without this the default assembler would
+    /// quietly open the user's on-disk SwiftData and Periscope stores from inside
+    /// a test host.
+    private struct InjectedServicesAssembler: WhereScopeAssembling {
+        let services: WhereServices
 
-    func makeServices() async throws -> WhereServices {
-        services
-    }
+        func makeServices() async throws -> WhereServices {
+            services
+        }
 
-    func discoverRecordingDevices() async throws -> [RecordingDevice] {
-        []
-    }
+        func discoverRecordingDevices() async throws -> [RecordingDevice] {
+            []
+        }
 
-    /// No durable logging: a preview or test must leave nothing on disk and no
-    /// sink on the logging system.
-    func makeLogStore() async throws -> PeriscopeStore? {
-        nil
+        /// No durable logging: a preview or test must leave nothing on disk and no
+        /// sink on the logging system.
+        func makeLogStore() async throws -> PeriscopeStore? {
+            nil
+        }
     }
-}
+#endif

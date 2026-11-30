@@ -114,15 +114,15 @@ struct SettingsContent: View {
 
     /// Present a sheet group. Non-sheet destinations are pushed via
     /// `NavigationLink`, so reaching them here is a programmer error.
-    private func present(_ destination: SettingsDestination) {
-        switch destination {
+    private func present(_ route: SettingsRoute) {
+        switch route.destination {
             case .regions:
-                navigation.showRegions = true
+                navigation.regionsRoute = route
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
-                 .alerts, .appearance, .year, .siri,
+                 .alerts, .dataResolution, .appearance, .year, .siri,
                  .widgets, .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization,
                  .data, .privacyDiagnostics, .updates, .about:
-                assertionFailure("\(destination) is a push destination, not a sheet")
+                assertionFailure("\(route.destination) is a push destination, not a sheet")
         }
     }
 
@@ -139,7 +139,7 @@ struct SettingsContent: View {
             case .year:
                 report.selectedYear.formatted(.number.grouping(.never))
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .regions,
-                 .alerts, .appearance, .siri, .widgets,
+                 .alerts, .dataResolution, .appearance, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .data,
                  .privacyDiagnostics, .about:
                 nil
@@ -261,12 +261,12 @@ private struct SettingsSearchLabel: View {
 
 private struct SettingsRouteRow<Content: View>: View {
     let route: SettingsRoute
-    let present: (SettingsDestination) -> Void
+    let present: (SettingsRoute) -> Void
     @ViewBuilder let label: Content
 
     var body: some View {
         if route.destination.isSheet {
-            Button { present(route.destination) } label: { label }
+            Button { present(route) } label: { label }
                 .tint(.primary)
         } else {
             NavigationLink(value: route) { label }
@@ -278,7 +278,7 @@ private struct SettingsGroupSection: View {
     let section: SettingsListSection
     let destinations: [SettingsDestination]
     let subtitle: (SettingsDestination) -> String?
-    let present: (SettingsDestination) -> Void
+    let present: (SettingsRoute) -> Void
 
     var body: some View {
         Section {

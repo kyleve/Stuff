@@ -2,7 +2,7 @@ import Foundation
 @_spi(Testing) import PeriscopeCore
 import Testing
 @_spi(Testing) import WhereCore
-@testable import WhereUI
+@_spi(Testing) @testable import WhereUI
 
 private struct WhereModelWaitTimeout: Error {}
 
@@ -54,7 +54,7 @@ private func waitForWhereModel(
 @MainActor
 struct WhereModelTests {
     private func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -67,7 +67,7 @@ struct WhereModelTests {
     @Test func loadsPreviewsCommitsAndResetsTheme() throws {
         let preferences = makePreferences()
         preferences.theme = .alternate
-        let model = try WhereModel(
+        let model = try WhereModel.forTesting(
             services: makeServices(),
             preferences: preferences,
             logSystem: .isolated(),
@@ -93,7 +93,7 @@ struct WhereModelTests {
     }
 
     @Test func repeatedThemeSelectionsCancelSupersededUpdates() async throws {
-        let model = try WhereModel(
+        let model = try WhereModel.forTesting(
             services: makeServices(),
             preferences: makePreferences(),
             logSystem: .isolated(),
@@ -119,7 +119,7 @@ struct WhereModelTests {
 
     @Test func onboardingCommitLaunchSynchronizationAndResetPublishTheme() async throws {
         let preferences = makePreferences()
-        let model = try WhereModel(
+        let model = try WhereModel.forTesting(
             services: makeServices(),
             preferences: preferences,
             logSystem: .isolated(),
@@ -158,7 +158,7 @@ struct WhereModelTests {
             logStore: store,
         )
         bootstrap.gateLogStore()
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -186,7 +186,7 @@ struct WhereModelTests {
 
     @Test func logStoreFailurePublishesItsDiagnostic() async throws {
         let bootstrap = try FailingLogStoreBootstrap(services: makeServices())
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -213,7 +213,7 @@ struct WhereModelTests {
 
     @Test func assemblyWithoutDurableLoggingDoesNotStayOpening() async throws {
         let bootstrap = try ScriptedBootstrap(services: makeServices())
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -234,7 +234,7 @@ struct WhereModelTests {
     }
 
     @Test func attachingLogStoreExposesItOnTheModel() async throws {
-        let model = try WhereModel(
+        let model = try WhereModel.forTesting(
             services: makeServices(),
             preferences: makePreferences(),
             logSystem: .isolated(),

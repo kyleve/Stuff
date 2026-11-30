@@ -225,11 +225,11 @@ public struct RootView: View {
         /// [STU-280](https://linear.app/kve/issue/STU-280).
         public static var snapshots: [SnapshotCase] {
             let model = welcomeDisabled(PreviewSupport.loadedModel())
-            let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+            let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
             let recordingWarningModel = welcomeDisabled(
                 PreviewSupport.recordingConfigurationWarningAppModel(),
             )
-            let recordingWarningLauncher = WhereLaunch.makeLauncher(
+            let recordingWarningLauncher = WhereLaunch.makeLauncherForTesting(
                 model: recordingWarningModel,
                 reason: .userForeground,
             )
@@ -264,7 +264,7 @@ public struct RootView: View {
         }
 
         private static func welcomeDisabled(_ model: WhereModel) -> WhereModel {
-            model.preferences.showsLocationWelcome = false
+            model.preferences.regionWelcomeScope = .none
             return model
         }
     }
@@ -274,7 +274,7 @@ public struct RootView: View {
     // cutsheet.
     #Preview {
         let model = PreviewSupport.onboardingModel()
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         RootView(
             model: model,
             launcher: launcher,

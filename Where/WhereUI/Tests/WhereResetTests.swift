@@ -4,7 +4,7 @@ import RegionKit
 import TestHostSupport
 import Testing
 @_spi(Testing) import WhereCore
-import WhereUI
+@_spi(Testing) import WhereUI
 
 private struct WaitTimeout: Error {}
 
@@ -33,7 +33,7 @@ struct WhereResetTests {
     private func makeServices(
         status: LocationAuthorizationStatus = .always,
     ) throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(authorizationStatus: status),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -50,7 +50,7 @@ struct WhereResetTests {
         status: LocationAuthorizationStatus = .always,
         preferences: WherePreferences,
     ) throws -> WhereModel {
-        try WhereModel(
+        try WhereModel.forTesting(
             services: makeServices(status: status),
             preferences: preferences,
             logSystem: .isolated(),
@@ -66,7 +66,7 @@ struct WhereResetTests {
         preferences: WherePreferences,
     ) throws -> (WhereModel, ScriptedLocationSource) {
         let source = ScriptedLocationSource(authorizationStatus: status)
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -75,7 +75,7 @@ struct WhereResetTests {
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
         return (
-            WhereModel(
+            WhereModel.forTesting(
                 services: services,
                 preferences: preferences,
                 logSystem: .isolated(),
@@ -118,7 +118,7 @@ struct WhereResetTests {
     @Test func eraseAllDataClearsTheStoreAndStopsTracking() async throws {
         let preferences = makePreferences()
         let services = try makeServices(status: .always)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             services: services,
             preferences: preferences,
             logSystem: .isolated(),
@@ -157,7 +157,7 @@ struct WhereResetTests {
         // login builds its own, and nothing keeps the old store alive.
         #expect(model.activeScope == nil)
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
         let rebuilt = try #require(model.session)
@@ -172,7 +172,7 @@ struct WhereResetTests {
         // before the new one opens.
         let preferences = makePreferences()
         let bootstrap = try ScriptedBootstrap(services: makeServices())
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -182,7 +182,7 @@ struct WhereResetTests {
         )
         model.completeOnboarding()
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(bootstrap.makeServicesCount == 1)
         let scope = try #require(model.activeScope)
@@ -230,7 +230,7 @@ struct WhereResetTests {
         model.completeOnboarding()
         weak let weakOriginal = model.session
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
 
@@ -269,7 +269,7 @@ struct WhereResetTests {
     @Test func resetReturnsToOnboardingWithDataErased() async throws {
         let preferences = makePreferences()
         let services = try makeServices(status: .always)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             services: services,
             preferences: preferences,
             logSystem: .isolated(),
@@ -277,7 +277,7 @@ struct WhereResetTests {
             installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
         model.completeOnboarding()
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
 
@@ -327,7 +327,7 @@ struct WhereResetTests {
         // reminders/summary off, and logged a day runs "Erase all data & reset".
         let preferences = makePreferences()
         let services = try makeServices(status: .always)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             services: services,
             preferences: preferences,
             logSystem: .isolated(),
@@ -339,7 +339,7 @@ struct WhereResetTests {
         preferences.remindersEnabled = false
         preferences.summaryEnabled = false
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         let report = YearReportModel(services: services, preferences: preferences)
         try await report.setManualDay(date: Date(), regions: [.california])
@@ -384,7 +384,7 @@ struct WhereResetTests {
 
         let failing = LaunchPlan(FailingEraseStep())
             .then(ResetPreferencesProbeStep(model: model))
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
 
@@ -397,7 +397,7 @@ struct WhereResetTests {
 
     @Test func committedCleanupFailureLogsOutWhileKeepingInstallationContextForRetry() async throws {
         let outbox = ResetLocationOutbox()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -406,7 +406,7 @@ struct WhereResetTests {
             widgetRefresher: NoopWidgetTimelineRefresher(),
             locationOutbox: outbox,
         )
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             services: services,
             preferences: makePreferences(),
             logSystem: .isolated(),
@@ -417,7 +417,7 @@ struct WhereResetTests {
         var logOuts = 0
         model.onLoggedOut = { logOuts += 1 }
         let installationID = model.installationRecordingContext.currentDevice.id
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         let session = try #require(model.session)
         try await outbox.save([LocationOutboxEntry(
@@ -450,7 +450,7 @@ struct WhereResetTests {
         let preferences = makePreferences()
         let contextStore = CommittedFailingResetInstallationContextStore(context: .testing)
         let bootstrap = ScriptedBootstrap(services: services)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: contextStore,
             makeBootstrap: { _ in bootstrap },
@@ -461,7 +461,7 @@ struct WhereResetTests {
         model.completeOnboarding()
         var logOuts = 0
         model.onLoggedOut = { logOuts += 1 }
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         let session = try #require(model.session)
         let report = YearReportModel(services: services, preferences: preferences)

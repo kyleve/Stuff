@@ -21,7 +21,7 @@ struct WhereSessionTests {
         preferences: WherePreferences,
         scheduler: SpyDailySummaryScheduler,
     ) throws -> WhereSession {
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -106,7 +106,7 @@ struct WhereSessionTests {
         try await store.perform { try await store.setManualDay(seed) }
         let refresher = SpyWidgetRefresher()
         let now = date(year: 2026, month: 3, day: 15)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

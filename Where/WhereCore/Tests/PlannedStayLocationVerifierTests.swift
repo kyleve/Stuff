@@ -83,7 +83,7 @@ struct PlannedStayLocationVerifierTests {
         attributor: any RegionAttributing = RegionAttributor.shared,
     ) throws -> (PlannedStayLocationVerifier, ScriptedLocationSource) {
         let source = ScriptedLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: attributor,

@@ -7,17 +7,20 @@ import WhereCore
 
 struct RegionsSettingsOverview: View {
     @Environment(\.dismiss) private var dismiss
-    let draft: PrimaryRegionDraft
+    let draft: RegionsSettingsDraft
     let isSaving: Bool
     let onSave: () -> Void
 
     var body: some View {
         List {
-            SelectedRegionsSection(draft: draft)
+            SelectedRegionsSection(draft: draft.regions, canEdit: draft.canEditRegions)
 
             Section {
                 ManageRegionsLink()
+                    .disabled(!draft.canEditRegions)
+                    .settingsRow(RegionsSettingsView.Item.regions)
             }
+            RegionWelcomeScopeSection(draft: draft)
         }
         .whereFormRoot()
         .disabled(isSaving)
@@ -30,7 +33,7 @@ struct RegionsSettingsOverview: View {
             ToolbarItem(placement: .confirmationAction) {
                 RegionsSaveControl(
                     isSaving: isSaving,
-                    hasSelection: draft.hasSelection,
+                    canSave: draft.canSave,
                     onSave: onSave,
                 )
             }
@@ -40,7 +43,7 @@ struct RegionsSettingsOverview: View {
 
 private struct RegionsSaveControl: View {
     let isSaving: Bool
-    let hasSelection: Bool
+    let canSave: Bool
     let onSave: () -> Void
 
     var body: some View {
@@ -49,17 +52,21 @@ private struct RegionsSaveControl: View {
                 .accessibilityLabel(String(localized: .commonSave))
         } else {
             Button(String(localized: .commonDone)) { onSave() }
-                .disabled(!hasSelection)
+                .disabled(!canSave)
         }
     }
 }
 
 private struct SelectedRegionsSection: View {
     let draft: PrimaryRegionDraft
+    let canEdit: Bool
 
     var body: some View {
         Section(String(localized: .regionGroupYours)) {
-            if draft.selectedRegions.isEmpty {
+            if !canEdit {
+                Text(.regionMapLoadErrorTitle)
+                    .foregroundStyle(.secondary)
+            } else if draft.selectedRegions.isEmpty {
                 Text(String(localized: .settingsRegionsEmpty))
                     .foregroundStyle(.secondary)
             } else {

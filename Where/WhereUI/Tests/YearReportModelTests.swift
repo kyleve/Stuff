@@ -180,7 +180,7 @@ struct YearReportModelTests {
     }
 
     private func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -271,7 +271,7 @@ struct YearReportModelTests {
 
     @Test func staleYearFetchDoesNotOverwriteNewerSelection() async throws {
         let store = try TestStore()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -319,7 +319,7 @@ struct YearReportModelTests {
     @Test func failedManualSaveThrowsAndLeavesLoadStateAlone() async throws {
         let store = try TestStore()
         await store.failManualDays()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -346,7 +346,7 @@ struct YearReportModelTests {
     @Test func failedManualRangeSaveThrows() async throws {
         let store = try TestStore()
         await store.failManualDays()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -372,7 +372,7 @@ struct YearReportModelTests {
     @Test func failedReportLoadParksInReportUnavailable() async throws {
         let store = try TestStore()
         await store.failSamples()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -440,7 +440,7 @@ struct YearReportModelTests {
     @Test func refreshDataIssueCountCountsMissingDays() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -467,7 +467,7 @@ struct YearReportModelTests {
 
     @Test func driftThresholdChangePersists() throws {
         let store = try TestStore()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -499,19 +499,56 @@ struct YearReportModelTests {
         #expect(preferences.showsEstimatedTimeAndPlanning)
     }
 
-    @Test func locationWelcomeVisibilityMirrorsAndPersists() throws {
+    @Test func welcomeScopeIsCommittedOnlyOnDoneEvenWithUnreadablePrimaryRegions() async throws {
         let preferences = makePreferences()
-        preferences.showsLocationWelcome = false
-        let report = try YearReportModel(
-            services: makeServices(),
+        let services = try WhereServices.forTesting(
+            store: SwiftDataStore.inMemory(),
+            locationSource: ScriptedLocationSource(),
+            preferences: preferences,
+        )
+        let report = YearReportModel(
+            services: services,
             selectedYear: 2026,
             preferences: preferences,
         )
+        let saved = try await services.primaryRegions()
+        let draft = RegionsSettingsDraft(existing: nil, welcomeScope: report.regionWelcomeScope)
+        draft.welcomeScope = .tracked
+        #expect(draft.canSave && !draft.canEditRegions)
+        #expect(preferences.regionWelcomeScope == .all)
+        try await draft.save(using: report)
+        #expect(report.regionWelcomeScope == .tracked)
+        #expect(preferences.regionWelcomeScope == .tracked)
+        #expect(try await services.primaryRegions() == saved)
+    }
 
-        #expect(report.showsLocationWelcome == false)
+    @Test func failedRegionSaveRetainsTheWelcomeDraftForRetry() async throws {
+        let preferences = makePreferences()
+        let store = try TestStore()
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            preferences: preferences,
+        )
+        let report = YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: preferences,
+        )
+        let saved = try await services.primaryRegions()
+        let draft = RegionsSettingsDraft(existing: saved, welcomeScope: .all)
+        draft.welcomeScope = .tracked
+        draft.regions.toggle(.ontario)
+        await store.failNextPrimaryRegionsWrite()
 
-        report.showsLocationWelcome = true
-        #expect(preferences.showsLocationWelcome)
+        await #expect(throws: PrimaryRegionSaveFailure.self) { try await draft.save(using: report) }
+        #expect(try await services.primaryRegions() == saved)
+        #expect(preferences.regionWelcomeScope == .all)
+        #expect(draft.welcomeScope == .tracked && draft.canSave)
+
+        try await draft.save(using: report)
+        #expect(try await services.primaryRegions().contains { $0.region == .ontario })
+        #expect(report.regionWelcomeScope == .tracked)
     }
 
     /// The Resolve list keys its scan `.task(id:)` on `dataIssueScanInputs`, so a
@@ -522,7 +559,7 @@ struct YearReportModelTests {
     /// re-run to re-key the task.
     @Test func dataIssueScanInputsTrackTheDriftThreshold() throws {
         let store = try TestStore()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -548,7 +585,7 @@ struct YearReportModelTests {
     /// reloads from the freshly-forced scan rather than keeping a stale one.
     @Test func rescanForIssuesRekeysScanInputs() async throws {
         let store = try TestStore()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -816,7 +853,7 @@ struct YearReportModelTests {
     @Test func manualWriteRefreshesViaDataChangeObserver() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -856,7 +893,7 @@ struct YearReportModelTests {
         let store = try TestStore()
         weak var weakReport: YearReportModel?
         do {
-            let services = WhereServices(
+            let services = WhereServices.forTesting(
                 store: store,
                 locationSource: ScriptedLocationSource(),
                 reminderScheduler: NoopLoggingReminderScheduler(),
@@ -881,7 +918,7 @@ struct YearReportModelTests {
     @Test func activatePullsFreshDataAndStaysLive() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -920,7 +957,7 @@ struct YearReportModelTests {
     @Test func deactivateStopsRefreshingOnWrites() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -963,7 +1000,7 @@ struct YearReportModelTests {
     @Test func reactivatingAfterBackgroundPullsTheGap() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

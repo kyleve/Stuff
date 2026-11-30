@@ -11,6 +11,7 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
   may rename or remove an identity. It must never change another installation's
   local consent. Backups alone read lossless raw samples and device/removal
   timelines, excluding non-restorable check-ins.
+- On initial registration with recording enabled and Always access, admit the buffered location wake through the generation and consent cutoff before consuming it. Off or removed devices drain while closed. A routine heartbeat preserves the same admitted generation, cutoff and monitoring mode. Guards: `RegionArrivalHeartbeatTests` and `CurrentRegionResolverTests.backgroundVisitConfirmsUntrackedOntarioAndKeepsItsCardForForeground`.
 - Keep recording consent beside the backup-excluded installation identity.
   Phone onboarding recommends On only when no other active device recently
   reported recording. Tablet/other devices and explicit rejoins recommend Off.

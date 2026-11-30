@@ -46,9 +46,10 @@ test('canvas uses thumbnail requests and releases them during inspection', async
     await page.goto('./');
     await expect(page.locator('.screen-card')).toHaveCount(24);
     await page.keyboard.press('f');
+    // Match the thumbnail-sizing tests' allowance for WebKit to report decoded images on CI.
     await expect.poll(() => page.locator('.screen-card img').evaluateAll(images =>
         images.filter(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0).length
-    )).toBe(24);
+    ), { timeout: 15_000 }).toBe(24);
     expect(requests.every(url => url.includes('-thumbnail.png'))).toBe(true);
     expect(new Set(requests).size).toBe(24);
     expect(requests).toHaveLength(24);

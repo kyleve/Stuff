@@ -87,7 +87,7 @@ one it belongs to rather than to a god-object:
   regions that rebuilds on `changes()` (a local edit or a remote import), so the
   app + App Intents process attribute against the same synced set. Assemble
   services with `WhereServices.make(...)` (async — it reads the tracked set) in
-  production. The synchronous `WhereServices.init` uses `RegionAttributor.shared`
+  production. The synchronous `WhereServices.forTesting(...)` uses `RegionAttributor.shared`
   (the default set) for tests/previews.
 - **`DayJournal`** — the user-sourced writes: manual-day overlays
   (`addManualDay` / `overrideDay` / `addManualDays`), clears
@@ -110,9 +110,19 @@ one it belongs to rather than to a god-object:
 - **`CurrentRegionResolver`** — returns a typed live-region resolution only
   while automatic recording is authorized. A successful decision requires a
   fix no more than 60 seconds old, with valid horizontal accuracy at or below
-  1 km, inside a tracked region, and farther from its boundary than the fix's
+  1 km, inside a named region, and farther from its boundary than the fix's
   uncertainty radius. Its measured outcome logs contain only reason codes and
-  coarse age/accuracy buckets.
+  coarse age/accuracy buckets. A tracked match has priority. A tracked miss can use
+  the same lazy catalog reader as Elsewhere.
+- **`RegionArrivals`** — confirms a stationary episode or an ongoing system visit corroborated
+  by a fresh fix from this recording installation. It tracks confirmed stops outside the
+  selected welcome scope so a return home can produce a new greeting. The installation and
+  data generation own the pending card. Changing scope or importing history cannot create
+  an arrival. The journal and its tracked-day counts use their existing attribution.
+  When arrival notifications are enabled, a committed eligible background stop can submit
+  one immediate notification. The actor saves its claim before calling the notification center.
+  If the process stops at that boundary the alert can be missed. Opening Where can still
+  present the card for the same stop.
 
 - **`DemoDataBuilder`** — writes the dataset the app's demo mode runs on into a
   given `WhereServices`: a plausible current year of living in New York with
@@ -351,8 +361,8 @@ one it belongs to rather than to a god-object:
   Calendar zoom choices use caller-supplied `CalendarZoomKey` namespaces. Your Year and each
   region have independent keys. Missing or invalid entries leave the caller's initial mode intact.
   `reset()` clears every calendar zoom namespace, including custom keys.
-  An explicit developer reset retains a history value with no region, which permits a greeting.
-  These preferences stay outside the backup archive. The former welcome-region key does not seed the new history.
+  An explicit developer reset allows a card on the next confirmed stop. The last welcome history
+  can seed the new installation-local baseline. These preferences stay outside the backup archive.
   It also owns the vendor-neutral
   `DiagnosticReportingConfiguration`: crash reports default On, replay Off,
   and remote logs Off in Release / Warning in Debug. `WherePreferences` encodes
@@ -413,23 +423,10 @@ target's dependencies in [`Package.swift`](../../Package.swift):
 
 ## Quick start
 
-Assemble a `WhereServices` (the app does this in its launch `resolve-scope` step)
-and talk to the collaborators:
+The app constructs `WhereServices` once in its [launch bootstrap](../WhereUI/Sources/Launch/WhereLaunch.swift), which supplies the recording source, schedulers, durable location outbox and widget refresher. App Intents share this stack. Consumers use its collaborators directly.
 
 ```swift
 import WhereCore
-
-// Production wiring reads the tracked regions from the store to build the
-// attributor, so `make(...)` is the one public entry and is async. Tests and
-// previews use the synchronous `@_spi(Testing)` `init` instead (an explicit
-// attributor, default set) via `@_spi(Testing) import WhereCore`.
-let services = try await WhereServices.make(
-    store: try SwiftDataStore.make(storage: .cloudKit(
-        appGroupIdentifier: "group.com.stuff.where"
-    )),
-    locationSource: CoreLocationSource(),
-    installationContext: installationContext, // resolved once by the app composition root
-)
 
 // Read a year, aggregated with the injected calendar + region attribution.
 let report = try await services.reports.yearReport(for: 2026)
@@ -505,11 +502,7 @@ everything in memory — is plain `public` API, as are the noop schedulers and
 refreshers. They back tests and previews, but they ship because the app's demo
 mode is built out of them.
 
-They are also what the `@_spi(Testing)` `WhereServices.init` defaults its
-notification and widget seams to, so a test or preview that names nothing
-posts nothing and reloads nothing. The public `WhereServices.make(...)`
-requires those seams instead: naming the real world is the composition root's
-job, not something a caller falls into by omission.
+The DEBUG-only `@_spi(Testing)` factory `WhereServices.forTesting(...)` supplies no-op defaults for isolated tests and previews. The shipping factory and the initializer it calls require every dependency explicitly.
 
 Calendar-day persistence keys use `CalendarDay.iso8601` (`YYYY-MM-DD`); diagnostic `description` is not a storage API.
 
