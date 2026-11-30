@@ -150,6 +150,10 @@ one it belongs to rather than to a god-object:
 - **`ElsewhereResolver`** — an injected actor that lazily resolves ordinary Other
   coordinates against the existing catalog. Its `ElsewhereReport` keeps distinct
   days and map points together. Explicit corrections and manual assertions win.
+  The destination picker uses `WhereServices.regionVisitHistory(through:)` to gather
+  ordered tracked regions and distinct named visits from every year through the
+  supplied day in one committed snapshot. It uses
+  the same catalog and correction rules as Elsewhere.
   The projection does not change stored data, annual reports, or widget totals.
 - **`YearReport` / `YearReportDetails` / `DayPresence` /
   `RegionDayLocations`** — the aggregated, snapshot-stable value types the UI
