@@ -109,32 +109,107 @@ struct WhereProjectRulesTests {
         #expect(violation.location != nil)
     }
 
-    @Test
-    func `WhereServices assembly stays in Core and preview support`() throws {
+    @Test(arguments: [
+        "WhereServices(store: store, locationSource: source)",
+        "WhereServices.forTesting(store: store, locationSource: source)",
+        "WhereCore.WhereServices.forTesting(store: store, locationSource: source)",
+        ".forTesting(store: store, locationSource: source, now: clock)",
+        "installServices(.forTesting(store: store, locationSource: source))",
+    ])
+    func `WhereServices assembly stays in Core and preview support`(_ expression: String) throws {
+        let source = "func assemble() -> WhereServices { \(expression) }"
         let core = try evaluate(
             path: "Where/WhereCore/Sources/WhereServices.swift",
             component: .whereCore,
-            source: "func assemble() { _ = WhereServices() }",
+            source: source,
         )
         let preview = try evaluate(
             path: "Where/WhereUI/Sources/Preview/PreviewSupport.swift",
             component: .whereUI,
-            source: "func preview() { _ = WhereServices() }",
+            source: source,
+        )
+        let test = try evaluate(
+            path: "Where/WhereIntents/Tests/IntentFixture.swift",
+            component: .loggingTests,
+            source: source,
+        )
+        let shared = try evaluate(
+            path: "Shared/InstallerKit/Sources/Fixture.swift",
+            component: .installerKit,
+            source: source,
         )
         let rejectedPath: RelativeFilePath =
             "Where/WhereIntents/Sources/CompetingServices.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereIntents,
-            source: "func assemble() { _ = WhereServices() }",
+            source: source,
         )
 
         #expect(core.violations.isEmpty)
         #expect(preview.violations.isEmpty)
+        #expect(test.violations.isEmpty)
+        #expect(shared.violations.isEmpty)
         let violation = try #require(rejected.violations.first)
         #expect(rejected.violations.count == 1)
         #expect(violation.rule.id == "where.services_composition_ownership")
+        #expect(violation.rule.severity == .error)
+        #expect(violation.message == "WhereServices is constructed outside its allowed owners.")
         #expect(violation.path == rejectedPath)
+        #expect(violation.location != nil)
+    }
+
+    @Test(arguments: [
+        ".forTesting(store: store, locationSource: source)",
+        "Self.forTesting(store: store, locationSource: source)",
+    ])
+    func `Self factories belong to their enclosing extension`(_ expression: String) throws {
+        let path: RelativeFilePath = "Where/WhereIntents/Sources/CompetingServices.swift"
+        let method = "static func assemble(store: Store, source: Source) -> Self { \(expression) }"
+        for owner in ["WhereServices", "WhereCore.WhereServices"] {
+            let report = try evaluate(
+                path: path,
+                component: .whereIntents,
+                source: "extension \(owner) { \(method) }",
+            )
+            let violation = try #require(report.violations.first)
+            #expect(report.violations.count == 1)
+            #expect(violation.rule.id == "where.services_composition_ownership")
+            #expect(violation.rule.severity == .error)
+            #expect(violation.path == path)
+        }
+        let allowed = try evaluate(
+            path: path,
+            component: .whereIntents,
+            source: """
+            extension OtherServices { \(method) }
+            extension WhereServices { struct OtherServices { \(method) } }
+            """,
+        )
+        #expect(allowed.violations.isEmpty)
+    }
+
+    @Test
+    func `injection and unrelated factories are outside the services ownership rule`() throws {
+        let report = try evaluate(
+            path: "Where/WhereUI/Sources/Model/InjectedServices.swift",
+            component: .whereUI,
+            source: """
+            func use(_ services: WhereServices) {
+                install(services)
+                _ = WhereServices.forIntents(sharingStoreOf: services)
+                _ = WhereServices.make(store: store, locationSource: source)
+                _ = OtherServices.forTesting(store: store, locationSource: source)
+                let other: OtherServices = .forTesting(store: store, locationSource: source)
+                _ = forTesting(store: store, locationSource: source)
+                install(.forTesting(preferences: preferences, installationContextStore: context))
+            }
+            func makeOther() -> OtherServices {
+                return .forTesting(store: store, locationSource: source)
+            }
+            """,
+        )
+        #expect(report.violations.isEmpty)
     }
 
     @Test

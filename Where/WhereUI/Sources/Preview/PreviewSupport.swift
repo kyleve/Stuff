@@ -132,7 +132,7 @@
             preferences: WherePreferences,
             now: @escaping @Sendable () -> Date,
         ) -> WhereServices {
-            WhereServices(
+            WhereServices.forTesting(
                 store: try! SwiftDataStore.inMemory(),
                 locationSource: locationSource,
                 preferences: preferences,
@@ -848,7 +848,7 @@
         public static func loadedModel() -> WhereModel {
             let preferences = previewPreferences()
             preferences.hasOnboarded = true
-            return WhereModel(
+            return WhereModel.forTesting(
                 services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
@@ -870,7 +870,7 @@
             let preferences = previewPreferences()
             preferences.hasOnboarded = true
             preferences.diagnosticReportingConfiguration = savedDiagnosticReporting
-            return WhereModel(
+            return WhereModel.forTesting(
                 services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
@@ -896,7 +896,7 @@
                 recordingChoice: .off,
                 isRejoining: false,
             )
-            let services = WhereServices(
+            let services = WhereServices.forTesting(
                 store: try! SwiftDataStore.inMemory(),
                 locationSource: ScriptedLocationSource(authorizationStatus: .whenInUse),
                 installationContext: context,
@@ -906,7 +906,7 @@
                 widgetRefresher: NoopWidgetTimelineRefresher(),
                 now: { referenceNow },
             )
-            return WhereModel(
+            return WhereModel.forTesting(
                 services: services,
                 details: sampleYearReportDetails(),
                 selectedYear: year,
@@ -929,7 +929,7 @@
         /// contract so the host's real defaults can't leak in.
         @MainActor
         public static func onboardingModel() -> WhereModel {
-            WhereModel(
+            WhereModel.forTesting(
                 services: previewServices(),
                 preferences: previewPreferences(),
                 logSystem: logSystem,

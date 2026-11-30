@@ -44,7 +44,7 @@ struct RegionCardLocationsTests {
     /// but the production store-change flow installs different year details and
     /// updates the constellation without recreating the view.
     @Test func locationOnlyStoreChangeRefreshesConstellationDetails() async throws {
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

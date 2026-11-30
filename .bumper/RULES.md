@@ -108,10 +108,16 @@ The syntax guard checks member-call spelling; it does not resolve aliases or fun
 
 ## Composition ownership
 
-`where.services_composition_ownership` keeps direct `WhereServices`
-construction in WhereCore, with one production-source exception for
-`PreviewSupport`. All app, intent, widget, share, and presentation code receives
-the assembled services through injection.
+`where.services_composition_ownership` keeps direct `WhereServices` construction and
+`WhereServices.forTesting` inside WhereCore and WhereUI's `PreviewSupport` in production source
+directories. Tests can use the factory. Other Where consumers receive the assembled services.
+The syntax rule recognizes the type name, its module-qualified spelling and implicit
+`.forTesting(store:locationSource:…)` through its first two argument labels. A binding or direct
+return with an explicit type can disambiguate another factory with those labels. A `Self`
+receiver or result uses its nearest enclosing type or extension. Nested calls
+with inferred receivers rely on the labels. The rule cannot resolve type aliases or function
+references. `WhereProjectRulesTests` exercises those call spellings,
+the allowed paths, injection and unrelated factories.
 
 `where.live_location_source_ownership` permits `CoreLocationSource`
 construction only in `InstallationLocation`. This makes the "intents never start GPS"
@@ -121,12 +127,12 @@ composition root.
 Repair either violation by accepting the existing dependency through an
 initializer or the established launch hook. Change the allowed scope only when
 the corresponding composition design changes in `Where/AGENTS.md`. Delete the
-rules if constructors become inaccessible outside their owner at compile time.
+rules if every guarded construction path becomes inaccessible outside its owner at compile time.
 
-These use Bumper's standard `constructionOwnership` shaper. TheButtonHeist's
+The live location source uses Bumper's standard `constructionOwnership` shaper. TheButtonHeist's
 `buttonheist.semantic_observation_commit_ownership` boundary rule was audited
-as the analogous lower-level ownership check and retained; the standard shaper
-fully expresses Where's constructor facts.
+as the analogous lower-level ownership check and retained. The service rule also matches the
+test factory’s member-call syntax.
 
 ## Gregorian calendar
 

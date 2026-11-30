@@ -62,7 +62,7 @@ struct OnboardingModelTests {
         preferences: WherePreferences,
         contextStore: InMemoryInstallationRecordingContextStore,
     ) -> WhereModel {
-        WhereModel(
+        WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: contextStore,
             makeBootstrap: { _ in UnusedBootstrap() },

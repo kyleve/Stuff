@@ -14,7 +14,7 @@ struct RegionArrivalHeartbeatTests {
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: store,
             locationSource: source,
             preferences: preferences,

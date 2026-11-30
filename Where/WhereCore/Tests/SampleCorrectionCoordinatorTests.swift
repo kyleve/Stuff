@@ -297,7 +297,7 @@ struct SampleCorrectionCoordinatorTests {
         let trace = FlightTrajectoryFixtures.sparseLayover()
         let attributor = SampleCorrectionTestSupport.SparseLayoverRegions()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: attributor,
@@ -348,7 +348,7 @@ struct SampleCorrectionCoordinatorTests {
         }
         let store = try SwiftDataStore.inMemory()
         let regions = F.Regions()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: regions,

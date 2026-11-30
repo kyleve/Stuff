@@ -125,22 +125,11 @@ public struct WhereServices: WhereShutdownable {
     }
 
     #if DEBUG
-        /// Synchronous assembly with a fixed geometry reader; it owns no attribution observer.
-        /// Live attribution is assembled with its explicit lifecycle by `make(...)`.
-        /// The explicitly-provided `attributor` (default:
-        /// the historical four via `RegionAttributor.shared`). For **tests and
-        /// previews** — hence `@_spi(Testing)` — which build in-memory stacks without
-        /// an async store read. Production wiring (the app launch, the App Intents
-        /// process) goes through the public `make(...)`, which derives the attributor
-        /// from the store's tracked regions.
-        ///
-        /// The notification and widget seams default to **no-ops**, because this is
-        /// the test/preview seam and the reconcilers behind them fire on ordinary
-        /// writes: a suite that named nothing used to schedule real notifications
-        /// and reload the user's real widget timelines as a side effect of saving a
-        /// day. Production names its own, via `make(...)`.
+        /// Builds an isolated test or preview stack with fixed region geometry. The default
+        /// schedulers, widget refresher and outbox have no external side effects. Supply a spy
+        /// or a real implementation when its behavior is part of the test.
         @_spi(Testing)
-        public init(
+        public static func forTesting(
             store: any WhereStore,
             locationSource: any LocationSource,
             preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
@@ -158,8 +147,8 @@ public struct WhereServices: WhereShutdownable {
             importRecoveryPersistence: any BackupImportRecoveryPersisting =
                 NoopBackupImportRecoveryPersistence(),
             now: @escaping @Sendable () -> Date = { Date() },
-        ) {
-            self.init(
+        ) -> WhereServices {
+            WhereServices(
                 store: store,
                 locationSource: locationSource,
                 preferences: preferences,
@@ -406,11 +395,9 @@ public struct WhereServices: WhereShutdownable {
     /// live: the returned `RegionAttribution` rebuilds on `store.changes()` when
     /// that set changes — a local edit or a remote CloudKit import.
     ///
-    /// Reading the tracked set is why this is `async` where `init` is not: the
-    /// synchronous `init` is for tests/previews (in-memory stores with no tracked
-    /// rows resolve to the defaults, matching `RegionAttributor.shared`),
-    /// while production wiring — the app launch and the App Intents process —
-    /// goes through here so both attribute against the *same* stored set.
+    /// The app bootstrap awaits this factory so its readers use the stored tracked regions.
+    /// App Intents share the assembled services. Tests and previews can supply fixed geometry
+    /// through the synchronous `forTesting` factory.
     public static func make(
         store: any WhereStore,
         locationSource: any LocationSource,

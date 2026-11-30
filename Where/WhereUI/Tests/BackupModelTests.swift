@@ -37,7 +37,10 @@ struct BackupModelTests {
 
     @Test func exportBuildsAnArchiveThroughTheModel() async throws {
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(store: store, locationSource: ScriptedLocationSource())
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
         try await seed(services)
         let backup = BackupModel(services: services)
 
@@ -54,7 +57,10 @@ struct BackupModelTests {
 
     @Test func presentedErrorDrivesAndClearsTheAlert() throws {
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(store: store, locationSource: ScriptedLocationSource())
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
         let backup = BackupModel(services: services)
 
         backup.presentBackupError(CleanupFailure())
@@ -68,7 +74,10 @@ struct BackupModelTests {
 
     @Test func reopeningCanExportBeforeTheCanceledReadReturns() async throws {
         let store = try TestStore()
-        let services = WhereServices(store: store, locationSource: ScriptedLocationSource())
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
         let gate = TestStore.OperationGate()
         await store.gateNextExportRead(with: gate)
         let first = BackupModel(services: services)
@@ -106,7 +115,10 @@ struct BackupModelTests {
 
     @Test func leavingDataAllowsExportAfterReopening() async throws {
         let store = try TestStore()
-        let services = WhereServices(store: store, locationSource: ScriptedLocationSource())
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         let session = WhereSession(services: services, preferences: preferences)
         let report = YearReportModel(services: services, preferences: preferences)

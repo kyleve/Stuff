@@ -34,6 +34,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in await output.hold() },
         )
         let start = Task { try await ingestor.start() }
@@ -120,6 +122,7 @@ struct LocationIngestorTests {
             calendar: WhereCoreTestSupport.calendar(),
             outbox: outbox,
             retryQueueCapacity: retryQueueCapacity,
+            welcome: nil,
             onPersisted: { outcome in await recorder.record(outcome) },
         )
     }
@@ -299,6 +302,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { outcome in await recorder.record(outcome) },
         )
         let now = WhereCoreTestSupport.iso("2026-03-15T08:00:00-07:00")
@@ -328,6 +333,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in },
         )
         try await ingestor.authorizeRecording()
@@ -365,6 +372,8 @@ struct LocationIngestorTests {
             locationSource: source,
             recordingDeviceID: CurrentRecordingDevice.preview.id,
             calendar: WhereCoreTestSupport.calendar(),
+            outbox: NoopLocationOutbox(),
+            welcome: nil,
             onPersisted: { _ in },
         )
         try await ingestor.start()

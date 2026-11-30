@@ -21,7 +21,11 @@ enum PlanningModelTestSupport {
     }
 
     static func services(store: any WhereStore) -> WhereServices {
-        WhereServices(store: store, locationSource: ScriptedLocationSource(), now: { now })
+        WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            now: { now },
+        )
     }
 
     static func stay(region: Region) throws -> PlannedStay {

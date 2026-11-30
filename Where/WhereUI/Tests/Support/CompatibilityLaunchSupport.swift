@@ -171,7 +171,11 @@ final class CompatibilityLaunchHarness {
             holdNextOpen = false
             await withCheckedContinuation { opening = $0 }
         }
-        return WhereServices(store: store, locationSource: source, installationContext: context)
+        return WhereServices.forTesting(
+            store: store,
+            locationSource: source,
+            installationContext: context,
+        )
     }
 }
 

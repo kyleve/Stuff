@@ -57,7 +57,7 @@ struct LocationWelcomeModelTests {
         preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
         let fixture = try await fixture(source: source, preferences: preferences)
         // Deliver the current place before independent evidence confirms the new stop.
-        let active = Task { await fixture.model.activate() }
+        let active = Task { await fixture.model.activate(scopeChanged: { _ in }) }
         defer { active.cancel() }
         await source.waitUntilRequestCount(1)
         try await source.resolveRequest(at: 0, with: Self.sample(region: .newYork, secondsAgo: 20))
@@ -82,7 +82,7 @@ struct LocationWelcomeModelTests {
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
         let fixture = try await fixture(source: source, preferences: preferences)
-        let active = Task { await fixture.model.activate() }
+        let active = Task { await fixture.model.activate(scopeChanged: { _ in }) }
         defer { active.cancel() }
         await source.waitUntilRequestCount(1)
 
@@ -255,7 +255,7 @@ struct LocationWelcomeModelTests {
         locationSource: any LocationSource,
         preferences: WherePreferences,
     ) throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: locationSource,
             preferences: preferences,

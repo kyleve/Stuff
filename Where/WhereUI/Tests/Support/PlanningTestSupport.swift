@@ -21,7 +21,7 @@ enum PlanningTestSupport {
     static func report(store: any WhereStore) -> YearReportModel {
         let referenceDate = now
         return YearReportModel(
-            services: WhereServices(
+            services: WhereServices.forTesting(
                 store: store,
                 locationSource: ScriptedLocationSource(),
                 now: { referenceDate },

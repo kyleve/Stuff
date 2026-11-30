@@ -6,7 +6,7 @@ import PeriscopeTools
 import SwiftUI
 import Testing
 import WhereCore
-@testable import WhereUI
+@_spi(Testing) @testable import WhereUI
 
 @MainActor
 final class WhereEnvironmentTestSupport {
@@ -50,7 +50,7 @@ final class WhereEnvironmentTestSupport {
     }
 
     static func makeModel() -> WhereModel {
-        WhereModel(
+        WhereModel.forTesting(
             services: PreviewSupport.previewServices(),
             preferences: PreviewSupport.previewPreferences(),
             logSystem: .isolated(),

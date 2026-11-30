@@ -87,7 +87,7 @@ one it belongs to rather than to a god-object:
   regions that rebuilds on `changes()` (a local edit or a remote import), so the
   app + App Intents process attribute against the same synced set. Assemble
   services with `WhereServices.make(...)` (async — it reads the tracked set) in
-  production. The synchronous `WhereServices.init` uses `RegionAttributor.shared`
+  production. The synchronous `WhereServices.forTesting(...)` uses `RegionAttributor.shared`
   (the default set) for tests/previews.
 - **`DayJournal`** — the user-sourced writes: manual-day overlays
   (`addManualDay` / `overrideDay` / `addManualDays`), clears
@@ -502,7 +502,7 @@ everything in memory — is plain `public` API, as are the noop schedulers and
 refreshers. They back tests and previews, but they ship because the app's demo
 mode is built out of them.
 
-The DEBUG-only `@_spi(Testing)` initializer supplies no-op defaults for isolated tests and previews. The shipping factory and the initializer it calls require every dependency explicitly.
+The DEBUG-only `@_spi(Testing)` factory `WhereServices.forTesting(...)` supplies no-op defaults for isolated tests and previews. The shipping factory and the initializer it calls require every dependency explicitly.
 
 Calendar-day persistence keys use `CalendarDay.iso8601` (`YYYY-MM-DD`); diagnostic `description` is not a storage API.
 

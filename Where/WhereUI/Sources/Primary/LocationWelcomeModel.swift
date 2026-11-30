@@ -72,7 +72,7 @@ public final class LocationWelcomeModel {
 
     /// Each active scene follows the same device-local scope, including edits made in another
     /// scene.
-    func activate(scopeChanged: (RegionWelcomeScope) -> Void = { _ in }) async {
+    func activate(scopeChanged: (RegionWelcomeScope) -> Void) async {
         let stream = await arrivals.updates()
         var observedScope: RegionWelcomeScope?
         var checkedRevision: UInt64?

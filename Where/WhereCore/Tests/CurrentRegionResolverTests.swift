@@ -18,7 +18,7 @@ struct CurrentRegionResolverTests {
             accuracy: 30,
             coordinate: .init(latitude: 40.998, longitude: -73.066),
         ))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: RegionAttributor(for: [.newYork]),
@@ -38,7 +38,7 @@ struct CurrentRegionResolverTests {
         let activity = RegionArrivalNotificationActivity()
         activity.update(.background)
         let clock = now
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             preferences: preferences,
@@ -132,7 +132,7 @@ struct CurrentRegionResolverTests {
         let fixture = CanadianAttributionFixture.self
         let source = ScriptedLocationSource()
         source.setNextRequestedLocation(sample(accuracy: 200, coordinate: nearEdge))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: fixture.bothProvinces,
@@ -149,7 +149,7 @@ struct CurrentRegionResolverTests {
             accuracy: 200,
             coordinate: fixture.quebecSide,
         ))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: fixture.ontarioOnly,
@@ -190,7 +190,7 @@ struct CurrentRegionResolverTests {
     @Test func inactiveRecordingDoesNotRequestAWelcomeRegion() async throws {
         let source = ScriptedLocationSource()
         source.setNextRequestedLocation(sample())
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: FixedRegionAttributor(),
@@ -204,7 +204,7 @@ struct CurrentRegionResolverTests {
 
     @Test func authorizationRevokedDuringFixRequestDoesNotResolveARegion() async throws {
         let source = GatedWelcomeLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: FixedRegionAttributor(),
@@ -221,7 +221,7 @@ struct CurrentRegionResolverTests {
 
     @Test func losingWhenInUsePermissionRejectsAnOutstandingForegroundFix() async throws {
         let source = GatedWelcomeLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: FixedRegionAttributor(),
@@ -254,7 +254,7 @@ struct CurrentRegionResolverTests {
     ) async throws -> WhereServices {
         let source = ScriptedLocationSource()
         source.setNextRequestedLocationResult(result)
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             attributor: FixedRegionAttributor(

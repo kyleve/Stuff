@@ -50,7 +50,7 @@
             let session = WhereSession(scope: scope, now: now)
             await session.start()
 
-            let model = WhereModel(
+            let model = WhereModel.forTesting(
                 services: scope.services,
                 selectedYear: PreviewSupport.year,
                 preferences: scope.preferences,
@@ -95,7 +95,7 @@
                 logSystem: logSystem,
             )
             let session = WhereSession(scope: scope, now: now)
-            let model = WhereModel(
+            let model = WhereModel.forTesting(
                 services: services,
                 details: PreviewSupport.sampleYearReportDetails(),
                 selectedYear: PreviewSupport.year,

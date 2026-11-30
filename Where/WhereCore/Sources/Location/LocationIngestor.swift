@@ -112,9 +112,9 @@ public actor LocationIngestor: WhereShutdownable {
         locationSource: any LocationSource,
         recordingDeviceID: RecordingDeviceID,
         calendar: Calendar,
-        outbox: any LocationOutbox = NoopLocationOutbox(),
+        outbox: any LocationOutbox,
         retryQueueCapacity: Int = 1000,
-        welcome: WelcomeTracking? = nil,
+        welcome: WelcomeTracking?,
         onPersisted: @escaping PostPersistHook,
     ) {
         precondition(retryQueueCapacity > 0, "retryQueueCapacity must be positive")

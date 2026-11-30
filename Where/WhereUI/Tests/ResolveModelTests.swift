@@ -17,7 +17,7 @@ struct ResolveModelTests {
     @Test func loadPopulatesMissingDayIssues() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -43,7 +43,7 @@ struct ResolveModelTests {
     @Test func dismissWritesToStoreAndRemovesRow() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 6, day: 15)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -179,7 +179,7 @@ struct ResolveModelTests {
     @Test func loadMarksTheModelLoaded() async throws {
         let store = try TestStore()
         let now = date(year: 2026, month: 2, day: 10)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

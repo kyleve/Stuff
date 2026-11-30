@@ -116,7 +116,7 @@ private struct RuntimeActivityFixture {
     init(reason: LifecycleReason) throws {
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         preferences.hasOnboarded = true
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -124,7 +124,7 @@ private struct RuntimeActivityFixture {
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
-        model = WhereModel(
+        model = WhereModel.forTesting(
             services: services,
             preferences: preferences,
             logSystem: Periscope(configuration: .init(), sinks: []),
@@ -135,7 +135,7 @@ private struct RuntimeActivityFixture {
             )),
             installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
-        launcher = WhereLaunch.makeLauncher(model: model, reason: reason)
+        launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: reason)
         runtime = RegularApplicationRuntime(
             forTesting: model,
             launcher: launcher,

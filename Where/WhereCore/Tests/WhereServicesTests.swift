@@ -23,7 +23,7 @@ struct WhereServicesTests {
     {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -104,7 +104,7 @@ struct WhereServicesTests {
     ) throws -> (WhereServices, SwiftDataStore, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -122,7 +122,7 @@ struct WhereServicesTests {
     ) throws -> (WhereServices, SwiftDataStore, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -426,7 +426,7 @@ struct WhereServicesTests {
         let backing = try SwiftDataStore.inMemory()
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: Self.makeAggregator(),
@@ -528,7 +528,7 @@ struct WhereServicesTests {
         let summary = SpyDailySummaryScheduler()
         let widget = SpyWidgetRefresher()
         let now = WhereCoreTestSupport.iso("2026-03-15T20:00:00-07:00")
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             aggregator: Self.makeAggregator(),
@@ -724,7 +724,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -755,7 +755,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -783,7 +783,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -827,7 +827,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox([pending], failsToClear: true)
         let store = try SwiftDataStore.inMemory()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -846,7 +846,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -871,7 +871,7 @@ struct WhereServicesTests {
 
         // A retained installation context must not mistake the reset-empty generation for first
         // run and restore its original On choice after process restart.
-        let relaunched = WhereServices(
+        let relaunched = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
         )
@@ -886,7 +886,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -947,7 +947,7 @@ struct WhereServicesTests {
             ))
         }
 
-        let relaunched = WhereServices(
+        let relaunched = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             installationContext: oldContext,
@@ -995,7 +995,7 @@ struct WhereServicesTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         let store = try ToggleFailingStore(backing: SwiftDataStore.inMemory())
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             aggregator: Self.makeAggregator(),
@@ -1486,7 +1486,7 @@ struct WhereServicesTests {
         now: Date = Date(),
     ) throws -> (WhereServices, ScriptedLocationSource) {
         let source = ScriptedLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: store ?? SwiftDataStore.inMemory(),
             locationSource: source,
             aggregator: makeAggregator(),
@@ -1658,7 +1658,7 @@ struct WhereServicesTests {
         let seed = sample(at: "2026-03-15T07:00:00-07:00")
         try await store.perform { try await store.add(sample: seed) }
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: Self.makeAggregator(),

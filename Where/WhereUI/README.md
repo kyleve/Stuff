@@ -490,7 +490,7 @@ struct WhereApp: App {
 
 The regular runtime owns the model and launch runner. The DEBUG Inspector
 runtime supplies an entirely separate root. `RootView` applies
-`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. The host supplies the compatibility and installation-location owners, the remote logging updater to `WhereModel`, and the App Intents handoff to `WhereLaunch.makeLauncher`. The DEBUG testing SPI exposes `WhereModel.forTesting` and `WhereLaunch.makeLauncherForTesting` for isolated previews and tests. `RootView` receives the assembled model and runner.
 
 The shared environment modifier also seeds the Broadway root. Its typed
 `WhereEnvironment.app` context requires the model, optional updater, and DEBUG

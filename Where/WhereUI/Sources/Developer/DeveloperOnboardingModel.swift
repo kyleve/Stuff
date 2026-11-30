@@ -28,7 +28,7 @@
                 isRejoining: false,
             )
             let preferences = WherePreferences(store: InMemoryKeyValueStore())
-            let model = WhereModel(
+            let model = WhereModel.forTesting(
                 preferences: preferences,
                 installationContextStore: InMemoryInstallationRecordingContextStore(
                     context: context,

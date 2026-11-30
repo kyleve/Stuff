@@ -49,7 +49,7 @@ enum IntentTestSupport {
         store: SwiftDataStore,
         now: @escaping @Sendable () -> Date = { Date() },
     ) -> WhereServices {
-        WhereServices(
+        WhereServices.forTesting(
             store: store,
             locationSource: IdleLocationSource(),
             aggregator: DayAggregator(calendar: calendar(), timeZone: pacific),

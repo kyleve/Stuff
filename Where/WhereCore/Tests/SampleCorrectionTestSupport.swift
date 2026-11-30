@@ -103,7 +103,7 @@ enum SampleCorrectionTestSupport {
         now: Date = FlightTrajectoryFixtures.date(minutes: 150),
     ) throws -> Harness {
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: attribution,

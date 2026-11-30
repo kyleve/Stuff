@@ -29,7 +29,7 @@ struct WhereSessionTrackingTests {
         let store = try store ?? SwiftDataStore.inMemory()
         let source = ScriptedLocationSource(authorizationStatus: status)
         let resolvedContext = try installationContextStore?.resolve() ?? installationContext
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             installationContext: resolvedContext,
@@ -122,7 +122,7 @@ struct WhereSessionTrackingTests {
 
     @Test func offWinsWhileAnEarlierEnableWaitsForPermission() async throws {
         let source = SuspendedPermissionLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: source,
             installationContext: installationContext(initialRecordingEnabled: false),
@@ -176,7 +176,7 @@ struct WhereSessionTrackingTests {
         let store = try SwiftDataStore.inMemory(remoteChangeSource: remoteChanges)
         let source = TrackingLocationSource()
         let now = Date(timeIntervalSinceReferenceDate: 1000)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             installationContext: .testing,

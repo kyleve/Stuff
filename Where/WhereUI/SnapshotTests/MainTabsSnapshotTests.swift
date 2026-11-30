@@ -16,7 +16,7 @@ struct MainTabsSnapshotTests {
     func retryWaitsForItsMountedActivationDespitePreloadedData() async throws {
         let store = try TestStore()
         let now = PreviewSupport.referenceNow
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             now: { now },

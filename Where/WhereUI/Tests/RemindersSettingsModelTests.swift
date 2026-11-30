@@ -12,8 +12,8 @@ import Testing
 /// a time edit — down through the reconciler.
 @MainActor
 struct RemindersSettingsModelTests {
-    private func makeServices() throws -> WhereServices {
-        try WhereServices(
+    private static func makeServices() throws -> WhereServices {
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -23,12 +23,12 @@ struct RemindersSettingsModelTests {
         )
     }
 
-    private func makeServices(
+    private static func makeServices(
         reminderScheduler: any LoggingReminderScheduling,
         summaryScheduler: any DailySummaryScheduling,
         issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
     ) throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: reminderScheduler,
@@ -39,7 +39,7 @@ struct RemindersSettingsModelTests {
     }
 
     private func makeModel(preferences: WherePreferences) throws -> RemindersSettingsModel {
-        try makeModel(services: makeServices(), preferences: preferences)
+        try makeModel(services: Self.makeServices(), preferences: preferences)
     }
 
     private func makeModel(
@@ -107,7 +107,7 @@ struct RemindersSettingsModelTests {
         let preferences = makePreferences()
         preferences.remindersEnabled = false
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -126,7 +126,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingRemindersReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -143,7 +143,7 @@ struct RemindersSettingsModelTests {
     @Test func changingReminderTimeReconcilesWithTheNewTime() async throws {
         let preferences = makePreferences()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -160,7 +160,7 @@ struct RemindersSettingsModelTests {
         let preferences = makePreferences()
         preferences.summaryEnabled = false
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -177,7 +177,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingSummaryReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -193,7 +193,7 @@ struct RemindersSettingsModelTests {
     @Test func changingSummaryTimeReconcilesWithTheNewTime() async throws {
         let preferences = makePreferences()
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -209,7 +209,7 @@ struct RemindersSettingsModelTests {
     @Test func arrivalAlertsAreOptInAndKeepTheirChoiceWhenPermissionIsDenied() async throws {
         let preferences = makePreferences()
         let scheduler = SpyReminderScheduler(authorized: false)
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: scheduler,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -231,7 +231,7 @@ struct RemindersSettingsModelTests {
     @Test func settlingAnArrivalOptInAfterTheScopeClosesSkipsPermission() async throws {
         let preferences = makePreferences()
         let scheduler = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: scheduler,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -274,7 +274,7 @@ struct RemindersSettingsModelTests {
         preferences.issueAlertsEnabled = false
         let alertSpy = SpyDataIssueAlertScheduler()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: alertSpy,
@@ -295,7 +295,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingIssueAlertsReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let alertSpy = SpyDataIssueAlertScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: alertSpy,
@@ -314,7 +314,7 @@ struct RemindersSettingsModelTests {
         preferences.summaryEnabled = false
         let gate = TestStore.OperationGate()
         let scheduler = SpyDailySummaryScheduler(firstApplyGate: gate)
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: scheduler,
         )

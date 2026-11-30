@@ -52,7 +52,7 @@ struct DataIssueScannerTests {
 
     private func makeServices(now: @escaping @Sendable () -> Date) throws -> WhereServices {
         let store = try SwiftDataStore.inMemory()
-        return WhereServices(
+        return WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             aggregator: DayAggregator(calendar: Self.calendar, timeZone: Self.calendar.timeZone),
