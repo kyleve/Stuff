@@ -7863,13 +7863,13 @@
       }
     },
     "settings.arrivalNotifications.none" : {
-      "comment" : "Explains why the saved notification choice is silenced.",
+      "comment" : "Explains how to enable the arrival notifications switch when the welcome scope is None.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Region welcome cards is set to None. Choose All regions or My regions in Regions settings to receive arrival notifications."
+            "value" : "Arrival notifications follow Region welcome cards. In Settings → Regions, change None to All regions or My regions to enable this switch."
           }
         }
       }

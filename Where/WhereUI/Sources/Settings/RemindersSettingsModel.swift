@@ -115,7 +115,9 @@ public final class RemindersSettingsModel {
     public var arrivalNotificationsEnabled: Bool {
         get { arrivalNotificationsEnabledStorage }
         set {
-            guard newValue != arrivalNotificationsEnabledStorage else { return }
+            guard preferences.regionWelcomeScope != .none,
+                  newValue != arrivalNotificationsEnabledStorage
+            else { return }
             arrivalNotificationsEnabledStorage = newValue
             preferences.arrivalNotificationsEnabled = newValue
             if newValue {

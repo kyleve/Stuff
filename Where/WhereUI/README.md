@@ -351,6 +351,7 @@ journal intent.
   Done applies the scope with any tracked-region edits. Debug builds include **Reset Welcome Card** beside the picker.
   A confirmed stop in a named untracked region advances the trip history under My regions, so a return to a tracked region can show a card.
   **Settings → Alerts → Arrival notifications** is off by default. Enabling it requests notification permission.
+  Choosing **None** in Regions disables the switch and keeps its saved position. Choosing **All regions** or **My regions** makes it available again.
   With permission, Where can send a background welcome for the same confirmed stop. The next foreground visit can still show the card.
   The first confirmed stop on a fresh installation establishes a quiet baseline. All regions includes every confidently identified catalog destination.
   The app requests one bounded fix on foreground entry and rechecks a pending card’s destination. The active scene also listens for newly confirmed stops.

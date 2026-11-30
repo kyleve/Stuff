@@ -588,7 +588,9 @@ public final class WhereSession: WhereShutdownable {
                 case .summary: await reconcileSummaryConfiguration()
                 case .issueAlert: await reconcileIssueAlertConfiguration()
                 case .arrivalPermission:
-                    if preferences.arrivalNotificationsEnabled {
+                    if preferences.arrivalNotificationsEnabled,
+                       preferences.regionWelcomeScope != .none
+                    {
                         _ = await services.reminders.requestAuthorization()
                     }
             }

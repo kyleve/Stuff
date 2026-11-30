@@ -12,6 +12,7 @@ struct ArrivalNotificationsSection: View {
                 symbol: .sparkles,
                 item: .arrivalNotifications,
             )
+            .disabled(reminders.welcomeScope == .none)
             if reminders.welcomeScope != .none, reminders.arrivalNotificationsEnabled,
                !reminders.notificationsAuthorized
             {

@@ -208,7 +208,6 @@ struct RemindersSettingsModelTests {
 
     @Test func arrivalAlertsAreOptInAndKeepTheirChoiceWhenPermissionIsDenied() async throws {
         let preferences = makePreferences()
-        preferences.regionWelcomeScope = .none
         let scheduler = SpyReminderScheduler(authorized: false)
         let services = try makeServices(
             reminderScheduler: scheduler,
@@ -223,10 +222,32 @@ struct RemindersSettingsModelTests {
         await model.refreshNotificationAuthorization()
         #expect(!model.notificationsAuthorized)
         let reopened = makeModel(services: services, preferences: preferences)
-        #expect(reopened.welcomeScope == .none && reopened.arrivalNotificationsEnabled)
+        #expect(reopened.arrivalNotificationsEnabled)
         model.arrivalNotificationsEnabled = false
         #expect(!preferences.arrivalNotificationsEnabled)
         #expect(await scheduler.reconcileCount == 0)
+    }
+
+    @Test func settlingAnArrivalOptInAfterTheScopeClosesSkipsPermission() async throws {
+        let preferences = makePreferences()
+        let scheduler = SpyReminderScheduler()
+        let services = try makeServices(
+            reminderScheduler: scheduler,
+            summaryScheduler: NoopDailySummaryScheduler(),
+        )
+        let session = makeSession(services: services, preferences: preferences)
+        let model = RemindersSettingsModel(session: session)
+        var applied = session.notificationConfigurationTrigger
+        applied.fire()
+
+        model.arrivalNotificationsEnabled = true
+        // Close the scope before the session's queued permission request can run.
+        preferences.regionWelcomeScope = .none
+        model.arrivalNotificationsEnabled = false
+        await waitUntil { session.notificationConfigurationTrigger == applied }
+
+        #expect(preferences.arrivalNotificationsEnabled)
+        #expect(await scheduler.authorizationRequests == 0)
     }
 
     // MARK: - Issue alerts

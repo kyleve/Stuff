@@ -75,7 +75,7 @@ The numbered plans contain the Mermaid flows and Swift sketches. Each step owns 
 | Q-04 | closed | The owner confirmed on November 29 that My regions welcomes the traveler back to New York after an untracked Ontario stop. R-02 and the trip matrix retain this transition even though Ontario gets no greeting. |
 | Q-05 | closed | November 29 execution refinement found that 02 persists a stable arrival ID and independent channel acknowledgements. Plan 03 will claim that ID before submitting to iOS and skip retries after an interruption. The card remains available if the alert is missed. The delivery plan integrates this decision and the independent review covers foreground/background and opt-in changes during delivery. |
 
-Starting arrival notifications Off and using the in-app card when Where is active follow the opt-in behavior proposed in the preceding product discussion. With None selected, remember the alert switch and explain that it follows the Regions picker. Changing a setting alone does not announce an arrival.
+Starting arrival notifications Off and using the in-app card when Where is active follow the opt-in behavior proposed in the preceding product discussion. With None selected, disable the arrival switch in its saved On or Off position and explain how to enable it in Regions. Changing a setting alone does not announce an arrival.
 
 ## Plan review and delivery
 
