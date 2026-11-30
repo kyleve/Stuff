@@ -4,6 +4,12 @@
 
     @MainActor
     struct WhereFlyoverCatalogTests {
+        @Test func settingsGuideAnnotationFixturesDoNotAddInteractiveVariants() {
+            let screen = InsightsAccuracyFeaturesView.flyoverData.screen(in: .preview())
+
+            #expect(screen.variants.map(\.id.rawValue) == ["Default", "NoIssues"])
+        }
+
         @Test func assemblesEveryColocatedRegistrationExactlyOnce() async throws {
             let world = try await WhereFlyoverWorld.build()
             let catalog = WhereFlyoverCatalog.make(world: world)

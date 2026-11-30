@@ -100,7 +100,7 @@ extension PersonalizationFeaturesView: SettingsSection {
 #if DEBUG
     extension PersonalizationFeaturesView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Default",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,

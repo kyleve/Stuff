@@ -62,7 +62,8 @@ capture + comparison pipeline lives in the sibling
   width and height. Ordinary screen snapshots remain device-width. The capture
   pipeline bounds rendered pixel dimensions before allocation.
 - **`SnapshotProviding`** — a type declares its variants via
-  `static var snapshots: [SnapshotCase]`.
+  `static var snapshots: [SnapshotCase]`. Its `previewCases` includes cases with at least one
+  interactive preview configuration. Annotation-only cases stay in the image tests.
 - **`SnapshotCase`** — a named group of configurations plus a lazy content
   builder. Declaring a matrix does not instantiate its views or models. The
   test runner evaluates the builder once per configuration. Models captured outside

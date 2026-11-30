@@ -147,14 +147,20 @@ struct NotificationOptionToggle: View {
 #if DEBUG
     extension AlertsSettingsView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(name: "Default", configurations: .fullContentPhoneLightDarkWithAX5) {
+            whereSnapshot(
+                name: "Default",
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations,
+            ) {
                 NavigationStack {
                     AlertsSettingsView(reminders: PreviewSupport.remindersSettingsModel())
                 }
             }
             whereSnapshot(
                 name: "ArrivalsSilenced",
-                configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                configurations: [
+                    SnapshotConfiguration(device: .iPhoneFullContent),
+                    SnapshotConfiguration(device: .iPhoneFullContent, snapshotType: .accessibility),
+                ],
             ) {
                 let session = PreviewSupport.loadedSession()
                 session.preferences.regionWelcomeScope = .none

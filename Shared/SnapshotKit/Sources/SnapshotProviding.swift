@@ -21,11 +21,16 @@ public protocol SnapshotProviding {
 
 @MainActor
 extension SnapshotProviding {
+    /// Cases with at least one configuration the interactive preview can render.
+    public static var previewCases: [SnapshotCase] {
+        snapshots.filter { !$0.previewConfigurations.isEmpty }
+    }
+
     /// A scrollable cutsheet of every case's non-accessibility variants, for an
     /// Xcode `#Preview`. Accessibility captures are excluded because their
     /// annotation renderer belongs to the test-only `SnapshotKitTesting` product.
     public static var snapshotPreviews: some View {
-        SnapshotCutsheet(cases: snapshots)
+        SnapshotCutsheet(cases: previewCases)
     }
 }
 

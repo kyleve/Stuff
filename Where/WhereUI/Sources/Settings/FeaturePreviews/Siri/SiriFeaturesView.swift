@@ -52,7 +52,7 @@ extension SiriFeaturesView: SettingsSection {
 #if DEBUG
     extension SiriFeaturesView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Default",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,

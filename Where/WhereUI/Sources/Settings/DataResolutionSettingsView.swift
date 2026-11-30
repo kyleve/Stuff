@@ -70,7 +70,10 @@ extension DataResolutionSettingsView: SettingsSection {
 #if DEBUG
     extension DataResolutionSettingsView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(name: "Default", configurations: .fullContentPhoneLightDarkWithAX5) {
+            whereSnapshot(
+                name: "Default",
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations,
+            ) {
                 NavigationStack {
                     DataResolutionSettingsView(report: PreviewSupport.loadedYearReportModel())
                 }

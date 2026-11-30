@@ -55,7 +55,7 @@ extension InsightsAccuracyFeaturesView: SettingsSection {
 #if DEBUG
     extension InsightsAccuracyFeaturesView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Default",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,

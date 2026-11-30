@@ -77,7 +77,7 @@
                     title: title,
                     viewport: viewport,
                     navigationContainer: navigationContainer,
-                    variants: Screen.snapshots.flatMap { snapshotCase in
+                    variants: Screen.previewCases.flatMap { snapshotCase in
                         FlyoverVariant.snapshots(
                             id: FlyoverVariantID(snapshotCase.name),
                             snapshotCase: snapshotCase,

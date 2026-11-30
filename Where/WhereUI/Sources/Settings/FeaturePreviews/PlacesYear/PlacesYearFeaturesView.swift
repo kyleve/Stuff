@@ -73,7 +73,7 @@ extension PlacesYearFeaturesView: SettingsSection {
             let cache = PreviewSupport.snapshotArtworkCache
             let loaded = PreviewSupport.plannedStayYearReportModel()
             let demo = PreviewSupport.loadedYearReportModel()
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Loaded",
                 configurations: .fullContentPhoneLightDarkWithAX5,
                 onReadyToMeasure: {
