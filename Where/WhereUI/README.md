@@ -812,7 +812,9 @@ export never activates that scope or reads app data.
 
 `WhereFlyoverScreenID.exportIdentifier` maps normal screens to their reflected
 type name. Contextual screens include both reflected type names. Snapshot-backed
-variant IDs use the snapshot case name. These identifiers are stable web and
+variant IDs use the snapshot case name. Flyover supplies its own viewport for cases
+with no snapshot configurations and skips cases used only for accessibility annotations.
+These identifiers are stable web and
 deep-link identities; process-local `ObjectIdentifier` values never leave the
 runtime catalog.
 
