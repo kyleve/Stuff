@@ -396,7 +396,9 @@ journal intent.
   after asking whether to **Merge** (recommended, preserving existing data) or
   **Replace** (destructive, starting from the backup), and **Explore a demo**,
   which builds a throwaway in-memory world behind a captioned launch splash and
-  enters it. Once an onboarding import commits, its summary is retained and
+  enters it. During a restore, the screen shows the percentage of archive records
+  written. Opening the backup and finishing the transaction show indeterminate progress.
+  Once an onboarding import commits, its summary is retained and
   a two-phase marker remains in the backup-excluded sidecar until onboarding is
   acknowledged. A terminal tombstone remains after recovery is cleared so a
   cold launch can repair an onboarding preference that had not reached disk,

@@ -94,22 +94,47 @@ private struct OnboardingIntroScreen: View {
     let flow: OnboardingFlowModel
 
     var body: some View {
-        if flow.intro.isBuildingDemo {
-            // The launch splash, captioned for the work: entering demo mode
-            // ends in a relaunch through that same splash, so borrowing it
-            // here makes the whole entry read as one continuous wait rather
-            // than two unrelated screens.
-            LaunchSplashView(caption: .work(
-                title: String(localized: .demoBuildingTitle),
-                subtitle: String(localized: .demoBuildingSubtitle),
-            ))
-        } else if flow.intro.isRestoringBackup {
-            // A backup restore is a whole-screen blocking wait, so show the
-            // shared app-icon loading treatment (as first-load / scan / summary
-            // do) rather than an inline spinner.
-            AppIconLoadingView(caption: String(localized: .onboardingRestoring))
-        } else {
-            OnboardingIntroPages(flow: flow)
+        switch flow.intro.activity {
+            case .buildingDemo:
+                // The launch splash, captioned for the work: entering demo mode
+                // ends in a relaunch through that same splash, so borrowing it
+                // here makes the whole entry read as one continuous wait rather
+                // than two unrelated screens.
+                LaunchSplashView(caption: .work(
+                    title: String(localized: .demoBuildingTitle),
+                    subtitle: String(localized: .demoBuildingSubtitle),
+                ))
+            case let .restoringBackup(progress):
+                OnboardingRestoreProgressView(progress: progress)
+            case .browsing, .failed:
+                OnboardingIntroPages(flow: flow)
+        }
+    }
+}
+
+private struct OnboardingRestoreProgressView: View {
+    let progress: OnboardingIntroState.RestoreProgress
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        AppIconLoadingView {
+            VStack(spacing: stylesheet.spacing.small) {
+                Text(progress.caption)
+                switch progress {
+                    case .preparing, .finishing:
+                        ProgressView()
+                    case let .records(fraction):
+                        let percent = Text(
+                            fraction,
+                            format: .percent.precision(.fractionLength(0)).rounded(rule: .down),
+                        )
+                        ProgressView(value: fraction)
+                            .frame(maxWidth: stylesheet.onboarding.restoreProgressWidth)
+                            .accessibilityValue(percent)
+                        percent.monospacedDigit().accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, stylesheet.onboarding.padding)
         }
     }
 }
@@ -200,9 +225,23 @@ final class OnboardingIntroState {
     /// The long task the intro is running, if any.
     enum Activity {
         case browsing
-        case restoringBackup
+        case restoringBackup(RestoreProgress)
         case buildingDemo
         case failed(Failure)
+    }
+
+    enum RestoreProgress: Equatable {
+        case preparing
+        case records(Double)
+        case finishing
+
+        var caption: LocalizedStringResource {
+            switch self {
+                case .preparing: .onboardingRestorePreparing
+                case .records: .onboardingRestoring
+                case .finishing: .onboardingRestoreFinishing
+            }
+        }
     }
 
     /// A task that didn't finish. Holds the error itself rather than a
@@ -228,13 +267,6 @@ final class OnboardingIntroState {
     }
 
     var activity: Activity = .browsing
-
-    var isRestoringBackup: Bool {
-        if case .restoringBackup = activity {
-            return true
-        }
-        return false
-    }
 
     var isBuildingDemo: Bool {
         if case .buildingDemo = activity {
@@ -319,6 +351,11 @@ struct OnboardingPage: Identifiable {
                 ),
                 phaseSnapshot(name: "Automatic", phase: .intro, page: 1),
                 phaseSnapshot(name: "Privacy", phase: .intro, page: 2),
+                phaseSnapshot(
+                    name: "Restoring",
+                    phase: .intro,
+                    restoreProgress: .records(0.42),
+                ),
                 phaseSnapshot(name: "Regions", phase: .pickRegions),
                 phaseSnapshot(name: "Customize", phase: .customize),
                 phaseSnapshot(
@@ -432,10 +469,12 @@ struct OnboardingPage: Identifiable {
             phase: OnboardingFlowModel.Phase,
             page: Int = 0,
             discovery: OnboardingFlowModel.DeviceDiscovery = .idle,
+            restoreProgress: OnboardingIntroState.RestoreProgress? = nil,
         ) -> SnapshotCase {
             let configurations: [SnapshotConfiguration] = switch phase {
                 case .intro:
-                    .phoneLightDark
+                    restoreProgress == nil ? .phoneLightDark :
+                        [SnapshotConfiguration(device: .iPhone)]
                 case .pickRegions, .customize:
                     .fullContentPhoneLightDark + [
                         SnapshotConfiguration(device: .iPadFullContent),
@@ -456,6 +495,9 @@ struct OnboardingPage: Identifiable {
                 )
                 flow.phase = phase
                 flow.page = page
+                if let restoreProgress {
+                    flow.intro.activity = .restoringBackup(restoreProgress)
+                }
                 flow.deviceDiscovery = discovery
                 if case let .ready(recommendation) = discovery {
                     flow.recordingEnabled = recommendation.isEnabled

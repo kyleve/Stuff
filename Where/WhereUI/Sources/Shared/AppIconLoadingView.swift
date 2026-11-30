@@ -5,24 +5,36 @@ import SwiftUI
 /// loading treatment for whole-view waits — a first data load, an in-progress
 /// scan, a summary generating — so they share one look and one accessibility
 /// shape instead of each rebuilding a spinner-plus-label.
-struct AppIconLoadingView: View {
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
-
-    let caption: String
-
+struct AppIconLoadingView<Status: View>: View {
     @Environment(\.stylesheet) private var stylesheet
+    @ViewBuilder let status: Status
 
     var body: some View {
         VStack(spacing: stylesheet.spacing.xxLarge) {
-            AppIconActivityIndicator(primaryAppIconName: primaryAppIconName)
-            Text(caption)
+            SelectedAppIconActivityIndicator()
+            status
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(caption)
+    }
+}
+
+/// Keep icon resolution outside the updating status subtree so each new
+/// percentage doesn't reload the bundled icon manifest.
+private struct SelectedAppIconActivityIndicator: View {
+    @Environment(\.primaryAppIconName) private var primaryAppIconName
+
+    var body: some View {
+        AppIconActivityIndicator(primaryAppIconName: primaryAppIconName)
+    }
+}
+
+extension AppIconLoadingView where Status == Text {
+    init(caption: String) {
+        self.init { Text(caption) }
     }
 }
 
