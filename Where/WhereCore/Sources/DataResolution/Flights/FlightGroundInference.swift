@@ -64,14 +64,14 @@ enum FlightGroundInference {
 
     /// Arrival detection admits the stationary profiles only. The caller bounds the window
     /// and rejects intervening observations that show movement beyond their uncertainty.
-    static func stationaryStopAnchors(_ anchors: [LocationSample]) -> ArraySlice<LocationSample>? {
+    static func stationaryStopAnchors(_ anchors: [LocationSample]) -> [LocationSample]? {
         let supportingEpisode = episodes(
             anchors: anchors,
             observations: anchors,
             modes: [.stationary, .sparseStationary],
             confirmationIndex: anchors.indices.last,
         ).last
-        return supportingEpisode.map { anchors[$0.start ... $0.confirmation] }
+        return supportingEpisode.map { Array(anchors[$0.start ... $0.confirmation]) }
     }
 
     private static func episodes(
