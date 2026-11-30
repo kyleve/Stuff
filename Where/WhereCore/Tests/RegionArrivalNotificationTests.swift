@@ -205,7 +205,7 @@ struct RegionArrivalNotificationTests {
     @Test func constructsAnImmediateLocalizedRequestWithoutABadge() async throws {
         let center = FakeNotificationReminderCenter()
         let scheduler = UserNotificationRegionArrivalScheduler(notificationCenter: center)
-        let arrival = RegionArrival(id: UUID(), region: .ontario)
+        let arrival = RegionArrival(id: .init(rawValue: UUID()), region: .ontario)
         try await scheduler.postWelcome(arrival)
         let request = try #require(center.addedRequests.first)
         #expect(request.identifier == UserNotificationRegionArrivalScheduler

@@ -69,8 +69,8 @@ public struct UserNotificationRegionArrivalScheduler: RegionArrivalNotificationS
         center = notificationCenter
     }
 
-    public static func identifier(for id: UUID) -> String {
-        prefix + id.uuidString.lowercased()
+    public static func identifier(for id: RegionArrival.ID) -> String {
+        prefix + id.rawValue.uuidString.lowercased()
     }
 
     public static func isArrival(identifier: String) -> Bool {

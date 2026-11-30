@@ -3,7 +3,26 @@ import PeriscopeCore
 import RegionKit
 
 public struct RegionArrival: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
+    /// One confirmed arrival. Its single-value encoding preserves the UUID already stored in
+    /// pending cards and in both channel acknowledgements.
+    public struct ID: RawRepresentable, Codable, Hashable, Sendable {
+        public let rawValue: UUID
+
+        public init(rawValue: UUID) {
+            self.rawValue = rawValue
+        }
+
+        public init(from decoder: any Decoder) throws {
+            rawValue = try decoder.singleValueContainer().decode(UUID.self)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
+    }
+
+    public let id: ID
     public let region: Region
 }
 
@@ -17,12 +36,44 @@ struct RegionArrivalState: Codable, Sendable {
     var latestArrival: RegionArrival?
     var stopSupport: Set<RegionStopSupport> = []
     var arrivalSupport: Set<RegionStopSupport> = []
-    var dismissedCardID: UUID?
-    var notifiedID: UUID?
+    var dismissedCardID: RegionArrival.ID?
+    var notifiedID: RegionArrival.ID?
     var requestsFirstCard = false
+
+    /// Returns true when card subscribers need the updated stop. A repeated stop refreshes its
+    /// correction evidence and preserves its original arrival and acknowledgements.
+    mutating func confirmStop(
+        in region: Region,
+        isTracked: Bool,
+        eligible: Bool,
+        support: Set<RegionStopSupport>,
+    ) -> Bool {
+        stopSupport = support
+        let firstCard = eligible && requestsFirstCard
+        guard lastStop != region || firstCard else { return false }
+
+        let hadPreviousStop = lastStop != nil
+        lastStop = region
+        self.isTracked = isTracked
+        dismissedCardID = nil
+        notifiedID = nil
+        if eligible, hadPreviousStop || firstCard {
+            latestArrival = RegionArrival(id: .init(rawValue: UUID()), region: region)
+            arrivalSupport = support
+            requestsFirstCard = false
+        } else {
+            latestArrival = nil
+            arrivalSupport = []
+        }
+        return true
+    }
 }
 
 public actor RegionArrivals: WhereShutdownable {
+    private struct CardSubscriberID: Hashable, Sendable {
+        let rawValue = UUID()
+    }
+
     private let preferences: WherePreferences
     private let deviceID: RecordingDeviceID
     private let scheduler: any RegionArrivalNotificationScheduling
@@ -32,16 +83,16 @@ public actor RegionArrivals: WhereShutdownable {
     private var evidence = RegionStopEvidence()
     private var trackedRegions: Set<Region>?
     private var retired = false
-    private var liveCardID: UUID?
-    private var cards: [UUID: AsyncStream<RegionArrival?>.Continuation] = [:]
+    private var liveCardID: RegionArrival.ID?
+    private var cards: [CardSubscriberID: AsyncStream<RegionArrival?>.Continuation] = [:]
 
     public private(set) var revision: UInt64 = 0
 
     init(
         preferences: WherePreferences,
         deviceID: RecordingDeviceID,
-        scheduler: any RegionArrivalNotificationScheduling = NoopRegionArrivalScheduler(),
-        activity: RegionArrivalNotificationActivity = RegionArrivalNotificationActivity(),
+        scheduler: any RegionArrivalNotificationScheduling,
+        activity: RegionArrivalNotificationActivity,
     ) {
         self.preferences = preferences
         self.deviceID = deviceID
@@ -62,7 +113,7 @@ public actor RegionArrivals: WhereShutdownable {
 
     /// A restored pending card must be rechecked against a fresh foreground location.
     /// A card confirmed by the current live recording scope can appear directly.
-    public var latestLiveCardID: UUID? {
+    public var latestLiveCardID: RegionArrival.ID? {
         pendingCard?.id == liveCardID ? liveCardID : nil
     }
 
@@ -114,6 +165,8 @@ public actor RegionArrivals: WhereShutdownable {
         saveAndPublish()
     }
 
+    /// WhereServices loads tracked regions from the journal and refreshes this in-memory set
+    /// after changes. Only the resulting welcome state is saved in device preferences.
     func setTrackedRegions(_ regions: Set<Region>) {
         guard !retired, regions != trackedRegions else { return }
         trackedRegions = regions
@@ -173,7 +226,7 @@ public actor RegionArrivals: WhereShutdownable {
             continuation.finish()
             return stream
         }
-        let id = UUID()
+        let id = CardSubscriberID()
         cards[id] = continuation
         continuation.yield(pendingCard)
         continuation.onTermination = { [weak self] _ in
@@ -182,7 +235,7 @@ public actor RegionArrivals: WhereShutdownable {
         return stream
     }
 
-    public func dismissCard(id: UUID) {
+    public func dismissCard(id: RegionArrival.ID) {
         guard pendingCard?.id == id else { return }
         state?.dismissedCardID = id
         saveAndPublish()
@@ -190,7 +243,7 @@ public actor RegionArrivals: WhereShutdownable {
 
     private func submitNotification(
         for arrival: RegionArrival,
-        optInID: UUID,
+        optInID: WherePreferences.ArrivalNotificationOptInID,
         backgroundPeriod: UInt64,
         admission: UInt64,
     ) async {
@@ -198,15 +251,13 @@ public actor RegionArrivals: WhereShutdownable {
               !Task.isCancelled, revision == admission,
               activity.deliveryPeriod == backgroundPeriod,
               isEnabled, preferences.arrivalNotificationOptInID == optInID,
-              var current = state, current.latestArrival?.id == arrival.id,
-              current.notifiedID != arrival.id
+              state?.latestArrival?.id == arrival.id, state?.notifiedID != arrival.id
         else { return }
 
         // Claim before crossing into iOS. A failed or interrupted submission remains claimed;
         // the independent pending card survives. Relaunch never resubmits a previous stop.
-        current.notifiedID = arrival.id
-        state = current
-        preferences.regionArrivalState = current
+        state?.notifiedID = arrival.id
+        preferences.regionArrivalState = state
         do {
             try await scheduler.postWelcome(arrival)
         } catch {
@@ -246,32 +297,20 @@ public actor RegionArrivals: WhereShutdownable {
         isTracked: Bool,
         support: Set<RegionStopSupport>,
     ) -> RegionArrival? {
-        guard var confirmed = state else { return nil }
-        let previous = confirmed.lastStop
-        let eligible = preferences.regionWelcomeScope == .all || isTracked
-        let firstCard = eligible && confirmed.requestsFirstCard
-        confirmed.stopSupport = support
-        guard previous != region || firstCard else {
-            state = confirmed
-            preferences.regionArrivalState = confirmed
-            return nil
-        }
-        confirmed.lastStop = region
-        confirmed.isTracked = isTracked
-        confirmed.latestArrival = nil
-        confirmed.arrivalSupport = []
-        confirmed.dismissedCardID = nil
-        confirmed.notifiedID = nil
-        if eligible, previous != nil || firstCard {
-            confirmed.latestArrival = RegionArrival(id: UUID(), region: region)
-            confirmed.arrivalSupport = support
-            confirmed.requestsFirstCard = false
-        }
-        state = confirmed
-        liveCardID = confirmed.latestArrival?.id
-        saveAndPublish()
+        let previous = state?.lastStop
+        guard let shouldPublish = state?.confirmStop(
+            in: region,
+            isTracked: isTracked,
+            eligible: preferences.regionWelcomeScope == .all || isTracked,
+            support: support,
+        ) else { return nil }
+        // Mutation, persistence and publication finish in the same actor turn.
+        preferences.regionArrivalState = state
+        guard shouldPublish else { return nil }
+        liveCardID = state?.latestArrival?.id
+        publishCard()
         guard let previous, previous != region else { return nil }
-        return confirmed.latestArrival
+        return state?.latestArrival
     }
 
     private func clearHistory() {
@@ -314,7 +353,7 @@ public actor RegionArrivals: WhereShutdownable {
         }
     }
 
-    private func removeCardSubscriber(_ id: UUID) {
+    private func removeCardSubscriber(_ id: CardSubscriberID) {
         cards[id] = nil
     }
 }

@@ -67,7 +67,7 @@ private func waitUntilAsync(
 @MainActor
 struct WhereLaunchTests {
     @Test func arrivalDeliveredDuringActivationDefersToCard() {
-        let id = UserNotificationRegionArrivalScheduler.identifier(for: UUID())
+        let id = UserNotificationRegionArrivalScheduler.identifier(for: .init(rawValue: UUID()))
         #expect(ForegroundNotificationPresenter.presentationOptions(for: id).isEmpty)
         #expect(ForegroundNotificationPresenter.presentationOptions(for: "daily-summary")
             == [.banner, .sound, .badge])

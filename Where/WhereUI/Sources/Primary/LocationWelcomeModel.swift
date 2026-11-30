@@ -50,7 +50,7 @@ public final class LocationWelcomeModel {
     }
 
     private let arrivals: RegionArrivals
-    private var presentedArrivalID: UUID?
+    private var presentedArrivalID: RegionArrival.ID?
     private let resolver: CurrentRegionResolver
     private let preferences: WherePreferences
     private let now: @Sendable () -> Date
@@ -76,7 +76,7 @@ public final class LocationWelcomeModel {
         let stream = await arrivals.updates()
         var observedScope: RegionWelcomeScope?
         var checkedRevision: UInt64?
-        var checkedID: UUID?
+        var checkedID: RegionArrival.ID?
         for await arrival in stream {
             guard !Task.isCancelled else { break }
             let scope = preferences.regionWelcomeScope

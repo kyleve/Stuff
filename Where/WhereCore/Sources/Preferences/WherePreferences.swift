@@ -80,13 +80,18 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
         set { store.set(newValue.rawValue, forKey: Keys.regionWelcomeScope.rawValue) }
     }
 
-    /// A fresh opt-in identifies each enable. An in-flight alert checks the same token before
-    /// posting.
-    var arrivalNotificationOptInID: UUID? {
+    struct ArrivalNotificationOptInID: Hashable, Sendable {
+        let rawValue: UUID
+    }
+
+    /// Absence means Off. Enabling creates a new UUID so an earlier arrival waiting for iOS
+    /// permission status cannot post after the user turns alerts off and back on.
+    var arrivalNotificationOptInID: ArrivalNotificationOptInID? {
         guard let stored = store
-            .object(forKey: Keys.arrivalNotificationsEnabled.rawValue) as? String
+            .object(forKey: Keys.arrivalNotificationsEnabled.rawValue) as? String,
+            let uuid = UUID(uuidString: stored)
         else { return nil }
-        return UUID(uuidString: stored)
+        return ArrivalNotificationOptInID(rawValue: uuid)
     }
 
     public var arrivalNotificationsEnabled: Bool {

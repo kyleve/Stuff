@@ -26,7 +26,12 @@ struct RegionArrivalsTests {
     private func makeActor(
         _ preferences: WherePreferences = .init(store: InMemoryKeyValueStore()),
     ) async -> RegionArrivals {
-        let arrivals = RegionArrivals(preferences: preferences, deviceID: device)
+        let arrivals = RegionArrivals(
+            preferences: preferences,
+            deviceID: device,
+            scheduler: NoopRegionArrivalScheduler(),
+            activity: RegionArrivalNotificationActivity(),
+        )
         await arrivals.activate(generation: .initial)
         return arrivals
     }
@@ -150,6 +155,16 @@ struct RegionArrivalsTests {
         #expect(await arrivals.pendingCard == nil)
     }
 
+    @Test func arrivalIDsPreserveThePersistedUUIDFormat() throws {
+        let original = UUID()
+        let encodedUUID = try JSONEncoder().encode(original)
+        let restored = try JSONDecoder().decode(RegionArrival.ID.self, from: encodedUUID)
+        #expect(restored.rawValue == original)
+
+        let encodedID = try JSONEncoder().encode(restored)
+        #expect(try JSONDecoder().decode(UUID.self, from: encodedID) == original)
+    }
+
     @Test func restoredCardCanBeDismissedOnlyByItsOwnID() async throws {
         let prefs = WherePreferences(store: InMemoryKeyValueStore())
         prefs.locationWelcomeHistory = .init(lastRegion: .newYork)
@@ -161,7 +176,7 @@ struct RegionArrivalsTests {
         let restored = await makeActor(prefs)
         var updates = await restored.updates().makeAsyncIterator()
         #expect(await updates.next() == .some(card))
-        await restored.dismissCard(id: UUID())
+        await restored.dismissCard(id: .init(rawValue: UUID()))
         #expect(await restored.pendingCard == card)
         await restored.dismissCard(id: card.id)
         #expect(await restored.pendingCard == nil)
@@ -171,7 +186,12 @@ struct RegionArrivalsTests {
         #expect(await restored.pendingCard?.region == .newYork)
         await restored.shutdown()
 
-        let otherDevice = RegionArrivals(preferences: prefs, deviceID: .init(rawValue: UUID()))
+        let otherDevice = RegionArrivals(
+            preferences: prefs,
+            deviceID: .init(rawValue: UUID()),
+            scheduler: NoopRegionArrivalScheduler(),
+            activity: RegionArrivalNotificationActivity(),
+        )
         await otherDevice.activate(generation: .initial)
         #expect(await otherDevice.pendingCard == nil)
         await stop(otherDevice, in: .ontario, at: 180)
