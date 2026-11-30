@@ -14,12 +14,12 @@ struct RegionGroupingTests {
         let grouping = RegionGrouping(
             available: [.california, .newYork, texas, florida, .other],
             primary: [.california, .newYork],
-            usedThisYear: [texas, .other],
+            suggested: [texas, .other],
         )
         // Primary keeps its given (pick) order; the rest follow `available`.
         #expect(grouping.primary == [.california, .newYork])
         // `.other` is excluded from used-this-year even when present.
-        #expect(grouping.usedThisYear == [texas])
+        #expect(grouping.suggested == [texas])
         #expect(grouping.other == [florida, .other])
     }
 
@@ -28,10 +28,10 @@ struct RegionGroupingTests {
         let grouping = RegionGrouping(
             available: [.california, texas, .other],
             primary: [.california],
-            usedThisYear: [.california, texas],
+            suggested: [.california, texas],
         )
         #expect(grouping.primary == [.california])
-        #expect(grouping.usedThisYear == [texas])
+        #expect(grouping.suggested == [texas])
         #expect(grouping.other == [.other])
     }
 
@@ -41,20 +41,20 @@ struct RegionGroupingTests {
             available: [.california, .newYork, texas],
             // NY first, then a region not offered (dropped), then CA.
             primary: [.newYork, .ontario, .california],
-            usedThisYear: [],
+            suggested: [],
         )
         #expect(grouping.primary == [.newYork, .california])
         #expect(grouping.other == [texas])
     }
 
     @Test func flagsWhenNothingPrecedesOther() {
-        let empty = RegionGrouping(available: [.california], primary: [], usedThisYear: [])
+        let empty = RegionGrouping(available: [.california], primary: [], suggested: [])
         #expect(empty.hasNoGroupsBeforeOther)
 
         let withPrimary = RegionGrouping(
             available: [.california],
             primary: [.california],
-            usedThisYear: [],
+            suggested: [],
         )
         #expect(!withPrimary.hasNoGroupsBeforeOther)
     }

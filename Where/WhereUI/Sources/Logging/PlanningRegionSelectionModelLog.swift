@@ -9,7 +9,7 @@ enum PlanningRegionSelectionModelLog {
         var error: LogError
 
         var message: String {
-            "Failed to load tracked regions for planning: \(error.description)"
+            "Failed to load regions for planning: \(error.description)"
         }
     }
 }

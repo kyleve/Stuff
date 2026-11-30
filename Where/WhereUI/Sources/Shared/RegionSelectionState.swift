@@ -83,7 +83,7 @@ final class RegionSelectionState {
         RegionGrouping(
             available: items.map(\.region),
             primary: trackedOrder,
-            usedThisYear: usedThisYear,
+            suggested: usedThisYear,
         )
     }
 

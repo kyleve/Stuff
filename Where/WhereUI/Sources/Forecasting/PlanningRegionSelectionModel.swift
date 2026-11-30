@@ -7,9 +7,21 @@ import WhereCore
 @MainActor
 @Observable
 final class PlanningRegionSelectionModel {
+    enum Purpose {
+        case home
+        case destination
+
+        var suggestedTitle: LocalizedStringResource {
+            switch self {
+                case .home: .regionGroupUsedThisYear
+                case .destination: .regionGroupVisitedOrPlanned
+            }
+        }
+    }
+
     enum LoadState {
         case idle
-        case loading
+        case loading(UUID)
         case loaded([PrimaryRegion])
         case failed(Error)
     }
@@ -20,16 +32,33 @@ final class PlanningRegionSelectionModel {
         case failed(Error)
     }
 
+    private enum VisitHistoryState {
+        case idle
+        case loaded(Set<Region>)
+        case failed(Error, previous: Set<Region>?)
+
+        var regions: Set<Region>? {
+            switch self {
+                case .idle: nil
+                case let .loaded(regions): regions
+                case let .failed(_, previous): previous
+            }
+        }
+    }
+
     let report: YearReportModel
+    let purpose: Purpose
     let available = PrimaryRegionDraft.supportedRegions
     var searchText = ""
     private(set) var loadState: LoadState = .idle
     private(set) var selectionState: SelectionState = .idle
+    private var visitHistoryState: VisitHistoryState = .idle
 
     private static let logger = WhereLog.session(PlanningRegionSelectionModelLog.self)
 
-    init(report: YearReportModel) {
+    init(report: YearReportModel, purpose: Purpose) {
         self.report = report
+        self.purpose = purpose
     }
 
     var trackedRegions: [Region]? {
@@ -41,8 +70,27 @@ final class PlanningRegionSelectionModel {
         RegionGrouping(
             available: available,
             primary: trackedRegions ?? [],
-            usedThisYear: Set(report.report?.totals.keys.map(\.self) ?? []),
+            suggested: suggestedRegions,
         )
+    }
+
+    private var suggestedRegions: Set<Region> {
+        switch purpose {
+            case .home:
+                return Set(report.report?.totals.keys.map(\.self) ?? [])
+            case .destination:
+                let planning = report.forecasts.planning
+                let today = report.forecasts.today
+                var regions = Set(planning.stays.lazy.filter { $0.departure.latest > today }
+                    .map(\.region))
+                if let home = planning.homeRegion {
+                    regions.insert(home)
+                }
+                if let visited = visitHistoryState.regions {
+                    regions.formUnion(visited)
+                }
+                return regions
+        }
     }
 
     var isSaving: Bool {
@@ -65,21 +113,68 @@ final class PlanningRegionSelectionModel {
         if case .loading = loadState {
             return
         }
-        loadState = .loading
+        let request = UUID()
+        loadState = .loading(request)
         do {
             let regions = try await report.services.primaryRegions()
+            guard case .loading(request) = loadState else { return }
             guard !Task.isCancelled else {
                 loadState = .idle
                 return
             }
             loadState = .loaded(regions)
         } catch {
+            guard case .loading(request) = loadState else { return }
             guard !Task.isCancelled else {
                 loadState = .idle
                 return
             }
             Self.logger.loadFailed(error: .restricted(.errorDetails, error))
             loadState = .failed(error)
+        }
+    }
+
+    var pickerLoadFailure: Error? {
+        switch purpose {
+            case .home:
+                if case let .failed(error) = loadState {
+                    return error
+                }
+            case .destination:
+                if case let .failed(error, _) = visitHistoryState {
+                    return error
+                }
+        }
+        return nil
+    }
+
+    /// Resolve the full visit history only while browsing stay destinations.
+    func observePicker() async {
+        if purpose == .home {
+            if case .loaded = loadState {
+                return
+            }
+            await load()
+            return
+        }
+        let updates = report.services.dataChangeUpdates()
+        await loadVisitedRegions()
+        for await _ in updates {
+            await loadVisitedRegions()
+        }
+    }
+
+    func loadVisitedRegions() async {
+        do {
+            let history = try await report.services
+                .regionVisitHistory(through: report.forecasts.today)
+            guard !Task.isCancelled else { return }
+            loadState = .loaded(history.primaryRegions)
+            visitHistoryState = .loaded(history.visitedRegions)
+        } catch {
+            guard !Task.isCancelled else { return }
+            Self.logger.loadFailed(error: .restricted(.errorDetails, error))
+            visitHistoryState = .failed(error, previous: visitHistoryState.regions)
         }
     }
 

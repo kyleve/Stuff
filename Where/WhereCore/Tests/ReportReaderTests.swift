@@ -43,6 +43,75 @@ struct ReportReaderTests {
         #expect(report.totals == [.california: 1, .newYork: 1])
     }
 
+    @Test func visitedRegionsIncludeEarlierYearsAndTheEntireLastLocalDay() async throws {
+        let (reader, store) = try Self.makeReader()
+        let lastDay = CalendarDay(year: 2026, month: 6, day: 1)
+        let primaryRegions = [
+            PrimaryRegion(region: .newYork, appearance: nil, order: 0),
+            PrimaryRegion(region: .california, appearance: nil, order: 1),
+        ]
+        try await store.perform {
+            try await store.setPrimaryRegions(primaryRegions)
+            try await store.setManualDay(DayPresence(
+                day: CalendarDay(year: 2019, month: 12, day: 31),
+                regions: [.ontario, .other],
+            ))
+            try await store.add(sample: LocationSample(
+                timestamp: WhereCoreTestSupport.iso("2026-06-01T23:59:59-07:00"),
+                coordinate: ElsewhereTestSupport.vegas,
+                horizontalAccuracy: 10,
+                source: .gpsVisit,
+            ))
+            try await store.setManualDay(DayPresence(day: lastDay, regions: [.newYork]))
+            try await store.setManualDay(DayPresence(
+                day: lastDay.adding(days: 1),
+                regions: [.california],
+            ))
+            try await store.add(sample: ElsewhereTestSupport.sample(
+                ElsewhereTestSupport.portland,
+                day: 2,
+            ))
+        }
+
+        let history = try await reader.regionVisitHistory(
+            through: lastDay,
+            resolvingWith: ElsewhereResolver(),
+        )
+        let nevada = try #require(Region(rawValue: "us-NV"))
+        #expect(history.primaryRegions == primaryRegions)
+        #expect(history.visitedRegions == [.ontario, .newYork, nevada])
+    }
+
+    @Test func visitedRegionsRespectDayOverridesAndExplicitGPSCorrections() async throws {
+        let (reader, store) = try Self.makeReader()
+        let corrected = ElsewhereTestSupport.sample(ElsewhereTestSupport.vegas)
+        let overriddenDay = CalendarDay(year: 2026, month: 6, day: 2)
+        try await store.perform {
+            try await store.add(sample: corrected)
+            try await store.addSampleAttributionRevision(SampleAttributionRevision(
+                id: .init(rawValue: UUID()),
+                sampleID: corrected.id,
+                updatedAt: corrected.timestamp,
+                replacementRegions: [.other],
+            ))
+            try await store.add(sample: ElsewhereTestSupport.sample(
+                ElsewhereTestSupport.portland,
+                day: 2,
+            ))
+            try await store.setManualDay(DayPresence(
+                day: overriddenDay,
+                regions: [.ontario],
+                isAuthoritative: true,
+            ))
+        }
+
+        let history = try await reader.regionVisitHistory(
+            through: overriddenDay,
+            resolvingWith: ElsewhereResolver(),
+        )
+        #expect(history.visitedRegions == [.ontario])
+    }
+
     @Test func yearReportAppliesDeviceRecordingCutoffs() async throws {
         let (reader, store) = try Self.makeReader()
         let deviceID = try RecordingDeviceID(
@@ -283,6 +352,11 @@ struct ReportReaderTests {
         #expect(resolved.regions.first?.days.count == 1)
         #expect(resolved.regions.first?.locations.flatMap(\.points).count == 1)
         #expect(details.report.totals == [.other: 1])
+        let history = try await reader.regionVisitHistory(
+            through: CalendarDay(year: 2026, month: 6, day: 4),
+            resolvingWith: ElsewhereResolver(),
+        )
+        #expect(history.visitedRegions == Set(resolved.regions.map(\.region)))
     }
 
     @Test func elsewhereCoordinatesAndCorrectionsShareTheReportSnapshot() async throws {

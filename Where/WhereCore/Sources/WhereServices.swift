@@ -463,6 +463,11 @@ public struct WhereServices: WhereShutdownable {
         try await store.trackedRegions()
     }
 
+    /// Ordered tracked regions and named visits across recorded history through the supplied day.
+    public func regionVisitHistory(through day: CalendarDay) async throws -> RegionVisitHistory {
+        try await reports.regionVisitHistory(through: day, resolvingWith: elsewhere)
+    }
+
     /// The user's primary (tracked) regions with their picked appearance and
     /// order — the store's ``PrimaryRegion`` rows. Drives the region picker /
     /// customization UI and seeds the presentation layer's region styling.

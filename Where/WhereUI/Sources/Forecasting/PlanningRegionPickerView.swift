@@ -1,3 +1,4 @@
+import BroadwayCore
 import RegionKit
 import SFSafeSymbols
 import SnapshotKit
@@ -11,13 +12,14 @@ struct PlanningRegionPickerView: View {
     let onSelect: @MainActor (Region) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var retryTrigger = EventTrigger()
 
     var body: some View {
         List {
-            if case let .failed(error) = model.loadState {
+            if let error = model.pickerLoadFailure {
                 PlanningRegionLoadFailure(
                     message: error.localizedDescription,
-                    retry: { Task { await model.load() } },
+                    retry: { retryTrigger.fire() },
                 )
             }
             if case let .failed(error) = model.selectionState {
@@ -29,7 +31,11 @@ struct PlanningRegionPickerView: View {
             if model.isSearching {
                 ForEach(model.filteredRegions, id: \.self, content: regionRow)
             } else {
-                GroupedRegionSections(grouping: model.grouping, row: regionRow)
+                GroupedRegionSections(
+                    grouping: model.grouping,
+                    suggestedTitle: model.purpose.suggestedTitle,
+                    row: regionRow,
+                )
             }
         }
         .navigationTitle(title)
@@ -41,11 +47,7 @@ struct PlanningRegionPickerView: View {
                 ContentUnavailableView.search(text: model.searchText)
             }
         }
-        .task {
-            if case .idle = model.loadState {
-                await model.load()
-            }
-        }
+        .task(id: retryTrigger) { await model.observePicker() }
     }
 
     private func regionRow(_ region: Region) -> PlanningRegionButton {
@@ -75,10 +77,14 @@ private struct PlanningRegionLoadFailure: View {
 }
 
 #if DEBUG
+    import WhereCore
+
     extension PlanningRegionPickerView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            let homeModel = PlanningRegionSelectionModel(report: PreviewSupport
-                .loadedYearReportModel())
+            let homeModel = PlanningRegionSelectionModel(
+                report: PreviewSupport.loadedYearReportModel(),
+                purpose: .home,
+            )
             whereSnapshot(
                 name: "Home",
                 configurations: .fullContentScreenRepresentative,
@@ -92,6 +98,22 @@ private struct PlanningRegionLoadFailure: View {
                         onSelect: { _ in },
                     )
                 }
+            }
+            let destination = DestinationPickerFixture()
+            whereSnapshot(
+                name: "Destination",
+                configurations: [.init(device: .iPhoneFullContent)],
+                onReadyToMeasure: { await destination.preparation.value },
+            ) {
+                NavigationStack {
+                    PlanningRegionPickerView(
+                        model: destination.model,
+                        title: String(localized: .plannedStayEditorDestination),
+                        selectedRegion: .ontario,
+                        onSelect: { _ in },
+                    )
+                }
+                .task { await destination.preparation.value }
             }
             whereSnapshot(name: "Search", configurations: .fullContentPhoneLightDark) {
                 NavigationStack {
@@ -108,9 +130,45 @@ private struct PlanningRegionLoadFailure: View {
 
     extension PlanningRegionPickerView {
         fileprivate static func searchModel() -> PlanningRegionSelectionModel {
-            let model = PlanningRegionSelectionModel(report: PreviewSupport.loadedYearReportModel())
+            let model = PlanningRegionSelectionModel(
+                report: PreviewSupport.loadedYearReportModel(),
+                purpose: .destination,
+            )
             model.searchText = "New"
             return model
+        }
+    }
+
+    @MainActor
+    private final class DestinationPickerFixture {
+        lazy var model = PlanningRegionSelectionModel(
+            report: PreviewSupport.plannedStayYearReportModel(plannedRegion: .ontario),
+            purpose: .destination,
+        )
+
+        lazy var preparation = Task { @MainActor in
+            let report = model.report
+            do {
+                try await report.services.setPrimaryRegions([
+                    PrimaryRegion(region: .california, appearance: nil, order: 0),
+                ])
+                try await report.services.journal.addManualDay(
+                    date: PreviewSupport.referenceNow,
+                    regions: [.newYork],
+                    audit: nil,
+                )
+                let today = CalendarDay(from: PreviewSupport.referenceNow, in: report.calendar)
+                try await report.forecasts.create(stay: PreviewSupport.plannedStay(
+                    region: .ontario,
+                    from: today.adding(days: 7),
+                    through: today.adding(days: 10),
+                ))
+            } catch {
+                preconditionFailure("Could not prepare the destination picker fixture: \(error)")
+            }
+            await report.refresh()
+            await report.forecasts.refresh()
+            await model.loadVisitedRegions()
         }
     }
 

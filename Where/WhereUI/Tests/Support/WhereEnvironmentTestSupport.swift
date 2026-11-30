@@ -64,7 +64,7 @@ final class WhereEnvironmentTestSupport {
         var latest: Values?
     }
 
-    struct Values: Equatable {
+    struct Values {
         let model: ObjectIdentifier?
         let session: ObjectIdentifier?
         let updates: ObjectIdentifier?
@@ -79,7 +79,7 @@ final class WhereEnvironmentTestSupport {
         let cardConfiguration: CardDesignerConfiguration?
     }
 
-    struct Probe: View {
+    struct Probe: UIViewRepresentable {
         let reads: Reads
         @Environment(WhereModel.self) private var model: WhereModel?
         @Environment(WhereSession.self) private var session: WhereSession?
@@ -95,11 +95,14 @@ final class WhereEnvironmentTestSupport {
         @Environment(\.cardDesignerModel) private var cardDesigner
         @Environment(\.cardDesignerConfiguration) private var cardConfiguration
 
-        var body: some View {
-            let current = values
-            Color.clear.task(id: current) {
-                reads.latest = current
-            }
+        func makeUIView(context _: Context) -> UIView {
+            UIView()
+        }
+
+        /// Capture the mounted environment synchronously, even when the test drives
+        /// multiple session transitions within one frame.
+        func updateUIView(_: UIView, context _: Context) {
+            reads.latest = values
         }
 
         private var values: Values {
