@@ -14,25 +14,34 @@ public struct CurrentRegionResolver: Sendable {
 
     public func resolve(now: Date) async -> CurrentRegionResolution {
         await Self.logger.measure(.resolve, budget: .seconds(10)) {
-            let (resolution, sample) = await ingestor.resolveWelcome(now: now)
-            return finish(resolution, sample: sample, now: now)
+            let lookup = await ingestor.resolveWelcome(now: now)
+            return finish(lookup.resolution, sample: lookup.sample, now: now)
         }
     }
 
-    /// The tracked reader passed here is an immutable snapshot. Its match and membership
-    /// therefore describe the same selection even if a synced edit arrives during catalog lookup.
+    struct Identification: Sendable {
+        let resolution: CurrentRegionResolution
+        let isTracked: Bool
+
+        static func unavailable(_ reason: CurrentRegionResolution.UnavailableReason) -> Self {
+            Self(resolution: .unavailable(reason), isTracked: false)
+        }
+    }
+
+    /// One tracked match supplies both boundary confidence and membership, even if the
+    /// tracked selection changes during a subsequent catalog lookup.
     static func identify(
         _ sample: LocationSample,
         now: Date,
         tracked: any RegionAttributing,
         elsewhere: ElsewhereResolver,
-    ) async -> (CurrentRegionResolution, isTracked: Bool) {
-        guard sample.horizontalAccuracy >= 0 else { return (.unavailable(.invalidFix), false) }
+    ) async -> Identification {
+        guard sample.horizontalAccuracy >= 0 else { return .unavailable(.invalidFix) }
         guard abs(now.timeIntervalSince(sample.timestamp)) <= maximumFixAge else {
-            return (.unavailable(.staleFix), false)
+            return .unavailable(.staleFix)
         }
         guard sample.horizontalAccuracy <= maximumHorizontalAccuracy else {
-            return (.unavailable(.excessiveUncertainty), false)
+            return .unavailable(.excessiveUncertainty)
         }
 
         let trackedMatch = tracked.matchWithBoundaryDistance(at: sample.coordinate)
@@ -41,11 +50,11 @@ public struct CurrentRegionResolver: Sendable {
         } else {
             await elsewhere.catalogMatch(at: sample.coordinate)
         }
-        guard let match else { return (.unavailable(.outsideTrackedRegions), false) }
+        guard let match else { return .unavailable(.outsideTrackedRegions) }
         guard sample.horizontalAccuracy < match.boundaryDistance else {
-            return (.unavailable(.boundaryUncertainty), false)
+            return .unavailable(.boundaryUncertainty)
         }
-        return (.resolved(match.region), trackedMatch != nil)
+        return Identification(resolution: .resolved(match.region), isTracked: trackedMatch != nil)
     }
 
     private func finish(

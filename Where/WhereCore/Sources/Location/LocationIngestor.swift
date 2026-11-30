@@ -483,21 +483,25 @@ public actor LocationIngestor: WhereShutdownable {
         capturePersistTask = nil
     }
 
+    struct WelcomeLookup: Sendable {
+        let resolution: CurrentRegionResolution
+        let sample: LocationSample?
+    }
+
     /// Verifies a pending card against a fresh foreground fix. The passive callback may
     /// carry the same observation; RegionArrivals deduplicates it by observation identity.
-    func resolveWelcome(now: Date) async -> (CurrentRegionResolution, LocationSample?) {
+    func resolveWelcome(now: Date) async -> WelcomeLookup {
         guard case let .open(generation, _) = recordingAuthority, let welcome,
               await welcome.arrivals.isEnabled
-        else { return (
-            .unavailable(.recordingInactive),
-            nil,
-        ) }
+        else { return WelcomeLookup(resolution: .unavailable(.recordingInactive), sample: nil) }
         let revision = await welcome.arrivals.revision
         let result = await currentLocation()
-        guard !Task.isCancelled else { return (.unavailable(.location(.cancellation)), nil) }
+        guard !Task.isCancelled else {
+            return WelcomeLookup(resolution: .unavailable(.location(.cancellation)), sample: nil)
+        }
         switch result {
             case let .unavailable(reason):
-                return (.unavailable(.location(reason)), nil)
+                return WelcomeLookup(resolution: .unavailable(.location(reason)), sample: nil)
             case let .success(sample):
                 let resolution = await observeWelcome(
                     sample,
@@ -505,7 +509,7 @@ public actor LocationIngestor: WhereShutdownable {
                     generation: generation,
                     revision: revision,
                 )
-                return (resolution, sample)
+                return WelcomeLookup(resolution: resolution, sample: sample)
         }
     }
 
@@ -520,27 +524,24 @@ public actor LocationIngestor: WhereShutdownable {
         guard case let .open(current, cutoff) = recordingAuthority, current == generation,
               sample.timestamp >= cutoff,
               let welcome else { return .unavailable(.recordingInactive) }
-        let tracked: any RegionAttributing = (welcome.tracked as? RegionAttribution)?
-            .current ?? welcome.tracked
-        let (resolution, isTracked) = await CurrentRegionResolver.identify(
+        let identification = await CurrentRegionResolver.identify(
             sample,
             now: isCommittedObservation ? sample.timestamp : now,
-            tracked: tracked,
+            tracked: welcome.tracked,
             elsewhere: welcome.elsewhere,
         )
         guard !Task.isCancelled else { return .unavailable(.location(.cancellation)) }
         guard case let .open(active, _) = recordingAuthority, active == generation else {
             return .unavailable(.recordingInactive)
         }
-        let region: Region? = if case let .resolved(region) = resolution {
-            region
-        } else {
-            nil
+        let region: Region? = switch identification.resolution {
+            case let .resolved(region): region
+            case .unavailable: nil
         }
         let needsFix = await welcome.arrivals.observe(
             sample: sample.recorded(by: recordingDeviceID),
             region: region,
-            isTracked: isTracked,
+            isTracked: identification.isTracked,
             visit: visit,
             generation: generation,
             now: now,
@@ -563,7 +564,7 @@ public actor LocationIngestor: WhereShutdownable {
                 _ = await currentLocation()
             }
         }
-        return resolution
+        return identification.resolution
     }
 
     /// The current location authorization status.

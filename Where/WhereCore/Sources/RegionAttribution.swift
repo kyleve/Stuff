@@ -85,7 +85,7 @@ final class RegionAttribution: RegionAttributing, WhereShutdownable {
         await observer?.value
     }
 
-    var current: RegionAttributor {
+    private var current: RegionAttributor {
         state.withLock { $0.attributor }
     }
 
