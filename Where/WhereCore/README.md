@@ -335,7 +335,9 @@ one it belongs to rather than to a god-object:
   marker in the backup-excluded installation
   sidecar pairs with a receipt committed in the same store transaction as the archive. 
   recreated services can therefore distinguish rollback from commit and gate further
-  onboarding until cleanup succeeds. Import is onboarding-only. Settings exposes export without
+  onboarding until cleanup succeeds. Import progress measures the fraction of archive records
+  staged, including primary regions written as one batch. The transaction commits and cleanup
+  finishes before import returns. Import is onboarding-only. Settings exposes export without
   another live-session transaction path. Onboarding acknowledgement records an independent terminal
   sidecar tombstone before clearing recovery, so a cold launch can repair a preference write
   that did not reach disk without offering the same archive again.
