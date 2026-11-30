@@ -110,7 +110,7 @@ struct LocationIngestorTests {
         store: any WhereStore,
         source: ScriptedLocationSource,
         recorder: OutcomeRecorder,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
         retryQueueCapacity: Int = 1000,
     ) -> LocationIngestor {
         LocationIngestor(

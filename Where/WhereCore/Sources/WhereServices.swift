@@ -154,7 +154,7 @@ public struct WhereServices: WhereShutdownable {
                 NoopRegionArrivalScheduler(),
             arrivalActivity: RegionArrivalNotificationActivity = .init(),
             widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
-            locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
+            locationOutbox: any LocationOutbox = NoopLocationOutbox(),
             importRecoveryPersistence: any BackupImportRecoveryPersisting =
                 NoopBackupImportRecoveryPersistence(),
             now: @escaping @Sendable () -> Date = { Date() },

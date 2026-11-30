@@ -39,7 +39,7 @@ public protocol LocationOutbox: Sendable {
 /// A no-op outbox: nothing is persisted, so the retry queue is in-memory only
 /// (the pre-durability behavior). The safe default for previews/tests and a
 /// fallback when no durable location is available.
-public struct NoOpLocationOutbox: LocationOutbox {
+public struct NoopLocationOutbox: LocationOutbox {
     public init() {}
     public func load() async throws -> [LocationOutboxEntry] {
         []
@@ -110,7 +110,7 @@ public actor FileLocationOutbox: LocationOutbox {
     }
 
     /// An outbox at the app sandbox's Application Support directory, or a
-    /// `NoOpLocationOutbox` if that can't be resolved (so ingestion still works,
+    /// `NoopLocationOutbox` if that can't be resolved (so ingestion still works,
     /// just without cross-launch durability).
     public static func applicationSupport(
         fileManager: FileManager = .default,
@@ -122,7 +122,7 @@ public actor FileLocationOutbox: LocationOutbox {
             create: true,
         ) else {
             logger.noApplicationSupport()
-            return NoOpLocationOutbox()
+            return NoopLocationOutbox()
         }
         let fileURL = directory
             .appending(path: directoryName, directoryHint: .isDirectory)

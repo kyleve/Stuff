@@ -23,7 +23,7 @@ struct DeviceRecordingControllerTests {
         enabled: Bool,
         enabledAt: Date? = nil,
         authorization: LocationAuthorizationStatus = .always,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
     ) throws
         -> (DeviceRecordingController, SwiftDataStore, LocationIngestor, ScriptedLocationSource)
     {

@@ -112,7 +112,7 @@ public actor LocationIngestor: WhereShutdownable {
         locationSource: any LocationSource,
         recordingDeviceID: RecordingDeviceID,
         calendar: Calendar,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
         retryQueueCapacity: Int = 1000,
         welcome: WelcomeTracking? = nil,
         onPersisted: @escaping PostPersistHook,

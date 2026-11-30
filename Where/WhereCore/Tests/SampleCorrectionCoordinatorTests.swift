@@ -453,7 +453,7 @@ struct SampleCorrectionCoordinatorTests {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { FlightTrajectoryFixtures.date(minutes: 150) },
         )

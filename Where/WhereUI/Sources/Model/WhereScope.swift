@@ -329,7 +329,7 @@ public final class WhereScope: WhereShutdownable {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: now,
         )

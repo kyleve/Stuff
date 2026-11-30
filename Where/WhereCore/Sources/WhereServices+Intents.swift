@@ -45,7 +45,7 @@ extension WhereServices {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: now,
         )

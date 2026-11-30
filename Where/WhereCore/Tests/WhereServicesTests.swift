@@ -66,7 +66,7 @@ struct WhereServicesTests {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { Date() },
         )
@@ -1125,7 +1125,7 @@ struct WhereServicesTests {
             arrivalScheduler: NoopRegionArrivalScheduler(),
             arrivalActivity: .init(),
             widgetRefresher: widget,
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
             now: { austin.timestamp },
         )
