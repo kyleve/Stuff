@@ -6597,6 +6597,17 @@
         }
       }
     },
+    "regionGroup.visitedOrPlanned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Visited or planned"
+          }
+        }
+      }
+    },
     "regionGroup.yours" : {
       "extractionState" : "manual",
       "localizations" : {

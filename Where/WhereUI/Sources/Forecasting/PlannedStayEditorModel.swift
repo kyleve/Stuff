@@ -116,7 +116,7 @@ final class PlannedStayEditorModel {
 
     init(report: YearReportModel, mode: Mode) {
         self.report = report
-        regionSelection = PlanningRegionSelectionModel(report: report)
+        regionSelection = PlanningRegionSelectionModel(report: report, purpose: .destination)
         self.mode = mode
         switch mode {
             case let .edit(stay):

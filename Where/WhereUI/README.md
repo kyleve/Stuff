@@ -719,6 +719,10 @@ per boundary. Flexible dates use earliest and latest choices. The latest arrival
 cannot follow the earliest last day. Overlap labels identify shared dates without
 blocking a save. The planner retains completed stays in its Past section.
 
+The destination picker lists tracked regions first. **Visited or planned** includes
+other supported regions from recorded visits across all years, stays with future
+days, and the Home region used to estimate time between stays.
+
 The scene shares one planning snapshot. Closing the planner does not discard a
 started read or leave forecasts loading. A newer read still supersedes an older result.
 
