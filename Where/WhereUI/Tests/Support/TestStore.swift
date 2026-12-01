@@ -87,6 +87,7 @@ actor TestStore: WhereStore {
     private var nextPlanningOperationGate: OperationGate?
     private var nextPlannedStayWriteGate: OperationGate?
     private var nextExportReadGate: OperationGate?
+    private var nextPrimaryRegionsWriteGate: OperationGate?
     private(set) var plannedStayWriteCount = 0
 
     private var shouldFailNextPrimaryRegionsWrite = false
@@ -341,11 +342,20 @@ actor TestStore: WhereStore {
         shouldFailNextPrimaryRegionsWrite = true
     }
 
+    func gateNextPrimaryRegionsWrite(with gate: OperationGate) {
+        precondition(nextPrimaryRegionsWriteGate == nil)
+        nextPrimaryRegionsWriteGate = gate
+    }
+
     func primaryRegions() async throws -> [PrimaryRegion] {
         try await backing.primaryRegions()
     }
 
     func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
+        if let gate = nextPrimaryRegionsWriteGate {
+            nextPrimaryRegionsWriteGate = nil
+            await gate.suspend()
+        }
         if shouldFailNextPrimaryRegionsWrite {
             shouldFailNextPrimaryRegionsWrite = false
             throw PrimaryRegionSaveFailure()

@@ -796,9 +796,15 @@ struct BackupCoordinatorTests {
         #expect(fractions.last == 1)
     }
 
-    @Test func importReportsProgressUpToCompletion() async throws {
+    @Test func importProgressCountsArchiveRowsIncludingThePrimaryRegionBatch() async throws {
         let source = try Self.makeHarness()
         try await Self.seed(source.store)
+        try await source.store.perform {
+            try await source.store.setPrimaryRegions([
+                PrimaryRegion(region: .california, appearance: nil, order: 0),
+                PrimaryRegion(region: .newYork, appearance: nil, order: 1),
+            ])
+        }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -809,10 +815,34 @@ struct BackupCoordinatorTests {
                 recorder.record(fraction)
             }
 
-        let fractions = recorder.fractions
-        #expect(!fractions.isEmpty)
-        #expect(fractions.allSatisfy { $0 > 0 && $0 <= 1 })
-        #expect(fractions.last == 1)
+        // Eight individual rows and two primary regions written as one batch.
+        let expected = (1 ... 8).map { Double($0) / 10 } + [1]
+        #expect(recorder.fractions == expected)
+    }
+
+    @Test func emptyImportReportsRecordCompletion() async throws {
+        let url = try BackupService().makeArchiveFile(
+            samples: [],
+            evidence: [],
+            manualDays: [],
+            recordingDeviceProfiles: [],
+            recordingDeviceMetadataChanges: [],
+            recordingDeviceRemovals: [],
+            plannedStayRecords: [],
+            homeRegionRecords: [],
+            sampleAttributionRevisions: [],
+            blobs: [:],
+        )
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let destination = try Self.makeHarness()
+        let recorder = ProgressRecorder()
+
+        _ = try await destination.coordinator.importAndAcknowledgeBackup(
+            from: url,
+            strategy: .merge,
+        ) { recorder.record($0) }
+
+        #expect(recorder.fractions == [1])
     }
 
     private final class ProgressRecorder: @unchecked Sendable {

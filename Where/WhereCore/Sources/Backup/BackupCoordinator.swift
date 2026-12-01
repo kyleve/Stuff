@@ -279,10 +279,10 @@ public actor BackupCoordinator {
     /// regions round-trip too: `.replace` restores the archive's set exactly, `.merge` unions it
     /// into the current set. Returns counts of what was imported.
     ///
-    /// `onProgress` is invoked with a fraction in `0...1` as rows are written,
-    /// throttled to whole-percent changes so a large import doesn't flood the
-    /// caller. It runs on the store's executor; a UI caller should marshal it
-    /// back to the main actor (e.g. via an `AsyncStream`).
+    /// `onProgress` reports the fraction of archive records staged in the transaction,
+    /// throttled to whole-percent changes. The final `1` marks the end of staging, even for
+    /// an empty archive. The store commit and cleanup still need to finish before this
+    /// method returns. UI callers should relay updates to the main actor.
     public func importBackup(
         from url: URL,
         strategy: ImportStrategy,
@@ -435,6 +435,7 @@ public actor BackupCoordinator {
         )
         let total = archive.samples.count + archive.evidence.count
             + archive.manualDays.count + archive.dismissedIssues.count
+            + archive.primaryRegions.count
             + archive.recordingDeviceProfiles.count
             + archive.recordingDeviceMetadataChanges.count
             + archive.recordingDeviceRemovals.count
@@ -484,11 +485,12 @@ public actor BackupCoordinator {
                     var lastPercent = -1
                     func report() {
                         completed += 1
-                        guard total > 0 else { return }
-                        let percent = Int(Double(completed) / Double(total) * 100)
+                        guard completed < total else { return }
+                        let fraction = Double(completed) / Double(total)
+                        let percent = Int(fraction * 100)
                         guard percent != lastPercent else { return }
                         lastPercent = percent
-                        onProgress(Double(completed) / Double(total))
+                        onProgress(fraction)
                     }
                     for sample in archive.samples {
                         try await store.add(sample: sample)
@@ -539,9 +541,6 @@ public actor BackupCoordinator {
                     // set (reading the *resolved* current set first so a device on the
                     // implicit default set doesn't collapse to just the imported
                     // ones), with the archive's appearance winning on overlap.
-                    // `setPrimaryRegions` is a whole-set replace, so a merge builds
-                    // the full merged list. A handful of rows, so they're not folded
-                    // into the progress total.
                     let archivePrimary = archive.primaryRegions
                     let regionsToWrite: [PrimaryRegion] = if strategy == .merge {
                         try await Self.merge(archivePrimary, into: store.primaryRegions())
@@ -549,6 +548,8 @@ public actor BackupCoordinator {
                         archivePrimary
                     }
                     try await store.setPrimaryRegions(regionsToWrite)
+                    // The archive's primary regions are staged together in the final batch.
+                    onProgress(1)
                     try await store.addBackupImportReceipt(
                         id: transactionID,
                         installationID: currentDeviceID,

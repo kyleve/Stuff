@@ -102,7 +102,7 @@ final class OnboardingFlowModel {
                 discardPendingRestore()
                 return
             }
-            intro.activity = .restoringBackup
+            intro.activity = .restoringBackup(.preparing)
             phase = .intro
         }
         isFinishing = true
@@ -244,10 +244,20 @@ final class OnboardingFlowModel {
         using model: WhereModel,
     ) async -> Bool {
         do {
-            let summary = try await scope.services.backup.importBackup(
-                from: readyImport.url,
-                strategy: readyImport.strategy,
-            ) { _ in }
+            let (progress, continuation) = AsyncStream<Double>
+                .makeStream(bufferingPolicy: .bufferingNewest(1))
+            async let imported = {
+                defer { continuation.finish() }
+                return try await scope.services.backup.importBackup(
+                    from: readyImport.url,
+                    strategy: readyImport.strategy,
+                ) { continuation.yield($0) }
+            }()
+            for await fraction in progress {
+                guard !Task.isCancelled else { break }
+                intro.activity = .restoringBackup(fraction < 1 ? .records(fraction) : .finishing)
+            }
+            let summary = try await imported
             restoreSelection.markCommitted(summary)
             model.completeOnboarding()
             do {

@@ -5665,6 +5665,17 @@
         }
       }
     },
+    "onboarding.restoreFinishing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finishing restore…"
+          }
+        }
+      }
+    },
     "onboarding.restoreMergeRecommended" : {
       "comment" : "Recommended non-destructive backup strategy shown during onboarding.",
       "extractionState" : "manual",
@@ -5677,13 +5688,24 @@
         }
       }
     },
+    "onboarding.restorePreparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing to restore…"
+          }
+        }
+      }
+    },
     "onboarding.restoring" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Restoring…"
+            "value" : "Restoring records…"
           }
         }
       }
