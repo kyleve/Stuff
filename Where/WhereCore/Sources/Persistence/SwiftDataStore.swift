@@ -1338,13 +1338,13 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         ))
         if let canonical = existing.first {
             for row in existing {
+                let deviceID = row.decodedRecordingDeviceID
                 guard let source = row.decodedSource,
-                      !source.isGPS || row.recordingDeviceID != nil
+                      source.hasRequiredRecordingDevice(deviceID)
                 else {
-                    // CloudKit may deliver origin fields separately. A retry can resolve them.
+                    // Preserve the stored row until its origin can be compared with this write.
                     throw SDLocationSample.IncompleteOrigin()
                 }
-                let deviceID = row.recordingDeviceID.map(RecordingDeviceID.init(rawValue:))
                 guard sample.hasOrigin(source: source, recordingDeviceID: deviceID) else {
                     throw LocationSampleOriginError.conflictingOrigin(sampleID: sample.id)
                 }
@@ -1388,16 +1388,16 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             sortBy: [SortDescriptor(\.timestamp)],
         )
         return try context.fetch(descriptor).compactMap { record in
-            if let id = record.id, record.recordingDeviceID == nil,
-               record.decodedSource?.isGPS == true
+            if let value = record.toValue() {
+                return value
+            }
+            if let id = record.id, let source = record.decodedSource,
+               !source.hasRequiredRecordingDevice(record.decodedRecordingDeviceID)
             {
                 throw LocationSampleOriginError.missingRecordingDevice(sampleID: id)
             }
-            let value = record.toValue()
-            if value == nil {
-                Self.logFault(forCorrupt: record)
-            }
-            return value
+            Self.logFault(forCorrupt: record)
+            return nil
         }
     }
 
@@ -2380,7 +2380,7 @@ final class SDLocationSample {
     /// `.other` label is not preserved here (fetch the `Evidence` row
     /// for that).
     var evidenceKindRaw: String?
-    /// Capturing installation. CloudKit may deliver a GPS row before this field arrives.
+    /// GPS capture stores its installation ID here. The device profile can sync independently.
     var recordingDeviceID: UUID?
     /// Retains the distinction between absent motion and a present, empty measurement bundle.
     var motionPresent: Bool?
@@ -2416,6 +2416,10 @@ final class SDLocationSample {
 
     struct IncompleteOrigin: Error {}
 
+    var decodedRecordingDeviceID: RecordingDeviceID? {
+        recordingDeviceID.map(RecordingDeviceID.init(rawValue:))
+    }
+
     var decodedSource: SampleSource? {
         guard let sourceRaw else { return nil }
         return SampleSource.fromDiscriminator(
@@ -2426,8 +2430,9 @@ final class SDLocationSample {
     }
 
     func toValue() -> LocationSample? {
+        let deviceID = decodedRecordingDeviceID
         guard let id, let timestamp, let latitude, let longitude, let horizontalAccuracy,
-              let source = decodedSource, !source.isGPS || recordingDeviceID != nil
+              let source = decodedSource, source.hasRequiredRecordingDevice(deviceID)
         else { return nil }
         // Optional motion may arrive partially without invalidating the raw
         // position. Preserve each complete measurement independently, and keep
@@ -2461,7 +2466,7 @@ final class SDLocationSample {
             coordinate: Coordinate(latitude: latitude, longitude: longitude),
             horizontalAccuracy: horizontalAccuracy,
             source: source,
-            recordingDeviceID: recordingDeviceID.map(RecordingDeviceID.init(rawValue:)),
+            recordingDeviceID: deviceID,
             motion: motionPresent == true || speed != nil || altitude != nil
                 ? LocationMotion(speed: speed, altitude: altitude) : nil,
         )

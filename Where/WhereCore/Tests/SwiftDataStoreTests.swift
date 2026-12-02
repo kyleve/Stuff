@@ -145,7 +145,7 @@ struct SwiftDataStoreTests {
         #expect(try await refreshed.allSamples() == [sample])
     }
 
-    @Test @MainActor func gpsOriginCanArriveAfterTheRawPosition() async throws {
+    @Test @MainActor func storedGPSWithoutARecorderIsUnreadableUntilRepaired() async throws {
         let container = try SwiftDataStore.makeContainer(storage: .inMemory)
         let context = ModelContext(container)
         let sample = FlightTrajectoryFixtures.sample(802, minutes: 1, east: 0)

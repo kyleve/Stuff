@@ -41,6 +41,11 @@ public enum SampleSource: Sendable, Hashable, Codable {
         }
     }
 
+    /// Persisted GPS needs a recorder. Manual and evidence-derived points can omit it.
+    func hasRequiredRecordingDevice(_ deviceID: RecordingDeviceID?) -> Bool {
+        !isGPS || deviceID != nil
+    }
+
     /// `.evidenceImplied` only — the originating evidence's UUID. Returns
     /// `nil` for the other cases, so SwiftData can skip writing the column.
     public var evidenceId: UUID? {
@@ -157,7 +162,7 @@ public struct LocationSample: Identifiable, Hashable, Codable, Sendable {
     }
 
     func validateRecordingOrigin() throws {
-        if source.isGPS, recordingDeviceID == nil {
+        if !source.hasRequiredRecordingDevice(recordingDeviceID) {
             throw LocationSampleOriginError.missingRecordingDevice(sampleID: id)
         }
     }
