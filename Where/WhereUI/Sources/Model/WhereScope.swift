@@ -248,7 +248,9 @@ public final class WhereScope: WhereShutdownable {
         let aggregator = DayAggregator()
         let referenceDate = configuration.referenceDate(from: now(), calendar: aggregator.calendar)
         let demoNow: @Sendable () -> Date = { referenceDate }
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
         let services = try await makeInMemoryServices(
+            preferences: preferences,
             installationContext: .demo,
             now: demoNow,
         )
@@ -259,7 +261,6 @@ public final class WhereScope: WhereShutdownable {
         )
         .seed(into: services)
 
-        let preferences = WherePreferences(store: InMemoryKeyValueStore())
         // Onboarded, so the demo opens on the logged-in app rather than on a
         // first-run prompt. Recording starts from the demo installation context.
         // These are the demo's own preferences: the user's real ones are untouched,
@@ -291,6 +292,7 @@ public final class WhereScope: WhereShutdownable {
     /// Shared disposable service wiring for demos and the developer onboarding preview.
     /// Location is scripted; notification, widget, outbox, and recovery collaborators are no-ops.
     static func makeInMemoryServices(
+        preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
         now: @escaping @Sendable () -> Date,
     ) async throws -> WhereServices {
@@ -313,6 +315,7 @@ public final class WhereScope: WhereShutdownable {
         return try await WhereServices.make(
             store: store,
             locationSource: locationSource,
+            preferences: preferences,
             installationContext: installationContext,
             aggregator: DayAggregator(),
             // Authorized, like the location source is: the demo presents a user
@@ -323,9 +326,12 @@ public final class WhereScope: WhereShutdownable {
             reminderScheduler: NoopLoggingReminderScheduler(authorized: true),
             summaryScheduler: NoopDailySummaryScheduler(authorized: true),
             issueAlertScheduler: NoopDataIssueAlertScheduler(authorized: true),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
-            locationOutbox: NoOpLocationOutbox(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: { _ in },
             now: now,
         )
     }

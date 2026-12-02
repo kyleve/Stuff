@@ -18,7 +18,7 @@ filtering, or rejoin identity rotation invalidate the result until this correspo
 | --- | --- |
 | `publishedRemovals` | Immutable [`RecordingDeviceRemoval`](../../WhereCore/Sources/Devices/RecordingDeviceRemoval.swift) tombstones available to CloudKit |
 | `readerRemovals` / `targetRemovals` | Independently imported tombstones at a history-reading replica and the removed installation |
-| `publishedAdvisories` / `readerAdvisories` | Separately synced `RecordingDeviceProfile`, target-owned `RecordingDeviceCheckIn`, and append-only `RecordingDeviceMetadataChange` rows |
+| `publishedAdvisories` / `readerAdvisories` | Profile creation or a nickname edit on `RecordingDeviceProfile`, and a target-owned `RecordingDeviceCheckIn` |
 | `readerLastOldEvent` | A deliberately broken whole-device/LWW design used only by the negative control. current production never derives removal from arrival order |
 | `readerSamples` | Old-identity GPS samples that may sync before or after any device row |
 | `VisibleOldSamples` | [`LocationHistoryReader`](../../WhereCore/Sources/Devices/LocationHistoryReader.swift) applying `RecordingDeviceRemovalFilter.visibleSamples` on every user-facing read |
@@ -47,7 +47,7 @@ No fairness assumption claims that CloudKit eventually delivers a tombstone.
 
 - `TypeOK` checks every model variable.
 - `RemovalDominatesAdvisoryState` requires a delivered append-only tombstone to remain effective
-  after profile, check-in, or metadata arrivals.
+  after profile creation, a profile rename, or a check-in arrives.
 - `HistoryHonorsEarliestCutoff` requires every visible old-identity sample to precede the earliest
   tombstone currently delivered to that reader.
 - `RemovedIdentityNeverRestarts` requires the old physical recorder to remain Off after revocation.

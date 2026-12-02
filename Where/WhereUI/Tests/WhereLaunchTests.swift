@@ -66,6 +66,13 @@ private func waitUntilAsync(
 /// background path.
 @MainActor
 struct WhereLaunchTests {
+    @Test func arrivalDeliveredDuringActivationDefersToCard() {
+        let id = UserNotificationRegionArrivalScheduler.identifier(for: .init(rawValue: UUID()))
+        #expect(ForegroundNotificationPresenter.presentationOptions(for: id).isEmpty)
+        #expect(ForegroundNotificationPresenter.presentationOptions(for: "daily-summary")
+            == [.banner, .sound, .badge])
+    }
+
     /// A model with injected services (in-memory store, no-op schedulers)
     /// so the launch sequence runs without touching real CoreLocation, the
     /// disk, or the notification center.
@@ -73,7 +80,7 @@ struct WhereLaunchTests {
         status: LocationAuthorizationStatus = .always,
         preferences: WherePreferences,
     ) throws -> WhereModel {
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(authorizationStatus: status),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -81,7 +88,7 @@ struct WhereLaunchTests {
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
-        return WhereModel(
+        return WhereModel.forTesting(
             services: services,
             preferences: preferences,
             logSystem: .isolated(),
@@ -98,7 +105,7 @@ struct WhereLaunchTests {
     ) throws -> (WhereModel, SwiftDataStore, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource(authorizationStatus: status)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -107,7 +114,7 @@ struct WhereLaunchTests {
             widgetRefresher: NoopWidgetTimelineRefresher(),
         )
         return (
-            WhereModel(
+            WhereModel.forTesting(
                 services: services,
                 preferences: preferences,
                 logSystem: .isolated(),
@@ -124,7 +131,7 @@ struct WhereLaunchTests {
     private func makeServices(
         status: LocationAuthorizationStatus = .always,
     ) throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(authorizationStatus: status),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -147,7 +154,7 @@ struct WhereLaunchTests {
             ?? makeInstallationRecordingContextStore()
         let bootstrap = try ScriptedBootstrap(services: makeServices(status: status))
         return (
-            WhereModel(
+            WhereModel.forTesting(
                 preferences: preferences,
                 installationContextStore: installationContextStore,
                 makeBootstrap: { _ in bootstrap },
@@ -175,7 +182,7 @@ struct WhereLaunchTests {
         // insertions are the demo preflight and onboarding gate ahead of the
         // resolve-scope / start-session promotions.
         let model = try makeModel(preferences: makePreferences())
-        let ids = WhereLaunch.plan(for: model).nodeIDs
+        let ids = WhereLaunch.plan(for: model, onServicesReady: { _ in }).nodeIDs
         #expect(ids == [
             .compatibility,
             .activateDemo,
@@ -199,9 +206,10 @@ struct WhereLaunchTests {
             preferences: realPreferences,
             now: { requestedDate },
         )
+        let realInstallation = model.installationRecordingContext
         model.prepareDemoLaunch(configuration: .allIssues)
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
 
         #expect(launcher.phase.isReady)
@@ -214,7 +222,7 @@ struct WhereLaunchTests {
         #expect(calendar.ordinality(of: .day, in: .year, for: sessionNow) == 5)
 
         await model.deactivateDemo()
-        let laterLaunch = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let laterLaunch = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let drive = Task { await laterLaunch.run() }
         try await waitUntil {
             laterLaunch.phase.isAwaitingGate(LaunchStepID.onboarding)
@@ -223,12 +231,13 @@ struct WhereLaunchTests {
 
         #expect(!model.isInDemoMode)
         #expect(bootstrap.makeServicesCount == 0)
+        #expect(model.installationRecordingContext == realInstallation)
     }
 
     @Test func coldForegroundLaunchReachesReadyAndReconcilesTracking() async throws {
         let model = try makeModel(status: .always, preferences: makePreferences())
         model.completeOnboarding() // not a first run
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
         // .always authorization → the reconcile-tracking step resumed GPS,
@@ -244,7 +253,7 @@ struct WhereLaunchTests {
         model.completeOnboarding()
         source.setNextRequestedLocation(todayFix())
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(launcher.phase.isReady)
 
@@ -264,7 +273,7 @@ struct WhereLaunchTests {
         model.completeOnboarding()
         source.setNextRequestedLocation(todayFix())
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .undetermined)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .undetermined)
         await launcher.run()
         // Reconcile-tracking (background-safe) resumed GPS, but the
         // foreground-only capture-today was skipped — nothing captured — and the
@@ -294,7 +303,10 @@ struct WhereLaunchTests {
         model.completeOnboarding()
         source.setNextRequestedLocation(todayFix())
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .background(.location))
+        let launcher = WhereLaunch.makeLauncherForTesting(
+            model: model,
+            reason: .background(.location),
+        )
         await launcher.run()
         #expect(launcher.phase.isReady)
 
@@ -309,7 +321,7 @@ struct WhereLaunchTests {
             preferences: makePreferences(),
         )
         #expect(!model.hasOnboarded)
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let task = Task { @MainActor in await launcher.run() }
 
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
@@ -335,13 +347,13 @@ struct WhereLaunchTests {
         let installationStore = makeInstallationRecordingContextStore()
         let details = Self.onboardingRecoveryDetails()
         try installationStore.setBackupImportRecovery(.prepared(details))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             importRecoveryPersistence: installationStore,
         )
         let bootstrap = ScriptedBootstrap(services: services)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: installationStore,
             makeBootstrap: { _ in bootstrap },
@@ -366,13 +378,13 @@ struct WhereLaunchTests {
             cleanupCompleted: true,
             onboardingAcknowledged: false,
         ))
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             importRecoveryPersistence: installationStore,
         )
         let bootstrap = ScriptedBootstrap(services: services)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: installationStore,
             makeBootstrap: { _ in bootstrap },
@@ -396,7 +408,7 @@ struct WhereLaunchTests {
             cleanupCompleted: false,
             onboardingAcknowledged: false,
         ))
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: installationStore,
             makeBootstrap: { _ in FailingBootstrap() },
@@ -434,7 +446,7 @@ struct WhereLaunchTests {
         // behalf: the gate applies to every reason, so an `.undetermined`
         // drive parks exactly like a foreground one.
         let (model, bootstrap) = try makeLoggedOutModel(preferences: makePreferences())
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .undetermined)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .undetermined)
         let task = Task { @MainActor in await launcher.run() }
 
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
@@ -460,7 +472,7 @@ struct WhereLaunchTests {
         let (model, bootstrap) = try makeLoggedOutModel(preferences: preferences)
         model.completeOnboarding()
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
 
         #expect(launcher.phase.isReady)
@@ -486,7 +498,7 @@ struct WhereLaunchTests {
             preferences: preferences,
             installationContextStore: installationContextStore,
         )
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let task = Task { @MainActor in await launcher.run() }
 
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
@@ -508,7 +520,7 @@ struct WhereLaunchTests {
         // reading as a launch that simply never finished.
         let preferences = makePreferences()
         preferences.hasOnboarded = true
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in FailingBootstrap() },
@@ -517,7 +529,7 @@ struct WhereLaunchTests {
             installationLocation: .init(makeSource: { ScriptedLocationSource() }),
         )
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
 
         #expect(launcher.phase.failed(at: LaunchStepID.resolveScope))
@@ -532,7 +544,7 @@ struct WhereLaunchTests {
         // A fresh model over the same preferences sees onboarding as done, so the
         // gate's condition is false and the launch never parks on onboarding.
         let model = try makeModel(preferences: preferences)
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let task = Task { @MainActor in await launcher.run() }
         try await waitUntil { launcher.phase.isReady }
         await task.value
@@ -544,7 +556,7 @@ struct WhereLaunchTests {
         // when the resolve-scope step runs (the preview/test init pre-builds
         // the session; resolve-scope then reuses the injected scope).
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -554,7 +566,7 @@ struct WhereLaunchTests {
         )
         let preferences = makePreferences()
         let logSystem = Periscope.isolated()
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in ScriptedBootstrap(services: services) },
@@ -585,7 +597,7 @@ struct WhereLaunchTests {
 
     @Test func resetRelaunchHandsTheFreshSessionsServicesToTheHookAgain() async throws {
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -595,7 +607,7 @@ struct WhereLaunchTests {
         )
         let preferences = makePreferences()
         let logSystem = Periscope.isolated()
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in ScriptedBootstrap(services: services) },
@@ -658,7 +670,10 @@ struct WhereLaunchTests {
             installationContextStore: makeInstallationRecordingContextStore(context: context),
         )
         #expect(!model.hasOnboarded)
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .background(.location))
+        let launcher = WhereLaunch.makeLauncherForTesting(
+            model: model,
+            reason: .background(.location),
+        )
         let run = Task { @MainActor in await launcher.run() }
 
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }

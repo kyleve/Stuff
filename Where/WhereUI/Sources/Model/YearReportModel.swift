@@ -164,7 +164,8 @@ public final class YearReportModel {
     func liveFlightAssessment(in review: GPSCorrectionReview) -> FlightAssessment? {
         review.flights.filter { flight in
             flight.id.recordingSource == .device(services.recording.currentDevice.id)
-                && now().timeIntervalSince(flight.lastObservationAt) < 24 * 60 * 60
+                && flightNoticeReferenceDate.timeIntervalSince(flight.lastObservationAt)
+                < flightNoticeDuration.timeInterval
         }.max { $0.lastObservationAt < $1.lastObservationAt }
     }
 
@@ -202,6 +203,7 @@ public final class YearReportModel {
     /// the main actor, and `deinit` runs with no other live references.
     @ObservationIgnored private nonisolated(unsafe) var dataChangeTask: Task<Void, Never>?
     @ObservationIgnored private nonisolated(unsafe) var reassessmentTask: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var flightNoticeExpiryTask: Task<Void, Never>?
 
     private static let logger = WhereLog.session(YearReportModelLog.self)
 
@@ -218,9 +220,18 @@ public final class YearReportModel {
     /// model publishes this value to both the Appearance toggle and Locations.
     private var showsRecordedLocationDotsStorage: Bool
 
-    /// Observed mirror of the live-region welcome visibility preference. The
-    /// Appearance toggle and mounted Locations root share this scene state.
-    private var showsLocationWelcomeStorage: Bool
+    private var flightNoticeReferenceDate: Date
+
+    var flightNoticeDuration: FlightNoticeDuration {
+        didSet {
+            guard oldValue != flightNoticeDuration else { return }
+            preferences.flightNoticeDuration = flightNoticeDuration
+            scheduleFlightNoticeExpiry()
+        }
+    }
+
+    /// Shared by the mounted tab shell and the Regions editor for this scene.
+    private(set) var regionWelcomeScope: RegionWelcomeScope
 
     /// Observed mirror of the estimated-time and planning visibility preference.
     /// `WherePreferences` is intentionally not observable, so the async intent
@@ -250,21 +261,19 @@ public final class YearReportModel {
         }
     }
 
-    /// Whether the app shell may resolve and present its live-region welcome.
-    /// Writes persist synchronously and hide a mounted welcome immediately.
-    var showsLocationWelcome: Bool {
-        get { showsLocationWelcomeStorage }
-        set {
-            guard newValue != showsLocationWelcomeStorage else { return }
-            showsLocationWelcomeStorage = newValue
-            preferences.showsLocationWelcome = newValue
-        }
+    func updateRegionWelcomeScope(_ scope: RegionWelcomeScope) {
+        guard scope != regionWelcomeScope else { return }
+        regionWelcomeScope = scope
+    }
+
+    func setRegionWelcomeScope(_ scope: RegionWelcomeScope) async {
+        await services.regionArrivals.setScope(scope)
+        regionWelcomeScope = preferences.regionWelcomeScope
     }
 
     #if DEBUG
-        /// Clears the acknowledgement so the next foreground lookup can welcome again.
-        func resetLocationWelcome() {
-            preferences.locationWelcomeHistory = .init(lastRegion: nil)
+        func resetLocationWelcome() async {
+            await services.regionArrivals.resetCard()
         }
     #endif
 
@@ -380,7 +389,9 @@ public final class YearReportModel {
         driftThresholdStorage = DriftThreshold(rawValue: preferences.driftThresholdMeters)
             ?? .default
         showsRecordedLocationDotsStorage = preferences.showsRecordedLocationDots
-        showsLocationWelcomeStorage = preferences.showsLocationWelcome
+        flightNoticeDuration = preferences.flightNoticeDuration
+        flightNoticeReferenceDate = now()
+        regionWelcomeScope = preferences.regionWelcomeScope
         showsEstimatedTimeAndPlanning = preferences.showsEstimatedTimeAndPlanning
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
@@ -392,14 +403,18 @@ public final class YearReportModel {
     deinit {
         dataChangeTask?.cancel()
         reassessmentTask?.cancel()
+        flightNoticeExpiryTask?.cancel()
     }
 
     /// Start observing committed writes and pull fresh data. Called by `MainTabs`
     /// when the scene becomes active. Safe to call repeatedly — the subscription
     /// is set up at most once until `deactivate()`.
     public func activate() async {
+        regionWelcomeScope = preferences.regionWelcomeScope
         lifecycleRevision = UUID()
         isActive = true
+        flightNoticeDuration = preferences.flightNoticeDuration
+        scheduleFlightNoticeExpiry()
         observeDataChanges()
         await refreshAll(forceDataIssueCount: true)
     }
@@ -414,6 +429,8 @@ public final class YearReportModel {
         scanRequestID = UUID()
         reassessmentTask?.cancel()
         reassessmentTask = nil
+        flightNoticeExpiryTask?.cancel()
+        flightNoticeExpiryTask = nil
         dataChangeTask?.cancel()
         dataChangeTask = nil
     }
@@ -451,6 +468,8 @@ public final class YearReportModel {
         dataIssueScan = nil
         dataIssueCount = 0
         dataIssueScanError = nil
+        scheduleFlightNoticeExpiry()
+        scheduleReassessment()
         await refreshAll(forceDataIssueCount: true)
     }
 
@@ -519,6 +538,7 @@ public final class YearReportModel {
             dataIssueScan = scan
             dataIssueCount = scan.issues.count
             dataIssueScanError = nil
+            scheduleFlightNoticeExpiry()
             scheduleReassessment()
             await refreshRecordingDeviceNames(requestID: requestID, requestedYear: requestedYear)
         } catch is CancellationError {
@@ -549,18 +569,33 @@ public final class YearReportModel {
         }
     }
 
-    /// Only the foreground scene schedules presentation deadlines. Recording
-    /// silence changes the notice's freshness; it can never establish arrival.
+    /// Expiring the most recent eligible flight also expires every older one.
+    /// The banner disappears even if a GPS scan is suspended or fails.
+    private func scheduleFlightNoticeExpiry() {
+        flightNoticeExpiryTask?.cancel()
+        flightNoticeExpiryTask = nil
+        let currentDate = now()
+        flightNoticeReferenceDate = currentDate
+        guard isActive, let review = liveFlightReview,
+              let flight = liveFlightAssessment(in: review) else { return }
+        let deadline = flight.lastObservationAt
+            .addingTimeInterval(flightNoticeDuration.timeInterval)
+        let delay = deadline.timeIntervalSince(currentDate)
+        flightNoticeExpiryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            scheduleFlightNoticeExpiry()
+        }
+    }
+
+    /// Only the foreground scene reassesses flight freshness. Recording silence
+    /// changes the notice's status and leaves arrival unconfirmed.
     private func scheduleReassessment() {
         reassessmentTask?.cancel()
         reassessmentTask = nil
-        guard isActive else { return }
         let currentDate = now()
-        let expiryDates = correctionReviews.flatMap(\.flights).map {
-            $0.lastObservationAt.addingTimeInterval(24 * 60 * 60)
-        }
-        let deadlines = expiryDates + [dataIssueScan?.nextReassessmentAt].compactMap(\.self)
-        guard let deadline = deadlines.filter({ $0 > currentDate }).min() else { return }
+        guard isActive, let deadline = dataIssueScan?.nextReassessmentAt,
+              deadline > currentDate else { return }
         let delay = deadline.timeIntervalSince(currentDate)
         reassessmentTask = Task { @MainActor [weak self] in
             do {
@@ -772,6 +807,7 @@ public final class YearReportModel {
         public func setDataIssueScan(_ scan: DataIssueScanResult) {
             dataIssueScan = scan
             dataIssueCount = scan.issues.count
+            scheduleFlightNoticeExpiry()
         }
 
         public func setDataIssueCount(_ count: Int) {

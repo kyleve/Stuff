@@ -13,27 +13,33 @@
         private var cleanup: Task<Void, Never>?
 
         init(
-            deviceKind: RecordingDeviceKind,
+            device: CurrentRecordingDevice,
             diagnostics: DiagnosticReportingConfiguration,
             now: @escaping @Sendable () -> Date,
         ) {
             let context = InstallationRecordingContext(
                 currentDevice: CurrentRecordingDevice(
                     id: RecordingDeviceID(rawValue: UUID()),
-                    systemName: String(localized: .developerOnboardingTitle),
-                    kind: deviceKind,
+                    systemName: device.systemName,
+                    kind: device.kind,
+                    hardwareModelIdentifier: device.hardwareModelIdentifier,
                 ),
                 registeredAt: now(),
                 recordingChoice: .unconfirmed,
                 isRejoining: false,
             )
-            let model = WhereModel(
-                preferences: WherePreferences(store: InMemoryKeyValueStore()),
+            let preferences = WherePreferences(store: InMemoryKeyValueStore())
+            let model = WhereModel.forTesting(
+                preferences: preferences,
                 installationContextStore: InMemoryInstallationRecordingContextStore(
                     context: context,
                 ),
                 makeBootstrap: {
-                    DeveloperOnboardingAssembler(installationContextStore: $0, now: now)
+                    DeveloperOnboardingAssembler(
+                        preferences: preferences,
+                        installationContextStore: $0,
+                        now: now,
+                    )
                 },
                 logSystem: Periscope(configuration: Periscope.Configuration(), sinks: []),
                 compatibility: .init(coordinator: .local(version: .current)),

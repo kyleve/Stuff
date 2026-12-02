@@ -36,11 +36,22 @@ enum RecordedFlightArchiveFixture {
         }
     }
 
-    static func makeArchiveFile(fixture: RecordedFlightFixture) throws -> URL {
+    static func makeArchiveFile(
+        fixture: RecordedFlightFixture,
+        revisions: [SampleAttributionRevision],
+    ) throws -> URL {
         let samples = fixture.samples
         let first = try #require(samples.min { $0.timestamp < $1.timestamp })
         let deviceID = try #require(first.recordingDeviceID)
         let regions = Regions().loadedRegions
+        let profile = RecordingDeviceProfile(
+            id: deviceID,
+            systemName: "Recorded fixture phone",
+            kind: .phone,
+            registeredAt: first.timestamp,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "Fixture1,1",
+        )
         return try BackupService().makeArchiveFile(
             samples: samples,
             evidence: [],
@@ -48,20 +59,18 @@ enum RecordedFlightArchiveFixture {
             dismissedIssues: [],
             trackedRegions: regions,
             primaryRegions: regions.enumerated().map {
-                PrimaryRegion(region: $0.element, appearance: nil, order: $0.offset)
+                PrimaryRegion(
+                    region: $0.element,
+                    appearance: nil,
+                    order: $0.offset,
+                    changedByDeviceID: deviceID,
+                )
             },
-            recordingDeviceProfiles: [RecordingDeviceProfile(
-                id: deviceID,
-                systemName: "Recorded fixture phone",
-                kind: .phone,
-                registeredAt: first.timestamp,
-                registrationGenerationID: .initial,
-            )],
-            recordingDeviceMetadataChanges: [],
+            recordingDeviceProfiles: [profile],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
-            sampleAttributionRevisions: [],
+            sampleAttributionRevisions: revisions,
             blobs: [:],
             exportedAt: fixture.now,
             archiveName: "recorded-flight.zip",

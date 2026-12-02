@@ -5,7 +5,7 @@ import Testing
 
 struct DeviceRecordingControllerTests {
     @Test func committedImportCannotResumeRetiredRecording() async throws {
-        let (controller, _, ingestor, _) = try makeController(enabled: true)
+        let (controller, _, ingestor, _) = try Self.makeController(enabled: true)
         _ = try await controller.register(authorization: .always)
         await controller.shutdown()
         await #expect(throws: CancellationError.self) {
@@ -19,11 +19,14 @@ struct DeviceRecordingControllerTests {
 
     private static let now = Date(timeIntervalSinceReferenceDate: 1000)
 
-    private func makeController(
+    private static func makeController(
         enabled: Bool,
         enabledAt: Date? = nil,
         authorization: LocationAuthorizationStatus = .always,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox = NoopLocationOutbox(),
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws
+            -> Void = { _ in
+            },
     ) throws
         -> (DeviceRecordingController, SwiftDataStore, LocationIngestor, ScriptedLocationSource)
     {
@@ -36,6 +39,7 @@ struct DeviceRecordingControllerTests {
             calendar: WhereCoreTestSupport.calendar(),
             outbox: outbox,
             retryQueueCapacity: 1000,
+            welcome: nil,
             onPersisted: { _ in },
         )
         let registeredAt = Self.now.addingTimeInterval(-100)
@@ -50,6 +54,7 @@ struct DeviceRecordingControllerTests {
                 store: store,
                 ingestor: ingestor,
                 installationContext: context,
+                updateShareAuthor: updateShareAuthor,
                 now: { Self.now },
                 onPolicyChanged: {},
             ),
@@ -59,25 +64,52 @@ struct DeviceRecordingControllerTests {
         )
     }
 
+    @Test func recordingOffPublishesShareAuthorAndImportRevokesItUntilRecovery() async throws {
+        let updates = ShareAuthorityUpdates()
+        let (controller, store, _, _) = try Self.makeController(
+            enabled: false,
+            authorization: .denied,
+            updateShareAuthor: { await updates.record($0) },
+        )
+        _ = try await controller.register(authorization: .denied)
+        #expect(await updates.values == [.initial])
+        try await controller.pause()
+        #expect(await updates.values.last == .some(nil))
+        await controller.resumeAfterImportRollback()
+        #expect(await updates.values.last == .some(.initial))
+        try await controller.pause()
+        let next = try await store.perform {
+            try await store.rotateDataGeneration(
+                reason: .backupReplace,
+                changedBy: controller.currentDevice.id,
+                at: Self.now,
+            )
+        }
+        try await controller.resumeAfterImport(discardPendingSamples: true)
+        #expect(await updates.values.last == .some(next.id))
+        try await controller.retireForRejoin()
+        #expect(await updates.values.last == .some(nil))
+    }
+
     @Test func historicalNamesSurviveRemovalAndUseTheLatestNickname() async throws {
-        let (controller, store, _, _) = try makeController(enabled: false)
+        let (controller, store, _, _) = try Self.makeController(enabled: false)
         _ = try await controller.register(authorization: .always)
         let remoteID = RecordingDeviceID(rawValue: UUID())
-        try await store.perform {
-            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
-                id: remoteID,
-                systemName: "iPad",
-                kind: .tablet,
-                registeredAt: Self.now,
-                registrationGenerationID: .initial,
-            ))
-        }
-        #expect(try await controller.displayNames()[remoteID] == "iPad")
+        let profile = RecordingDeviceProfile(
+            id: remoteID,
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: Self.now,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPad99,1",
+        )
+        try await store.perform { try await store.addRecordingDeviceProfile(profile) }
+        #expect(try await controller.displayNames()[remoteID] == "iPad99,1")
         _ = try await controller.rename(remoteID, to: "Old tablet")
         _ = try await controller.rename(remoteID, to: "Travel tablet")
         #expect(try await controller.displayNames()[remoteID] == "Travel tablet")
         _ = try await controller.rename(remoteID, to: "  ")
-        #expect(try await controller.displayNames()[remoteID] == "iPad")
+        #expect(try await controller.displayNames()[remoteID] == "iPad99,1")
         _ = try await controller.rename(remoteID, to: "Travel tablet")
 
         _ = try await controller.remove(remoteID)
@@ -87,8 +119,97 @@ struct DeviceRecordingControllerTests {
         #expect(try await controller.displayNames()[RecordingDeviceID(rawValue: UUID())] == nil)
     }
 
+    @Test(arguments: ["Renamed", ""])
+    func registrationPreservesASyncedRenameOrClearAfterRelaunch(newName: String) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        ).confirmingInitialRecording(isEnabled: false, name: " Travel Phone ")
+        let first = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        let registration = try await first.recording.register(authorization: .denied)
+        #expect(registration.device.nickname == "Travel Phone")
+        _ = try await first.recording.rename(device.id, to: newName)
+        let relaunched = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        let configuration = try await relaunched.recording.register(authorization: .denied)
+        #expect(configuration.device.displayName == (newName.isEmpty ? "iPhone 15 Pro" : newName))
+        #expect(configuration.device.hardwareModelIdentifier == "iPhone16,1")
+        #expect(configuration.device.status == .off)
+    }
+
+    @Test func registrationRejectsAReusedInstallationIDWithoutChangingTheProfile() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        .confirmingInitialRecording(isEnabled: false, name: "New name")
+        let conflictingProfile = RecordingDeviceProfile(
+            id: device.id,
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: Self.now,
+            registrationGenerationID: .initial,
+        )
+        try await store.perform { try await store.addRecordingDeviceProfile(conflictingProfile) }
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        await #expect(throws: RecordingPersistenceError
+            .conflictingImmutableRecord(id: device.id.rawValue))
+        {
+            try await services.recording.register(authorization: .denied)
+        }
+        #expect(try await store.recordingDeviceProfiles() == [conflictingProfile])
+    }
+
+    @Test func removalBeforeProfileDeliveryPreventsPublishingModelOrInitialName() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        .confirmingInitialRecording(isEnabled: false, name: "Retired")
+        try await store.perform {
+            try await store.addRecordingDeviceRemoval(.init(
+                id: .init(rawValue: UUID()),
+                deviceID: device.id,
+                removedAt: Self.now,
+                removedByDeviceID: .init(rawValue: UUID()),
+            ))
+        }
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        await #expect(throws: RecordingPersistenceError.currentDeviceRemoved(device.id)) {
+            try await services.recording.register(authorization: .denied)
+        }
+        #expect(try await store.recordingDeviceProfiles().isEmpty)
+    }
+
     @Test func registrationAppliesLocalChoiceAndWritesAdvisoryStatus() async throws {
-        let (controller, store, ingestor, _) = try makeController(enabled: true)
+        let (controller, store, ingestor, _) = try Self.makeController(enabled: true)
 
         let configuration = try await controller.register(authorization: .always)
 
@@ -101,7 +222,7 @@ struct DeviceRecordingControllerTests {
 
     @Test func registrationRestoresTheLatestEnableCutoff() async throws {
         let enabledAt = Self.now.addingTimeInterval(-50)
-        let (controller, store, _, source) = try makeController(
+        let (controller, store, _, source) = try Self.makeController(
             enabled: true,
             enabledAt: enabledAt,
         )
@@ -139,7 +260,7 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func localSettingsChoiceStopsAndRestartsOnlyThisInstallation() async throws {
-        let (controller, _, ingestor, _) = try makeController(enabled: true)
+        let (controller, _, ingestor, _) = try Self.makeController(enabled: true)
         _ = try await controller.register(authorization: .always)
 
         let off = try await controller.setAutomaticRecordingEnabled(
@@ -159,7 +280,7 @@ struct DeviceRecordingControllerTests {
 
     @Test func failedOffCleanupPublishesUnavailableAndBlocksReenable() async throws {
         let outbox = ScriptedLocationOutbox()
-        let (controller, _, ingestor, _) = try makeController(
+        let (controller, _, ingestor, _) = try Self.makeController(
             enabled: true,
             outbox: outbox,
         )
@@ -187,8 +308,13 @@ struct DeviceRecordingControllerTests {
     }
 
     @Test func removalStopsCurrentIdentityAndPublishesTerminalState() async throws {
-        let (controller, store, ingestor, _) = try makeController(enabled: true)
+        let updates = ShareAuthorityUpdates()
+        let (controller, store, ingestor, _) = try Self.makeController(
+            enabled: true,
+            updateShareAuthor: { await updates.record($0) },
+        )
         _ = try await controller.register(authorization: .always)
+        #expect(await updates.values == [.initial])
         let deviceID = controller.currentDevice.id
         try await store.perform {
             try await store.addRecordingDeviceRemoval(RecordingDeviceRemoval(
@@ -204,11 +330,12 @@ struct DeviceRecordingControllerTests {
         }
 
         #expect(await ingestor.isActive == false)
+        #expect(await updates.values.last == .some(nil))
         #expect(await controller.currentRuntimeUpdate()?.state == .removed)
     }
 
     @Test func remoteRowsNeverExposeALocalPreference() async throws {
-        let (controller, store, _, _) = try makeController(enabled: false)
+        let (controller, store, _, _) = try Self.makeController(enabled: false)
         _ = try await controller.register(authorization: .always)
         let remoteID = RecordingDeviceID(rawValue: UUID())
         try await store.perform {
@@ -227,5 +354,12 @@ struct DeviceRecordingControllerTests {
             .localAutomaticRecordingEnabled == false)
         #expect(devices.first(where: { $0.id == remoteID })?
             .localAutomaticRecordingEnabled == nil)
+    }
+}
+
+private actor ShareAuthorityUpdates {
+    private(set) var values: [WhereDataGenerationID?] = []
+    func record(_ value: WhereDataGenerationID?) {
+        values.append(value)
     }
 }

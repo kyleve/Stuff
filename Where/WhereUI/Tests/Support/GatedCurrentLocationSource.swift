@@ -3,8 +3,15 @@ import WhereCore
 /// Location source that lets a test resolve overlapping one-shot requests in
 /// any order without relying on timing.
 actor GatedCurrentLocationSource: LocationSource {
-    nonisolated let sampleStream = AsyncStream<LocationSample> { continuation in
-        continuation.finish()
+    nonisolated let sampleStream: AsyncStream<LiveLocationObservation>
+    private let samples: AsyncStream<LiveLocationObservation>.Continuation
+
+    init() {
+        (sampleStream, samples) = AsyncStream.makeStream()
+    }
+
+    func emit(_ sample: LocationSample, visit: RegionVisitPhase? = nil) {
+        samples.yield(LiveLocationObservation(sample: sample, visit: visit))
     }
 
     nonisolated let authorizationUpdates = AsyncStream<LocationAuthorizationStatus> {
@@ -31,6 +38,10 @@ actor GatedCurrentLocationSource: LocationSource {
     }
 
     func requestPermission() async throws {}
+
+    var waitingRequestCount: Int {
+        requests.count
+    }
 
     func waitUntilRequestCount(_ count: Int) async {
         guard requests.count < count else { return }

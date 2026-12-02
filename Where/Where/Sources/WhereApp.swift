@@ -11,7 +11,7 @@ struct WhereApp: App {
             appDelegate.runtime.makeRootView()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            appDelegate.runtime.sceneActivityChanged(isActive: phase == .active)
+            appDelegate.runtime.scenePhaseChanged(phase)
         }
     }
 }

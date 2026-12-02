@@ -92,7 +92,7 @@ private struct WhereSessionDestination: View {
 #if DEBUG
     #Preview("Launch phases") {
         let model = PreviewSupport.onboardingModel()
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         RootView(model: model, launcher: launcher, primaryAppIconName: "AppIcon")
             .task { await launcher.run() }
     }

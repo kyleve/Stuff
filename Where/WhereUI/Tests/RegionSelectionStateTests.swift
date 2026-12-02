@@ -67,7 +67,7 @@ struct RegionSelectionStateTests {
 
         #expect(state.isGrouped)
         #expect(state.grouping.primary == [.california, .newYork])
-        #expect(state.grouping.usedThisYear == [texas])
+        #expect(state.grouping.suggested == [texas])
         // FL (never used) and .other (always here) fall to everything-else.
         #expect(state.grouping.other == [florida, .other])
     }

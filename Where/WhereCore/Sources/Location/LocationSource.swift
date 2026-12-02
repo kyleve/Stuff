@@ -20,6 +20,17 @@ public struct LocationPermissionDeniedError: Error, Sendable, Hashable {
     }
 }
 
+/// A live callback and its optional visit evidence. Only the sample enters history and the outbox.
+public struct LiveLocationObservation: Sendable {
+    public let sample: LocationSample
+    public let visit: RegionVisitPhase?
+
+    public init(sample: LocationSample, visit: RegionVisitPhase?) {
+        self.sample = sample
+        self.visit = visit
+    }
+}
+
 /// Abstraction over the source of `LocationSample`s. `LocationIngestor`
 /// streams from `sampleStream`; production wires a `CoreLocationSource`
 /// (Visits + significant-change), tests wire a `ScriptedLocationSource`.
@@ -28,7 +39,7 @@ public struct LocationPermissionDeniedError: Error, Sendable, Hashable {
 /// long-lived state (an `AsyncStream.Continuation`, a `CLLocationManager`)
 /// that cannot be value-copied.
 public protocol LocationSource: AnyObject, Sendable {
-    var sampleStream: AsyncStream<LocationSample> { get }
+    var sampleStream: AsyncStream<LiveLocationObservation> { get }
 
     /// A stream of authorization-status changes. Yields whenever the system
     /// reports a new status (including the deferred "upgrade to Always"
@@ -67,7 +78,7 @@ public protocol LocationSource: AnyObject, Sendable {
 /// with `emit(_:)`; close the stream with `finish()` when the test is done.
 /// Drive authorization with `emitAuthorization(_:)`.
 public final class ScriptedLocationSource: LocationSource, @unchecked Sendable {
-    public let sampleStream: AsyncStream<LocationSample>
+    public let sampleStream: AsyncStream<LiveLocationObservation>
 
     /// Each access returns an independent subscription, mirroring
     /// `CoreLocationSource`, so a test driving several serial observers (e.g. a
@@ -76,7 +87,7 @@ public final class ScriptedLocationSource: LocationSource, @unchecked Sendable {
         authorizationBroadcaster.subscribe()
     }
 
-    private let sampleContinuation: AsyncStream<LocationSample>.Continuation
+    private let sampleContinuation: AsyncStream<LiveLocationObservation>.Continuation
     private let authorizationBroadcaster = AuthorizationStatusBroadcaster()
     private let permissionResult: Result<Void, LocationPermissionDeniedError>
 
@@ -96,7 +107,7 @@ public final class ScriptedLocationSource: LocationSource, @unchecked Sendable {
         permissionResult: Result<Void, LocationPermissionDeniedError> = .success(()),
         authorizationStatus: LocationAuthorizationStatus = .always,
     ) {
-        var sampleCont: AsyncStream<LocationSample>.Continuation!
+        var sampleCont: AsyncStream<LiveLocationObservation>.Continuation!
         sampleStream = AsyncStream { sampleCont = $0 }
         sampleContinuation = sampleCont
 
@@ -134,8 +145,8 @@ public final class ScriptedLocationSource: LocationSource, @unchecked Sendable {
         try permissionResult.get()
     }
 
-    public func emit(_ sample: LocationSample) {
-        sampleContinuation.yield(sample)
+    public func emit(_ sample: LocationSample, visit: RegionVisitPhase? = nil) {
+        sampleContinuation.yield(.init(sample: sample, visit: visit))
     }
 
     /// Update the reported authorization status and notify observers, the way

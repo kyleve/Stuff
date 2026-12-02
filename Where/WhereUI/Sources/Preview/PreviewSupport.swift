@@ -116,18 +116,26 @@
         /// launch sequence's `issue-alerts` step can't suspend on a real
         /// `UNUserNotificationCenter` permission prompt in previews/tests.
         @MainActor
-        public static func previewServices() -> WhereServices {
-            previewServices(locationSource: ScriptedLocationSource(), now: { referenceNow })
+        public static func previewServices(preferences: WherePreferences =
+            WherePreferences(store: InMemoryKeyValueStore())) -> WhereServices
+        {
+            previewServices(
+                locationSource: ScriptedLocationSource(),
+                preferences: preferences,
+                now: { referenceNow },
+            )
         }
 
         @MainActor
         private static func previewServices(
             locationSource: any LocationSource,
+            preferences: WherePreferences,
             now: @escaping @Sendable () -> Date,
         ) -> WhereServices {
-            WhereServices(
+            WhereServices.forTesting(
                 store: try! SwiftDataStore.inMemory(),
                 locationSource: locationSource,
+                preferences: preferences,
                 reminderScheduler: NoopLoggingReminderScheduler(),
                 summaryScheduler: NoopDailySummaryScheduler(),
                 issueAlertScheduler: NoopDataIssueAlertScheduler(),
@@ -160,9 +168,14 @@
         /// A fixture whose services and session share the same injected clock.
         @MainActor
         public static func loadedSession(now: @escaping @Sendable () -> Date) -> WhereSession {
-            WhereSession(
-                services: previewServices(locationSource: ScriptedLocationSource(), now: now),
-                preferences: previewPreferences(),
+            let preferences = previewPreferences()
+            return WhereSession(
+                services: previewServices(
+                    locationSource: ScriptedLocationSource(),
+                    preferences: preferences,
+                    now: now,
+                ),
+                preferences: preferences,
                 now: now,
             )
         }
@@ -170,12 +183,14 @@
         /// Current-device session whose permission must be promoted in Settings.app.
         @MainActor
         static func whenInUseSession() -> WhereSession {
-            WhereSession(
+            let preferences = previewPreferences()
+            return WhereSession(
                 services: previewServices(
                     locationSource: ScriptedLocationSource(authorizationStatus: .whenInUse),
+                    preferences: preferences,
                     now: { referenceNow },
                 ),
-                preferences: previewPreferences(),
+                preferences: preferences,
                 now: { referenceNow },
             )
         }
@@ -209,12 +224,13 @@
                     device: RecordingDevice(
                         id: InstallationRecordingContext.testing.currentDevice.id,
                         systemName: "iPhone",
-                        nickname: "My iPhone",
+                        nickname: nil,
                         kind: .phone,
                         registeredAt: referenceNow.addingTimeInterval(-90 * 24 * 60 * 60),
                         lastSeenAt: referenceNow,
                         removedAt: nil,
                         status: automaticRecordingEnabled ? .recording : .off,
+                        hardwareModelIdentifier: "iPhone16,1",
                     ),
                     isCurrentDevice: true,
                     localAutomaticRecordingEnabled: automaticRecordingEnabled,
@@ -229,6 +245,7 @@
                         lastSeenAt: referenceNow.addingTimeInterval(-2 * 24 * 60 * 60),
                         removedAt: nil,
                         status: .off,
+                        hardwareModelIdentifier: "iPad14,3",
                     ),
                     isCurrentDevice: false,
                     localAutomaticRecordingEnabled: nil,
@@ -363,11 +380,12 @@
         /// into `#Preview`.
         @MainActor
         public static func loadedYearReportModel() -> YearReportModel {
+            let preferences = previewPreferences()
             let model = YearReportModel(
-                services: previewServices(),
+                services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
-                preferences: previewPreferences(),
+                preferences: preferences,
                 now: { referenceNow },
             )
             model.forecasts.setPlanning(PlanningSnapshot(stays: [], homeRegion: nil))
@@ -397,7 +415,7 @@
             let preferences = previewPreferences()
             preferences.showsEstimatedTimeAndPlanning = showsEstimatedTimeAndPlanning
             let model = YearReportModel(
-                services: previewServices(),
+                services: previewServices(preferences: preferences),
                 details: YearReportDetails(
                     primaryRegions: [.california, .newYork],
                     report: YearReport(
@@ -500,7 +518,7 @@
             let preferences = previewPreferences()
             preferences.showsEstimatedTimeAndPlanning = false
             let model = YearReportModel(
-                services: previewServices(),
+                services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
                 preferences: preferences,
@@ -827,8 +845,8 @@
         public static func loadedModel() -> WhereModel {
             let preferences = previewPreferences()
             preferences.hasOnboarded = true
-            return WhereModel(
-                services: previewServices(),
+            return WhereModel.forTesting(
+                services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
                 preferences: preferences,
@@ -849,8 +867,8 @@
             let preferences = previewPreferences()
             preferences.hasOnboarded = true
             preferences.diagnosticReportingConfiguration = savedDiagnosticReporting
-            return WhereModel(
-                services: previewServices(),
+            return WhereModel.forTesting(
+                services: previewServices(preferences: preferences),
                 details: sampleYearReportDetails(),
                 selectedYear: year,
                 preferences: preferences,
@@ -875,7 +893,7 @@
                 recordingChoice: .off,
                 isRejoining: false,
             )
-            let services = WhereServices(
+            let services = WhereServices.forTesting(
                 store: try! SwiftDataStore.inMemory(),
                 locationSource: ScriptedLocationSource(authorizationStatus: .whenInUse),
                 installationContext: context,
@@ -885,7 +903,7 @@
                 widgetRefresher: NoopWidgetTimelineRefresher(),
                 now: { referenceNow },
             )
-            return WhereModel(
+            return WhereModel.forTesting(
                 services: services,
                 details: sampleYearReportDetails(),
                 selectedYear: year,
@@ -908,7 +926,7 @@
         /// contract so the host's real defaults can't leak in.
         @MainActor
         public static func onboardingModel() -> WhereModel {
-            WhereModel(
+            WhereModel.forTesting(
                 services: previewServices(),
                 preferences: previewPreferences(),
                 logSystem: logSystem,

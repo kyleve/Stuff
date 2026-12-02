@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct EvidenceDetailModelTests {
     private func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

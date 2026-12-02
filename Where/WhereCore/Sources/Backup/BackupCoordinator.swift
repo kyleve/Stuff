@@ -154,18 +154,14 @@ public actor BackupCoordinator {
 
         let snapshot = try await store.readSnapshot {
             let tables = try await Self.logger.measure(.exportReads) {
-                // The user's primary regions with their picked looks + order (the
-                // resolved default set when they haven't chosen yet). Check-ins are deliberately
-                // excluded: they are live proofs about a target's local outbox, not restorable
-                // user data.
+                // Export saved choices. A fresh picker derives its defaults locally.
                 try await ExportTables(
                     samples: store.allSamples(),
                     evidence: store.allEvidence(),
                     manualDays: store.allManualDays(),
                     dismissedIssues: store.allDismissedIssues(),
-                    primaryRegions: store.primaryRegions(),
+                    primaryRegions: store.persistedPrimaryRegions(),
                     recordingDeviceProfiles: store.recordingDeviceProfiles(),
-                    recordingDeviceMetadataChanges: store.recordingDeviceMetadataChanges(),
                     recordingDeviceRemovals: store.recordingDeviceRemovals(),
                     plannedStayRecords: store.plannedStayRecords(),
                     homeRegionRecords: store.homeRegionRecords(),
@@ -204,7 +200,6 @@ public actor BackupCoordinator {
                 trackedRegions: tables.primaryRegions.map(\.region),
                 primaryRegions: tables.primaryRegions,
                 recordingDeviceProfiles: tables.recordingDeviceProfiles,
-                recordingDeviceMetadataChanges: tables.recordingDeviceMetadataChanges,
                 recordingDeviceRemovals: tables.recordingDeviceRemovals,
                 plannedStayRecords: tables.plannedStayRecords,
                 homeRegionRecords: tables.homeRegionRecords,
@@ -232,7 +227,6 @@ public actor BackupCoordinator {
         let dismissedIssues: [DismissedIssue]
         let primaryRegions: [PrimaryRegion]
         let recordingDeviceProfiles: [RecordingDeviceProfile]
-        let recordingDeviceMetadataChanges: [RecordingDeviceMetadataChange]
         let recordingDeviceRemovals: [RecordingDeviceRemoval]
         let plannedStayRecords: [PlannedStayRecord]
         let homeRegionRecords: [HomeRegionRecord]
@@ -279,10 +273,10 @@ public actor BackupCoordinator {
     /// regions round-trip too: `.replace` restores the archive's set exactly, `.merge` unions it
     /// into the current set. Returns counts of what was imported.
     ///
-    /// `onProgress` is invoked with a fraction in `0...1` as rows are written,
-    /// throttled to whole-percent changes so a large import doesn't flood the
-    /// caller. It runs on the store's executor; a UI caller should marshal it
-    /// back to the main actor (e.g. via an `AsyncStream`).
+    /// `onProgress` reports the fraction of archive records staged in the transaction,
+    /// throttled to whole-percent changes. The final `1` marks the end of staging, even for
+    /// an empty archive. The store commit and cleanup still need to finish before this
+    /// method returns. UI callers should relay updates to the main actor.
     public func importBackup(
         from url: URL,
         strategy: ImportStrategy,
@@ -435,8 +429,8 @@ public actor BackupCoordinator {
         )
         let total = archive.samples.count + archive.evidence.count
             + archive.manualDays.count + archive.dismissedIssues.count
+            + archive.primaryRegions.count
             + archive.recordingDeviceProfiles.count
-            + archive.recordingDeviceMetadataChanges.count
             + archive.recordingDeviceRemovals.count
             + archive.plannedStayRecords.count
             + archive.homeRegionRecords.count
@@ -484,11 +478,12 @@ public actor BackupCoordinator {
                     var lastPercent = -1
                     func report() {
                         completed += 1
-                        guard total > 0 else { return }
-                        let percent = Int(Double(completed) / Double(total) * 100)
+                        guard completed < total else { return }
+                        let fraction = Double(completed) / Double(total)
+                        let percent = Int(fraction * 100)
                         guard percent != lastPercent else { return }
                         lastPercent = percent
-                        onProgress(Double(completed) / Double(total))
+                        onProgress(fraction)
                     }
                     for sample in archive.samples {
                         try await store.add(sample: sample)
@@ -522,10 +517,6 @@ public actor BackupCoordinator {
                         try await store.addRecordingDeviceProfile(profile)
                         report()
                     }
-                    for metadataChange in archive.recordingDeviceMetadataChanges {
-                        try await store.addRecordingDeviceMetadataChange(metadataChange)
-                        report()
-                    }
                     for removal in preservedRemovals {
                         try await store.addRecordingDeviceRemoval(removal)
                     }
@@ -533,22 +524,22 @@ public actor BackupCoordinator {
                         try await store.addRecordingDeviceRemoval(removal)
                         report()
                     }
-                    // Primary regions (with their picked looks) round-trip like any
-                    // other data. On `.replace` the store was cleared above, so write
-                    // the archive's set exactly; on `.merge` union it into the current
-                    // set (reading the *resolved* current set first so a device on the
-                    // implicit default set doesn't collapse to just the imported
-                    // ones), with the archive's appearance winning on overlap.
-                    // `setPrimaryRegions` is a whole-set replace, so a merge builds
-                    // the full merged list. A handful of rows, so they're not folded
-                    // into the progress total.
+                    // Restore saved choices with their original authors and picked appearances.
                     let archivePrimary = archive.primaryRegions
-                    let regionsToWrite: [PrimaryRegion] = if strategy == .merge {
-                        try await Self.merge(archivePrimary, into: store.primaryRegions())
-                    } else {
-                        archivePrimary
+                    if strategy == .replace {
+                        try await store.setPrimaryRegions(archivePrimary)
+                    } else if !archivePrimary.isEmpty {
+                        let current = try await store
+                            .readSnapshot { try await store.primaryRegions() }
+                        let merged = Self.merge(
+                            archivePrimary,
+                            into: current,
+                            changedBy: currentDeviceID,
+                        )
+                        try await store.setPrimaryRegions(merged)
                     }
-                    try await store.setPrimaryRegions(regionsToWrite)
+                    // The archive's primary regions are staged together in the final batch.
+                    onProgress(1)
                     try await store.addBackupImportReceipt(
                         id: transactionID,
                         installationID: currentDeviceID,
@@ -838,29 +829,26 @@ public actor BackupCoordinator {
     private static func merge(
         _ archive: [PrimaryRegion],
         into current: [PrimaryRegion],
+        changedBy importingDevice: RecordingDeviceID,
     ) -> [PrimaryRegion] {
-        var appearances: [Region: RegionAppearance] = [:]
+        var choices: [Region: PrimaryRegion] = [:]
         var order: [Region] = []
-        var seen: Set<Region> = []
-        func add(_ region: Region) {
-            if seen.insert(region).inserted {
-                order.append(region)
+        for entry in current + archive {
+            if choices[entry.region] == nil {
+                order.append(entry.region)
+            } else if entry.appearance == nil, choices[entry.region]?.changedByDeviceID != nil {
+                continue
             }
+            choices[entry.region] = entry
         }
-        for entry in current {
-            add(entry.region)
-            if let appearance = entry.appearance {
-                appearances[entry.region] = appearance
-            }
-        }
-        for entry in archive {
-            add(entry.region)
-            if let appearance = entry.appearance {
-                appearances[entry.region] = appearance
-            }
-        }
-        return order.enumerated().map { index, region in
-            PrimaryRegion(region: region, appearance: appearances[region], order: index)
+        return order.enumerated().compactMap { index, region in
+            guard let choice = choices[region] else { return nil }
+            return PrimaryRegion(
+                region: region,
+                appearance: choice.appearance,
+                order: index,
+                changedByDeviceID: choice.changedByDeviceID ?? importingDevice,
+            )
         }
     }
 }

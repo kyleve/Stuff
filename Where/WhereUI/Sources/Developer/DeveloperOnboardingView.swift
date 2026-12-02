@@ -2,7 +2,7 @@
     import LifecycleKitUI
     import SnapshotKit
     import SwiftUI
-    import WhereCore
+    @_spi(Testing) import WhereCore
 
     /// The production onboarding flow in a disposable, independently styled environment.
     struct DeveloperOnboardingView: View {
@@ -11,9 +11,9 @@
         /// Scene activity is a runtime input for the completion hold, not an appearance trait.
         @Environment(\.scenePhase) private var scenePhase
 
-        init(deviceKind: RecordingDeviceKind, diagnostics: DiagnosticReportingConfiguration) {
+        init(device: CurrentRecordingDevice, diagnostics: DiagnosticReportingConfiguration) {
             _preview = State(initialValue: DeveloperOnboardingModel(
-                deviceKind: deviceKind,
+                device: device,
                 diagnostics: diagnostics,
                 now: { Date() },
             ))
@@ -92,7 +92,7 @@
         static var snapshots: [SnapshotCase] {
             onboardingSnapshot(name: "Welcome", configurations: .phoneLightDark) {
                 DeveloperOnboardingView(preview: DeveloperOnboardingModel(
-                    deviceKind: .phone,
+                    device: .preview,
                     diagnostics: .defaults(isDebugBuild: true),
                     now: { PreviewSupport.referenceNow },
                 ))

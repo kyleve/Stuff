@@ -86,7 +86,7 @@ struct DevicesSettingsModelTests {
             recordingChoice: .on(enabledAt: Self.date),
             isRejoining: false,
         )
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             installationContext: context,

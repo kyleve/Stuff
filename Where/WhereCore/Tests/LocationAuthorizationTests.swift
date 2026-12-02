@@ -8,7 +8,7 @@ struct LocationAuthorizationTests {
     ) throws -> (WhereServices, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource(authorizationStatus: status)
-        return (WhereServices(store: store, locationSource: source), source)
+        return (WhereServices.forTesting(store: store, locationSource: source), source)
     }
 
     @Test func authorizationStatusReflectsSource() async throws {

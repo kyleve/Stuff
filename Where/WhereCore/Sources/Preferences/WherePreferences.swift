@@ -2,6 +2,26 @@ import Foundation
 import InstallerKit
 import RegionKit
 
+/// The named destinations eligible for this installation's region welcomes.
+public enum RegionWelcomeScope: String, Codable, Sendable, CaseIterable {
+    case all
+    case tracked
+    case none
+}
+
+/// How long a flight remains eligible for the Locations banner after its last observation.
+public enum FlightNoticeDuration: Int, Sendable, CaseIterable {
+    case hour1 = 1
+    case hours3 = 3
+    case hours6 = 6
+    case hours12 = 12
+    case hours24 = 24
+
+    public var timeInterval: TimeInterval {
+        Double(rawValue) * 3600
+    }
+}
+
 /// The app's persisted user intent — onboarding completion, presentation
 /// theme, Locations-card visibility, and notification schedules — plus small
 /// pieces of UI continuity and acknowledgement state, behind a `KeyValueStore`
@@ -18,7 +38,7 @@ import RegionKit
 /// state, so that teardown lives in Core rather than the UI layer. Values are
 /// read/written eagerly; callers that need observation (SwiftUI) mirror them in
 /// their own observable state.
-public final class WherePreferences: UpdatePreferencesStoring {
+public final class WherePreferences: UpdatePreferencesStoring, Sendable {
     /// A saved welcome baseline. A nil region requests a greeting after an
     /// explicit developer reset; an absent history requires a quiet first fix.
     public struct LocationWelcomeHistory: Codable, Equatable {
@@ -30,7 +50,7 @@ public final class WherePreferences: UpdatePreferencesStoring {
     }
 
     private let store: any KeyValueStore
-    private let invalidValue: (String) -> Void
+    private let invalidValue: @Sendable (String) -> Void
 
     public init(store: any KeyValueStore) {
         self.store = store
@@ -39,7 +59,7 @@ public final class WherePreferences: UpdatePreferencesStoring {
 
     init(
         store: any KeyValueStore,
-        invalidValue: @escaping (String) -> Void,
+        invalidValue: @escaping @Sendable (String) -> Void,
     ) {
         self.store = store
         self.invalidValue = invalidValue
@@ -60,11 +80,53 @@ public final class WherePreferences: UpdatePreferencesStoring {
         set { store.set(newValue, forKey: Keys.showsRecordedLocationDots.rawValue) }
     }
 
-    /// Whether Locations may present the live-region welcome card. Defaults to
-    /// `true` so the acknowledgement remains available until explicitly hidden.
-    public var showsLocationWelcome: Bool {
-        get { store.object(forKey: Keys.showsLocationWelcome.rawValue) as? Bool ?? true }
-        set { store.set(newValue, forKey: Keys.showsLocationWelcome.rawValue) }
+    /// Missing and unsupported values preserve the original 24-hour duration.
+    public var flightNoticeDuration: FlightNoticeDuration {
+        get {
+            guard let hours = store.object(forKey: Keys.flightNoticeDuration.rawValue) as? Int,
+                  let duration = FlightNoticeDuration(rawValue: hours) else { return .hours24 }
+            return duration
+        }
+        set { store.set(newValue.rawValue, forKey: Keys.flightNoticeDuration.rawValue) }
+    }
+
+    /// A saved scope takes precedence over the former card toggle. An explicitly
+    /// disabled toggle remains off across the upgrade; enabled and new installs welcome all.
+    public var regionWelcomeScope: RegionWelcomeScope {
+        get {
+            if let rawValue = store.object(forKey: Keys.regionWelcomeScope.rawValue) as? String {
+                return RegionWelcomeScope(rawValue: rawValue) ?? .none
+            }
+            return store.object(forKey: Keys.showsLocationWelcome.rawValue) as? Bool == false
+                ? .none : .all
+        }
+        set { store.set(newValue.rawValue, forKey: Keys.regionWelcomeScope.rawValue) }
+    }
+
+    struct ArrivalNotificationOptInID: Hashable, Sendable {
+        let rawValue: UUID
+    }
+
+    /// Absence means Off. Enabling creates a new UUID so an earlier arrival waiting for iOS
+    /// permission status cannot post after the user turns alerts off and back on.
+    var arrivalNotificationOptInID: ArrivalNotificationOptInID? {
+        guard let stored = store
+            .object(forKey: Keys.arrivalNotificationsEnabled.rawValue) as? String,
+            let uuid = UUID(uuidString: stored)
+        else { return nil }
+        return ArrivalNotificationOptInID(rawValue: uuid)
+    }
+
+    public var arrivalNotificationsEnabled: Bool {
+        get { arrivalNotificationOptInID != nil }
+        set {
+            guard newValue != arrivalNotificationsEnabled else { return }
+            if newValue {
+                store.set(UUID().uuidString, forKey: Keys.arrivalNotificationsEnabled.rawValue)
+            } else {
+                store.removeObject(forKey: Keys.arrivalNotificationsEnabled.rawValue)
+            }
+        }
     }
 
     /// The device-local presentation theme. Missing and unrecognized values
@@ -288,6 +350,23 @@ public final class WherePreferences: UpdatePreferencesStoring {
         }
     }
 
+    var regionArrivalState: RegionArrivalState? {
+        get {
+            guard case let .value(state) = decodedPreference(
+                RegionArrivalState.self,
+                forKey: .regionArrivalState,
+            ) else { return nil }
+            return state
+        }
+        set {
+            if let newValue {
+                setEncodedPreference(newValue, forKey: .regionArrivalState)
+            } else {
+                store.removeObject(forKey: Keys.regionArrivalState.rawValue)
+            }
+        }
+    }
+
     /// Clear every persisted preference so the next launch behaves like a fresh
     /// install: onboarding shows again, presentation and notification settings
     /// revert to defaults, and UI continuity snapshots are forgotten.
@@ -305,6 +384,9 @@ public final class WherePreferences: UpdatePreferencesStoring {
     private enum Keys: String, CaseIterable {
         case hasOnboarded = "where.hasOnboarded"
         case showsRecordedLocationDots = "where.showsRecordedLocationDots"
+        case flightNoticeDuration = "where.flightNoticeDuration"
+        case arrivalNotificationsEnabled = "where.arrivalNotificationsEnabled"
+        case regionWelcomeScope = "where.regionWelcomeScope"
         case showsLocationWelcome = "where.showsLocationWelcome"
         case theme = "where.theme"
         case calendarOverview = "where.calendarOverview"
@@ -323,6 +405,7 @@ public final class WherePreferences: UpdatePreferencesStoring {
         case installerUpdates = "where.installerUpdates"
         case lastSeenLocationDayCounts = "where.lastSeenLocationDayCounts"
         case locationWelcomeHistory = "where.locationWelcomeHistory"
+        case regionArrivalState = "where.regionArrivalState"
         /// Retained only so a full reset also removes the former acknowledgement.
         case lastWelcomedRegion = "where.lastWelcomedRegion"
     }

@@ -54,7 +54,7 @@ extension EstimatedTimeFeaturesView: SettingsSection {
 #if DEBUG
     extension EstimatedTimeFeaturesView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Live",
                 configurations: .fullContentPhoneLightDarkWithAX5,
                 measurementReadiness: .immediate,

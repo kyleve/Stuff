@@ -23,7 +23,7 @@ struct NewYorkHeavyYearTests {
     }()
 
     private static func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             aggregator: DayAggregator(

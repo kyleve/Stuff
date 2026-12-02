@@ -23,15 +23,17 @@ final class OnboardingFlowModel {
         case failed(String)
     }
 
-    let installationContext: InstallationRecordingContext
+    private(set) var installationContext: InstallationRecordingContext
     let gate: LifecycleGateHandle
     var phase: Phase
     var page = 0
     var theme: WhereTheme
     let selection = PrimaryRegionDraft()
+    var deviceName: String
     var recordingEnabled: Bool
     var deviceDiscovery = DeviceDiscovery.idle
     var isFinishing = false
+    private(set) var confirmationError: String?
     var restoreSelection = OnboardingRestoreSelection()
     var intro = OnboardingIntroState()
     var showImporter = false
@@ -48,6 +50,7 @@ final class OnboardingFlowModel {
     ) {
         self.gate = gate
         self.installationContext = installationContext
+        deviceName = installationContext.initialDisplayName
         phase = startsAtRecordingChoice ? .location : .intro
         theme = initialTheme
         recordingEnabled = installationContext.automaticRecordingEnabled
@@ -102,15 +105,19 @@ final class OnboardingFlowModel {
                 discardPendingRestore()
                 return
             }
-            intro.activity = .restoringBackup
+            intro.activity = .restoringBackup(.preparing)
             phase = .intro
         }
+        confirmationError = nil
         isFinishing = true
         model.performOnboarding { [self] in
             do {
                 let context = try model.confirmInitialRecordingChoice(
                     isEnabled: recordingEnabled,
+                    name: deviceName.split(whereSeparator: \.isNewline).joined(separator: " "),
                 )
+                installationContext = context
+                deviceName = context.initialDisplayName
                 guard context.automaticRecordingEnabled != nil else {
                     preconditionFailure("A confirmed installation context must carry its choice.")
                 }
@@ -118,7 +125,10 @@ final class OnboardingFlowModel {
                 Self.logger.installationContextWriteFailed(
                     error: .restricted(.errorDetails, error),
                 )
-                gate.fail(error)
+                confirmationError = error.localizedDescription
+                intro.activity = .browsing
+                phase = .location
+                isFinishing = false
                 return
             }
 
@@ -244,10 +254,20 @@ final class OnboardingFlowModel {
         using model: WhereModel,
     ) async -> Bool {
         do {
-            let summary = try await scope.services.backup.importBackup(
-                from: readyImport.url,
-                strategy: readyImport.strategy,
-            ) { _ in }
+            let (progress, continuation) = AsyncStream<Double>
+                .makeStream(bufferingPolicy: .bufferingNewest(1))
+            async let imported = {
+                defer { continuation.finish() }
+                return try await scope.services.backup.importBackup(
+                    from: readyImport.url,
+                    strategy: readyImport.strategy,
+                ) { continuation.yield($0) }
+            }()
+            for await fraction in progress {
+                guard !Task.isCancelled else { break }
+                intro.activity = .restoringBackup(fraction < 1 ? .records(fraction) : .finishing)
+            }
+            let summary = try await imported
             restoreSelection.markCommitted(summary)
             model.completeOnboarding()
             do {

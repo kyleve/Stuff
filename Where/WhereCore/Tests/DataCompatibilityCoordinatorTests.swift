@@ -91,26 +91,27 @@ struct DataCompatibilityCoordinatorTests {
         #expect(viewer.state.allowsStore)
     }
 
-    @Test func canadianRegionWriterExplainsTheUpgradeToAnOlderViewer() async throws {
-        let regionVersion = DataModelVersion(rawValue: 2)
-        let reason = try #require(regionVersion.changeReason)
-        let transport = ScriptedDataCompatibilityTransport(version: 1)
+    @Test(arguments: [2, 3, 4, 5])
+    func recorderExplainsTheUpgradeToAnOlderViewer(version: Int) async throws {
+        let newVersion = DataModelVersion(rawValue: version)
+        let reason = try #require(newVersion.changeReason)
+        let transport = ScriptedDataCompatibilityTransport(version: version - 1)
         let receipts = InMemoryDataCompatibilityReceipt()
         let previous = DataCompatibilityCoordinator(
             transport: transport,
             receipts: receipts,
-            version: .baseline,
+            version: .init(rawValue: version - 1),
         )
         await previous.refresh { .disabled }
         let originalAdmission = try previous.requireAccess()
         let recorder = DataCompatibilityCoordinator(
             transport: transport,
             receipts: InMemoryDataCompatibilityReceipt(),
-            version: regionVersion,
+            version: newVersion,
         )
         await recorder.refresh { .recording(deviceID) }
         #expect(recorder.state.allowsStore)
-        #expect(await transport.remote?.version == regionVersion)
+        #expect(await transport.remote?.version == newVersion)
         #expect(await transport.remote?.changeReason == reason)
 
         // An offline installation can only act on its last verified version.
@@ -124,7 +125,7 @@ struct DataCompatibilityCoordinatorTests {
         }
         await transport.setReadError(nil)
         await previous.refresh { .disabled }
-        guard case .blocked(.updateRequired(regionVersion, reason: reason)) = previous.state else {
+        guard case .blocked(.updateRequired(newVersion, reason: reason)) = previous.state else {
             Issue.record("The older viewer must receive the reason for the upgrade"); return
         }
         #expect(throws: DataCompatibilityFailure.self) {
@@ -135,10 +136,10 @@ struct DataCompatibilityCoordinatorTests {
         let relaunched = DataCompatibilityCoordinator(
             transport: transport,
             receipts: receipts,
-            version: .baseline,
+            version: .init(rawValue: version - 1),
         )
         await relaunched.refresh { .disabled }
-        guard case .blocked(.updateRequired(regionVersion, reason: reason)) = relaunched.state
+        guard case .blocked(.updateRequired(newVersion, reason: reason)) = relaunched.state
         else {
             Issue
                 .record("The older viewer must retain the reason after an offline relaunch"); return
@@ -414,6 +415,54 @@ struct DataCompatibilityCoordinatorTests {
         await coordinator.refresh { .disabled }
         #expect(coordinator.state.allowsStore == false)
         #expect(receipts.receipt?.version.rawValue == 3)
+    }
+
+    @Test func sharedAuthorFollowsVerifiedAccountAndConfirmedInstallation() async throws {
+        let transport = ScriptedDataCompatibilityTransport(version: 1)
+        let receipts = InMemoryDataCompatibilityReceipt()
+        let coordinator = DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: receipts,
+            version: .baseline,
+        )
+        await coordinator.refresh { .disabled }
+        let original = try coordinator.requireAccess()
+        #expect(receipts.receipt?.shareAuthor == nil)
+        try coordinator.updateShareAuthor(
+            deviceID: deviceID,
+            generationID: .initial,
+            admission: original,
+        )
+        let first = try #require(receipts.receipt?.shareAuthor)
+        await coordinator.refresh { .disabled }
+        #expect(receipts.receipt?.shareAuthor == first)
+        await transport.setDomain(original.domain, notify: true)
+        try await waitForCompatibility { coordinator.state.allowsStore == false }
+        #expect(receipts.receipt?.shareAuthor == nil)
+        await coordinator.refresh { .disabled }
+        #expect(throws: DataCompatibilityFailure.self) {
+            try coordinator.updateShareAuthor(
+                deviceID: deviceID,
+                generationID: .initial,
+                admission: original,
+            )
+        }
+        let next = try coordinator.requireAccess()
+        try coordinator.updateShareAuthor(
+            deviceID: deviceID,
+            generationID: .initial,
+            admission: next,
+        )
+        #expect(receipts.receipt?.shareAuthor?.authorizationID != first.authorizationID)
+        coordinator.recordRemoval(of: deviceID)
+        #expect(receipts.receipt?.shareAuthor == nil)
+        let replacement = RecordingDeviceID(rawValue: UUID())
+        try coordinator.updateShareAuthor(
+            deviceID: replacement,
+            generationID: .initial,
+            admission: next,
+        )
+        #expect(receipts.receipt?.shareAuthor?.deviceID == replacement)
     }
 
     @Test func returningToTheSameAccountDoesNotRestoreAnOldAdmission() async throws {

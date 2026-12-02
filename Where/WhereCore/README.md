@@ -36,7 +36,7 @@ CloudKit must still identify that account. Missing, corrupt, unreadable, or bloc
 
 `DataCompatibilityAdmission` binds an allowed decision to its domain and process epoch. Bootstrap selects local or cloud storage from that decision and checks the token after opening. An account change revokes it before a replacement container can be used, even if the same account returns.
 
-`AppGroupDataAccess` owns the durable receipt and requires an exact verified receipt before the share extension opens its local store in any audience. Widget reads use this same boundary: the published envelope must match the receipt's version and local/cloud domain, and a second receipt read rejects changes observed during the read. Missing or old-format payloads are empty caches; missing, withdrawn, or mismatched access is blocked. It does not contact CloudKit. Cloud account identity retains both its container identifier and CloudKit user-record name; the wire record still stores the user-record name in `accountID`.
+`AppGroupDataAccess` owns the durable receipt and requires an exact verified receipt before the share extension opens its local store in any audience. The host publishes a share author only after registering the installation in that data generation. A share checks its original grant before opening the store and checks it again while saving the evidence and bytes. Account changes, identity retirement and data replacement revoke the grant. Widget reads use this same boundary: the published envelope must match the receipt's version and local/cloud domain, and a second receipt read rejects changes observed during the read. Missing or old-format payloads are empty caches; missing, withdrawn, or mismatched access is blocked. It does not contact CloudKit. Cloud account identity retains both its container identifier and CloudKit user-record name; the wire record still stores the user-record name in `accountID`.
 
 `WhereShutdownable.shutdown()` is terminal, idempotent retirement: cancel and join owned background tasks without erasing data, consent, or pending location samples. `WhereServices` retires recording first, then drains remote reconciliation, its explicitly owned live attribution observer, and issue invalidation. Immutable geometry readers own no observation. `LocationSource.stop()` is reversible physical acquisition control; it does not retire the source or recording authority. Derived App Intents services share the same ownership; only the app scope shuts them down.
 The app discards that service scope. Recovery creates a fresh scope after verification succeeds.
@@ -74,8 +74,8 @@ one it belongs to rather than to a god-object:
   token, emoji, typed `RegionSymbol` — and pick order alongside the synced rows) — one row
   per region, defaulting to California, New York and the EU until the user chooses in the onboarding /
   Settings region picker. Recording identity and synced status are split into
-  immutable profiles, append-only nickname events and removal tombstones, and target-owned
-  advisory check-ins rather than one mutable device row. Recording consent stays local.
+  installation profiles, append-only removal tombstones and target-owned advisory check-ins.
+  The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
 - **`WhereDataGeneration`** — the account-wide logical generation that keeps late
   uploads from an offline device from repopulating data after Reset or Replace.
   Each destructive operation appends one immutable node naming every real
@@ -87,7 +87,7 @@ one it belongs to rather than to a god-object:
   regions that rebuilds on `changes()` (a local edit or a remote import), so the
   app + App Intents process attribute against the same synced set. Assemble
   services with `WhereServices.make(...)` (async — it reads the tracked set) in
-  production. The synchronous `WhereServices.init` uses `RegionAttributor.shared`
+  production. The synchronous `WhereServices.forTesting(...)` uses `RegionAttributor.shared`
   (the default set) for tests/previews.
 - **`DayJournal`** — the user-sourced writes: manual-day overlays
   (`addManualDay` / `overrideDay` / `addManualDays`), clears
@@ -110,9 +110,19 @@ one it belongs to rather than to a god-object:
 - **`CurrentRegionResolver`** — returns a typed live-region resolution only
   while automatic recording is authorized. A successful decision requires a
   fix no more than 60 seconds old, with valid horizontal accuracy at or below
-  1 km, inside a tracked region, and farther from its boundary than the fix's
+  1 km, inside a named region, and farther from its boundary than the fix's
   uncertainty radius. Its measured outcome logs contain only reason codes and
-  coarse age/accuracy buckets.
+  coarse age/accuracy buckets. A tracked match has priority. A tracked miss can use
+  the same lazy catalog reader as Elsewhere.
+- **`RegionArrivals`** — confirms a stationary episode or an ongoing system visit corroborated
+  by a fresh fix from this recording installation. It tracks confirmed stops outside the
+  selected welcome scope so a return home can produce a new greeting. The installation and
+  data generation own the pending card. Changing scope or importing history cannot create
+  an arrival. The journal and its tracked-day counts use their existing attribution.
+  When arrival notifications are enabled, a committed eligible background stop can submit
+  one immediate notification. The actor saves its claim before calling the notification center.
+  If the process stops at that boundary the alert can be missed. Opening Where can still
+  present the card for the same stop.
 
 - **`DemoDataBuilder`** — writes the dataset the app's demo mode runs on into a
   given `WhereServices`: a plausible current year of living in New York with
@@ -140,6 +150,10 @@ one it belongs to rather than to a god-object:
 - **`ElsewhereResolver`** — an injected actor that lazily resolves ordinary Other
   coordinates against the existing catalog. Its `ElsewhereReport` keeps distinct
   days and map points together. Explicit corrections and manual assertions win.
+  The destination picker uses `WhereServices.regionVisitHistory(through:)` to gather
+  ordered tracked regions and distinct named visits from every year through the
+  supplied day in one committed snapshot. It uses
+  the same catalog and correction rules as Elsewhere.
   The projection does not change stored data, annual reports, or widget totals.
 - **`YearReport` / `YearReportDetails` / `DayPresence` /
   `RegionDayLocations`** — the aggregated, snapshot-stable value types the UI
@@ -179,22 +193,23 @@ one it belongs to rather than to a god-object:
   and republishes the widget snapshot. Every automatic sample is stamped with
   the current installation's `RecordingDeviceID`. Every durable retry entry
   also carries the data generation that authorized it, so a pre-reset fix can be
-  discarded but never written into the replacement generation.
+  discarded but never written into the replacement generation. The ingestor reports and drops
+  conflicting origins for the same sample UUID, then continues with valid queued and live fixes.
 - **`LocationOutbox`** — a backup-excluded, JournalKit-backed sidecar for samples
   SwiftData could not commit. It appends complete bounded queue snapshots, so a
   crash-torn final write falls back to the preceding intact state. Reset and
   Replace durably checkpoint an empty queue before deleting its raw bytes.
 - **`DeviceRecordingController`** — applies this installation's local automatic-recording
   preference and persisted current-On cutoff to its physical `LocationIngestor`, so a late visit
-  from an Off interval remains rejected after relaunch. Immutable profiles, nickname events,
-  target-owned advisory check-ins, and global removal tombstones sync independently. Another
+  from an Off interval remains rejected after relaunch. Installation profiles, target-owned advisory check-ins,
+  and global removal tombstones sync independently. Another
   installation can rename or remove a device identity, but cannot change its recording consent.
   `devices()` supplies active device configurations. `displayNames()` supplies the latest saved names,
   including removed devices, for historical labels.
 - **`LocationHistoryReader`** — the shared removal-aware read boundary used by reports, widgets,
   and foreground capture checks. It hides a removed identity's GPS samples at
-  and after its earliest tombstone while keeping earlier raw storage, backups, legacy samples
-  without provenance, and user-asserted samples lossless.
+  and after its earliest tombstone. Raw backups retain the captured observations and their
+  original installation IDs. Manual and evidence-derived samples retain their sources.
 
 ### Detection, notifications & the rest
 
@@ -288,7 +303,7 @@ one it belongs to rather than to a god-object:
   by sample identity; conflicting representations remain uncorrected.
   A `FlightPointCorrection` lets the user explicitly include or restore one GPS point within a completed flight.
   Both actions recheck the same evidence and data generation as automatic proposals.
-  Restoration writes a reset revision. It preserves the original GPS sample and the earlier correction history.
+  Each correction and reset retains the installation that wrote it. The original GPS sample retains its capturing installation, including when a different device restores the point.
   `LocationHistoryReader.projection`
   joins lossless raw samples to the effective attribution for reports, maps,
   artwork, widgets, summaries, reminders, and intents.
@@ -321,16 +336,21 @@ one it belongs to rather than to a god-object:
   marker in the backup-excluded installation
   sidecar pairs with a receipt committed in the same store transaction as the archive. 
   recreated services can therefore distinguish rollback from commit and gate further
-  onboarding until cleanup succeeds. Import is onboarding-only. Settings exposes export without
+  onboarding until cleanup succeeds. Import progress measures the fraction of archive records
+  staged, including primary regions written as one batch. The transaction commits and cleanup
+  finishes before import returns. Import is onboarding-only. Settings exposes export without
   another live-session transaction path. Onboarding acknowledgement records an independent terminal
   sidecar tombstone before clearing recovery, so a cold launch can repair a preference write
   that did not reach disk without offering the same archive again.
   Check-ins are deliberately neither exported nor restored because they are live advisory status.
-  Backup format **v8** adds Canadian subdivision IDs. An older importer rejects the
-  archive before changing any user data, including a manual-only backup moved between
-  accounts. Version 8 retains independent stays, date windows, Home choices, optional motion,
-  and every sample-attribution revision. Merge preserves revision IDs and timestamps.
-  Replace restores revisions into its new generation.
+  Device profiles carry the raw hardware identifier and current nickname.
+  Backup format **v11** carries the original author of manual days, asserted coordinates,
+  evidence, dismissals, stay and home revisions, and saved region choices. An untouched
+  region picker exports no choices. A nonempty Merge retains the active destination defaults.
+  The importing installation authors only defaults that the merge turns into new saved choices.
+  GPS retains its recorder and each correction or reset retains its editor. A hard delete removes the row and its author together. Merge and
+  Replace preserve the actors, including those on stay deletions and cleared home choices.
+  A missing actor or conflicting evidence link fails validation before restore.
   The offline [`upgrade-backup.rb`](../Tools/upgrade-backup.rb) command upgrades earlier archives.
   Legacy stay revisions retain one shared identity, including deletion tombstones.
   The converter infers arrival from each revision's UTC date, capped at its final day.
@@ -338,9 +358,12 @@ one it belongs to rather than to a god-object:
   Export before upgrading the app. Upgrade the archive offline, then replace-import it.
   Update every syncing installation before editing plans. Older builds use a single
   stay register and can delete independent stays in the shared store.
+- Device labels resolve the current nickname first, then the installation’s model. A known
+  model identifier has a familiar name such as “iPhone 15 Pro”. Other identifiers display
+  verbatim. A removed installation keeps its historical label. Renaming updates the profile directly. Concurrent edits can resolve to the last write. A receiver can hold a sample or correction before the referenced profile arrives.
 - **`InstallationRecordingContext`** — the device-local installation identity,
   explicitly confirmed local recording choice, and stable timestamp for recreating
-  its immutable device profile idempotently.
+  its original device identity. Initial registration also seeds its suggested or custom name.
   `InstallationRecordingContextStoring` keeps the persistence adapter outside
   the domain value.
 - **`WherePreferences`** — persisted user intent (onboarding,
@@ -351,8 +374,8 @@ one it belongs to rather than to a god-object:
   Calendar zoom choices use caller-supplied `CalendarZoomKey` namespaces. Your Year and each
   region have independent keys. Missing or invalid entries leave the caller's initial mode intact.
   `reset()` clears every calendar zoom namespace, including custom keys.
-  An explicit developer reset retains a history value with no region, which permits a greeting.
-  These preferences stay outside the backup archive. The former welcome-region key does not seed the new history.
+  An explicit developer reset allows a card on the next confirmed stop. The last welcome history
+  can seed the new installation-local baseline. These preferences stay outside the backup archive.
   It also owns the vendor-neutral
   `DiagnosticReportingConfiguration`: crash reports default On, replay Off,
   and remote logs Off in Release / Warning in Debug. `WherePreferences` encodes
@@ -413,23 +436,10 @@ target's dependencies in [`Package.swift`](../../Package.swift):
 
 ## Quick start
 
-Assemble a `WhereServices` (the app does this in its launch `resolve-scope` step)
-and talk to the collaborators:
+The app constructs `WhereServices` once in its [launch bootstrap](../WhereUI/Sources/Launch/WhereLaunch.swift), which supplies the recording source, schedulers, durable location outbox and widget refresher. App Intents share this stack. Consumers use its collaborators directly.
 
 ```swift
 import WhereCore
-
-// Production wiring reads the tracked regions from the store to build the
-// attributor, so `make(...)` is the one public entry and is async. Tests and
-// previews use the synchronous `@_spi(Testing)` `init` instead (an explicit
-// attributor, default set) via `@_spi(Testing) import WhereCore`.
-let services = try await WhereServices.make(
-    store: try SwiftDataStore.make(storage: .cloudKit(
-        appGroupIdentifier: "group.com.stuff.where"
-    )),
-    locationSource: CoreLocationSource(),
-    installationContext: installationContext, // resolved once by the app composition root
-)
 
 // Read a year, aggregated with the injected calendar + region attribution.
 let report = try await services.reports.yearReport(for: 2026)
@@ -505,11 +515,7 @@ everything in memory — is plain `public` API, as are the noop schedulers and
 refreshers. They back tests and previews, but they ship because the app's demo
 mode is built out of them.
 
-They are also what the `@_spi(Testing)` `WhereServices.init` defaults its
-notification and widget seams to, so a test or preview that names nothing
-posts nothing and reloads nothing. The public `WhereServices.make(...)`
-requires those seams instead: naming the real world is the composition root's
-job, not something a caller falls into by omission.
+The DEBUG-only `@_spi(Testing)` factory `WhereServices.forTesting(...)` supplies no-op defaults for isolated tests and previews. The shipping factory and the initializer it calls require every dependency explicitly.
 
 Calendar-day persistence keys use `CalendarDay.iso8601` (`YYYY-MM-DD`); diagnostic `description` is not a storage API.
 

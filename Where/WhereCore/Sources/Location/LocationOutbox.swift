@@ -13,6 +13,19 @@ public struct LocationOutboxEntry: Codable, Sendable, Hashable {
         self.sample = sample
         self.dataGenerationID = dataGenerationID
     }
+
+    var hasReplayableOrigin: Bool {
+        do {
+            try sample.validateRecordingOrigin()
+            return true
+        } catch {
+            WhereLog.location(LocationIngestorLog.self).persistFailed(
+                sampleID: .restricted(.identifier, String(describing: sample.id)),
+                error: .restricted(.errorDetails, error),
+            )
+            return false
+        }
+    }
 }
 
 /// A durable backlog of GPS samples that failed to persist, so a transient
@@ -39,7 +52,7 @@ public protocol LocationOutbox: Sendable {
 /// A no-op outbox: nothing is persisted, so the retry queue is in-memory only
 /// (the pre-durability behavior). The safe default for previews/tests and a
 /// fallback when no durable location is available.
-public struct NoOpLocationOutbox: LocationOutbox {
+public struct NoopLocationOutbox: LocationOutbox {
     public init() {}
     public func load() async throws -> [LocationOutboxEntry] {
         []
@@ -110,7 +123,7 @@ public actor FileLocationOutbox: LocationOutbox {
     }
 
     /// An outbox at the app sandbox's Application Support directory, or a
-    /// `NoOpLocationOutbox` if that can't be resolved (so ingestion still works,
+    /// `NoopLocationOutbox` if that can't be resolved (so ingestion still works,
     /// just without cross-launch durability).
     public static func applicationSupport(
         fileManager: FileManager = .default,
@@ -122,7 +135,7 @@ public actor FileLocationOutbox: LocationOutbox {
             create: true,
         ) else {
             logger.noApplicationSupport()
-            return NoOpLocationOutbox()
+            return NoopLocationOutbox()
         }
         let fileURL = directory
             .appending(path: directoryName, directoryHint: .isDirectory)
@@ -164,6 +177,9 @@ public actor FileLocationOutbox: LocationOutbox {
             return
         }
         do {
+            for entry in entries {
+                try entry.sample.validateRecordingOrigin()
+            }
             let data = try JSONEncoder().encode(entries)
             try openJournal().append(data, sync: .processDeath)
         } catch {
@@ -245,7 +261,7 @@ public actor FileLocationOutbox: LocationOutbox {
         }
         let entries: [LocationOutboxEntry]
         do {
-            entries = try Self.decodeEntries(from: data)
+            entries = try Self.decodeEntries(from: data).filter(\.hasReplayableOrigin)
         } catch {
             Self.logger.droppedUnreadableBacklog(
                 error: .restricted(.errorDetails, error),

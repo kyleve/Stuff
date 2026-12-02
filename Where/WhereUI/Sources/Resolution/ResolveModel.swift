@@ -9,6 +9,30 @@ import WhereCore
 @MainActor
 @Observable
 public final class ResolveModel {
+    struct FlightMonth: Identifiable {
+        let id: CalendarDay
+        let rows: [FlightRow]
+    }
+
+    enum FlightRow: Identifiable {
+        case notice(GPSCorrectionReview)
+        case issue(any DataIssue)
+
+        var id: DataIssueID {
+            switch self {
+                case let .notice(review): review.id
+                case let .issue(issue): issue.id
+            }
+        }
+
+        var day: CalendarDay {
+            switch self {
+                case let .notice(review): review.day.day
+                case let .issue(issue): issue.sortKey
+            }
+        }
+    }
+
     /// Unresolved data-quality issues for the selected year, grouped and sorted
     /// by the scanner.
     public private(set) var dataIssues: [any DataIssue] = []
@@ -68,12 +92,16 @@ public final class ResolveModel {
         }
     }
 
-    var pendingReviews: [GPSCorrectionReview] {
-        reviews.filter(\.isPending)
-    }
-
-    var completedReviews: [GPSCorrectionReview] {
-        reviews.filter { !$0.isPending && $0.proposal == nil }
+    var flightMonths: [FlightMonth] {
+        // Actionable reviews already have issue rows, including their dismiss action.
+        let notices = reviews.filter { $0.proposal == nil }.map(FlightRow.notice)
+        let issues = dataIssues.filter { $0.category == .flightDay }.map(FlightRow.issue)
+        let months = Dictionary(grouping: notices + issues) { row in
+            CalendarDay(year: row.day.year, month: row.day.month, day: 1)
+        }
+        return months.map { day, rows in
+            FlightMonth(id: day, rows: rows.sorted { $0.day > $1.day })
+        }.sorted { $0.id > $1.id }
     }
 
     func review(for issue: any DataIssue) -> GPSCorrectionReview? {

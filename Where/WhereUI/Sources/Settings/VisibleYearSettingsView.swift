@@ -1,4 +1,5 @@
 import SFSafeSymbols
+import SnapshotKit
 import SwiftUI
 import WhereCore
 
@@ -45,6 +46,21 @@ extension VisibleYearSettingsView: SettingsSection {
 }
 
 #if DEBUG
+    extension VisibleYearSettingsView: SnapshotProviding {
+        static var snapshots: [SnapshotCase] {
+            whereSnapshot(
+                name: "SelectedYear",
+                configurations: [
+                    SnapshotConfiguration(device: .iPhoneFullContent, snapshotType: .accessibility),
+                ],
+            ) {
+                NavigationStack {
+                    VisibleYearSettingsView(report: PreviewSupport.loadedYearReportModel())
+                }
+            }
+        }
+    }
+
     #Preview {
         NavigationStack {
             VisibleYearSettingsView(report: PreviewSupport.loadedYearReportModel())

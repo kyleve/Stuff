@@ -347,7 +347,7 @@ struct WhereCompatibilityModelTests {
             receipts: LaunchCompatibilityReceipt(),
             version: .init(rawValue: currentVersion),
         ))
-        return WhereModel(
+        return WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: InMemoryInstallationRecordingContextStore(context: context),
             makeBootstrap: { CompatibilityLaunchBootstrap(harness: harness, context: $0) },
@@ -368,7 +368,7 @@ struct WhereCompatibilityModelTests {
             harness: harness,
             transport: transport,
         )
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: reason)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: reason)
         let launch = Task { await launcher.run() }
         defer { launcher.phase.gateHandle?.fail(CancellationError()); launch.cancel() }
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
@@ -389,7 +389,7 @@ struct WhereCompatibilityModelTests {
             harness: harness,
             transport: LaunchCompatibilityTransport(version: 2),
         )
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await model.compatibility.refresh(model: model)
         let host = UIHostingController(rootView: RootView(
             model: model,
@@ -460,7 +460,7 @@ struct WhereCompatibilityModelTests {
         )
         var reloads = 0
         model.compatibility.onAccessChanged = { reloads += 1 }
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let launch = Task { await launcher.run() }
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
         #expect(harness.opens == 0)
@@ -487,7 +487,7 @@ struct WhereCompatibilityModelTests {
         )
         var reloads = 0
         model.compatibility.onAccessChanged = { reloads += 1 }
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         #expect(model.session?.isTracking == true)
         #expect(reloads == 1)
@@ -523,7 +523,7 @@ struct WhereCompatibilityModelTests {
         let hold = CompatibilityRecoveryHold()
         let launcher = LifecycleRunner(
             reason: .userForeground,
-            plan: WhereLaunch.plan(for: model).detached { hold },
+            plan: WhereLaunch.plan(for: model, onServicesReady: { _ in }).detached { hold },
         )
         model.compatibility.bind(model: model, launcher: launcher)
         defer {

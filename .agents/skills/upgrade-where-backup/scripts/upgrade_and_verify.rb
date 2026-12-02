@@ -1,10 +1,12 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "digest"
 require "json"
 require "open3"
 require "optparse"
 require "pathname"
+require "set"
 require "tmpdir"
 
 # Orchestrate the repository upgrader and independently verify its output. Manifest
@@ -12,7 +14,7 @@ require "tmpdir"
 class UpgradeAndVerify
   PRESERVED_COLLECTIONS = %w[
     samples evidence manualDays dismissedIssues trackedRegions
-    recordingDeviceProfiles recordingDeviceMetadataChanges recordingDeviceRemovals assets
+    recordingDeviceProfiles recordingDeviceRemovals assets
     plannedStayRecords homeRegionRecords sampleAttributionRevisions
   ].freeze
 
@@ -20,6 +22,12 @@ class UpgradeAndVerify
     @options = { force: false }
     parser = OptionParser.new do |options|
       options.banner = "Usage: ruby upgrade_and_verify.rb INPUT [OUTPUT] [options]"
+      options.on("--source-profile FILE", "Original installation profile or selection JSON") do |path|
+        @source_profile_path = File.expand_path(path)
+      end
+      options.on("--device-models FILE", "Hardware identifiers keyed by installation UUID") do |path|
+        @device_models_path = File.expand_path(path)
+      end
       options.on("--force", "Replace an existing output archive") { @options[:force] = true }
       options.on("-h", "--help", "Show this help") do
         puts options
@@ -51,10 +59,13 @@ class UpgradeAndVerify
         @input
       end
 
+      mapping = @source_profile_path ? ["--source-profile", @source_profile_path] : []
+      mapping += ["--device-models", @device_models_path] if @device_models_path
       run_command!(
-        "mise", "exec", "--", "ruby", @upgrader, input_zip, @output,
+        "mise", "exec", "--", "ruby", @upgrader, input_zip, @output, *mapping,
         chdir: @repo_root,
       )
+      verify_asset_bytes!(input_zip, @output, source_manifest)
     end
 
     run_command!("unzip", "-tq", @output)
@@ -62,6 +73,13 @@ class UpgradeAndVerify
     destination_version = integer_format_version(upgraded_manifest, "upgraded")
     current_version = upgrader_current_version
     fail_with("upgraded format is v#{destination_version}; expected v#{current_version}") unless destination_version == current_version
+    profile = JSON.parse(File.read(@source_profile_path)) if @source_profile_path
+    if profile && added_source_profile?(profile, source_manifest, upgraded_manifest)
+      expected_counts["recordingDeviceProfiles"] += 1
+    end
+    models = @device_models_path ? JSON.parse(File.read(@device_models_path)) : {}
+    verify_names!(source_manifest, upgraded_manifest, models)
+    verify_portable_records!(source_manifest, upgraded_manifest, profile) if source_version >= 9
     verify_counts!(upgraded_manifest, expected_counts)
     Dir.mktmpdir("where-backup-verification") do |work_directory|
       configuration_path = File.join(work_directory, "configuration.json")
@@ -106,6 +124,24 @@ class UpgradeAndVerify
     fail_with("invalid manifest JSON in #{path}: #{error.message}")
   end
 
+  def verify_asset_bytes!(input, output, manifest)
+    manifest.fetch("assets", []).map { |entry| entry.fetch("filename") }.uniq.each do |name|
+      # Info-ZIP uses wildcard patterns even when called without a shell.
+      literal = name.gsub(/[\\*?\[\]]/) { |character| "\\#{character}" }
+      digests = [input, output].map do |archive|
+        digest = Digest::SHA256.new
+        IO.popen(["unzip", "-p", archive, literal], "rb") do |contents|
+          while (chunk = contents.read(64 * 1024))
+            digest.update(chunk)
+          end
+        end
+        fail_with("could not read evidence asset #{name}") unless $?.success?
+        digest.hexdigest
+      end
+      fail_with("evidence asset bytes changed for #{name}") unless digests.first == digests.last
+    end
+  end
+
   def integer_format_version(manifest, label)
     version = manifest["formatVersion"]
     fail_with("#{label} manifest formatVersion must be an integer") unless version.is_a?(Integer)
@@ -121,6 +157,127 @@ class UpgradeAndVerify
     primary_regions = manifest.fetch("primaryRegions", manifest.fetch("trackedRegions", []))
     fail_with("source manifest primaryRegions must be an array") unless primary_regions.is_a?(Array)
     counts.merge("primaryRegions" => primary_regions.length)
+  end
+
+  ACTION_FIELDS = {
+    "evidence" => "addedByDeviceID", "manualDays" => "changedByDeviceID",
+    "dismissedIssues" => "dismissedByDeviceID", "plannedStayRecords" => "changedByDeviceID",
+    "homeRegionRecords" => "changedByDeviceID", "primaryRegions" => "changedByDeviceID",
+    "sampleAttributionRevisions" => "changedByDeviceID",
+  }.freeze
+
+  def role_field(table, row)
+    return ACTION_FIELDS.fetch(table) unless table == "samples"
+    row.fetch("source").keys.intersect?(%w[manual evidenceImplied]) ? "assertedByDeviceID" : "recordingDeviceID"
+  end
+
+  def original_rows(source, table)
+    return source.fetch(table, []) if table != "primaryRegions" || source.key?(table)
+    # The oldest archives carry primary region selection as an ordered list of IDs.
+    source.fetch("trackedRegions", []).map { |id| { "region" => id } }
+  end
+
+  # Count a full profile when it supplied a missing role or the target of an older name. An ID-only
+  # selection can legitimately refer to an installation whose profile hasn't synced.
+  def added_source_profile?(profile, source, result)
+    return false if profile.keys == ["id"]
+    selected = profile.fetch("id").downcase
+    return false if source.fetch("recordingDeviceProfiles", []).any? { |item| item.fetch("id").downcase == selected }
+    used = (ACTION_FIELDS.keys + ["samples"]).any? do |table|
+      restored = result.fetch(table)
+      original_rows(source, table).each_with_index.any? do |row, index|
+        key = role_field(table, row)
+        row[key].nil? && restored[index] && restored[index][key]&.downcase == selected
+      end
+    end
+    names_device = source.fetch("recordingDeviceMetadataChanges", []).any? { |event| event.fetch("deviceID").downcase == selected }
+    return false unless used || names_device
+    unless result.fetch("recordingDeviceProfiles").any? { |row| profile.all? { |field, value| row[field] == value } }
+      fail_with("upgraded archive does not contain the supplied source profile")
+    end
+    true
+  end
+
+  def action_group(table, row, index)
+    return ["evidence", row.dig("source", "evidenceImplied", "id").downcase] if table == "samples" && row.fetch("source").key?("evidenceImplied")
+    return [table, index] if %w[manualDays primaryRegions dismissedIssues].include?(table)
+    [table, row.fetch("id").downcase]
+  end
+
+  # Independently identify the admissible original devices for each backfill.
+  def source_authors(source, profile)
+    known = source.fetch("recordingDeviceProfiles").map { |row| row.fetch("id").downcase }.to_set
+    { "recordingDeviceMetadataChanges" => "changedByDeviceID", "recordingDeviceRemovals" => "removedByDeviceID" }.each do |table, actor|
+      source.fetch(table, []).each { |row| known << row.fetch("deviceID").downcase << row.fetch(actor).downcase }
+    end
+    groups = {}
+    (ACTION_FIELDS.keys + ["samples"]).each do |table|
+      source.fetch(table).each_with_index do |row, index|
+        known << row["recordingDeviceID"].downcase if table == "samples" && row["recordingDeviceID"]
+        actor = row[role_field(table, row)]
+        next unless actor
+        groups[action_group(table, row, index)] = actor.downcase
+        known << actor.downcase
+      end
+    end
+    [groups, profile ? profile.fetch("id").downcase : (known.first if known.one?)]
+  end
+
+  # A v9+ record is already portable. Its existing keys, values and position must
+  # survive exactly. Remove only a verified addition to a previously missing role.
+  def verify_portable_records!(source, result, profile)
+    obsolete = %w[formatVersion recordingDevices recordingDeviceCheckIns recordingPolicyChanges recordingDeviceMetadataChanges recordingDeviceProfiles]
+    expected = source.except(*obsolete)
+    restored = result.except(*obsolete)
+
+    groups, selected = source_authors(source, profile)
+    (ACTION_FIELDS.keys + ["samples"]).each do |table|
+      originals = source.fetch(table)
+      restored[table] = result.fetch(table).map.with_index do |row, index|
+        original = originals[index]
+        fail_with("unexpected #{table} row") unless original
+        key = role_field(table, original)
+        next row if !original[key].nil? || source.fetch("formatVersion") >= 11
+        # v9 already required both GPS capture and correction authors.
+        next row if table == "sampleAttributionRevisions" || key == "recordingDeviceID"
+        author = groups[action_group(table, original, index)]
+        if table == "samples" && original.fetch("source").key?("manual")
+          author ||= original["recordingDeviceID"]&.downcase
+        end
+        author ||= selected
+        unless author && row[key].is_a?(String) && row[key].downcase == author
+          fail_with("upgraded #{table}.#{key} differs from its original installation")
+        end
+        original.key?(key) ? row.merge(key => nil) : row.except(key)
+      end
+    end
+    fail_with("original v9+ manifest values changed during upgrade") unless restored == expected
+  end
+
+  def verify_names!(source, result, models)
+    fail_with("upgraded archive contains obsolete device metadata") if result.key?("recordingDeviceMetadataChanges")
+    originals = source.fetch("recordingDeviceProfiles", []).to_h { |row| [row.fetch("id").downcase, row] }
+    restored_ids = result.fetch("recordingDeviceProfiles").map { |row| row.fetch("id").downcase }
+    fail_with("upgraded archive lost a device profile") unless (originals.keys - restored_ids).empty?
+    events = source.fetch("recordingDeviceMetadataChanges", []).group_by { |row| row.fetch("deviceID").downcase }
+    supplied = models.transform_keys(&:downcase)
+    result.fetch("recordingDeviceProfiles").each do |profile|
+      id = profile.fetch("id").downcase
+      original = originals[id] || {}
+      if source.fetch("formatVersion") >= 7 && originals.key?(id) &&
+         original.except("nickname", "hardwareModelIdentifier") != profile.except("nickname", "hardwareModelIdentifier")
+        fail_with("device registration changed during upgrade")
+      end
+      history = events.fetch(id, [])
+      nicknames = history.select { |row| row.fetch("payload", row)["field"] == "nickname" }
+      latest = nicknames.max_by { |row| [row.fetch("revision"), row.fetch("id").downcase] }
+      expected_name = latest ? latest.fetch("payload", latest)["nickname"] : original["nickname"]
+      model = history.find { |row| row.dig("payload", "field") == "hardwareModelIdentifier" }
+      expected_model = original["hardwareModelIdentifier"] || model&.dig("payload", "hardwareModelIdentifier") || supplied[id.delete_prefix("store://devices/")]
+      unless profile["nickname"] == expected_name && profile["hardwareModelIdentifier"] == expected_model
+        fail_with("upgraded profile lost the selected model or nickname")
+      end
+    end
   end
 
   def verify_counts!(manifest, expected_counts)
@@ -147,7 +304,6 @@ class UpgradeAndVerify
       trackedRegionsCount: manifest.fetch("trackedRegions").length,
       primaryRegionsCount: manifest.fetch("primaryRegions").length,
       deviceProfilesCount: manifest.fetch("recordingDeviceProfiles").length,
-      deviceChangesCount: manifest.fetch("recordingDeviceMetadataChanges").length,
       deviceRemovalsCount: manifest.fetch("recordingDeviceRemovals").length,
       plannedStayRecordsCount: manifest.fetch("plannedStayRecords").length,
       homeRegionRecordsCount: manifest.fetch("homeRegionRecords").length,

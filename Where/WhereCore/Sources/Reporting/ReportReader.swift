@@ -101,7 +101,9 @@ public struct ReportReader: Sendable {
                     start: interval.start.addingTimeInterval(-24 * 60 * 60),
                     end: interval.end.addingTimeInterval(24 * 60 * 60),
                 )
-                let attribution = try await history.attributionSnapshot(attributor)
+                let attribution = try await history.attributionSnapshot(attributor) {
+                    try await store.trackedRegions()
+                }
                 let projection = try await history.projection(
                     in: contextInterval,
                     attributor: attribution,
@@ -146,6 +148,35 @@ public struct ReportReader: Sendable {
     /// rather than merged away.
     public func manualDays(inYear year: Int) async throws -> [DayPresence] {
         try await store.manualDays(in: dayRange(for: year))
+    }
+
+    func regionVisitHistory(
+        through day: CalendarDay,
+        resolvingWith resolver: ElsewhereResolver,
+    ) async throws -> RegionVisitHistory {
+        try await Self.logger.measure(.regionVisitHistory, budget: .seconds(1)) {
+            try Task.checkCancellation()
+            let tomorrow = day.adding(days: 1).startOfDay(in: aggregator.calendar)
+            let (projection, manuals, primaryRegions) = try await store.readSnapshot {
+                let primaryRegions = try await store.primaryRegions()
+                let attribution = try await history.attributionSnapshot(attributor) {
+                    Set(primaryRegions.map(\.region))
+                }
+                let projection = try await history.projection(
+                    in: DateInterval(start: .distantPast, end: tomorrow),
+                    attributor: attribution,
+                )
+                let manuals = try await store.allManualDays().filter { $0.day <= day }
+                return (projection, manuals, primaryRegions)
+            }
+            let visited = try await resolver.visitedRegions(
+                history: projection,
+                manualDays: manuals,
+                primaryRegions: Set(primaryRegions.map(\.region)),
+                calendar: aggregator.calendar,
+            )
+            return RegionVisitHistory(primaryRegions: primaryRegions, visitedRegions: visited)
+        }
     }
 
     /// The raw coordinates recorded inside `region` during `year`, grouped by
@@ -204,6 +235,12 @@ public struct ReportReader: Sendable {
     public func dismissedIssueIDs() async throws -> Set<DataIssueID> {
         try await store.dismissedIssueIDs()
     }
+}
+
+/// A single committed view of ordered tracked regions and named historical presence.
+public struct RegionVisitHistory: Equatable, Sendable {
+    public let primaryRegions: [PrimaryRegion]
+    public let visitedRegions: Set<Region>
 }
 
 /// The one-read bundle `DataIssueScanner` builds a `DataIssueInput` from, so the

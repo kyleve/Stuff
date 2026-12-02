@@ -4,7 +4,7 @@ import LifecycleKit
 import RegionKit
 import Testing
 @_spi(Demo) @_spi(Testing) import WhereCore
-import WhereUI
+@_spi(Testing) import WhereUI
 
 private struct WaitTimeout: Error {}
 
@@ -37,7 +37,7 @@ struct DemoModeTests {
     ) throws -> (WhereModel, ScriptedBootstrap) {
         let bootstrap = try ScriptedBootstrap(services: makeServices())
         return (
-            WhereModel(
+            WhereModel.forTesting(
                 preferences: preferences,
                 installationContextStore: makeInstallationRecordingContextStore(),
                 makeBootstrap: { _ in bootstrap },
@@ -51,7 +51,7 @@ struct DemoModeTests {
     }
 
     private func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -129,7 +129,7 @@ struct DemoModeTests {
         let preferences = makePreferences()
         let (model, bootstrap) = try makeModel(preferences: preferences, now: earlyJanuaryDemoDate)
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let task = Task { @MainActor in await launcher.run() }
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
 
@@ -150,7 +150,7 @@ struct DemoModeTests {
         let preferences = makePreferences()
         let (model, _) = try makeModel(preferences: preferences)
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let task = Task { @MainActor in await launcher.run() }
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
         let scope = try await model.makeDemoScope()
@@ -179,7 +179,7 @@ struct DemoModeTests {
         let (model, bootstrap) = try makeModel(preferences: preferences, now: earlyJanuaryDemoDate)
         model.completeOnboarding()
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         await launcher.run()
         let realScope = try #require(model.activeScope)
         #expect(bootstrap.makeServicesCount == 1)
@@ -224,7 +224,7 @@ struct DemoModeTests {
         let preferences = makePreferences()
         let (model, bootstrap) = try makeModel(preferences: preferences, now: earlyJanuaryDemoDate)
 
-        let launcher = WhereLaunch.makeLauncher(model: model, reason: .userForeground)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
         let launch = Task { @MainActor in await launcher.run() }
         try await waitUntil { launcher.phase.isAwaitingGate(LaunchStepID.onboarding) }
         try await model.activateDemo(model.makeDemoScope())
@@ -263,7 +263,7 @@ struct DemoModeTests {
             session: .current(attributes: [:]),
         )
         let bootstrap = try ScriptedBootstrap(services: makeServices(), logStore: realLogStore)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -317,7 +317,7 @@ struct DemoModeTests {
             session: .current(attributes: [:]),
         )
         let bootstrap = try ScriptedBootstrap(services: makeServices(), logStore: realLogStore)
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },
@@ -361,7 +361,7 @@ struct DemoModeTests {
     @Test func aDemoWorldBuiltButNeverEnteredReceivesNothing() async throws {
         let logSystem = Periscope.isolated()
         let bootstrap = try ScriptedBootstrap(services: makeServices())
-        let model = WhereModel(
+        let model = WhereModel.forTesting(
             preferences: makePreferences(),
             installationContextStore: makeInstallationRecordingContextStore(),
             makeBootstrap: { _ in bootstrap },

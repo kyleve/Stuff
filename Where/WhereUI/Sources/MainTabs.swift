@@ -24,11 +24,6 @@ import SwiftUI
 struct MainTabs: View {
     typealias TabID = MainTabSelection.TabID
 
-    private struct WelcomeTaskID: Hashable {
-        let isActive: Bool
-        let isEnabled: Bool
-    }
-
     @State private var report: YearReportModel
     @State private var recordingWarning: RecordingConfigurationWarningModel
     @State private var welcome: LocationWelcomeModel
@@ -168,14 +163,13 @@ struct MainTabs: View {
             guard isUpdateCheckActive else { return }
             await updates?.refresh(force: false)
         }
-        .task(id: welcomeTaskID) {
+        .task(id: scenePhase == .active) {
             guard allowsWelcomeLookup else { return }
-            guard welcomeTaskID.isEnabled else {
-                welcome.resetIfDisabled()
+            guard scenePhase == .active else {
+                welcome.deactivate()
                 return
             }
-            guard welcomeTaskID.isActive else { return }
-            await welcome.resolve()
+            await welcome.activate(scopeChanged: report.updateRegionWelcomeScope)
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
@@ -198,20 +192,13 @@ struct MainTabs: View {
         scenePhase == .active && !isInDemoMode
     }
 
-    private var welcomeTaskID: WelcomeTaskID {
-        WelcomeTaskID(
-            isActive: scenePhase == .active,
-            isEnabled: report.showsLocationWelcome,
-        )
-    }
-
     private var welcomePresentation: LocationWelcomeModel.Presentation? {
-        guard report.showsLocationWelcome else { return nil }
+        guard report.regionWelcomeScope != .none else { return nil }
         return welcome.presentation
     }
 
     private var welcomeAccessory: LocationWelcomeModel.Accessory? {
-        guard report.showsLocationWelcome, welcomePresentation == nil else { return nil }
+        guard report.regionWelcomeScope != .none, welcomePresentation == nil else { return nil }
         return welcome.accessory
     }
 
@@ -327,7 +314,7 @@ struct MainTabs: View {
         ) -> SnapshotCase {
             let cache = PreviewSupport.snapshotArtworkCache
             let session = PreviewSupport.loadedSession()
-            session.preferences.showsLocationWelcome = false
+            session.preferences.regionWelcomeScope = .none
             let report = YearReportModel(
                 services: session.services,
                 selectedYear: PreviewSupport.year,
@@ -566,7 +553,7 @@ struct MainTabs: View {
                 settle: settle,
                 selection: .locations,
             ) { welcome in
-                welcome.presentForTesting(region: .newYork, greeting: .returnVisit)
+                welcome.presentForTesting(region: .newYork)
             }
             if includeWelcomeYear {
                 snapshot(
@@ -575,7 +562,7 @@ struct MainTabs: View {
                     settle: settle,
                     selection: .year,
                 ) { welcome in
-                    welcome.presentForTesting(region: .newYork, greeting: .returnVisit)
+                    welcome.presentForTesting(region: .newYork)
                 }
             }
             snapshot(

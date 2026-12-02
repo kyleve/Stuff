@@ -15,7 +15,7 @@ struct SimulatedYearTests {
     private static func makeServices() throws -> WhereServices {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        return WhereServices(
+        return WhereServices.forTesting(
             store: store,
             locationSource: source,
             attributor: RegionAttributor(for: [.california, .newYork, .ontario, .europeanUnion]),

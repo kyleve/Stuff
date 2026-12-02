@@ -33,7 +33,9 @@ public struct LocationHistoryReader: Sendable {
         attributor: any RegionAttributing,
     ) async throws -> LocationHistoryProjection {
         try await store.readSnapshot {
-            let attribution = try await attributionSnapshot(attributor)
+            let attribution = try await attributionSnapshot(attributor) {
+                try await store.trackedRegions()
+            }
             let visible = try await samples(in: interval)
                 .sorted { lhs, rhs in
                     if lhs.timestamp != rhs.timestamp {
@@ -66,11 +68,12 @@ public struct LocationHistoryReader: Sendable {
         }
     }
 
-    func attributionSnapshot(_ attributor: any RegionAttributing) async throws
-        -> any RegionAttributing
-    {
+    func attributionSnapshot(
+        _ attributor: any RegionAttributing,
+        trackedRegions: () async throws -> Set<Region>,
+    ) async throws -> any RegionAttributing {
         if let live = attributor as? RegionAttribution {
-            return try await live.snapshot(for: store.trackedRegions())
+            return try await live.snapshot(for: trackedRegions())
         }
         return attributor
     }

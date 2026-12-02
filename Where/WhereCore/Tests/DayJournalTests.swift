@@ -7,6 +7,53 @@ import Testing
 /// backfills, clears, evidence) and the reminder reconcile + widget publish
 /// each one fans out to — the work the controller delegates to `DayJournal`.
 struct DayJournalTests {
+    @Test func assertedPointsKeepTheManualOrEvidenceAuthorWhenRecordingIsOff() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = SampleCorrectionTestSupport.editingDevice
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Date(),
+            recordingChoice: .off,
+            isRejoining: false,
+        )
+        let journal = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        ).journal
+        let contributor = CurrentRecordingDevice.preview.id
+        let evidence = Evidence(
+            kind: .boardingPass,
+            capturedAt: Date(),
+            contentType: .other(nil),
+            addedByDeviceID: contributor,
+        )
+        try await store.perform { try await store.write(evidence: evidence, blob: nil) }
+        let manual = sample(at: "2026-03-15T12:00:00-07:00")
+        let linked = LocationSample(
+            timestamp: manual.timestamp,
+            coordinate: manual.coordinate,
+            horizontalAccuracy: 1,
+            source: .evidenceImplied(id: evidence.id, kind: evidence.kind),
+        )
+        try await journal.ingest([manual, linked])
+        let stored = try await store.allSamples()
+        #expect(stored.first { $0.id == manual.id }?.assertedByDeviceID == device.id)
+        #expect(stored.first { $0.id == linked.id }?.assertedByDeviceID == contributor)
+        #expect(stored.allSatisfy { $0.recordingDeviceID == nil })
+        let missingID = UUID()
+        let orphan = LocationSample(
+            timestamp: manual.timestamp,
+            coordinate: manual.coordinate,
+            horizontalAccuracy: 1,
+            source: .evidenceImplied(id: missingID, kind: .photo),
+        )
+        await #expect(throws: ActionAttributionError.missingEvidence(missingID)) {
+            try await journal.ingest(orphan)
+        }
+        #expect(try await store.allSamples().count == 2)
+    }
+
     @Test(arguments: [false, true])
     func resetToGPSClearsManualOverlayAndWritesCorrectionTombstones(bulk: Bool) async throws {
         let h = try await SampleCorrectionTestSupport.completedFlight()
@@ -32,6 +79,8 @@ struct DayJournalTests {
         let resets = revisions.filter { $0.replacementRegions == nil }
         let raw = FlightTrajectoryFixtures.turningFlight().samples
         #expect(resets.count == raw.count)
+        #expect(Set(resets.map(\.changedByDeviceID)) ==
+            [SampleCorrectionTestSupport.editingDevice.id])
         #expect(Set(resets.map(\.sampleID)) == Set(raw.map(\.id)))
         #expect(try await h.reader.manualDays(inYear: h.day.year).isEmpty)
         let originalRegions = Set(raw
@@ -47,6 +96,7 @@ struct DayJournalTests {
                 id: .init(rawValue: UUID()),
                 sampleID: first.sampleID,
                 updatedAt: first.updatedAt,
+                changedByDeviceID: first.changedByDeviceID,
                 replacementRegions: first.replacementRegions,
             ))
         }
@@ -190,6 +240,10 @@ struct DayJournalTests {
 
         let report = try await h.reader.yearReport(for: 2026)
         #expect(report.totals == [.california: 2, .newYork: 1])
+        let samples = try await h.store.allSamples()
+        #expect(samples.filter(\.source.isGPS)
+            .map(\.recordingDeviceID) == [CurrentRecordingDevice.preview.id])
+        #expect(samples.filter { !$0.source.isGPS }.allSatisfy { $0.recordingDeviceID == nil })
         #expect(await h.reminders.reconcileCount == 1)
         #expect(await h.widgets.publishCount == 1)
     }
@@ -307,11 +361,17 @@ struct DayJournalTests {
 
     @Test func clearYearWipesAndReconciles() async throws {
         let h = try Self.makeHarness(now: { WhereCoreTestSupport.iso("2026-03-15T09:00:00-07:00") })
-        try await h.journal.ingest(sample(at: "2026-03-15T12:00:00-07:00"))
+        let raw = FlightTrajectoryFixtures.sample(401, minutes: 1440, east: 0)
+        try await h.store.perform { try await h.store.add(sample: raw) }
         try await h.journal.clearYear(2026)
 
         #expect(try await h.reader.yearReport(for: 2026).days.isEmpty)
-        #expect(await h.reminders.reconcileCount == 2)
+        #expect(try await h.store.allSamples().isEmpty)
+        let revisions = try await h.store.allSampleAttributionRevisions()
+        #expect(revisions.count == 1)
+        #expect(revisions.first?.sampleID == raw.id)
+        #expect(revisions.first?.changedByDeviceID == CurrentRecordingDevice.preview.id)
+        #expect(await h.reminders.reconcileCount == 1)
     }
 
     @Test func eraseAllDataWipesEveryYearAndReconciles() async throws {
@@ -335,6 +395,7 @@ struct DayJournalTests {
             region: .california,
             note: "SFO → JFK",
             contentType: .plainText,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let blob = Data("ticket pdf".utf8)
         try await h.journal.addEvidence(evidence, blob: blob)

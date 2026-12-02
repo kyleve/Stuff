@@ -40,7 +40,7 @@ A failed cleanup forces the Inspector runtime and keeps the request visible inst
 In the regular runtime, `didFinishLaunching` does the wiring — not a SwiftUI `.task` — because CoreLocation can relaunch the app with no UI at all, and only the delegate callback is guaranteed to run.
 It registers the App Intents dependency, starts logging, and builds a [`LifecycleKit`](../../Shared/LifecycleKit) runner with the reason `.undetermined`, since the UIScene lifecycle cannot yet distinguish a user tap from a headless wake.
 The runner drives the background-safe launch steps immediately and builds no view tree.
-When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground`, starts compatibility polling, verifies access, and activates the admitted session. Duplicate activity values coalesce; inactive/background transitions stop polling and cancel the remaining activation work. The launcher keeps owning its background-safe drive. `RootView` only supplies its scene-specific visibility to the first-reveal presentation.
+When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground`, starts compatibility polling, verifies access, and activates the admitted session. Duplicate activity values coalesce; inactive/background transitions stop polling and cancel the remaining activation work. Arrival alerts use the same aggregate phase. An explicit location launch or a transition to background after foreground use permits delivery. The first scene callback during an ordinary launch cannot establish a background arrival. The launcher keeps owning its background-safe drive. `RootView` only supplies its scene-specific visibility to the first-reveal presentation.
 
 Before either the regular or Inspector runtime receives that callback, the app
 captures diagnostic preferences. It starts Bitdrift only if crash reports,
@@ -105,6 +105,8 @@ before distributing it to installations with synced history.
 4. Update the recording device to the version-2 build so it can advance the shared version.
    A version-2 viewer waits while the shared version is 1. A version-1 reader that
    observes version 2 must update to reopen history.
+
+The device attribution releases use shared-data versions 3 (GPS capture and correction authors) and 4 (device models). Exercise the author and hardware-model fields in CloudKit Development. Verify the published floor and reason on a recorder and an older viewer, then deploy added schema fields before distributing the recorder build. Export the original phone’s history and verify its upgraded archive before cutover.
 
 Builds that predate the gate cannot obey it. A version increase does not make an existing unsupported build safe.
 The protocol stops the entire session after detection. It does not make metadata and SwiftData synchronization atomic across devices.

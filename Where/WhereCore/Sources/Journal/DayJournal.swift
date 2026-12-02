@@ -84,10 +84,27 @@ public actor DayJournal {
     // MARK: - Ingestion
 
     public func ingest(_ sample: LocationSample) async throws {
-        try await store.performInCurrentGeneration {
-            try await store.add(sample: sample)
+        let stored = try await store.performInCurrentGeneration {
+            let stored = try await stamped(sample)
+            try await store.add(sample: stored)
+            return stored
         }
-        await reconcileAfterSampleIngest(sample)
+        await reconcileAfterSampleIngest(stored)
+    }
+
+    private func stamped(_ sample: LocationSample) async throws -> LocationSample {
+        switch sample.source {
+            case .gpsVisit, .gpsSignificantChange:
+                return try sample.recorded(by: currentDeviceID)
+            case .manual:
+                return try sample.asserted(by: currentDeviceID)
+            case let .evidenceImplied(id, _):
+                guard let evidence = try await store
+                    .readSnapshot({ try await store.evidence(withID: id) }),
+                    let author = evidence.addedByDeviceID
+                else { throw ActionAttributionError.missingEvidence(id) }
+                return try sample.asserted(by: author)
+        }
     }
 
     /// Persist many samples in a *single* transaction, rebuilding the widget
@@ -106,10 +123,10 @@ public actor DayJournal {
         try await Self.logger.measure(.ingestBatch, budget: .seconds(5)) {
             try await store.performInCurrentGeneration {
                 for sample in samples {
-                    try await store.add(sample: sample)
+                    try await store.add(sample: stamped(sample))
                 }
                 for day in manualDays {
-                    try await store.setManualDay(day)
+                    try await store.setManualDay(day.changed(by: currentDeviceID))
                 }
             }
         }
@@ -119,10 +136,7 @@ public actor DayJournal {
     // MARK: - Retroactive entry
 
     public func addManualSample(_ sample: LocationSample) async throws {
-        try await store.performInCurrentGeneration {
-            try await store.add(sample: sample)
-        }
-        await reconcileAfterSampleIngest(sample)
+        try await ingest(sample)
     }
 
     public func addManualDay(
@@ -131,7 +145,12 @@ public actor DayJournal {
         audit: ManualEntryAudit?,
     ) async throws {
         let day = CalendarDay(from: date, in: aggregator.calendar)
-        let presence = DayPresence(day: day, regions: regions, audit: audit)
+        let presence = DayPresence(
+            day: day,
+            regions: regions,
+            audit: audit,
+            changedByDeviceID: currentDeviceID,
+        )
         try await store.performInCurrentGeneration {
             try await store.setManualDay(presence)
         }
@@ -153,7 +172,13 @@ public actor DayJournal {
         audit: ManualEntryAudit?,
     ) async throws {
         let day = CalendarDay(from: date, in: aggregator.calendar)
-        let presence = DayPresence(day: day, regions: regions, isAuthoritative: true, audit: audit)
+        let presence = DayPresence(
+            day: day,
+            regions: regions,
+            isAuthoritative: true,
+            audit: audit,
+            changedByDeviceID: currentDeviceID,
+        )
         try await store.performInCurrentGeneration {
             try await store.setManualDay(presence)
         }
@@ -169,10 +194,7 @@ public actor DayJournal {
     /// remain unchanged and delayed older revisions cannot revive the correction.
     public func clearManualDay(date: Date) async throws {
         let day = CalendarDay(from: date, in: aggregator.calendar)
-        try await store.performInCurrentGeneration {
-            try await store.clearManualDay(day)
-            try await resetSampleCorrections(on: day)
-        }
+        try await clearManualOverlayAndResetCorrections(on: day)
         await reconcileAfterDayDataChange()
         Self.logger.clearedManualDay(
             day: .restricted(.dateTime, String(describing: day)),
@@ -194,8 +216,7 @@ public actor DayJournal {
         try await Self.logger.measure(.clearManualDays, budget: .seconds(2)) {
             try await store.performInCurrentGeneration {
                 for day in days {
-                    try await store.clearManualDay(day)
-                    try await resetSampleCorrections(on: day)
+                    try await clearManualOverlayAndResetCorrections(on: day)
                 }
             }
         }
@@ -228,7 +249,12 @@ public actor DayJournal {
             try await store.performInCurrentGeneration {
                 for day in days {
                     try await store.setManualDay(
-                        DayPresence(day: day, regions: regions, audit: audit),
+                        DayPresence(
+                            day: day,
+                            regions: regions,
+                            audit: audit,
+                            changedByDeviceID: currentDeviceID,
+                        ),
                     )
                 }
             }
@@ -242,17 +268,22 @@ public actor DayJournal {
 
     // MARK: - Clearing
 
-    private func resetSampleCorrections(on day: CalendarDay) async throws {
+    private func clearManualOverlayAndResetCorrections(on day: CalendarDay) async throws {
         let start = day.startOfDay(in: aggregator.calendar)
         guard let end = aggregator.calendar.date(byAdding: .day, value: 1, to: start) else {
             preconditionFailure("A valid calendar day must have a successor")
         }
-        let samples = try await store.samples(in: DateInterval(start: start, end: end))
-        try await SampleAttributionReset.write(
-            sampleIDs: Set(samples.filter(\.source.isGPS).map(\.id)),
-            store: store,
-            now: now(),
-        )
+        let interval = DateInterval(start: start, end: end)
+        try await store.performInCurrentGeneration {
+            let samples = try await store.readSnapshot { try await store.samples(in: interval) }
+            try await store.clearManualDay(day)
+            try await SampleAttributionReset.write(
+                sampleIDs: Set(samples.filter(\.source.isGPS).map(\.id)),
+                changedBy: currentDeviceID,
+                store: store,
+                now: now(),
+            )
+        }
     }
 
     public func clearYear(_ year: Int) async throws {
@@ -260,7 +291,11 @@ public actor DayJournal {
         let dayRange = CalendarDay.yearRange(year)
         try await Self.logger.measure(.clearYear, budget: .seconds(5)) {
             try await store.performInCurrentGeneration {
-                try await store.clear(in: interval, manualDays: dayRange)
+                try await store.clear(
+                    in: interval,
+                    manualDays: dayRange,
+                    changedBy: currentDeviceID,
+                )
             }
         }
         await reconcileAfterDayDataChange()
@@ -301,7 +336,7 @@ public actor DayJournal {
 
     public func addEvidence(_ evidence: Evidence, blob: Data? = nil) async throws {
         try await store.performInCurrentGeneration {
-            try await store.write(evidence: evidence, blob: blob)
+            try await store.write(evidence: evidence.added(by: currentDeviceID), blob: blob)
         }
         Self.logger.wroteEvidence(
             id: .restricted(.identifier, String(describing: evidence.id)),
@@ -321,7 +356,7 @@ public actor DayJournal {
 
     public func dismissIssue(id: DataIssueID) async throws {
         try await store.performInCurrentGeneration {
-            try await store.setIssueDismissed(true, id: id)
+            try await store.setIssueDismissed(true, id: id, by: currentDeviceID)
         }
         // Dismissing removes the issue from the unresolved count, so the badge
         // and the "issues to resolve" notification both have to recount. No
@@ -331,7 +366,7 @@ public actor DayJournal {
 
     public func restoreIssue(id: DataIssueID) async throws {
         try await store.performInCurrentGeneration {
-            try await store.setIssueDismissed(false, id: id)
+            try await store.setIssueDismissed(false, id: id, by: currentDeviceID)
         }
         await reconcileIssueState()
     }

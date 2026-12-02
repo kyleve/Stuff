@@ -9,6 +9,263 @@ import Testing
 /// covered by `StoreChangeBroadcasterTests`; here we assert the *store* fires it
 /// on a committed `perform` and stays silent on a rolled-back one.
 struct SwiftDataStoreTests {
+    @Test(arguments: [false, true])
+    func conflictingEvidenceAndAssertionAuthorsRollbackInEitherOrder(
+        evidenceFirst: Bool,
+    ) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let evidence = Evidence(
+            kind: .document,
+            capturedAt: Date(),
+            contentType: .plainText,
+            addedByDeviceID: Self.generationWriterID,
+        )
+        let point = LocationSample(
+            timestamp: evidence.capturedAt,
+            coordinate: Coordinate(latitude: 2, longitude: 2),
+            horizontalAccuracy: 1,
+            source: .evidenceImplied(id: evidence.id, kind: evidence.kind),
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        let blob = Data("document".utf8)
+        if evidenceFirst {
+            try await store.perform { try await store.write(evidence: evidence, blob: blob) }
+            await #expect(throws: ActionAttributionError.conflictingEvidenceAuthor(evidence.id)) {
+                try await store.perform { try await store.add(sample: point) }
+            }
+            #expect(try await store.allSamples().isEmpty)
+            #expect(try await store.evidenceBlob(for: evidence.id) == blob)
+        } else {
+            try await store.perform { try await store.add(sample: point) }
+            await #expect(throws: ActionAttributionError.conflictingEvidenceAuthor(evidence.id)) {
+                try await store.perform { try await store.write(evidence: evidence, blob: blob) }
+            }
+            #expect(try await store.allEvidence().isEmpty)
+            #expect(try await store.allSamples() == [point])
+        }
+    }
+
+    @Test func orphanAssertionsMustAgreeBeforeTheEvidenceArrives() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let evidenceID = UUID()
+        let source = SampleSource.evidenceImplied(id: evidenceID, kind: .document)
+        let first = LocationSample(
+            timestamp: Date(),
+            coordinate: .init(latitude: 2, longitude: 2),
+            horizontalAccuracy: 0,
+            source: source,
+            assertedByDeviceID: Self.generationWriterID,
+        )
+        let second = LocationSample(
+            timestamp: first.timestamp.addingTimeInterval(60),
+            coordinate: .init(latitude: 3, longitude: 3),
+            horizontalAccuracy: 0,
+            source: source,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        let conflict = ActionAttributionError.conflictingEvidenceAuthor(evidenceID)
+        try await store.perform { try await store.add(sample: first) }
+        await #expect(throws: conflict) {
+            try await store.perform { try await store.add(sample: second) }
+        }
+        #expect(try await store.allSamples() == [first])
+
+        let remote = ModelContext(container)
+        remote.insert(SDLocationSample(value: second, generationID: .initial))
+        try remote.save()
+        let reader = SwiftDataStore(modelContainer: container)
+        await #expect(throws: conflict) { try await reader.allSamples() }
+    }
+
+    @Test func partialCloudAuthorsFailRawBackupReads() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let remote = ModelContext(container)
+        let day = DayPresence(day: .init(year: 2026, month: 2, day: 3), regions: [.newYork])
+        let evidence = Evidence(kind: .document, capturedAt: Date(), contentType: .plainText)
+        let point = LocationSample(
+            timestamp: evidence.capturedAt,
+            coordinate: .init(latitude: 1, longitude: 1),
+            horizontalAccuracy: 2,
+            source: .manual,
+        )
+        let dismissal = SDDismissedIssue(
+            key: DataIssueID.borderDrift(day: day.day).storeURL.absoluteString,
+            dismissedAt: evidence.capturedAt,
+            dismissedByDeviceID: Self.generationWriterID,
+            generationID: .initial,
+        )
+        dismissal.dismissedByDeviceID = nil
+        remote.insert(dismissal)
+        remote.insert(SDManualDay(value: day, generationID: .initial))
+        remote.insert(SDEvidence(value: evidence, blob: nil, generationID: .initial))
+        remote.insert(SDLocationSample(value: point, generationID: .initial))
+        try remote.save()
+
+        let store = SwiftDataStore(modelContainer: container)
+        let missing = ActionAttributionError.missingAuthor
+        await #expect(throws: missing) { try await store.allManualDays() }
+        await #expect(throws: missing) { try await store.allEvidence() }
+        await #expect(throws: missing) { try await store.allDismissedIssues() }
+        let missingAssertion = LocationSampleOriginError.missingAssertionDevice(sampleID: point.id)
+        await #expect(throws: missingAssertion) { try await store.allSamples() }
+    }
+
+    @Test(arguments: [false, true])
+    func incomingManualDayOwnsWinningAuditEvenWithoutANote(authoritativeFirst: Bool) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let date = CalendarDay(year: 2026, month: 1, day: 2)
+        let override = DayPresence(
+            day: date,
+            regions: [.newYork],
+            isAuthoritative: true,
+            audit: .init(
+                recordedAt: Date(),
+                note: "Correction",
+                location: nil,
+            ),
+            changedByDeviceID: Self.generationWriterID,
+        )
+        let additive = DayPresence(
+            day: date,
+            regions: [.california],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        let incoming = authoritativeFirst ? additive : override
+        try await store.perform {
+            try await store.setManualDay(authoritativeFirst ? override : additive)
+            try await store.setManualDay(incoming)
+        }
+        let result = try #require(try await store.allManualDays().first)
+        #expect(result.audit == incoming.audit)
+        #expect(result.changedByDeviceID == incoming.changedByDeviceID)
+        #expect(result.isAuthoritative)
+        #expect(result.regions == (authoritativeFirst ? [.newYork, .california] : [.newYork]))
+    }
+
+    @Test func unsignedDurableWritesFailWithoutPartialHistory() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let day = DayPresence(day: .init(year: 2026, month: 1, day: 2), regions: [.newYork])
+        let evidence = Evidence(kind: .document, capturedAt: Date(), contentType: .plainText)
+        await #expect(throws: ActionAttributionError.missingAuthor) {
+            try await store.perform { try await store.setManualDay(day) }
+        }
+        await #expect(throws: ActionAttributionError.missingAuthor) {
+            try await store.perform { try await store.write(evidence: evidence, blob: Data([1])) }
+        }
+        let point = LocationSample(
+            timestamp: Date(),
+            coordinate: .init(latitude: 0, longitude: 0),
+            horizontalAccuracy: 2,
+            source: .manual,
+        )
+        await #expect(throws: LocationSampleOriginError
+            .missingAssertionDevice(sampleID: point.id))
+        {
+            try await store.perform { try await store.add(sample: point) }
+        }
+        #expect(try await store.allManualDays().isEmpty)
+        #expect(try await store.allEvidence().isEmpty)
+        #expect(try await store.allSamples().isEmpty)
+    }
+
+    @Test func restoringAProfileFillsMissingHardwareAndUsesTheArchivedNickname() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let date = Date(timeIntervalSinceReferenceDate: 700_000_000.0.nextUp)
+        let archiveDate = Date(timeIntervalSince1970: date.timeIntervalSince1970)
+        #expect(date != archiveDate)
+
+        let original = RecordingDeviceProfile(
+            id: CurrentRecordingDevice.preview.id,
+            systemName: "iPhone",
+            kind: .phone,
+            registeredAt: date,
+            registrationGenerationID: .initial,
+        )
+        let restored = RecordingDeviceProfile(
+            id: original.id,
+            systemName: original.systemName,
+            kind: .phone,
+            registeredAt: archiveDate,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPhone16,1",
+            nickname: "Travel",
+        )
+        try await store.perform {
+            try await store.addRecordingDeviceProfile(original)
+            try await store.addRecordingDeviceProfile(restored)
+        }
+        #expect(try await store.recordingDeviceProfiles() == [restored])
+        #expect(try await store.recordingDevices().first?.displayName == "Travel")
+
+        var conflict = restored
+        conflict.hardwareModelIdentifier = "iPhone99,1"
+        let conflictingProfile = conflict
+        await #expect(throws: RecordingPersistenceError
+            .conflictingImmutableRecord(id: original.id.rawValue))
+        {
+            try await store
+                .perform { try await store.addRecordingDeviceProfile(conflictingProfile) }
+        }
+
+        try await store
+            .perform { try await store.setRecordingDeviceNickname(nil, for: original.id) }
+        #expect(try await store.recordingDevices().first?.displayName == "iPhone 15 Pro")
+        try await store.perform { try await store.addRecordingDeviceProfile(original) }
+        #expect(try await store.recordingDeviceProfiles().first?
+            .hardwareModelIdentifier == "iPhone16,1")
+    }
+
+    @Test func blankHardwareIsRejectedOnWriteAndFallsBackOnExistingRows() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let invalid = RecordingDeviceProfile(
+            id: CurrentRecordingDevice.preview.id,
+            systemName: "iPhone",
+            kind: .phone,
+            registeredAt: Date(),
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: " \t",
+        )
+        await #expect(throws: RecordingPersistenceError.invalidHardwareModelIdentifier) {
+            try await store.perform { try await store.addRecordingDeviceProfile(invalid) }
+        }
+        let context = ModelContext(container)
+        context.insert(SDRecordingDeviceProfile(value: invalid))
+        try context.save()
+        let profile = try #require(try await store.recordingDeviceProfiles().first)
+        #expect(profile.hardwareModelIdentifier == nil)
+        #expect(profile.displayName == "iPhone")
+    }
+
+    @Test(arguments: [WhereDataGenerationReason.backupReplace, .accountReset])
+    func destructiveRotationClearsNicknamesWhilePreservingProfiles(
+        reason: WhereDataGenerationReason,
+    ) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let profile = RecordingDeviceProfile(
+            id: CurrentRecordingDevice.preview.id,
+            systemName: "iPhone",
+            kind: .phone,
+            registeredAt: Date(timeIntervalSinceReferenceDate: 100),
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPhone16,1",
+            nickname: "Travel",
+        )
+        _ = try await store.perform {
+            try await store.addRecordingDeviceProfile(profile)
+            return try await store.rotateDataGeneration(
+                reason: reason,
+                changedBy: profile.id,
+                at: Date(),
+            )
+        }
+        let retained = try #require(try await store.recordingDeviceProfiles().first)
+        #expect(retained.id == profile.id)
+        #expect(retained.nickname == nil)
+        #expect(retained.displayName == "iPhone 15 Pro")
+    }
+
     @Test func planningRowsRoundTripFlexibleWindowsAndRejectPartialPayloads() throws {
         let stay = try PlannedStay(
             id: .init(rawValue: UUID()),
@@ -37,7 +294,12 @@ struct SwiftDataStoreTests {
     }
 
     @Test func homeRowsDistinguishHistoricalTombstonesFromCorruption() throws {
-        let tombstone = try HomeRegionRecord(id: UUID(), region: nil, updatedAt: Date())
+        let tombstone = try HomeRegionRecord(
+            id: UUID(),
+            region: nil,
+            updatedAt: Date(),
+            changedByDeviceID: WhereCoreTestSupport.authorID,
+        )
         let row = SDHomeRegion(value: tombstone, generationID: .initial)
         #expect(row.toValue() == tombstone)
         row.regionID = "not-a-region"
@@ -53,7 +315,12 @@ struct SwiftDataStoreTests {
         let container = try SwiftDataStore.makeContainer(storage: .inMemory)
         let store = SwiftDataStore(modelContainer: container)
         let stay = try PlannedStayTestSupport.record(stay: PlannedStayTestSupport.stay())
-        let home = try HomeRegionRecord(id: UUID(), region: .california, updatedAt: Date())
+        let home = try HomeRegionRecord(
+            id: UUID(),
+            region: .california,
+            updatedAt: Date(),
+            changedByDeviceID: WhereCoreTestSupport.authorID,
+        )
         try await store.perform {
             try await store.restorePlannedStayRecord(stay)
             try await store.restoreHomeRegionRecord(home)
@@ -145,6 +412,62 @@ struct SwiftDataStoreTests {
         #expect(try await refreshed.allSamples() == [sample])
     }
 
+    @Test @MainActor func storedGPSWithoutARecorderIsUnreadableUntilRepaired() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let context = ModelContext(container)
+        let sample = FlightTrajectoryFixtures.sample(802, minutes: 1, east: 0)
+        let row = SDLocationSample(value: sample, generationID: .initial)
+        row.recordingDeviceID = nil
+        context.insert(row)
+        try context.save()
+        let store = SwiftDataStore(modelContainer: container)
+        let interval = DateInterval(start: sample.timestamp, duration: 1)
+        #expect(try await store.samples(in: interval).isEmpty)
+        await #expect(throws: LocationSampleOriginError
+            .missingRecordingDevice(sampleID: sample.id))
+        {
+            _ = try await store.allSamples()
+        }
+        await #expect(throws: SDLocationSample.IncompleteOrigin.self) {
+            try await store.perform { try await store.add(sample: sample) }
+        }
+
+        row.recordingDeviceID = sample.recordingDeviceID?.rawValue
+        try context.save()
+        let refreshed = SwiftDataStore(modelContainer: container)
+        #expect(try await refreshed.allSamples() == [sample])
+    }
+
+    @Test func sampleOriginIsRequiredAndCannotChangeOnUpsert() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let raw = LocationSample(
+            timestamp: Date(),
+            coordinate: Coordinate(latitude: 40, longitude: -100),
+            horizontalAccuracy: 10,
+            source: .gpsVisit,
+        )
+        await #expect(throws: LocationSampleOriginError.missingRecordingDevice(sampleID: raw.id)) {
+            try await store.perform { try await store.add(sample: raw) }
+        }
+        let original = try raw.recorded(by: CurrentRecordingDevice.preview.id)
+        let other = try raw.recorded(by: RecordingDeviceID(rawValue: UUID()))
+        let manual = LocationSample(
+            id: raw.id,
+            timestamp: raw.timestamp,
+            coordinate: raw.coordinate,
+            horizontalAccuracy: raw.horizontalAccuracy,
+            source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        try await store.perform { try await store.add(sample: original) }
+        for replacement in [other, manual] {
+            await #expect(throws: LocationSampleOriginError.conflictingOrigin(sampleID: raw.id)) {
+                try await store.perform { try await store.add(sample: replacement) }
+            }
+        }
+        #expect(try await store.allSamples() == [original])
+    }
+
     @Test func rawMotionAndAllAttributionStatesRoundTripWithoutChangingTheSample() async throws {
         let store = try SwiftDataStore.inMemory()
         let sample = LocationSample(
@@ -152,6 +475,7 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 40, longitude: -100),
             horizontalAccuracy: 10,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
             motion: LocationMotion(
                 speed: .init(metersPerSecond: 240, accuracyMetersPerSecond: 2),
                 altitude: .init(meters: 11000, accuracyMeters: 10),
@@ -163,6 +487,7 @@ struct SwiftDataStoreTests {
                 id: .init(rawValue: UUID()),
                 sampleID: sample.id,
                 updatedAt: Date(timeIntervalSince1970: 1000 + Double(offset)),
+                changedByDeviceID: Self.generationWriterID,
                 replacementRegions: replacement,
             )
         }
@@ -188,12 +513,14 @@ struct SwiftDataStoreTests {
             id: .init(rawValue: #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))),
             sampleID: sampleID,
             updatedAt: timestamp,
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         let higher = try SampleAttributionRevision(
             id: .init(rawValue: #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))),
             sampleID: sampleID,
             updatedAt: timestamp,
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: nil,
         )
         try await store.perform {
@@ -205,12 +532,16 @@ struct SwiftDataStoreTests {
         #expect(try await store.sampleAttributionRevisions(for: [sampleID]) == [lower, higher])
     }
 
-    @Test func conflictingAttributionRevisionFailsWithoutChangingTheWinner() async throws {
+    @Test(arguments: [false, true])
+    func conflictingAttributionRevisionFailsWithoutChangingTheWinner(
+        differentAuthor: Bool,
+    ) async throws {
         let store = try SwiftDataStore.inMemory()
         let revision = SampleAttributionRevision(
             id: .init(rawValue: UUID()),
             sampleID: UUID(),
             updatedAt: Date(timeIntervalSince1970: 1000),
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         try await store.perform { try await store.addSampleAttributionRevision(revision) }
@@ -218,7 +549,9 @@ struct SwiftDataStoreTests {
             id: revision.id,
             sampleID: revision.sampleID,
             updatedAt: revision.updatedAt,
-            replacementRegions: nil,
+            changedByDeviceID: differentAuthor ? SampleCorrectionTestSupport.editingDevice
+                .id : revision.changedByDeviceID,
+            replacementRegions: differentAuthor ? revision.replacementRegions : nil,
         )
         await #expect(throws: SampleAttributionPersistenceError
             .conflictingRevision(id: revision.id))
@@ -236,11 +569,13 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 40, longitude: -100),
             horizontalAccuracy: 10,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         let revision = SampleAttributionRevision(
             id: .init(rawValue: UUID()),
             sampleID: sample.id,
             updatedAt: timestamp,
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         try await store.perform {
@@ -252,6 +587,7 @@ struct SwiftDataStoreTests {
             try await store.clear(
                 in: DateInterval(start: timestamp, end: timestamp.addingTimeInterval(1)),
                 manualDays: day ... day,
+                changedBy: SampleCorrectionTestSupport.editingDevice.id,
             )
             try await store.addSampleAttributionRevision(revision)
         }
@@ -272,6 +608,7 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 0, longitude: 0),
             horizontalAccuracy: 10,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         try await store.perform {
             try await store.add(sample: sample)
@@ -280,6 +617,7 @@ struct SwiftDataStoreTests {
                     id: .init(rawValue: UUID()),
                     sampleID: sample.id,
                     updatedAt: timestamp.addingTimeInterval(100),
+                    changedByDeviceID: Self.generationWriterID,
                     replacementRegions: nil,
                 ))
             }
@@ -287,7 +625,11 @@ struct SwiftDataStoreTests {
         let day = CalendarDay(from: timestamp, in: Self.calendar)
         let interval = DateInterval(start: timestamp, duration: 1)
         try await store.perform {
-            try await store.clear(in: interval, manualDays: day ... day)
+            try await store.clear(
+                in: interval,
+                manualDays: day ... day,
+                changedBy: SampleCorrectionTestSupport.editingDevice.id,
+            )
         }
         #expect(try await store.allSamples().isEmpty)
 
@@ -299,6 +641,7 @@ struct SwiftDataStoreTests {
                 id: .init(rawValue: UUID()),
                 sampleID: sample.id,
                 updatedAt: timestamp.addingTimeInterval(200),
+                changedByDeviceID: Self.generationWriterID,
                 replacementRegions: [.newYork],
             ))
         }
@@ -316,6 +659,34 @@ struct SwiftDataStoreTests {
         #expect(winner.replacementRegions == nil)
     }
 
+    @Test func overlappingRevisionWritesCannotCommitConflictingAuthors() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let local = SwiftDataStore(modelContainer: container)
+        let remote = SwiftDataStore(modelContainer: container)
+        let staged = SampleAttributionRevision(
+            id: .init(rawValue: UUID()),
+            sampleID: UUID(),
+            updatedAt: Date(timeIntervalSince1970: 1000),
+            changedByDeviceID: Self.generationWriterID,
+            replacementRegions: nil,
+        )
+        let delivered = SampleAttributionRevision(
+            id: staged.id,
+            sampleID: staged.sampleID,
+            updatedAt: staged.updatedAt,
+            changedByDeviceID: SampleCorrectionTestSupport.editingDevice.id,
+            replacementRegions: staged.replacementRegions,
+        )
+        await #expect(throws: WhereStoreReadConflictError.changedDuringTransaction) {
+            try await local.perform {
+                try await local.addSampleAttributionRevision(staged)
+                try await remote
+                    .perform { try await remote.addSampleAttributionRevision(delivered) }
+            }
+        }
+        #expect(try await remote.allSampleAttributionRevisions() == [delivered])
+    }
+
     @Test @MainActor func attributionHistoryIsGenerationScopedAndCorruptionFailsClosed(
     ) async throws {
         let container = try SwiftDataStore.makeContainer(storage: .inMemory)
@@ -324,6 +695,7 @@ struct SwiftDataStoreTests {
             id: .init(rawValue: UUID()),
             sampleID: UUID(),
             updatedAt: Date(timeIntervalSince1970: 1000),
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         try await store.perform { try await store.addSampleAttributionRevision(revision) }
@@ -339,9 +711,8 @@ struct SwiftDataStoreTests {
         try context.save()
         let reader = SwiftDataStore(modelContainer: container)
         #expect(try await reader.allSampleAttributionRevisions().isEmpty)
-        let corrupt = SDSampleAttributionRevision()
-        corrupt.generationID = current.id.rawValue
-        corrupt.id = UUID()
+        let corrupt = SDSampleAttributionRevision(value: revision, generationID: current.id)
+        corrupt.changedByDeviceID = nil
         context.insert(corrupt)
         try context.save()
         let corruptReader = SwiftDataStore(modelContainer: container)
@@ -374,6 +745,7 @@ struct SwiftDataStoreTests {
         date: Date(timeIntervalSince1970: 0),
         in: SwiftDataStoreTests.calendar,
         regions: [.california],
+        changedByDeviceID: CurrentRecordingDevice.preview.id,
     )
 
     @Test func committedWritePingsChanges() async throws {
@@ -427,6 +799,7 @@ struct SwiftDataStoreTests {
                             date: Date(timeIntervalSince1970: TimeInterval(index) * 86400),
                             in: Self.calendar,
                             regions: [.california],
+                            changedByDeviceID: CurrentRecordingDevice.preview.id,
                         ))
                         await observer.exit()
                     }
@@ -449,6 +822,7 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
         let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
@@ -504,16 +878,7 @@ struct SwiftDataStoreTests {
             kind: .tablet,
             registeredAt: date,
             registrationGenerationID: .initial,
-        )
-        let nicknameMetadata = try RecordingDeviceMetadataChange(
-            id: .init(rawValue: #require(UUID(
-                uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC",
-            ))),
-            deviceID: deviceID,
-            revision: 0,
-            changedAt: date,
-            changedByDeviceID: deviceID,
-            payload: .nickname("Home iPad"),
+            nickname: "Home iPad",
         )
         let checkIn = RecordingDeviceCheckIn(
             deviceID: deviceID,
@@ -525,14 +890,11 @@ struct SwiftDataStoreTests {
         try await store.perform {
             try await store.addRecordingDeviceProfile(profile)
             try await store.addRecordingDeviceProfile(profile)
-            try await store.addRecordingDeviceMetadataChange(nicknameMetadata)
-            try await store.addRecordingDeviceMetadataChange(nicknameMetadata)
             try await store.setRecordingDeviceCheckIn(checkIn)
             try await store.setRecordingDeviceCheckIn(checkIn)
         }
 
         #expect(try await store.recordingDeviceProfiles() == [profile])
-        #expect(try await store.recordingDeviceMetadataChanges() == [nicknameMetadata])
         #expect(try await store.recordingDeviceCheckIns() == [checkIn])
         #expect(try await store.recordingDevices() == [RecordingDevice(
             id: deviceID,
@@ -648,16 +1010,7 @@ struct SwiftDataStoreTests {
             kind: .tablet,
             registeredAt: date,
             registrationGenerationID: .initial,
-        )
-        let metadata = try RecordingDeviceMetadataChange(
-            id: .init(rawValue: #require(UUID(
-                uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC",
-            ))),
-            deviceID: deviceID,
-            revision: 0,
-            changedAt: date,
-            changedByDeviceID: deviceID,
-            payload: .nickname("Travel iPad"),
+            nickname: "Travel iPad",
         )
         let checkIn = RecordingDeviceCheckIn(
             deviceID: deviceID,
@@ -668,7 +1021,6 @@ struct SwiftDataStoreTests {
 
         try await store.simulateRemoteRecordingImport(
             profiles: [profile],
-            metadataChanges: [metadata],
             checkIns: [checkIn],
             removals: [],
         )
@@ -681,7 +1033,6 @@ struct SwiftDataStoreTests {
         #expect(await firstPing(remoteChangeStream, within: .seconds(2)))
 
         #expect(try await store.recordingDeviceProfiles() == [profile])
-        #expect(try await store.recordingDeviceMetadataChanges() == [metadata])
         #expect(try await store.recordingDeviceCheckIns() == [checkIn])
         let device = try #require(try await store.recordingDevices().first)
         #expect(device.nickname == "Travel iPad")
@@ -712,29 +1063,11 @@ struct SwiftDataStoreTests {
         #expect(try await store.recordingDeviceCheckIns() == [causallyLater])
     }
 
-    @Test func malformedSyncedAuthorityFailsClosedWhileOtherRowsAreDropped() async throws {
+    @Test func negativeCheckInRevisionsAreDropped() async throws {
         let container = try SwiftDataStore.makeContainer(storage: .inMemory)
         let context = ModelContext(container)
         let deviceID = try #require(UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"))
-        let eventID = try #require(UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"))
         let date = Date(timeIntervalSinceReferenceDate: 100)
-
-        let negativeMetadata = SDRecordingDeviceMetadataChange()
-        negativeMetadata.id = eventID
-        negativeMetadata.deviceID = deviceID
-        negativeMetadata.fieldRaw = RecordingDeviceMetadataField.nickname.rawValue
-        negativeMetadata.revision = -1
-        negativeMetadata.changedAt = date
-        negativeMetadata.changedByDeviceID = deviceID
-
-        let combinedMetadata = SDRecordingDeviceMetadataChange()
-        combinedMetadata.id = UUID()
-        combinedMetadata.deviceID = deviceID
-        combinedMetadata.fieldRaw = "removed-archive-field"
-        combinedMetadata.revision = 0
-        combinedMetadata.changedAt = date
-        combinedMetadata.changedByDeviceID = deviceID
-        combinedMetadata.nickname = "iPad"
 
         let checkIn = SDRecordingDeviceCheckIn()
         checkIn.deviceID = deviceID
@@ -742,13 +1075,10 @@ struct SwiftDataStoreTests {
         checkIn.lastSeenAt = date
         checkIn.statusRaw = RecordingDeviceStatus.off.rawValue
 
-        context.insert(negativeMetadata)
-        context.insert(combinedMetadata)
         context.insert(checkIn)
         try context.save()
         let store = SwiftDataStore(modelContainer: container)
 
-        #expect(try await store.recordingDeviceMetadataChanges().isEmpty)
         #expect(try await store.recordingDeviceCheckIns().isEmpty)
     }
 
@@ -803,25 +1133,20 @@ struct SwiftDataStoreTests {
             capturedAt: date,
             region: .california,
             contentType: .pdf,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let manualDay = DayPresence(
             date: date,
             in: Self.calendar,
             regions: [.california],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let dismissal = DismissedIssue(
             id: .borderDrift(day: manualDay.day),
             dismissedAt: date,
+            dismissedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let texas = try #require(Region(rawValue: "us-TX"))
-        let metadata = try RecordingDeviceMetadataChange(
-            id: .init(rawValue: UUID()),
-            deviceID: deviceID,
-            revision: 0,
-            changedAt: date,
-            changedByDeviceID: deviceID,
-            payload: .nickname("Home iPad"),
-        )
         let checkIn = RecordingDeviceCheckIn(
             deviceID: deviceID,
             revision: 0,
@@ -841,16 +1166,18 @@ struct SwiftDataStoreTests {
         let dismissalRow = SDDismissedIssue(
             key: dismissal.id.storeURL.absoluteString,
             dismissedAt: dismissal.dismissedAt,
+            dismissedByDeviceID: dismissal.dismissedByDeviceID,
             generationID: .initial,
         )
         dismissalRow.generationID = nil
         context.insert(dismissalRow)
-        let regionRow = SDTrackedRegion(regionID: texas.rawValue, generationID: .initial)
+        let regionRow = SDTrackedRegion(
+            regionID: texas.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        )
         regionRow.generationID = nil
         context.insert(regionRow)
-        let metadataRow = SDRecordingDeviceMetadataChange(value: metadata, generationID: .initial)
-        metadataRow.generationID = nil
-        context.insert(metadataRow)
         let checkInRow = SDRecordingDeviceCheckIn(value: checkIn, generationID: .initial)
         checkInRow.generationID = nil
         context.insert(checkInRow)
@@ -867,7 +1194,6 @@ struct SwiftDataStoreTests {
         #expect(try await store.allDismissedIssues() == [dismissal])
         #expect(try await store.dismissedIssueIDs() == [dismissal.id])
         #expect(try await store.trackedRegions() == [texas])
-        #expect(try await store.recordingDeviceMetadataChanges() == [metadata])
         #expect(try await store.recordingDeviceCheckIns() == [checkIn])
     }
 
@@ -892,15 +1218,18 @@ struct SwiftDataStoreTests {
             region: .california,
             note: nil,
             contentType: .pdf,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let manualDay = DayPresence(
             date: date,
             in: Self.calendar,
             regions: [.california],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let dismissal = DismissedIssue(
             id: .borderDrift(day: manualDay.day),
             dismissedAt: date,
+            dismissedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let profile = RecordingDeviceProfile(
             id: deviceID,
@@ -908,16 +1237,6 @@ struct SwiftDataStoreTests {
             kind: .tablet,
             registeredAt: date,
             registrationGenerationID: .initial,
-        )
-        let metadata = try RecordingDeviceMetadataChange(
-            id: .init(rawValue: #require(UUID(
-                uuidString: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD",
-            ))),
-            deviceID: deviceID,
-            revision: 0,
-            changedAt: date,
-            changedByDeviceID: deviceID,
-            payload: .nickname("Home iPad"),
         )
         let checkIn = RecordingDeviceCheckIn(
             deviceID: deviceID,
@@ -955,19 +1274,18 @@ struct SwiftDataStoreTests {
         let dismissalRow = SDDismissedIssue(
             key: dismissal.id.storeURL.absoluteString,
             dismissedAt: dismissal.dismissedAt,
+            dismissedByDeviceID: dismissal.dismissedByDeviceID,
             generationID: .initial,
         )
         dismissalRow.generationID = nil
         remoteContext.insert(dismissalRow)
-        let trackedRegionRow = SDTrackedRegion(regionID: "us-TX", generationID: .initial)
+        let trackedRegionRow = SDTrackedRegion(
+            regionID: "us-TX",
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        )
         trackedRegionRow.generationID = nil
         remoteContext.insert(trackedRegionRow)
-        let metadataRow = SDRecordingDeviceMetadataChange(
-            value: metadata,
-            generationID: .initial,
-        )
-        metadataRow.generationID = nil
-        remoteContext.insert(metadataRow)
         let checkInRow = SDRecordingDeviceCheckIn(value: checkIn, generationID: .initial)
         checkInRow.generationID = nil
         remoteContext.insert(checkInRow)
@@ -990,7 +1308,6 @@ struct SwiftDataStoreTests {
             SwiftDataStore.defaultTrackedRegions,
         ))
         #expect(try await reader.recordingDeviceProfiles() == [profile])
-        #expect(try await reader.recordingDeviceMetadataChanges().isEmpty)
         #expect(try await reader.recordingDeviceCheckIns().isEmpty)
     }
 
@@ -1010,6 +1327,7 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
 
         #expect(currentGeneration.id != staleGenerationID)
@@ -1068,13 +1386,6 @@ struct SwiftDataStoreTests {
         context.insert(staleRegion)
         context.insert(currentRegion)
 
-        let staleMetadata = SDRecordingDeviceMetadataChange()
-        staleMetadata.generationID = WhereDataGenerationID.initial.rawValue
-        let currentMetadata = SDRecordingDeviceMetadataChange()
-        currentMetadata.generationID = current.id.rawValue
-        context.insert(staleMetadata)
-        context.insert(currentMetadata)
-
         let staleCheckIn = SDRecordingDeviceCheckIn()
         staleCheckIn.generationID = WhereDataGenerationID.initial.rawValue
         let currentCheckIn = SDRecordingDeviceCheckIn()
@@ -1102,8 +1413,6 @@ struct SwiftDataStoreTests {
         #expect(try inspectionContext.fetch(FetchDescriptor<SDDismissedIssue>())
             .map(\.generationID) == [initialID])
         #expect(try inspectionContext.fetch(FetchDescriptor<SDTrackedRegion>())
-            .map(\.generationID) == [initialID])
-        #expect(try inspectionContext.fetch(FetchDescriptor<SDRecordingDeviceMetadataChange>())
             .map(\.generationID) == [initialID])
         #expect(try inspectionContext.fetch(FetchDescriptor<SDRecordingDeviceCheckIn>())
             .map(\.generationID) == [initialID])
@@ -1155,6 +1464,7 @@ struct SwiftDataStoreTests {
             date: Date(timeIntervalSinceReferenceDate: 10000),
             in: Self.calendar,
             regions: [.california],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let initialContext = ModelContext(container)
         initialContext.insert(SDWhereDataGeneration(value: first))
@@ -1197,6 +1507,7 @@ struct SwiftDataStoreTests {
             date: Date(timeIntervalSinceReferenceDate: 20000),
             in: Self.calendar,
             regions: [.newYork],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let replacementContext = ModelContext(container)
         replacementContext.insert(SDWhereDataGeneration(value: replacement))
@@ -1233,6 +1544,7 @@ struct SwiftDataStoreTests {
             date: Date(timeIntervalSinceReferenceDate: 20000),
             in: Self.calendar,
             regions: [.newYork],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let store = SwiftDataStore(modelContainer: container)
         let replacement = try await store.perform {
@@ -1302,6 +1614,7 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
         let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
@@ -1351,12 +1664,14 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 0, longitude: 0),
             horizontalAccuracy: 5,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         try await store.perform { try await store.add(sample: sample) }
         let correction = SampleAttributionRevision(
             id: .init(rawValue: UUID()),
             sampleID: sample.id,
             updatedAt: Date(timeIntervalSince1970: 600),
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
@@ -1396,6 +1711,7 @@ struct SwiftDataStoreTests {
             in: Self.calendar,
             regions: [.newYork],
             isAuthoritative: true,
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let remoteContext = ModelContext(container)
         remoteContext.insert(SDManualDay(value: remoteDay, generationID: .initial))
@@ -1421,11 +1737,13 @@ struct SwiftDataStoreTests {
             coordinate: Coordinate(latitude: 0, longitude: 0),
             horizontalAccuracy: 5,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         let correction = SampleAttributionRevision(
             id: .init(rawValue: UUID()),
             sampleID: sample.id,
             updatedAt: Date(timeIntervalSince1970: 600),
+            changedByDeviceID: Self.generationWriterID,
             replacementRegions: [],
         )
         try await store.perform(expectedDataGenerationID: .initial) {
@@ -1481,6 +1799,7 @@ struct SwiftDataStoreTests {
                 coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
                 horizontalAccuracy: 5,
                 source: .manual,
+                assertedByDeviceID: CurrentRecordingDevice.preview.id,
             ),
             generationID: .initial,
         ))
@@ -1554,6 +1873,7 @@ struct SwiftDataStoreTests {
             region: .california,
             note: "Restored metadata",
             contentType: .pdf,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let inactiveBlob = Data("inactive attachment".utf8)
         let remoteContext = ModelContext(container)
@@ -1583,9 +1903,6 @@ struct SwiftDataStoreTests {
         let removalID = try RecordingDeviceRemoval.ID(rawValue: #require(UUID(
             uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB",
         )))
-        let metadataID = try RecordingDeviceMetadataChange.ID(rawValue: #require(UUID(
-            uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC",
-        )))
         let sampleID = try #require(UUID(uuidString: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD"))
         let date = Date(timeIntervalSinceReferenceDate: 200)
         let sample = LocationSample(
@@ -1595,14 +1912,6 @@ struct SwiftDataStoreTests {
             horizontalAccuracy: 5,
             source: .gpsVisit,
             recordingDeviceID: deviceID,
-        )
-        let metadata = try RecordingDeviceMetadataChange(
-            id: metadataID,
-            deviceID: deviceID,
-            revision: 0,
-            changedAt: date,
-            changedByDeviceID: deviceID,
-            payload: .nickname("Home iPad"),
         )
         let removal = RecordingDeviceRemoval(
             id: removalID,
@@ -1620,28 +1929,17 @@ struct SwiftDataStoreTests {
 
         let remoteContext = ModelContext(container)
         remoteContext.insert(SDLocationSample(value: sample, generationID: .initial))
-        remoteContext.insert(SDRecordingDeviceMetadataChange(
-            value: metadata,
-            generationID: .initial,
-        ))
         remoteContext.insert(SDRecordingDeviceRemoval(value: removal, generationID: .initial))
         try remoteContext.save()
 
         try await store.perform(expectedDataGenerationID: currentGeneration.id) {
             try await store.add(sample: sample)
-            try await store.addRecordingDeviceMetadataChange(metadata)
             try await store.addRecordingDeviceRemoval(removal)
         }
 
         let inspectionContext = ModelContext(container)
         let sampleRows = try inspectionContext.fetch(
             FetchDescriptor<SDLocationSample>(predicate: #Predicate { $0.id == sampleID }),
-        )
-        let metadataRawID = metadataID.rawValue
-        let metadataRows = try inspectionContext.fetch(
-            FetchDescriptor<SDRecordingDeviceMetadataChange>(predicate: #Predicate {
-                $0.id == metadataRawID
-            }),
         )
         let removalRawID = removalID.rawValue
         let removalRows = try inspectionContext.fetch(
@@ -1656,12 +1954,9 @@ struct SwiftDataStoreTests {
 
         #expect(sampleRows.count == 2)
         #expect(Set(sampleRows.compactMap(\.generationID)) == expectedGenerationIDs)
-        #expect(metadataRows.count == 2)
-        #expect(Set(metadataRows.compactMap(\.generationID)) == expectedGenerationIDs)
         #expect(removalRows.count == 1)
         #expect(removalRows.first?.generationID == WhereDataGenerationID.initial.rawValue)
         #expect(try await store.allSamples() == [sample])
-        #expect(try await store.recordingDeviceMetadataChanges() == [metadata])
         #expect(try await store.recordingDeviceRemovals() == [removal])
     }
 
@@ -1759,6 +2054,7 @@ struct SwiftDataStoreTests {
                 date: date,
                 in: Self.calendar,
                 regions: [.california],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
         let afterInsert = try await store.allManualDays()
@@ -1771,6 +2067,7 @@ struct SwiftDataStoreTests {
                 date: date,
                 in: Self.calendar,
                 regions: [.newYork],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
         let afterUpdate = try await store.allManualDays()
@@ -1817,6 +2114,7 @@ struct SwiftDataStoreTests {
                     regions: [.newYork],
                     isAuthoritative: true,
                     audit: audit,
+                    changedByDeviceID: CurrentRecordingDevice.preview.id,
                 ),
             )
         }
@@ -1840,6 +2138,7 @@ struct SwiftDataStoreTests {
                 in: Self.calendar,
                 regions: [.california],
                 audit: audit,
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -1872,6 +2171,7 @@ struct SwiftDataStoreTests {
                     regions: [.california],
                     isAuthoritative: true,
                     audit: firstAudit,
+                    changedByDeviceID: CurrentRecordingDevice.preview.id,
                 ),
             )
         }
@@ -1883,6 +2183,7 @@ struct SwiftDataStoreTests {
                     regions: [.newYork],
                     isAuthoritative: false,
                     audit: laterAudit,
+                    changedByDeviceID: CurrentRecordingDevice.preview.id,
                 ),
             )
         }

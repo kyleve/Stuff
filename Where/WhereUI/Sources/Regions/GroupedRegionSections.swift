@@ -1,39 +1,38 @@
 import RegionKit
 import SwiftUI
 
-/// The manual-day form and planning picker show **Your regions**, **Used this year**,
-/// and **More regions**. Each caller supplies its row to toggle day membership
-/// or choose a planning region.
+/// The manual-day form and planning picker share tracked, suggested, and remaining
+/// regions. Each caller supplies its row and the source of its suggestions.
 ///
 /// Empty upper groups are omitted, and "More regions" opens expanded when
 /// there's nothing above it (so the list never appears fully collapsed). The
 /// grouping's membership is stable, so rows never jump as they're toggled.
 struct GroupedRegionSections<Row: View>: View {
     let grouping: RegionGrouping
+    var suggestedTitle: LocalizedStringResource = .regionGroupUsedThisYear
     /// An optional footer under the "Your regions" section (the manual-day form
     /// uses it to explain additive union; the picker leaves it `nil`).
     var yoursFooter: String?
     @ViewBuilder var row: (Region) -> Row
 
-    @State private var showMore = false
-
     var body: some View {
-        Group {
-            if !grouping.primary.isEmpty {
-                PrimaryRegionsSection(regions: grouping.primary, footer: yoursFooter, row: row)
-            }
+        if !grouping.primary.isEmpty {
+            PrimaryRegionsSection(regions: grouping.primary, footer: yoursFooter, row: row)
+        }
 
-            if !grouping.usedThisYear.isEmpty {
-                Section(String(localized: .regionGroupUsedThisYear)) {
-                    ForEach(grouping.usedThisYear, id: \.self, content: row)
-                }
-            }
-
-            Section {
-                MoreRegionsDisclosure(regions: grouping.other, isExpanded: $showMore, row: row)
+        if !grouping.suggested.isEmpty {
+            Section(String(localized: suggestedTitle)) {
+                ForEach(grouping.suggested, id: \.self, content: row)
             }
         }
-        .task { showMore = grouping.hasNoGroupsBeforeOther }
+
+        Section {
+            MoreRegionsDisclosure(
+                regions: grouping.other,
+                initiallyExpanded: grouping.hasNoGroupsBeforeOther,
+                row: row,
+            )
+        }
     }
 }
 
@@ -57,8 +56,14 @@ private struct PrimaryRegionsSection<Row: View>: View {
 
 private struct MoreRegionsDisclosure<Row: View>: View {
     let regions: [Region]
-    @Binding var isExpanded: Bool
+    @State private var isExpanded: Bool
     @ViewBuilder let row: (Region) -> Row
+
+    init(regions: [Region], initiallyExpanded: Bool, @ViewBuilder row: @escaping (Region) -> Row) {
+        self.regions = regions
+        _isExpanded = State(initialValue: initiallyExpanded)
+        self.row = row
+    }
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
@@ -79,7 +84,7 @@ private struct MoreRegionsDisclosure<Row: View>: View {
                     grouping: RegionGrouping(
                         available: [.california, .newYork, .ontario, .europeanUnion, .other],
                         primary: [.california, .newYork],
-                        usedThisYear: [.ontario],
+                        suggested: [.ontario],
                     ),
                     yoursFooter: nil,
                 ) { region in
