@@ -1958,12 +1958,11 @@ private actor ToggleFailingStore: WhereStore {
         try await backing.addRecordingDeviceProfile(profile)
     }
 
-    func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange] {
-        try await backing.recordingDeviceMetadataChanges()
-    }
-
-    func addRecordingDeviceMetadataChange(_ change: RecordingDeviceMetadataChange) async throws {
-        try await backing.addRecordingDeviceMetadataChange(change)
+    func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setRecordingDeviceNickname(nickname, for: deviceID)
     }
 
     func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn] {

@@ -546,7 +546,10 @@ private final class CommittedFailingResetInstallationContextStore:
         onboardingContext
     }
 
-    func confirmInitialRecording(isEnabled _: Bool) throws -> InstallationRecordingContext {
+    func confirmInitialRecording(
+        isEnabled _: Bool,
+        name _: String?,
+    ) throws -> InstallationRecordingContext {
         onboardingContext
     }
 

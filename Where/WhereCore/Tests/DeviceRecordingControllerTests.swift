@@ -64,21 +64,21 @@ struct DeviceRecordingControllerTests {
         let (controller, store, _, _) = try Self.makeController(enabled: false)
         _ = try await controller.register(authorization: .always)
         let remoteID = RecordingDeviceID(rawValue: UUID())
-        try await store.perform {
-            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
-                id: remoteID,
-                systemName: "iPad",
-                kind: .tablet,
-                registeredAt: Self.now,
-                registrationGenerationID: .initial,
-            ))
-        }
-        #expect(try await controller.displayNames()[remoteID] == "iPad")
+        let profile = RecordingDeviceProfile(
+            id: remoteID,
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: Self.now,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPad99,1",
+        )
+        try await store.perform { try await store.addRecordingDeviceProfile(profile) }
+        #expect(try await controller.displayNames()[remoteID] == "iPad99,1")
         _ = try await controller.rename(remoteID, to: "Old tablet")
         _ = try await controller.rename(remoteID, to: "Travel tablet")
         #expect(try await controller.displayNames()[remoteID] == "Travel tablet")
         _ = try await controller.rename(remoteID, to: "  ")
-        #expect(try await controller.displayNames()[remoteID] == "iPad")
+        #expect(try await controller.displayNames()[remoteID] == "iPad99,1")
         _ = try await controller.rename(remoteID, to: "Travel tablet")
 
         _ = try await controller.remove(remoteID)
@@ -86,6 +86,95 @@ struct DeviceRecordingControllerTests {
         #expect(try await controller.displayNames()[remoteID] == "Travel tablet")
         #expect(try await controller.devices().contains { $0.id == remoteID } == false)
         #expect(try await controller.displayNames()[RecordingDeviceID(rawValue: UUID())] == nil)
+    }
+
+    @Test(arguments: ["Renamed", ""])
+    func registrationPreservesASyncedRenameOrClearAfterRelaunch(newName: String) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        ).confirmingInitialRecording(isEnabled: false, name: " Travel Phone ")
+        let first = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        let registration = try await first.recording.register(authorization: .denied)
+        #expect(registration.device.nickname == "Travel Phone")
+        _ = try await first.recording.rename(device.id, to: newName)
+        let relaunched = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        let configuration = try await relaunched.recording.register(authorization: .denied)
+        #expect(configuration.device.displayName == (newName.isEmpty ? "iPhone 15 Pro" : newName))
+        #expect(configuration.device.hardwareModelIdentifier == "iPhone16,1")
+        #expect(configuration.device.status == .off)
+    }
+
+    @Test func registrationRejectsAReusedInstallationIDWithoutChangingTheProfile() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        .confirmingInitialRecording(isEnabled: false, name: "New name")
+        let conflictingProfile = RecordingDeviceProfile(
+            id: device.id,
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: Self.now,
+            registrationGenerationID: .initial,
+        )
+        try await store.perform { try await store.addRecordingDeviceProfile(conflictingProfile) }
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        await #expect(throws: RecordingPersistenceError
+            .conflictingImmutableRecord(id: device.id.rawValue))
+        {
+            try await services.recording.register(authorization: .denied)
+        }
+        #expect(try await store.recordingDeviceProfiles() == [conflictingProfile])
+    }
+
+    @Test func removalBeforeProfileDeliveryPreventsPublishingModelOrInitialName() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = CurrentRecordingDevice.preview
+        let context = InstallationRecordingContext(
+            currentDevice: device,
+            registeredAt: Self.now,
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        .confirmingInitialRecording(isEnabled: false, name: "Retired")
+        try await store.perform {
+            try await store.addRecordingDeviceRemoval(.init(
+                id: .init(rawValue: UUID()),
+                deviceID: device.id,
+                removedAt: Self.now,
+                removedByDeviceID: .init(rawValue: UUID()),
+            ))
+        }
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: context,
+        )
+        await #expect(throws: RecordingPersistenceError.currentDeviceRemoved(device.id)) {
+            try await services.recording.register(authorization: .denied)
+        }
+        #expect(try await store.recordingDeviceProfiles().isEmpty)
     }
 
     @Test func registrationAppliesLocalChoiceAndWritesAdvisoryStatus() async throws {

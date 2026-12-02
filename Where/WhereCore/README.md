@@ -74,8 +74,8 @@ one it belongs to rather than to a god-object:
   token, emoji, typed `RegionSymbol` — and pick order alongside the synced rows) — one row
   per region, defaulting to California, New York and the EU until the user chooses in the onboarding /
   Settings region picker. Recording identity and synced status are split into
-  immutable profiles, append-only nickname events and removal tombstones, and target-owned
-  advisory check-ins rather than one mutable device row. Recording consent stays local.
+  installation profiles, append-only removal tombstones and target-owned advisory check-ins.
+  The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
 - **`WhereDataGeneration`** — the account-wide logical generation that keeps late
   uploads from an offline device from repopulating data after Reset or Replace.
   Each destructive operation appends one immutable node naming every real
@@ -201,8 +201,8 @@ one it belongs to rather than to a god-object:
   Replace durably checkpoint an empty queue before deleting its raw bytes.
 - **`DeviceRecordingController`** — applies this installation's local automatic-recording
   preference and persisted current-On cutoff to its physical `LocationIngestor`, so a late visit
-  from an Off interval remains rejected after relaunch. Immutable profiles, nickname events,
-  target-owned advisory check-ins, and global removal tombstones sync independently. Another
+  from an Off interval remains rejected after relaunch. Installation profiles, target-owned advisory check-ins,
+  and global removal tombstones sync independently. Another
   installation can rename or remove a device identity, but cannot change its recording consent.
   `devices()` supplies active device configurations. `displayNames()` supplies the latest saved names,
   including removed devices, for historical labels.
@@ -343,7 +343,7 @@ one it belongs to rather than to a god-object:
   sidecar tombstone before clearing recovery, so a cold launch can repair a preference write
   that did not reach disk without offering the same archive again.
   Check-ins are deliberately neither exported nor restored because they are live advisory status.
-  Backup format **v9** requires a capture device on GPS samples and an author on correction and reset revisions. An older importer rejects the
+  Backup format **v10** carries each installation’s raw model identifier and current nickname on its profile. It preserves the v9 capture device on GPS samples and the author on correction and reset revisions. An older importer rejects the
   archive before changing any user data, including a manual-only backup moved between
   accounts. Version 8 retains independent stays, date windows, Home choices, optional motion,
   and every sample-attribution revision. Merge preserves revision IDs and timestamps.
@@ -355,9 +355,12 @@ one it belongs to rather than to a god-object:
   Export before upgrading the app. Upgrade the archive offline, then replace-import it.
   Update every syncing installation before editing plans. Older builds use a single
   stay register and can delete independent stays in the shared store.
+- Device labels resolve the current nickname first, then the installation’s model. A known
+  model identifier has a familiar name such as “iPhone 15 Pro”. Other identifiers display
+  verbatim. A removed installation keeps its historical label. Renaming updates the profile directly. Concurrent edits can resolve to the last write. A receiver can hold a sample or correction before the referenced profile arrives.
 - **`InstallationRecordingContext`** — the device-local installation identity,
   explicitly confirmed local recording choice, and stable timestamp for recreating
-  its immutable device profile idempotently.
+  its original device identity. Initial registration also seeds its suggested or custom name.
   `InstallationRecordingContextStoring` keeps the persistence adapter outside
   the domain value.
 - **`WherePreferences`** — persisted user intent (onboarding,

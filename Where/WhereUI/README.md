@@ -383,10 +383,11 @@ journal intent.
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  there is no session behind it: a paged intro and theme selection,
-  then picking up to five regions in the United States and Canada and
-  giving each a look, then verifying this installation's automatic-recording
-  choice. After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
+  setup opens with a paged intro and theme selection. The owner picks and styles up to five
+  regions in the United States and Canada, then confirms this installation's name and
+  automatic-recording choice. Setup suggests the model name and uses the hardware identifier
+  for unknown models. A custom name can be changed or cleared later in Devices.
+  After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
   recommend Off. Only an enabled confirmation requests location permission. A restored device can

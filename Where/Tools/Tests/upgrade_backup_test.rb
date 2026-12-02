@@ -8,6 +8,8 @@ require_relative "../../../.agents/skills/upgrade-where-backup/scripts/upgrade_a
 class UpgradeBackupTest < Minitest::Test
   PHONE = "store://devices/65000000-0000-0000-0000-000000000001"
   TABLET = "store://devices/65000000-0000-0000-0000-000000000002"
+  PHONE_MODELS = { PHONE.delete_prefix("store://devices/") => "iPhone16,1" }.freeze
+  PHONE_MODEL_EVENT_ID = "64347FF5-9708-8B3B-AB2C-B2043FE0FF4F"
   SAMPLE = "70000000-0000-0000-0000-000000000001"
   SECOND_SAMPLE = "70000000-0000-0000-0000-000000000002"
   GENERATION = { "rawValue" => "00000000-0000-0000-0000-0000000000E0" }.freeze
@@ -17,7 +19,7 @@ class UpgradeBackupTest < Minitest::Test
 
     assert_equal CURRENT_FORMAT_VERSION, upgraded.fetch("formatVersion")
     assert_equal [], upgraded.fetch("recordingDeviceProfiles")
-    assert_equal [], upgraded.fetch("recordingDeviceMetadataChanges")
+    refute upgraded.key?("recordingDeviceMetadataChanges")
     assert_equal [], upgraded.fetch("recordingDeviceRemovals")
     assert_equal [], upgraded.fetch("plannedStayRecords")
     assert_equal [], upgraded.fetch("homeRegionRecords")
@@ -53,25 +55,21 @@ class UpgradeBackupTest < Minitest::Test
     manifest = base_manifest(3).merge(
       "recordingDeviceProfiles" => [profile.except("registrationGenerationID").merge("kind" => "other", "registrationEpochID" => GENERATION.dup)],
       "recordingDeviceMetadataChanges" => [{
+        "id" => SAMPLE, "revision" => 1, "changedAt" => 2,
         "field" => "nickname", "deviceID" => PHONE, "changedByDeviceID" => PHONE,
         "nickname" => "Travel iPad",
       }, {
+        "id" => SECOND_SAMPLE, "revision" => 2, "changedAt" => 3,
         "field" => "nickname", "deviceID" => PHONE, "changedByDeviceID" => PHONE,
       }],
     )
 
-    upgraded = upgrade_manifest(manifest)
+    upgraded = upgrade_manifest(manifest, device_models: PHONE_MODELS)
 
     assert_equal CURRENT_FORMAT_VERSION, upgraded.fetch("formatVersion")
-    assert_equal profile.merge("kind" => { "other" => {} }), upgraded.fetch("recordingDeviceProfiles").first
-    assert_equal({
-      "deviceID" => PHONE, "changedByDeviceID" => PHONE,
-      "payload" => { "field" => "nickname", "nickname" => "Travel iPad" },
-    }, upgraded.fetch("recordingDeviceMetadataChanges").first)
-    assert_equal({
-      "deviceID" => PHONE, "changedByDeviceID" => PHONE,
-      "payload" => { "field" => "nickname" },
-    }, upgraded.fetch("recordingDeviceMetadataChanges").last)
+    expected = profile.merge("kind" => { "other" => {} }, "hardwareModelIdentifier" => "iPhone16,1", "nickname" => nil)
+    assert_equal [expected], upgraded.fetch("recordingDeviceProfiles")
+    refute upgraded.key?("recordingDeviceMetadataChanges")
   end
 
   def test_released_v7_and_v8_preserve_manual_only_canadian_history
@@ -85,14 +83,14 @@ class UpgradeBackupTest < Minitest::Test
       "plannedStayRecords" => [], "homeRegionRecords" => [], "sampleAttributionRevisions" => [],
     )
     upgraded = upgrade_manifest(Marshal.load(Marshal.dump(legacy)))
-    assert_equal legacy.merge("formatVersion" => CURRENT_FORMAT_VERSION), upgraded
+    assert_equal legacy.except("recordingDeviceMetadataChanges").merge("formatVersion" => CURRENT_FORMAT_VERSION), upgraded
     ontario = Marshal.load(Marshal.dump(legacy)).merge("formatVersion" => 8)
     ontario.fetch("manualDays").first.fetch("regions") << "ca-ON"
-    assert_equal ontario.merge("formatVersion" => CURRENT_FORMAT_VERSION), upgrade_manifest(ontario)
+    assert_equal ontario.except("recordingDeviceMetadataChanges").merge("formatVersion" => CURRENT_FORMAT_VERSION), upgrade_manifest(ontario)
     assert_empty upgraded.fetch("recordingDeviceProfiles")
     assert_equal upgraded, upgrade_manifest(Marshal.load(Marshal.dump(upgraded)))
     obsolete = { "recordingDevices" => ["old-device"], "recordingDeviceCheckIns" => ["old-check-in"], "recordingPolicyChanges" => ["old-policy"] }
-    assert_equal legacy.merge("formatVersion" => CURRENT_FORMAT_VERSION), upgrade_manifest(legacy.merge(obsolete))
+    assert_equal legacy.except("recordingDeviceMetadataChanges").merge("formatVersion" => CURRENT_FORMAT_VERSION), upgrade_manifest(legacy.merge(obsolete))
     assert_equal upgraded, upgrade_manifest(upgraded.merge(obsolete))
   end
 
@@ -101,7 +99,7 @@ class UpgradeBackupTest < Minitest::Test
     manifest["samples"] = [gps_sample.merge("timestamp" => 1000.25)]
     original = Marshal.load(Marshal.dump(manifest["samples"].first))
 
-    upgraded = upgrade_manifest(manifest, source_profile: profile)
+    upgraded = upgrade_manifest(manifest, source_profile: profile, device_models: PHONE_MODELS)
 
     assert_equal original.merge("recordingDeviceID" => PHONE, "motion" => nil), upgraded.fetch("samples").first
     assert_equal [], upgraded.fetch("sampleAttributionRevisions")
@@ -272,13 +270,13 @@ class UpgradeBackupTest < Minitest::Test
     (1..8).each do |version|
       manifest = version >= 7 ? modern_manifest(version) : base_manifest(version)
       manifest["samples"] = [gps_sample]
-      result = upgrade_manifest(manifest, source_profile: profile)
+      result = upgrade_manifest(manifest, source_profile: profile, device_models: PHONE_MODELS)
       assert_equal PHONE, result.fetch("samples").first.fetch("recordingDeviceID")
-      assert_equal [profile], result.fetch("recordingDeviceProfiles")
-      assert_equal result, upgrade_manifest(Marshal.load(Marshal.dump(result)), source_profile: profile)
+      assert_equal [profile.merge("hardwareModelIdentifier" => "iPhone16,1")], result.fetch("recordingDeviceProfiles")
+      assert_equal result, upgrade_manifest(Marshal.load(Marshal.dump(result)), source_profile: profile, device_models: PHONE_MODELS)
     end
     prototype = base_manifest(7).merge("samples" => [gps_sample], "trackedRegions" => ["california"])
-    result = upgrade_manifest(prototype, source_profile: profile)
+    result = upgrade_manifest(prototype, source_profile: profile, device_models: PHONE_MODELS)
     assert_equal PHONE, result.fetch("samples").first.fetch("recordingDeviceID")
     assert_equal [{ "region" => "us-CA", "appearance" => nil, "order" => 0 }], result.fetch("primaryRegions")
   end
@@ -289,10 +287,10 @@ class UpgradeBackupTest < Minitest::Test
       manifest["recordingDeviceProfiles"] = [profile] if include_profile
       manifest["samples"] = [gps_sample.merge("recordingDeviceID" => PHONE), gps_sample.merge("id" => SECOND_SAMPLE)]
       manifest["sampleAttributionRevisions"] = [revision.merge("sampleID" => SECOND_SAMPLE, "updatedAt" => 50)]
-      result = upgrade_manifest(manifest)
+      result = upgrade_manifest(manifest, device_models: PHONE_MODELS)
       assert_equal [PHONE, PHONE], result.fetch("samples").map { |sample| sample.fetch("recordingDeviceID") }
       assert_equal PHONE, result.fetch("sampleAttributionRevisions").first.fetch("changedByDeviceID")
-      assert_equal include_profile ? [profile] : [], result.fetch("recordingDeviceProfiles")
+      assert_equal include_profile ? [profile.merge("hardwareModelIdentifier" => "iPhone16,1")] : [], result.fetch("recordingDeviceProfiles")
     end
   end
 
@@ -304,10 +302,10 @@ class UpgradeBackupTest < Minitest::Test
       revision.merge("changedByDeviceID" => TABLET), revision.merge("id" => SECOND_SAMPLE),
     ]
     assert_rejected { upgrade_manifest(Marshal.load(Marshal.dump(manifest))) }
-    upgraded = upgrade_manifest(manifest, source_profile: { "id" => PHONE })
+    upgraded = upgrade_manifest(manifest, source_profile: { "id" => PHONE }, device_models: PHONE_MODELS)
     assert_equal [TABLET, PHONE], upgraded.fetch("samples").map { |row| row.fetch("recordingDeviceID") }
     assert_equal [TABLET, PHONE], upgraded.fetch("sampleAttributionRevisions").map { |row| row.fetch("changedByDeviceID") }
-    assert_equal [profile], upgraded.fetch("recordingDeviceProfiles")
+    assert_equal [profile.merge("hardwareModelIdentifier" => "iPhone16,1")], upgraded.fetch("recordingDeviceProfiles")
   end
 
   def test_explicitly_selects_an_observed_id_before_its_profile_arrives
@@ -331,36 +329,36 @@ class UpgradeBackupTest < Minitest::Test
       "sampleAttributionRevisions" => [revision],
     )
     assert_rejected { upgrade_manifest(manifest) }
-    assert_equal PHONE, upgrade_manifest(manifest, source_profile: { "id" => PHONE })
+    assert_equal PHONE, upgrade_manifest(manifest, source_profile: { "id" => PHONE }, device_models: PHONE_MODELS)
       .fetch("sampleAttributionRevisions").first.fetch("changedByDeviceID")
   end
 
   def test_missing_origin_on_a_duplicate_uses_the_same_record_even_with_two_devices
     rows = [gps_sample, gps_sample.merge("recordingDeviceID" => TABLET)]
     manifest = modern_manifest(8).merge("recordingDeviceProfiles" => [profile], "samples" => rows)
-    result = upgrade_manifest(manifest, source_profile: { "id" => PHONE })
+    result = upgrade_manifest(manifest, source_profile: { "id" => PHONE }, device_models: PHONE_MODELS)
     assert_equal [TABLET, TABLET], result.fetch("samples").map { |row| row.fetch("recordingDeviceID") }
-    assert_equal [profile], result.fetch("recordingDeviceProfiles")
+    assert_equal [profile.merge("hardwareModelIdentifier" => "iPhone16,1")], result.fetch("recordingDeviceProfiles")
   end
 
   def test_overlapping_archives_use_one_supplied_immutable_profile_and_skip_unrelated_archives
     source = modern_manifest(8).merge("samples" => [gps_sample])
     driver = UpgradeAndVerify.new(["input.zip", "output.zip"])
     [100, 200].each do |time|
-      result = upgrade_manifest(Marshal.load(Marshal.dump(source)).merge("exportedAt" => time), source_profile: profile)
-      assert_equal [profile], result.fetch("recordingDeviceProfiles")
+      result = upgrade_manifest(Marshal.load(Marshal.dump(source)).merge("exportedAt" => time), source_profile: profile, device_models: PHONE_MODELS)
+      assert_equal [profile.merge("hardwareModelIdentifier" => "iPhone16,1")], result.fetch("recordingDeviceProfiles")
       assert driver.send(:added_source_profile?, profile, source, result)
       result.fetch("recordingDeviceProfiles").clear
       assert_raises(RuntimeError) { driver.send(:added_source_profile?, profile, source, result) }
     end
     empty = modern_manifest(8).merge("samples" => [])
-    assert_empty upgrade_manifest(empty, source_profile: profile).fetch("recordingDeviceProfiles")
+    assert_empty upgrade_manifest(empty, source_profile: profile, device_models: PHONE_MODELS).fetch("recordingDeviceProfiles")
   end
 
   def test_profileless_legacy_record_requires_a_complete_original_profile
     manifest = modern_manifest(8).merge("samples" => [gps_sample])
     assert_rejected { upgrade_manifest(manifest) }
-    assert_rejected { upgrade_manifest(manifest, source_profile: { "id" => PHONE }) }
+    assert_rejected { upgrade_manifest(manifest, source_profile: { "id" => PHONE }, device_models: PHONE_MODELS) }
     assert_rejected { upgrade_manifest(manifest, source_profile: profile.except("registeredAt")) }
     assert_rejected { upgrade_manifest(manifest, source_profile: profile.merge("id" => "not-a-device")) }
   end
@@ -378,7 +376,7 @@ class UpgradeBackupTest < Minitest::Test
       gps_sample.merge("source" => { "manual" => {} }, "recordingDeviceID" => TABLET),
       gps_sample.merge("id" => SECOND_SAMPLE, "source" => { "evidenceImplied" => { "id" => SAMPLE, "kind" => { "photo" => {} } } }),
     ]
-    result = upgrade_manifest(modern_manifest(8).merge("samples" => Marshal.load(Marshal.dump(samples))), source_profile: profile)
+    result = upgrade_manifest(modern_manifest(8).merge("samples" => Marshal.load(Marshal.dump(samples))), source_profile: profile, device_models: PHONE_MODELS)
     assert_equal samples, result.fetch("samples")
     assert_empty result.fetch("recordingDeviceProfiles")
   end
@@ -389,6 +387,8 @@ class UpgradeBackupTest < Minitest::Test
       output = File.join(work, "converted.zip")
       mapping = File.join(work, "phone.json")
       File.write(mapping, JSON.generate(profile))
+      models = File.join(work, "models.json")
+      File.write(models, JSON.generate(PHONE_MODELS))
       asset_bytes = "\x00\xff\x08synthetic".b
       manifest = modern_manifest(8).merge(
         "samples" => [gps_sample],
@@ -401,7 +401,7 @@ class UpgradeBackupTest < Minitest::Test
         assert system("zip", "-q", "-r", input, ".", chdir: staging)
       end
       original = File.binread(input)
-      capture_io { main([input, output, "--source-profile", mapping]) }
+      capture_io { main([input, output, "--source-profile", mapping, "--device-models", models]) }
       verified = File.binread(output)
       assert_equal original, File.binread(input)
       assert_equal asset_bytes, Open3.capture3("unzip", "-p", output, "assets/proof", binmode: true).first
@@ -458,10 +458,70 @@ class UpgradeBackupTest < Minitest::Test
       { "sampleAttributionRevisions" => [PHONE, TABLET].map { |id| revision.merge("changedByDeviceID" => id) } },
     ]
     invalid.each do |fields|
-      assert_rejected { upgrade_manifest(modern_manifest(CURRENT_FORMAT_VERSION).merge(fields), source_profile: profile) }
+      assert_rejected { upgrade_manifest(modern_manifest(CURRENT_FORMAT_VERSION).merge(fields), source_profile: profile, device_models: PHONE_MODELS) }
     end
     known = modern_manifest(CURRENT_FORMAT_VERSION).merge("sampleAttributionRevisions" => [revision.merge("changedByDeviceID" => TABLET)])
     assert_equal known, upgrade_manifest(known)
+  end
+
+  def test_names_collapse_to_profiles_in_revision_and_uuid_order
+    tablet = profile.merge("id" => TABLET, "registeredAt" => 3.125, "systemName" => "iPad", "kind" => { "tablet" => {} })
+    rename = { "id" => SAMPLE, "revision" => 2, "deviceID" => PHONE, "changedByDeviceID" => TABLET,
+               "changedAt" => 1, "payload" => { "field" => "nickname", "nickname" => "Travel Phone" } }
+    clear = rename.merge("id" => SECOND_SAMPLE, "payload" => { "field" => "nickname" })
+    old = rename.merge("revision" => 1, "id" => "00000000-0000-0000-0000-000000000099", "changedAt" => 55)
+    tablet_name = rename.merge("id" => "00000000-0000-0000-0000-000000000066", "deviceID" => TABLET)
+    names = [clear, old, rename, tablet_name, phone_fact]
+    base = modern_manifest(9).merge("recordingDeviceProfiles" => [tablet, profile],
+                                    "recordingDeviceRemovals" => [{ "deviceID" => TABLET, "removedByDeviceID" => PHONE }])
+    models = { TABLET.delete_prefix("store://devices/") => "iPad99,9" }
+    driver = UpgradeAndVerify.new(["in", "out"])
+    [names, names.reverse].each do |events|
+      source = base.merge("recordingDeviceMetadataChanges" => events)
+      result = upgrade_manifest(Marshal.load(Marshal.dump(source)), device_models: models)
+      expected = base.except("recordingDeviceMetadataChanges").merge("formatVersion" => 10, "recordingDeviceProfiles" => [
+        tablet.merge("hardwareModelIdentifier" => "iPad99,9", "nickname" => "Travel Phone"),
+        profile.merge("hardwareModelIdentifier" => "iPhone16,1", "nickname" => nil),
+      ])
+      assert_equal expected, result
+      assert_equal result, upgrade_manifest(Marshal.load(Marshal.dump(result)))
+      driver.send(:verify_names!, source, result, models)
+      corrupt = Marshal.load(Marshal.dump(result))
+      corrupt.fetch("recordingDeviceProfiles").first["nickname"] = "Wrong name"
+      assert_raises(RuntimeError) { driver.send(:verify_names!, source, corrupt, models) }
+    end
+  end
+
+  def test_full_source_profile_recovers_orphaned_nickname_without_an_unattributed_action
+    event = { "id" => SAMPLE, "deviceID" => PHONE, "changedByDeviceID" => TABLET,
+              "revision" => 1, "changedAt" => 1, "payload" => { "field" => "nickname", "nickname" => "Trip" } }
+    source = modern_manifest(9).merge("recordingDeviceMetadataChanges" => [event])
+    result = upgrade_manifest(source, source_profile: profile)
+    assert_equal [profile.merge("nickname" => "Trip")], result.fetch("recordingDeviceProfiles")
+    refute result.key?("recordingDeviceMetadataChanges")
+    driver = UpgradeAndVerify.new(["in", "out"])
+    assert driver.send(:added_source_profile?, profile, source, result)
+    driver.send(:verify_names!, source, result, {})
+    assert_rejected { upgrade_manifest(source) }
+    assert_rejected { upgrade_manifest(source, source_profile: { "id" => PHONE }) }
+    assert_rejected { upgrade_manifest(source, source_profile: profile.merge("id" => TABLET)) }
+  end
+
+  def test_model_mapping_is_optional_but_must_agree_with_known_hardware
+    source = modern_manifest(9).merge("recordingDeviceProfiles" => [profile])
+    assert_equal [profile], upgrade_manifest(source).fetch("recordingDeviceProfiles")
+    assert_rejected { upgrade_manifest(source, device_models: { PHONE => "iPhone16,1" }) }
+    assert_rejected { upgrade_manifest(source, device_models: { PHONE.delete_prefix("store://devices/") => "\u200B\u00a0\n" }) }
+    with_model = source.merge("recordingDeviceMetadataChanges" => [phone_fact])
+    assert_rejected { upgrade_manifest(with_model, device_models: PHONE_MODELS.transform_values { "iPhone99,42" }) }
+    assert_rejected { upgrade_manifest(with_model.merge("recordingDeviceProfiles" => [])) }
+  end
+
+  def test_older_provenance_rules_stay_strict_for_v9
+    source = modern_manifest(9)
+    [{ "samples" => [gps_sample] }, { "sampleAttributionRevisions" => [revision] }].each do |fields|
+      assert_rejected { upgrade_manifest(source.merge(fields), source_profile: profile, device_models: PHONE_MODELS) }
+    end
   end
 
   private
@@ -484,6 +544,13 @@ class UpgradeBackupTest < Minitest::Test
     { "id" => "80000000-0000-0000-0000-000000000001", "sampleID" => SAMPLE, "updatedAt" => 5 }
   end
 
+  def phone_fact
+    {
+      "id" => PHONE_MODEL_EVENT_ID, "revision" => 0, "changedAt" => 0, "deviceID" => PHONE, "changedByDeviceID" => PHONE,
+      "payload" => { "field" => "hardwareModelIdentifier", "hardwareModelIdentifier" => "iPhone16,1" },
+    }
+  end
+
   def profile
     {
       "id" => PHONE, "systemName" => "Original iPhone", "kind" => { "phone" => {} },
@@ -492,7 +559,9 @@ class UpgradeBackupTest < Minitest::Test
   end
 
   def modern_manifest(version)
-    MANIFEST_COLLECTIONS.to_h { |key| [key, []] }.merge("formatVersion" => version, "exportedAt" => 0)
+    tables = MANIFEST_COLLECTIONS.to_h { |key| [key, []] }
+    tables["recordingDeviceMetadataChanges"] = [] if version < 10
+    tables.merge("formatVersion" => version, "exportedAt" => 0)
   end
 
   def base_manifest(version)

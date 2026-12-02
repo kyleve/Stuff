@@ -4,7 +4,6 @@ import Foundation
 struct RecordingDevicePolicySnapshot {
     let generation: WhereDataGeneration
     let profiles: [RecordingDeviceProfile]
-    let metadataChanges: [RecordingDeviceMetadataChange]
     let checkIns: [RecordingDeviceCheckIn]
     let removals: [RecordingDeviceRemoval]
     let currentDeviceResetBarrier: Date?
@@ -19,10 +18,9 @@ struct RecordingDevicePolicyResolver {
         try await store.readSnapshot {
             async let generation = store.dataGeneration()
             async let profiles = store.recordingDeviceProfiles()
-            async let metadataChanges = store.recordingDeviceMetadataChanges()
             async let checkIns = store.recordingDeviceCheckIns()
             async let removals = store.recordingDeviceRemovals()
-            let values = try await (generation, profiles, metadataChanges, checkIns, removals)
+            let values = try await (generation, profiles, checkIns, removals)
             let currentProfile = values.1.first { $0.id == currentDeviceID }
             let resetBarrier: Date? = if let currentProfile {
                 try await store.recordingDeviceResetBarrier(
@@ -34,9 +32,8 @@ struct RecordingDevicePolicyResolver {
             return RecordingDevicePolicySnapshot(
                 generation: values.0,
                 profiles: values.1,
-                metadataChanges: values.2,
-                checkIns: values.3,
-                removals: values.4,
+                checkIns: values.2,
+                removals: values.3,
                 currentDeviceResetBarrier: resetBarrier,
             )
         }
@@ -52,16 +49,6 @@ struct RecordingDevicePolicyResolver {
             localAutomaticRecordingEnabled: localAutomaticRecordingEnabled,
             includeRemoved: includeRemoved,
         )
-    }
-
-    static func latestMetadata(
-        for deviceID: RecordingDeviceID,
-        field: RecordingDeviceMetadataField,
-        in changes: [RecordingDeviceMetadataChange],
-    ) -> RecordingDeviceMetadataChange? {
-        changes
-            .filter { $0.deviceID == deviceID && $0.field == field }
-            .max(by: RecordingDeviceMetadataChange.isOrderedBefore)
     }
 
     static func nextRevision(

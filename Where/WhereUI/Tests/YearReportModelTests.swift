@@ -701,13 +701,15 @@ struct YearReportModelTests {
         let remoteID = RecordingDeviceID(rawValue: UUID())
         let registeredAt = Self.day(2026, 3, 1)
         try await store.perform {
-            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
+            let profile = RecordingDeviceProfile(
                 id: remoteID,
                 systemName: "iPad",
                 kind: .tablet,
                 registeredAt: registeredAt,
                 registrationGenerationID: .initial,
-            ))
+                hardwareModelIdentifier: "iPad13,18",
+            )
+            try await store.addRecordingDeviceProfile(profile)
         }
         let report = YearReportModel(
             services: services,
@@ -715,18 +717,20 @@ struct YearReportModelTests {
             preferences: makePreferences(),
         )
         let flight = FlightReviewTestSupport.flight(recordingSource: .device(remoteID))
-        await store.gateRecordingDevices(afterCalls: 0)
+        let gate = TestStore.OperationGate()
+        await store.gateNextProfileRead(with: gate)
         let refresh = Task { await report.refreshDataIssueCount(force: true) }
-        await store.awaitRecordingDevicesGate()
+        await gate.waitUntilReached()
         report.deactivate()
-        await store.releaseRecordingDevicesGate()
+        await gate.release()
         await refresh.value
         #expect(report
             .flightDeviceLabel(flight) ==
             String(localized: .flightStatusDeviceNamed(remoteID.rawValue.uuidString)))
         await report.refreshDataIssueCount(force: true)
         #expect(report
-            .flightDeviceLabel(flight) == String(localized: .flightStatusDeviceNamed("iPad")))
+            .flightDeviceLabel(flight) ==
+            String(localized: .flightStatusDeviceNamed("iPad (10th generation)")))
     }
 
     @Test func liveFlightNoticeIsCurrentDeviceOnlyAndExpiresWithoutRemovingHistory() throws {

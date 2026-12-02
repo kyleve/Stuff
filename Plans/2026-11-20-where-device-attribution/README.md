@@ -6,8 +6,8 @@ If Travel Phone records a location and Home iPad corrects it, the saved point sh
 
 - **Request.** On November 20, 2026 the owner asked for a plan covering device names, model-based fallback, and the origin of actions and locations. Their existing history comes from one phone. They selected the offline upgrader for old data.
 - **Operation.** On November 27 the owner approved execution of the full series. Plan PR #547 at `41b1b116b` has no review comments or threads. Main is `a6b213ebe`. The owner selected synthetic archives for this run and asked to leave the live two-device CloudKit test pending.
-- **Stage.** Executing [01](01-location-provenance.md) on `codex/where-location-provenance` in the plan worktree. The backup worker owns the offline converter and its checks, the events worker owns correction authors and the identity worker owns GPS persistence and retry. The primary agent owns the Swift archive and version gates, integration, verification, publication and reporting.
-- **Resume.** Verify and publish 01, then execute 02 and refine 03 using their results. [STU-337](https://linear.app/kve/issue/STU-337)
+- **Stage.** [01](01-location-provenance.md) shipped for review in [PR #573](https://github.com/kyleve/Stuff/pull/573) at `be7c927c7`. Executing [02](02-device-names.md) on `codex/where-device-names`. The December revision assigns profile persistence, registration and setup, and offline conversion to separate contributors. The primary agent owns model labels, integration, verification and publication.
+- **Resume.** Verify registration on a generic profile, an upgraded synthetic archive, and setup snapshots. Publish 02 and use its results to refine and execute [03](03-action-attribution.md). [STU-337](https://linear.app/kve/issue/STU-337)
 
 ## User stories
 
@@ -64,7 +64,7 @@ The current horizon covers 01 and 02. Their diagrams and Swift sketches show the
 - The owner chose an editable model-based name, a familiar label for known hardware and the raw identifier for unknown hardware. Existing records and revisions own their author. Existing places that display devices use the same names. Inspection of stored and exported records covers new author fields.
 - Use `RecordingDeviceID` throughout. The field identifies the role of recorder, editor or target. Store IDs with data. Resolve names on read through the existing device registry.
 - Use the [versioning and rollout rules](#versioning-and-rollout) for each independently shipped change. Keep the existing removal, generation and store-notification contracts. [WhereCore contracts](../../Where/WhereCore/AGENTS.md)
-- Keep the hardware identifier with the global installation profile through a field in the existing device metadata table. The immutable profile can then match a profile already synced from the old phone. Nickname edits keep their existing generation boundaries.
+- Keep the hardware identifier and optional nickname on the installation profile. On December 2 the owner accepted last-write-wins nickname edits. Clearing a nickname restores the model label.
 - Use the owner's single-phone assumption only to fill absent information in an offline archive. The importing installation's identity and GPS consent belong to the destination. Existing IDs, timestamps, tombstones, notes and evidence bytes travel with their original records.
 
 ## Versioning and rollout
@@ -102,7 +102,7 @@ Before distributing a cloud-enabled recorder build, exercise its new mirrored fi
 
 Reviewed November 20, 2026 against `1b04fdd2c`. The review traced all seven requirements, compared the two ready plans with their write, restore and name-resolution paths, and checked the later outline against the owner’s retention decision.
 
-- Same-ID profile changes would conflict with a generic profile already in CloudKit. Plan 02 preserves the profile and adds model information to existing metadata. Its restore test starts with that profile already present.
+- Plan 02 now fills the original model on an existing generic profile with the same ID. Its restore test starts with that profile already present.
 - A permanent capture-ID conflict could otherwise keep re-entering the retry queue. Plan 01 distinguishes this failure from a transient save error. Its year-clear case also checks that a retained reset identifies the editor even after the raw fix is deleted.
 - November 27, 2026. Rechecked all three plans against merged main `a6b213ebe`. The November 20 version instructions are superseded. Each incompatible release now appends its own localized reason to the shared-data history. The archive upgrade covers v8 and both v7 paths, with a manual-only Ontario fixture to catch lost region IDs or invented device records. The live verification uses a CloudKit-enabled Development build.
 - **Readiness.** 01 and 02 are ready in order. 03 is an outline awaiting their implementation evidence. All product questions are closed.
