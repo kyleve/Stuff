@@ -427,16 +427,16 @@ enum WhereFormat {
                 )))
             }
         }
-        let format = Date.FormatStyle(
-            date: .omitted,
-            time: .omitted,
-            calendar: calendar,
-            timeZone: calendar.timeZone,
-        ).month(.wide).year()
         return String(localized: .calendarMonthLabelAccessibility(
-            month.startOfMonth.formatted(format),
+            calendarMonthAndYear(month.startOfMonth, calendar: calendar),
             totals.joined(separator: "; "),
         ))
+    }
+
+    static func calendarMonthAndYear(_ date: Date, calendar: Calendar) -> String {
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .month(.wide).year()
+        return date.formatted(format)
     }
 
     static func calendarDateRange(
@@ -586,6 +586,12 @@ enum WhereFormat {
     }
 
     // MARK: Resolution
+
+    static func resolutionReviewDate(_ day: CalendarDay, calendar: Calendar) -> String {
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day().year()
+        return day.startOfDay(in: calendar).formatted(format)
+    }
 
     static func resolutionSectionHeader(_ category: DataIssueCategory) -> String {
         switch category {

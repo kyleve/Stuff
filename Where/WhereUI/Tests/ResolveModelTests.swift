@@ -96,10 +96,29 @@ struct ResolveModelTests {
         await resolve.dismiss(issue)
 
         #expect(resolve.dataIssues.isEmpty)
-        let retained = try #require(resolve.pendingReviews.first)
+        let row = try #require(resolve.flightMonths.first?.rows.first)
+        guard case let .notice(retained) = row else {
+            Issue.record("Expected the same flight day to become informational")
+            return
+        }
         #expect(retained.id == review.id)
+        #expect(retained.isPending)
         #expect(retained.proposal == nil)
         #expect(retained.flights == review.flights)
+    }
+
+    @Test func flightMonthsMixStatusesAndSortMonthsAndDaysNewestFirst() {
+        let resolve = PreviewSupport.flightHistoryResolveModel()
+
+        let months = resolve.flightMonths
+        #expect(months.map(\.id.month) == [11, 10])
+        #expect(months.map { $0.rows.map(\.day.day) } == [[20, 5], [29, 15]])
+        #expect(months.flatMap(\.rows).filter {
+            if case .issue = $0 {
+                return true
+            }
+            return false
+        }.map(\.day.day) == [5])
     }
 
     /// End-to-end: seeded cruise-speed GPS fixes for one day surface a
@@ -169,8 +188,8 @@ struct ResolveModelTests {
         await resolve.load(year: 2026, primaryRegions: [.newYork, .california])
 
         #expect(resolve.dataIssues.allSatisfy { $0.category != .flightDay })
-        #expect(resolve.pendingReviews.count == 1)
-        #expect(resolve.pendingReviews.first?.proposal == nil)
+        #expect(resolve.reviews.count == 1)
+        #expect(resolve.reviews.first?.isPending == true)
     }
 
     /// The empty-state guard: `hasLoaded` starts false and flips once the first

@@ -4151,17 +4151,6 @@
         }
       }
     },
-    "flight.status.completedSection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Completed flights"
-          }
-        }
-      }
-    },
     "flight.status.device.current" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4246,17 +4235,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Open flight information and GPS correction review"
-          }
-        }
-      }
-    },
-    "flight.status.pendingSection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Waiting for arrival"
           }
         }
       }

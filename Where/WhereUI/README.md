@@ -303,8 +303,9 @@ confirmation, and the process reporting model applies and discloses the resultin
 Locations shows a quiet notice for this installation's recent flight evidence.
 Settings → Data Resolution → Flight banner duration controls how long the notice
 stays visible after the flight's last observation. The device-local default is 24 hours.
-The Resolve list keeps pending and completed flight reviews separate from
-its actionable issue count. Historical device labels use the latest saved name, including after device removal.
+Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed reviews do not count as actionable issues. Historical device
+labels use the latest saved name, including after device removal.
 A shared review shows recording devices, the last
 observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
