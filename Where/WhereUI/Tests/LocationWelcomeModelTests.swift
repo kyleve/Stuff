@@ -1,5 +1,6 @@
 import Foundation
 import RegionKit
+import TestHostSupport
 import Testing
 @_spi(Testing) import WhereCore
 @testable import WhereUI
@@ -8,228 +9,156 @@ import Testing
 struct LocationWelcomeModelTests {
     private static let now = Date(timeIntervalSinceReferenceDate: 10000)
 
-    @Test func freshInstallEstablishesAQuietBaselineThatSurvivesRelaunch() async throws {
-        let store = InMemoryKeyValueStore()
-        let fixture = try await fixture(
-            region: .newYork,
-            preferences: WherePreferences(store: store),
-        )
+    @Test func foregroundFixAloneCannotPresentACard() async throws {
+        let source = ScriptedLocationSource()
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let fixture = try await fixture(source: source, preferences: preferences)
+        try source.setNextRequestedLocation(Self.sample(region: .california))
 
         await fixture.model.resolve()
 
         #expect(fixture.model.state == .idle)
-        #expect(fixture.preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
-
-        let relaunched = LocationWelcomeModel(
-            services: fixture.services,
-            preferences: WherePreferences(store: store),
-            now: { Self.now },
-        )
-        await relaunched.resolve()
-
-        #expect(relaunched.state == .idle)
+        #expect(await fixture.services.regionArrivals.pendingCard == nil)
     }
 
-    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
-    func restoredHistoryEstablishesAQuietLiveBaseline(
-        strategy: BackupCoordinator.ImportStrategy,
+    @Test func pendingArrivalRequiresAMatchingForegroundFixAndDismissalConsumesOnlyItsCard(
     ) async throws {
-        let original = try fixtureWithoutRecording(region: .california)
-        try await original.services.journal.addManualDay(
-            date: Date(timeIntervalSinceReferenceDate: 0),
-            regions: [.california],
-            audit: nil,
-        )
-        let url = try await original.services.backup.exportBackup()
-        defer {
-            do {
-                try FileManager.default.removeItem(at: url.deletingLastPathComponent())
-            } catch {
-                Issue.record(error)
-            }
-        }
-        let restored = try fixtureWithoutRecording(region: .newYork)
-        let summary = try await restored.services.backup.importBackup(
-            from: url,
-            strategy: strategy,
-        ) { _ in }
-        try await restored.services.backup.acknowledgeOnboardingImport()
-        try await restored.services.ingestor.authorizeRecording()
-        #expect(summary.manualDayCount == 1)
-
-        await restored.model.resolve()
-
-        #expect(restored.model.state == .idle)
-        #expect(restored.preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
-
-        let arrival = try await fixture(region: .california, preferences: restored.preferences)
-        await arrival.model.resolve()
-
-        #expect(arrival.model.presentation == .init(region: .california, greeting: .returnVisit))
-    }
-
-    @Test func dismissalPersistsAndSuppressesTheSameRegion() async throws {
-        let baseline = try await fixture(region: .newYork)
-        await baseline.model.resolve()
-        let fixture = try await fixture(region: .california, preferences: baseline.preferences)
-        await fixture.model.resolve()
-        #expect(fixture.model.presentation == .init(region: .california, greeting: .returnVisit))
-        #expect(fixture.preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
-        fixture.model.dismiss()
-
-        let relaunched = LocationWelcomeModel(
-            services: fixture.services,
-            preferences: fixture.preferences,
-            now: { Self.now },
-        )
-        await relaunched.resolve()
-
-        #expect(fixture.preferences.locationWelcomeHistory == .init(lastRegion: .california))
-        #expect(relaunched.presentation == nil)
-    }
-
-    @Test func differentRegionPresentsAReturnGreeting() async throws {
+        let source = ScriptedLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        preferences.locationWelcomeHistory = .init(lastRegion: .california)
-        let fixture = try await fixture(region: .newYork, preferences: preferences)
-
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let fixture = try await fixture(source: source, preferences: preferences)
+        let visit = try Self.sample(region: .california, secondsAgo: 10, source: .gpsVisit)
+        source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
+        try await waitUntil {
+            await fixture.services.ingestor.testingHasConsumedSample(id: visit.id)
+        }
+        try source.setNextRequestedLocation(Self.sample(region: .california))
         await fixture.model.resolve()
+        #expect(fixture.model.presentation == .init(region: .california))
 
-        #expect(fixture.model.presentation == .init(region: .newYork, greeting: .returnVisit))
+        source.setNextRequestedLocationResult(.unavailable(.timeout))
+        await fixture.model.resolve()
+        #expect(fixture.model.presentation == nil)
+        #expect(await fixture.services.regionArrivals.pendingCard?.region == .california)
+
+        try source.setNextRequestedLocation(Self.sample(region: .california))
+        await fixture.model.resolve()
+        #expect(fixture.model.presentation?.region == .california)
+        fixture.model.dismiss()
+        try await waitUntil { await fixture.services.regionArrivals.pendingCard == nil }
+        await fixture.model.resolve()
+        #expect(fixture.model.presentation == nil)
     }
 
-    @Test func undismissedWelcomeIsRevalidatedOnEachActivation() async throws {
+    @Test func sceneStaysSubscribedWhenAStopIsConfirmedAfterOpening() async throws {
         let source = GatedCurrentLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
-        let services = try Self.services(locationSource: source)
-        try await services.ingestor.authorizeRecording()
-        let model = LocationWelcomeModel(
-            services: services,
-            preferences: preferences,
-            now: { Self.now },
-        )
-
-        let first = Task { await model.resolve() }
+        let fixture = try await fixture(source: source, preferences: preferences)
+        // Deliver the current place before independent evidence confirms the new stop.
+        let active = Task { await fixture.model.activate(scopeChanged: { _ in }) }
+        defer { active.cancel() }
         await source.waitUntilRequestCount(1)
-        try await source.resolveRequest(at: 0, with: Self.sample(region: .california))
-        await first.value
-        #expect(model.presentation == .init(region: .california, greeting: .returnVisit))
-
-        let second = Task { await model.resolve() }
+        try await source.resolveRequest(at: 0, with: Self.sample(region: .newYork, secondsAgo: 20))
+        try await waitUntil { fixture.model.state == .idle }
+        let visit = try Self.sample(region: .california, secondsAgo: 10, source: .gpsVisit)
+        await source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
         await source.waitUntilRequestCount(1)
-        #expect(model.presentation == nil)
-        try await source.resolveRequest(at: 0, with: Self.sample(region: .california))
-        await second.value
-        #expect(model.presentation == .init(region: .california, greeting: .returnVisit))
-        #expect(preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
+        let fresh = try Self.sample(region: .california)
+        // Core Location supplies the same acquisition both to its waiter and to passive ingestion.
+        await source.resolveRequest(at: 0, with: fresh)
+        await source.emit(fresh)
+        try await waitUntil {
+            await fixture.services.ingestor.testingHasConsumedSample(id: fresh.id)
+        }
+        try await waitUntil { fixture.model.presentation?.region == .california }
+        await fixture.services.regionArrivals.setScope(.none)
+        try await waitUntil { fixture.model.presentation == nil }
+    }
 
-        let third = Task { await model.resolve() }
+    @Test func newStopDuringFailedForegroundLookupStillPresents() async throws {
+        let source = GatedCurrentLocationSource()
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let fixture = try await fixture(source: source, preferences: preferences)
+        let active = Task { await fixture.model.activate(scopeChanged: { _ in }) }
+        defer { active.cancel() }
         await source.waitUntilRequestCount(1)
+
+        let visit = try Self.sample(region: .california, secondsAgo: 10, source: .gpsVisit)
+        await source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
+        await source.waitUntilRequestCount(2)
+        let fresh = try Self.sample(region: .california)
+        await source.resolveRequest(at: 1, with: fresh)
+        await source.emit(fresh)
+        try await waitUntil {
+            await fixture.services.regionArrivals.pendingCard?.region == .california
+        }
         await source.resolveRequest(at: 0, with: .unavailable(.timeout))
-        await third.value
-        #expect(model.state == .idle)
+
+        try await waitUntil { fixture.model.presentation?.region == .california }
     }
 
     @Test(arguments: [true, false])
-    func appearanceResetAllowsTheSameRegionToWelcomeAgainWhenEnabled(isEnabled: Bool) async throws {
-        let fixture = try await fixture(region: .california)
-        await fixture.model.resolve()
-        fixture.model.dismiss()
-        await fixture.model.resolve()
-        #expect(fixture.model.presentation == nil)
-
-        let report = YearReportModel(
-            services: fixture.services,
-            selectedYear: 2026,
-            preferences: fixture.preferences,
-        )
-        report.showsLocationWelcome = isEnabled
-        report.resetLocationWelcome()
-
-        #expect(fixture.preferences.locationWelcomeHistory == .init(lastRegion: nil))
-        #expect(fixture.preferences.showsLocationWelcome == isEnabled)
-        #expect(fixture.model.presentation == nil)
-
-        await fixture.model.resolve()
-
-        #expect(fixture.model.presentation == (isEnabled ? .init(
-            region: .california,
-            greeting: .first,
-        ) : nil))
-    }
-
-    @Test func inactiveRecordingDoesNotPresent() async throws {
-        let fixture = try fixtureWithoutRecording(region: .california)
-
-        await fixture.model.resolve()
-        #expect(fixture.model.presentation == nil)
-        #expect(fixture.preferences.locationWelcomeHistory == nil)
-    }
-
-    @Test func disabledPreferenceDoesNotPresent() async throws {
-        let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        preferences.showsLocationWelcome = false
-        let fixture = try await fixture(region: .california, preferences: preferences)
-
-        await fixture.model.resolve()
-
-        #expect(fixture.model.presentation == nil)
-        #expect(fixture.preferences.locationWelcomeHistory == nil)
-    }
-
-    @Test func disabledDuringResolutionDoesNotPublishALateWelcome() async throws {
+    func reopeningRecordingAuthorityRechecksPendingCardWhileTheSceneStaysActive(
+        suspendedBeforeActivation: Bool,
+    ) async throws {
         let source = GatedCurrentLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        let services = try Self.services(locationSource: source)
-        try await services.ingestor.authorizeRecording()
-        let model = LocationWelcomeModel(
-            services: services,
-            preferences: preferences,
-            now: { Self.now },
-        )
-        let task = Task { await model.resolve() }
-        await source.waitUntilRequestCount(1)
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let fixture = try await fixture(source: source, preferences: preferences)
+        let ingestor = fixture.services.ingestor
+        let visit = try Self.sample(region: .california, secondsAgo: 30, source: .gpsVisit)
+        await source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
+        try await waitUntil { await source.waitingRequestCount == 1 }
+        let fresh = try Self.sample(region: .california, secondsAgo: 20)
+        await source.resolveRequest(at: 0, with: fresh)
+        await source.emit(fresh)
+        try await waitUntil {
+            await fixture.services.regionArrivals.pendingCard?.region == .california
+        }
 
-        preferences.showsLocationWelcome = false
-        try await source.resolveRequest(
-            at: 0,
-            with: Self.sample(region: .california),
-        )
-        await task.value
-
-        #expect(model.presentation == nil)
-        #expect(preferences.locationWelcomeHistory == nil)
+        if suspendedBeforeActivation {
+            await ingestor.revokeRecordingAuthorization()
+        }
+        var subscribed = false
+        let active = Task { await fixture.model.activate { _ in subscribed = true } }
+        defer { active.cancel() }
+        try await waitUntil { subscribed }
+        if !suspendedBeforeActivation {
+            try await waitUntil { await source.waitingRequestCount == 1 }
+            await ingestor.revokeRecordingAuthorization()
+        }
+        try await ingestor.authorizeRecording()
+        if !suspendedBeforeActivation {
+            // The held pre-suspension lookup cannot validate the restored card.
+            await source.resolveRequest(at: 0, with: .unavailable(.timeout))
+        }
+        try await waitUntil { await source.waitingRequestCount == 1 }
+        #expect(fixture.model.presentation == nil)
+        try await source.resolveRequest(at: 0, with: Self.sample(region: .california))
+        try await waitUntil { fixture.model.presentation?.region == .california }
     }
 
-    @Test func cancelledResolutionDoesNotPublishALateRegion() async throws {
+    @Test func disabledOrCancelledLookupCannotPublishALateCard() async throws {
         let source = GatedCurrentLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        let services = try Self.services(locationSource: source)
-        try await services.ingestor.authorizeRecording()
-        let model = LocationWelcomeModel(
-            services: services,
-            preferences: preferences,
-            now: { Self.now },
-        )
-        let task = Task { await model.resolve() }
+        let fixture = try await fixture(source: source, preferences: preferences)
+        let task = Task { await fixture.model.resolve() }
         await source.waitUntilRequestCount(1)
-
+        await fixture.services.regionArrivals.setScope(.none)
         task.cancel()
-        try await source.resolveRequest(
-            at: 0,
-            with: Self.sample(region: .california),
-        )
+        try await source.resolveRequest(at: 0, with: Self.sample(region: .california))
         await task.value
-
-        #expect(model.presentation == nil)
-        #expect(preferences.locationWelcomeHistory == nil)
+        #expect(fixture.model.presentation == nil)
+        #expect(await fixture.services.regionArrivals.pendingCard == nil)
     }
 
     @Test func delayedAcquisitionShowsLocatingAccessory() async throws {
         let source = GatedCurrentLocationSource()
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        let services = try Self.services(locationSource: source)
+        let services = try Self.services(locationSource: source, preferences: preferences)
         try await services.ingestor.authorizeRecording()
         let model = LocationWelcomeModel(
             services: services,
@@ -239,7 +168,7 @@ struct LocationWelcomeModelTests {
         )
         let task = Task { await model.resolve() }
         await source.waitUntilRequestCount(1)
-        await waitUntil { model.accessory == .locating }
+        try await waitUntil { model.accessory == .locating }
 
         #expect(model.state == .locating(showsProgress: true))
 
@@ -285,62 +214,23 @@ struct LocationWelcomeModelTests {
 
         #expect(fixture.model.state == .idle)
         #expect(fixture.preferences.locationWelcomeHistory == nil)
-
-        let recovered = try await self.fixture(region: .newYork, preferences: fixture.preferences)
-        await recovered.model.resolve()
-
-        #expect(recovered.model.state == .idle)
-        #expect(recovered.preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
-    }
-
-    @Test(arguments: [false, true])
-    func newerResolutionWinsWhenRequestsFinishOutOfOrder(hasBaseline: Bool) async throws {
-        let source = GatedCurrentLocationSource()
-        let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        if hasBaseline {
-            preferences.locationWelcomeHistory = .init(lastRegion: .california)
-        }
-        let services = try Self.services(locationSource: source)
-        try await services.ingestor.authorizeRecording()
-        let model = LocationWelcomeModel(
-            services: services,
-            preferences: preferences,
-            now: { Self.now },
-        )
-        let first = Task { await model.resolve() }
-        await source.waitUntilRequestCount(1)
-        let second = Task { await model.resolve() }
-        await source.waitUntilRequestCount(2)
-
-        try await source.resolveRequest(at: 1, with: Self.sample(region: .newYork))
-        await second.value
-        try await source.resolveRequest(at: 0, with: Self.sample(region: .california))
-        await first.value
-
-        if hasBaseline {
-            #expect(model.presentation == .init(region: .newYork, greeting: .returnVisit))
-            #expect(preferences.locationWelcomeHistory == .init(lastRegion: .california))
-        } else {
-            #expect(model.state == .idle)
-            #expect(preferences.locationWelcomeHistory == .init(lastRegion: .newYork))
-        }
-    }
-
-    private func fixture(
-        region: Region,
-        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
-    ) async throws -> Fixture {
-        let fixture = try fixtureWithoutRecording(region: region, preferences: preferences)
-        try await fixture.services.ingestor.authorizeRecording()
-        return fixture
     }
 
     private func fixture(result: CurrentLocationResult) async throws -> Fixture {
         let source = ScriptedLocationSource()
         source.setNextRequestedLocationResult(result)
-        let preferences = WherePreferences(store: InMemoryKeyValueStore())
-        let services = try Self.services(locationSource: source)
-        try await services.ingestor.authorizeRecording()
+        return try await fixture(
+            source: source,
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
+        )
+    }
+
+    private func fixture(
+        source: any LocationSource,
+        preferences: WherePreferences,
+    ) async throws -> Fixture {
+        let services = try Self.services(locationSource: source, preferences: preferences)
+        try await services.ingestor.start()
         return Fixture(
             model: LocationWelcomeModel(
                 services: services,
@@ -352,48 +242,42 @@ struct LocationWelcomeModelTests {
         )
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async {
-        while condition() == false {
-            await Task.yield()
+    private func waitUntil(_ condition: @MainActor () async -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while await !condition() {
+            guard ContinuousClock.now < deadline
+            else { throw TestHostError("Timed out waiting for welcome state") }
+            try await Task.sleep(for: .milliseconds(10))
         }
     }
 
-    private func fixtureWithoutRecording(
-        region: Region,
-        preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
-    ) throws -> Fixture {
-        let source = ScriptedLocationSource()
-        try source.setNextRequestedLocation(Self.sample(region: region))
-        let services = try Self.services(locationSource: source)
-        return Fixture(
-            model: LocationWelcomeModel(
-                services: services,
-                preferences: preferences,
-                now: { Self.now },
-            ),
-            services: services,
-            preferences: preferences,
-        )
-    }
-
-    private static func services(locationSource: any LocationSource) throws -> WhereServices {
-        try WhereServices(
+    private static func services(
+        locationSource: any LocationSource,
+        preferences: WherePreferences,
+    ) throws -> WhereServices {
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: locationSource,
+            preferences: preferences,
+            now: { Self.now },
         )
     }
 
-    private static func sample(region: Region) throws -> LocationSample {
+    private static func sample(
+        region: Region,
+        secondsAgo: TimeInterval = 0,
+        source: SampleSource = .gpsSignificantChange,
+    ) throws -> LocationSample {
         let coordinates = [
             Region.california: Coordinate(latitude: 37.7749, longitude: -122.4194),
             Region.newYork: Coordinate(latitude: 40.7128, longitude: -74.0060),
         ]
         let coordinate = try #require(coordinates[region])
         return LocationSample(
-            timestamp: now,
+            timestamp: now.addingTimeInterval(-secondsAgo),
             coordinate: coordinate,
             horizontalAccuracy: 5,
-            source: .gpsSignificantChange,
+            source: source,
         )
     }
 

@@ -13,7 +13,6 @@ struct BackupServiceTests {
         let trackedRegionsCount: Int
         let primaryRegionsCount: Int
         let deviceProfilesCount: Int
-        let deviceChangesCount: Int
         let deviceRemovalsCount: Int
         let plannedStayRecordsCount: Int
         let homeRegionRecordsCount: Int
@@ -57,8 +56,6 @@ struct BackupServiceTests {
         #expect(result.archive.trackedRegions.count == configuration.trackedRegionsCount)
         #expect(result.archive.primaryRegions.count == configuration.primaryRegionsCount)
         #expect(result.archive.recordingDeviceProfiles.count == configuration.deviceProfilesCount)
-        #expect(result.archive.recordingDeviceMetadataChanges.count == configuration
-            .deviceChangesCount)
         #expect(result.archive.recordingDeviceRemovals.count == configuration.deviceRemovalsCount)
         #expect(result.archive.plannedStayRecords.count == configuration.plannedStayRecordsCount)
         #expect(result.archive.homeRegionRecords.count == configuration.homeRegionRecordsCount)
@@ -88,13 +85,10 @@ struct BackupServiceTests {
                 coordinate: Coordinate(latitude: 40.7128, longitude: -74.0060),
                 horizontalAccuracy: 10,
                 source: .evidenceImplied(id: evidenceWithBlobId, kind: .boardingPass),
+                assertedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
     }
-
-    private static let recordingMetadataID = RecordingDeviceMetadataChange.ID(
-        rawValue: UUID(uuidString: "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE")!,
-    )
 
     private static func recordingDeviceProfileFixtures() -> [RecordingDeviceProfile] {
         [
@@ -104,19 +98,8 @@ struct BackupServiceTests {
                 kind: .tablet,
                 registeredAt: exportDate,
                 registrationGenerationID: .initial,
-            ),
-        ]
-    }
-
-    private static func recordingDeviceMetadataFixtures() -> [RecordingDeviceMetadataChange] {
-        [
-            RecordingDeviceMetadataChange(
-                id: recordingMetadataID,
-                deviceID: recordingDeviceID,
-                revision: 0,
-                changedAt: exportDate,
-                changedByDeviceID: recordingDeviceID,
-                payload: .nickname("Travel iPad"),
+                hardwareModelIdentifier: "iPad13,18",
+                nickname: "Travel iPad",
             ),
         ]
     }
@@ -153,7 +136,6 @@ struct BackupServiceTests {
             trackedRegions: [],
             primaryRegions: [],
             recordingDeviceProfiles: recordingDeviceProfileFixtures(),
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -170,6 +152,7 @@ struct BackupServiceTests {
                 id: .init(rawValue: UUID()),
                 sampleID: sampleID,
                 updatedAt: exportDate.addingTimeInterval(Double(offset)),
+                changedByDeviceID: recordingDeviceID,
                 replacementRegions: regions,
             )
         }
@@ -184,6 +167,7 @@ struct BackupServiceTests {
                 region: .california,
                 note: "SFO → JFK",
                 contentType: .pdf,
+                addedByDeviceID: WhereCoreTestSupport.authorID,
             ),
             Evidence(
                 id: evidenceNoBlobId,
@@ -192,6 +176,7 @@ struct BackupServiceTests {
                 region: nil,
                 note: nil,
                 contentType: .other(nil),
+                addedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
     }
@@ -202,6 +187,7 @@ struct BackupServiceTests {
                 date: Date(timeIntervalSince1970: 1_700_000_000),
                 in: calendar,
                 regions: [.california, .newYork],
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
     }
@@ -211,10 +197,12 @@ struct BackupServiceTests {
             DismissedIssue(
                 id: .borderDrift(day: CalendarDay(year: 2026, month: 4, day: 1)),
                 dismissedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                dismissedByDeviceID: WhereCoreTestSupport.authorID,
             ),
             DismissedIssue(
                 id: .missingDays(start: CalendarDay(year: 2026, month: 1, day: 5)),
                 dismissedAt: Date(timeIntervalSince1970: 1_700_100_000),
+                dismissedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
     }
@@ -228,14 +216,19 @@ struct BackupServiceTests {
 
         let dismissedIssues = Self.dismissedIssueFixtures()
         let recordingDeviceProfiles = Self.recordingDeviceProfileFixtures()
-        let recordingDeviceMetadataChanges = Self.recordingDeviceMetadataFixtures()
         let sampleAttributionRevisions = Self.attributionFixtures()
         let homeRegionRecords = try [
-            HomeRegionRecord(id: UUID(), region: .california, updatedAt: Self.exportDate),
+            HomeRegionRecord(
+                id: UUID(),
+                region: .california,
+                updatedAt: Self.exportDate,
+                changedByDeviceID: WhereCoreTestSupport.authorID,
+            ),
             HomeRegionRecord(
                 id: UUID(),
                 region: nil,
                 updatedAt: Self.exportDate.addingTimeInterval(1),
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
         let deviceArchive = RecordingDeviceRemoval(
@@ -251,7 +244,6 @@ struct BackupServiceTests {
             manualDays: manualDays,
             dismissedIssues: dismissedIssues,
             recordingDeviceProfiles: recordingDeviceProfiles,
-            recordingDeviceMetadataChanges: recordingDeviceMetadataChanges,
             recordingDeviceRemovals: [deviceArchive],
             plannedStayRecords: Self.plannedStayFixtures(),
             homeRegionRecords: homeRegionRecords,
@@ -274,7 +266,6 @@ struct BackupServiceTests {
         // Dismissals round-trip verbatim, id and timestamp.
         #expect(result.archive.dismissedIssues == dismissedIssues)
         #expect(result.archive.recordingDeviceProfiles == recordingDeviceProfiles)
-        #expect(result.archive.recordingDeviceMetadataChanges == recordingDeviceMetadataChanges)
         #expect(result.archive.recordingDeviceRemovals == [deviceArchive])
         #expect(try result.archive.plannedStayRecords == Self.plannedStayFixtures())
         #expect(result.archive.sampleAttributionRevisions == sampleAttributionRevisions)
@@ -291,7 +282,7 @@ struct BackupServiceTests {
         #expect(result.blobs == blobs)
     }
 
-    @Test(arguments: [5, 6, 7, 9])
+    @Test(arguments: [5, 6, 7, 8, 9, 10, BackupArchive.currentFormatVersion + 1])
     func unsupportedFormatIsRejectedBeforeItsMissingCurrentFieldsAreDecoded(version: Int) {
         let legacyManifest = Data("{\"formatVersion\":\(version)}".utf8)
 
@@ -302,6 +293,144 @@ struct BackupServiceTests {
             #expect(rejectedVersion == version)
         } catch {
             Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func manifestRejectsMissingOrConflictingGPSOrigin(conflicting: Bool) throws {
+        let encoder = BackupService.makeEncoder()
+        var manifest = try #require(
+            JSONSerialization.jsonObject(with: encoder.encode(Self.archive())) as? [String: Any],
+        )
+        let gps = try #require(
+            JSONSerialization
+                .jsonObject(with: encoder.encode(Self.sampleFixtures()[0])) as? [String: Any],
+        )
+        var other = gps
+        if conflicting {
+            other["recordingDeviceID"] = RecordingDeviceID(rawValue: UUID()).storeURL.absoluteString
+            manifest["samples"] = [gps, other]
+        } else {
+            other.removeValue(forKey: "recordingDeviceID")
+            manifest["samples"] = [other]
+        }
+        #expect(throws: BackupService.BackupError.invalidRecordingData) {
+            try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
+        }
+    }
+
+    @Test func currentManifestRejectsMissingActionAuthors() throws {
+        let encoder = BackupService.makeEncoder()
+        let base = try #require(JSONSerialization
+            .jsonObject(with: encoder.encode(Self.archive())) as? [String: Any])
+        let rows = try [
+            ("manualDays", "changedByDeviceID", encoder.encode(Self.manualDayFixtures()[0])),
+            ("evidence", "addedByDeviceID", encoder.encode(Self.evidenceFixtures()[0])),
+            (
+                "dismissedIssues",
+                "dismissedByDeviceID",
+                encoder.encode(Self.dismissedIssueFixtures()[0])
+            ),
+            (
+                "primaryRegions",
+                "changedByDeviceID",
+                encoder.encode(PrimaryRegion(region: .ontario, appearance: nil, order: 0))
+            ),
+            ("samples", "assertedByDeviceID", encoder.encode(Self.sampleFixtures()[1])),
+            (
+                "plannedStayRecords",
+                "changedByDeviceID",
+                encoder.encode(Self.plannedStayFixtures()[0])
+            ),
+        ]
+        for (table, field, data) in rows {
+            var manifest = base
+            var row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            row.removeValue(forKey: field)
+            manifest[table] = [row]
+            let bytes = try JSONSerialization.data(withJSONObject: manifest)
+            #expect(throws: (any Error).self, "Missing \(table).\(field)") {
+                try BackupService.decodeManifest(bytes)
+            }
+        }
+    }
+
+    @Test func conflictingLinkedEvidenceAuthorFailsBeforeRestore() throws {
+        let encoder = BackupService.makeEncoder()
+        var manifest = try #require(JSONSerialization
+            .jsonObject(with: encoder.encode(Self.archive())) as? [String: Any])
+        var point = try #require(JSONSerialization
+            .jsonObject(with: encoder.encode(Self.sampleFixtures()[1])) as? [String: Any])
+        point["assertedByDeviceID"] = Self.recordingDeviceID.storeURL.absoluteString
+        manifest["samples"] = [point]
+        manifest["evidence"] = try JSONSerialization
+            .jsonObject(with: encoder.encode(Self.evidenceFixtures()))
+        let bytes = try JSONSerialization.data(withJSONObject: manifest)
+        #expect(throws: BackupService.BackupError.invalidActionAttribution) {
+            try BackupService.decodeManifest(bytes)
+        }
+    }
+
+    @Test func currentManifestRequiresCorrectionAuthorsBeforeRestore() throws {
+        let encoder = BackupService.makeEncoder()
+        var manifest = try #require(
+            JSONSerialization.jsonObject(with: encoder.encode(Self.archive())) as? [String: Any],
+        )
+        var reset = try #require(
+            JSONSerialization
+                .jsonObject(with: encoder
+                    .encode(Self.attributionFixtures().last)) as? [String: Any],
+        )
+        reset.removeValue(forKey: "changedByDeviceID")
+        manifest["sampleAttributionRevisions"] = [reset]
+        do {
+            _ = try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
+            Issue.record("The backup accepted a reset without an editing device.")
+        } catch let DecodingError.keyNotFound(key, _) {
+            #expect(key.stringValue == "changedByDeviceID")
+        }
+    }
+
+    @Test func currentManifestRejectsConflictingCorrectionAuthors() throws {
+        let encoder = BackupService.makeEncoder()
+        var manifest = try #require(
+            JSONSerialization.jsonObject(with: encoder.encode(Self.archive())) as? [String: Any],
+        )
+        let reset = try #require(
+            JSONSerialization
+                .jsonObject(with: encoder
+                    .encode(Self.attributionFixtures().last)) as? [String: Any],
+        )
+        var conflicting = reset
+        conflicting["changedByDeviceID"] = RecordingDeviceID(rawValue: UUID()).storeURL
+            .absoluteString
+        manifest["sampleAttributionRevisions"] = [reset, conflicting]
+        #expect(throws: BackupService.BackupError.invalidRecordingData) {
+            try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
+        }
+    }
+
+    @Test(arguments: ["", " \t\n", "\u{200B}\u{00A0}"])
+    func rejectsBlankHardwareInDeviceProfile(identifier: String) throws {
+        let data = try BackupService.makeEncoder().encode(Self.archive())
+        var manifest = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var profiles = try #require(manifest["recordingDeviceProfiles"] as? [[String: Any]])
+        profiles[0]["hardwareModelIdentifier"] = identifier
+        manifest["recordingDeviceProfiles"] = profiles
+        #expect(throws: BackupService.BackupError.invalidRecordingData) {
+            try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
+        }
+    }
+
+    @Test func developmentArchiveWithDeviceNameHistoryRequiresOfflineUpgrade() throws {
+        let data = try BackupService.makeEncoder().encode(Self.archive())
+        var manifest = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        manifest["recordingDeviceMetadataChanges"] = [["payload": [
+            "field": "nickname",
+            "nickname": "Trip",
+        ]]]
+        #expect(throws: BackupService.BackupError.legacyDeviceNames) {
+            try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
         }
     }
 
@@ -333,42 +462,6 @@ struct BackupServiceTests {
         }
     }
 
-    @Test func decoderRejectsANegativeMetadataRevisionFromABackup() throws {
-        let archive = BackupArchive(
-            exportedAt: Self.exportDate,
-            samples: [],
-            evidence: [],
-            manualDays: [],
-            dismissedIssues: [],
-            trackedRegions: [],
-            primaryRegions: [],
-            recordingDeviceProfiles: Self.recordingDeviceProfileFixtures(),
-            recordingDeviceMetadataChanges: Self.recordingDeviceMetadataFixtures(),
-            recordingDeviceRemovals: [],
-            plannedStayRecords: [],
-            homeRegionRecords: [],
-            sampleAttributionRevisions: [],
-            assets: [],
-        )
-        var json = try #require(String(
-            data: BackupService.makeEncoder().encode(archive),
-            encoding: .utf8,
-        ))
-        let revision = try #require(json.range(of: "\"revision\" : 0"))
-        json.replaceSubrange(revision, with: "\"revision\" : -1")
-        do {
-            _ = try BackupService.makeDecoder().decode(
-                BackupArchive.self,
-                from: Data(json.utf8),
-            )
-            Issue.record("Expected the negative metadata revision to be rejected.")
-        } catch DecodingError.dataCorrupted {
-            // Expected.
-        } catch {
-            Issue.record("Unexpected error: \(error)")
-        }
-    }
-
     @Test func archiveNameIsDateAndTimeStamped() throws {
         let service = BackupService()
         let url = try service.makeArchiveFile(
@@ -376,7 +469,6 @@ struct BackupServiceTests {
             evidence: [],
             manualDays: [],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -403,6 +495,7 @@ struct BackupServiceTests {
                 in: Self.calendar,
                 regions: [.newYork],
                 isAuthoritative: true,
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
         let url = try service.makeArchiveFile(
@@ -410,7 +503,6 @@ struct BackupServiceTests {
             evidence: [],
             manualDays: manualDays,
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -434,7 +526,6 @@ struct BackupServiceTests {
             manualDays: [],
             trackedRegions: [.california, texas],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -460,8 +551,14 @@ struct BackupServiceTests {
                     symbolName: .sunMaxFill,
                 ),
                 order: 0,
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ),
-            PrimaryRegion(region: texas, appearance: nil, order: 1),
+            PrimaryRegion(
+                region: texas,
+                appearance: nil,
+                order: 1,
+                changedByDeviceID: WhereCoreTestSupport.authorID,
+            ),
         ]
         let url = try service.makeArchiveFile(
             samples: [],
@@ -470,7 +567,6 @@ struct BackupServiceTests {
             trackedRegions: primary.map(\.region),
             primaryRegions: primary,
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -503,6 +599,7 @@ struct BackupServiceTests {
                         timestamp: Date(timeIntervalSince1970: 1_700_050_000),
                     ),
                 ),
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ),
         ]
         let url = try service.makeArchiveFile(
@@ -510,7 +607,6 @@ struct BackupServiceTests {
             evidence: [],
             manualDays: manualDays,
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -542,11 +638,16 @@ struct BackupServiceTests {
                         symbolName: .sunMaxFill,
                     ),
                     order: 0,
+                    changedByDeviceID: WhereCoreTestSupport.authorID,
                 ),
-                PrimaryRegion(region: .newYork, appearance: nil, order: 1),
+                PrimaryRegion(
+                    region: .newYork,
+                    appearance: nil,
+                    order: 1,
+                    changedByDeviceID: WhereCoreTestSupport.authorID,
+                ),
             ],
             recordingDeviceProfiles: Self.recordingDeviceProfileFixtures(),
-            recordingDeviceMetadataChanges: Self.recordingDeviceMetadataFixtures(),
             recordingDeviceRemovals: [],
             plannedStayRecords: Self.plannedStayFixtures(),
             homeRegionRecords: [],
@@ -624,6 +725,7 @@ struct BackupServiceTests {
         manifest["homeRegionRecords"] = [[
             "id": UUID().uuidString,
             "region": "not-a-region",
+            "changedByDeviceID": Self.recordingDeviceID.storeURL.absoluteString,
             "updatedAt": 1_700_000_000,
         ]]
 

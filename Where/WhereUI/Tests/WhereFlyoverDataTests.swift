@@ -59,6 +59,10 @@
             static var snapshots: [SnapshotCase] {
                 [
                     SnapshotCase(name: "First", configurations: []) { EmptyView() },
+                    SnapshotCase(
+                        name: "VoiceOver",
+                        configurations: [.init(snapshotType: .accessibility)],
+                    ) { EmptyView() },
                     SnapshotCase(name: "Second", configurations: []) { EmptyView() },
                 ]
             }

@@ -8,13 +8,7 @@ import WhereCore
 @Observable
 public final class LocationWelcomeModel {
     public struct Presentation: Equatable {
-        public enum Greeting: Equatable {
-            case first
-            case returnVisit
-        }
-
         public let region: Region
-        public let greeting: Greeting
     }
 
     enum ActionRequired: Equatable {
@@ -55,6 +49,8 @@ public final class LocationWelcomeModel {
         }
     }
 
+    private let arrivals: RegionArrivals
+    private var presentedArrivalID: RegionArrival.ID?
     private let resolver: CurrentRegionResolver
     private let preferences: WherePreferences
     private let now: @Sendable () -> Date
@@ -67,19 +63,62 @@ public final class LocationWelcomeModel {
         now: @escaping @Sendable () -> Date,
         findingDelay: Duration = .seconds(1),
     ) {
+        arrivals = services.regionArrivals
         resolver = services.currentRegion
         self.preferences = preferences
         self.now = now
         self.findingDelay = findingDelay
     }
 
+    /// Each active scene follows the same device-local scope, including edits made in another
+    /// scene.
+    func activate(scopeChanged: (RegionWelcomeScope) -> Void) async {
+        let stream = await arrivals.updates()
+        var observedScope: RegionWelcomeScope?
+        var checkedRevision: UInt64?
+        var checkedID: RegionArrival.ID?
+        for await arrival in stream {
+            guard !Task.isCancelled else { break }
+            let scope = preferences.regionWelcomeScope
+            if scope != observedScope {
+                observedScope = scope
+                scopeChanged(scope)
+            }
+            // The ingestor can suspend and reopen during foreground activation. Its revision
+            // also distinguishes a reopen when the stream coalesces the intervening nil.
+            let revision = await arrivals.revision
+            if revision != checkedRevision {
+                checkedRevision = revision
+                checkedID = arrival?.id
+                if scope != .none, await arrivals.isEnabled {
+                    await resolve()
+                } else {
+                    clearPresentation()
+                }
+                continue
+            }
+            guard scope != .none else { continue }
+            if let arrival {
+                // Resuming authority republishes saved state. Only a new confirmed stop can
+                // supersede this scene's foreground fix without another location request.
+                guard arrival.id != checkedID,
+                      await arrivals.latestLiveCardID == arrival.id,
+                      !Task.isCancelled else { continue }
+                present(arrival)
+            } else if presentation != nil, await arrivals.pendingCard == nil, !Task.isCancelled {
+                clearPresentation()
+            }
+        }
+    }
+
     /// Performs one independent foreground lookup. A later lookup supersedes
     /// any earlier result that reaches the model out of order.
     func resolve() async {
-        guard preferences.showsLocationWelcome else { return }
+        guard preferences.regionWelcomeScope != .none, !Task.isCancelled else { return }
         let (sequence, overflow) = resolutionSequence.addingReportingOverflow(1)
         precondition(!overflow, "Location welcome resolution sequence exhausted UInt64.")
         resolutionSequence = sequence
+        presentedArrivalID = nil
         state = .locating(showsProgress: false)
 
         let resolution = await withTaskGroup(
@@ -119,9 +158,10 @@ public final class LocationWelcomeModel {
             return .unavailable(.location(.cancellation))
         }
 
+        let pending = await arrivals.pendingCard
         guard
             !Task.isCancelled,
-            preferences.showsLocationWelcome,
+            preferences.regionWelcomeScope != .none,
             sequence == resolutionSequence
         else {
             if sequence == resolutionSequence {
@@ -132,37 +172,38 @@ public final class LocationWelcomeModel {
 
         switch resolution {
             case let .resolved(region):
-                guard let history = preferences.locationWelcomeHistory else {
-                    preferences.locationWelcomeHistory = .init(lastRegion: region)
+                if let pending, pending.region == region {
+                    present(pending)
+                } else {
                     state = .idle
-                    return
                 }
-                let previous = history.lastRegion
-                guard region != previous else {
-                    state = .idle
-                    return
-                }
-                state = .presenting(Presentation(
-                    region: region,
-                    greeting: previous == nil ? .first : .returnVisit,
-                ))
             case let .unavailable(reason):
                 state = actionRequired(for: reason).map(State.actionRequired) ?? .idle
         }
     }
 
-    func dismiss() {
-        guard let presentation else { return }
-        preferences.locationWelcomeHistory = .init(lastRegion: presentation.region)
+    private func present(_ arrival: RegionArrival) {
+        presentedArrivalID = arrival.id
+        state = .presenting(Presentation(region: arrival.region))
+    }
+
+    private func clearPresentation() {
+        presentedArrivalID = nil
         state = .idle
     }
 
-    func resetIfDisabled() {
-        guard preferences.showsLocationWelcome == false else { return }
+    func dismiss() {
+        if let id = presentedArrivalID {
+            Task { await arrivals.dismissCard(id: id) }
+        }
+        clearPresentation()
+    }
+
+    func deactivate() {
         let (sequence, overflow) = resolutionSequence.addingReportingOverflow(1)
         precondition(!overflow, "Location welcome resolution sequence exhausted UInt64.")
         resolutionSequence = sequence
-        state = .idle
+        clearPresentation()
     }
 
     private func actionRequired(
@@ -186,9 +227,8 @@ public final class LocationWelcomeModel {
         /// Seeds a deterministic presentation for previews and image snapshots.
         @_spi(Testing) public func presentForTesting(
             region: Region,
-            greeting: Presentation.Greeting,
         ) {
-            state = .presenting(Presentation(region: region, greeting: greeting))
+            state = .presenting(Presentation(region: region))
         }
 
         /// Seeds the delayed locating accessory without running Core Location.

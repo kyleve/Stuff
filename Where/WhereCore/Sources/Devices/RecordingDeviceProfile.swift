@@ -1,15 +1,13 @@
 import Foundation
 
-/// Immutable synced identity for one installation that can contribute automatic locations.
-///
-/// Only the installation itself creates this value. User-editable labels, archive state,
-/// and the installation's acknowledgement heartbeat live in separate records so CloudKit
-/// never has two devices overwriting unrelated fields on one row.
+/// Synced identity and display name for one installation.
 public struct RecordingDeviceProfile: Identifiable, Codable, Sendable, Hashable {
     public let id: RecordingDeviceID
     public let systemName: String
     public let kind: RecordingDeviceKind
     public let registeredAt: Date
+    public var hardwareModelIdentifier: String?
+    public var nickname: String?
     /// Logical account generation in which this installation first registered. A profile is
     /// global and survives later rotations; this origin lets the target distinguish an
     /// interrupted first registration from an old installation entering a new generation.
@@ -21,12 +19,36 @@ public struct RecordingDeviceProfile: Identifiable, Codable, Sendable, Hashable 
         kind: RecordingDeviceKind,
         registeredAt: Date,
         registrationGenerationID: WhereDataGenerationID,
+        hardwareModelIdentifier: String? = nil,
+        nickname: String? = nil,
     ) {
         self.id = id
         self.systemName = systemName
         self.kind = kind
-        self.registeredAt = registeredAt
+        // Canonicalize to the backup's Unix seconds so registration has the same identity
+        // when created locally, read from an existing store, or restored from its JSON.
+        self.registeredAt = Date(timeIntervalSince1970: registeredAt.timeIntervalSince1970)
+        self.hardwareModelIdentifier = hardwareModelIdentifier
+        self.nickname = nickname
         self.registrationGenerationID = registrationGenerationID
+    }
+
+    var hasValidHardwareModelIdentifier: Bool {
+        hardwareModelIdentifier == RecordingDeviceName.nonblank(hardwareModelIdentifier)
+    }
+
+    public var modelName: String {
+        RecordingDeviceName.modelName(for: hardwareModelIdentifier, systemName: systemName)
+    }
+
+    public var displayName: String {
+        RecordingDeviceName.displayName(nickname: nickname, fallback: modelName)
+    }
+
+    func hasSameRegistration(as other: Self) -> Bool {
+        id == other.id && systemName == other.systemName && kind == other.kind
+            && registrationGenerationID == other.registrationGenerationID && registeredAt == other
+            .registeredAt
     }
 
     /// Stable winner when CloudKit supplies conflicting immutable rows for one profile id.
@@ -50,7 +72,15 @@ public struct RecordingDeviceProfile: Identifiable, Codable, Sendable, Hashable 
                 return lhsDetail < rhsDetail
             case (.some, .some), (nil, nil): break
         }
-        return lhs.registrationGenerationID.rawValue.uuidString
-            < rhs.registrationGenerationID.rawValue.uuidString
+        if lhs.registrationGenerationID != rhs.registrationGenerationID {
+            return lhs.registrationGenerationID.rawValue.uuidString < rhs.registrationGenerationID
+                .rawValue.uuidString
+        }
+        // Independently inserted copies can have the same installation ID. Prefer the copy
+        // with known hardware and use its name as a stable tie-breaker until the rows converge.
+        return (lhs.hardwareModelIdentifier ?? "", lhs.nickname ?? "") > (
+            rhs.hardwareModelIdentifier ?? "",
+            rhs.nickname ?? ""
+        )
     }
 }

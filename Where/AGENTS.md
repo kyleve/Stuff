@@ -10,7 +10,7 @@ Device removal and GPS corrections change effective attribution; preserve raw ob
 
 - WhereCore depends on RegionKit; WhereUI depends on WhereCore; app, intent, widget, and share-extension hosts consume those layers.
 - WhereCore owns domain rules, persistence, and side effects. WhereUI models own observable mirrors, lifecycle wiring, and UI intents. Views own presentation; app targets compose services.
-- UI reaches domain behavior through `WhereServices`, never the store or location source directly.
+- UI reaches domain behavior through injected `WhereServices`, never the store or location source directly. Keep direct service construction and `WhereServices.forTesting` in WhereCore, tests, and WhereUI's `PreviewSupport`. Guard: `where.services_composition_ownership`.
 - Mutate the store only inside `WhereStore.perform`. Pass values across that boundary, never SwiftData records.
 - Committed writes notify `WhereStore.changes()`. Readers refresh from that signal; write intents do not refresh inline.
 - The DEBUG Inspector runtime is selected before launch, is not a `WhereScope`, and must not construct regular app services.

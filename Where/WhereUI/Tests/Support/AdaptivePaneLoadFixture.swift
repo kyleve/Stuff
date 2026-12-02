@@ -26,7 +26,7 @@ final class AdaptivePaneLoadFixture {
         }
         let now = PreviewSupport.referenceNow
         let report = YearReportModel(
-            services: WhereServices(
+            services: WhereServices.forTesting(
                 store: store,
                 locationSource: ScriptedLocationSource(),
                 now: { now },

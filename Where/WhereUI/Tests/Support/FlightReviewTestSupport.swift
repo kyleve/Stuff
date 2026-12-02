@@ -41,7 +41,7 @@ enum FlightReviewTestSupport {
     }
 
     static func services(store: TestStore, now: Date) -> WhereServices {
-        WhereServices(
+        WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),

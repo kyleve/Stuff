@@ -17,11 +17,18 @@ Keep history in the audit PR.
 | Recovery overwrites another owner's files | [Publication boundaries](#tools-and-publication) |
 | An isolated green test misses a linking failure | [Full-scheme linkage](#target-graph-and-guards) |
 
+## Ordinary path
+
+- When Swift code treats enum cases differently, trace what a newly added case would do. If it needs an explicit decision, use an [exhaustive switch](../../../../.agents/references/swift-conventions.md#types-state-and-api-design). A single-case predicate can intentionally group every other case together.
+- When a helper supplies a Where label, follow one app-authored label to its [module string catalog](../../../../Where/Guidance/presentation.md#localization), even if the helper lives in Core. User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks catalog serialization.
+
 ## Domain types and state
 
 [Swift conventions](../../../../.agents/references/swift-conventions.md) own value semantics, domain identities, coupled state, parameter defaults, and error propagation.
 When a data struct gains reference-backed state, trace a write through one copy and verify the original still reads its previous value. See `copyIndependence` in [BTraitsTests](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
 When two presentations or requests for the same entity can overlap, finish the older one and verify the newer one still has its state.
+
+When a view mirrors navigation or selection through a change callback, construct the view, change the selection before mounting, then mount it. Probe both selection and clearing; verify the rendered detail agrees with the current selection. See `calendarUsesLatestSelectionWhenLocationsMounts` in [LocationsViewTests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift), [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition), and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
 
 For completion ordering, release superseded work after the newer request finishes.
 For failure state, fail a refresh after a successful result.

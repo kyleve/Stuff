@@ -11,6 +11,7 @@ enum SettingsDestination: Hashable, CaseIterable {
     case devices
     case regions
     case alerts
+    case dataResolution
     case appearance
     case year
     case placesYear
@@ -36,6 +37,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .devices: String(localized: .settingsDevicesTitle)
             case .regions: String(localized: .settingsRegionsSection)
             case .alerts: String(localized: .settingsAlertsGroup)
+            case .dataResolution: String(localized: .settingsResolutionHeader)
             case .appearance: String(localized: .settingsAppearanceGroup)
             case .year: String(localized: .settingsYearHeader)
             case .placesYear: String(localized: .settingsExplorePlacesRow)
@@ -62,6 +64,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .devices: .iphoneAndArrowForward
             case .regions: .mapFill
             case .alerts: .bellBadge
+            case .dataResolution: .checkmarkShield
             case .appearance: .paintbrushFill
             case .year: .calendar
             case .placesYear: .mapFill
@@ -90,6 +93,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .devices: .blue
             case .regions: .green
             case .alerts: .red
+            case .dataResolution: .orange
             case .appearance: .purple
             case .year: .orange
             case .placesYear: .green
@@ -118,7 +122,7 @@ enum SettingsDestination: Hashable, CaseIterable {
         switch self {
             case .data, .appearance, .privacyDiagnostics, .updates: false
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
-                 .regions, .alerts, .year, .siri, .widgets,
+                 .regions, .alerts, .dataResolution, .year, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .about:
                 true
         }
@@ -135,7 +139,7 @@ enum SettingsDestination: Hashable, CaseIterable {
         switch self {
             case .regions: true
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
-                 .alerts, .appearance, .year, .siri, .widgets,
+                 .alerts, .dataResolution, .appearance, .year, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .data,
                  .privacyDiagnostics, .updates, .about:
                 false
@@ -153,8 +157,8 @@ enum SettingsListSection: CaseIterable {
     case tracking
     case notifications
     case display
-    case exploreFeatures
     case storage
+    case exploreFeatures
     /// Last on purpose: About is reference material, so it sits below everything
     /// actionable, where iOS Settings puts its own.
     case about
@@ -163,7 +167,7 @@ enum SettingsListSection: CaseIterable {
         switch self {
             case .userData: [.attachments, .loggedDays, .regions]
             case .tracking: [.devices]
-            case .notifications: [.alerts]
+            case .notifications: [.alerts, .dataResolution]
             case .display: [.appearance, .year]
             case .exploreFeatures:
                 [
@@ -291,6 +295,7 @@ enum SettingsCatalog {
             + DevicesSettingsView.searchResults
             + RegionsSettingsView.searchResults
             + AlertsSettingsView.searchResults
+            + DataResolutionSettingsView.searchResults
             + AppearanceSettingsView.searchResults
             + VisibleYearSettingsView.searchResults
             + PlacesYearFeaturesView.searchResults
@@ -320,7 +325,11 @@ enum SettingsCatalog {
 /// focus); a search result builds one from a ``SettingsSearchResult`` (which
 /// pairs the destination and focus from one owning screen). There is no
 /// memberwise init, so a mismatched "destination + foreign item" can't be spelt.
-struct SettingsRoute: Hashable {
+struct SettingsRoute: Hashable, Identifiable {
+    var id: Self {
+        self
+    }
+
     let destination: SettingsDestination
     let focus: SettingsFocus?
 

@@ -7,6 +7,7 @@
     /// services.
     @MainActor
     struct DeveloperOnboardingAssembler: WhereScopeAssembling {
+        let preferences: WherePreferences
         let installationContextStore: any InstallationRecordingContextStoring
         let now: @Sendable () -> Date
 
@@ -16,6 +17,7 @@
 
         func makeServices() async throws -> WhereServices {
             try await WhereScope.makeInMemoryServices(
+                preferences: preferences,
                 installationContext: installationContextStore.resolve(),
                 now: now,
             )

@@ -23,7 +23,7 @@ struct WhereServicesTests {
     {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -42,6 +42,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: latitude, longitude: longitude),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
     }
 
@@ -52,18 +53,28 @@ struct WhereServicesTests {
         let store = try SwiftDataStore.inMemory()
         // Track only California.
         try await store.perform {
-            try await store.setTrackedRegion(true, region: .california)
+            try await store.setTrackedRegion(
+                true,
+                region: .california,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
         }
         let services = try await WhereServices.make(
             store: store,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
             aggregator: Self.makeAggregator(),
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: NoopWidgetTimelineRefresher(),
+            locationOutbox: NoopLocationOutbox(),
             importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: { _ in },
+            now: { Date() },
         )
         // Two samples on the same Pacific day: one in California, one in New York.
         try await store.perform {
@@ -99,7 +110,7 @@ struct WhereServicesTests {
     ) throws -> (WhereServices, SwiftDataStore, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -117,7 +128,7 @@ struct WhereServicesTests {
     ) throws -> (WhereServices, SwiftDataStore, ScriptedLocationSource) {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: makeAggregator(),
@@ -135,6 +146,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 0,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         try await services.journal.ingest(sf)
 
@@ -191,6 +203,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 0,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         ))
         try await services.journal.addManualDay(
             date: WhereCoreTestSupport.iso("2026-07-04T15:00:00-07:00"),
@@ -373,6 +386,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 0,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         ))
         try await services.journal.clearYear(2026)
         let report = try await services.reports.yearReport(for: 2026)
@@ -388,6 +402,7 @@ struct WhereServicesTests {
                 coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
                 horizontalAccuracy: 0,
                 source: .manual,
+                assertedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -421,7 +436,7 @@ struct WhereServicesTests {
         let backing = try SwiftDataStore.inMemory()
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: Self.makeAggregator(),
@@ -523,7 +538,7 @@ struct WhereServicesTests {
         let summary = SpyDailySummaryScheduler()
         let widget = SpyWidgetRefresher()
         let now = WhereCoreTestSupport.iso("2026-03-15T20:00:00-07:00")
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             aggregator: Self.makeAggregator(),
@@ -548,6 +563,7 @@ struct WhereServicesTests {
                 date: now,
                 in: Self.pacificCalendar,
                 regions: [.california],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             )],
         )
         remoteChanges.yield()
@@ -589,6 +605,33 @@ struct WhereServicesTests {
         #expect(persisted == [s], "saved peer changes should be visible to the main read context")
     }
 
+    @Test func resetRejectsAnEditDeliveredAfterReadingThePriorRevisions() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let local = SwiftDataStore(modelContainer: container)
+        let remote = SwiftDataStore(modelContainer: container)
+        let sampleID = UUID()
+        let remoteEdit = SampleAttributionRevision(
+            id: .init(rawValue: UUID()),
+            sampleID: sampleID,
+            updatedAt: FlightTrajectoryFixtures.date(minutes: 40),
+            changedByDeviceID: FlightTrajectoryFixtures.device,
+            replacementRegions: [.newYork],
+        )
+        let intercepted = ToggleFailingStore(backing: local, afterReadingRevisions: {
+            try await remote.perform { try await remote.addSampleAttributionRevision(remoteEdit) }
+        })
+        let services = WhereServices.forTesting(
+            store: intercepted,
+            locationSource: ScriptedLocationSource(),
+            aggregator: Self.makeAggregator(),
+            now: { FlightTrajectoryFixtures.date(minutes: 30) },
+        )
+        await #expect(throws: WhereStoreReadConflictError.changedDuringTransaction) {
+            try await services.corrections.reset(sampleIDs: [sampleID])
+        }
+        #expect(try await local.allSampleAttributionRevisions() == [remoteEdit])
+    }
+
     @Test func readsInsidePerform_seePendingWritesOnPeer() async throws {
         let store = try SwiftDataStore.inMemory()
         let s = sample(at: "2026-04-10T08:00:00-07:00")
@@ -610,6 +653,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: CurrentRecordingDevice.preview.id,
         )
     }
 
@@ -620,6 +664,7 @@ struct WhereServicesTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
     }
 
@@ -631,6 +676,7 @@ struct WhereServicesTests {
             region: .california,
             note: "SFO → JFK",
             contentType: .plainText,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let blob = Data("ticket pdf".utf8)
         try await services.journal.addEvidence(evidence, blob: blob)
@@ -651,6 +697,7 @@ struct WhereServicesTests {
         region: .california,
         note: "SFO → JFK",
         contentType: .pdf,
+        addedByDeviceID: CurrentRecordingDevice.preview.id,
     )
     private static let backupBlob = Data("boarding-pass-pdf".utf8)
 
@@ -719,7 +766,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -750,7 +797,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -778,7 +825,7 @@ struct WhereServicesTests {
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
         let outbox = ScriptedLocationOutbox()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: source,
             locationOutbox: outbox,
@@ -822,7 +869,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox([pending], failsToClear: true)
         let store = try SwiftDataStore.inMemory()
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -841,7 +888,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -866,7 +913,7 @@ struct WhereServicesTests {
 
         // A retained installation context must not mistake the reset-empty generation for first
         // run and restore its original On choice after process restart.
-        let relaunched = WhereServices(
+        let relaunched = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
         )
@@ -881,7 +928,7 @@ struct WhereServicesTests {
         let pending = gpsSample(at: "2026-03-15T12:00:00-07:00")
         let outbox = ScriptedLocationOutbox()
         let store = try SwiftDataStore.inMemory()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             locationOutbox: outbox,
@@ -942,7 +989,7 @@ struct WhereServicesTests {
             ))
         }
 
-        let relaunched = WhereServices(
+        let relaunched = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             installationContext: oldContext,
@@ -990,7 +1037,7 @@ struct WhereServicesTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         let store = try ToggleFailingStore(backing: SwiftDataStore.inMemory())
-        let destination = WhereServices(
+        let destination = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(authorizationStatus: .always),
             aggregator: Self.makeAggregator(),
@@ -1109,10 +1156,20 @@ struct WhereServicesTests {
         let destination = WhereServices(
             store: destinationStore,
             locationSource: ScriptedLocationSource(),
+            preferences: WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: .testing,
             attributor: attribution,
             liveAttribution: attribution,
             aggregator: Self.makeAggregator(),
+            reminderScheduler: NoopLoggingReminderScheduler(),
+            summaryScheduler: NoopDailySummaryScheduler(),
+            issueAlertScheduler: NoopDataIssueAlertScheduler(),
+            arrivalScheduler: NoopRegionArrivalScheduler(),
+            arrivalActivity: .init(),
             widgetRefresher: widget,
+            locationOutbox: NoopLocationOutbox(),
+            importRecoveryPersistence: NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: { _ in },
             now: { austin.timestamp },
         )
 
@@ -1132,6 +1189,7 @@ struct WhereServicesTests {
             date: Date(timeIntervalSince1970: 1_700_000_000),
             in: Self.pacificCalendar,
             regions: [.california],
+            changedByDeviceID: CurrentRecordingDevice.preview.id,
         )
         let deviceID = CurrentRecordingDevice.preview.id
         try await store.perform {
@@ -1472,7 +1530,7 @@ struct WhereServicesTests {
         now: Date = Date(),
     ) throws -> (WhereServices, ScriptedLocationSource) {
         let source = ScriptedLocationSource()
-        let services = try WhereServices(
+        let services = try WhereServices.forTesting(
             store: store ?? SwiftDataStore.inMemory(),
             locationSource: source,
             aggregator: makeAggregator(),
@@ -1644,7 +1702,7 @@ struct WhereServicesTests {
         let seed = sample(at: "2026-03-15T07:00:00-07:00")
         try await store.perform { try await store.add(sample: seed) }
         let source = ScriptedLocationSource()
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: source,
             aggregator: Self.makeAggregator(),
@@ -1795,11 +1853,17 @@ private struct ToggleFailingStoreError: Error {}
 private actor ToggleFailingStore: WhereStore {
     private let backing: SwiftDataStore
     private let failCorrections: Bool
+    private let afterReadingRevisions: (@Sendable () async throws -> Void)?
     private var shouldFail = false
 
-    init(backing: SwiftDataStore, failCorrections: Bool = false) {
+    init(
+        backing: SwiftDataStore,
+        failCorrections: Bool = false,
+        afterReadingRevisions: (@Sendable () async throws -> Void)? = nil,
+    ) {
         self.backing = backing
         self.failCorrections = failCorrections
+        self.afterReadingRevisions = afterReadingRevisions
     }
 
     func setShouldFail(_ value: Bool) {
@@ -1816,6 +1880,12 @@ private actor ToggleFailingStore: WhereStore {
         _ block: @Sendable () async throws -> T,
     ) async throws -> T {
         try await backing.perform(block)
+    }
+
+    func readSnapshot<T: Sendable>(
+        _ block: @Sendable () async throws -> T,
+    ) async throws -> T {
+        try await backing.readSnapshot(block)
     }
 
     nonisolated func changes() -> AsyncStream<Void> {
@@ -1879,7 +1949,9 @@ private actor ToggleFailingStore: WhereStore {
     func sampleAttributionRevisions(for sampleIDs: Set<UUID>) async throws
         -> [SampleAttributionRevision]
     {
-        try await backing.sampleAttributionRevisions(for: sampleIDs)
+        let revisions = try await backing.sampleAttributionRevisions(for: sampleIDs)
+        try await afterReadingRevisions?()
+        return revisions
     }
 
     func allSampleAttributionRevisions() async throws -> [SampleAttributionRevision] {
@@ -1902,12 +1974,11 @@ private actor ToggleFailingStore: WhereStore {
         try await backing.addRecordingDeviceProfile(profile)
     }
 
-    func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange] {
-        try await backing.recordingDeviceMetadataChanges()
-    }
-
-    func addRecordingDeviceMetadataChange(_ change: RecordingDeviceMetadataChange) async throws {
-        try await backing.addRecordingDeviceMetadataChange(change)
+    func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setRecordingDeviceNickname(nickname, for: deviceID)
     }
 
     func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn] {
@@ -1932,6 +2003,10 @@ private actor ToggleFailingStore: WhereStore {
 
     func evidence(in interval: DateInterval) async throws -> [Evidence] {
         try await backing.evidence(in: interval)
+    }
+
+    func evidence(withID id: UUID) async throws -> Evidence? {
+        try await backing.evidence(withID: id)
     }
 
     func allEvidence() async throws -> [Evidence] {
@@ -1964,8 +2039,9 @@ private actor ToggleFailingStore: WhereStore {
     func clear(
         in interval: DateInterval,
         manualDays dayRange: ClosedRange<CalendarDay>,
+        changedBy deviceID: RecordingDeviceID,
     ) async throws {
-        try await backing.clear(in: interval, manualDays: dayRange)
+        try await backing.clear(in: interval, manualDays: dayRange, changedBy: deviceID)
     }
 
     func dismissedIssueIDs() async throws -> Set<DataIssueID> {
@@ -1976,8 +2052,12 @@ private actor ToggleFailingStore: WhereStore {
         try await backing.allDismissedIssues()
     }
 
-    func setIssueDismissed(_ dismissed: Bool, id: DataIssueID) async throws {
-        try await backing.setIssueDismissed(dismissed, id: id)
+    func setIssueDismissed(
+        _ dismissed: Bool,
+        id: DataIssueID,
+        by deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setIssueDismissed(dismissed, id: id, by: deviceID)
     }
 
     func restoreDismissedIssue(_ issue: DismissedIssue) async throws {

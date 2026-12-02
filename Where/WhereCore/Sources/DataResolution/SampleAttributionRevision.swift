@@ -35,18 +35,30 @@ public struct SampleAttributionRevision: Identifiable, Hashable, Codable, Sendab
     public let id: ID
     public let sampleID: UUID
     public let updatedAt: Date
+    /// Installation that issued this correction or reset, independent of the GPS recorder.
+    public let changedByDeviceID: RecordingDeviceID
     public let replacementRegions: Set<Region>?
 
     public init(
         id: ID,
         sampleID: UUID,
         updatedAt: Date,
+        changedByDeviceID: RecordingDeviceID,
         replacementRegions: Set<Region>?,
     ) {
         self.id = id
         self.sampleID = sampleID
         self.updatedAt = updatedAt
+        self.changedByDeviceID = changedByDeviceID
         self.replacementRegions = replacementRegions
+    }
+
+    /// Merge can replay the same instant after encoding seconds since 1970. That wire
+    /// representation has less fractional precision than Foundation's reference date.
+    func hasSamePortableValue(as other: Self) -> Bool {
+        id == other.id && sampleID == other.sampleID && changedByDeviceID == other.changedByDeviceID
+            && replacementRegions == other.replacementRegions
+            && updatedAt.timeIntervalSince1970 == other.updatedAt.timeIntervalSince1970
     }
 
     /// Deterministic last-writer ordering for concurrent CloudKit revisions.

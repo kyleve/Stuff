@@ -38,8 +38,16 @@ struct OnboardingModelTests {
         let contextStore = unconfirmedContextStore(kind: .phone)
         let model = makeModel(preferences: makePreferences(), contextStore: contextStore)
 
-        _ = try model.confirmInitialRecordingChoice(isEnabled: true)
-        let retried = try model.confirmInitialRecordingChoice(isEnabled: false)
+        let confirmed = try model.confirmInitialRecordingChoice(
+            isEnabled: true,
+            name: "Travel Phone",
+        )
+        let retried = try model.confirmInitialRecordingChoice(
+            isEnabled: false,
+            name: "Travel Phone",
+        )
+        #expect(retried.initialNickname == "Travel Phone")
+        #expect(retried.initialNickname == confirmed.initialNickname)
 
         #expect(retried.automaticRecordingEnabled == false)
         #expect(try contextStore.resolve().automaticRecordingEnabled == false)
@@ -62,7 +70,7 @@ struct OnboardingModelTests {
         preferences: WherePreferences,
         contextStore: InMemoryInstallationRecordingContextStore,
     ) -> WhereModel {
-        WhereModel(
+        WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: contextStore,
             makeBootstrap: { _ in UnusedBootstrap() },

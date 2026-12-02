@@ -7,6 +7,7 @@ import WhereCore
 struct PlacesYearFeaturesView: View {
     let report: YearReportModel
     let focus: SettingsFocus?
+    @State private var showsRegions = false
 
     var body: some View {
         FeatureGuidePage(
@@ -14,7 +15,15 @@ struct PlacesYearFeaturesView: View {
             tagline: .settingsExplorePlacesTagline,
             focus: focus,
         ) {
-            PlacesYearFeaturesContent(report: report)
+            PlacesYearFeaturesContent(report: report, openWelcomeSettings: { showsRegions = true })
+        }
+        .sheet(isPresented: $showsRegions) {
+            RegionsSettingsView(
+                report: report,
+                focus: SettingsFocus(RegionsSettingsView.Item.welcome),
+                usedThisYear: Set(report.report?.totals.keys.map(\.self) ?? []),
+            )
+            .whereScreenBoundary()
         }
     }
 }
@@ -64,7 +73,7 @@ extension PlacesYearFeaturesView: SettingsSection {
             let cache = PreviewSupport.snapshotArtworkCache
             let loaded = PreviewSupport.plannedStayYearReportModel()
             let demo = PreviewSupport.loadedYearReportModel()
-            whereSnapshot(
+            featureGuideSnapshots(
                 name: "Loaded",
                 configurations: .fullContentPhoneLightDarkWithAX5,
                 onReadyToMeasure: {
@@ -134,6 +143,7 @@ extension PlacesYearFeaturesView: SettingsSection {
             routes: [
                 .push(to: VisibleYearSettingsView.flyoverID),
                 .push(to: AppearanceSettingsView.flyoverID),
+                .modal(to: RegionsSettingsView.flyoverID),
             ],
         )
     }
@@ -143,6 +153,7 @@ extension PlacesYearFeaturesView: SettingsSection {
 /// store only this small view, rather than the complete concrete row tree.
 private struct PlacesYearFeaturesContent: View {
     let report: YearReportModel
+    let openWelcomeSettings: () -> Void
 
     var body: some View {
         PlacesLocationsGuideRow(report: report)
@@ -155,8 +166,24 @@ private struct PlacesYearFeaturesContent: View {
             item: PlacesYearFeaturesView.Item.welcome,
             order: 4,
         )
-        FeatureSettingsLink(destination: .year).featureMarketingRow(order: 5)
-        FeatureSettingsLink(destination: .appearance).featureMarketingRow(order: 6)
+        PlacesWelcomeSettingsAction(open: openWelcomeSettings).featureMarketingRow(order: 5)
+        FeatureSettingsLink(destination: .year).featureMarketingRow(order: 6)
+        FeatureSettingsLink(destination: .appearance).featureMarketingRow(order: 7)
+    }
+}
+
+private struct PlacesWelcomeSettingsAction: View {
+    let open: () -> Void
+
+    var body: some View {
+        FeatureMarketingPanel {
+            FeatureMarketingActionButton(
+                title: .settingsRegionsWelcomeTitle,
+                symbol: .sparkles,
+                tint: SettingsDestination.regions.iconColor,
+                action: open,
+            )
+        }
     }
 }
 

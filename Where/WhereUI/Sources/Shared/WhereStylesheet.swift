@@ -2916,6 +2916,7 @@ extension WhereStylesheet {
         }
 
         var pageIndicatorClearance: CGFloat = 44
+        var restoreProgressWidth: CGFloat = 224
         var padding: CGFloat = 24
         var contentSpacing: CGFloat = 28
         var cornerRadius: CGFloat = 28

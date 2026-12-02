@@ -1,7 +1,8 @@
 import Foundation
 
-/// Honest failures from the append-only recording persistence boundary.
+/// Failures while storing recording devices and their policies.
 public enum RecordingPersistenceError: Error, LocalizedError, Sendable, Hashable {
+    case invalidHardwareModelIdentifier
     case incompleteRemovalHistory
     case conflictingImmutableRecord(id: UUID)
     case deviceNotFound(RecordingDeviceID)
@@ -15,6 +16,8 @@ public enum RecordingPersistenceError: Error, LocalizedError, Sendable, Hashable
 
     public var errorDescription: String? {
         switch self {
+            case .invalidHardwareModelIdentifier:
+                String(localized: .recordingErrorCorruptPolicyHistory)
             case .incompleteRemovalHistory:
                 String(localized: .recordingErrorIncompletePolicyHistory)
             case .conflictingImmutableRecord:

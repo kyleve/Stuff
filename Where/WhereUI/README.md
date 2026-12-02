@@ -163,7 +163,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   `MainTabs`, the Liquid Glass tab bar with Locations, optional Elsewhere,
   Your Year, and Settings. Elsewhere has its own navigation stack. Resolve is
   a Locations toolbar button, and the data screens (attachments, logged days, regions) sit in the
-  Settings "Data" group. **Explore Features** starts with Your Places & Your Year
+  Settings list. **Alerts** holds notification choices. **Data resolution** follows Alerts and contains the drift threshold and manual issue scan.
+  **Data** and **Privacy & Diagnostics** sit directly above **Explore Features**, which starts with Your Places & Your Year
   and Recording & Devices. These guides explain cards, Elsewhere, calendars,
   Timeline, welcomes, automatic recording, and manual entries.
   Privacy & Backups explains effective diagnostics choices, archive export,
@@ -300,8 +301,11 @@ confirmation, and the process reporting model applies and discloses the resultin
 ### Flight status and GPS corrections
 
 Locations shows a quiet notice for this installation's recent flight evidence.
-The Resolve list keeps pending and completed flight reviews separate from
-its actionable issue count. Historical device labels use the latest saved name, including after device removal.
+Settings → Data Resolution → Flight banner duration controls how long the notice
+stays visible after the flight's last observation. The device-local default is 24 hours.
+Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed reviews do not count as actionable issues. Historical device
+labels use the latest saved name, including after device removal.
 A shared review shows recording devices, the last
 observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
@@ -316,8 +320,8 @@ Both actions require confirmation and retain the original recording. A changed r
 
 `YearReportModel` publishes one `DataIssueScanResult` for the banner, list,
 badge, and open detail. Committed raw GPS writes refresh it even when region
-totals do not change. Foreground-only deadlines update stale notices and remove
-live notices after 24 hours; unresolved historical reviews remain accessible.
+totals do not change. Foreground-only deadlines update stale notices and expire
+the Locations banner at the selected duration. Historical reviews remain accessible.
 `ResolveModel` receives a `ResolutionSource`. The scene supplies its `YearReportModel`.
 Standalone consumers use `ScannerResolutionSource`; previews supply a synchronous fixture
 through the same protocol. Product models have no preview-mode refresh branches.
@@ -346,16 +350,15 @@ journal intent.
   icon, outline, Liquid Glass card treatment, and passport ink. The card stamps into place
   with a quick tilted approach and spring settle, then lifts away on dismissal.
   The scrim fades independently. Reduce Motion uses a short fade for both layers.
-  Debug builds include **Reset Welcome Card** in Settings > Appearance beside the welcome-card toggle.
-  The reset clears the saved region so the next foreground activation can show the card again.
-  Without saved welcome history, the first successful lookup saves the current region quietly.
-  This applies to fresh installs and backup imports. Later region changes can show the card.
-  `MainTabs` requests one bounded fix on each active-scene entry. It shows a
-  native tab-bar accessory after one second; denied or restricted access and
-  disabled Precise Location remain actionable there, while transient or
-  low-confidence failures disappear.
-  Welcome cards must be enabled, and the device must confidently resolve a
-  tracked region with recording active.
+  In **Settings → Regions**, **Region welcome cards** offers **All regions**, **My regions** and **None**.
+  Done applies the scope with any tracked-region edits. Debug builds include **Reset Welcome Card** beside the picker.
+  A confirmed stop in a named untracked region advances the trip history under My regions, so a return to a tracked region can show a card.
+  **Settings → Alerts → Arrival notifications** is off by default. Enabling it requests notification permission.
+  Choosing **None** in Regions disables the switch and keeps its saved position. Choosing **All regions** or **My regions** makes it available again.
+  With permission, Where can send a background welcome for the same confirmed stop. The next foreground visit can still show the card.
+  The first confirmed stop on a fresh installation establishes a quiet baseline. All regions includes every confidently identified catalog destination.
+  The app requests one bounded fix on foreground entry and rechecks a pending card’s destination. The active scene also listens for newly confirmed stops.
+  Denied or restricted access and disabled Precise Location remain actionable in the tab-bar accessory. Transient or low-confidence failures disappear.
 
 - **Onboarding presentation** uses `WhereStylesheet.onboarding` for shared headings,
   actions, and paper color. The page background shares the Locations and Elsewhere
@@ -380,10 +383,11 @@ journal intent.
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  there is no session behind it: a paged intro and theme selection,
-  then picking up to five regions in the United States and Canada and
-  giving each a look, then verifying this installation's automatic-recording
-  choice. After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
+  setup opens with a paged intro and theme selection. The owner picks and styles up to five
+  regions in the United States and Canada, then confirms this installation's name and
+  automatic-recording choice. Setup suggests the model name and uses the hardware identifier
+  for unknown models. A custom name can be changed or cleared later in Devices.
+  After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
   recommend Off. Only an enabled confirmation requests location permission. A restored device can
@@ -396,7 +400,9 @@ journal intent.
   after asking whether to **Merge** (recommended, preserving existing data) or
   **Replace** (destructive, starting from the backup), and **Explore a demo**,
   which builds a throwaway in-memory world behind a captioned launch splash and
-  enters it. Once an onboarding import commits, its summary is retained and
+  enters it. During a restore, the screen shows the percentage of archive records
+  written. Opening the backup and finishing the transaction show indeterminate progress.
+  Once an onboarding import commits, its summary is retained and
   a two-phase marker remains in the backup-excluded sidecar until onboarding is
   acknowledged. A terminal tombstone remains after recovery is cleared so a
   cold launch can repair an onboarding preference that had not reached disk,
@@ -485,7 +491,7 @@ struct WhereApp: App {
             appDelegate.runtime.makeRootView()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            appDelegate.runtime.sceneActivityChanged(isActive: phase == .active)
+            appDelegate.runtime.scenePhaseChanged(phase)
         }
     }
 }
@@ -493,7 +499,7 @@ struct WhereApp: App {
 
 The regular runtime owns the model and launch runner. The DEBUG Inspector
 runtime supplies an entirely separate root. `RootView` applies
-`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. Both `WhereModel` initializers require compatibility and installation-location owners; `RootView` never creates a coordinator.
+`whereEnvironment(_:)` itself, so a host doesn't wrap it. Previews and UI tests explicitly pass their fixture model and launcher and start the fixture runner themselves. The host supplies the compatibility and installation-location owners, the remote logging updater to `WhereModel`, and the App Intents handoff to `WhereLaunch.makeLauncher`. The DEBUG testing SPI exposes `WhereModel.forTesting` and `WhereLaunch.makeLauncherForTesting` for isolated previews and tests. `RootView` receives the assembled model and runner.
 
 The shared environment modifier also seeds the Broadway root. Its typed
 `WhereEnvironment.app` context requires the model, optional updater, and DEBUG
@@ -719,6 +725,10 @@ per boundary. Flexible dates use earliest and latest choices. The latest arrival
 cannot follow the earliest last day. Overlap labels identify shared dates without
 blocking a save. The planner retains completed stays in its Past section.
 
+The destination picker lists tracked regions first. **Visited or planned** includes
+other supported regions from recorded visits across all years, stays with future
+days, and the Home region used to estimate time between stays.
+
 The scene shares one planning snapshot. Closing the planner does not discard a
 started read or leave forecasts loading. A newer read still supersedes an older result.
 
@@ -815,7 +825,9 @@ export never activates that scope or reads app data.
 
 `WhereFlyoverScreenID.exportIdentifier` maps normal screens to their reflected
 type name. Contextual screens include both reflected type names. Snapshot-backed
-variant IDs use the snapshot case name. These identifiers are stable web and
+variant IDs use the snapshot case name. Flyover supplies its own viewport for cases
+with no snapshot configurations and skips cases used only for accessibility annotations.
+These identifiers are stable web and
 deep-link identities; process-local `ObjectIdentifier` values never leave the
 runtime catalog.
 

@@ -55,7 +55,7 @@ struct SettingsSearchTests {
         let results = SettingsCatalog.results(matching: "gps")
         let destinations = Set(results.map(\.destination))
         #expect(destinations.contains(.devices))
-        #expect(destinations.contains(.alerts))
+        #expect(destinations.contains(.dataResolution))
         #expect(destinations.contains(.appearance))
     }
 
@@ -68,12 +68,18 @@ struct SettingsSearchTests {
         })
     }
 
+    @Test func arrivalNotificationsSearchFocusesTheAlertsSwitch() {
+        let item = AlertsSettingsView.Item.arrivalNotifications
+        let results = SettingsCatalog.results(matching: "arrival")
+        #expect(results.contains { $0.destination == .alerts && $0.focus == SettingsFocus(item) })
+    }
+
     @Test func matchesLocationWelcomeVisibilityOnGreetingKeyword() {
         let results = SettingsCatalog.results(matching: "greeting")
 
         #expect(results.contains {
-            $0.destination == .appearance
-                && $0.title == String(localized: .settingsAppearanceLocationWelcomeToggle)
+            $0.destination == .regions
+                && $0.focus == SettingsFocus(RegionsSettingsView.Item.welcome)
         })
     }
 
@@ -93,8 +99,21 @@ struct SettingsSearchTests {
         #expect(results.contains { $0.destination == .about })
     }
 
-    @Test func privacyDiagnosticsFollowsDataInTheSameBlock() {
+    @Test func dataResolutionFollowsAlertsAndStoragePrecedesExploreFeatures() throws {
+        #expect(SettingsListSection.notifications.destinations == [.alerts, .dataResolution])
         #expect(SettingsListSection.storage.destinations == [.data, .privacyDiagnostics])
+        let sections = SettingsListSection.allCases
+        let storage = try #require(sections.firstIndex(of: .storage))
+        let explore = try #require(sections.firstIndex(of: .exploreFeatures))
+        #expect(explore == storage + 1)
+    }
+
+    @Test(arguments: DataResolutionSettingsView.Item.allCases)
+    func dataResolutionSearchFocusesTheOwningRow(item: DataResolutionSettingsView.Item) throws {
+        let result = try #require(SettingsCatalog.results(matching: item.title).first {
+            $0.focus == SettingsFocus(item)
+        })
+        #expect(SettingsRoute(result).destination == .dataResolution)
     }
 
     @Test(arguments: ["crash", "session replay", "remote", "metadata"])

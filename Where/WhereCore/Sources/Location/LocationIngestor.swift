@@ -1,5 +1,6 @@
 import Foundation
 import PeriscopeCore
+import RegionKit
 
 /// Owns live GPS ingestion: the location-monitoring lifecycle, the
 /// single-consumer sample stream, the retry queue (mirrored to a durable
@@ -32,6 +33,8 @@ public actor LocationIngestor: WhereShutdownable {
     private let recordingDeviceID: RecordingDeviceID
     private let calendar: Calendar
     private let onPersisted: PostPersistHook
+    private let welcome: WelcomeTracking?
+    private var visitFix: Task<Void, Never>?
     /// Durable mirror of `retryQueue`, so a backlog survives the process dying
     /// mid-outage. Loaded once on the first `start()` and rewritten whenever the
     /// queue changes; cleared only by `discardRetryBacklog()` (directly or via
@@ -96,6 +99,8 @@ public actor LocationIngestor: WhereShutdownable {
     /// exactly once (first `start()`); afterwards `retryQueue` is authoritative
     /// and a reload could lose items the outbox failed to persist.
     private var didLoadDurableBacklog = false
+    /// If saving the emptied queue fails, the journal still contains the last drained fix.
+    private var needsOutboxRewrite = false
 
     /// Hard cap on the retry queue. Once reached, the oldest pending sample is
     /// dropped to make room for the newest. Production uses ~12 hours of
@@ -109,8 +114,9 @@ public actor LocationIngestor: WhereShutdownable {
         locationSource: any LocationSource,
         recordingDeviceID: RecordingDeviceID,
         calendar: Calendar,
-        outbox: any LocationOutbox = NoOpLocationOutbox(),
+        outbox: any LocationOutbox,
         retryQueueCapacity: Int = 1000,
+        welcome: WelcomeTracking?,
         onPersisted: @escaping PostPersistHook,
     ) {
         precondition(retryQueueCapacity > 0, "retryQueueCapacity must be positive")
@@ -121,9 +127,11 @@ public actor LocationIngestor: WhereShutdownable {
         self.outbox = outbox
         self.retryQueueCapacity = retryQueueCapacity
         self.onPersisted = onPersisted
+        self.welcome = welcome
     }
 
     deinit {
+        visitFix?.cancel()
         ingestTask?.cancel()
         captureTask?.cancel()
         capturePersistTask?.cancel()
@@ -174,8 +182,8 @@ public actor LocationIngestor: WhereShutdownable {
             await closeRecordingAuthority()
             throw RecordingPersistenceError.dataGenerationChanged
         }
-        if case let .open(currentDataGenerationID, _) = recordingAuthority,
-           currentDataGenerationID == dataGenerationID
+        if case let .open(currentDataGenerationID, currentCutoff) = recordingAuthority,
+           currentDataGenerationID == dataGenerationID, currentCutoff == effectiveAt
         {
             return
         }
@@ -185,10 +193,12 @@ public actor LocationIngestor: WhereShutdownable {
         // remain authorized while the replacement attempt fails.
         await closeRecordingAuthority()
         try await prepareRetryBacklog()
-        let retained = retryQueue.filter { $0.dataGenerationID == dataGenerationID }
+        let retained = retryQueue.filter {
+            $0.dataGenerationID == dataGenerationID && $0.hasReplayableOrigin
+        }
         if retained.count != retryQueue.count {
             retryQueue = retained
-            try await outbox.save(retryQueue)
+            try await persistRetryQueue()
         }
         // Flush anything that failed to persist before this session started,
         // before we (re)attach the stream consumer.
@@ -200,6 +210,7 @@ public actor LocationIngestor: WhereShutdownable {
         }
         guard !isRetired else { throw CancellationError() }
         recordingAuthority = .open(dataGenerationID: dataGenerationID, effectiveAt: effectiveAt)
+        await welcome?.arrivals.activate(generation: dataGenerationID)
         await Self.logger.measure(.postPersist, budget: .seconds(2)) {
             await onPersisted(IngestOutcome(
                 changedDays: drainedDays,
@@ -218,9 +229,6 @@ public actor LocationIngestor: WhereShutdownable {
         if !restored.isEmpty {
             Self.logger.restoredBacklog(count: .shared(.count, restored.count))
         }
-        // Rows written before device provenance existed intentionally remain unstamped and
-        // legacy-visible. Re-attributing them to this installation would make them depend on
-        // a device identity that did not exist when they were captured.
         retryQueue = restored + retryQueue
         didLoadDurableBacklog = true
     }
@@ -229,14 +237,14 @@ public actor LocationIngestor: WhereShutdownable {
         guard !isRetired, ingestTask == nil else { return }
         let stream = locationSource.sampleStream
         ingestTask = Task { [weak self] in
-            for await sample in stream {
+            for await observation in stream {
                 if Task.isCancelled {
                     break
                 }
                 guard let self else { break }
-                await ingest(sample)
+                await ingest(observation)
                 #if DEBUG
-                    await recordTestingConsumption(of: sample.id)
+                    await recordTestingConsumption(of: observation.sample.id)
                 #endif
             }
         }
@@ -274,6 +282,11 @@ public actor LocationIngestor: WhereShutdownable {
 
     private func closeRecordingAuthorityUnconditionally() async {
         recordingAuthority = .closed
+        let confirmation = visitFix
+        visitFix = nil
+        confirmation?.cancel()
+        await welcome?.arrivals.suspend()
+        await confirmation?.value
         if isMonitoring {
             isMonitoring = false
             await locationSource.stop()
@@ -331,6 +344,7 @@ public actor LocationIngestor: WhereShutdownable {
     /// sample can enter the queue while the durable clear is suspended.
     public func discardRetryBacklog() async throws {
         try await outbox.clear()
+        needsOutboxRewrite = false
         retryQueue.removeAll()
     }
 
@@ -352,6 +366,26 @@ public actor LocationIngestor: WhereShutdownable {
     /// reconcile its tracking flag with reality after launch.
     public var isActive: Bool {
         isMonitoring
+    }
+
+    /// An advisory check-in can keep the exact same recording session. A newly launched
+    /// background recorder also leaves its buffered system wake for the first authorized start.
+    func canKeepRecordingSession(
+        generation: WhereDataGenerationID,
+        effectiveAt: Date,
+        monitorsInBackground: Bool,
+        isInitialRegistration: Bool,
+    ) -> Bool {
+        guard !isRetired else { return false }
+        switch recordingAuthority {
+            case let .open(currentGeneration, currentCutoff):
+                return currentGeneration == generation && currentCutoff == effectiveAt
+                    && isMonitoring == monitorsInBackground
+            case .closed:
+                return isInitialRegistration && monitorsInBackground && !isMonitoring &&
+                    ingestTask ==
+                    nil
+        }
     }
 
     /// Whether the current device policy authorizes automatic location samples.
@@ -387,8 +421,7 @@ public actor LocationIngestor: WhereShutdownable {
     /// persisted sample refreshes readers via the store's change signal.
     ///
     /// Single-flight: a call while a capture is already in flight is a no-op.
-    /// Only a *GPS* sample suppresses the fix; a manual entry for today doesn't,
-    /// since it isn't a passive-tracking data point. The recording-authority gate
+    /// Only a GPS sample from this installation suppresses the fix. The recording-authority gate
     /// is checked before acquisition and again before persistence, so a synced Off
     /// policy can revoke a fix already in flight.
     public func captureTodayIfNeeded(now: Date) {
@@ -414,9 +447,7 @@ public actor LocationIngestor: WhereShutdownable {
         do {
             let existing = try await LocationHistoryReader(store: store).samples(in: interval)
             if existing.contains(where: {
-                $0.source.isGPS
-                    && ($0.recordingDeviceID == recordingDeviceID
-                        || $0.recordingDeviceID == nil)
+                $0.source.isGPS && $0.recordingDeviceID == recordingDeviceID
             }) {
                 return
             }
@@ -451,6 +482,93 @@ public actor LocationIngestor: WhereShutdownable {
         capturePersistTask = nil
     }
 
+    struct WelcomeLookup: Sendable {
+        let resolution: CurrentRegionResolution
+        let sample: LocationSample?
+    }
+
+    /// Verifies a pending card against a fresh foreground fix. The passive callback may
+    /// carry the same observation; RegionArrivals deduplicates it by observation identity.
+    func resolveWelcome(now: Date) async -> WelcomeLookup {
+        guard case let .open(generation, _) = recordingAuthority, let welcome,
+              await welcome.arrivals.isEnabled
+        else { return WelcomeLookup(resolution: .unavailable(.recordingInactive), sample: nil) }
+        let revision = await welcome.arrivals.revision
+        let result = await currentLocation()
+        guard !Task.isCancelled else {
+            return WelcomeLookup(resolution: .unavailable(.location(.cancellation)), sample: nil)
+        }
+        switch result {
+            case let .unavailable(reason):
+                return WelcomeLookup(resolution: .unavailable(.location(reason)), sample: nil)
+            case let .success(sample):
+                guard sample.source.isGPS,
+                      let captured = try? sample.recorded(by: recordingDeviceID)
+                else { return WelcomeLookup(resolution: .unavailable(.invalidFix), sample: sample) }
+                let resolution = await observeWelcome(
+                    captured,
+                    now: now,
+                    generation: generation,
+                    revision: revision,
+                )
+                return WelcomeLookup(resolution: resolution, sample: captured)
+        }
+    }
+
+    private func observeWelcome(
+        _ sample: LocationSample,
+        visit: RegionVisitPhase? = nil,
+        isCommittedObservation: Bool = false,
+        now: Date,
+        generation: WhereDataGenerationID,
+        revision: UInt64,
+    ) async -> CurrentRegionResolution {
+        guard case let .open(current, cutoff) = recordingAuthority, current == generation,
+              sample.timestamp >= cutoff,
+              let welcome else { return .unavailable(.recordingInactive) }
+        let identification = await CurrentRegionResolver.identify(
+            sample,
+            now: isCommittedObservation ? sample.timestamp : now,
+            tracked: welcome.tracked,
+            elsewhere: welcome.elsewhere,
+        )
+        guard !Task.isCancelled else { return .unavailable(.location(.cancellation)) }
+        guard case let .open(active, _) = recordingAuthority, active == generation else {
+            return .unavailable(.recordingInactive)
+        }
+        let region: Region? = switch identification.resolution {
+            case let .resolved(region): region
+            case .unavailable: nil
+        }
+        let needsFix = await welcome.arrivals.observe(
+            sample: sample,
+            region: region,
+            isTracked: identification.isTracked,
+            visit: visit,
+            generation: generation,
+            now: now,
+            expectedRevision: revision,
+            isCommittedObservation: isCommittedObservation,
+        )
+        guard await welcome.arrivals.revision == revision, !Task.isCancelled,
+              case let .open(activeGeneration, effectiveAt) = recordingAuthority,
+              activeGeneration == generation, sample.timestamp >= effectiveAt
+        else { return .unavailable(.location(.cancellation)) }
+        if needsFix {
+            // Core Location puts requestLocation's reply in the same live stream. Only the
+            // committed reply may confirm a background stop. Keep a joinable acquisition
+            // chain so a superseded visit cannot outlive authority retirement.
+            let previous = visitFix
+            previous?.cancel()
+            visitFix = Task { [weak self] in
+                await previous?.value
+                guard let self, !Task.isCancelled else { return }
+                _ = await currentLocation()
+            }
+        }
+        return identification.resolution
+    }
+
     /// The current location authorization status.
     public func authorizationStatus() async -> LocationAuthorizationStatus {
         await locationSource.currentAuthorization()
@@ -467,11 +585,12 @@ public actor LocationIngestor: WhereShutdownable {
     /// persisted, so a teardown that wipes the store can't be clobbered by a
     /// late GPS write. The persist is tracked in `inFlightIngest` so `pause()`
     /// can await it.
-    private func ingest(_ sample: LocationSample) async {
+    private func ingest(_ observation: LiveLocationObservation) async {
+        let sample = observation.sample
         guard accepts(sample) else { return }
         let work = Task { [weak self] in
             guard let self else { return }
-            await processIngestedSample(sample)
+            await processIngestedSample(sample, visit: observation.visit)
         }
         inFlightIngest = work
         await work.value
@@ -486,29 +605,41 @@ public actor LocationIngestor: WhereShutdownable {
     /// Persist one GPS-sourced sample, falling back to the retry queue on
     /// failure. Drains any backlog first so a single transient outage doesn't
     /// permanently reorder samples on disk.
-    private func processIngestedSample(_ sample: LocationSample) async {
+    private func processIngestedSample(
+        _ sample: LocationSample,
+        visit: RegionVisitPhase? = nil,
+    ) async {
         guard case let .open(dataGenerationID, _) = recordingAuthority else { return }
-        let sample = sample.recorded(by: recordingDeviceID)
+        let captured: LocationSample
         do {
-            let drainedDays = try await drainRetryQueue(expectedDataGenerationID: dataGenerationID)
+            captured = try sample.recorded(by: recordingDeviceID)
+        } catch {
+            Self.logger.persistFailed(
+                sampleID: .restricted(.identifier, String(describing: sample.id)),
+                error: .restricted(.errorDetails, error),
+            )
+            return
+        }
+        var drainedDays: Set<Date> = []
+        var liveSample: LocationSample?
+        do {
+            drainedDays = try await drainRetryQueue(expectedDataGenerationID: dataGenerationID)
             try await store.perform(expectedDataGenerationID: dataGenerationID) {
-                try await store.add(sample: sample)
+                try await store.add(sample: captured)
             }
-            var changedDays = drainedDays
-            changedDays.insert(calendar.startOfDay(for: sample.timestamp))
-            await Self.logger.measure(.postPersist, budget: .seconds(2)) {
-                await onPersisted(IngestOutcome(
-                    changedDays: changedDays,
-                    liveSample: sample,
-                    needsFullWidgetRebuild: !drainedDays.isEmpty,
-                ))
-            }
+            liveSample = captured
+        } catch let error as LocationSampleOriginError {
+            Self.logger.persistFailed(
+                sampleID: .restricted(.identifier, String(describing: sample.id)),
+                error: .restricted(.errorDetails, error),
+            )
         } catch RecordingPersistenceError.dataGenerationChanged {
             // A reset/Replace revoked the authority this sample was admitted
             // under. Stop immediately and never put the known-stale sample into
             // the durable retry sidecar; reconciliation will reopen recording
             // only after resolving policy in the winning generation.
             await closeRecordingAuthority(ifAuthorizedFor: dataGenerationID)
+            return
         } catch {
             // Persistence failures (SwiftData save, CloudKit, etc.) are surfaced
             // via typed `WhereLog` events rather than silently dropped. The stream keeps
@@ -518,9 +649,12 @@ public actor LocationIngestor: WhereShutdownable {
                 sampleID: .restricted(.identifier, String(describing: sample.id)),
                 error: .restricted(.errorDetails, error),
             )
-            enqueueForRetry(LocationOutboxEntry(sample: sample, dataGenerationID: dataGenerationID))
+            enqueueForRetry(LocationOutboxEntry(
+                sample: captured,
+                dataGenerationID: dataGenerationID,
+            ))
             do {
-                try await outbox.save(retryQueue)
+                try await persistRetryQueue()
             } catch {
                 Self.logger.retryBacklogPersistenceFailed(
                     error: .restricted(.errorDetails, error),
@@ -529,6 +663,41 @@ public actor LocationIngestor: WhereShutdownable {
                 // fail closed until reconciliation can reopen recording with durable storage.
                 await closeRecordingAuthority(ifAuthorizedFor: dataGenerationID)
             }
+        }
+
+        guard liveSample != nil || !drainedDays.isEmpty else { return }
+        var changedDays = drainedDays
+        if let liveSample {
+            changedDays.insert(calendar.startOfDay(for: liveSample.timestamp))
+            if let welcome, await welcome.arrivals.isEnabled, accepts(liveSample) {
+                let revision = await welcome.arrivals.revision
+                _ = await observeWelcome(
+                    liveSample,
+                    visit: visit,
+                    isCommittedObservation: true,
+                    now: welcome.now(),
+                    generation: dataGenerationID,
+                    revision: revision,
+                )
+            }
+        }
+        let outcome = IngestOutcome(
+            changedDays: changedDays,
+            liveSample: liveSample,
+            needsFullWidgetRebuild: !drainedDays.isEmpty,
+        )
+        await Self.logger.measure(.postPersist, budget: .seconds(2)) {
+            await onPersisted(outcome)
+        }
+    }
+
+    private func persistRetryQueue() async throws {
+        do {
+            try await outbox.save(retryQueue)
+            needsOutboxRewrite = false
+        } catch {
+            needsOutboxRewrite = true
+            throw error
         }
     }
 
@@ -548,7 +717,12 @@ public actor LocationIngestor: WhereShutdownable {
     ) async throws -> Set<Date> {
         // Spanned below the guard, so the common case — nothing queued, which is
         // every drain on a healthy device — records nothing at all.
-        guard !retryQueue.isEmpty else { return [] }
+        guard !retryQueue.isEmpty else {
+            if needsOutboxRewrite {
+                try await persistRetryQueue()
+            }
+            return []
+        }
         let pending = retryQueue
         retryQueue.removeAll(keepingCapacity: true)
         var persistedDays: Set<Date> = []
@@ -573,6 +747,11 @@ public actor LocationIngestor: WhereShutdownable {
                     }
                     generationChanged = true
                     break
+                } catch let error as LocationSampleOriginError {
+                    Self.logger.persistFailed(
+                        sampleID: .restricted(.identifier, String(describing: sample.id)),
+                        error: .restricted(.errorDetails, error),
+                    )
                 } catch {
                     Self.logger.retryStillFailing(
                         sampleID: .restricted(.identifier, String(describing: sample.id)),
@@ -588,7 +767,7 @@ public actor LocationIngestor: WhereShutdownable {
                 dayCount: .shared(.count, persistedDays.count),
             )
         }
-        try await outbox.save(retryQueue)
+        try await persistRetryQueue()
         if generationChanged {
             throw RecordingPersistenceError.dataGenerationChanged
         }

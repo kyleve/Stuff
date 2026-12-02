@@ -155,6 +155,7 @@ public final class WhereSession: WhereShutdownable {
         case reminder
         case summary
         case issueAlert
+        case arrivalPermission
     }
 
     @ObservationIgnored private var isRetiring = false
@@ -586,6 +587,12 @@ public final class WhereSession: WhereShutdownable {
                 case .reminder: await reconcileReminderConfiguration()
                 case .summary: await reconcileSummaryConfiguration()
                 case .issueAlert: await reconcileIssueAlertConfiguration()
+                case .arrivalPermission:
+                    if preferences.arrivalNotificationsEnabled,
+                       preferences.regionWelcomeScope != .none
+                    {
+                        _ = await services.reminders.requestAuthorization()
+                    }
             }
             guard !isRetiring else { return }
             notificationConfigurationTrigger.fire()

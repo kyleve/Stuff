@@ -210,7 +210,7 @@ private struct HomeRegionPickerDestination: View {
 
     var body: some View {
         ObservableHostingView {
-            PlanningRegionSelectionModel(report: report)
+            PlanningRegionSelectionModel(report: report, purpose: .home)
         } content: { model in
             PlanningRegionPickerView(
                 model: model,

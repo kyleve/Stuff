@@ -12,7 +12,7 @@ import WhereCore
 
 /// Settings tab: an iOS-Settings-style top-level list of icon rows that drill
 /// into grouped sub-screens — App Updates for eligible builds, then Data (attachments, logged days,
-/// regions), then devices, alerts, appearance, report year, data management,
+/// regions), then devices, alerts, data resolution, appearance, report year, data management,
 /// feature discovery, and About — plus a search field that filters individual settings and
 /// deep-links to the screen — and the row — containing each.
 ///
@@ -41,7 +41,7 @@ struct SettingsView: View {
         }
 
         var searchText = ""
-        var showRegions = false
+        var regionsRoute: SettingsRoute?
     }
 
     let report: YearReportModel
@@ -96,9 +96,13 @@ struct SettingsView: View {
         )
         .bHorizontalSizeClass(stylesheet.adaptivePane.panes == .single ? .compact : .regular)
         .background(.background)
-        .sheet(isPresented: $navigation.showRegions) {
-            RegionsSettingsView(usedThisYear: regionsUsedThisYear)
-                .whereScreenBoundary()
+        .sheet(item: $navigation.regionsRoute) { route in
+            RegionsSettingsView(
+                report: report,
+                focus: route.focus,
+                usedThisYear: regionsUsedThisYear,
+            )
+            .whereScreenBoundary()
         }
     }
 
@@ -242,6 +246,7 @@ private struct SettingsDetailColumn: View {
                 .modal(to: RegionsSettingsView.flyoverID),
                 .push(to: DevicesSettingsView.flyoverID),
                 .push(to: AlertsSettingsView.flyoverID),
+                .push(to: DataResolutionSettingsView.flyoverID),
                 .push(to: AppearanceSettingsView.flyoverID),
                 .push(to: VisibleYearSettingsView.flyoverID),
                 .push(to: PlacesYearFeaturesView.flyoverID),

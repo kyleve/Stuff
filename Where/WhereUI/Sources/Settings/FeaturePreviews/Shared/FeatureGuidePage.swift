@@ -22,6 +22,47 @@ struct FeatureGuidePage<Content: View>: View {
 }
 
 #if DEBUG
+    import SnapshotKit
+
+    /// The content fixtures exercise gallery layouts. VoiceOver also needs the Settings
+    /// destination registration to expose value-based links as enabled buttons.
+    @MainActor
+    @SnapshotCaseBuilder
+    func featureGuideSnapshots(
+        name: String,
+        configurations: [SnapshotConfiguration],
+        measurementReadiness: SnapshotMeasurementReadiness = .sameAsCapture,
+        onReadyToMeasure: (@MainActor () async -> Void)? = nil,
+        onReadyToSnapshot: (@MainActor () async -> Void)? = nil,
+        @ViewBuilder content: @escaping @MainActor () -> some View,
+    ) -> [SnapshotCase] {
+        whereSnapshot(
+            name: name,
+            configurations: configurations,
+            measurementReadiness: measurementReadiness,
+            onReadyToMeasure: onReadyToMeasure,
+            onReadyToSnapshot: onReadyToSnapshot,
+            content: content,
+        )
+        whereSnapshot(
+            name: "\(name)InSettings",
+            configurations: [.init(device: .iPhoneFullContent, snapshotType: .accessibility)],
+            onReadyToMeasure: onReadyToMeasure,
+            onReadyToSnapshot: onReadyToSnapshot,
+        ) {
+            let report = PreviewSupport.loadedYearReportModel()
+            NavigationStack {
+                content()
+                    .navigationDestination(for: SettingsRoute.self) { route in
+                        SettingsDestinationView(route: route, report: report)
+                            .whereScreenBoundary()
+                    }
+            }
+            .environment(PreviewSupport.loadedSession())
+            .environment(PreviewSupport.loadedModel())
+        }
+    }
+
     #Preview {
         NavigationStack {
             FeatureGuidePage(

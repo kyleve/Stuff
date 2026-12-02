@@ -171,7 +171,11 @@ final class CompatibilityLaunchHarness {
             holdNextOpen = false
             await withCheckedContinuation { opening = $0 }
         }
-        return WhereServices(store: store, locationSource: source, installationContext: context)
+        return WhereServices.forTesting(
+            store: store,
+            locationSource: source,
+            installationContext: context,
+        )
     }
 }
 
@@ -205,7 +209,7 @@ final class CompatibilityLocationSource: LocationSource {
         scripted = ScriptedLocationSource(authorizationStatus: status)
     }
 
-    nonisolated var sampleStream: AsyncStream<LocationSample> {
+    nonisolated var sampleStream: AsyncStream<LiveLocationObservation> {
         scripted.sampleStream
     }
 

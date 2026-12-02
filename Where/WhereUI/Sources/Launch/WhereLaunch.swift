@@ -115,11 +115,11 @@ public enum WhereLaunch {
     /// relaunch. The app uses it to
     /// hand the service layer to consumers WhereUI can't see (deriving and
     /// installing the App Intents stack — see the app's `AppDelegate`);
-    /// previews and tests omit it.
+    /// isolated fixtures use `makeLauncherForTesting` without an App Intents consumer.
     public static func makeLauncher(
         model: WhereModel,
         reason: LifecycleReason,
-        onServicesReady: @escaping @MainActor (WhereServices) async -> Void = { _ in },
+        onServicesReady: @escaping @MainActor (WhereServices) async -> Void,
     ) -> LifecycleRunner<WhereSession> {
         logger.runnerCreated(
             reason: .restricted(.technicalState, String(describing: reason)),
@@ -141,6 +141,16 @@ public enum WhereLaunch {
         return runner
     }
 
+    #if DEBUG
+        /// Isolated runners have no process-wide App Intents service to install.
+        @_spi(Testing)
+        public static func makeLauncherForTesting(model: WhereModel, reason: LifecycleReason)
+            -> LifecycleRunner<WhereSession>
+        {
+            makeLauncher(model: model, reason: reason, onServicesReady: { _ in })
+        }
+    #endif
+
     /// The typed launch plan. The trunk mirrors the imperative
     /// `WhereSession.start()` order (a parity test guards this); the only
     /// insertions are the `onboarding` gate at its head and the
@@ -153,9 +163,7 @@ public enum WhereLaunch {
     /// a user
     /// who hasn't onboarded parks here, and nothing downstream — including the
     /// store open — runs until they choose. `onServicesReady` fires from
-    /// `start-session` whenever a session is (re)started (see `makeLauncher`);
-    /// callers that only inspect the node list (the parity test) can rely on
-    /// the default.
+    /// `start-session` whenever a session is (re)started (see `makeLauncher`).
     ///
     /// Every step is composed `.measured()`, so each run is a budgeted
     /// Periscope span named after the step (see `MeasuredStep`) and a slow
@@ -164,7 +172,7 @@ public enum WhereLaunch {
     /// is a human's, not the app's.
     public static func plan(
         for model: WhereModel,
-        onServicesReady: @escaping @MainActor (WhereServices) async -> Void = { _ in },
+        onServicesReady: @escaping @MainActor (WhereServices) async -> Void,
     ) -> LaunchPlan<LaunchStepID, Void, WhereSession> {
         LaunchPlan(CompatibilityGate(model: model))
             .then(ActivateLaunchDemoStep(model: model).measured())
@@ -294,10 +302,14 @@ public final class WhereBootstrap: WhereScopeAssembling {
     }
 
     private var storeState = StoreState.empty
+    private let arrivalActivity: RegionArrivalNotificationActivity
+    private let preferences: WherePreferences
     private let compatibility: DataCompatibilityCoordinator
 
     public init(
         installationContextStore: any InstallationRecordingContextStoring,
+        preferences: WherePreferences,
+        arrivalActivity: RegionArrivalNotificationActivity,
         storeStorage: SwiftDataStore.Storage,
         makeWidgetRefresher: @escaping @MainActor (DataCompatibilityAdmission)
             -> any WidgetTimelineRefreshing,
@@ -306,6 +318,8 @@ public final class WhereBootstrap: WhereScopeAssembling {
         installationLocation: InstallationLocation,
     ) {
         self.installationContextStore = installationContextStore
+        self.arrivalActivity = arrivalActivity
+        self.preferences = preferences
         self.storeStorage = storeStorage
         self.makeWidgetRefresher = makeWidgetRefresher
         self.locationOutbox = locationOutbox
@@ -346,7 +360,9 @@ public final class WhereBootstrap: WhereScopeAssembling {
             let services = try await WhereServices.make(
                 store: store,
                 locationSource: source,
+                preferences: preferences,
                 installationContext: installationContext,
+                aggregator: DayAggregator(),
                 // The real world's seams, named here because this is the only
                 // place that wants them: the demo scope builds the same stack
                 // out of no-ops, and every test and preview gets no-ops by
@@ -354,9 +370,26 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 reminderScheduler: UserNotificationReminderScheduler(),
                 summaryScheduler: UserNotificationDailySummaryScheduler(),
                 issueAlertScheduler: UserNotificationDataIssueAlertScheduler(),
+                arrivalScheduler: UserNotificationRegionArrivalScheduler(),
+                arrivalActivity: arrivalActivity,
                 widgetRefresher: makeWidgetRefresher(admission),
                 locationOutbox: locationOutbox,
                 importRecoveryPersistence: installationContextStore,
+                updateShareAuthor: { @MainActor [
+                    compatibility,
+                    installationContextStore,
+                ] generationID in
+                    let current = try installationContextStore.resolve()
+                    guard current.currentDevice.id == installationContext.currentDevice.id,
+                          current.automaticRecordingEnabled != nil
+                    else { throw CancellationError() }
+                    try compatibility.updateShareAuthor(
+                        deviceID: current.currentDevice.id,
+                        generationID: generationID,
+                        admission: admission,
+                    )
+                },
+                now: { Date() },
             )
             Self.logger.servicesAssembled()
             return services
@@ -482,8 +515,13 @@ final class ForegroundNotificationPresenter:
 
     func userNotificationCenter(
         _: UNUserNotificationCenter,
-        willPresent _: UNNotification,
+        willPresent notification: UNNotification,
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .badge]
+        Self.presentationOptions(for: notification.request.identifier)
+    }
+
+    static func presentationOptions(for identifier: String) -> UNNotificationPresentationOptions {
+        UserNotificationRegionArrivalScheduler.isArrival(identifier: identifier)
+            ? [] : [.banner, .sound, .badge]
     }
 }

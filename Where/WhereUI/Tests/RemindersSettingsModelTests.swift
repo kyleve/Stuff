@@ -12,8 +12,8 @@ import Testing
 /// a time edit — down through the reconciler.
 @MainActor
 struct RemindersSettingsModelTests {
-    private func makeServices() throws -> WhereServices {
-        try WhereServices(
+    private static func makeServices() throws -> WhereServices {
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -23,12 +23,12 @@ struct RemindersSettingsModelTests {
         )
     }
 
-    private func makeServices(
+    private static func makeServices(
         reminderScheduler: any LoggingReminderScheduling,
         summaryScheduler: any DailySummaryScheduling,
         issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
     ) throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: reminderScheduler,
@@ -39,7 +39,7 @@ struct RemindersSettingsModelTests {
     }
 
     private func makeModel(preferences: WherePreferences) throws -> RemindersSettingsModel {
-        try makeModel(services: makeServices(), preferences: preferences)
+        try makeModel(services: Self.makeServices(), preferences: preferences)
     }
 
     private func makeModel(
@@ -107,7 +107,7 @@ struct RemindersSettingsModelTests {
         let preferences = makePreferences()
         preferences.remindersEnabled = false
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -126,7 +126,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingRemindersReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -143,7 +143,7 @@ struct RemindersSettingsModelTests {
     @Test func changingReminderTimeReconcilesWithTheNewTime() async throws {
         let preferences = makePreferences()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
         )
@@ -160,7 +160,7 @@ struct RemindersSettingsModelTests {
         let preferences = makePreferences()
         preferences.summaryEnabled = false
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -177,7 +177,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingSummaryReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -193,7 +193,7 @@ struct RemindersSettingsModelTests {
     @Test func changingSummaryTimeReconcilesWithTheNewTime() async throws {
         let preferences = makePreferences()
         let summarySpy = SpyDailySummaryScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: summarySpy,
         )
@@ -204,6 +204,50 @@ struct RemindersSettingsModelTests {
 
         await waitUntil { await summarySpy.lastTime == newTime }
         #expect(await summarySpy.lastEnabled == true)
+    }
+
+    @Test func arrivalAlertsAreOptInAndKeepTheirChoiceWhenPermissionIsDenied() async throws {
+        let preferences = makePreferences()
+        let scheduler = SpyReminderScheduler(authorized: false)
+        let services = try Self.makeServices(
+            reminderScheduler: scheduler,
+            summaryScheduler: NoopDailySummaryScheduler(),
+        )
+        let model = makeModel(services: services, preferences: preferences)
+        #expect(!model.arrivalNotificationsEnabled)
+        await model.refreshNotificationAuthorization()
+        #expect(await scheduler.authorizationRequests == 0)
+        model.arrivalNotificationsEnabled = true
+        await waitUntil { await scheduler.authorizationRequests == 1 }
+        await model.refreshNotificationAuthorization()
+        #expect(!model.notificationsAuthorized)
+        let reopened = makeModel(services: services, preferences: preferences)
+        #expect(reopened.arrivalNotificationsEnabled)
+        model.arrivalNotificationsEnabled = false
+        #expect(!preferences.arrivalNotificationsEnabled)
+        #expect(await scheduler.reconcileCount == 0)
+    }
+
+    @Test func settlingAnArrivalOptInAfterTheScopeClosesSkipsPermission() async throws {
+        let preferences = makePreferences()
+        let scheduler = SpyReminderScheduler()
+        let services = try Self.makeServices(
+            reminderScheduler: scheduler,
+            summaryScheduler: NoopDailySummaryScheduler(),
+        )
+        let session = makeSession(services: services, preferences: preferences)
+        let model = RemindersSettingsModel(session: session)
+        var applied = session.notificationConfigurationTrigger
+        applied.fire()
+
+        model.arrivalNotificationsEnabled = true
+        // Close the scope before the session's queued permission request can run.
+        preferences.regionWelcomeScope = .none
+        model.arrivalNotificationsEnabled = false
+        await waitUntil { session.notificationConfigurationTrigger == applied }
+
+        #expect(preferences.arrivalNotificationsEnabled)
+        #expect(await scheduler.authorizationRequests == 0)
     }
 
     // MARK: - Issue alerts
@@ -230,7 +274,7 @@ struct RemindersSettingsModelTests {
         preferences.issueAlertsEnabled = false
         let alertSpy = SpyDataIssueAlertScheduler()
         let reminderSpy = SpyReminderScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: reminderSpy,
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: alertSpy,
@@ -251,7 +295,7 @@ struct RemindersSettingsModelTests {
     @Test func disablingIssueAlertsReconcilesOffWithoutAuthorization() async throws {
         let preferences = makePreferences()
         let alertSpy = SpyDataIssueAlertScheduler()
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: NoopDailySummaryScheduler(),
             issueAlertScheduler: alertSpy,
@@ -270,7 +314,7 @@ struct RemindersSettingsModelTests {
         preferences.summaryEnabled = false
         let gate = TestStore.OperationGate()
         let scheduler = SpyDailySummaryScheduler(firstApplyGate: gate)
-        let services = try makeServices(
+        let services = try Self.makeServices(
             reminderScheduler: NoopLoggingReminderScheduler(),
             summaryScheduler: scheduler,
         )
@@ -316,13 +360,19 @@ private actor SpyReminderScheduler: LoggingReminderScheduling {
     private(set) var lastEnabled: Bool?
     private(set) var lastReminderTime: ReminderTime?
 
+    let authorized: Bool
+
+    init(authorized: Bool = true) {
+        self.authorized = authorized
+    }
+
     func requestAuthorization() async -> Bool {
         authorizationRequests += 1
-        return true
+        return authorized
     }
 
     func isAuthorized() async -> Bool {
-        true
+        authorized
     }
 
     func reconcile(

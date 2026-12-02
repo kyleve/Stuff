@@ -63,10 +63,7 @@
 [If external research is unnecessary, state why and cite the repository evidence used.]
 [Record meaningful alternatives and the selected approach in Shared decisions.]
 
-## Design overview
-
-[Link the Mermaid data flows and Swift architecture sketches in the numbered plans.]
-[If a flow spans multiple plans, include its shared diagram here and link it from those plans.]
+<!-- If a design sketch spans multiple plans, include it here and link to it from those plans. -->
 
 ## Execution order
 

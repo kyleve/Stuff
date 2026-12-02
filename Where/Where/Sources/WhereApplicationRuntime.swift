@@ -17,13 +17,13 @@ protocol WhereApplicationRuntime: AnyObject {
     func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) async
         -> UIBackgroundFetchResult
 
-    func sceneActivityChanged(isActive: Bool)
+    func scenePhaseChanged(_ phase: ScenePhase)
 
     func makeRootView() -> AnyView
 }
 
 extension WhereApplicationRuntime {
-    func sceneActivityChanged(isActive _: Bool) {}
+    func scenePhaseChanged(_: ScenePhase) {}
 
     func didReceiveRemoteNotification(_: [AnyHashable: Any]) async
         -> UIBackgroundFetchResult

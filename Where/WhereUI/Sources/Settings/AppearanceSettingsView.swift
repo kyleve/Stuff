@@ -4,7 +4,7 @@ import SwiftUI
 import WhereCore
 
 /// Settings drill-in for presentation choices: theme, Locations-card overlays
-/// and welcomes, and alternate app icon.
+/// and alternate app icon.
 struct AppearanceSettingsView: View {
     @Environment(\.primaryAppIconName) private var primaryAppIconName
     let report: YearReportModel
@@ -28,8 +28,6 @@ struct AppearanceSettingsView: View {
                 AppearanceThemeSection()
 
                 AppearanceRecordedDotsSection(report: report)
-
-                AppearanceWelcomeSection(report: report)
 
                 AppearanceForecastSection(estimatedTimeSettings: estimatedTimeSettings)
 
@@ -66,11 +64,9 @@ extension AppearanceSettingsView: SettingsSection {
     enum Item: SettingsItem {
         case theme
         case locationDots
-        case locationWelcome
         case locationForecasts
         case appIcon
         #if DEBUG
-            case resetLocationWelcome
             case cardDesigner
             case rankingAnimation
         #endif
@@ -80,14 +76,11 @@ extension AppearanceSettingsView: SettingsSection {
                 case .theme: String(localized: .settingsAppearanceThemeHeader)
                 case .locationDots:
                     String(localized: .settingsAppearanceLocationDotsToggle)
-                case .locationWelcome:
-                    String(localized: .settingsAppearanceLocationWelcomeToggle)
                 case .locationForecasts:
                     String(localized: .settingsAppearanceLocationForecastsToggle)
                 case .appIcon: String(localized: .settingsAppIconLink)
                 #if DEBUG
-                    case .resetLocationWelcome:
-                        String(localized: .settingsAppearanceLocationWelcomeResetTitle)
+
                     case .cardDesigner: String(localized: .cardDesignerTitle)
                     case .rankingAnimation: String(localized: .rankingAnimationTitle)
                 #endif
@@ -100,14 +93,11 @@ extension AppearanceSettingsView: SettingsSection {
                     splitKeywords(String(localized: .settingsKeywordsTheme))
                 case .locationDots:
                     splitKeywords(String(localized: .settingsKeywordsLocationDots))
-                case .locationWelcome:
-                    splitKeywords(String(localized: .settingsKeywordsLocationWelcome))
                 case .locationForecasts:
                     splitKeywords(String(localized: .settingsKeywordsLocationForecasts))
                 case .appIcon: splitKeywords(String(localized: .settingsKeywordsAppIcon))
                 #if DEBUG
-                    case .resetLocationWelcome:
-                        splitKeywords(String(localized: .settingsKeywordsLocationWelcome))
+
                     case .cardDesigner:
                         splitKeywords(String(localized: .cardDesignerSettingsKeywords))
                     case .rankingAnimation:
@@ -117,23 +107,6 @@ extension AppearanceSettingsView: SettingsSection {
         }
     }
 }
-
-#if DEBUG
-    private struct AppearanceWelcomeResetButton: View {
-        let report: YearReportModel
-
-        var body: some View {
-            Button(action: report.resetLocationWelcome) {
-                Label(
-                    String(localized: .settingsAppearanceLocationWelcomeResetTitle),
-                    systemSymbol: .arrowCounterclockwise,
-                )
-            }
-            .disabled(!report.showsLocationWelcome)
-            .settingsRow(AppearanceSettingsView.Item.resetLocationWelcome)
-        }
-    }
-#endif
 
 private struct AppearanceAppIconButton: View {
     let action: () -> Void
@@ -178,33 +151,6 @@ private struct AppearanceRecordedDotsSection: View {
             .settingsRow(AppearanceSettingsView.Item.locationDots)
         } footer: {
             Text(String(localized: .settingsAppearanceLocationDotsFooter))
-        }
-    }
-}
-
-private struct AppearanceWelcomeSection: View {
-    @Bindable var report: YearReportModel
-
-    var body: some View {
-        Section {
-            Toggle(isOn: $report.showsLocationWelcome) {
-                Label(
-                    String(localized: .settingsAppearanceLocationWelcomeToggle),
-                    systemSymbol: .sparkles,
-                )
-            }
-            .settingsRow(AppearanceSettingsView.Item.locationWelcome)
-
-            #if DEBUG
-                AppearanceWelcomeResetButton(report: report)
-            #endif
-        } footer: {
-            VStack(alignment: .leading) {
-                Text(String(localized: .settingsAppearanceLocationWelcomeFooter))
-                #if DEBUG
-                    Text(String(localized: .settingsAppearanceLocationWelcomeResetFooter))
-                #endif
-            }
         }
     }
 }

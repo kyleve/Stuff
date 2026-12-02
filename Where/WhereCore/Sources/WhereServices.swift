@@ -3,6 +3,8 @@ import RegionKit
 
 /// Rebuilds every projection affected by a remote, backup, or device-ledger write.
 private struct DerivedDataReconciler {
+    let store: any WhereStore
+    let arrivals: RegionArrivals
     let liveAttribution: RegionAttribution?
     let resolution: DataIssueScanner
     let reminders: ReminderReconciler
@@ -13,7 +15,9 @@ private struct DerivedDataReconciler {
     func reconcile() async {
         if let liveAttribution {
             await liveAttribution.reconcile()
+            await arrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))
         }
+        await arrivals.reconcileEvidence(using: store)
         await resolution.invalidate()
         await reminders.reconcile()
         await summary.reconcile()
@@ -67,6 +71,7 @@ public struct WhereServices: WhereShutdownable {
     public let plannedStayLocation: PlannedStayLocationVerifier
     /// Confidence-gated live tracked-region lookup for presentation acknowledgements.
     public let currentRegion: CurrentRegionResolver
+    public let regionArrivals: RegionArrivals
     /// Data-quality issue detection for the Resolve tab.
     public let resolution: DataIssueScanner
     /// Exact GPS correction reviews, transactional Apply, and reset tombstones.
@@ -113,75 +118,93 @@ public struct WhereServices: WhereShutdownable {
     /// Retire owned loops and GPS without erasing user data or the durable retry outbox.
     public func shutdown() async {
         await recording.shutdown()
+        await regionArrivals.shutdown()
         await remoteDataChangeReconciler.shutdown()
         await liveAttribution?.shutdown()
         await resolution.shutdown()
     }
 
-    /// Synchronous assembly with a fixed geometry reader; it owns no attribution observer.
-    /// Live attribution is assembled with its explicit lifecycle by `make(...)`.
-    /// The explicitly-provided `attributor` (default:
-    /// the historical four via `RegionAttributor.shared`). For **tests and
-    /// previews** — hence `@_spi(Testing)` — which build in-memory stacks without
-    /// an async store read. Production wiring (the app launch, the App Intents
-    /// process) goes through the public `make(...)`, which derives the attributor
-    /// from the store's tracked regions.
-    ///
-    /// The notification and widget seams default to **no-ops**, because this is
-    /// the test/preview seam and the reconcilers behind them fire on ordinary
-    /// writes: a suite that named nothing used to schedule real notifications
-    /// and reload the user's real widget timelines as a side effect of saving a
-    /// day. Production names its own, via `make(...)`.
-    @_spi(Testing)
-    public init(
-        store: any WhereStore,
-        locationSource: any LocationSource,
-        installationContext: InstallationRecordingContext = .testing,
-        attributor: any RegionAttributing = RegionAttributor.shared,
-        aggregator: DayAggregator = DayAggregator(),
-        reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
-        summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
-        issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
-        widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
-        importRecoveryPersistence: any BackupImportRecoveryPersisting =
-            NoopBackupImportRecoveryPersistence(),
-        now: @escaping @Sendable () -> Date = { Date() },
-    ) {
-        self.init(
-            store: store,
-            locationSource: locationSource,
-            installationContext: installationContext,
-            attributor: attributor,
-            liveAttribution: nil,
-            aggregator: aggregator,
-            reminderScheduler: reminderScheduler,
-            summaryScheduler: summaryScheduler,
-            issueAlertScheduler: issueAlertScheduler,
-            widgetRefresher: widgetRefresher,
-            locationOutbox: locationOutbox,
-            importRecoveryPersistence: importRecoveryPersistence,
-            now: now,
-        )
-    }
+    #if DEBUG
+        /// Builds an isolated test or preview stack with fixed region geometry. The default
+        /// schedulers, widget refresher and outbox have no external side effects. Supply a spy
+        /// or a real implementation when its behavior is part of the test.
+        @_spi(Testing)
+        public static func forTesting(
+            store: any WhereStore,
+            locationSource: any LocationSource,
+            preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
+            installationContext: InstallationRecordingContext = .testing,
+            attributor: any RegionAttributing = RegionAttributor.shared,
+            aggregator: DayAggregator = DayAggregator(),
+            reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
+            summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
+            issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
+            arrivalScheduler: any RegionArrivalNotificationScheduling =
+                NoopRegionArrivalScheduler(),
+            arrivalActivity: RegionArrivalNotificationActivity = .init(),
+            widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
+            locationOutbox: any LocationOutbox = NoopLocationOutbox(),
+            importRecoveryPersistence: any BackupImportRecoveryPersisting =
+                NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws
+                -> Void = { _ in },
+            now: @escaping @Sendable () -> Date = { Date() },
+        ) -> WhereServices {
+            WhereServices(
+                store: store,
+                locationSource: locationSource,
+                preferences: preferences,
+                installationContext: installationContext,
+                attributor: attributor,
+                liveAttribution: nil,
+                aggregator: aggregator,
+                reminderScheduler: reminderScheduler,
+                summaryScheduler: summaryScheduler,
+                issueAlertScheduler: issueAlertScheduler,
+                arrivalScheduler: arrivalScheduler,
+                arrivalActivity: arrivalActivity,
+                widgetRefresher: widgetRefresher,
+                locationOutbox: locationOutbox,
+                importRecoveryPersistence: importRecoveryPersistence,
+                updateShareAuthor: updateShareAuthor,
+                now: now,
+            )
+        }
+    #endif
 
     init(
         store: any WhereStore,
         locationSource: any LocationSource,
-        installationContext: InstallationRecordingContext = .testing,
+        preferences: WherePreferences,
+        installationContext: InstallationRecordingContext,
         attributor: any RegionAttributing,
         liveAttribution: RegionAttribution?,
-        aggregator: DayAggregator = DayAggregator(),
-        reminderScheduler: any LoggingReminderScheduling = NoopLoggingReminderScheduler(),
-        summaryScheduler: any DailySummaryScheduling = NoopDailySummaryScheduler(),
-        issueAlertScheduler: any DataIssueAlertScheduling = NoopDataIssueAlertScheduler(),
-        widgetRefresher: any WidgetTimelineRefreshing = NoopWidgetTimelineRefresher(),
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
-        importRecoveryPersistence: any BackupImportRecoveryPersisting =
-            NoopBackupImportRecoveryPersistence(),
-        now: @escaping @Sendable () -> Date = { Date() },
+        aggregator: DayAggregator,
+        reminderScheduler: any LoggingReminderScheduling,
+        summaryScheduler: any DailySummaryScheduling,
+        issueAlertScheduler: any DataIssueAlertScheduling,
+        arrivalScheduler: any RegionArrivalNotificationScheduling,
+        arrivalActivity: RegionArrivalNotificationActivity,
+        widgetRefresher: any WidgetTimelineRefreshing,
+        locationOutbox: any LocationOutbox,
+        importRecoveryPersistence: any BackupImportRecoveryPersisting,
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws -> Void,
+        now: @escaping @Sendable () -> Date,
     ) {
         let currentDevice = installationContext.currentDevice
+        let arrivals = RegionArrivals(
+            preferences: preferences,
+            deviceID: currentDevice.id,
+            scheduler: arrivalScheduler,
+            activity: arrivalActivity,
+        )
+        let elsewhere = ElsewhereResolver()
+        let welcome = WelcomeTracking(
+            arrivals: arrivals,
+            tracked: attributor,
+            elsewhere: elsewhere,
+            now: now,
+        )
         let reports = ReportReader(store: store, aggregator: aggregator, attributor: attributor)
         let evidence = EvidenceReader(store: store, aggregator: aggregator)
         // Built before the reconcilers that consume it: the reminder reconciler
@@ -232,6 +255,8 @@ public struct WhereServices: WhereShutdownable {
             now: now,
         )
         let derivedData = DerivedDataReconciler(
+            store: store,
+            arrivals: arrivals,
             liveAttribution: liveAttribution,
             resolution: resolution,
             reminders: reminders,
@@ -250,6 +275,7 @@ public struct WhereServices: WhereShutdownable {
             recordingDeviceID: currentDevice.id,
             calendar: aggregator.calendar,
             outbox: locationOutbox,
+            welcome: welcome,
             onPersisted: { outcome in
                 if let sample = outcome.liveSample {
                     // Hot live-sample path: the reminder reconcile carries the
@@ -276,6 +302,7 @@ public struct WhereServices: WhereShutdownable {
             store: store,
             ingestor: ingestor,
             installationContext: installationContext,
+            updateShareAuthor: updateShareAuthor,
             now: now,
             onPolicyChanged: {
                 // A cutoff can remove already-materialized history, so every derived output
@@ -325,15 +352,17 @@ public struct WhereServices: WhereShutdownable {
         )
         let plannedStays = PlannedStayCoordinator(
             store: store,
+            currentDeviceID: currentDevice.id,
             now: now,
         )
         let plannedStayLocation = PlannedStayLocationVerifier(
             ingestor: ingestor,
             attributor: attributor,
         )
-        let currentRegion = CurrentRegionResolver(ingestor: ingestor, attributor: attributor)
+        let currentRegion = CurrentRegionResolver(ingestor: ingestor)
         self.reports = reports
-        elsewhere = ElsewhereResolver()
+        self.elsewhere = elsewhere
+        regionArrivals = arrivals
         self.evidence = evidence
         self.reminders = reminders
         self.summary = summary
@@ -350,6 +379,7 @@ public struct WhereServices: WhereShutdownable {
         corrections = SampleCorrectionCoordinator(
             store: store,
             reports: reports,
+            currentDeviceID: currentDevice.id,
             calendar: aggregator.calendar,
             now: now,
             onCommitted: { await derivedData.reconcile() },
@@ -372,23 +402,25 @@ public struct WhereServices: WhereShutdownable {
     /// live: the returned `RegionAttribution` rebuilds on `store.changes()` when
     /// that set changes — a local edit or a remote CloudKit import.
     ///
-    /// Reading the tracked set is why this is `async` where `init` is not: the
-    /// synchronous `init` is for tests/previews (in-memory stores with no tracked
-    /// rows resolve to the defaults, matching `RegionAttributor.shared`),
-    /// while production wiring — the app launch and the App Intents process —
-    /// goes through here so both attribute against the *same* stored set.
+    /// The app bootstrap awaits this factory so its readers use the stored tracked regions.
+    /// App Intents share the assembled services. Tests and previews can supply fixed geometry
+    /// through the synchronous `forTesting` factory.
     public static func make(
         store: any WhereStore,
         locationSource: any LocationSource,
+        preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
-        aggregator: DayAggregator = DayAggregator(),
+        aggregator: DayAggregator,
         reminderScheduler: any LoggingReminderScheduling,
         summaryScheduler: any DailySummaryScheduling,
         issueAlertScheduler: any DataIssueAlertScheduling,
+        arrivalScheduler: any RegionArrivalNotificationScheduling,
+        arrivalActivity: RegionArrivalNotificationActivity,
         widgetRefresher: any WidgetTimelineRefreshing,
-        locationOutbox: any LocationOutbox = NoOpLocationOutbox(),
+        locationOutbox: any LocationOutbox,
         importRecoveryPersistence: any BackupImportRecoveryPersisting,
-        now: @escaping @Sendable () -> Date = { Date() },
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws -> Void,
+        now: @escaping @Sendable () -> Date,
     ) async throws -> WhereServices {
         let tracked = try await store.trackedRegions()
         let attribution = RegionAttribution(
@@ -399,9 +431,10 @@ public struct WhereServices: WhereShutdownable {
             initial: RegionAttributor(for: Region.inCanonicalOrder(tracked)),
             trackedIDs: Set(tracked.map(\.rawValue)),
         )
-        return WhereServices(
+        let services = WhereServices(
             store: store,
             locationSource: locationSource,
+            preferences: preferences,
             installationContext: installationContext,
             attributor: attribution,
             liveAttribution: attribution,
@@ -409,11 +442,16 @@ public struct WhereServices: WhereShutdownable {
             reminderScheduler: reminderScheduler,
             summaryScheduler: summaryScheduler,
             issueAlertScheduler: issueAlertScheduler,
+            arrivalScheduler: arrivalScheduler,
+            arrivalActivity: arrivalActivity,
             widgetRefresher: widgetRefresher,
             locationOutbox: locationOutbox,
             importRecoveryPersistence: importRecoveryPersistence,
+            updateShareAuthor: updateShareAuthor,
             now: now,
         )
+        await services.regionArrivals.setTrackedRegions(tracked)
+        return services
     }
 
     /// A fresh stream that fires whenever persisted data changes — local commits
@@ -434,6 +472,11 @@ public struct WhereServices: WhereShutdownable {
         try await store.trackedRegions()
     }
 
+    /// Ordered tracked regions and named visits across recorded history through the supplied day.
+    public func regionVisitHistory(through day: CalendarDay) async throws -> RegionVisitHistory {
+        try await reports.regionVisitHistory(through: day, resolvingWith: elsewhere)
+    }
+
     /// The user's primary (tracked) regions with their picked appearance and
     /// order — the store's ``PrimaryRegion`` rows. Drives the region picker /
     /// customization UI and seeds the presentation layer's region styling.
@@ -447,7 +490,13 @@ public struct WhereServices: WhereShutdownable {
     /// pings `changes()` once.
     public func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
         try await store.performInCurrentGeneration {
-            try await store.setPrimaryRegions(regions)
+            try await store.setPrimaryRegions(regions, changedBy: recording.currentDevice.id)
+        }
+        if let liveAttribution {
+            await liveAttribution.reconcile()
+            await regionArrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))
+        } else {
+            try await regionArrivals.setTrackedRegions(store.trackedRegions())
         }
     }
 

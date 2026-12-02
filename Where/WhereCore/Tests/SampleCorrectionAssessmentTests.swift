@@ -38,7 +38,7 @@ struct SampleCorrectionAssessmentTests {
         }
         try context.save()
         let store = SwiftDataStore(modelContainer: container)
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             attributor: SampleCorrectionTestSupport.attribution,

@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct EvidenceListModelTests {
     private func makeServices() throws -> WhereServices {
-        try WhereServices(
+        try WhereServices.forTesting(
             store: SwiftDataStore.inMemory(),
             locationSource: ScriptedLocationSource(),
             reminderScheduler: NoopLoggingReminderScheduler(),
@@ -49,7 +49,8 @@ struct EvidenceListModelTests {
 
         await model.load(for: 2026)
 
-        #expect(model.loadState == .loaded([evidence]))
+        let stored = try evidence.added(by: InstallationRecordingContext.testing.currentDevice.id)
+        #expect(model.loadState == .loaded([stored]))
     }
 
     @Test func loadExcludesOtherYears() async throws {

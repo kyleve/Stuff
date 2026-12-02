@@ -16,13 +16,13 @@ struct MainTabsSnapshotTests {
     func retryWaitsForItsMountedActivationDespitePreloadedData() async throws {
         let store = try TestStore()
         let now = PreviewSupport.referenceNow
-        let services = WhereServices(
+        let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
             now: { now },
         )
         let preferences = PreviewSupport.previewPreferences()
-        preferences.showsLocationWelcome = false
+        preferences.regionWelcomeScope = .none
         let session = WhereSession(services: services, preferences: preferences, now: { now })
         let report = YearReportModel(
             services: services,

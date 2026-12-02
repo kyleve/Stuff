@@ -8,7 +8,7 @@ import RegionKit
 ///
 /// The arrays represent the persisted collections (`SDLocationSample` /
 /// `SDEvidence` / `SDManualDay` / `SDDismissedIssue` / `SDTrackedRegion`) via
-/// their value-type representations, plus installation profiles, nickname events, the
+/// their value-type representations, plus installation profiles,
 /// device-removal tombstones, and planned-stay revisions. Target-owned check-ins and local
 /// recording consent are
 /// intentionally excluded because a backup cannot restore proof of local physical state.
@@ -23,11 +23,14 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// profile's registration-generation key; v5 adds `plannedStayRecords`; v6 retains motion
     /// measurements and sample-attribution revisions. v7 adds independent stay identities,
     /// arrival/departure windows, and `homeRegionRecords`. v8 admits Canadian subdivisions
-    /// in existing region fields, including a manual-only archive. There is no in-app
-    /// decode fallback for an older archive — it is reshaped out of band by
+    /// in existing region fields, including a manual-only archive. v9 requires the capturing
+    /// device on GPS fixes and the editing device on correction and reset revisions.
+    /// v10 stores current nicknames and hardware identifiers on device profiles.
+    /// v11 retains the author of each saved action.
+    /// There is no in-app decode fallback for an older archive — it is reshaped out of band by
     /// `Tools/upgrade-backup.rb`, matching the module's no-migration-on-read rule (see
     /// `AGENTS.md`).
-    public static let currentFormatVersion = 8
+    public static let currentFormatVersion = 11
 
     public let formatVersion: Int
     public let exportedAt: Date
@@ -46,10 +49,8 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// brings back the *look*, not just the region set. Import restores from
     /// this; `trackedRegions` is the derived id list.
     public let primaryRegions: [PrimaryRegion]
-    /// Immutable installation profiles.
+    /// Installation profiles with their hardware identifiers and latest nicknames.
     public let recordingDeviceProfiles: [RecordingDeviceProfile]
-    /// Full append-only nickname history.
-    public let recordingDeviceMetadataChanges: [RecordingDeviceMetadataChange]
     /// Irreversible installation-removal tombstones.
     public let recordingDeviceRemovals: [RecordingDeviceRemoval]
     /// All synced stay revisions, including per-stay deletion tombstones.
@@ -72,7 +73,6 @@ public struct BackupArchive: Codable, Sendable, Hashable {
         trackedRegions: [Region],
         primaryRegions: [PrimaryRegion],
         recordingDeviceProfiles: [RecordingDeviceProfile],
-        recordingDeviceMetadataChanges: [RecordingDeviceMetadataChange],
         recordingDeviceRemovals: [RecordingDeviceRemoval],
         plannedStayRecords: [PlannedStayRecord],
         homeRegionRecords: [HomeRegionRecord],
@@ -88,7 +88,6 @@ public struct BackupArchive: Codable, Sendable, Hashable {
         self.trackedRegions = trackedRegions
         self.primaryRegions = primaryRegions
         self.recordingDeviceProfiles = recordingDeviceProfiles
-        self.recordingDeviceMetadataChanges = recordingDeviceMetadataChanges
         self.recordingDeviceRemovals = recordingDeviceRemovals
         self.plannedStayRecords = plannedStayRecords
         self.homeRegionRecords = homeRegionRecords

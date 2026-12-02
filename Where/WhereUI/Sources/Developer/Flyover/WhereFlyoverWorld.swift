@@ -50,7 +50,7 @@
             let session = WhereSession(scope: scope, now: now)
             await session.start()
 
-            let model = WhereModel(
+            let model = WhereModel.forTesting(
                 services: scope.services,
                 selectedYear: PreviewSupport.year,
                 preferences: scope.preferences,
@@ -85,8 +85,8 @@
         }
 
         static func preview() -> WhereFlyoverWorld {
-            let services = PreviewSupport.previewServices()
             let preferences = PreviewSupport.previewPreferences()
+            let services = PreviewSupport.previewServices(preferences: preferences)
             let logSystem = PreviewSupport.logSystem
             let now: @Sendable () -> Date = { PreviewSupport.referenceNow }
             let scope = WhereScope.fake(
@@ -95,7 +95,7 @@
                 logSystem: logSystem,
             )
             let session = WhereSession(scope: scope, now: now)
-            let model = WhereModel(
+            let model = WhereModel.forTesting(
                 services: services,
                 details: PreviewSupport.sampleYearReportDetails(),
                 selectedYear: PreviewSupport.year,

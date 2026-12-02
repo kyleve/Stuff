@@ -1,4 +1,5 @@
 import SFSafeSymbols
+import SnapshotKit
 import SwiftUI
 import WhereCore
 
@@ -151,6 +152,28 @@ extension EvidenceListView: SettingsSection {
 }
 
 #if DEBUG
+    extension EvidenceListView: SnapshotProviding {
+        static var snapshots: [SnapshotCase] {
+            let report = PreviewSupport.loadedYearReportModel()
+            let model = EvidenceListModel(services: report.services)
+            let samples = PreviewSupport.sampleEvidence()
+            whereSnapshot(
+                name: "Loaded",
+                configurations: [
+                    SnapshotConfiguration(device: .iPhoneFullContent, snapshotType: .accessibility),
+                ],
+                onReadyToMeasure: {
+                    for evidence in samples {
+                        try! await report.services.journal.addEvidence(evidence)
+                    }
+                    await model.load(for: report.selectedYear)
+                },
+            ) {
+                NavigationStack { EvidenceListView(report: report, model: model) }
+            }
+        }
+    }
+
     #Preview("Loaded") {
         NavigationStack {
             EvidenceListView(

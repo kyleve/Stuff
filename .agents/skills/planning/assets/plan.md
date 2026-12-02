@@ -39,45 +39,13 @@
 
 ## Context and constraints
 
-[Name the affected source paths and the current behavior.]
+[Describe the current behavior and the change at its existing owner, where one exists. Link the affected source paths.]
 [Link applicable AGENTS.md rules, existing guards, and required skills.]
 [Specify interfaces this plan consumes or produces.]
 [Record material assumptions without requiring prior chat history.]
 [Link relevant Q-IDs in the overview, including any question that blocks this plan.]
 
-## Data flow
-
-<!-- Replace this illustrative flow with the actual proposed flow. Use stable component names shared with the Swift sketch. -->
-
-```mermaid
-flowchart LR
-    Producer["Producer"] -->|Input| Owner["Processing owner"]
-    Owner -->|Result| Consumer["Consumer"]
-```
-
-[Identify existing and proposed components, data crossing boundaries, and state ownership.]
-[Include persistence, asynchronous work, failures, and cancellation where they affect the requirements.]
-[State omitted details and assumptions. If no data flow changes, explain why this section does not apply.]
-
-## Architecture sketch
-
-<!-- Replace this illustrative Swift pseudocode with proposed types, responsibilities, and composition. It is not production code. -->
-
-```swift
-// Proposed shape only. Request and Response are domain values defined by the plan.
-protocol ProposedService {
-    func process(_ request: Request) throws -> Response
-}
-
-struct ProposedFeature {
-    let service: any ProposedService // Injected by the composition root.
-}
-```
-
-[Show who creates and owns each component and which interfaces connect them.]
-[Distinguish existing APIs from proposed APIs. State relevant isolation, lifetime, and error contracts.]
-[Keep the sketch high-level. Mark omitted details and link source for existing types.]
-[For work without Swift architecture, explain why this section does not apply.]
+<!-- Add a Mermaid flow or high-level Swift sketch here when it helps a reviewer judge ownership, ordering, or data flow. -->
 
 ## Steps
 
