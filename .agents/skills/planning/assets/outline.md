@@ -25,7 +25,7 @@
 ## Known design and assumptions
 
 [Describe known component boundaries and relevant source paths. Separate observed facts, agreed constraints, and provisional choices.]
-[Include Mermaid flows and Swift pseudocode only to the level supported by current knowledge.]
+[Sketch a known boundary when it clarifies a decision in this outline.]
 [For unresolved design details, state what remains unknown and link the relevant Q-IDs.]
 
 ## Questions and learning needed
