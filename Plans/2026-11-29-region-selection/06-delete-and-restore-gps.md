@@ -11,26 +11,12 @@ Today deleting a row in Logged Days passes a date to the journal. The journal cl
 | Delete one or more entries in Logged Days, or delete from the manual editor | Remove only the selected manual entries. Carry each entry’s identity or observed revision and generation to the transaction. A newly arrived or recreated entry for the same date requires fresh review. Leave all sample corrections in place. |
 | Explicitly restore a day to GPS | Preview the manual entry, affected point count and attribution changes. Capture every covered raw sample ID, including points with no visible correction. At commit, re-read that evidence. If it changed, refresh the preview for confirmation. Preserve the raw points and append a reset revision for every confirmed sample. Older corrections delivered later stay superseded on those samples. |
 
-Reuse the correction coordinator’s compare-at-commit pattern. A multi-delete checks all reviewed entries before writing in a single transaction. Retrying a committed action cannot reset new corrections or delete a later edit. Keep the existing per-point restore and the separately requested whole-year/account erase semantics. [Correction apply](../../Where/WhereCore/Sources/DataResolution/SampleCorrectionCoordinator.swift) · [Reset revisions](../../Where/WhereCore/Sources/DataResolution/SampleAttributionReset.swift)
-
-```mermaid
-flowchart TD
-    D["Delete a logged entry"] --> M["Remove the manual entry and keep its GPS corrections"]
-    R["Restore day to GPS"] --> V{"Does the reviewed evidence still match?"}
-    V -->|Yes| A["Apply the reviewed day reset"]
-    V -->|Changed| P["Refresh the preview and ask again"]
-```
-
-```swift
-// Proposed journal commands. Each selection or proposal captures its generation.
-try await journal.deleteManualEntries(reviewedEntries)
-let result = try await journal.applyReviewedGPSReset(proposal)
-```
+Keep both commands on `DayJournal`. Ordinary Delete can validate the selected overlays and call the existing `store.clearManualDay` in the guarded transaction. A multi-delete checks all selected entries before removing any, and then reconciles the journal once. The separate Restore to GPS command uses the existing sample-correction review pattern and `SampleAttributionReset.write`. The latter already preserves raw observations and writes a newer reset for each affected sample with the restoring installation as author. A retry of a committed action must leave a subsequently received correction intact. Keep the existing per-point restore and the separately requested year/account erase. [Journal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) · [Correction apply](../../Where/WhereCore/Sources/DataResolution/SampleCorrectionCoordinator.swift) · [Reset revisions](../../Where/WhereCore/Sources/DataResolution/SampleAttributionReset.swift)
 
 ## Acceptance and handoff
 
 - Start with a manual overlay and a corrected GPS point. A corrects a second point while the delete UI is open on B. Delete the manual entry on B. Check raw samples, prior revision IDs and effective GPS attribution after sync in either order. Exercise row deletion, deletion from the editor and bulk deletion. Each removes the selected manual entries, preserves both corrections and emits zero sample-reset revisions.
-- Open the explicit reset preview, then deliver another correction before confirmation. The stale confirmation changes nothing. Accept the refreshed proposal, compare the exact affected IDs and verify the result after relaunch. Deliver an older correction on a covered point and a new point outside the confirmed scope. The older correction stays superseded and the new point survives. Retrying after a lost acknowledgement reuses the original action. A second deliberate reset can advance the cutoff even on a point with no visible correction.
+- Open the explicit reset preview, then deliver another correction before confirmation. The stale confirmation changes nothing. Accept the refreshed proposal. Verify that each covered sample returns to GPS after relaunch, retains its capture installation, and attributes the reset to the confirming phone. Deliver an older correction on a covered point and a new point outside the confirmed scope. The older correction stays superseded and the new point survives. Retrying after a lost acknowledgement reuses the original action. A second deliberate reset can advance the cutoff even on a point with no visible correction.
 - Multi-select two entries, edit or recreate one remotely and deliver it before B commits. Neither entry is partially removed. Retry with a fresh selection. A stale draft from a previous account or generation cannot act on replacements sharing the same dates.
 
 Q-08 settles the deletion behavior. Refine its implementation against the entry identity and deletion evidence from phase 03. [Decision register](README.md#decisions-and-review)
