@@ -41,6 +41,10 @@ enum WhereFormat {
             .formatted(.measurement(width: .abbreviated, usage: .asProvided))
     }
 
+    static func flightNoticeDurationLabel(_ duration: FlightNoticeDuration) -> String {
+        Duration.seconds(duration.timeInterval).formatted(.units(allowed: [.hours], width: .wide))
+    }
+
     /// Recorded sensor context with its reported uncertainty. Invalid values
     /// have no presentable measurement; neither value supplies arrival status.
     static func recordedFlightSpeed(_ speed: LocationMotion.Speed?) -> String? {

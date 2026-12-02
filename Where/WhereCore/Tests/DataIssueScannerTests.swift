@@ -176,6 +176,7 @@ struct DataIssueScannerTests {
         #expect(review.id == reviewID)
         #expect(review.proposal == nil)
         #expect(review.isPending == !isCompleted)
+        #expect(scan.nextReassessmentAt == review.flight?.reassessment.scheduledDate)
     }
 
     @Test(arguments: [false, true])
@@ -212,7 +213,6 @@ struct DataIssueScannerTests {
         #expect(dismissed.issues.isEmpty)
         let informational = try #require(review.dismissingProposal())
         #expect(dismissed.reviews == [informational])
-        #expect(dismissed.nextReassessmentAt != nil)
         #expect(try await store.allSampleAttributionRevisions().isEmpty)
     }
 

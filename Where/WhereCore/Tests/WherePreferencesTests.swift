@@ -28,6 +28,19 @@ struct WherePreferencesTests {
         WherePreferences(store: InMemoryKeyValueStore())
     }
 
+    @Test func flightNoticeDurationPersistsAndFallsBackToTheOriginalDefault() {
+        let store = InMemoryKeyValueStore()
+        let preferences = WherePreferences(store: store)
+
+        #expect(preferences.flightNoticeDuration == .hours24)
+        preferences.flightNoticeDuration = .hours3
+        #expect(WherePreferences(store: store).flightNoticeDuration == .hours3)
+        preferences.reset()
+        #expect(preferences.flightNoticeDuration == .hours24)
+        store.set(36, forKey: "where.flightNoticeDuration")
+        #expect(preferences.flightNoticeDuration == .hours24)
+    }
+
     @Test func firstInstallDefaults() {
         let preferences = preferences()
 

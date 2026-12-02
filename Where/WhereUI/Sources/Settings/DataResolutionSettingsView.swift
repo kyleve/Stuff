@@ -10,6 +10,7 @@ struct DataResolutionSettingsView: View {
         SettingsFocusScope(focus: focus) {
             Form {
                 DriftThresholdSection(threshold: $report.driftThreshold)
+                FlightNoticeDurationSection(duration: $report.flightNoticeDuration)
                 FindIssuesSection(
                     report: report,
                     scope: .init(year: report.selectedYear, threshold: report.driftThreshold),
@@ -40,6 +41,24 @@ private struct DriftThresholdSection: View {
     }
 }
 
+private struct FlightNoticeDurationSection: View {
+    @Binding var duration: FlightNoticeDuration
+
+    var body: some View {
+        Section {
+            Picker(String(localized: .settingsResolutionFlightBanner), selection: $duration) {
+                ForEach(FlightNoticeDuration.allCases, id: \.self) { option in
+                    Text(WhereFormat.flightNoticeDurationLabel(option))
+                        .tag(option)
+                }
+            }
+            .settingsRow(DataResolutionSettingsView.Item.flightNoticeDuration)
+        } footer: {
+            Text(String(localized: .settingsResolutionFlightBannerFooter))
+        }
+    }
+}
+
 extension DataResolutionSettingsView: SettingsSection {
     static var destination: SettingsDestination {
         .dataResolution
@@ -47,11 +66,13 @@ extension DataResolutionSettingsView: SettingsSection {
 
     enum Item: SettingsItem {
         case driftThreshold
+        case flightNoticeDuration
         case findIssues
 
         var title: String {
             switch self {
                 case .driftThreshold: String(localized: .settingsResolutionThreshold)
+                case .flightNoticeDuration: String(localized: .settingsResolutionFlightBanner)
                 case .findIssues: String(localized: .settingsFindIssues)
             }
         }
@@ -60,6 +81,9 @@ extension DataResolutionSettingsView: SettingsSection {
             switch self {
                 case .driftThreshold: splitKeywords(
                         String(localized: .settingsKeywordsDataResolution),
+                    )
+                case .flightNoticeDuration: splitKeywords(
+                        String(localized: .settingsKeywordsFlightBanner),
                     )
                 case .findIssues: splitKeywords(String(localized: .settingsKeywordsFindIssues))
             }
