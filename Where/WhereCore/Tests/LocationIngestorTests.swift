@@ -73,16 +73,16 @@ struct LocationIngestorTests {
     private actor SpyLocationOutbox: LocationOutbox {
         private(set) var entries: [LocationOutboxEntry]
         private let failsToClear: Bool
-        private let failsToSave: Bool
+        private var failsNextSave: Bool
 
         init(
             _ contents: [LocationSample] = [],
             failsToClear: Bool = false,
-            failsToSave: Bool = false,
+            failsNextSave: Bool = false,
         ) {
             entries = contents.map { LocationOutboxEntry(sample: $0, dataGenerationID: .initial) }
             self.failsToClear = failsToClear
-            self.failsToSave = failsToSave
+            self.failsNextSave = failsNextSave
         }
 
         func load() async throws -> [LocationOutboxEntry] {
@@ -90,7 +90,8 @@ struct LocationIngestorTests {
         }
 
         func save(_ entries: [LocationOutboxEntry]) async throws {
-            if failsToSave {
+            if failsNextSave {
+                failsNextSave = false
                 throw OutboxFailure.save
             }
             self.entries = entries
@@ -583,7 +584,7 @@ struct LocationIngestorTests {
         let backing = try SwiftDataStore.inMemory()
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
-        let outbox = SpyLocationOutbox(failsToSave: true)
+        let outbox = SpyLocationOutbox(failsNextSave: true)
         let ingestor = Self.makeIngestor(
             store: store,
             source: source,
@@ -598,6 +599,28 @@ struct LocationIngestorTests {
         try await waitUntil { await !ingestor.isActive }
         #expect(await ingestor.retryQueueDepth == 1)
         #expect(await outbox.contents.isEmpty)
+    }
+
+    @Test func nextStartRetriesTheEmptyOutboxWriteAfterTheLastSampleIsStored() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let pending = try sample(at: "2026-03-15T12:00:00-07:00")
+            .recorded(by: CurrentRecordingDevice.preview.id)
+        let outbox = SpyLocationOutbox([pending], failsNextSave: true)
+        let ingestor = Self.makeIngestor(
+            store: store,
+            source: ScriptedLocationSource(authorizationStatus: .always),
+            recorder: OutcomeRecorder(),
+            outbox: outbox,
+        )
+
+        await #expect(throws: OutboxFailure.save) { try await ingestor.start() }
+        #expect(try await store.allSamples() == [pending])
+        #expect(await ingestor.retryQueueDepth == 0)
+        #expect(await outbox.contents == [pending])
+
+        try await ingestor.start()
+        #expect(await outbox.contents.isEmpty)
+        #expect(try await store.allSamples() == [pending])
     }
 
     @Test func durableBacklogDrainsOnTheNextLaunch() async throws {

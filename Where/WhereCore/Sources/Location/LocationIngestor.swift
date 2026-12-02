@@ -99,7 +99,7 @@ public actor LocationIngestor: WhereShutdownable {
     /// exactly once (first `start()`); afterwards `retryQueue` is authoritative
     /// and a reload could lose items the outbox failed to persist.
     private var didLoadDurableBacklog = false
-    /// A failed rewrite must be retried even if every rejected entry has left the in-memory queue.
+    /// If saving the emptied queue fails, the journal still contains the last drained fix.
     private var needsOutboxRewrite = false
 
     /// Hard cap on the retry queue. Once reached, the oldest pending sample is
