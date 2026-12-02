@@ -87,10 +87,9 @@ Question closure does not authorize resolution of its GitHub review thread.
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.
   Map requirements to deliverables and intended outcomes, with detailed acceptance criteria before readiness.
-- Include Mermaid data flows and high-level Swift pseudocode for proposed architecture.
+- Start with the change at the existing owner when there is one. Include a Mermaid flow or high-level Swift sketch when it helps a reviewer judge ownership, ordering, or data flow.
   In outlines, sketch only known boundaries and link questions for deliberately unresolved design details.
   Label existing components, proposed components, and omitted details.
-  If a diagram or sketch does not apply, record the reason instead of inventing architecture.
 - State what is not required and what implementation approaches are explicitly avoided.
   Keep these exclusions consistent across requirements, diagrams, sketches, and steps.
   An exclusion remains in force until the user authorizes its revision.
