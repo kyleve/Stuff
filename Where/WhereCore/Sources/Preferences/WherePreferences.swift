@@ -9,6 +9,19 @@ public enum RegionWelcomeScope: String, Codable, Sendable, CaseIterable {
     case none
 }
 
+/// How long a flight remains eligible for the Locations banner after its last observation.
+public enum FlightNoticeDuration: Int, Sendable, CaseIterable {
+    case hour1 = 1
+    case hours3 = 3
+    case hours6 = 6
+    case hours12 = 12
+    case hours24 = 24
+
+    public var timeInterval: TimeInterval {
+        Double(rawValue) * 3600
+    }
+}
+
 /// The app's persisted user intent — onboarding completion, presentation
 /// theme, Locations-card visibility, and notification schedules — plus small
 /// pieces of UI continuity and acknowledgement state, behind a `KeyValueStore`
@@ -65,6 +78,16 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
     public var showsRecordedLocationDots: Bool {
         get { store.object(forKey: Keys.showsRecordedLocationDots.rawValue) as? Bool ?? true }
         set { store.set(newValue, forKey: Keys.showsRecordedLocationDots.rawValue) }
+    }
+
+    /// Missing and unsupported values preserve the original 24-hour duration.
+    public var flightNoticeDuration: FlightNoticeDuration {
+        get {
+            guard let hours = store.object(forKey: Keys.flightNoticeDuration.rawValue) as? Int,
+                  let duration = FlightNoticeDuration(rawValue: hours) else { return .hours24 }
+            return duration
+        }
+        set { store.set(newValue.rawValue, forKey: Keys.flightNoticeDuration.rawValue) }
     }
 
     /// A saved scope takes precedence over the former card toggle. An explicitly
@@ -361,6 +384,7 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
     private enum Keys: String, CaseIterable {
         case hasOnboarded = "where.hasOnboarded"
         case showsRecordedLocationDots = "where.showsRecordedLocationDots"
+        case flightNoticeDuration = "where.flightNoticeDuration"
         case arrivalNotificationsEnabled = "where.arrivalNotificationsEnabled"
         case regionWelcomeScope = "where.regionWelcomeScope"
         case showsLocationWelcome = "where.showsLocationWelcome"

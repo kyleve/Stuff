@@ -154,6 +154,36 @@
             )
         }
 
+        @MainActor
+        static func flightHistoryResolveModel() -> ResolveModel {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            let dates = [
+                CalendarDay(year: year, month: 10, day: 15),
+                CalendarDay(year: year, month: 10, day: 29),
+                CalendarDay(year: year, month: 11, day: 5),
+                CalendarDay(year: year, month: 11, day: 20),
+            ]
+            let states: [FlightReviewPreviewState] = [.completed, .waiting, .ready, .completed]
+            let reviews = zip(dates, states).enumerated().map { index, entry in
+                flightReview(
+                    state: entry.1,
+                    date: entry.0.startOfDay(in: calendar).addingTimeInterval(12 * 3600),
+                    sampleIDBase: 310 + index * 10,
+                )
+            }
+            return ResolveModel(
+                services: previewServices(),
+                source: FixtureResolutionSource(scan: DataIssueScanResult(
+                    revision: UUID(),
+                    issues: reviews.compactMap { $0.proposal.map(SampleCorrectionIssue.init) },
+                    reviews: reviews,
+                    completedFlights: reviews.flatMap(\.flights).filter { !$0.isPending },
+                    nextReassessmentAt: nil,
+                )),
+            )
+        }
+
         static func borderDriftReview(date: Date) -> GPSCorrectionReview {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .current
@@ -243,6 +273,7 @@
         static func flightReview(
             state: FlightReviewPreviewState,
             date: Date,
+            sampleIDBase: Int = 300,
         ) -> GPSCorrectionReview {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .current
@@ -268,7 +299,7 @@
                     sample: LocationSample(
                         id: UUID(uuidString: String(
                             format: "00000000-0000-0000-0000-%012d",
-                            300 + index,
+                            sampleIDBase + index,
                         ))!,
                         timestamp: date.addingTimeInterval(Double(index - 4) * 3600),
                         coordinate: coordinates[index],

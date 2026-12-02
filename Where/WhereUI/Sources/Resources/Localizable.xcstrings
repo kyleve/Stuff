@@ -4151,17 +4151,6 @@
         }
       }
     },
-    "flight.status.completedSection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Completed flights"
-          }
-        }
-      }
-    },
     "flight.status.device.current" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4246,17 +4235,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Open flight information and GPS correction review"
-          }
-        }
-      }
-    },
-    "flight.status.pendingSection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Waiting for arrival"
           }
         }
       }
@@ -10763,6 +10741,17 @@
         }
       }
     },
+    "settings.keywords.flightBanner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "flight, banner, completed, duration, hours, locations, arrival"
+          }
+        }
+      }
+    },
     "settings.keywords.import" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11520,6 +11509,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "This erases every synced sample, manual day, and piece of evidence across all your devices, stops automatic recording on every known device, then returns this device to first-run setup. Offline devices discard pending fixes and receive the changes when they reconnect. It can't be undone."
+          }
+        }
+      }
+    },
+    "settings.resolution.flightBanner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Flight banner duration"
+          }
+        }
+      }
+    },
+    "settings.resolution.flightBanner.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Measured from the flight’s last GPS reading."
           }
         }
       }

@@ -16,22 +16,14 @@ struct ResolutionIssueList: View {
                     Label(error, systemSymbol: .exclamationmarkTriangle)
                 }
             }
-            if !resolve.pendingReviews.isEmpty {
-                FlightReviewSection(
-                    title: String(localized: .flightStatusPendingSection),
-                    reviews: resolve.pendingReviews,
-                    report: report,
-                )
-            }
-            ForEach(DataIssueCategory.allCases, id: \.self) { category in
+            ForEach(
+                DataIssueCategory.allCases.filter { $0 != .flightDay },
+                id: \.self,
+            ) { category in
                 ResolutionCategorySection(category: category, report: report, resolve: resolve)
             }
-            if !resolve.completedReviews.isEmpty {
-                FlightReviewSection(
-                    title: String(localized: .flightStatusCompletedSection),
-                    reviews: resolve.completedReviews,
-                    report: report,
-                )
+            ForEach(resolve.flightMonths) { month in
+                ResolutionFlightMonthSection(month: month, report: report, resolve: resolve)
             }
         }
         .refreshable { await report.rescanForIssues() }
@@ -74,17 +66,32 @@ private struct ResolutionCategorySection: View {
     }
 }
 
-private struct FlightReviewSection: View {
-    let title: String
-    let reviews: [GPSCorrectionReview]
+private struct ResolutionFlightMonthSection: View {
+    let month: ResolveModel.FlightMonth
     let report: YearReportModel
+    let resolve: ResolveModel
 
     var body: some View {
-        Section(title) {
-            ForEach(reviews) { review in
-                FlightReviewLink(review: review, report: report)
+        Section {
+            ForEach(month.rows) { row in
+                switch row {
+                    case let .notice(review):
+                        FlightReviewLink(review: review, report: report)
+                    case let .issue(issue):
+                        IssueRow(issue: issue, report: report, resolve: resolve)
+                }
             }
+        } header: {
+            Label(title, systemSymbol: .airplane)
         }
+    }
+
+    private var title: String {
+        let calendar = report.calendar
+        return WhereFormat.calendarMonthAndYear(
+            month.id.startOfDay(in: calendar),
+            calendar: calendar,
+        )
     }
 }
 
@@ -97,7 +104,7 @@ private struct FlightReviewLink: View {
             FlightDayDetailView(review: review, report: report)
         } label: {
             VStack(alignment: .leading) {
-                Text(review.day.displayDate, format: .dateTime.month(.abbreviated).day().year())
+                Text(WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar))
                     .font(.headline)
                 FlightStatusBanner(
                     review: review,
@@ -138,7 +145,7 @@ private struct IssueRow: View {
                     later: later.regions,
                 )
             case let .correctSamples(proposal):
-                proposal.day.displayDate.formatted(.dateTime.month(.abbreviated).day().year())
+                WhereFormat.resolutionReviewDate(proposal.day.day, calendar: report.calendar)
         }
     }
 

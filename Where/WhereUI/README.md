@@ -301,8 +301,11 @@ confirmation, and the process reporting model applies and discloses the resultin
 ### Flight status and GPS corrections
 
 Locations shows a quiet notice for this installation's recent flight evidence.
-The Resolve list keeps pending and completed flight reviews separate from
-its actionable issue count. Historical device labels use the latest saved name, including after device removal.
+Settings → Data Resolution → Flight banner duration controls how long the notice
+stays visible after the flight's last observation. The device-local default is 24 hours.
+Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed reviews do not count as actionable issues. Historical device
+labels use the latest saved name, including after device removal.
 A shared review shows recording devices, the last
 observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
@@ -317,8 +320,8 @@ Both actions require confirmation and retain the original recording. A changed r
 
 `YearReportModel` publishes one `DataIssueScanResult` for the banner, list,
 badge, and open detail. Committed raw GPS writes refresh it even when region
-totals do not change. Foreground-only deadlines update stale notices and remove
-live notices after 24 hours; unresolved historical reviews remain accessible.
+totals do not change. Foreground-only deadlines update stale notices and expire
+the Locations banner at the selected duration. Historical reviews remain accessible.
 `ResolveModel` receives a `ResolutionSource`. The scene supplies its `YearReportModel`.
 Standalone consumers use `ScannerResolutionSource`; previews supply a synchronous fixture
 through the same protocol. Product models have no preview-mode refresh branches.

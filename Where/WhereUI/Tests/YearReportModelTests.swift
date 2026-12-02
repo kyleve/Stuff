@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import TestHostSupport
 import Testing
 @_spi(Testing) import WhereCore
@@ -821,6 +822,51 @@ struct YearReportModelTests {
         ))
         #expect(report.liveFlightReview == nil)
         #expect(report.correctionReviews == [expired])
+    }
+
+    @Test func changingFlightNoticeDurationUpdatesTheCurrentBannerAndPreservesItsReview() throws {
+        let review = PreviewSupport.flightReview(state: .completed)
+        let flight = try #require(review.flight)
+        let preferences = makePreferences()
+        let now = flight.lastObservationAt.addingTimeInterval(3 * 3600)
+        let report = YearReportModel(
+            services: PreviewSupport.previewServices(),
+            preferences: preferences,
+            now: { now },
+        )
+        report.setDataIssueScan(PreviewSupport.flightScan(state: .completed))
+
+        #expect(report.liveFlightReview == review)
+        report.flightNoticeDuration = .hours3
+        #expect(report.liveFlightReview == nil)
+        #expect(report.correctionReviews == [review])
+        #expect(preferences.flightNoticeDuration == .hours3)
+        report.flightNoticeDuration = .hours6
+        #expect(report.liveFlightReview == review)
+    }
+
+    @Test func activeFlightNoticeExpiresWithoutStartingAnotherScan() async throws {
+        let scan = PreviewSupport.flightScan(state: .completed)
+        let review = try #require(scan.reviews.first)
+        let flight = try #require(review.flight)
+        let cutoff = flight.lastObservationAt.addingTimeInterval(3600)
+        let clock = Mutex(cutoff.addingTimeInterval(-0.1))
+        let preferences = makePreferences()
+        preferences.flightNoticeDuration = .hour1
+        let report = YearReportModel(
+            services: PreviewSupport.previewServices(),
+            preferences: preferences,
+            now: { clock.withLock { $0 } },
+        )
+        await report.activate()
+        defer { report.deactivate() }
+        report.setDataIssueScan(scan)
+        try #require(report.liveFlightReview == review)
+
+        clock.withLock { $0 = cutoff }
+        try await waitForAsync { report.liveFlightReview == nil }
+        #expect(report.correctionReviews == [review])
+        #expect(report.dataIssueScan?.revision == scan.revision)
     }
 
     @Test func deactivationPreventsAnInFlightActivationFromStartingNewScans() async throws {
