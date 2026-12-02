@@ -1241,7 +1241,9 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         try resolvedDataGenerationResolution(in: context).current
     }
 
-    /// Keep a decision based on existing rows valid until the transaction saves.
+    /// Remember which commits were visible when this transaction first relied on a read.
+    /// For example, another writer can insert the same correction ID with a different
+    /// author after our lookup. The pre-save check then rejects our stale write.
     private func pinMutationHistory() throws {
         guard let transaction = activeTransaction else {
             preconditionFailure("Reading mutation history requires an active transaction.")
