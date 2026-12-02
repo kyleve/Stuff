@@ -17,6 +17,11 @@ Keep history in the audit PR.
 | Recovery overwrites another owner's files | [Publication boundaries](#tools-and-publication) |
 | An isolated green test misses a linking failure | [Full-scheme linkage](#target-graph-and-guards) |
 
+## Ordinary path
+
+- When Swift code treats enum cases differently, trace what a newly added case would do. If it needs an explicit decision, use an [exhaustive switch](../../../../.agents/references/swift-conventions.md#types-state-and-api-design). A single-case predicate can intentionally group every other case together.
+- When a helper supplies a Where label, follow one app-authored label to its [module string catalog](../../../../Where/Guidance/presentation.md#localization), even if the helper lives in Core. User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks catalog serialization.
+
 ## Domain types and state
 
 [Swift conventions](../../../../.agents/references/swift-conventions.md) own value semantics, domain identities, coupled state, parameter defaults, and error propagation.
