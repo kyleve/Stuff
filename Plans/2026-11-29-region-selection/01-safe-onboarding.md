@@ -8,13 +8,15 @@ Phone A has New York and Ontario in a chosen order, each with a custom appearanc
 
 ## Open one editor on a successful read
 
-Onboarding and Settings already show `RegionPickerView`. Onboarding constructs an empty `PrimaryRegionDraft` before any fetch. Settings initializes the draft from saved picks, but falls back to an empty editable draft on a read error. Reuse the picker, its appearance controls and its save operation. Let the surrounding flow own navigation and the final button. Use the overview’s inventory when routing device discovery, recovery or photo review. [Which iCloud records affect onboarding](README.md#which-icloud-records-affect-onboarding) · [Onboarding view](../../Where/WhereUI/Sources/Onboarding/OnboardingView.swift) · [Settings editor](../../Where/WhereUI/Sources/Regions/RegionsSettingsView.swift) · [Draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift)
+Onboarding and Settings already show `RegionPickerView`. Onboarding constructs an empty `PrimaryRegionDraft`, requires a pick on its normal route and commits the complete visible selection at Finish. It currently logs a region-save failure and still marks setup complete. Settings' `RegionsSettingsDraft` already compares the draft with its opening values, skips unchanged writes, and disables region editing after a failed read. Changing only its local welcome preference also leaves regions alone. When the person actually edits a region, both callers still submit the entire selection. [Onboarding finish](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) · [Settings draft](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift) · [Shared draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift)
+
+Reuse the existing draft comparison for both callers, down to the membership or field the person changed. The account-level picker works with the persisted values from 00. The Settings wrapper continues to own device-local welcome preferences. No new editor or field-history service is needed to demonstrate the first regression. [Onboarding inventory](README.md#which-icloud-records-affect-onboarding) · [Settings view](../../Where/WhereUI/Sources/Regions/RegionsSettingsView.swift)
 
 - Open the real-account picker after 00 returns a successful read from the admitted store. Seed the draft once with persisted picks in saved order and their appearances. Preserve the baseline and its account, store and generation while the editor is open. A successful empty read presents a clean empty picker. Allow Continue with zero edits, including zero visible picks. A rendered default appearance, an absent region or an ID the picker cannot offer does not establish an edit.
 - Let someone accept the displayed choices and continue directly to device setup, including when there are no picks to customize. Today Next requires a selection and sends everyone through per-region appearance pages. Reuse the regular editor’s controls so the owner can open appearance editing deliberately.
 - Reuse the admitted store when building the eventual scope. For a first recorder that must confirm this phone’s recording choice before admission, retain that local step and then resume the read. Recording confirmation, permission and device registration keep their existing owners. Preserve the existing restore, rejoin, recording-only, demo and headless routes. An explicit backup restore owns its Merge/Replace writes. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/Guidance/launch.md) · [Compatibility](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift)
 - Share one edit contract with Settings. Continuing a clean draft performs zero region writes, including while late data is arriving. If the owner edits, compare each deliberately changed field or membership with its baseline and the current record in one transaction. Persist the edit if the current value still matches the baseline. A value already equal to the requested result needs no write. Preserve unrelated fields, order, unfamiliar IDs, newly arrived rows and existing authors. For example, changing New York’s color preserves its concurrently updated symbol and Ontario’s newly arrived row. If the same field changed to a different value, show the current value and let the owner review it before retrying. On an account or generation change, discard the stale save authority and reload for the current account.
-- Use the existing attributed-write contract on builds containing [stack #574](https://github.com/kyleve/Stuff/pull/577). Serialize only confirmed changes. Passing the visible draft to `setPrimaryRegions` would delete omitted records, materialize default styles and renumber filtered picks. Keep unchanged author information intact and attribute an actual edit using the store’s normal rules. [Current store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+- On main, `WhereServices.setPrimaryRegions` supplies the installation ID. The store preserves the prior author for a supplied row whose region, order and appearance match. Its final full-list write still deletes omitted rows. Add an edit-scoped operation at this existing transaction boundary. Stamp B on a changed region and preserve the author of each untouched region. The v11 contract records one author per region. It does not require separate authors for color and symbol. [Attributed store boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Concrete store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
 - An explicit deselection uses [02 · Retain deselected regions](02-retain-deselected-regions.md) before the editable picker ships to both phones. The shared draft and Save can be built and tested after 00. Phase 02 supplies the membership write that keeps past and future visits recognizable. If [photo onboarding #579](https://github.com/kyleve/Stuff/pull/579) integrates, carry the same explicit edits into its existing review/receipt transaction. Photo Skip and Finish with a clean region draft contribute zero region writes.
 
 ```mermaid
@@ -23,20 +25,11 @@ flowchart TD
     A -->|Unavailable or failed| R["Offer Retry"] --> A
     B -->|Continue unchanged| F["Continue device setup"]
     B -->|Save edits| C{"Check edited fields against current values"}
-    C -->|Compatible| S["Save explicit edits"] --> F
+    C -->|Compatible| S["Save explicit edits"]
+    S -->|Success| F
+    S -->|Write failed| T["Keep draft and offer Retry"] --> C
     C -->|Same field changed| V["Review current value"] --> B
     C -->|Account or generation changed| A
-```
-
-Proposed caller contract. Plan 00 owns the scoped read. The shared editor retains the original values for touched fields.
-
-```swift
-let baseline = try await loadSavedRegionSelection()
-let draft = PrimaryRegionDraft(existing: baseline.regions)
-// On Save, a clean draft advances with zero region writes.
-if !draft.edits.isEmpty {
-    try await saveRegionEdits(draft.edits, basedOn: baseline)
-}
 ```
 
 ## Evidence for acceptance
@@ -45,6 +38,7 @@ if !draft.edits.isEmpty {
 | --- | --- |
 | B receives A’s two customized picks, then finishes with recording Off. Repeat with recording On, a successful empty read, and a stored ID outside the picker’s catalog. | The shared picker shows representable choices in saved order. A clean Continue completes even with zero visible choices. Inspect the write boundary and verify zero region writes. All raw rows, appearances, order and authors survive. |
 | B opens with New York. Ontario arrives while the picker is open, and A changes New York’s symbol. B edits New York’s color. | The save changes only the requested color and attributes the edit to B. Both phones retain Ontario and the symbol after delivery. Repeat with B making zero edits and with B toggling a pick then undoing the toggle. |
+| Settings changes only the device’s welcome scope, or its persisted regions fail to load. | The local preference can still be edited. Saving it performs zero synced region writes. A failed region read never becomes an editable empty list. |
 | A changes a color and that edit reaches B before B saves a different value for the same field. Separately, the account changes or Reset creates a new generation before Continue. | A conflict visible to B requires review and preserves its draft’s unrelated edits. Recheck admission and generation even on a clean Continue. A stale draft cannot complete the wrong account’s setup. A change still in transit is a separate two-replica convergence case for the fuzzer. |
 | A prior Merge left six saved regions. B sees a five-item primary section and a “Used This Year” or photo suggestion. | A clean Continue preserves all six raw memberships and their order. Neither the list limit nor a suggestion adds or removes a region. |
 | Import never completes, an unrelated store imports, or fetching regions throws. Separately, saving a valid edit fails. | Retry the read on load failure. Keep the draft on save failure, surface Retry and leave onboarding incomplete. Retry after a successful but unacknowledged save can finish without reapplying it. Preserve confirmed device consent. |
@@ -58,4 +52,4 @@ Exercise both normal entry points in [picker tests](../../Where/WhereUI/Tests/Pr
 
 ## Refinement trigger and resume point
 
-November 29, 2026. The owner chose a picker seeded from the initial read and an ordinary Save. Refine after 00 demonstrates the scoped import wait and persisted read. Use its actual return type, the integrated picker and authorship APIs, and 02’s retained-removal contract. Start with the clean-draft and late-arriving-Ontario tests.
+The owner chose a picker seeded from the initial read and an ordinary Save. Refine after 00 demonstrates the scoped import wait and persisted read. December 2 review confirmed that the persisted read, Settings comparison and record-level authorship are on main. Start with clean Continue, a late-arriving Ontario and retrying a failed Finish without completing setup. Phase 02 supplies the retained-removal behavior.
