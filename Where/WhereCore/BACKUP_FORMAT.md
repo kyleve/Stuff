@@ -111,11 +111,22 @@ UUID can supply its own origin. Otherwise, the upgrader uses the single installa
 identified by the archive's profile, samples, or device and correction history.
 A manual-only archive with no corrections needs no source mapping.
 
-When the archive contains several possible installations, select the original
-phone. Save its existing installation ID in a JSON file such as `original-phone.json`.
-If the archive predates device profiles and contains no usable installation ID,
-supply the full profile. This illustrative profile uses the initial registration
-generation and a Unix timestamp in seconds.
+A v8 backup of a registered phone already includes its profile in
+`manifest.json` under `recordingDeviceProfiles`. You can inspect those profiles
+and upgrade a single-phone archive from the repository root.
+
+```sh
+unzip -p old.zip manifest.json | jq '.recordingDeviceProfiles // []'
+ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb old.zip upgraded.zip
+```
+
+If the upgrader asks which of several installations produced the missing
+records, copy the original phone’s `id` into `original-phone.json`, for
+example `{"id":"store://devices/50a308e2-1630-41c1-af3c-b42e8b1c4588"}`.
+The same selection works for an ID found only on a sample or in device history.
+For an archive with no usable installation identity, copy the five identity
+fields shown below from another backup of that installation if available.
+This example uses the initial registration generation and a Unix timestamp in seconds.
 
 ```json
 {
@@ -127,11 +138,9 @@ generation and a Unix timestamp in seconds.
 }
 ```
 
-Use the original profile if available. If you must supply a historical identity
-for a phone that never had one, choose its UUID once and retain the same descriptor
-for all its backups. For an ID already present in records or profiles, a file
-containing just its `id` field suffices, even if its profile has yet to sync. Conflicting immutable profile values stop conversion before
-the output file is replaced. The upgrader adds a supplied profile only when it
+For a phone that never had a recorded identity, choose its historical UUID once
+and retain the same descriptor for all its backups. The upgrader rejects
+conflicting immutable profile values and adds a supplied profile only when it
 uses that profile to fill a missing origin.
 
 ```sh
