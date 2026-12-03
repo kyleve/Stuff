@@ -92,7 +92,7 @@ done
 
 cd "$(dirname "$0")"
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 SCHEME="Stuff-iOS-Tests"
 SNAPSHOT_SCHEME="StuffSnapshotTests"
 # Boot the target up front and address it by UDID: a cold simulator otherwise

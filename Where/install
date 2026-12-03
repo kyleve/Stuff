@@ -8,7 +8,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 
 CONFIGURATION="Debug"
 SCHEME=""

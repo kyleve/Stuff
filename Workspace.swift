@@ -1,3 +1,4 @@
 import ProjectDescription
 
-let workspace = Workspace(name: "Stuff", projects: ["Apps"])
+/// The native graph uses a separate Xcode cache from the former SwiftPM workspace.
+let workspace = Workspace(name: "StuffApps", projects: ["Apps"])

@@ -144,7 +144,7 @@ On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
 
-`./ide` generates the root `Stuff.xcworkspace` and the app project under `Apps/`.
+`./ide` generates the root `StuffApps.xcworkspace` and the app project under `Apps/`.
 It resolves the native package graph when the manifests or its lockfile change.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.

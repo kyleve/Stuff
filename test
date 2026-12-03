@@ -327,7 +327,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
 fi
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 UNIT_SCHEME="Stuff-iOS-Tests"
 FULL_UNIT_SCHEME="Stuff-iOS-FullTests"
 SNAPSHOT_SCHEME="StuffSnapshotTests"

@@ -83,7 +83,7 @@ done
 
 cd "$(dirname "$0")"
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 # Boot the target up front and address it by UDID. This matters most here: a
 # name-based `simctl`/destination can hit a same-named device on another
 # runtime, and a device shared with another checkout can be installed to or
