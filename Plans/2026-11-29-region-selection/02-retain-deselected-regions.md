@@ -2,25 +2,21 @@
 
 **Status** `outline` · **Follows** [01. Seed and save the regular picker](01-safe-onboarding.md) · **Shared context** [Overview](README.md) · [STU-189 · Medium, originally P1](https://linear.app/kve/issue/STU-189)
 
-## Intended outcome
+Suppose Ontario was a primary region while you lived there. After moving, you remove it in Settings. You still expect last year’s report to show the days you spent there. When you go back for a visit next summer, you want that visit to count too. Ontario should stay off your primary list until you choose it again.
 
-An owner can explicitly remove Ontario in the regular picker during onboarding or later in Settings. Ontario leaves the active selection on both phones. Yesterday’s visit remains Ontario after reopening Where or restoring a backup. Tomorrow’s visit also counts as Ontario. Until the owner reselects it, Ontario stays outside the primary list and primary suggestions.
+The owner confirmed this behavior on November 29 (Q-02). Phase 01 prevents an incomplete picker from removing a region by accident. This phase handles the case where someone **deliberately** removes one, through either picker or the direct untracking API. Verify both past and future visits before using that action on personal history. [Plan 01](01-safe-onboarding.md)
 
-| Story | Requirement | Evidence this plan must deliver |
-| --- | --- | --- |
-| US-02 | R-04 | Verify the same raw GPS sample and effective day before and after deselection. A second fix on a later day counts for Ontario while the region remains inactive. |
-| US-02 | R-05 | Either picker sends the same explicit removal. The store retains the region and preserves other changes made since the picker opened. |
-| US-02 | R-06 | Both phones resolve duplicated and reordered imports consistently. Merge, Replace and the offline archive upgrade preserve the membership evidence needed to reproduce the history. |
+## Why an old visit can disappear
 
-[Plan 01](01-safe-onboarding.md) delivers the shared picker’s edit-only Save and prevents deletion by omission. This phase implements retention when the person deselects a region. Roll out the editable picker on personal history after the history, sync and backup checks below pass. X-01–X-03 apply.
+Where stores GPS coordinates. It works out which region contains a point by checking those coordinates against the boundaries of the regions it tracks. It uses that same set to populate the primary list and to decide how confidently it can place a live fix near a boundary.
 
-## Current behavior
+Today `setTrackedRegion(false)` deletes the matching rows. `setPrimaryRegions` also deletes omitted IDs, even though its wrapper keeps the author on an unchanged row. Once Ontario is gone, Where can rebuild yesterday’s report and show Other for exactly the same coordinates. Corrections and explicit manual entries have their own precedence. [LocationHistoryReader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) · [RegionAttribution](../../Where/WhereCore/Sources/RegionAttribution.swift) · [ReportReader](../../Where/WhereCore/Sources/Reporting/ReportReader.swift)
 
-On main, `setTrackedRegion(false)` still deletes matching rows. `setPrimaryRegions` still removes omitted IDs even though its author-aware wrapper keeps the prior author on an unchanged choice. `persistedPrimaryRegions()` reads saved choices without the display defaults that `primaryRegions()` returns on an untouched store. Both projections omit unfamiliar IDs. Settings already compares its draft to the opening choices and disables region editing on a load failure. A changed draft still submits the complete list. [Store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Author preservation](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Settings draft](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift)
+This also affects Settings. It disables editing on a failed read and skips unchanged saves, but a changed draft still submits the complete list. Both the persisted and display reads omit unfamiliar IDs. The display read can additionally supply defaults on an untouched store. An omitted ID therefore tells us very little about whether the person meant to remove it. [Store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Author preservation](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Settings draft](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift)
 
-The report projects raw coordinates through geometry loaded for the current tracked set. The same set also populates active choices and drives live boundary confidence. Deselecting Ontario can therefore change yesterday’s day to Other even though its raw coordinates survive. Existing manual assertions and sample corrections have their own precedence. [LocationHistoryReader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) · [RegionAttribution](../../Where/WhereCore/Sources/RegionAttribution.swift) · [ReportReader](../../Where/WhereCore/Sources/Reporting/ReportReader.swift)
+## Give the two uses of a region separate rules
 
-## Design boundaries
+Start by retaining the existing `SDTrackedRegion` row and marking it inactive on removal. Only active rows belong in the primary list. Every retained region with known boundaries can still identify visits. Apply this rule to the current history regardless of when a fix was captured or delivered. A late fix recorded offline should get the same result when replayed. [Store representation](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
 
 ```mermaid
 flowchart TD
@@ -33,32 +29,48 @@ flowchart TD
     G --> R["Current fixes, historical reports, maps and intent lookups"]
 ```
 
-Start at `SDTrackedRegion`. Keep the saved row and mark its membership inactive on removal. Filter the primary list by that state and load recognition geometry from every retained known region. A change time and deterministic tie-break on membership may be enough for a delayed duplicate and a later reactivation. Try those cases before considering a separate history of membership edits. Preserve the selection’s known author and the author of the removal. The read that supplies display defaults must distinguish an untouched store from one where every saved membership was deactivated. The latter has an empty primary list. [Store representation](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+### Which choices should people see?
 
-- Use 01’s edit-only Save in both callers. Apply the same retention rule to the direct untracking API. Reactivation requires an explicit addition. Specify how duplicate physical rows, a delayed earlier addition, or a later reactivation resolve on both phones and in backup Merge. Guard writes with the existing generation and transaction checks. [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Generation and snapshot guards](../../Where/WhereCore/AGENTS.md)
-- Active membership feeds primary lists, primary suggestions and the primary/Elsewhere partition. The destination picker can independently suggest Ontario because it was visited or planned. That suggestion never reactivates Ontario. [Destination suggestions](../../Where/WhereUI/Sources/Forecasting/PlanningRegionSelectionModel.swift)
-- Every retained region with known geometry remains available to live GPS matching in the app and App Intents, reports, maps and derived day counts. Existing fix-age, accuracy and boundary-confidence checks still govern a current-region result. Keep all reads contributing to a report in one `readSnapshot`, with the existing removal-cutoff, explicit-correction and manual-day rules. Verify both live and historical outputs independently. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) · [CurrentRegionResolver](../../Where/WhereCore/Sources/Location/CurrentRegionResolver.swift)
+Use active rows for primary suggestions, ordering and the split between primary regions and Elsewhere. After the last deselection the list should be empty. This differs from an untouched store, where Where can suggest defaults. Only an explicit addition brings a region back.
 
-## Owner decision and compatibility
+The destination picker can still suggest Ontario based on a visit or a planned trip. Merely showing that suggestion leaves the primary list alone. [Destination suggestions](../../Where/WhereUI/Sources/Forecasting/PlanningRegionSelectionModel.swift)
 
-On November 29 the owner chose to keep recognizing visits after removing a region from the primary list (Q-02). Use the current generation’s retained region set for fixes captured before, during and after deselection. An offline fix can arrive after a later visit and have the same attribution when replayed. Recognition applies to saved memberships available at upgrade and subsequent edits. A prior physical deletion leaves no record from which the upgrader could reconstruct membership.
+### Which visits should count?
 
-Round-trip the active and retained region memberships through the archive. Existing membership rows in an older supported archive start active. Preserve their exported identities, order, appearances and recorded authors under the source format. When all saved regions are inactive, Merge and Replace must still carry their recognition history. A missing historical row provides no basis for creating a membership. [04 · Backup Merge](04-backup-merge.md) uses this evidence when an archive and the destination overlap.
+Use all retained known boundaries in live app and App Intent lookups, historical reports, maps and derived day counts. Continue to check the age and accuracy of a fix and the confidence near a boundary.
 
-Main now runs shared model v5 and backup v11. The v11 export uses persisted choices, carries each region’s `changedByDeviceID`, and has no inactive-membership field. Protect the new semantics through the existing compatibility gate and extend the strict archive and offline upgrader for any new wire fields. For the owner’s one populated phone, keep its original export, upgrade a copy, then load that copy through WhereCore in an isolated store. [Model version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [v11 region contract](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents) · [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
+Read everything contributing to a report in one `readSnapshot`. Preserve existing rules for removal cutoffs, explicit corrections and manual days. Test live and historical results separately because they follow different read paths. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) · [CurrentRegionResolver](../../Where/WhereCore/Sources/Location/CurrentRegionResolver.swift)
 
-## Evidence required for refinement and delivery
+### What happens when changes arrive out of order?
 
-| Scenario | Expected observation |
-| --- | --- |
-| A selects Ontario and New York, customizes Ontario, and records a GPS point inside it. B opens the seeded picker, removes Ontario and saves. A relaunches. | Ontario leaves active choices. Both reports retain the historical day and source sample. A fresh confident Ontario fix on another day resolves there through app and intent lookup and adds that day to the report. Primary suggestions exclude Ontario until reactivation. Repeat through onboarding, Settings and direct untracking, including a delayed earlier fix. |
-| A adds a region or changes a style after B opens the picker. B removes Ontario, then reopens the picker. | Ontario stays outside the primary list and remains recognizable. Unrelated fields and previously unseen IDs survive. Saving the reopened picker unchanged produces zero region writes. |
-| Compare two physical rows with the same logical region, a late pre-removal row and repeated delivery. | Identical membership evidence produces the same active state on either replica. The removal’s author and the original historical evidence remain attributable. |
-| Export after removal. Run Merge twice with the same earlier backup containing active Ontario. Separately Replace into a new generation from the post-removal backup. Repeat with all memberships inactive. | Merge preserves the known later removal and unrelated choices. Replace restores the archived history and exact active set, including empty. Inactive regions still match GPS fixes. Late rows from the prior generation stay outside the restored result. |
-| Upgrade a synthetic copy of the owner’s known prior archive shape with the offline tool, then load through WhereCore. Try a shared-version reader older than the new writer. | Surviving picks retain their IDs and facts. The conversion creates no evidence for a region already physically deleted. The compatibility gate blocks the incompatible reader. |
+Route removal from either picker through the explicit edit from phase 01. Apply the same retention rule to direct untracking. Check the active generation inside the transaction so an old draft cannot change replaced history.
 
-Use [TrackedRegionStoreTests](../../Where/WhereCore/Tests/TrackedRegionStoreTests.swift), [PrimaryRegionStoreTests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift), [ReportReaderTests](../../Where/WhereCore/Tests/ReportReaderTests.swift) and [BackupCoordinatorTests](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) as starting points. Exercise both picker entry points, widget and intent reads, and the offline upgrade under their owning targets. Synthetic imports cover ordering and replay. Verify signed-device propagation separately.
+Try delivering the original addition after its removal, duplicating physical rows and then explicitly reactivating Ontario. Both phones and Backup Merge should agree on the resulting membership. Keep the known author of the selection and the author of its removal. A membership change time and a stable way to break ties may be enough. Use these cases to find out whether a separate history of edits is necessary. [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Generation and snapshot guards](../../Where/WhereCore/AGENTS.md)
+
+## What a backup must preserve
+
+The current shared model is v5. Backup v11 exports persisted choices and their `changedByDeviceID`, but has no field for inactive membership. Extend the strict format and offline upgrader for any new fields, and use the existing compatibility check to keep older incompatible readers out. Keep phone A’s original export, upgrade a copy and load that copy through WhereCore in an isolated store. [Model version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [v11 region contract](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents) · [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
+
+Treat surviving choices in older supported archives as active. Preserve their IDs, order, appearances and any authors the source recorded. A row that an older build already deleted leaves too little information to reconstruct a selection.
+
+Export retained rows even when every choice is inactive. Merge needs enough history to recognize a later removal. Replace must restore the exact active set and recognition history into its new generation. [04 · Backup Merge](04-backup-merge.md)
+
+## How to verify the change
+
+These cases cover US-02 and the boundaries X-01 through X-03 in the overview.
+
+**Past and future visits (R-04).** On A, select Ontario and New York, customize Ontario and record a point inside it. Remove Ontario on B and relaunch A. Compare the original sample and effective day before and after. On another day, check a fresh confident fix through the app, widget where applicable and intent, then verify the report counts it. Repeat with an earlier fix delivered late.
+
+**Deliberate removal (R-05).** Exercise onboarding, Settings and direct untracking. While B’s picker is open, have A add a region or change a style. After B removes Ontario, check that unrelated fields and unfamiliar IDs survive. Reopen and save unchanged. Verify zero writes. Ontario stays out of primary suggestions until reactivated.
+
+**Sync and restore (R-06).** Repeat and reorder the same changes on both phones. Include duplicate rows for a single logical region. Check that both agree on membership, retain historical evidence and identify who made the removal. Verify actual propagation on signed devices separately from these synthetic imports.
+
+Export after removal, then merge an earlier backup with active Ontario twice. Check that Ontario stays inactive and other choices survive. Replace into a fresh generation from the post-removal export and deliver an old row from the previous generation. Repeat with every region inactive. Check recognition and the exact active list after each restore.
+
+Finally upgrade a synthetic copy matching the owner’s older archive. Check surviving choices through WhereCore, including the absence of any invented history for previously deleted rows. Confirm the compatibility check blocks a reader too old for the new writer.
+
+Exercise picker, widget, intent and upgrader paths in their own targets. Start with the existing store, report and backup suites. [TrackedRegionStoreTests](../../Where/WhereCore/Tests/TrackedRegionStoreTests.swift) · [PrimaryRegionStoreTests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift) · [ReportReaderTests](../../Where/WhereCore/Tests/ReportReaderTests.swift) · [BackupCoordinatorTests](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift)
 
 ## Refinement trigger and resume point
 
-December 2, 2026. After 01 delivers the picker’s edit-only Save, run the delayed-add and explicit-reactivation scenarios against the existing row. Refine any ordering or portable history the outcomes require. Final acceptance of an intentional deselection from either picker includes the historical and future GPS checks above.
+Once phase 01 supplies explicit removals, replay the delayed addition and reactivation against the existing row. Use the results to decide how much ordering and authorship information must survive sync and backup.
