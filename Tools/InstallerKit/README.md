@@ -205,6 +205,13 @@ A missing `updates.json` on an existing publication branch also fails deployment
 
 ## Publication contract
 
+On PRs that change project generation, signing, or the build toolchain, the
+macOS CI job generates the exact PR source and checks the project, workspace,
+scheme, and non-secret signing settings with the deployed controller from `main`. It
+also checks the proposed controller against that generated source so a signing
+change can be validated before deployment. This preflight uses Xcode's
+build-settings and scheme queries without importing profiles or signing an IPA.
+
 The `installable` label opts a same-repository PR into every enabled app distribution workflow.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
 The controller runs from `main` through `pull_request_target`, including when a PR has merge conflicts.

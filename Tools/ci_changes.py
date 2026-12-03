@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 import os
 from pathlib import PurePosixPath
 import re
@@ -17,12 +18,38 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Add new Markdown consumers here before enabling their documentation shortcut.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 
+INSTALLER_PREFLIGHT_INPUTS = (
+    "Project.swift",
+    "Apps/*",
+    "Workspace.swift",
+    "Package.swift",
+    "Package.resolved",
+    "Tuist.swift",
+    "Tuist/*",
+    "ide",
+    "signing",
+    "Tools/repository.rb",
+    "Tools/InstallerKit/installer_apps.py",
+    "Tools/InstallerKit/circleci_archive.py",
+    "Tools/InstallerKit/circleci_distribution.py",
+    "Tools/InstallerKit/signing_*",
+    ".github/installer-*",
+    ".github/workflows/installer-distribut*.yml",
+    ".github/workflows/ci.yml",
+    ".circleci/*.yml",
+    ".mise.toml",
+    ".xcode-version",
+    "Gemfile*",
+    "Tools/ci_changes.py",
+)
+
 
 @dataclass(frozen=True)
 class Decision:
     skip_validation: bool
     reason: str
     run_boundary_tests: bool = True
+    run_installer_preflight: bool = True
 
 
 def documentation_path(path):
@@ -33,14 +60,15 @@ def documentation_path(path):
 
 
 def diff_inputs(raw_diff):
-    """Check documentation eligibility and boundary-test inputs in the full raw diff."""
+    """Classify documentation and targeted validation in the full raw diff."""
     if not raw_diff:
-        return False, True
+        return False, True, True
     fields = raw_diff.split(b"\0")
     if fields.pop() != b"" or len(fields) % 2:
         raise ValueError("Incomplete Git diff")
     docs_only = True
     boundary_tests = False
+    installer_preflight = False
     for index in range(0, len(fields), 2):
         metadata = fields[index].split()
         if (
@@ -64,7 +92,9 @@ def diff_inputs(raw_diff):
             boundary_tests = True
         if not documentation_path(path):
             docs_only = False
-    return docs_only, boundary_tests
+        if any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS):
+            installer_preflight = True
+    return docs_only, boundary_tests, installer_preflight
 
 
 def classify_diff(root, base, head, *, pull_request):
@@ -100,17 +130,19 @@ def classify_diff(root, base, head, *, pull_request):
             check=True,
             timeout=60,
         )
-        docs_only, boundary_tests = diff_inputs(result.stdout)
+        docs_only, boundary_tests, installer_preflight = diff_inputs(result.stdout)
         if docs_only:
             return Decision(
                 True,
                 f"The complete {scope} diff changes only documentation.",
                 run_boundary_tests=False,
+                run_installer_preflight=False,
             )
         return Decision(
             False,
             f"The {scope} contains CI inputs or has an empty diff.",
             run_boundary_tests=boundary_tests,
+            run_installer_preflight=installer_preflight,
         )
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return Decision(
@@ -132,6 +164,7 @@ def classify_changes(
     token=None,
 ):
     if not force and event == "push" and branch == "main" and push_forced == "false":
+        push_diff = classify_diff(root, base, head, pull_request=False)
 
         def documentation_push(before):
             return classify_diff(root, before, head, pull_request=False).skip_validation
@@ -146,7 +179,11 @@ def classify_changes(
                 documentation_push=documentation_push,
             )
         except MissingMergeEvidence as error:
-            return Decision(False, f"{error}. Running full CI.")
+            return Decision(
+                False,
+                f"{error}. Running full CI.",
+                run_installer_preflight=push_diff.run_installer_preflight,
+            )
         except Exception as error:
             # Evidence lookup is optional. Even an unexpected provider response
             # must continue the pipeline, without exposing response data.
@@ -155,8 +192,14 @@ def classify_changes(
                 f"Cannot verify the merged PR ({type(error).__name__}). Running full CI.",
             )
         if evidence:
-            return Decision(True, evidence, run_boundary_tests=False)
-        return Decision(False, "No matching PR validation. Running full CI.")
+            return Decision(
+                True, evidence, run_boundary_tests=False, run_installer_preflight=False
+            )
+        return Decision(
+            False,
+            "No matching PR validation. Running full CI.",
+            run_installer_preflight=push_diff.run_installer_preflight,
+        )
     if force or event != "pull_request":
         return Decision(False, "Full CI requested by this event.")
     return classify_diff(root, base, head, pull_request=True)
@@ -186,6 +229,7 @@ def main(argv=None):
     print(decision.reason, file=sys.stderr)
     print(f"skip_validation={str(decision.skip_validation).lower()}")
     print(f"run_boundary_tests={str(decision.run_boundary_tests).lower()}")
+    print(f"run_installer_preflight={str(decision.run_installer_preflight).lower()}")
     return 0
 
 

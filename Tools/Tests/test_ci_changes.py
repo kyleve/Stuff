@@ -45,6 +45,32 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertFalse(self.decision().skip_validation)
         self.assertFalse(self.decision().run_boundary_tests)
+        self.assertFalse(self.decision().run_installer_preflight)
+
+    def test_installer_inputs_select_preflight(self):
+        for path in (
+            "Apps/Project.swift",
+            "Workspace.swift",
+            "Tuist/Package.resolved",
+            "Tools/repository.rb",
+            "Tools/InstallerKit/signing_workflow.rb",
+            ".github/installer-apps.json",
+            ".github/workflows/installer-distribute-app.yml",
+            ".circleci/continue.yml",
+            ".mise.toml",
+        ):
+            with self.subTest(path=path):
+                base = self.repo.git("rev-parse", "HEAD")
+                self.repo.write(path, "changed\n")
+                self.repo.commit()
+                self.assertTrue(self.decision(base=base).run_installer_preflight)
+
+    def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
+        self.repo.write("Project.swift", "project definition\n")
+        base = self.repo.commit()
+        self.repo.git("mv", "Project.swift", "old-project.swift")
+        self.repo.commit()
+        self.assertTrue(self.decision(base=base).run_installer_preflight)
 
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
@@ -229,7 +255,8 @@ class CIChangesTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            result.stdout, "skip_validation=true\nrun_boundary_tests=false\n"
+            result.stdout,
+            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n",
         )
         self.assertIn("complete PR diff", result.stderr)
 
@@ -245,6 +272,7 @@ class CIChangesTests(unittest.TestCase):
             )
         self.assertEqual(status, 0)
         self.assertEqual(
-            stdout.getvalue(), "skip_validation=false\nrun_boundary_tests=true\n"
+            stdout.getvalue(),
+            "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\n",
         )
         self.assertIn("Running full CI", stderr.getvalue())
