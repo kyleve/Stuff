@@ -331,7 +331,7 @@ let project = Project(
                 .external(name: "PeriscopeCore"),
                 .external(name: "SFSafeSymbols"),
                 .external(name: "WhereCore"),
-                .external(name: "WhereUI"),
+                .external(name: "WherePresentation"),
             ],
             settings: whereHostSettings(.share),
         ),

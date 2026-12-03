@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "RegionKit", targets: ["RegionKit"]),
         .library(name: "WhereCrashReporting", targets: ["WhereCrashReporting"]),
         .library(name: "WhereCore", targets: ["WhereCore"]),
+        .library(name: "WherePresentation", targets: ["WherePresentation"]),
         .library(name: "WhereUI", targets: ["WhereUI"]),
         .library(name: "WhereIntents", targets: ["WhereIntents"]),
         .library(name: "BroadwayCore", targets: ["BroadwayCore"]),
@@ -208,11 +209,21 @@ let package = Package(
             ],
         ),
         .target(
+            name: "WherePresentation",
+            dependencies: [
+                .target(name: "WhereCore"),
+                .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
+            ],
+            path: "Where/WherePresentation/Sources",
+            resources: [.process("Resources")],
+        ),
+        .target(
             name: "WhereUI",
             dependencies: [
                 .target(name: "InstallerKitUI"),
                 .target(name: "InstallerKit"),
                 .target(name: "WhereCore"),
+                .target(name: "WherePresentation"),
                 .target(name: "BroadwayCore"),
                 .target(name: "BroadwayUI"),
                 .target(name: "CreditKit"),

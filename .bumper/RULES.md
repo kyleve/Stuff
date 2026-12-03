@@ -20,11 +20,12 @@ Repair a violation with the macro authoring API. Do not add a file exception. Mu
 | `InstallerKitUI` | none (InstallerKit for updates) | Foundation, SwiftUI, UIKit |
 | `RegionKit` | none | Foundation |
 | `WhereCore` | `RegionKit` | Foundation, persistence |
-| `WhereUI` | `RegionKit`, `WhereCore` | Foundation, SwiftUI, UIKit |
+| `WherePresentation` | `WhereCore` | Foundation, SwiftUI, UIKit |
+| `WhereUI` | `RegionKit`, `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
 | `WhereIntents` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
 | `Where` app | `RegionKit`, `WhereCore`, `WhereUI`, `WhereIntents` | Foundation, SwiftUI, UIKit |
 | `WhereWidgets` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
-| `WhereShareExtension` | `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
+| `WhereShareExtension` | `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
 | `RegionViewer` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
 
 An import of a declared Where module outside these edges is a

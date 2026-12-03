@@ -4,6 +4,7 @@ import SFSafeSymbols
 import SwiftUI
 import UIKit
 import WhereCore
+import WherePresentation
 
 /// Detail for one piece of evidence: its metadata (kind, capture date, region,
 /// note) above a preview of the attachment bytes, which are loaded lazily via

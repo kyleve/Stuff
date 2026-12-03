@@ -2,6 +2,7 @@ import Foundation
 import RegionKit
 import Testing
 import WhereCore
+import WherePresentation
 @testable import WhereUI
 
 /// Verifies `WhereFormat`'s composition/plural/switch logic over the generated
@@ -222,11 +223,11 @@ struct WhereFormatTests {
     }
 
     @Test func evidenceKindDisplayNamesResolve() {
-        #expect(WhereFormat.evidenceKind(.planeTicket) == "Plane ticket")
-        #expect(WhereFormat.evidenceKind(.boardingPass) == "Boarding pass")
-        #expect(WhereFormat.evidenceKind(.email) == "Email")
-        #expect(WhereFormat.evidenceKind(.other("Ferry ticket")) == "Ferry ticket")
-        #expect(WhereFormat.evidenceKind(.other(nil)) == "Other")
+        #expect(EvidenceKind.planeTicket.displayName == "Plane ticket")
+        #expect(EvidenceKind.boardingPass.displayName == "Boarding pass")
+        #expect(EvidenceKind.email.displayName == "Email")
+        #expect(EvidenceKind.other("Ferry ticket").displayName == "Ferry ticket")
+        #expect(EvidenceKind.other(nil).displayName == "Other")
     }
 
     @Test func calendarDayAccessibilityAppendsEvidenceCue() throws {

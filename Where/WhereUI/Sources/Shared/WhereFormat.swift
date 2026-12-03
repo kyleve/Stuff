@@ -1,6 +1,7 @@
 import Foundation
 import RegionKit
 import WhereCore
+import WherePresentation
 
 /// Formatting and presentation helpers that compose Xcode's generated String
 /// Catalog symbols (`LocalizedStringResource`) with runtime values — counts,
@@ -559,30 +560,7 @@ enum WhereFormat {
 
     static func evidenceRowAccessibility(kind: EvidenceKind, date: Date) -> String {
         let day = date.formatted(.dateTime.month(.wide).day().year())
-        return String(localized: .evidenceRowAccessibility(evidenceKind(kind), day))
-    }
-
-    // MARK: Evidence
-
-    /// Human-readable name for an evidence kind. `.other` shows its
-    /// user-supplied label when present, else a generic "Other".
-    static func evidenceKind(_ kind: EvidenceKind) -> String {
-        switch kind {
-            case .planeTicket: String(localized: .evidenceKindPlaneTicket)
-            case .boardingPass: String(localized: .evidenceKindBoardingPass)
-            case .hotelReceipt: String(localized: .evidenceKindHotelReceipt)
-            case .carRental: String(localized: .evidenceKindCarRental)
-            case .rideshare: String(localized: .evidenceKindRideshare)
-            case .photo: String(localized: .evidenceKindPhoto)
-            case .document: String(localized: .evidenceKindDocument)
-            case .email: String(localized: .evidenceKindEmail)
-            case let .other(label):
-                if let label, !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    label
-                } else {
-                    String(localized: .evidenceKindOther)
-                }
-        }
+        return String(localized: .evidenceRowAccessibility(kind.displayName, day))
     }
 
     // MARK: Resolution

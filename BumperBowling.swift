@@ -7,6 +7,7 @@ enum WhereComponent: String, ComponentKey {
     case installerKitUI
     case regionKit
     case whereCore
+    case wherePresentation
     case whereUI
     case whereIntents
     case app
@@ -33,6 +34,7 @@ let bumper = BumperProject {
         "Where/RegionKit/Tests"
         "Where/WhereCore/Sources"
         "Where/WhereCore/Tests"
+        "Where/WherePresentation/Sources"
         "Where/WhereUI/Sources"
         "Where/WhereUI/Tests"
         "Where/WhereIntents/Sources"
@@ -91,6 +93,7 @@ let bumper = BumperProject {
                 .installerKitUI,
                 .regionKit,
                 .whereCore,
+                .wherePresentation,
                 .whereUI,
                 .whereIntents,
                 .app,
@@ -115,10 +118,24 @@ let bumper = BumperProject {
             Applies(.whereDomainLayer)
         }
 
+        Component(.wherePresentation) {
+            Owns("Where/WherePresentation/Sources")
+            Modules("WherePresentation")
+            MayDependOn(.whereCore)
+            Applies(.wherePresentationLayer)
+        }
+
         Component(.whereUI) {
             Owns("Where/WhereUI/Sources")
             Modules("WhereUI")
-            MayDependOn(.periscope, .installerKit, .installerKitUI, .regionKit, .whereCore)
+            MayDependOn(
+                .periscope,
+                .installerKit,
+                .installerKitUI,
+                .regionKit,
+                .whereCore,
+                .wherePresentation,
+            )
             Applies(.wherePresentationLayer)
         }
 
@@ -149,7 +166,7 @@ let bumper = BumperProject {
         Component(.shareExtension) {
             Owns("Where/WhereShareExtension/Sources")
             Modules("WhereShareExtension")
-            MayDependOn(.periscope, .whereCore, .whereUI)
+            MayDependOn(.periscope, .whereCore, .wherePresentation)
             Applies(.whereAdapterLayer)
         }
 
