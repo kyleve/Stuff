@@ -107,6 +107,8 @@ identified overlapping changes. The inventories below use the newer
 
 ## Implementation audit
 
+The [original migration records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-27-swiftui-child-views) list the commands used to select, record and compare snapshots as each group of views moved.
+
 The [source index](audit.md) starts with 194 helpers in 88 files. Of these,
 124 measured 5–19 lines and 70 measured at least 20. WhereUI accounted for
 150, shared packages for 40 and the intent and share extensions for four.

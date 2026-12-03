@@ -75,6 +75,8 @@ The runs for #505 did not measure runtime savings.
 
 ## Plan review
 
+The [original review record](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-15-test-simplification) includes the exact suite selections and the commands used to check formatting and repository guidance.
+
 The original review mapped requirements to source, earlier failures and exact reference names.
 Each step received independent review. The team corrected the two preview issues found in step 02 before publication.
 

@@ -46,6 +46,8 @@ The reference count changed separately. [PR #521](https://github.com/kyleve/Stuf
 
 ## Plan review
 
+The [original measurement notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-17-shell-snapshot-readiness) give the exact test selections for the baseline, image comparisons and retry checks.
+
 At `49712814b`, source review established that Elsewhere could load its artwork without settled UI. MainTabs stayed an outline until review at `c4843ee05` established why a fixed scene and a separate completion for each mount were sufficient. The [Calendar change](https://github.com/kyleve/Stuff/pull/518) supplied the precedent for handling retries.
 
 An independent reviewer checked the implementation, tests and raw comparisons, including cancellation, image metadata and minimum waits. The corrected Settings fixture and its separate passing run are recorded in [plan 02](02-main-tabs-activation.md#verification-history). No actionable finding remained.

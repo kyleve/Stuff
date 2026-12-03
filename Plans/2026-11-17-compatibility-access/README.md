@@ -86,6 +86,8 @@ The last change also tightened [share writes](01-unified-access.md#what-a-share-
 
 ## Plan review and delivery
 
+To repeat a particular check from the compatibility review, use the commands and source revisions in the [original verification records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-17-compatibility-access).
+
 Two decisions from review matter during recovery. Every caller waiting on an open or reusing a scope must check the original admission, even if the account matches again. The launcher also needs a registered compatibility gate while the outer view hides history. The numbered records explain the fixes and their tests.
 
 The November 17 handoff recorded replies to 17 comments in 14 threads, updated screenshots and a delivery note in STU-334. Reviewers inspected representative images locally and checked GitHub markup and commit metadata through the API. They could not inspect the live PR layout or render the original design diagrams in a browser.

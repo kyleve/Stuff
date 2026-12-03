@@ -21,6 +21,8 @@ The [developer map snapshot](../../Where/WhereUI/SnapshotTests/RegionMapViewSnap
 
 The US products can advance independently, so the updater joins by postal code even when names differ. Both inventories must contain the expected 56 units before filtering to 52. The Canadian products share a census year. The updater checks their 13 province identifiers and dated feature IDs. It verifies each product against its own geometry because even island counts can differ. The EU uses the same undated hand-drawn file twice. [RegionDataSource](../../Where/RegionKit/Sources/RegionDataSource.swift) credits each region and purpose once across five source entries.
 
+The two display layers come from different release years. The publisher notes describe the US cartographic series and the Canadian release used here. [Census cartographic product description](https://www2.census.gov/geo/tiger/GENZ2025/description.pdf) · [Statistics Canada release](https://www150.statcan.gc.ca/n1/daily-quotidien/261118/dq261118f-eng.htm)
+
 The [land and water tests](../../Where/RegionKit/Tests/NorthAmericanRegionTests.swift) offer New York, British Columbia and Ontario to both lookups. Lake Simcoe shows why a shoreline cannot promise to exclude every inland lake.
 
 | Place and coordinate (latitude, longitude) | GPS credit | Display contains the point |

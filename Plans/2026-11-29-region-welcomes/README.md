@@ -106,6 +106,8 @@ All five decisions are incorporated and none blocks a step.
 
 ## Plan review and delivery
 
+The [original implementation notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-29-region-welcomes) give the commands and intermediate results for the checks run on each part of the welcome flow.
+
 The November 29 review covered dependencies, all six requirements, exclusions and checks at `a55869134`.
 The reviewed plan was `c9ba19e51`.
 The first two steps were ready.

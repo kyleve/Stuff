@@ -38,6 +38,8 @@ The December 2 review checked the merge against the providers, tests and referen
 
 ## Plan review
 
+The [original verification notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-17-snapshot-reviewability) include the exact test selections used to review the smaller Calendar images.
+
 At `b0dfa58cb`, some detail images reached 17,510 pixels and the Year screen reached 18,102 at the largest accessibility text size (AX5). The first step could proceed independently. The second stayed an outline until review at `fdb86b6bd` identified the [months to keep](02-calendar-months.md#selected-coverage), the full screens needed alongside them and the shared production initializer. Independent review then checked the source, images and raw results. No finding remained.
 
 The branch `test/snapshot-reviewability` followed [PR #520](https://github.com/kyleve/Stuff/pull/520) in [stack #522](https://github.com/kyleve/Stuff/stack/522). The final PR revision `fa99bfcfd`, the earlier publication `ab2465a8a` and the merge have identical trees. The final [GitHub checks](https://github.com/kyleve/Stuff/actions/runs/44130432366) and [CircleCI workflow](https://app.circleci.com/workflow/031e6cf4-f35e-4475-a4ff-7b2355ef998b) passed.

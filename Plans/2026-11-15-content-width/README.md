@@ -142,6 +142,8 @@ measurements and image review followed during implementation.
 
 ## Review and delivery
 
+The [original review notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-15-content-width) include the commands used to compare the image changes and run the layout checks at each step.
+
 The merge is the easiest way to see the final scope. Compared with its
 parent `6676b36bc`, it updated 84 PNG references, deleted 13 and added none.
 The 18 new landscape references from step 01 disappeared in step 02. The

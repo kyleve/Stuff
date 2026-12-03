@@ -99,6 +99,8 @@ The owner answered all four questions on November 20. Each answer shaped the mer
 
 ## Plan review and handoff
 
+The [implementation records for the three changes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-20-where-device-attribution) preserve the original test selections and commands for checking the architecture and string catalogs.
+
 The November 20 review traced all seven requirements. It found three cases worth testing early. A permanent GPS conflict could block later retries, a year clear could leave a reset after deleting the fix, and an old generic profile might already exist at the destination. Plans 01 and 02 addressed those cases.
 
 On November 27 the review updated the starting versions, required a reason for each increase and added both v7 archive shapes and a v8 Ontario fixture. It checked links, dependencies and test references. At that planning stage `./test` passed architecture and host checks and selected zero iOS bundles. The upgrader passed 16 tests with 61 assertions. The approved planning revision was `41b1b116b`. The team found no outstanding review threads on #547 at execution.

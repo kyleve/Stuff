@@ -88,6 +88,8 @@ All eight questions are closed. The owner’s later choices below supersede the 
 
 ## Plan review and delivery
 
+The [original implementation records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-22-north-american-regions) include the publisher research, trial commands and intermediate checks for each version of the boundaries.
+
 The November 22 review at `acdae322d` called out confidence on both sides of a border, interruption during installation and old account and backup readers. The November 24 fixtures and first app candidate answered those concerns. Reviews on November 25 revisited country storage at `c94ce9640` and eligibility at `ab28552e5`.
 
 The paired design review at `6425c8ec6` caught repeated requests that could collide on outline IDs. It also clarified how to credit both uses of the undated EU file. The accuracy comparisons at `5a6d137e8`, `f69ad364d` and `03b6c5bca` led to the US release. Review at `7a63c76a2` required comparison against original Canadian data because the prototype already included a seam repair.

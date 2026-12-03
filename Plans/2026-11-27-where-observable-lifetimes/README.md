@@ -70,6 +70,8 @@ The original plan linked the [Swift conventions](../../.agents/references/swift-
 
 ## Review and delivery
 
+The [original test records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-27-where-observable-lifetimes) include the suite selections and architecture checks used while the changes were under review.
+
 These are the runs reported during [#578](https://github.com/kyleve/Stuff/pull/578). The runs overlap and describe different revisions. Snapshot recording was off. The December review inspected source and history without rerunning the app.
 
 | Revision | Recorded evidence |
