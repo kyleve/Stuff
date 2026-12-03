@@ -52,7 +52,7 @@ request reloads without rebuilding history.
 ## Installation
 
 `WhereWidgets` is a Tuist app-extension target in
-[`Project.swift`](../../Project.swift). Its bundle ID and App Group follow the
+[`Apps/Project.swift`](../../Apps/Project.swift). Its bundle ID and App Group follow the
 selected Where audience (Development is isolated; Beta and App Store share the
 production family).
 It depends on **WhereCore**, **WhereUI**, **RegionKit** (for the `Region` model

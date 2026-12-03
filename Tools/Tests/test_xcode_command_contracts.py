@@ -45,8 +45,13 @@ class XcodeCommandFixture:
         (self.root / ".git").mkdir()
         self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
+        self._write_executable(
+            self.root / "ide",
+            '#!/bin/bash\nexec mise exec -- tuist generate "$@"\n',
+        )
         self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
-        (self.root / "Project.swift").write_text('name: "ExampleSnapshotTests"\n')
+        (self.root / "Apps").mkdir()
+        (self.root / "Apps/Project.swift").write_text('name: "ExampleSnapshotTests"\n')
         self._write_executable(
             self.root / "simulator",
             "#!/bin/bash\nprintf 'fixture-udid\\n'\n",
@@ -119,7 +124,7 @@ cat >/dev/null
 echo '{"CoreTests":["ReadTests","WriteTests"],"UITests":["ViewTests"]}'
 """,
         )
-        (self.root / "Project.swift").write_text("""
+        (self.root / "Apps/Project.swift").write_text("""
 private let groupedLibraryTestNames: Set<String> = [
     "CoreTests",
     "UITests",
@@ -128,12 +133,12 @@ let targets = [
         unitTests(
             name: "CoreTests",
             productDependency: "Core",
-            sources: ["Core/Tests/**"],
+            sources: ["../Core/Tests/**"],
         ),
         unitTests(
             name: "UITests",
             productDependency: "UI",
-            sources: ["UI/Tests/**"],
+            sources: ["../UI/Tests/**"],
         ),
 ]
 """)

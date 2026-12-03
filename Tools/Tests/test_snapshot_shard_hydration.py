@@ -28,7 +28,8 @@ class ShardHydrationTests(unittest.TestCase):
         self.git(self.seed, "init", "-b", "fixture")
         self.git(self.seed, "lfs", "install", "--local")
         (self.seed / ".gitattributes").write_text("*.png filter=lfs -text\n")
-        (self.seed / "Project.swift").write_text("""
+        (self.seed / "Apps").mkdir()
+        (self.seed / "Apps/Project.swift").write_text("""
             unitTests(name: "ModuleSnapshotTests", sources: [
               "Module/SnapshotTests/**", "Additional/SnapshotTests/**",
             ]),

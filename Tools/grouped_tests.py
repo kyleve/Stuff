@@ -7,6 +7,8 @@ import re
 from typing import Optional
 import subprocess
 
+from repository import APP_PROJECT_MANIFEST
+
 
 GROUPED_BUNDLE = "GroupedLibraryTests"
 
@@ -20,7 +22,7 @@ class GroupedTestSuites:
     def from_repository(cls, root: Path) -> "GroupedTestSuites":
         from test_selection import declarations as target_declarations
 
-        project = (root / "Project.swift").read_text()
+        project = (root / APP_PROJECT_MANIFEST).read_text()
         names = re.search(
             r"let groupedLibraryTestNames: Set<String> = \[(.*?)\]", project, re.S
         )
@@ -33,11 +35,14 @@ class GroupedTestSuites:
             sources = re.search(r"sources:\s*\[([^\]]*)\]", declarations[name])
             if not sources:
                 raise ValueError(f"no literal test sources for {name}")
+            project_dir = root / APP_PROJECT_MANIFEST.parent
             paths[name] = [
                 str(path)
                 for glob in re.findall(r'"([^"]+)"', sources[1])
                 for path in sorted(
-                    root.glob(glob + "/*.swift" if glob.endswith("/**") else glob)
+                    project_dir.glob(
+                        glob + "/*.swift" if glob.endswith("/**") else glob
+                    )
                 )
                 if path.suffix == ".swift"
             ]

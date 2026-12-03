@@ -35,11 +35,11 @@ def manifests():
     project = """
 func unitTests() -> Target {
     var dependencies: [TargetDependency] = [
-        .package(product: productDependency),
+        .external(name: productDependency),
         .target(name: "Host"),
     ]
     for product in extraPackageProducts {
-        dependencies.append(.package(product: product))
+        dependencies.append(.external(name: product))
     }
     return .target(name: name, dependencies: dependencies)
 }
@@ -130,7 +130,7 @@ class SelectionPolicyTests(unittest.TestCase):
             "Tools/test_runner.py",
             ".circleci/continue.yml",
             "unknown.swift",
-            "Project.swift",
+            "Apps/Project.swift",
             "Tools/InstallerKit/stamp-installer-info.sh",
         ):
             report = self.graph.select([path])
@@ -210,7 +210,7 @@ class SelectionCommandTests(unittest.TestCase):
         (self.fixture.bin / "git").unlink()
         (self.fixture.bin / "git").symlink_to(self.git_binary)
         package, project = manifests()
-        (self.root / "Project.swift").write_text(project)
+        (self.root / "Apps/Project.swift").write_text(project)
         (self.root / "package-fixture.json").write_text(json.dumps(package))
         self.fixture._write_executable(
             self.fixture.bin / "swift",

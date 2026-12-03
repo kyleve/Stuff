@@ -11,7 +11,7 @@ from typing import Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 from grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from xcode_results import test_cases
-from repository import repository_root
+from repository import APP_PROJECT_MANIFEST, repository_root
 from test_selection import (
     Graph,
     describe,
@@ -59,7 +59,7 @@ def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> li
 def failure_report(
     document: Mapping[str, object],
     result_path: str,
-    project: Path = Path("Project.swift"),
+    project: Path = APP_PROJECT_MANIFEST,
     manifest: Optional[Path] = None,
 ) -> str:
     failures = [case for case in test_cases(document) if case.result == "failed"]
@@ -293,10 +293,10 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     timing.add_argument("status", nargs="?", type=int, default=0)
 
     snapshots = subparsers.add_parser("snapshot-bundles")
-    snapshots.add_argument("--project", type=Path, default=Path("Project.swift"))
+    snapshots.add_argument("--project", type=Path, default=APP_PROJECT_MANIFEST)
 
     affected = subparsers.add_parser("affected-bundles")
-    affected.add_argument("--project", type=Path, default=Path("Project.swift"))
+    affected.add_argument("--project", type=Path, default=APP_PROJECT_MANIFEST)
 
     selection = subparsers.add_parser("selection")
     selection.add_argument("--base", default="origin/main")
@@ -308,7 +308,7 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     selection.add_argument("--skip-host-tests", action="store_true")
 
     filters = subparsers.add_parser("grouped-filters")
-    filters.add_argument("--project", type=Path, default=Path("Project.swift"))
+    filters.add_argument("--project", type=Path, default=APP_PROJECT_MANIFEST)
     filters.add_argument("--manifest", type=Path)
 
     progress = subparsers.add_parser("progress")

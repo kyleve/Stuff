@@ -9,11 +9,14 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
+from repository import APP_PROJECT_MANIFEST
+
 
 GLOBAL_PATHS = {
     "Package.swift",
     "Package.resolved",
-    "Project.swift",
+    APP_PROJECT_MANIFEST.as_posix(),
+    "Workspace.swift",
     "Tuist.swift",
     ".swiftformat",
     ".mise.toml",
@@ -113,30 +116,36 @@ def _array(window: str, field: str, *, required: bool = False) -> str:
     return window[start + 1 : end - 1]
 
 
-def _strings(array: str) -> list[str]:
+def _strings(array: str, *, project_paths: bool = False) -> list[str]:
     if re.sub(STRING, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported literal string array")
     values = [json.loads(match[0]) for match in re.finditer(STRING, array)]
-    if any("\\" in value or ".." in PurePosixPath(value).parts for value in values):
+    if project_paths:
+        # App-project paths are relative to Apps/. The Git diff uses repository paths.
+        values = [value.removeprefix("../") for value in values]
+    if any(
+        "\\" in value or ".." in PurePosixPath(value).parts or value.startswith("/")
+        for value in values
+    ):
         raise ValueError("unsupported interpolated or relative path")
     return values
 
 
 def _roots(window: str) -> list[str]:
-    sources = _strings(_array(window, "sources", required=True))
+    sources = _strings(_array(window, "sources", required=True), project_paths=True)
     if not sources:
         raise ValueError("empty target sources")
     resources = _array(window, "resources")
     resources = re.sub(rf"\.folderReference\(path:\s*({STRING})\)", r"\1", resources)
-    return sources + _strings(resources)
+    return sources + _strings(resources, project_paths=True)
 
 
 def _dependencies(array: str) -> set[str]:
-    pattern = r'\.(package|target)\((?:product|name):\s*"(\w+)"\)'
+    pattern = r'\.(external|target)\(name:\s*"(\w+)"\)'
     if re.sub(pattern, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported target dependency expression")
     return {
-        ("product:" if match[1] == "package" else "target:") + match[2]
+        ("product:" if match[1] == "external" else "target:") + match[2]
         for match in re.finditer(pattern, array)
     }
 
@@ -229,11 +238,11 @@ class Graph:
             known = re.compile(
                 r"\s*var dependencies: \[TargetDependency\] = \[[\s\S]*?\]"
                 r"\s*for product in extraPackageProducts\s*\{"
-                r"\s*dependencies.append\(\.package\(product: product\)\)\s*\}\s*"
+                r"\s*dependencies.append\(\.external\(name: product\)\)\s*\}\s*"
             )
             if not known.fullmatch(dependency_section):
                 raise ValueError("unsupported unitTests helper dependency construction")
-            array = match[1][1:-1].replace(".package(product: productDependency),", "")
+            array = match[1][1:-1].replace(".external(name: productDependency),", "")
             helper_dependencies = _dependencies(array)
 
         declared = declarations(project)
@@ -422,7 +431,7 @@ def repository_selection(root: Path, base: str, head: str | None) -> dict:
             check=True,
         ).stdout
     )
-    graph = Graph.read(package, (root / "Project.swift").read_text())
+    graph = Graph.read(package, (root / APP_PROJECT_MANIFEST).read_text())
     report = graph.select(changed, fallback=fallback)
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"

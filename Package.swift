@@ -260,10 +260,26 @@ let package = Package(
             name: "PeriscopeMacrosTests",
             dependencies: [
                 .target(name: "PeriscopeMacros"),
-                .product(name: "SwiftParser", package: "swift-syntax"),
-                .product(name: "SwiftSyntax", package: "swift-syntax"),
-                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
-                .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
+                .product(
+                    name: "SwiftParser",
+                    package: "swift-syntax",
+                    condition: .when(platforms: [.macOS]),
+                ),
+                .product(
+                    name: "SwiftSyntax",
+                    package: "swift-syntax",
+                    condition: .when(platforms: [.macOS]),
+                ),
+                .product(
+                    name: "SwiftSyntaxMacros",
+                    package: "swift-syntax",
+                    condition: .when(platforms: [.macOS]),
+                ),
+                .product(
+                    name: "SwiftSyntaxMacrosTestSupport",
+                    package: "swift-syntax",
+                    condition: .when(platforms: [.macOS]),
+                ),
             ],
             path: "Shared/Periscope/PeriscopeMacros/Tests",
         ),

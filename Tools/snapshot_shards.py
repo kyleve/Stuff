@@ -12,7 +12,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from repository import repository_root
+from repository import APP_PROJECT_MANIFEST, repository_root
 
 
 ROOT = repository_root(__file__)
@@ -52,7 +52,7 @@ def load_plan(path):
 
 
 def snapshot_source_roots(repo):
-    project = (repo / "Project.swift").read_text()
+    project = (repo / APP_PROJECT_MANIFEST).read_text()
     roots = {}
     declared = {
         match.group("bundle") for match in re.finditer(SNAPSHOT_TARGET_HEADER, project)
@@ -65,6 +65,7 @@ def snapshot_source_roots(repo):
             raise ValueError(f"{bundle} has no literal SnapshotTests/** source path")
         parsed.add(bundle)
         for source in sources:
+            source = source.removeprefix("../")
             if source in roots:
                 raise ValueError(
                     f"duplicate snapshot source path in Project.swift: {source}"

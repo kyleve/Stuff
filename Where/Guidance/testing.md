@@ -6,7 +6,7 @@ Root [testing conventions](../../.agents/references/swift-conventions.md#testing
 
 - **Formal protocol specs** live under [`Specifications/`](../Specifications/README.md). Run them locally with [`./tla-check`](../../tla-check) (opt-in, not CI). PlusCal is the editable model source. The checker translates an isolated copy under `.build/tla/runs/` before running TLC. Each concern also holds TLC configs, a `manifest.json`, and a README tying the model to production code and cited Swift tests.
 - Test bundles run in `StuffTestHost` via the `unitTests` helper in
-  `Project.swift`. They link `TestHostSupport` (`show(_:perform:)`, `waitFor`).
+  `Apps/Project.swift`. They link `TestHostSupport` (`show(_:perform:)`, `waitFor`).
 - Use `ScriptedLocationSource` and `SwiftDataStore.inMemory()` for consumer tests.
   Test `CoreLocationSource` only through its injected fake request driver.
   Never use live location requests or the user’s on-disk/CloudKit store.

@@ -12,7 +12,7 @@ Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, format
 
 UIKit hosting helpers for Broadway's hosted test bundles live in the shared [`TestHostSupport`](../TestHostSupport) module, not in a Broadway module.
 
-Libraries live in [`Package.swift`](../../Package.swift). The app and hosted test bundles live in [`Project.swift`](../../Project.swift) (the shared `unitTests` helper, `com.stuff.broadway.*` bundle IDs).
+Libraries live in [`Package.swift`](../../Package.swift). The app and hosted test bundles live in [`Apps/Project.swift`](../../Apps/Project.swift) (the shared `unitTests` helper, `com.stuff.broadway.*` bundle IDs).
 
 ## Invariants an agent can't re-derive
 

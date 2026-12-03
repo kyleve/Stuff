@@ -28,8 +28,8 @@ class SnapshotInventoryTests(unittest.TestCase):
             shutil.copy(ROOT / name, self.repo.root / name)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
         self.repo.write(
-            "Project.swift",
-            'unitTests(name: "ModuleSnapshotTests", sources: ["Module/SnapshotTests/**"]),\n',
+            "Apps/Project.swift",
+            'unitTests(name: "ModuleSnapshotTests", sources: ["../Module/SnapshotTests/**"]),\n',
         )
         self.repo.write(SOURCE, "struct ExampleTests {}\n")
         self.repo.write(
@@ -75,7 +75,7 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.assertFalse((self.workdir / "test-arguments").exists())
 
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
-        for path in (GATE, "Project.swift", SOURCE):
+        for path in (GATE, "Apps/Project.swift", SOURCE):
             with self.subTest(path=path):
                 self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
                 self.change(path)
@@ -98,7 +98,7 @@ class SnapshotInventoryTests(unittest.TestCase):
                 )
 
     def test_enumeration_failure_stops_before_comparing(self):
-        self.change("Project.swift")
+        self.change("Apps/Project.swift")
         result = self.validate(status=13)
         self.assertEqual(result.returncode, 13, result.stderr)
         self.assertFalse((self.workdir / "suites.txt").exists())

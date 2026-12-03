@@ -156,7 +156,7 @@ Building to a simulator works for everyone.
 Nothing machine-specific lands in Git.
 To build to a physical device, supply your Apple Developer Team ID.
 
-`Project.swift` reads it from the `TUIST_DEVELOPMENT_TEAM` environment variable.
+`Apps/Project.swift` reads it from the `TUIST_DEVELOPMENT_TEAM` environment variable.
 When present, it stamps the value into the generated project as `DEVELOPMENT_TEAM`.
 The value lives in `.mise.local.toml`, a local, **gitignored** mise config.
 `mise exec -- tuist generate` (i.e. `./ide`) picks it up automatically.
@@ -192,7 +192,9 @@ For a local archive, use `./Where/archive --help`.
 Package.swift       Local Swift package (LifecycleKit, WhereCore, WhereUI, TestHostSupport, …)
 BumperBowling.swift Executable Where architecture policy
 .bumper/            Repo-owned Bumper shapes, rules, tests, and catalog
-Project.swift       Tuist manifest (Where app, StuffTestHost, test bundles → SPM)
+Workspace.swift     Root Xcode workspace
+Apps/Project.swift  Tuist app, extension, and test targets
+Tuist/Package.swift Native integration and framework settings for package targets
 Tuist.swift         Tuist configuration
 .mise.toml          Pins the Tuist, SwiftFormat, and Ruby versions
 .mise.local.toml    Local mise overrides, gitignored (e.g. TUIST_DEVELOPMENT_TEAM)

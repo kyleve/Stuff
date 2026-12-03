@@ -9,7 +9,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 
 ## Scope & dependencies
 
-- **Tuist app-extension target** ([`Project.swift`](../../Project.swift), with
+- **Tuist app-extension target** ([`Apps/Project.swift`](../../Apps/Project.swift), with
   an audience-specific bundle ID and App Group), depending on **WhereCore**,
   **WhereUI**, **PeriscopeCore**, and **SFSafeSymbols**. Embedded by the **Where**
   app. Logs via the `WhereLog` facade (typed `ShareExtensionLog` events); as a

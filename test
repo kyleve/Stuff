@@ -124,7 +124,7 @@ Independent checks:
 
 Running:
   --no-build        Reuse the last build (test-without-building)
-  --no-generate     Skip `tuist generate` (assumes the project is current)
+  --no-generate     Skip `./ide --no-open` (assumes the project is current)
   --build-artifacts DIR
                     Build selected iOS schemes into DIR without running them
                     Host checks still run unless --skip-host-tests is set
@@ -569,14 +569,14 @@ if [ "${#SCHEMES[@]}" -eq 0 ]; then
 fi
 
 if [ "$DO_GENERATE" = true ]; then
-    echo "==> Regenerating project (tuist generate --no-open)"
+    echo "==> Regenerating project (./ide --no-open)"
     started="$(phase_started)"
-    if mise exec -- tuist generate --no-open >"$WORKDIR/generate.log" 2>&1; then
+    if ./ide --no-open >"$WORKDIR/generate.log" 2>&1; then
         emit_phase_timing generate "$started"
     else
         status=$?
         emit_phase_timing generate "$started" "" "$status"
-        echo "error: tuist generate failed. Tail of $WORKDIR/generate.log:" >&2
+        echo "error: project generation failed. Tail of $WORKDIR/generate.log:" >&2
         tail -n 20 "$WORKDIR/generate.log" >&2
         exit "$status"
     fi

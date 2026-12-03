@@ -167,10 +167,10 @@ commands:
                   - mise-installs-v2-{{ arch }}-{{ checksum ".mise.toml" }}
             - restore_cache:
                 keys:
-                  - swiftpm-repositories-v2-{{ arch }}-{{ checksum "Package.resolved" }}
+                  - swiftpm-repositories-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
             - restore_cache:
                 keys:
-                  - swiftpm-artifacts-v2-{{ arch }}-{{ checksum "Package.resolved" }}
+                  - swiftpm-artifacts-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
       - install_mise
       - run:
           name: Install pinned tools
@@ -197,12 +197,12 @@ commands:
           command: |
             # Populate the immutable download caches before either test job saves them.
             started="$(python3 -c 'import time; print(time.time_ns())')"
-            if mise exec -- tuist generate --no-open >"$TEST_WORKDIR/generate.log" 2>&1; then
+            if ./ide --no-open >"$TEST_WORKDIR/generate.log" 2>&1; then
               python3 -c 'import json,sys,time; print("CI_TIMING " + json.dumps({"phase":"generate","seconds":round((time.time_ns()-int(sys.argv[1]))/1e9,3),"status":0}, separators=(",",":")))' "$started"
             else
               status=$?
               python3 -c 'import json,sys,time; print("CI_TIMING " + json.dumps({"phase":"generate","seconds":round((time.time_ns()-int(sys.argv[1]))/1e9,3),"status":int(sys.argv[2])}, separators=(",",":")))' "$started" "$status"
-              echo "error: tuist generate failed. Tail of $TEST_WORKDIR/generate.log:" >&2
+              echo "error: project generation failed. Tail of $TEST_WORKDIR/generate.log:" >&2
               tail -n 20 "$TEST_WORKDIR/generate.log" >&2
               exit "$status"
             fi
@@ -210,11 +210,11 @@ commands:
           condition: << parameters.use_caches >>
           steps:
             - save_cache:
-                key: swiftpm-repositories-v2-{{ arch }}-{{ checksum "Package.resolved" }}
+                key: swiftpm-repositories-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
                 paths:
                   - ~/Library/Caches/org.swift.swiftpm/repositories
             - save_cache:
-                key: swiftpm-artifacts-v2-{{ arch }}-{{ checksum "Package.resolved" }}
+                key: swiftpm-artifacts-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
                 paths:
                   - ~/Library/Caches/org.swift.swiftpm/artifacts
       - validate_build_environment

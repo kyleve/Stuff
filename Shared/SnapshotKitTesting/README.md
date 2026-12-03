@@ -320,10 +320,10 @@ emits one timing line that includes time spent on failed attempts.
 - Runs in a hosted test bundle (needs a host app window. in this repo that's
   `StuffTestHost`, reached via `TestHostSupport`).
 - Device/OS-pinned: reference images are captured on a fixed simulator (this
-  repo's CI uses the defaults and runtime pins in `Project.swift` and `test`).
+  repo's CI uses the defaults and runtime pins in `Apps/Project.swift` and `test`).
 - Timezone-pinned: references bake wall-clock dates/times into pixels, so the
   snapshot scheme pins `TZ` (and the runner verifies it via
-  `SNAPSHOT_EXPECTED_TIMEZONE`) — see `testScheme` in `Project.swift`.
+  `SNAPSHOT_EXPECTED_TIMEZONE`) — see `testScheme` in `Apps/Project.swift`.
 
 ## Component comparison sheets
 

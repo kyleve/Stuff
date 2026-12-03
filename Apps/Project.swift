@@ -3,14 +3,6 @@ import ProjectDescription
 let destinations: Destinations = [.iPhone, .iPad]
 let deployment: DeploymentTargets = .iOS("27.1")
 
-/// Local Swift package (see root `Package.swift`) for the library products
-/// (WhereCore, WhereUI, TestHostSupport, the Broadway modules, …).
-private let stuffPackage = Package.local(path: .relativeToRoot("."))
-private let sfSafeSymbolsPackage = Package.remote(
-    url: "https://github.com/SFSafeSymbols/SFSafeSymbols",
-    requirement: .upToNextMajor(from: "7.0.0"),
-)
-
 /// Apple Developer Team used to code-sign when building to a device, read from
 /// the `TUIST_DEVELOPMENT_TEAM` environment variable so each developer's team ID
 /// stays out of the checked-in project. Set it in `.mise.local.toml` (gitignored)
@@ -23,12 +15,12 @@ private let installerSiteFixtureScript: String = if Environment.prebuiltInstalle
     .getString(default: "") == "1"
 {
     """
-    cp "$SRCROOT/.build/installer-site-fixture/InstallerSiteSnapshots.json" \\
+    cp "$SRCROOT/../.build/installer-site-fixture/InstallerSiteSnapshots.json" \\
         "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
     """
 } else {
     """
-    cd "$SRCROOT"
+    cd "$SRCROOT/.."
     PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
         --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
     """
@@ -181,12 +173,8 @@ private func whereHostSettings(
 
 /// Base build settings applied to every Tuist-generated target.
 ///
-/// `STRING_CATALOG_GENERATE_SYMBOLS` turns on Xcode's type-safe String Catalog
-/// symbol generation for the app and app-extension targets (Where, WhereWidgets,
-/// WhereShareExtension, …). The SwiftPM package targets declared in `Package.swift`
-/// (WhereUI, WhereCore, RegionKit, LifecycleKitUI) get symbol generation
-/// automatically from the toolchain, so this only needs to reach the
-/// Tuist-native targets.
+/// `STRING_CATALOG_GENERATE_SYMBOLS` enables typed String Catalog symbols for
+/// app and extension targets. `Tuist/Package.swift` enables them for libraries.
 ///
 /// `DEVELOPMENT_TEAM` is threaded in from the environment when present (see above).
 private let projectSettings: Settings = .settings(
@@ -250,31 +238,8 @@ let whereAppEntitlements: Entitlements = .dictionary([
 /// only one place leaves the other silently unpinned — and an unpinned run
 /// doesn't fail loudly, it just compares against references recorded somewhere
 /// else.
-/// Points SwiftPM's generated `Bundle.module` accessors at the built-products
-/// directory, where every package resource bundle lands — set on every test
-/// target and test action, hosted or not.
-///
-/// `PACKAGE_RESOURCE_BUNDLE_PATH` is the accessors' own first candidate
-/// (DEBUG-only, which test builds are; see any generated
-/// `resource_bundle_accessor.swift`, rdar://107766372). It exists because the
-/// default candidates — `Bundle.main` and `Bundle(for: BundleFinder.self)` —
-/// assume the class and its resource bundle travel together, and Xcode 27
-/// beta 4 broke that assumption for hosted tests: its package linking dedupes
-/// a statically-absorbed product's code into the one image that carries it
-/// (e.g. WhereCore's classes live only inside `WhereUI.framework`), while the
-/// product's resource bundle is still copied into each `.xctest`. The class
-/// resolves to the framework, the bundle sits unseen in the test bundle, and
-/// the accessor's `fatalError` kills the host (CI run 30484782772).
-///
-/// The pre-#144 remedy — embedding WhereCore in `StuffTestHost` so
-/// `Bundle.main` resolves — can't come back: under beta 4 a package product
-/// consumed by both the host and the bundles loses its String Catalog
-/// generate-symbols step and the build fails. The env override sidesteps
-/// linking entirely; simulator processes read host paths, so the
-/// built-products directory is always reachable. Remove this only when a
-/// later Xcode makes the default candidates resolve for hosted tests again —
-/// prove it by deleting the variable and running the full `Stuff-iOS-FullTests`
-/// scheme on the Xcode CI uses.
+/// Keep the built-products override for SwiftPM resource accessors in test products.
+/// The native frameworks resolve their resources from the embedded framework bundle.
 let packageResourceEnvironment: [String: EnvironmentVariable] = [
     "PACKAGE_RESOURCE_BUNDLE_PATH": "$(BUILT_PRODUCTS_DIR)",
 ]
@@ -287,6 +252,10 @@ let snapshotEnvironment: [String: EnvironmentVariable] =
         "TZ": "America/Los_Angeles",
     ]) { _, new in new }
 
+/// AccessibilitySnapshot enables simulator accessibility from an Objective-C
+/// +load method. Preserve it when the parser is linked from a static framework.
+private let hostedTestSettings: Settings = .settings(base: ["OTHER_LDFLAGS": "$(inherited) -ObjC"])
+
 func unitTests(
     name: String,
     bundleIdSuffix: String,
@@ -298,12 +267,12 @@ func unitTests(
     scripts: [TargetScript] = [],
 ) -> Target {
     var dependencies: [TargetDependency] = [
-        .package(product: productDependency),
-        .package(product: "TestHostSupport"),
+        .external(name: productDependency),
+        .external(name: "TestHostSupport"),
         .target(name: "StuffTestHost"),
     ]
     for product in extraPackageProducts {
-        dependencies.append(.package(product: product))
+        dependencies.append(.external(name: product))
     }
     return .target(
         name: name,
@@ -315,6 +284,7 @@ func unitTests(
         resources: resources,
         scripts: scripts,
         dependencies: dependencies,
+        settings: hostedTestSettings,
         environmentVariables: packageResourceEnvironment
             .merging(environmentVariables) { _, new in new },
     )
@@ -383,6 +353,7 @@ private func addingGroupedLibraryTests(to targets: [Target]) -> [Target] {
         sources: .init(globs: members.flatMap { $0.sources?.globs ?? [] }),
         resources: .resources(members.flatMap { $0.resources?.resources ?? [] }),
         dependencies: members.flatMap(\.dependencies).filter { linked.insert($0).inserted },
+        settings: hostedTestSettings,
         environmentVariables: packageResourceEnvironment,
     )
     return targets + [group]
@@ -469,7 +440,6 @@ let project = Project(
         defaultKnownRegions: ["en"],
         developmentRegion: "en",
     ),
-    packages: [stuffPackage, sfSafeSymbolsPackage],
     settings: projectSettings,
     targets: addingGroupedLibraryTests(to: [
         .target(
@@ -498,8 +468,13 @@ let project = Project(
                     "Where checks your location in the background so it can log which region you're in each day.",
                 ),
             ]),
-            sources: ["Where/Where/Sources/**"],
-            resources: ["Where/Where/Resources/**"],
+            sources: ["../Where/Where/Sources/**"],
+            resources: [
+                "../Where/Where/Resources/**",
+                // Tuist links the Capture XCFramework statically. Copy its pinned SDK manifest into
+                // Where.
+                "../Tuist/.build/artifacts/capture-ios/Capture/Capture.xcframework/ios-arm64/Capture.framework/PrivacyInfo.xcprivacy",
+            ],
             entitlements: whereAppEntitlements,
             // Writes `WhereGitSHA` / `WhereGitStatus` into the built Info.plist
             // for Settings > About. A *post* script so it lands after "Process
@@ -507,18 +482,18 @@ let project = Project(
             // false` so an unchanged source tree still re-stamps a new commit.
             scripts: [
                 .post(
-                    path: "Where/Where/Scripts/stamp-build-info.sh",
+                    path: "../Where/Where/Scripts/stamp-build-info.sh",
                     name: "Stamp Build Info",
                     basedOnDependencyAnalysis: false,
                 ),
             ],
             dependencies: [
-                .package(product: "LifecycleKit"),
-                .package(product: "RegionKit"),
-                .package(product: "WhereCrashReporting"),
-                .package(product: "WhereCore"),
-                .package(product: "WhereUI"),
-                .package(product: "WhereIntents"),
+                .external(name: "LifecycleKit"),
+                .external(name: "RegionKit"),
+                .external(name: "WhereCrashReporting"),
+                .external(name: "WhereCore"),
+                .external(name: "WhereUI"),
+                .external(name: "WhereIntents"),
                 .target(name: "WhereWidgets"),
                 .target(name: "WhereShareExtension"),
             ],
@@ -550,14 +525,14 @@ let project = Project(
                     "NSExtensionPointIdentifier": .string("com.apple.widgetkit-extension"),
                 ]),
             ]),
-            sources: ["Where/WhereWidgets/Sources/**"],
-            resources: ["Where/WhereWidgets/Resources/**"],
+            sources: ["../Where/WhereWidgets/Sources/**"],
+            resources: ["../Where/WhereWidgets/Resources/**"],
             entitlements: whereAppGroupEntitlements,
             dependencies: [
-                .package(product: "PeriscopeCore"),
-                .package(product: "RegionKit"),
-                .package(product: "WhereCore"),
-                .package(product: "WhereUI"),
+                .external(name: "PeriscopeCore"),
+                .external(name: "RegionKit"),
+                .external(name: "WhereCore"),
+                .external(name: "WhereUI"),
             ],
             settings: whereHostSettings(.widget),
         ),
@@ -589,14 +564,14 @@ let project = Project(
                     ]),
                 ]),
             ]),
-            sources: ["Where/WhereShareExtension/Sources/**"],
-            resources: ["Where/WhereShareExtension/Resources/**"],
+            sources: ["../Where/WhereShareExtension/Sources/**"],
+            resources: ["../Where/WhereShareExtension/Resources/**"],
             entitlements: whereAppGroupEntitlements,
             dependencies: [
-                .package(product: "PeriscopeCore"),
-                .package(product: "SFSafeSymbols"),
-                .package(product: "WhereCore"),
-                .package(product: "WhereUI"),
+                .external(name: "PeriscopeCore"),
+                .external(name: "SFSafeSymbols"),
+                .external(name: "WhereCore"),
+                .external(name: "WhereUI"),
             ],
             settings: whereHostSettings(.share),
         ),
@@ -614,14 +589,14 @@ let project = Project(
                 "UILaunchScreen": .dictionary([:]),
                 "UIApplicationSupportsIndirectInputEvents": .boolean(true),
             ]),
-            sources: ["Where/RegionViewer/Sources/**"],
-            resources: ["Where/RegionViewer/Resources/**"],
+            sources: ["../Where/RegionViewer/Sources/**"],
+            resources: ["../Where/RegionViewer/Resources/**"],
             // No App Group entitlement — the viewer only reads bundled GeoJSON
             // (embedded via the RegionKit dependency), never the app's store.
             dependencies: [
-                .package(product: "RegionKit"),
-                .package(product: "WhereCore"),
-                .package(product: "WhereUI"),
+                .external(name: "RegionKit"),
+                .external(name: "WhereCore"),
+                .external(name: "WhereUI"),
             ],
             // This developer tool ships no custom app icon or accent color, so
             // clear the names the asset-catalog compiler otherwise requires
@@ -637,12 +612,12 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.stuff.where.tests",
             deploymentTargets: deployment,
-            sources: ["Where/Where/Tests/**"],
+            sources: ["../Where/Where/Tests/**"],
             dependencies: [
                 .target(name: "Where"),
-                .package(product: "LifecycleKit"),
-                .package(product: "TestHostSupport"),
-                .package(product: "WhereUI"),
+                .external(name: "LifecycleKit"),
+                .external(name: "TestHostSupport"),
+                .external(name: "WhereUI"),
             ],
             environmentVariables: packageResourceEnvironment,
         ),
@@ -668,77 +643,64 @@ let project = Project(
                     ]),
                 ]),
             ]),
-            sources: ["Shared/StuffTestHost/Sources/**"],
-            // Keep this host thin — it deliberately depends on nothing but
-            // TestHostSupport.
-            //
-            // Hosted bundles' `Bundle.module` lookups do *not* resolve against
-            // this host: `packageResourceEnvironment` points the generated
-            // accessors at the built-products directory instead. Don't re-add a
-            // product here to fix a missing-resource failure. The host once
-            // embedded WhereCore for exactly that (removed in #144 as redundant
-            // on Xcode 27 beta 3), and when beta 4 broke resource resolution the
-            // embed could not come back: under beta 4 a package product consumed
-            // by both this host and the test bundles loses its String Catalog
-            // generate-symbols step, failing the build (verified with WhereCore
-            // and, via LifecycleKitUI, with WhereUI). See the note on
-            // `packageResourceEnvironment` for the full story.
+            sources: ["../Shared/StuffTestHost/Sources/**"],
+            // Resource-bearing packages belong to their test bundles.
             dependencies: [
                 // Lets `SceneDelegate` stamp its window with `isMainTestHostWindow`
                 // so hosted tests can find it via `TestHostSupport.hostKeyWindow()`.
-                .package(product: "TestHostSupport"),
+                .external(name: "TestHostSupport"),
             ],
         ),
         unitTests(
             name: "CreditKitTests",
             bundleIdSuffix: "creditkit",
             productDependency: "CreditKit",
-            sources: ["Shared/CreditKit/Tests/**"],
+            sources: ["../Shared/CreditKit/Tests/**"],
         ),
         unitTests(
             name: "WhereCrashReportingTests",
             bundleIdSuffix: "wherecrashreporting",
             productDependency: "WhereCrashReporting",
-            sources: ["Where/WhereCrashReporting/Tests/**"],
+            sources: ["../Where/WhereCrashReporting/Tests/**"],
         ),
         unitTests(
             name: "LifecycleKitTests",
             bundleIdSuffix: "lifecyclekit",
             productDependency: "LifecycleKit",
-            sources: ["Shared/LifecycleKit/Tests/**"],
+            sources: ["../Shared/LifecycleKit/Tests/**"],
         ),
         unitTests(
             name: "LifecycleKitUITests",
             bundleIdSuffix: "lifecyclekitui",
             productDependency: "LifecycleKitUI",
-            sources: ["Shared/LifecycleKitUI/Tests/**"],
+            sources: ["../Shared/LifecycleKitUI/Tests/**"],
             extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
         ),
         unitTests(
             name: "JournalKitTests",
             bundleIdSuffix: "journalkit",
             productDependency: "JournalKit",
-            sources: ["Shared/JournalKit/Tests/**"],
+            sources: ["../Shared/JournalKit/Tests/**"],
         ),
         unitTests(
             name: "PeriscopeCoreTests",
             bundleIdSuffix: "periscopecore",
             productDependency: "PeriscopeCore",
-            sources: ["Shared/Periscope/PeriscopeCore/Tests/**"],
+            sources: ["../Shared/Periscope/PeriscopeCore/Tests/**"],
             extraPackageProducts: ["JournalKit"],
         ),
         unitTests(
             name: "PeriscopeUITests",
             bundleIdSuffix: "periscopeui",
             productDependency: "PeriscopeUI",
-            sources: ["Shared/Periscope/PeriscopeUI/Tests/**"],
+            sources: ["../Shared/Periscope/PeriscopeUI/Tests/**"],
             extraPackageProducts: ["PeriscopeCore"],
         ),
         unitTests(
             name: "PeriscopeToolsTests",
             bundleIdSuffix: "periscopetools",
             productDependency: "PeriscopeTools",
-            sources: ["Shared/Periscope/PeriscopeTools/Tests/**"],
+            sources: ["../Shared/Periscope/PeriscopeTools/Tests/**"],
             extraPackageProducts: [
                 "AccessibilitySnapshotParser",
                 "PeriscopeCore",
@@ -749,21 +711,21 @@ let project = Project(
             name: "InspectorTests",
             bundleIdSuffix: "inspector",
             productDependency: "Inspector",
-            sources: ["Shared/Inspector/Tests/**"],
+            sources: ["../Shared/Inspector/Tests/**"],
             extraPackageProducts: ["AccessibilitySnapshotParser"],
         ),
         unitTests(
             name: "FlyoverTests",
             bundleIdSuffix: "flyover",
             productDependency: "Flyover",
-            sources: ["Shared/Flyover/Tests/**"],
-            resources: ["Shared/Flyover/Tests/Fixtures/*.json"],
+            sources: ["../Shared/Flyover/Tests/**"],
+            resources: ["../Shared/Flyover/Tests/Fixtures/*.json"],
         ),
         unitTests(
             name: "SnapshotKitTests",
             bundleIdSuffix: "snapshotkit",
             productDependency: "SnapshotKit",
-            sources: ["Shared/SnapshotKit/Tests/**"],
+            sources: ["../Shared/SnapshotKit/Tests/**"],
         ),
         // The capture/compare pipeline's own regression tests. They render
         // through `renderSnapshotImage` (so they need the `StuffTestHost` key
@@ -778,33 +740,33 @@ let project = Project(
             name: "SnapshotKitTestingTests",
             bundleIdSuffix: "snapshotkittesting",
             productDependency: "SnapshotKitTesting",
-            sources: ["Shared/SnapshotKitTesting/Tests/**"],
+            sources: ["../Shared/SnapshotKitTesting/Tests/**"],
             extraPackageProducts: ["SFSafeSymbols"],
         ),
         unitTests(
             name: "RegionKitTests",
             bundleIdSuffix: "regionkit",
             productDependency: "RegionKit",
-            sources: ["Where/RegionKit/Tests/**"],
+            sources: ["../Where/RegionKit/Tests/**"],
         ),
         unitTests(
             name: "InstallerKitUITests",
             bundleIdSuffix: "installerkitui",
             productDependency: "InstallerKitUI",
-            sources: ["Shared/InstallerKitUI/Tests/**"],
+            sources: ["../Shared/InstallerKitUI/Tests/**"],
         ),
         unitTests(
             name: "InstallerKitTests",
             bundleIdSuffix: "installerkit",
             productDependency: "InstallerKit",
-            sources: ["Shared/InstallerKit/Tests/**"],
+            sources: ["../Shared/InstallerKit/Tests/**"],
         ),
         unitTests(
             name: "WhereCoreTests",
             bundleIdSuffix: "wherecore",
             productDependency: "WhereCore",
-            sources: ["Where/WhereCore/Tests/**/*.swift"],
-            resources: [.folderReference(path: "Where/WhereCore/Tests/Fixtures/Flights")],
+            sources: ["../Where/WhereCore/Tests/**/*.swift"],
+            resources: [.folderReference(path: "../Where/WhereCore/Tests/Fixtures/Flights")],
             extraPackageProducts: ["RegionKit"],
         ),
         // WhereUITests names LifecycleKit and SFSafeSymbols because its test sources
@@ -820,7 +782,7 @@ let project = Project(
             name: "WhereUITests",
             bundleIdSuffix: "whereui",
             productDependency: "WhereUI",
-            sources: ["Where/WhereUI/Tests/**"],
+            sources: ["../Where/WhereUI/Tests/**"],
             // The parser initializes SwiftUI accessibility for hosted interaction tests,
             // including on fresh CI simulators with no accessibility tooling attached.
             extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit", "SFSafeSymbols"],
@@ -835,7 +797,7 @@ let project = Project(
             name: "WhereIntentsTests",
             bundleIdSuffix: "whereintents",
             productDependency: "WhereIntents",
-            sources: ["Where/WhereIntents/Tests/**"],
+            sources: ["../Where/WhereIntents/Tests/**"],
         ),
         // Image snapshot bundles: one per module that owns image references,
         // all gathered into the single `StuffSnapshotTests` scheme below so CI
@@ -877,10 +839,10 @@ let project = Project(
             bundleIdSuffix: "whereui.snapshot",
             productDependency: "WhereUI",
             sources: [
-                "Where/WhereUI/SnapshotTests/**",
-                "Where/WhereUI/Tests/Support/AdaptivePaneLoadFixture.swift",
-                "Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
-                "Where/WhereUI/Tests/Support/TestStore.swift",
+                "../Where/WhereUI/SnapshotTests/**",
+                "../Where/WhereUI/Tests/Support/AdaptivePaneLoadFixture.swift",
+                "../Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
+                "../Where/WhereUI/Tests/Support/TestStore.swift",
             ],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
@@ -889,7 +851,7 @@ let project = Project(
             name: "InstallerKitUISnapshotTests",
             bundleIdSuffix: "installerkitui.snapshot",
             productDependency: "InstallerKitUI",
-            sources: ["Shared/InstallerKitUI/SnapshotTests/**"],
+            sources: ["../Shared/InstallerKitUI/SnapshotTests/**"],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
@@ -897,7 +859,7 @@ let project = Project(
             name: "ToolsSnapshotTests",
             bundleIdSuffix: "tools.snapshot",
             productDependency: "SnapshotKitTesting",
-            sources: ["Tools/SnapshotTests/**"],
+            sources: ["../Tools/SnapshotTests/**"],
             environmentVariables: snapshotEnvironment,
             scripts: [.post(
                 script: installerSiteFixtureScript,
@@ -909,7 +871,7 @@ let project = Project(
             name: "FlyoverSnapshotTests",
             bundleIdSuffix: "flyover.snapshot",
             productDependency: "Flyover",
-            sources: ["Shared/Flyover/SnapshotTests/**"],
+            sources: ["../Shared/Flyover/SnapshotTests/**"],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
@@ -917,7 +879,7 @@ let project = Project(
             name: "PeriscopeToolsSnapshotTests",
             bundleIdSuffix: "periscopetools.snapshot",
             productDependency: "PeriscopeTools",
-            sources: ["Shared/Periscope/PeriscopeTools/SnapshotTests/**"],
+            sources: ["../Shared/Periscope/PeriscopeTools/SnapshotTests/**"],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
@@ -925,7 +887,7 @@ let project = Project(
             name: "InspectorSnapshotTests",
             bundleIdSuffix: "inspector.snapshot",
             productDependency: "Inspector",
-            sources: ["Shared/Inspector/SnapshotTests/**"],
+            sources: ["../Shared/Inspector/SnapshotTests/**"],
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
@@ -939,11 +901,11 @@ let project = Project(
                 "UILaunchScreen": .dictionary([:]),
                 "UIApplicationSupportsIndirectInputEvents": .boolean(true),
             ]),
-            sources: ["Shared/Broadway/BroadwayCatalog/Sources/**"],
-            resources: ["Shared/Broadway/BroadwayCatalog/Resources/**"],
+            sources: ["../Shared/Broadway/BroadwayCatalog/Sources/**"],
+            resources: ["../Shared/Broadway/BroadwayCatalog/Resources/**"],
             dependencies: [
-                .package(product: "BroadwayUI"),
-                .package(product: "SFSafeSymbols"),
+                .external(name: "BroadwayUI"),
+                .external(name: "SFSafeSymbols"),
             ],
         ),
         .target(
@@ -952,23 +914,23 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.stuff.broadway.catalog.tests",
             deploymentTargets: deployment,
-            sources: ["Shared/Broadway/BroadwayCatalog/Tests/**"],
+            sources: ["../Shared/Broadway/BroadwayCatalog/Tests/**"],
             dependencies: [
                 .target(name: "BroadwayCatalog"),
-                .package(product: "TestHostSupport"),
+                .external(name: "TestHostSupport"),
             ],
         ),
         unitTests(
             name: "BroadwayCoreTests",
             bundleIdSuffix: "broadway.core",
             productDependency: "BroadwayCore",
-            sources: ["Shared/Broadway/BroadwayCore/Tests/**"],
+            sources: ["../Shared/Broadway/BroadwayCore/Tests/**"],
         ),
         unitTests(
             name: "BroadwayUITests",
             bundleIdSuffix: "broadway.ui",
             productDependency: "BroadwayUI",
-            sources: ["Shared/Broadway/BroadwayUI/Tests/**"],
+            sources: ["../Shared/Broadway/BroadwayUI/Tests/**"],
             extraPackageProducts: [
                 "BroadwayCore",
             ],

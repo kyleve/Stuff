@@ -1,6 +1,7 @@
 """Exercise IDE bootstrap without installing tools or changing Git config."""
 
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
@@ -31,7 +32,11 @@ class IdeCommandTests(unittest.TestCase):
             "BREW_BIN": str(self.brew_bin),
         }
         self.stub("git", 'printf "git %s\n" "$*" >> "$COMMAND_LOG"\n')
-        self.stub("mise", 'printf "mise %s\n" "$*" >> "$COMMAND_LOG"\n')
+        self.stub(
+            "mise",
+            'printf "mise %s\n" "$*" >> "$COMMAND_LOG"\n'
+            'if [[ "$*" == "exec -- tuist install" ]]; then /bin/mkdir -p Tuist/.build; fi\n',
+        )
         self.stub("xcode-select", 'echo "/Applications/Xcode.app/Contents/Developer"\n')
         self.stub("xcodebuild", "exit 0\n")
         self.stub("curl", "exit 99\n")
@@ -81,6 +86,7 @@ class IdeCommandTests(unittest.TestCase):
                 "mise trust",
                 "mise install",
                 "git lfs pull",
+                "mise exec -- tuist install",
                 "mise exec -- bundle install",
                 "mise exec -- npm ci",
                 "mise exec -- ./sync-agents --install",
@@ -92,6 +98,25 @@ class IdeCommandTests(unittest.TestCase):
         result = self.run_ide("--bootstrap", "--no-open")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("brew install", self.log.read_text())
+
+    def test_resolves_native_dependencies_when_missing_or_stale(self):
+        self.stub("git-lfs", "exit 0\n")
+        self.env["MISE_NO_HOOKS"] = "1"
+        self.assertEqual(self.run_ide("--no-open").returncode, 0)
+        self.assertIn("mise exec -- tuist install", self.log.read_text())
+        self.assertNotIn("sync-agents", self.log.read_text())
+
+        self.log.unlink()
+        self.assertEqual(self.run_ide("--no-open").returncode, 0)
+        self.assertNotIn("mise exec -- tuist install", self.log.read_text())
+
+        stamp = self.checkout / "Tuist/.build/stuff-installed"
+        lock = self.checkout / "Tuist/Package.resolved"
+        lock.write_text("updated pins")
+        os.utime(stamp, (0, 0))
+        self.log.unlink()
+        self.assertEqual(self.run_ide("--no-open").returncode, 0)
+        self.assertIn("mise exec -- tuist install", self.log.read_text())
 
     def test_install_failure_stops_bootstrap_before_enabling_hooks(self):
         self.env["FAIL_FORMULA"] = "git-lfs"

@@ -65,9 +65,10 @@ class GroupedTestSuiteTests(unittest.TestCase):
                 (root / module / "Tests").mkdir(parents=True)
                 declarations.append(
                     f'        unitTests(\n            name: "{module}",\n'
-                    f'            sources: ["{module}/Tests/**"],\n        ),\n'
+                    f'            sources: ["../{module}/Tests/**"],\n        ),\n'
                 )
-            (root / "Project.swift").write_text(
+            (root / "Apps").mkdir()
+            (root / "Apps/Project.swift").write_text(
                 'private let groupedLibraryTestNames: Set<String> = ["FeatureTests", "StorageTests"]\n'
                 + "".join(declarations)
             )

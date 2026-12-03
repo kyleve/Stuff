@@ -27,11 +27,12 @@ class ShardTests(unittest.TestCase):
         repo = pathlib.Path(directory)
         source = repo / "Module" / "SnapshotTests"
         source.mkdir(parents=True)
-        (repo / "Project.swift").write_text(
+        (repo / "Apps").mkdir()
+        (repo / "Apps/Project.swift").write_text(
             """
             unitTests(
                 name: "ModuleSnapshotTests",
-                sources: ["Module/SnapshotTests/**"],
+                sources: ["../Module/SnapshotTests/**"],
             ),
             """
         )
@@ -80,17 +81,17 @@ class ShardTests(unittest.TestCase):
             (other / "OtherTests.swift").write_text(
                 "import Testing\nstruct OtherTests { @Test func example() {} }\n"
             )
-            (repo / "Project.swift").write_text("""
+            (repo / "Apps/Project.swift").write_text("""
             unitTests(
                 name: "ModuleSnapshotTests",
                 sources: [
                     "Module/Tests/Support/TestStore.swift",
-                    "Module/SnapshotTests/**",
+                    "../Module/SnapshotTests/**",
                 ],
             ),
             unitTests(
                 name: "OtherSnapshotTests",
-                sources: ["Other/SnapshotTests/**"],
+                sources: ["../Other/SnapshotTests/**"],
             ),
             """)
             plan = self.make_plan()
@@ -126,7 +127,7 @@ class ShardTests(unittest.TestCase):
     def test_source_array_without_a_snapshot_glob_cannot_borrow_the_next_target(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = self.make_repo(directory)
-            project = repo / "Project.swift"
+            project = repo / "Apps/Project.swift"
             project.write_text(
                 """
             unitTests(
@@ -145,7 +146,7 @@ class ShardTests(unittest.TestCase):
     def test_nonliteral_sources_fail_without_borrowing_the_next_target(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = self.make_repo(directory)
-            project = repo / "Project.swift"
+            project = repo / "Apps/Project.swift"
             project.write_text(
                 """
             unitTests(

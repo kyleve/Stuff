@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 APP_CATALOG="Where/Where/Resources/AppIcon.xcassets"
 PREVIEW_CATALOG="Where/WhereUI/Sources/Resources/AppIconPreviews.xcassets"
 MANIFEST="Where/WhereUI/Sources/Resources/AppIcons.json"
-PROJECT_MANIFEST="Project.swift"
+PROJECT_MANIFEST="Apps/Project.swift"
 
 usage() {
     cat <<'USAGE'

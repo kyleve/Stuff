@@ -234,9 +234,13 @@ if [ -n "$TEAM_ID" ]; then
     "$MISE" set --file "$LOCAL_MISE" "TUIST_DEVELOPMENT_TEAM=$TEAM_ID"
 fi
 
-if [ "$INSTALL" = true ]; then
+TUIST_DEPENDENCIES_STAMP="Tuist/.build/stuff-installed"
+if [[ "$INSTALL" = true || ! -f "$TUIST_DEPENDENCIES_STAMP" ||
+      Package.swift -nt "$TUIST_DEPENDENCIES_STAMP" || Tuist/Package.swift -nt "$TUIST_DEPENDENCIES_STAMP" ||
+      Tuist/Package.resolved -nt "$TUIST_DEPENDENCIES_STAMP" || .mise.toml -nt "$TUIST_DEPENDENCIES_STAMP" ]]; then
     echo "==> tuist install"
     "$MISE" exec -- tuist install
+    : > "$TUIST_DEPENDENCIES_STAMP"
 fi
 
 if [ "$BOOTSTRAP" = true ] || [ "$INSTALL" = true ]; then
@@ -246,8 +250,10 @@ if [ "$BOOTSTRAP" = true ] || [ "$INSTALL" = true ]; then
     "$MISE" exec -- npm ci
 fi
 
-echo "==> sync-agents --install"
-"$MISE" exec -- ./sync-agents --install
+if [ "${MISE_NO_HOOKS:-}" != "1" ]; then
+    echo "==> sync-agents --install"
+    "$MISE" exec -- ./sync-agents --install
+fi
 
 if [ "$OPEN" = true ]; then
     echo "==> tuist generate"

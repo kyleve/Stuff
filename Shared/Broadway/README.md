@@ -17,5 +17,5 @@ UIKit hosting helpers (`show`, `waitFor`, …) for Broadway's hosted Swift Testi
 ## Build & test
 
 Libraries are declared in the root [`Package.swift`](../../Package.swift).
-The Catalog app and hosted test bundles are in [`Project.swift`](../../Project.swift) (bundle IDs `com.stuff.broadway.*`).
+The Catalog app and hosted test bundles are in [`Apps/Project.swift`](../../Apps/Project.swift) (bundle IDs `com.stuff.broadway.*`).
 Run `./test BroadwayCoreTests`, `./test BroadwayUITests`, or `./test BroadwayCatalogTests`.

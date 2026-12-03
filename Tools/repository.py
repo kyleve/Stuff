@@ -3,6 +3,9 @@
 from pathlib import Path
 
 
+APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
+
+
 def repository_root(source_file):
     """Find the nearest checkout, including a linked worktree's .git file."""
     for directory in Path(source_file).resolve().parents:
