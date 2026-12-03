@@ -144,8 +144,11 @@ On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
 
-`./ide` generates the root `StuffApps.xcworkspace` and the app project under `Apps/`.
-It resolves the native package graph when the manifests or its lockfile change.
+`./ide` generates `StuffApps.xcworkspace` at the repository root.
+Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
+The app project therefore lives under `Apps/`. The separate project under `Tests/`
+owns the shared test host and the bundles that run inside it.
+`./ide` resolves the native package graph when the manifests or its lockfile change.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
@@ -265,11 +268,12 @@ The command does not coordinate concurrent builds, checkout restoration, or path
 
 ## Snapshot shard policy
 
-Suite discovery reads each target's literal source array in `Apps/Project.swift`.
+Suite discovery reads each snapshot target's literal `.paths([...])` source array in `Tests/Project.swift`.
+Tuist resolves the `//` prefix from the repository root when the array contains typed paths.
 Arrays can span lines and include shared support files. Only `SnapshotTests/**`
 paths define suite roots. Unsupported declarations fail before shard selection.
 
-Changes to the project, snapshot Swift sources or the inventory check itself
+Changes to the manifests, snapshot Swift sources or the inventory check itself
 also trigger unfiltered Xcode discovery. After exporting unit test results,
 the CircleCI unit worker uses its booted simulator and the attached snapshot
 scheme to check the source inventory against every compiled suite. This catches

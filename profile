@@ -141,7 +141,7 @@ generation_wall=$SECONDS
 # for command-line test runs. Resolve the profiler's isolated build-products
 # directory and hand it to SwiftPM's Bundle.module accessors through the same
 # TEST_RUNNER_ override as ./test. See packageResourceEnvironment in
-# Project.swift for the hosted-test linking bug this works around.
+# TestSuites.swift for the hosted-test linking bug this works around.
 UNIT_TEST_RUN_ENV=()
 SNAPSHOT_TEST_RUN_ENV=("TEST_RUNNER_SNAPSHOT_TIMING=1")
 SECONDS=0

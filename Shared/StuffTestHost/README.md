@@ -6,7 +6,7 @@ Hosted tests run in a real process with a key window and root view controller.
 
 The host does almost nothing: blank root view, no business logic.
 Feature code under test lives in SPM libraries.
-Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Apps/Project.swift`](../../Apps/Project.swift)).
+Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Tests/Project.swift`](../../Tests/Project.swift)).
 
 ## What it provides
 

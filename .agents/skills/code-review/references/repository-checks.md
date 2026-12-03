@@ -66,7 +66,8 @@ For large wrapped rows/Forms, a computed `some View` property does not bound the
 
 ## Target graph and guards
 
-Use [Package.swift](../../../../Package.swift), [Project.swift](../../../../Apps/Project.swift), and the [Bumper catalog](../../../../.bumper/RULES.md).
+Trace dependencies through [Package.swift](../../../../Package.swift), [Apps/Project.swift](../../../../Apps/Project.swift), and [Tests/Project.swift](../../../../Tests/Project.swift).
+Check aggregate test coverage in [Workspace.swift](../../../../Workspace.swift) and enforced boundaries in the [Bumper catalog](../../../../.bumper/RULES.md).
 For package links, preserve the [WhereUI double-link exceptions](../../../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries).
 An isolated bundle pass misses the full-scheme duplicate-copy failure guarded by `updatesResolvedStylesWithEnvironmentChanges` in [WhereStylesheetEnvironmentTests](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift).
 Architecture guards live in [WhereArchitectureTests](../../../../.bumper/Tests/WhereArchitectureTests.swift) and [WhereProjectRulesTests](../../../../.bumper/Tests/WhereProjectRulesTests.swift).

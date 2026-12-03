@@ -91,7 +91,7 @@ class TestRunnerTests(unittest.TestCase):
         selected = affected_bundles([".xcode-version"], {"targets": []}, project)
         self.assertEqual(len(selected), 15)
 
-        with self.assertRaisesRegex(ValueError, "only found 0 test bundles"):
+        with self.assertRaisesRegex(ValueError, "has no target declarations"):
             affected_bundles(["Apps/Project.swift"], {"targets": []}, "")
 
     def test_empty_affected_input_does_not_invoke_swift_package_manager(self):
@@ -400,7 +400,11 @@ class TestRunnerTests(unittest.TestCase):
         )
 
     def test_discovers_snapshot_bundles(self):
-        project = 'name: "WhereUISnapshotTests"\nname: "WhereUISnapshotTests"\nname: "CoreTests"'
+        project = """
+            // unitTests(name: "OldSnapshotTests", sources: .paths([]))
+            unitTests(name: "WhereUISnapshotTests", sources: .paths(["//Where/SnapshotTests/**"])),
+            unitTests(name: "CoreTests", sources: .paths(["//Core/Tests/**"])),
+        """
         self.assertEqual(snapshot_bundles(project), ["WhereUISnapshotTests"])
 
     def project_with_bundles(self, leading):
@@ -417,7 +421,7 @@ class TestRunnerTests(unittest.TestCase):
                     [
                         "        unitTests(",
                         f'            name: "{name}",',
-                        f'            sources: ["{sources}/**"],',
+                        f'            sources: .paths(["//{sources}/**"]),',
                         f'            productDependency: "{product}"',
                         "        ),",
                     ]

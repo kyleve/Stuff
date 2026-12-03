@@ -4,6 +4,9 @@ from pathlib import Path
 
 
 APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
+TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
+TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")
+PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
 
 
 def repository_root(source_file):

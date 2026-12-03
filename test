@@ -13,8 +13,8 @@ set -euo pipefail
 #
 #   2. Scope. Running every bundle for a one-module change was the default
 #      nobody chose. With no arguments this runs only the bundles the working
-#      tree affects, derived from the two manifests — `swift package
-#      dump-package` for the library graph, Project.swift for which bundle links
+#      tree affects, derived from the manifests — `swift package
+#      dump-package` for the library graph, both projects for which bundle links
 #      which product — rather than a table here that would go stale.
 #
 #   3. Silence. A run prints nothing useful for minutes, which is unnerving for
@@ -657,7 +657,7 @@ done
 # Xcode-IDE runs, but xcodebuild does not expand build-setting macros in
 # scheme environment variables, so this script resolves the concrete path
 # and delivers it via TEST_RUNNER_ like the pins above. See
-# `packageResourceEnvironment` in Project.swift for why the lookup needs an
+# `packageResourceEnvironment` in TestSuites.swift for why the lookup needs an
 # override at all (Xcode 27 beta 4's package linking orphans the resource
 # bundles copied into each .xctest).
 if [ -n "$TEST_ARTIFACTS" ]; then

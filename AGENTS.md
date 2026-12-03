@@ -4,7 +4,8 @@ Read the descendant `AGENTS.md` files for affected paths, including source direc
 Task-specific references below carry the owning instructions' authority.
 
 Use module READMEs for APIs and local instructions for contracts.
-`Package.swift` owns libraries; `Apps/Project.swift` and `Tuist.swift` own app, extension, and test targets.
+`Package.swift` owns libraries. `Apps/Project.swift` owns apps, extensions, and their app-hosted tests.
+`Tests/Project.swift` owns `StuffTestHost` and its test bundles. `Workspace.swift` combines both projects and defines the aggregate test schemes.
 Read exact tool versions from `.mise.toml`, lockfiles, and `.xcode-version`.
 
 ## Required task guidance
