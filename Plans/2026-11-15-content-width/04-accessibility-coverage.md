@@ -2,42 +2,46 @@
 
 - Status: complete
 - Depends on: [03 — Main integration](03-main-integration.md)
-- Shared context: [Overview](README.md)
+- Shared context: [Requirements, exclusions and delivery](README.md)
 - Issue: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
 
-## Scope and decision
+A large-text image shows where text wraps. An accessibility annotation
+shows which elements the system exposes and where they sit. An iPad can
+arrange those elements differently from a phone even when both show the
+same words. Keeping the large-text examples alone would leave that
+question unanswered on the tablet.
 
-On 2026-11-16, the user requested retaining the accessibility snapshots removed by the additional coverage reduction.
-Commit `9d5ab08b9` removed five iPad accessibility-annotation configurations from this PR.
-Restore those configurations and their original references from `cdbdf62cf` for Appearance, Settings, Widgets, onboarding, and theme selection.
-The five suites will retain 58 captures, including phone and iPad annotations.
-Their other selections and production rendering remain unchanged.
+On November 16, 2026, the user asked us to retain the five iPad annotations
+that [step 03](03-main-integration.md) had just removed
+([Q-11](README.md#questions-and-decisions)). This correction left the other
+coverage choices and production rendering alone.
 
-This corrects plan 03's coverage choice. Its execution history remains accurate.
-No new layout, renderer, or helper is required, so an architecture diagram does not apply.
+## What we restored
 
-## Contracts and verification
+A reference file alone would never run. In
+`bf561d1a38d9c7f3366b6d0e3fdd11353d4ce63d` we put `.accessibility` back
+in each screen's configuration list and restored its PNG from
+`cdbdf62cf`, before the reduction in `9d5ab08b9`. This preserved each
+name, reference group and frame, including the fixed onboarding viewport.
+The phone annotations stayed selected throughout.
 
-- SnapshotKit owns configuration identity and frame semantics. Restore the original names and frames; onboarding retains its fixed viewport.
-- Each screen owns its colocated matrix. Restore `.accessibility` selection as well as its PNG, so CI executes the restored coverage.
-- Preserve the existing 53 references byte-for-byte. Compare the five restored files with their pre-deletion hashes.
-- Run all five affected image suites with `--record never`, and the Flyover catalog checks. Inspect the restored annotations and review the diff before publication.
+| Suite | After step 03 | After restoring its iPad annotation |
+| --- | ---: | ---: |
+| Appearance | 8 | 9 |
+| Settings | 16 | 17 |
+| Widgets | 8 | 9 |
+| Onboarding | 10 | 11 |
+| Theme selection | 11 | 12 |
+| **Total** | **53** | **58** |
 
-## Progress
-
-- [x] Restore and verify all five annotation captures.
-- [x] Review, commit, and push the correction: `bf561d1a38d9c7f3366b6d0e3fdd11353d4ce63d`.
-- [x] Update and verify PR #506, the existing review reply, and STU-331; issue remains In Review.
+That left 13 removals from the original 71 cases. None of those removals
+was an annotation. Theme choices, large-text and right-to-left cases,
+previews and Flyover catalog identities were unchanged by this correction.
 
 ## Verification and review
 
-- All 58 image captures passed with recording disabled: Appearance 9, Settings 17, Widgets 9, onboarding 11, and theme selection 12. The capture log includes all five restored annotation identities and all 53 retained identities.
-- Both Flyover catalog tests passed. All five restored PNG hashes match `cdbdf62cf`; all 53 retained references remain byte-identical.
-- `./swiftformat --lint`, `./sf-symbols --lint`, architecture checks, and default host checks passed.
-- Independent reviewer `merge_coverage_review` reviewed the five configurations, all five annotation images, original hashes, and plan updates against `af8199887`. No actionable findings remain. Case names, reference groups, frame semantics, theme states, AX5/RTL choices, and preview/Flyover identities are preserved.
-- Production UI and capture infrastructure are unchanged. The original phone annotation captures remain selected alongside the restored iPad cases.
-
-Command (Xcode 27.2):
+On Xcode 27.2 the capture log included all five restored cases and all 53
+retained ones. All 58 comparisons and both Flyover catalog tests passed.
 
 ```sh
 ./test --no-generate --only WhereUITests/WhereFlyoverCatalogTests \
@@ -49,6 +53,18 @@ Command (Xcode 27.2):
   --record never --review --timings
 ```
 
+The five restored hashes matched `cdbdf62cf`. All 53 other files were
+byte-identical to the preceding revision. The independent reviewer
+(`merge_coverage_review`) checked the configurations, images, hashes and
+plan changes against `af8199887` and found no remaining issue. Swift
+formatting, symbol lint, architecture and default host checks passed.
+The team updated and verified [PR #506](https://github.com/kyleve/Stuff/pull/506),
+the existing review reply and STU-331.
+
 ## Resume point
 
-The correction is pushed to [PR #506](https://github.com/kyleve/Stuff/pull/506), ready for review. The PR diff deletes no accessibility-annotation references relative to main. Implementation, review, and publication are complete; await PR review and CI.
+The restoration merged. All five iPad annotation configurations and
+references still exist at `e7f6b738b`. The original hashes describe this
+correction only. [#539](https://github.com/kyleve/Stuff/pull/539) later
+updated the annotation tooling and all five images. [Step 05](05-onboarding-test-review.md)
+explains the separate decision about testing interaction.
