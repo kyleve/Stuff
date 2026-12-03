@@ -80,9 +80,7 @@ module InstallerSigning
       %w[INSTALLER_REPOSITORY_URL INSTALLER_CHANNEL INSTALLER_RUN INSTALLER_ATTEMPT INSTALLER_FEED_URL].each do |key|
         arguments << "#{key}=#{ENV.fetch(key)}" if ENV[key] && !ENV[key].empty?
       end
-      # The app targets moved into Apps before the workspace was renamed.
-      workspace = File.join(@source, 'StuffApps.xcworkspace')
-      workspace = File.join(@source, 'Stuff.xcworkspace') unless native_project? && File.directory?(workspace)
+      workspace = File.join(@source, native_project? ? 'StuffApps.xcworkspace' : 'Stuff.xcworkspace')
       {
         workspace: workspace, scheme: @descriptor.fetch('scheme'),
         configuration: @descriptor.fetch('configuration'), destination: 'generic/platform=iOS',
