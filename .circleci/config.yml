@@ -1,99 +1,38 @@
 version: 2.1
 
-# Select work on Linux before CircleCI allocates any macOS executors.
-setup: true
-
-parameters:
-  flyover_export:
-    type: enum
-    enum: ["false", "true"]
-    default: "false"
-  flyover_sha:
-    type: string
-    default: ""
-  manual_full_gate:
-    type: enum
-    enum: ["false", "true"]
-    default: "false"
-
-  installer_archive:
-    type: enum
-    enum: ["false", "true"]
-    default: "false"
-  installer_app:
-    type: string
-    default: ""
-  installer_sha:
-    type: string
-    default: ""
-  installer_channel:
-    type: string
-    default: ""
-  installer_run:
-    type: string
-    default: ""
-  installer_attempt:
-    type: string
-    default: ""
-  installer_feed_url:
-    type: string
-    default: ""
-
 jobs:
-  select-workflows:
-    docker:
-      - image: cimg/python:3.12
-    resource_class: small
+  verify-homebrew-mise:
+    macos:
+      xcode: "27.2"
+    resource_class: m4pro.medium
+    shell: /bin/bash --login -eo pipefail
     environment:
-      GIT_LFS_SKIP_SMUDGE: "1"
-      CI_EVENT: << pipeline.event.name >>
-      CI_BRANCH: << pipeline.git.branch >>
-      CI_CHECKOUT_SHA: << pipeline.git.revision >>
-      CI_REPOSITORY: "<< pipeline.event.github.repository.owner.login >>/<< pipeline.event.github.repository.name >>"
-      CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
-      CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
-      CI_MANUAL_FULL_GATE: << pipeline.parameters.manual_full_gate >>
+      MISE_NO_HOOKS: "1"
+      MISE_GITHUB_ATTESTATIONS: "true"
+      MISE_AQUA_GITHUB_ATTESTATIONS: "true"
+      MISE_RUBY_GITHUB_ATTESTATIONS: "true"
+      MISE_RUBY_COMPILE: "false"
     steps:
       - run:
-          name: Checkout CI tools without Git LFS
+          name: Cold-install Ruby and Ruff with the Homebrew mise bottle
           command: |
-            git clone --filter=blob:none --no-checkout \
-              "<< pipeline.git.repo_url >>" .
-            git sparse-checkout set Tools .circleci
-            git checkout --detach "<< pipeline.git.revision >>"
-            git config gc.auto 0
-      - when:
-          condition:
-            and:
-              - equal: ["schedule", << pipeline.event.name >>]
-              - equal: ["false", << pipeline.parameters.manual_full_gate >>]
-          steps:
-            - run:
-                name: Check whether Where audiences already built this revision
-                command: |
-                  if python3 -m Tools.ci_daily_audiences; then
-                    circleci-agent step halt
-                  fi
-      - run:
-          name: Select validation and continue
-          command: python3 -m Tools.ci_circleci
+            brew install mise
+            mise_bin="$(brew --prefix mise)/bin/mise"
+            mise_version="$("$mise_bin" --version)"
+            printf '%s\n' "$mise_version"
+            [[ "$mise_version" == '2026.12.2 macos-arm64 '* ]]
+            probe_dir="$(mktemp -d)"
+            export MISE_DATA_DIR="$probe_dir/data"
+            export MISE_CACHE_DIR="$probe_dir/cache"
+            export MISE_CONFIG_DIR="$probe_dir/config"
+            export MISE_STATE_DIR="$probe_dir/state"
+            cd "$probe_dir"
+            "$mise_bin" --verbose install ruby@3.4.10 ruff@0.17.2
+            "$mise_bin" exec ruby@3.4.10 -- ruby --version
+            "$mise_bin" exec ruff@0.17.2 -- ruff --version
 
 workflows:
-  "Select workflows":
-    # The native daily schedule runs the two Where release builds.
-    # Only one setup workflow runs, even when an API request sets several flags.
-    when: >-
-      pipeline.parameters.manual_full_gate == "true" or
-      (pipeline.event.name == "schedule" and pipeline.git.branch == "main" and
-      pipeline.config.ref == "refs/heads/main") or
-      (pipeline.event.name == "push" and pipeline.git.branch == "main") or
-      (pipeline.event.name == "pull_request" and
-      pipeline.event.github.pull_request.base.ref == "main" and
-      not (pipeline.event.github.pull_request.title matches /.*NO-CI.*/)) or
-      (pipeline.event.name == "api" and
-      pipeline.git.branch == "main" and
-      pipeline.config.ref == "refs/heads/main" and
-      (pipeline.parameters.flyover_export == "true" or
-      pipeline.parameters.installer_archive == "true"))
+  Homebrew mise cold install:
+    when: pipeline.git.branch == "codex/cold-probe-homebrew-mise"
     jobs:
-      - select-workflows
+      - verify-homebrew-mise
