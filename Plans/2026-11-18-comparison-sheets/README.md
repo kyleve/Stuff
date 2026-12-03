@@ -1,17 +1,32 @@
 # Comparison sheet performance
 
-## Checkpoint
+A comparison sheet puts several snapshots under labels in one PNG. By the time the test arranges them on the page, every panel is already a finished image. Yet in five suites that produce only sheets, the tests spent about as long finishing the assertions as they spent capturing the panels.
 
-The repository owner selected comparison sheets as the next snapshot performance investigation after [PR 530](https://github.com/kyleve/Stuff/pull/530). The previous [performance plan](../2026-11-18-snapshot-performance/README.md) is complete. This follow-up covers one experiment on `perf/snapshot-comparison-sheets`, based on `7580962fd`. The [experiment](01-sheet-composition.md) is complete and independently reviewed in [PR 531](https://github.com/kyleve/Stuff/pull/531) at `c3f2d24c4`. The root ran the local benchmarks. A second investigator supplied the fixed-input replay. The six affected image suites, full image suite, framework tests and CI passed. [STU-121](https://linear.app/kve/issue/STU-121) tracks snapshot speed and [STU-123](https://linear.app/kve/issue/STU-123) tracks ongoing visibility into sheet costs.
-
-## Scope and decisions
-
-US-01. A developer running component snapshots wants less time between panel capture and the final verdict. R-01 measures that work. R-02 requires the same whole-canvas pixels, approved panel identities, labels and bounds on fixed inputs. R-03 preserves the independent panel and whole-image verdicts, recording policy and existing capture counts. X-01 excludes changes to public readiness policies, panel capture, reference tolerances, committed images and shard assignments.
-
-Q-01 (closed, November 18). Where should the experiment begin? PR 530's five sheet-only suites spent 42.0s locally and 55.3 summed CI seconds outside panel timings. Source inspection found an additional hosted settle for immutable images and labels, then a second PNG encode before writing metadata. The six owning suites include 57 sheets in total. The two suspected costs have independent controls in the experiment. Their benefit is an experimental outcome.
-
-Reviewed the scope and experiment at `7580962fd`. Inspection of the renderer and its guards identified two requirements for accepting an earlier capture: compare the whole canvas including headings and exercise measured placements at host scale. Distinct PNG metadata serializations can represent identical images and maps. CI worker 0, the slowest in the PR 530 run, owned no sheets.
+We found two places to save time. SwiftUI could draw the grid as soon as it had laid out the labels and images. Once the renderer had encoded that grid, ImageIO could add the panel locations to the same PNG without compressing the pixels again.
 
 ## Outcome
 
-The five sheet-only suites took **25.7% less time locally** and **24.8% less time in CI**. The complete local suite ran in **734.851s**, down from 757.995s on PR 530. Immediate layout of the static grid and lossless PNG metadata writing preserved the whole-canvas pixels, maps and verdicts on all 57 fixed-input sheets. The [execution record](01-sheet-composition.md) includes both full runs, the measured stages before and after, and the limits of whole-job CI attribution.
+The five suites took **25.7% less time locally** and **24.8% less time on CircleCI**. Replaying the same panels through both versions produced identical pixels, panel locations and verdicts on all 57 sheets. The full local snapshot run fell from 757.995 s to 734.851 s. On CI, the slowest worker in the first run had no sheets, so the suite timings give a better estimate of the benefit than the duration of the whole job.
+
+[Plan 01](01-sheet-composition.md) records how we separated the two costs and caught a missing color-space tag in the first writer. Both changes landed in [PR 535](https://github.com/kyleve/Stuff/pull/535).
+
+## Scope and decisions
+
+**US-01.** A developer running component snapshots wants a verdict sooner after the last panel finishes. A small regression in one panel must still fail the test even when it occupies very little of the full page.
+
+**Q-01 (closed, November 18, 2026). Where should we look first?** The [previous investigation](../2026-11-18-snapshot-performance/README.md) left about 42.0 s locally and 55.3 summed seconds in CI outside the panel timings in those five suites. Inspection at `7580962fd` showed an extra wait for the grid to stop changing and a second PNG encode. We chose to measure each separately across all six suites that produced sheets, including Calendar, which also captured ordinary images.
+
+Plan review identified a risk in checking the images alone. Consider a long heading that wraps onto a second line. The panel below it can move even though its own pixels are unchanged. A future test will use the saved coordinates to crop that panel from the approved image. This is why we required measured positions at the simulator's display scale as well as an exact comparison of the entire page.
+
+| Scope of plan 01 | What the experiment had to show |
+| --- | --- |
+| R-01 | Measure the work after panel capture and keep each change only if it saves time. |
+| R-02 | Given the same panels, preserve every canvas pixel and the ordered map of panel identities, labels and bounds. Equivalent PNG encodings are acceptable. |
+| R-03 | Keep both the individual panel checks and the whole-sheet verdict. Preserve recording behavior and capture counts. |
+| X-01 | Leave public readiness policies, panel capture, tolerances, committed images and shard assignments alone. |
+
+## Checkpoint
+
+The owner selected this follow-up to [PR 530](https://github.com/kyleve/Stuff/pull/530). The sole [experiment is complete](01-sheet-composition.md#full-local-run-and-delivery). The original team ran local benchmarks on `perf/snapshot-comparison-sheets`, a second investigator replayed fixed inputs, and an independent review checked the results. [PR 531](https://github.com/kyleve/Stuff/pull/531) holds the trial. It closed without a separate merge.
+
+At `e7f6b738b` both changes remain in use. No step remains in this series. [STU-121](https://linear.app/kve/issue/STU-121) covers broader snapshot performance. [STU-123](https://linear.app/kve/issue/STU-123) records the need to make these costs visible in routine reports.
