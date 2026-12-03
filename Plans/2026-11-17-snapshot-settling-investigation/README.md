@@ -1,103 +1,69 @@
 # Snapshot settling investigation
 
-These records describe the original #524–525 stack. The [controlled experiments](03-controlled-experiments.md) and [verified fixture changes](04-validated-improvements.md) from #525 are included independently in [PR 535](https://github.com/kyleve/Stuff/pull/535). Earlier tracing and classification records are linked at the original revision.
+A full-content snapshot can wait twice for the same screen. First the test hosts the view to find out how tall the image should be. Then it hosts the view at that size and waits for the pixels it will save. A theme card can know its height before the map artwork arrives. In that case the first wait buys little. In Settings, measuring early made **all 16 images too short**, even with the data already loaded.
 
-## Planning checkpoint
+The user wanted faster feedback without losing content or changing the reference images (US-01). We found five providers that could measure immediately and still wait for the final image. Across their 62 captures, repeated local runs saved **18.938 seconds of capture work (34.69%)**. One full local comparison saved 2.30% of capture work. The CI runs confirmed the images and coverage but showed no overall time saving.
 
-- Updated: 2026-11-17; implementation published at `1ef9b92b7` on `perf/snapshot-render-settling`, stacked on PR #524.
-- Operation: Create a durable plan and execute the investigation.
-- Requested scope: The user approved tracing what happens during settling, then measuring ways to shorten, remove, or recognize completion earlier. The user explicitly requested planning and execution on 2026-11-17.
-- Stage: All four plans are complete. The user authorized and renewed execution of the series.
-- Completed: Tracing and local/CI classification; bounded renderer and readiness experiments; five accepted consumer changes; independent review; 163 framework functions and all 935 image captures locally; and isolated CI at the implementation revision.
-- Pending: None within this selected series. STU-121 retains the unselected CI color-format/sampling experiments and readiness follow-ups.
-- Next action: Review PR #525 above #524. Future optimization starts from the explicit remaining scope in STU-121; no merge is assumed.
-- Delegation: `/root/review_settling_candidates` completed source and raw local-evidence review. `/root/watch_settle_ci` completed exact-head CI collection and reconciliation; the root independently verified the records. All implementation results are integrated.
+## What reached main
 
-## Outcome and scope
+The original [#524](https://github.com/kyleve/Stuff/pull/524) and [#525](https://github.com/kyleve/Stuff/pull/525) both closed without merging. [#535](https://github.com/kyleve/Stuff/pull/535) merged at `bb454d094`. It took [the fixture changes and UIKit regression tests](https://github.com/kyleve/Stuff/commit/a9c080a3c48710d10389495133402ea4183aa4a8) from #525. The five provider files and the test file matched the tested revision `1ef9b92b7` byte for byte at extraction.
 
-Explain the remaining settling cost and deliver improvements supported by measured readiness and unchanged rendered results.
-The first deliverable adds opt-in diagnostics without changing the capture policy.
-Later changes follow observed causes rather than assuming that every wait is removable.
+The detailed pass tracing, analyzer and CI collection from #524 stayed on the investigation branch. The historical links below preserve the first two plans and explain how those measurements were made. Running today's `--timings` alone will not reproduce those traces.
 
-Track this work in [STU-121](https://linear.app/kve/issue/STU-121).
-The existing WebKit navigation investigation remains in [STU-122](https://linear.app/kve/issue/STU-122).
-
-## Starting evidence
-
-The full local profile before this investigation on Xcode/iOS 27.2 passes 935 captures and 78 functions without retries.
-Its test phase takes 809.765s. That timing-only run omitted `--review`; it is not the comparable control for plan 04. Capture settling costs 352.494s; intrinsic measurement, including probe settling, costs 130.496s.
-The run makes 6,010 settle passes. Existing totals merge several reasons for settling and do not separate sleep, layout, rendering, and pixel comparison.
-
-The renderer can settle during measurement, initial capture, inset reconciliation, a post-capture action, scroll restoration, and accessibility preparation.
-The pixel loop uses a fixed anchor, one-unit per-channel noise tolerance, two matches across 120ms, and a minimum duration.
-The default floor is 250ms. Async work can run while the loop is suspended, so sleep duration is not automatically avoidable time.
-
-[Previous experiments](../../Shared/SnapshotKitTesting/Guidance/experiments.md) rule out using global quiescence or a single UI update callback as general completion evidence for the current hosts.
-The [earlier WebKit experiment](../2026-11-16-snapshot-measurement/01-webkit-readiness.md) already attributes most readiness time to navigation; repeating that decomposition is outside this first horizon.
-Repository source and the pinned-runtime measurements suffice for this observational deliverable. New platform claims require current primary evidence before implementation.
-
-## Review and delivery
-
-- Plan review: All four plans have recorded reviews. Independent source, local raw-evidence, and CI reconciliation have no remaining blockers.
-- Implementation: All plans are complete. PR #525 at `1ef9b92b7` passes local and isolated-CI checks; the final checkpoint changes documentation only.
-- Publication: Plan commit `230c5048d` and instrumentation `f60c1c974` are in [PR #524](https://github.com/kyleve/Stuff/pull/524). Experiment groundwork `433450cba` and implementation `1ef9b92b7` are in [PR #525](https://github.com/kyleve/Stuff/pull/525). Both are linked from STU-121.
-
-## User stories and requirements
-
-| ID | Requirement | Story | Deliverable |
-| --- | --- | --- | --- |
-| US-01 | Maintainers need faster snapshot feedback with trustworthy content and geometry. | User request | Whole series |
-| R-01 | Attribute every settling call and its work without changing its verdict. | US-01 | [01](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/01-settle-tracing.md) |
-| R-02 | Retain reproducible local and isolated-CI evidence, including instrumentation overhead and limits. | US-01 | [02](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/02-classify-costs.md) |
-| R-03 | Evaluate earlier completion and removed work against normal and later rendered results. | US-01 | [03](03-controlled-experiments.md) |
-| R-04 | Deliver only validated improvements; preserve failures, cancellation, retry isolation, dimensions, references, and tolerances. | US-01 | [04](04-validated-improvements.md) |
-
-## Exclusions
-
-| ID | Boundary | Reason |
-| --- | --- | --- |
-| X-01 | Do not alter settling policy, quiet windows, floors, sampling cadence, or image comparisons in plan 01. | Instrumentation must establish the control. |
-| X-02 | Do not reduce coverage, record references, or hide loading states. | The user requested faster execution of current coverage. |
-| X-03 | Do not replace pixel proof with global quiescence or UI-update callbacks alone. | Prior pinned-runtime experiments found false completion or absent callbacks. |
-| X-04 | Do not run competing simulators on one Mac. | Their render-server contention invalidates measurements. |
+At `e7f6b738b`, all five providers still request immediate measurement. [The onboarding redesign](https://github.com/kyleve/Stuff/commit/f2a197cb688d306d4621c664847c8e6eed8029e1) moved artwork preparation into [a shared helper](../../Where/WhereUI/Sources/Onboarding/OnboardingSnapshot.swift). The counts and timings here describe the November experiment on the original stack.
 
 ## Execution order and planning horizon
 
-1. [01 — Trace settling](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/01-settle-tracing.md): complete; observational implementation and regression checks.
-2. [02 — Classify measured costs](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/02-classify-costs.md): complete; full local trace, focused overhead controls, and isolated CI evidence.
-3. [03 — Controlled experiments](03-controlled-experiments.md): complete; evidence and regression groundwork published in [PR #525](https://github.com/kyleve/Stuff/pull/525).
-4. [04 — Validated improvements](04-validated-improvements.md): complete; explicit readiness and preparation for five providers, with full local/CI verification.
+Each step is complete. The first two established where time went. The last two tested which waits we could safely remove and checked the resulting change.
 
-The user authorized this series and its execution. Later design choices remain provisional, not additional product requirements.
-Advance the horizon after the measurements identify candidate paths and required correctness evidence.
-The first PR contains the plan and observational groundwork; subsequent commits/PRs keep each verified change separate.
+| Step | Requirement | Result |
+| --- | --- | --- |
+| [01 — Trace settling](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/01-settle-tracing.md) | R-01. Account for every wait without changing its result. | #524 recorded the plan at `230c5048d` and tracing at `f60c1c974`. |
+| [02 — Classify costs](https://github.com/kyleve/Stuff/blob/0c70aabfaffee08342c96deeec04d48b486fbe9a/Plans/2026-11-17-snapshot-settling-investigation/02-classify-costs.md) | R-02. Keep reproducible local and isolated CI evidence and measure diagnostic overhead. | The controls recorded at `2fd1cdfaa` identified repeated measurement and rendering as the best candidates. |
+| [03 — Controlled experiments](03-controlled-experiments.md) | R-03. Check earlier results against both ordinary and deliberately delayed captures. | #525 recorded two rejected renderer changes, the Settings failure and the UIKit tests at `433450cba`. |
+| [04 — Validated improvements](04-validated-improvements.md) | R-04. Keep dimensions, references, tolerances, failures, cancellation and fresh retries intact. | #525 tested the five providers at `1ef9b92b7`. #535 carried the change to main. |
+
+## Starting evidence
+
+On Xcode and iOS 27.2 an initial local run passed 935 captures in 78 test functions without retries. The test phase took 809.765 seconds. Capture settling took 352.494 seconds and intrinsic measurement, including its own waits, took 130.496 seconds. This run omitted `--review`. Plan 04 uses the matching review-enabled run from plan 02 for comparison.
+
+The initial totals counted 6,010 passes through the settling loop. They could not tell us whether a particular pass measured a view, waited for final content, reconciled native insets, followed an action, restored scrolling or prepared accessibility output. They also hid how much time went into drawing each sample.
+
+The loop compares samples with a fixed frame, allowing one unit of noise per channel. It needs two matches and at least 120 ms from that frame to the last match. It also enforces a minimum wait, normally 250 ms. A screen can satisfy the first condition while the second still protects against a late update. Seven local calls did exactly that and changed again.
 
 ## Shared decisions
 
-- 2026-11-17: Use the existing `--timings` opt-in. Capture-owned trace identities and call ordinals distinguish repeated stages and retry attempts without a global registry.
-- 2026-11-17: Buffer pass records in memory and emit one diagnostic line on each settle exit. Never print or encode JSON inside the sampling loop.
-- 2026-11-17: Report active operation times separately from overlapping floor/quiet-window conditions. Sleep duration includes opportunities for app work; it is not a savings estimate.
-- 2026-11-17: Preserve the existing pixel observer's verdict and expose diagnostic events from the same observation. Do not independently re-render or compare for tracing.
+On November 17 we added tracing to the existing timing switch on the experimental branch. Each capture identified its own attempt and numbered its calls, so retries and repeated stages could be told apart without global state. The observer reported the same comparison it already used to decide when to stop. It buffered pass records in memory and emitted one line when the call ended. Printing, encoding or drawing again inside the loop could change the very timing we wanted to measure.
+
+We counted elapsed operations separately from the conditions keeping a wait open. A single draw can fall inside both the minimum wait and the quiet interval. Adding those intervals would double-count time. A suspension can also give the app time to publish content, so its full duration is a poor estimate of possible savings.
+
+## Exclusions
+
+- **X-01.** Keep policy, minimum waits, sampling frequency, quiet intervals and image comparisons unchanged while establishing the control.
+- **X-02.** Keep every variant and existing reference. A faster capture that hides a loading state cannot qualify.
+- **X-03.** Keep pixel checks. [Earlier trials](../../Shared/SnapshotKitTesting/Guidance/experiments.md) found that an idle run loop could precede new content and detached hosts could miss UI update callbacks altogether.
+- **X-04.** Run local trials serially. Competing simulators on one Mac share a render server and distort the timings.
+
+The [earlier WebKit study](../2026-11-16-snapshot-measurement/01-webkit-readiness.md) had already traced most of that wait to navigation. Its follow-up belongs to [STU-122](https://linear.app/kve/issue/STU-122).
 
 ## Questions and resolutions
 
-| ID | Status | Question | Impact | Resolution or next action |
-| --- | --- | --- | --- | --- |
-| Q-01 | closed | May implementation start? | All plans | The user explicitly requested planning and execution. Integrated into the checkpoint and horizon. |
-| Q-02 | closed | How should tracing be enabled and correlated? | R-01, plan 01 | Existing timing opt-in, capture-owned identity, and call ordinal. Integrated in plan 01 and reviewed against retry reuse. |
-| Q-03 | closed | Which calls are floor-, proof-, rendering-, or content-change-dominated? | R-02/R-03 | Plan 02's verified local/CI traces rank measurement removal and render work/sampling first. Rendering occupies 72.9% locally and 79.8% on CI; floor/proof flags remain overlapping conditions. Deeper attribution inside the render call belongs to plan 03. |
-| Q-04 | closed | Which earlier completion or removal is safe? | R-03/R-04 | Repeated normal/candidate runs and an independent delayed oracle match all 62 images for five providers. Accept their explicit immediate measurement and Onboarding preparation. Reject Settings on geometry failures and both renderer candidates on timing. Integrated in plans 03–04; remaining owner-task and native readiness work stays in STU-121. |
-| Q-05 | closed | Does trace overhead materially affect the observed timing? | R-02 | Two runs per mode in a static/native pair show +0.471s (+0.594%) for combined diagnostics. Plan 02 records that this is neither a suite-wide bound nor an isolated trace-only estimate. Broad cost ranking uses the observed data; savings do not assume zero overhead. |
+| ID | Status | Question and resolution |
+| --- | --- | --- |
+| Q-01 | closed | Could execution start? The user requested both the plan and the investigation on November 17 and renewed that direction. |
+| Q-02 | closed | How could we identify repeated calls and retries? Plan 01 used the timing switch, capture identity and call order (R-01). |
+| Q-03 | closed | What dominated the waits? Plan 02 measured drawing at 72.9% locally and 79.8% on CI. Many measurement calls repeated work before another wait for content (R-02, R-03). |
+| Q-04 | closed | Where was earlier completion safe? Plans 03 and 04 accepted five explicit sizing decisions and earlier onboarding preparation. Settings failed on height. Neither renderer trial saved elapsed time consistently (R-03, R-04). |
+| Q-05 | closed | Did tracing distort the ranking? Two runs per mode on a static and a native suite showed 0.471 seconds more test work (0.594%) with combined diagnostics. That sample cannot isolate tracing overhead or bound it across the suite (R-02). |
 
 ## Plan review
 
-2026-11-17, base `cd293e851`: reviewed the full series for scope/dependencies and plans 01–02 for implementation detail.
-The design preserves current verdict timestamps, pixel thresholds, cancellation, cleanup, and maximum-duration behavior.
-Pass timings overlap deadline conditions; the analyzer must not sum those conditions into extra wall time.
-Trace identities must survive failed attempts, and incomplete trace logs must not look like zero work.
-No user decision blocks plans 01–02. Q-03–Q-05 are the experiments' questions, not missing prerequisites.
-Mermaid syntax is inspected; no renderer verification is claimed. Pseudocode is not compilation evidence.
+The November 17 review at `cd293e851` covered dependencies and the first two experiments. It required unchanged verdict timestamps, limits and cleanup. Reviewers also checked that failed attempts stayed identifiable and an incomplete log could never pass for zero work.
 
-2026-11-17 execution review: `f60c1c974` passes local validation and all GitHub/CircleCI checks. Independent review verifies source semantics, identities, operation accounting, seven late-change examples, and the paired controls. CI collection plus independent root recomputation verify 935 captures and 78 test identities with unchanged geometry and policies apart from the existing CI timeout multiplier. The next milestone changes behavior only after plan 03 is refined and reviewed; current work establishes evidence rather than claiming a speedup.
+At `f60c1c974` local, GitHub and CircleCI checks passed. Independent review checked the source, overlapping timings, overhead controls and seven late changes. Recomputing the CI records confirmed the same 935 captures, 78 test identities and geometry. CI already doubled the maximum timeout. For the later reviews, `/root/review_settling_candidates` checked source lifecycles and the local images. `/root/watch_settle_ci` reconciled CI records and the coordinating reviewer repeated the inventory checks. [Plan 03](03-controlled-experiments.md) and [plan 04](04-validated-improvements.md) retain those results and their limits.
 
-2026-11-17 completion review: the selected 62 captures save 18.938s (34.69%) in repeated local controls. The complete local suite saves 17.882s of capture work (2.30%) with unchanged coverage; CI verifies the same changes but does not establish an overall wall-time improvement. Both renderer prototypes remain unshipped after local trials. Their CI behavior and altered sampling frequency are still open questions in STU-121. See plan 04 for complete evidence and limits.
+## Planning checkpoint
+
+The four steps requested on November 17 are complete. The December 2 history check traced the accepted changes through #535 and the later onboarding move. There is no outstanding implementation or review of the original stack in this series.
+
+[STU-121](https://linear.app/kve/issue/STU-121) is the place to check broader work on readiness and CI rendering. The [later branch experiments](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/README.md) did try changing the sampling frequency locally. They found no repeatable elapsed benefit. Those results and the [separate Calendar changes](../2026-11-18-settlement-clocks/README.md) are outside the five-provider comparison.
