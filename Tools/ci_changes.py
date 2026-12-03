@@ -21,6 +21,7 @@ INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_PREFLIGHT_INPUTS = (
     "Project.swift",
     "Apps/*",
+    "Tests/Project.swift",
     "Workspace.swift",
     "Package.swift",
     "Package.resolved",

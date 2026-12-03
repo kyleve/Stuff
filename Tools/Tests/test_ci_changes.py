@@ -50,7 +50,9 @@ class CIChangesTests(unittest.TestCase):
     def test_installer_inputs_select_preflight(self):
         for path in (
             "Apps/Project.swift",
+            "Tests/Project.swift",
             "Workspace.swift",
+            "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
             "Tuist/Package.resolved",
             "Tools/repository.rb",
             "Tools/InstallerKit/signing_workflow.rb",
