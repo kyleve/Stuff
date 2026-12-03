@@ -2,11 +2,22 @@
 
 ### Writing the PR body
 
-Squash merges use the title/body as the commit message. Describe the final result, triggering problem, and decisions the diff cannot explain.
+Squash merges use the title/body as the commit message. Write for both the reviewer opening the PR and someone reading the history months later.
 Preserve human edits.
 Prefer `type(scope): imperative description` using [BACKLOG.md](../../../../BACKLOG.md) conventions; prose titles suit cross-cutting work.
 
 Start every PR body with the `## Change counts` section and the Markdown table from `./pr-change-counts`. Use `--base <ref>` for the actual PR base, including the parent branch for a stack slice, and `--head <ref>` when describing a different committed head. Regenerate the table whenever the PR diff changes.
+
+#### Write a summary that stands on its own
+
+Describe the situation that prompted the change, what happens now, and why the approach works. For a plan or groundwork PR, make clear what becomes possible later.
+Use the names a reader already knows. Introduce implementation details when they explain a decision. A simple fix may take one sentence. Give a subtle failure enough room to show how it happens.
+
+Here is an illustrative summary for a fix to stale search results.
+
+> When someone types quickly, the search for “New” can finish after the search for “New York” and replace the results on screen. Even a cancelled search can return a response. The view now checks that the response belongs to the current request before showing its results.
+
+Before publishing or updating, read the summary with the links and diff closed. Can you tell who is affected, what this PR changes and why? Move lists of files, commands and detailed review instructions to the relevant sections when they interrupt the explanation.
 
 #### Pick a tier
 
@@ -14,8 +25,8 @@ Use the [template](../../../../.github/PULL_REQUEST_TEMPLATE.md) selectively.
 Small changes usually need Summary and Testing. Add Why, Design decisions, or Review focus when they answer a real review question.
 Stack slices also identify position, parent PR, and whether the slice is groundwork or activates behavior.
 
-For changed APIs/architecture, name important contracts, ownership, removals/replacements, and affected callers.
-Use a short real example or reading route when needed; omit symbol inventories.
+For API or architecture changes, explain who owns the behavior and how the contract changes for callers. Name symbols when reviewers need to find a decision, follow a replacement or handle a removal. Omit inventories of changed symbols.
+When review order matters, suggest where to start and explain what to look for there.
 Persistence/wire changes explain old-data and parallel-install compatibility, losses, and upgrade order.
 Call out breaking changes and dependent rollout steps.
 Backlog changes include Linear links and remaining work.
