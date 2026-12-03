@@ -325,12 +325,13 @@ private let loggingFacadeRule = Rules.files(
 
 private let previewScope = RuleScope
     .component(WhereComponent.whereUI)
+    .union(.component(WhereComponent.whereWidgetUI))
     .union(.component(WhereComponent.widgets))
 
 private let previewCoverageRule = Rules.files(
     "where.preview_coverage",
     severity: .error,
-    summary: "Every WhereUI or widget source file declaring a previewable component includes a #Preview.",
+    summary: "Every WhereUI, WhereWidgetUI, or widget source file declaring a previewable component includes a #Preview.",
     scope: previewScope,
 ) { file in
     let previewableDeclarations = SyntaxQuery<StructDeclSyntax>()

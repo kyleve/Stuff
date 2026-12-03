@@ -1,5 +1,6 @@
 import InstallerKit
 import SwiftUI
+import WherePresentation
 #if DEBUG
     import PeriscopeTools
 #endif

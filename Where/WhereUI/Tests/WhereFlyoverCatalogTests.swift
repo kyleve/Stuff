@@ -35,5 +35,20 @@
                 }
             })
         }
+
+        @Test func widgetExportsRetainTheirPublishedScreenIDs() throws {
+            let catalog = WhereFlyoverCatalog.make(world: .preview())
+            let widgets = try #require(catalog.groups.first { $0.id.rawValue == "widgets" })
+
+            #expect(widgets.root.exportIdentifier == "WhereUI.TodayWidgetView")
+            #expect(widgets.screens.map(\.id.exportIdentifier) == [
+                "WhereUI.TodayWidgetView",
+                "WhereUI.WidgetCompatibilityView",
+                "WhereUI.TodayInlineAccessoryView",
+                "WhereUI.TodayCircularAccessoryView",
+                "WhereUI.YearTotalsWidgetView",
+                "WhereUI.YearTotalsRectangularAccessoryView",
+            ])
+        }
     }
 #endif

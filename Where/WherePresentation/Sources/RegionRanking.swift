@@ -21,8 +21,7 @@ public struct RegionDays: Hashable, Sendable, Identifiable {
 
 /// Splits a `YearReport` into "primary" (the regions you spend the most days
 /// in) and "secondary" (everywhere else you turned up). This is a
-/// presentation concept — the domain layer only knows day counts — so it
-/// lives in `WhereUI`.
+/// presentation concept shared by the app and widgets.
 public struct RegionRanking: Hashable, Sendable {
     /// How many top-ranked regions are treated as "primary".
     public static let primaryCount = 2
@@ -50,7 +49,7 @@ public struct RegionRanking: Hashable, Sendable {
 
     /// All present regions sorted by day count descending, ties broken by the
     /// catalog's canonical (`declarationOrder`) order so the layout is stable.
-    static func ranked(report: YearReport) -> [RegionDays] {
+    package static func ranked(report: YearReport) -> [RegionDays] {
         Region.rankedByDayCount(
             report.totals
                 .filter { $0.value > 0 }

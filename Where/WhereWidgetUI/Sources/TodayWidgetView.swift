@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Home-screen widget content: which region(s) today already counts for.
 /// Renders from a `WidgetSnapshot` value, so the widget extension's
@@ -17,14 +18,14 @@ public struct TodayWidgetView: View {
         self.snapshot = snapshot
     }
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     private var regions: [Region] {
         snapshot.orderedDayRegions
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.small) {
+        VStack(alignment: .leading, spacing: stylesheet.small) {
             TodayWidgetHeader(day: snapshot.day)
 
             Spacer(minLength: 0)
@@ -34,7 +35,7 @@ public struct TodayWidgetView: View {
             } else if regions.isEmpty {
                 HomeWidgetEmptyState(
                     symbol: .locationSlash,
-                    title: String(localized: .widgetTodayEmpty),
+                    title: WherePresenceFormat.todayEmpty,
                 )
             } else {
                 TodayWidgetRegionList(regions: regions)
@@ -44,8 +45,8 @@ public struct TodayWidgetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhereFormat.widgetTodayAccessibilityLabel(date: snapshot.day))
-        .accessibilityValue(WhereFormat.widgetTodayAccessibilityValue(regions: regions))
+        .accessibilityLabel(WidgetFormat.todayAccessibilityLabel(date: snapshot.day))
+        .accessibilityValue(WidgetFormat.todayAccessibilityValue(regions: regions))
     }
 }
 
@@ -54,7 +55,7 @@ private struct TodayWidgetHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            HomeWidgetTitle(title: String(localized: .widgetTodayTitle))
+            HomeWidgetTitle(title: WherePresenceFormat.todayTitle)
             Spacer(minLength: 0)
             Text(day, format: .dateTime.month(.abbreviated).day())
                 .font(.caption2.weight(.medium))
@@ -68,17 +69,17 @@ private struct TodayWidgetHeader: View {
 private struct TodayWidgetHero: View {
     let region: Region
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
         let style = regionStyles.style(for: region)
-        VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: stylesheet.xSmall) {
             Text(style.emoji)
                 .font(.largeTitle)
                 .accessibilityHidden(true)
             Text(region.localizedName)
-                .font(stylesheet.typography.widgetHeroRegion)
+                .font(stylesheet.widgetHeroRegion)
                 .textCase(.uppercase)
                 .tracking(1)
                 .foregroundStyle(style.tint)
@@ -92,10 +93,10 @@ private struct TodayWidgetHero: View {
 private struct TodayWidgetRegionList: View {
     let regions: [Region]
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: stylesheet.xSmall) {
             ForEach(regions, id: \.self) { region in
                 TodayWidgetRegionRow(region: region)
             }
@@ -106,12 +107,12 @@ private struct TodayWidgetRegionList: View {
 private struct TodayWidgetRegionRow: View {
     let region: Region
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
         let style = regionStyles.style(for: region)
-        HStack(spacing: stylesheet.spacing.small) {
+        HStack(spacing: stylesheet.small) {
             Text(style.emoji)
                 .font(.caption)
                 .accessibilityHidden(true)
@@ -127,28 +128,28 @@ private struct TodayWidgetRegionRow: View {
 #if DEBUG
     extension TodayWidgetView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            SnapshotCase(
                 name: "SingleRegion",
                 configurations: .componentRepresentative,
                 settle: .immediate,
             ) {
-                TodayWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                TodayWidgetView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california],
                     totals: [.california: 132],
                 ))
             }
-            whereSnapshot(
+            SnapshotCase(
                 name: "MultiRegion",
                 configurations: .componentLightDark,
                 settle: .immediate,
             ) {
-                TodayWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                TodayWidgetView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california, .newYork],
                     totals: [.california: 132, .newYork: 41],
                 ))
             }
-            whereSnapshot(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
-                TodayWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+            SnapshotCase(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
+                TodayWidgetView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [],
                     totals: [:],
                 ))
@@ -158,16 +159,5 @@ private struct TodayWidgetRegionRow: View {
 
     #Preview {
         TodayWidgetView.snapshotPreviews
-    }
-#endif
-
-#if DEBUG
-    extension TodayWidgetView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            TodayWidgetView.self,
-            title: "Today Widget",
-            viewport: .fixed(CGSize(width: 338, height: 158)),
-            navigationContainer: .none,
-        )
     }
 #endif

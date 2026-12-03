@@ -2,6 +2,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Lock-screen rectangular accessory: up to three ranked region day counts,
 /// one per line. Same ranking as the home-screen widget, compressed to the
@@ -29,19 +30,19 @@ public struct YearTotalsRectangularAccessoryView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhereFormat.widgetYearTitle(year: snapshot.year))
-        .accessibilityValue(WhereFormat.widgetYearAccessibilityValue(entries: ranked))
+        .accessibilityLabel(WidgetFormat.yearTitle(year: snapshot.year))
+        .accessibilityValue(WidgetFormat.yearAccessibilityValue(entries: ranked))
     }
 }
 
 private struct YearTotalsAccessoryRow: View {
     let entry: RegionDays
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
-        HStack(spacing: stylesheet.spacing.xSmall) {
+        HStack(spacing: stylesheet.xSmall) {
             Image(systemSymbol: regionStyles.style(for: entry.region).symbol)
                 .font(.caption2)
                 .accessibilityHidden(true)
@@ -49,7 +50,7 @@ private struct YearTotalsAccessoryRow: View {
                 .font(.caption2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Spacer(minLength: stylesheet.spacing.xSmall)
+            Spacer(minLength: stylesheet.xSmall)
             Text(entry.days, format: .number)
                 .font(.caption.weight(.bold))
                 .monospacedDigit()
@@ -83,18 +84,18 @@ private struct YearTotalsAccessoryRows: View {
 #if DEBUG
     extension YearTotalsRectangularAccessoryView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            SnapshotCase(
                 name: "Ranked",
                 configurations: .componentLightDarkWithAnnotations,
                 settle: .immediate,
             ) {
-                YearTotalsRectangularAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                YearTotalsRectangularAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california],
                     totals: [.california: 132, .newYork: 41, .ontario: 9, .other: 2],
                 ))
             }
-            whereSnapshot(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
-                YearTotalsRectangularAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+            SnapshotCase(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
+                YearTotalsRectangularAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [],
                     totals: [:],
                 ))
@@ -104,16 +105,5 @@ private struct YearTotalsAccessoryRows: View {
 
     #Preview {
         YearTotalsRectangularAccessoryView.snapshotPreviews
-    }
-#endif
-
-#if DEBUG
-    extension YearTotalsRectangularAccessoryView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            YearTotalsRectangularAccessoryView.self,
-            title: "Year Totals Rectangular",
-            viewport: .fixed(CGSize(width: 338, height: 76)),
-            navigationContainer: .none,
-        )
     }
 #endif

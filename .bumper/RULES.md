@@ -20,11 +20,12 @@ Repair a violation with the macro authoring API. Do not add a file exception. Mu
 | `InstallerKitUI` | none (InstallerKit for updates) | Foundation, SwiftUI, UIKit |
 | `RegionKit` | none | Foundation |
 | `WhereCore` | `RegionKit` | Foundation, persistence |
-| `WherePresentation` | `WhereCore` | Foundation, SwiftUI, UIKit |
-| `WhereUI` | `RegionKit`, `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
-| `WhereIntents` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
+| `WherePresentation` | `RegionKit`, `WhereCore` | Foundation, SwiftUI, UIKit |
+| `WhereWidgetUI` | `RegionKit`, `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
+| `WhereUI` | `RegionKit`, `WhereCore`, `WherePresentation`, `WhereWidgetUI` | Foundation, SwiftUI, UIKit |
+| `WhereIntents` | `RegionKit`, `WhereCore`, `WherePresentation`, `WhereUI` | Foundation, SwiftUI, UIKit |
 | `Where` app | `RegionKit`, `WhereCore`, `WhereUI`, `WhereIntents` | Foundation, SwiftUI, UIKit |
-| `WhereWidgets` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
+| `WhereWidgets` | `RegionKit`, `WhereCore`, `WhereWidgetUI` | Foundation, SwiftUI, UIKit |
 | `WhereShareExtension` | `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
 | `RegionViewer` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
 
@@ -179,7 +180,7 @@ typed event declarations live.
 
 ## Preview coverage
 
-`where.preview_coverage` requires every WhereUI or WhereWidgets source file
+`where.preview_coverage` requires every WhereUI, WhereWidgetUI, or WhereWidgets source file
 that declares a `View`, `Widget`, or `WidgetBundle` struct to contain at least
 one `#Preview`.
 

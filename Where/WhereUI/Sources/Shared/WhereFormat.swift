@@ -78,7 +78,7 @@ enum WhereFormat {
 
     /// "1 day" / "5 days" — with the count rendered.
     static func dayCount(_ count: Int) -> String {
-        String(localized: .commonDayCount(count))
+        WherePresenceFormat.dayCount(count)
     }
 
     /// Exact estimates keep ordinary pluralization; flexible estimates retain both bounds.
@@ -299,10 +299,6 @@ enum WhereFormat {
         String(localized: .evidenceListTitle(yearText(year)))
     }
 
-    static func widgetYearTitle(year: Int) -> String {
-        String(localized: .widgetYearTitle(yearText(year)))
-    }
-
     // MARK: Regions
 
     static func secondaryRegionCurrent(regions: String) -> String {
@@ -343,7 +339,7 @@ enum WhereFormat {
     // MARK: Accessibility (composed)
 
     static func regionDaysAccessibility(region: String, days: Int) -> String {
-        String(localized: .commonRegionDaysAccessibility(region, dayCount(days)))
+        WherePresenceFormat.regionDaysAccessibility(region: region, days: dayCount(days))
     }
 
     static func regionDaysEstimatedAccessibility(
@@ -410,22 +406,22 @@ enum WhereFormat {
             if summary.plannedDays.upper > 0 {
                 let kind: LocalizedStringResource = summary.plannedDays.isExact
                     ? .planningCalendarPlanned : .planningCalendarPossible
-                totals.append(String(localized: .commonRegionDaysAccessibility(
-                    String(localized: .planningCalendarMonthSummary(
+                totals.append(WherePresenceFormat.regionDaysAccessibility(
+                    region: String(localized: .planningCalendarMonthSummary(
                         summary.region.localizedName,
                         String(localized: kind),
                     )),
-                    dayCount(summary.plannedDays),
-                )))
+                    days: dayCount(summary.plannedDays),
+                ))
             }
             if summary.homeDays.upper > 0 {
-                totals.append(String(localized: .commonRegionDaysAccessibility(
-                    String(localized: .planningCalendarMonthSummary(
+                totals.append(WherePresenceFormat.regionDaysAccessibility(
+                    region: String(localized: .planningCalendarMonthSummary(
                         summary.region.localizedName,
                         String(localized: .planningCalendarHome),
                     )),
-                    dayCount(summary.homeDays),
-                )))
+                    days: dayCount(summary.homeDays),
+                ))
             }
         }
         return String(localized: .calendarMonthLabelAccessibility(
@@ -471,24 +467,6 @@ enum WhereFormat {
 
     static func calendarBadgeAccessibility(badge: String, dates: String) -> String {
         String(localized: .calendarSpanBadgeAccessibility(badge, dates))
-    }
-
-    static func widgetTodayAccessibilityLabel(date: Date) -> String {
-        String(localized: .widgetTodayAccessibilityLabel(
-            date.formatted(.dateTime.month(.wide).day()),
-        ))
-    }
-
-    static func widgetTodayAccessibilityValue(regions: [Region]) -> String {
-        guard !regions.isEmpty else { return String(localized: .widgetTodayEmpty) }
-        return regionNamesAccessibility(regions)
-    }
-
-    static func widgetYearAccessibilityValue(entries: [RegionDays]) -> String {
-        guard !entries.isEmpty else { return String(localized: .widgetYearEmpty) }
-        return accessibilityList(entries.map {
-            regionDaysAccessibility(region: $0.region.localizedName, days: $0.days)
-        })
     }
 
     private static func regionNamesAccessibility(_ regions: [Region]) -> String {

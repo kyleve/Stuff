@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
+import WherePresentation
 
 /// Keeps the gallery Form out of the enclosing focus and reveal scopes.
 struct PersonalizationFeaturesContent: View {

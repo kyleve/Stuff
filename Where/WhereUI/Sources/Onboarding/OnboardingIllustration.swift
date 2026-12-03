@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Read-only product specimens. Sample history never creates a store or session.
 struct OnboardingIllustration: View {

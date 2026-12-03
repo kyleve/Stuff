@@ -1,7 +1,7 @@
 import RegionKit
 import Testing
 @testable import WhereCore
-@testable import WhereUI
+import WherePresentation
 
 /// `RegionStyleResolver.style(for:)` resolves a picked appearance, falling back
 /// to the deterministic default look for regions the user hasn't customized.

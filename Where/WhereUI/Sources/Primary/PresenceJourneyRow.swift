@@ -1,4 +1,5 @@
 import SwiftUI
+import WherePresentation
 
 /// One stop on the year journey: a connected region marker, its date span, and
 /// a compact badge for the number of consecutive days.

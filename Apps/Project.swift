@@ -292,7 +292,7 @@ let project = Project(
                 .external(name: "PeriscopeCore"),
                 .external(name: "RegionKit"),
                 .external(name: "WhereCore"),
-                .external(name: "WhereUI"),
+                .external(name: "WhereWidgetUI"),
             ],
             settings: whereHostSettings(.widget),
         ),

@@ -1,6 +1,7 @@
 #if DEBUG
     import Flyover
     import PeriscopeTools
+    import WhereWidgetUI
 
     /// Assembles the registrations declared beside each represented screen.
     @MainActor
@@ -34,7 +35,7 @@
                     group(
                         id: "widgets",
                         title: "Widgets",
-                        root: TodayWidgetView.flyoverID,
+                        root: TodayWidgetView.flyoverData.id,
                         registrations: widgetRegistrations,
                         world: world,
                     ),

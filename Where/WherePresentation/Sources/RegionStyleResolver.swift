@@ -6,7 +6,7 @@ import WhereCore
 /// ``RegionAppearance``s when present and falling back to the deterministic
 /// default look otherwise.
 ///
-/// Injected into the view environment (`\.regionStyles`) by `whereBroadwayRoot`,
+/// Injected into the view environment (`\.regionStyles`) at the presentation root,
 /// so every surface resolves the *same* styles from a single seeded value rather
 /// than a global: the app seeds it from `WhereSession` (live on store changes),
 /// the widget process from its `WidgetSnapshot`, and App Intents snippets from
@@ -47,7 +47,7 @@ public struct RegionStyleResolver: Sendable, Equatable {
 }
 
 extension EnvironmentValues {
-    /// The active region-style resolver, seeded by `whereBroadwayRoot`. Defaults
+    /// The active region-style resolver, seeded at the presentation root. Defaults
     /// to the empty resolver (fallback looks) when nothing seeded it.
     @Entry public var regionStyles: RegionStyleResolver = .default
 }

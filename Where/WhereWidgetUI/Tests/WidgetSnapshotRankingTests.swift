@@ -2,7 +2,7 @@ import Foundation
 import RegionKit
 import Testing
 import WhereCore
-@testable import WhereUI
+@testable import WhereWidgetUI
 
 struct WidgetSnapshotRankingTests {
     private static func snapshot(

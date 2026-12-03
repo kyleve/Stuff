@@ -1,4 +1,5 @@
 import SwiftUI
+import WhereWidgetUI
 
 enum WidgetExampleSurface {
     case homeScreen
@@ -36,7 +37,7 @@ struct WidgetExampleFrame<Content: View>: View {
 #if DEBUG
     #Preview {
         WidgetExampleFrame(surface: .homeScreen) {
-            TodayWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot())
+            TodayWidgetView(snapshot: WidgetPreviewData.snapshot())
         }
         .aspectRatio(1, contentMode: .fit)
         .padding()

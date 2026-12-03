@@ -14,14 +14,16 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
 - Keep the DEBUG card designer's draft in one root-owned `CardDesignerModel`.
   Persist the draft. Leave its app-wide override disabled at every launch.
 - Flyover infrastructure stays under `#if DEBUG` in
-  [`Sources/Developer/Flyover`](Flyover). Each represented
-  screen declares a DEBUG-only `WhereFlyoverProviding` extension in its own
-  source file. The integration may import the app-agnostic `Flyover` module
+  [`Sources/Developer/Flyover`](Flyover). WhereUI screens declare their
+  `WhereFlyoverProviding` extensions beside the view. Keep widget registrations
+  in [WhereWidgetFlyover.swift](Flyover/WhereWidgetFlyover.swift) so the extension
+  can use WhereWidgetUI without depending on WhereUI.
+  The integration may import the app-agnostic `Flyover` module
   and build one unactivated in-memory `WhereScope`. The shared module must
   never import WhereUI.
 - Derive `WhereFlyoverScreenID` from the represented view type. Keep that
   screen's variants, viewport/navigation settings, and outgoing routes in its
-  colocated registration. Never restore a centralized screen enum or catalog
+  registration. Never restore a centralized screen enum or catalog
   factory methods.
 - Construct and retain the Where Flyover catalog once after its world loads.
   Never rebuild fixture state from a SwiftUI `body`.
@@ -29,7 +31,9 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
 - Build one `WhereFlyoverWorld` for each hosted web export. Reuse it for every
   capture. Never activate its scope or read user data.
 - Export stable screen IDs from reflected screen and context type names. Use
-  snapshot case names for snapshot-backed variant IDs.
+  snapshot case names for snapshot-backed variant IDs. The widget registrations
+  keep their original module-qualified IDs so published links survive the
+  move to WhereWidgetUI.
 - Present Where Flyover from the developer accordion with `fullScreenCover`.
   Place it outside the selected-tool `NavigationStack`.
 - Register leaf screens against Flyover's default navigation container. Use

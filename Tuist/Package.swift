@@ -35,6 +35,7 @@ import PackageDescription
                 "PRODUCT_BUNDLE_IDENTIFIER": "com.stuff.regionkit",
             ],
             "WherePresentation": ["APPLICATION_EXTENSION_API_ONLY": "YES"],
+            "WhereWidgetUI": ["APPLICATION_EXTENSION_API_ONLY": "YES"],
             "SnapshotKitTesting": ["ENABLE_TESTING_SEARCH_PATHS": "YES"],
         ],
     )

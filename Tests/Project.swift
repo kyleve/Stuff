@@ -246,7 +246,11 @@ let project = Project(
             name: "WhereUITests",
             bundleIdSuffix: "whereui",
             productDependency: "WhereUI",
-            sources: .paths(["//Where/WhereUI/Tests/**"]),
+            sources: .paths([
+                "//Where/WhereUI/Tests/**",
+                "//Where/WherePresentation/Tests/**",
+                "//Where/WhereWidgetUI/Tests/**",
+            ]),
             // The parser initializes SwiftUI accessibility for hosted interaction tests,
             // including on fresh CI simulators with no accessibility tooling attached.
             extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit", "SFSafeSymbols"],
