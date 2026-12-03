@@ -9,7 +9,8 @@ Module groups such as Broadway and Periscope carry the same documentation pair.
 - `AGENTS.md` links the README and root contract, then states local boundaries, non-obvious constraints, exceptions, and a testing pointer.
 - Group instructions own only shared boundaries. Keep each rule at one owner.
 - Omit type inventories, behavior evident from source, generic engineering advice, and repeated ancestor rules.
-- State the action and condition. Retain a short consequence only when it prevents a plausible wrong change. Preserve diagnostic signatures, remeasurement conditions, and useful guard links.
+- Explain the constraints and reasoning behind non-obvious decisions. Include enough context for a maintainer to understand when the decision applies and when it might need revisiting.
+- Preserve diagnostic signatures, remeasurement conditions, and useful guard links.
 
 Update affected documentation when architecture, public API, conventions, or documented behavior changes.
 Update the root contract only when its rules or task routes change.
