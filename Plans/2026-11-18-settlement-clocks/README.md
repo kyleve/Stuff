@@ -1,19 +1,48 @@
-# What snapshot settlement waits for
+# When can a snapshot stop waiting?
 
-## Checkpoint
+In one experiment, the last About row disappeared from a Settings snapshot even though every visible pixel had stopped changing. The renderer measured the screen too soon, chose a height that cut off the row, and waited for the contents of that smaller rectangle to settle. A longer wait at the end would still leave the row outside the picture.
 
-The repository owner requested an investigation of snapshot settlement, including measurement, run-loop pumping, animation speed and alternative approaches. The [experiment](01-clock-and-readiness-trials.md) starts at [PR 531](https://github.com/kyleve/Stuff/pull/531), `956c210ee`. The root coordinated the hosted trials on `perf/snapshot-settlement-clocks`. Investigators checked executor scheduling, animation timing, measurement and full-resolution output. The Calendar change is on `0484d0016`. Independent review found and corrected a shared Flyover caller. The final measurement control reproduced the Settings clipping. The reviewed implementation and local evidence are published in [PR 532](https://github.com/kyleve/Stuff/pull/532). Full local and CI verification passed at `61a6df387`. The experiment is complete. [STU-121](https://linear.app/kve/issue/STU-121) tracks the investigation.
-
-## Requirements and review
-
-US-01. A maintainer needs to know whether a long wait is actually progressing the UI, and how to reduce it. R-01 explains the two hosts, quiet proof, wall-clock floors and disabled animations with real traces. R-02 tests the proposed clocks with positive and negative controls. R-03 tests an alternative with a known readiness contract and checks independently delayed output. X-01 excludes global floor or tolerance reductions and updates to reference images.
-
-Q-01 (closed for trial design). A synchronous pump, an asynchronous poll and Core Animation use distinct scheduling mechanisms. Compare them separately on the pinned runtime. Q-02 (closed for trial design). Existing late-changing Root and Settings evidence rules out globally sharing readiness between the two hosts. Examine equal viewports as a future reuse condition and test synchronous Calendar components separately from their task-driven parent.
-
-Q-03 (closed, November 18). Which Calendar components qualify for immediate layout? All 66 matched the ordinary references, but the full-resolution exports exposed tiny differences in the four month fixtures with visible planned-stay hatching. The ordinary control, repeated control and independently delayed host agree. Limit adoption to the 32 exact variants. Keep sampled settling as the default for new month fixtures. The [experiment](01-clock-and-readiness-trials.md) records the validation.
-
-Reviewed at `956c210ee` against the prior [renderer trials](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/README.md), current implementation, trace artifacts and source-owned fixture readiness. A green comparison alone can accept an early frame. Require exact decoded pixels on the chosen static subjects against both current and independently delayed controls. Implementation of the experiment is authorized by the ongoing optimization request.
+A standalone Calendar month has a different problem. The fixture supplies a loaded report, and the grid can lay out all its days immediately. Waiting another quarter of a second for every light, dark and accessibility variant adds up.
 
 ## Outcome
 
-The 32-fixture change cut the focused Calendar suite from 39.022s to 30.910s (20.8%). On CI the selected cases recovered 11.265s of final settling and the Calendar suite took 60.596s, down from 76.679s. A 100× layer clock accelerated explicit animations without a repeatable reduction in the measured suites. Shortening the async poll to 10ms traded 10% more renders for a 1.4% local gain. Measurement also exposed a correctness reason to draw. Settings produced the right height after one committed hierarchy draw and the wrong height after a matched delay. A late-loading fixture still required the ordinary readiness path. The [execution record](01-clock-and-readiness-trials.md) gives the timings, images checked and limits.
+The [clock and readiness trials](01-clock-and-readiness-trials.md) found **32 Calendar captures** where removing that final wait preserved every pixel. The focused suite fell from **39.022 s to 30.910 s** (20.8%). On CI those 32 cases saved 11.265 seconds of waiting. The shared renderer kept its existing defaults.
+
+## Requirements and review
+
+**US-01.** A maintainer trying to shorten a snapshot run needs to know what work can still change the picture and how to tell when that work has finished.
+
+The owner requested the investigation and authorized trying the alternatives. We reviewed the design against the [comparison sheet baseline](../2026-11-18-comparison-sheets/README.md) from [PR 531](https://github.com/kyleve/Stuff/pull/531) at `956c210ee`, the [earlier renderer trials](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/README.md), timing traces and the fixture code.
+
+An ordinary reference comparison allows small differences. For a fixture to skip its wait, we also required matching dimensions and exact decoded pixels against both the ordinary capture and a fresh view given extra time.
+
+[Plan 01](01-clock-and-readiness-trials.md) covers the whole investigation.
+
+| Scope | What we needed to establish |
+| --- | --- |
+| R-01 | Explain why measurement and final capture can each wait, how the renderer judges stability and how much time the minimum waits account for. |
+| R-02 | Test scheduling and animation speed separately. Check that delayed tasks and animations finish and that a speedup repeats on real suites. |
+| R-03 | Try removing waits where the fixture supplies everything synchronously. Check the images and repeat the timing comparison. |
+| X-01 | Keep global minimum waits, comparison tolerances and reference images unchanged. |
+
+## Which waits could we change?
+
+### Q-01. Can we make the UI progress faster?
+
+Closed for R-01 and R-02. The scheduling probes showed that a timer can fire while a queued Swift task is still blocked. Speeding up the window layer advanced an explicit animation but left the task on its original schedule. In the [suite trials](01-clock-and-readiness-trials.md#which-clocks-can-move), polling more often saved just 1.4% locally and required 10% more draws.
+
+### Q-02. Can one size check stand in for both waits?
+
+Closed for R-01 and R-03. Root could change after a quiet interval, and Settings could report the wrong height. We looked for cases where the view kept the same size and safe area across both mounts. None of the 36 measured examples did. The [height trials](01-clock-and-readiness-trials.md#can-the-two-waits-be-combined) also reproduced the missing About row. A later design kept eligible views mounted throughout capture.
+
+### Q-03. Which Calendar cases can skip the final wait?
+
+Closed November 18 for R-03. All 40 standalone variants passed their ordinary comparisons. Only 32 matched both controls exactly. The [pixel audit](01-clock-and-readiness-trials.md#which-calendar-waits-can-be-removed) explains why the eight images with diagonal planned-stay markings kept their original policy.
+
+## Checkpoint
+
+This experiment under [STU-121](https://linear.app/kve/issue/STU-121) is complete. The team ran the trials on `perf/snapshot-settlement-clocks`, corrected a shared Flyover export policy during independent review and verified the change locally and in CI.
+
+[PR 532](https://github.com/kyleve/Stuff/pull/532) closed without merging separately. [PR 535](https://github.com/kyleve/Stuff/pull/535) landed the Calendar change and its regression test in [`ebe8901f2`](https://github.com/kyleve/Stuff/commit/ebe8901f257e87252df314e06a5e880ea7e458bf).
+
+For the current choice of rendering path, see [what changed afterward](01-clock-and-readiness-trials.md#what-changed-afterward) and the [single-mount rollout](../2026-11-18-production-snapshot-capture/README.md). The timings here describe the earlier renderer.
