@@ -4,63 +4,148 @@
 
 ## Deliverable
 
-A bounded suite runs failure schedules against the real WhereCore coordinators and stores. A developer can replay a failure, reduce it to the actions that matter and run the resulting named test through the ordinary unit suite.
+Suppose A records a visit and B corrects it. On a fresh installation, the correction might arrive before the visit. What happens if Where reopens in between? If the report silently drops the correction, we want the test to show exactly when it disappeared. We also want a short test that fails on that revision and passes with the fix.
 
-| [Story](README.md#user-stories-and-requirements) | [Requirement](README.md#user-stories-and-requirements) | Result |
+This phase takes the repeatable action lists from phase 01 and adds interruptions, retries and unusual delivery orders. It covers three requirements.
+
+| Story | Requirement | What a developer can verify |
 | --- | --- | --- |
-| US-02 | R-04 | Reach the failure and recovery boundaries below and check the state visible on each phone. |
-| US-03 | R-05 | Preserve the first failing trace and promote a reproducible bug to a readable regression. |
-| US-03 | R-06 | Run a small fixed corpus by default and a bounded seed range on demand. |
+| US-02 | R-04 | Each intended failure actually occurred. We checked both what was safe during the interruption and what recovered afterward. |
+| US-03 | R-05 | The first failing sequence is saved. A shorter named test reproduces the same defect. |
+| US-03 | R-06 | Ordinary tests run a small fixed set of cases. A developer can explore a larger bounded range of seeds on demand. |
 
-X-01–X-03 apply throughout. All input is synthetic. Use the test bundle, isolated stores, scripted locations, and injected receipts and transport. Live CloudKit, build settings and production test hooks are outside this deliverable. Follow the [Core test contract](../../Where/WhereCore/Tests/AGENTS.md) and [Where testing guidance](../../Where/Guidance/testing.md).
+The scope in X-01 through X-03 applies throughout. Use synthetic data, scripted locations and isolated stores in the test bundle. Live CloudKit, build settings and production test hooks are outside this phase. [Stories and scope](README.md#user-stories-and-requirements) · [Core test contract](../../Where/WhereCore/Tests/AGENTS.md) · [Where testing guidance](../../Where/Guidance/testing.md)
 
 ## Test ownership
 
-Begin with the actual trace and runtime from 01. Keep each failure at the owner that can observe it. Existing [compatibility coordinator tests](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift) have a [scripted transport and receipt](../../Where/WhereCore/Tests/Support/DataCompatibilityTestSupport.swift). They can exercise a held read, lost response, receipt failure and re-admission directly. Share the server’s account record between two coordinators only for competing publication. Each installation keeps its own account-change stream and receipt. Reuse the real `requireAccess` entry point when the question is what an admitted writer or viewer can do. The two-store adapter in 01 is needed where the relative order of real data commits and deliveries changes the outcome. Avoid building one simulated backend for all the suites.
+Start with a real trace and measured runtime from phase 01. For every scenario below, identify which existing test can already reach the relevant failure and observe recovery. Count that coverage. Add a two-store test when the order of commits or deliveries across devices can change the answer.
+
+For example, a single compatibility coordinator can already pause a read, lose a server response, fail to save a receipt and retry access. Two competing attempts to publish an account version need two coordinators sharing the same server record. Each installation still gets its own account-change stream and local receipt. Use the real `requireAccess` call to check what a writer or viewer can do. [Coordinator tests](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift) · [Scripted transport and receipt](../../Where/WhereCore/Tests/Support/DataCompatibilityTestSupport.swift)
+
+Keep UI and backup regressions at the entry point where the user encounters them.
+
+- Through `OnboardingFlowModel` in `WhereUITests`, let B finish importing into its own store and open A’s two saved choices in the regular picker. Try continuing unchanged, receiving a third region while editing, changing one appearance field and retrying a failed read. An intentional removal in Settings has its own behavior.
+- In the owning backup suite, verify that Merge keeps the phone’s conflicting manual day and reports the conflict. In Logged Days, check that deleting the manual entry preserves GPS corrections until Restore to GPS. Reuse the two-store replay if delivery order affects either outcome. Product fixes stay in the linked issues. [Onboarding and shared edits](https://github.com/kyleve/Stuff/pull/627)
 
 ## Steps
 
-1. Extend the existing owner’s tests for single-device behavior. Put interleavings that need two independent stores in the proposed `SyncFaultTests`. Count an existing test when it already proves the named failure and recovery. Cover each row below with an observed intermediate state and final assertion. A fired fault, rejected operation, and recovery each need a witness. Reject unused fault scripts, unexpected throws, and exhausted schedules.
+### Exercise failures that span two stores
 
-   | Trace | Observable result |
-   | --- | --- |
-   | A makes a local edit offline. B edits another key. Delay, reorder and retry physical deliveries, then signal a burst of imports. | Local edits stay readable during the partition. Once all batches arrive, both reports retain both edits. Use the existing scheduler/widget spies with equal clock and calendar to await the final expected contents. Coalesced notifications can rebuild several commits at once. |
-   | Each phone independently creates an authoritative overlay for the same day before seeing the other. Deliver both physical rows in opposite orders. | The resulting day must agree after complete delivery. Capture both input rows, projections and audits on divergence. A specific winner for incompatible whole-day overrides needs its own domain decision. Two offline note or trip-field edits with known original times have a separate rule below. |
-   | B receives A’s GPS point, corrects it with recording off, and sends the correction to A. Separately replay these committed images into an empty store in the opposite arrival order, with the correction first and the device profiles delayed. | Both phones retain A as recorder and B as correction author after duplicate delivery or reopen. The empty store keeps the revision until its sample arrives. Check the effective report as well as the raw roles. Existing tests already cover missing source IDs, mismatched evidence/assertion authors and raw backup failures; reuse them as controls. [Sample correction](../../Where/WhereCore/Tests/SampleCorrectionCoordinatorTests.swift) · [Raw store checks](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift) |
-   | Run against current behavior as soon as the owning fixture can express these operations. Disconnect the phones. Edit the same manual-day note or the same planned-stay field at two different original UTC times supplied by the trace. Make one commit arrive last on one phone and first on the other. Include a stay whose monotonic revision timestamp is advanced past a known revision. In another trace edit different fields. Reconnect, reverse the deliveries and repeat one. | Use the original edit instants from the trace as the oracle. Neither an arrival time nor a locally advanced revision timestamp changes the intended winner or its author. Disjoint compatible edits survive. For an exact timestamp tie, check identical results and authors in both orders. The existing revision-ID tie-break is a candidate. Validate combined trip dates. The owner chose the later original time. A tie-break is an implementation convention. Keep a failing reproducer on the finding and land the permanent passing regression with its product fix. Reuse the fuzzer when the order of delivery matters. [Shared-edit decisions](https://github.com/kyleve/Stuff/pull/627) |
-   | Save a generation child before a required parent, then deliver its parent and stale pre-reset rows. Exercise concurrent resets and join the two heads. Cross a captured writer generation with a reset. | An incomplete DAG throws `incompleteDataGenerationHistory`. A stale expected generation throws `dataGenerationChanged`. Conflicting reset heads yield the same empty synthetic generation on both phones. A subsequent rotation names both real heads, produces a real active generation and leaves earlier history invisible. Bind generated IDs to trace-local handles at creation. Compare the synthetic ID on A and B within each run. Compare the real-head handles and effective state across replays. If raw generated UUID ordering affects the failure, preserve the actual committed images and replay them at the external boundary. |
-   | Queue a removal while the target is offline. After reconnect, deliver it alongside samples immediately before, at and after the cutoff. Retry the tombstone after a Replace, then rejoin. | Start the target controller’s change monitor before delivery. Observe its terminal runtime update and stopped scripted location source. Earlier samples remain visible, later samples stay in raw history while they belong to the active generation, and the removal remains present immediately after Replace, before redelivery. A repeated tombstone then changes nothing. In Core, retire the old controller and supply a distinct rejoining installation to the replacement. It remains idle pending explicit consent. The production sidecar creation and persistence are covered in [InstallationRecordingContextStoreTests](../../Where/WhereUI/Tests/InstallationRecordingContextStoreTests.swift). A remote check-in never enables the peer's recording. |
-   | Throw between two writes inside `perform`. In a separate trace, hold a snapshot-based mutation and commit an external same-generation change before its save and before its notification. | The injected error rolls back both writes. The overlapping mutation throws `WhereStoreReadConflictError.changedDuringTransaction`, leaves the external commit intact and discards its staged writes. A fresh decision can retry once against current data. |
-   | The recorder advances the version while the viewer waits. Select CAS conflict/refetch, three successive conflicts, a server save whose response was lost, and a receipt write failure after server success. | Only the eligible recorder publishes. The server version never decreases. Exhausted contention blocks until another refresh. A failed first receipt save cannot grant access. Successful readback and durable matching evidence admit the current version. |
-   | Cut connectivity after verification, change account or withdraw admission during a held read, and restart a viewer with a foreign, missing or higher-version receipt. | An identified same-account viewer with an exact verified receipt can reopen offline on an unavailable read. An unresolved identity, foreign receipt or higher floor cannot admit the store. A stale completion cannot restore withdrawn access. |
+The proposed `SyncFaultTests` should begin with explicit scenarios. Record the state while delivery is interrupted, the operation that failed or was rejected, and the state after recovery. An unused fault script, an unexpected throw or a schedule that runs out before reaching its target fails the test.
 
-2. Reuse [persistent-history fixtures](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift), [service output spies](../../Where/WhereCore/Tests/WhereServicesTests.swift) and the [compatibility counterexamples](../../Where/Specifications/CompatibilityPublication/README.md). For a restart trace, use a separate temporary on-disk database with `cloudKitDatabase: .none` per phone, shut down services, release store/container references, and reopen the same file with a fresh store, context and subscriptions. Retain committed state, the transport’s queue and row-identity mappings, and the intended installation sidecars/receipt. Re-resolve local row references against the reopened store. Drop in-flight operations and subscriptions with the old scope. A coordinator-only relaunch recreates the coordinator against the retained receipt and shared server. This exercises reconstruction at an explicit boundary. Process termination and Apple delivery timing belong in device validation.
-   Keep each regression at the entry point that can reproduce the failure. In the [onboarding and shared-edit plan](https://github.com/kyleve/Stuff/pull/627), B waits for a scoped import, reads A’s two saved regions into the regular picker and continues unchanged. A late third region, a one-field appearance edit and a failed read with Retry distinguish this flow from an intentional removal in Settings. Keep that regression in `WhereUITests` through `OnboardingFlowModel`. Similarly, the owning suites verify that Backup Merge keeps the phone’s conflicting manual day and reports it, and that deleting a manual entry preserves GPS corrections until explicit Restore to GPS. Reuse the two-store replay when delivery order matters. Product fixes remain in their linked issues.
-3. Pair deterministic scenario selection with a bounded generator that starts in a legal state and varies one or two fault boundaries per run. At each step check safety against independently declared expected values or relationships. Check cross-phone convergence only after all required batches are delivered, all holds released, and observed projections settled. An unacknowledged boundary at the watchdog deadline is a harness failure. Include a negative control with a deliberately omitted delivery or withdrawn access to demonstrate that each corresponding checker detects the defect.
-4. Preserve the original explicit trace, seed, first violating step, invariant name, expected and observed semantic state, and source revision. Replay twice from fresh fixtures. First shorten the sequence by hand into a named test, removing steps only if causal references and the original discrepancy still hold. The developer needs a small, independently replayable regression. If real traces make manual reduction expensive, consider a bounded reducer that drops chunks and simplifies payloads, retains the shortest successful candidate and always preserves the original. An unstable replay calls for investigation before attributing a failure to Where.
-5. For an observed bug, find or file its Linear issue with the synthetic reproducer. Turn the reduced trace into a named Swift test with explicit operations and independently justified expectations in the owning suite or `SyncRegressionTests`. Record a failing run against the affected revision and the same test passing with the fix. Keep the regression alongside the fix under normal review. Track an unresolved policy or unfixed defect with its replay evidence in Linear. If a required default witness finds a real divergence, keep the failing case on the working branch. Pause the dependent step until the fix and any needed policy decision can land with its regression. Keep independently verified groundwork reviewable. Do not land a known-red suite or bless the failing output to make it green. Demonstrate the workflow with a temporary injected fault if no real product bug is found.
-6. Start with at most eight fixed generation seeds and 24 actions per generated trace, plus the directed witnesses. Run two-store scenarios serially inside a case. Measure the new suites with warm products on the same simulator three times and report their median and slowest test. Target at most 10 seconds of added warm test execution. Reduce random breadth before sacrificing a directed witness and record the measured bound. Document replay and exploration under [WhereCore testing](../../Where/WhereCore/README.md#testing). Use a named test containing a literal trace for durable replay across generator changes.
+#### Can a correction arrive before its visit?
+
+First create valid inputs. A records the GPS point. B receives it, corrects it with recording off, and sends the correction to A. Verify the report and the raw authors on both phones.
+
+Now replay those same committed rows into an empty store. Deliver the correction first, hold back the device profiles and reopen before the sample arrives. The correction must survive the wait. Once the sample arrives, verify its effect on the report. Repeat a delivery and reopen again. A should remain the recorder and B the editor.
+
+Existing cases cover missing source IDs, disagreement between evidence and assertion authors, and failures when reading raw backup data. Keep those as controls. [Correction tests](../../Where/WhereCore/Tests/SampleCorrectionCoordinatorTests.swift) · [Raw store checks](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift)
+
+#### Do reports and reminders catch up after a burst of imports?
+
+Disconnect the phones and write a different entry on each. Both local edits must remain readable. Delay, reorder and retry the deliveries, then issue several import notifications together. Where can process multiple commits in one refresh.
+
+Once delivery finishes, verify both reports retain both edits. Set the same clock and calendar on each phone. Use the existing scheduler and widget test doubles to wait for the expected final contents. [Persistent history tests](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) · [Service output tests](../../Where/WhereCore/Tests/WhereServicesTests.swift)
+
+#### Which edit should win?
+
+**A note or a single trip field.** Have both disconnected phones change the same value at known, different UTC times. Deliver the earlier edit first on one phone and last on the other. Repeat one delivery. Check that both retain the later original edit and its author. Run this against current behavior as soon as the fixture supports it.
+
+Where can advance a stay’s stored revision timestamp past a known revision to keep revisions ordered. Include a case where this changes the apparent order. Compute the expected winner from the original times supplied by the trace. For an exact tie, require both phones to choose the same value and author. The existing revision-ID convention is a candidate tie-break.
+
+Also edit different fields independently. Preserve both compatible edits and validate the resulting trip dates. Keep a failing reproducer with the finding and land the permanent regression with the product fix. [Shared-edit decisions](https://github.com/kyleve/Stuff/pull/627)
+
+**Two replacements for the entire day.** Each phone independently records an authoritative account of Friday before seeing the other. Deliver both rows in opposite orders. The final reports must agree. On divergence, save both inputs, both computed days and their audit histories. Selecting a particular winner is the deferred product decision in Q-03. [Questions and decisions](README.md#questions-and-decisions)
+
+### Exercise resets, removals and overlapping writes
+
+#### Can old history reappear after a reset?
+
+Where groups records into generations so it can tell which history still applies after Reset or backup Replace. Each new generation refers to its parents. Two phones can reset independently, leaving two latest generations, also called heads.
+
+- Deliver a child before a required parent. Reading the incomplete history should throw `incompleteDataGenerationHistory`. Deliver the parent, then older rows. Verify that earlier history stays hidden.
+- Start a writer, reset, then try to commit against the generation the writer originally saw. Expect `dataGenerationChanged`.
+- Reset independently on both phones and deliver both heads. Until a later operation joins them, both stores should select the same empty synthetic generation. Rotate again. The new real generation must name both actual heads as parents, become active and keep earlier history invisible.
+
+Give each generated ID a name in the trace when it is created. Within a run, compare the synthetic ID directly on A and B. Across runs, compare the named real heads and their effects because fresh UUIDs can differ. If UUID ordering itself triggers the defect, retain the actual committed rows and replay them through the external save used in phase 01.
+
+#### What happens when a removed device reconnects?
+
+Remove the target while it is offline. Start its controller’s change monitor before delivering the removal record. On reconnect, verify that the controller reports its terminal state and stops the scripted location source.
+
+Deliver GPS samples from just before, exactly at and just after removal. The earlier sample remains visible. The target’s samples at and after the cutoff stay hidden from reports while remaining in raw history for the active generation. [Cutoff tests](../../Where/WhereCore/Tests/RecordingDeviceRemovalFilterTests.swift)
+
+Perform backup Replace. Immediately verify that the removal record survived, **before** sending it again. Otherwise the retry could repair the very loss the test needs to detect. Sending the same removal again should have no effect.
+
+In Core, retire the old controller and give its replacement a distinct installation identity. Rejoining should leave it idle until the user consents. A remote check-in cannot enable recording on the other phone. The UI suite already covers creation and persistence of this device-local identity. [Installation context tests](../../Where/WhereUI/Tests/InstallationRecordingContextStoreTests.swift)
+
+#### Can a stale edit commit before the app hears about a change?
+
+First throw between two writes inside `perform` and verify both roll back. Then pause a mutation based on a snapshot. Commit a separate change in the same generation before the paused operation saves. Hold back the notification about that external commit.
+
+The paused operation should throw `WhereStoreReadConflictError.changedDuringTransaction`, discard its staged writes and preserve the external change. Read the current state before deciding whether to retry once.
+
+### Exercise account compatibility
+
+The server records the account’s required version. Each installation keeps a receipt recording what it verified. This creates two distinct failure points. The server can accept an update even if the recorder never receives the response, and the phone can see success but fail to save its receipt.
+
+Use the existing compatibility examples to exercise the following cases. [Compatibility counterexamples](../../Where/Specifications/CompatibilityPublication/README.md)
+
+- **Competing updates.** Let an eligible recorder advance the version while a viewer waits. Change the server record between a read and a conditional save. Test a successful refetch, then three successive conflicts. Only the eligible recorder may publish. The server version must never decrease. After repeated contention exhausts retries, block access until another refresh.
+- **Uncertain publication.** Lose the response after a successful save. Separately fail the first receipt write after server success. That failed receipt cannot grant access. Verify that reading back the current version and saving matching evidence allows access.
+- **Offline access.** Disconnect after verification and restart the viewer. When the server read is unavailable, an identified viewer can reopen with an exact verified receipt for this account. Check that unknown identity, a missing or foreign receipt, and a higher required version each prevent access.
+- **Account change during a read.** Hold the response, then switch accounts or withdraw access. Deliver the old response. It must leave the withdrawal in force.
+
+### Reopen stores without losing the conditions of the test
+
+A restart should tell us whether Where can reconstruct its state. A reference to a pre-restart context could make an in-memory value appear durable. For these cases give each phone its own temporary database on disk with `cloudKitDatabase: .none`.
+
+1. Stop services and subscriptions. Drop pending in-process operations and release references to the old store and container.
+2. Keep the database file, queued deliveries, row identity mappings and the intended local installation data and receipt.
+3. Open the same file with fresh store, context and subscriptions. Resolve local row references again. For a coordinator-only restart, recreate just the coordinator against its retained receipt and shared server.
+
+Actual process termination and the timing of Apple delivery belong in signed device validation.
+
+### Vary schedules and turn a failure into a permanent test
+
+Once the explicit scenarios work, start the generator from a legal state and vary one or two interruption points per run. At each step check independently specified values or relationships. Expect both phones to agree only after every required batch has arrived, all holds have cleared and the reports have settled.
+
+Prove the test reached its intended failure and recovery. For example, deliberately omit a delivery and check that the missing value is detected. Withdraw access and check that an incorrect grant would fail. If a required operation never acknowledges completion before the watchdog deadline, report a failure in the test setup.
+
+When a run exposes a discrepancy, preserve enough evidence to debug it and verify a fix.
+
+1. Save the original action list, seed, source revision, first failing step, violated expectation and actual and expected values. Replay twice from fresh stores. Investigate an unstable replay before attributing the defect to Where.
+2. Shorten the trace by hand. Remove actions only while the remaining references make sense and the same discrepancy recurs. If that becomes costly, consider a bounded reducer that removes chunks and simplifies values. Keep the shortest reproducer it finds alongside the original.
+3. Find or file the Linear issue with the synthetic reproducer. Turn the short trace into a named Swift test in the owning suite or `SyncRegressionTests`. State the expected behavior independently. Record the failure on the affected revision and the same test passing with the fix. Land the regression with the fix under normal review.
+4. If a required case still fails or needs a policy decision, retain its evidence in Linear and the failing test on the working branch. Pause the dependent step. Independently passing groundwork can go through review. Preserve the expectation and require a passing suite before landing. If the trial finds no product defect, demonstrate the workflow with a temporary injected fault.
 
 ## Acceptance and verification
 
-Run from the repository root. Names below are the proposed test entry points.
+These are starting budgets and proposed test names. Refine them using phase 01’s measured cost. Run the following commands from the repository root.
 
-| Requirement | Check | Expected evidence |
-| --- | --- | --- |
-| R-04 | `./test --only WhereCoreTests/SyncFaultTests`, followed by `./test WhereCoreTests` | All directed witnesses reached, typed failures matched, injected side effects observed, recovery and teardown completed. |
-| R-05 | `./test --only 'WhereCoreTests/SyncRegressionTests/<namedTest>()'` with the actual generated regression name | Original and shortened traces reproduce the same failure twice. The named test turns red against the defect or temporary negative control and green when restored or fixed. |
-| R-06 | `TEST_RUNNER_WHERE_SYNC_FUZZ_SEED=1000 TEST_RUNNER_WHERE_SYNC_FUZZ_COUNT=32 ./test --only WhereCoreTests/SyncFaultTests` | The suite reports seeds 1000–1031. A repeated selected seed produces the same operation trace. Verify these inputs arrive inside the hosted test via the runner's documented `TEST_RUNNER_` prefix. Reject invalid ranges or counts above 256. Without overrides the suite runs the fixed corpus. |
-| R-06, X-01–X-03 | Run the default `./test --all` once after focused verification. Inspect the measured suite results and change set. | Both bundled and focused runs discover the suite, the warm execution budget is recorded, and the change uses synthetic test data and isolated local state throughout. |
+**Failure coverage (R-04).** Run `./test --only WhereCoreTests/SyncFaultTests`, followed by `./test WhereCoreTests`. Confirm each intended fault fired, the exact expected error or effect occurred, and recovery and cleanup completed.
+
+**Regression replay (R-05).** Substitute the actual test name in `./test --only 'WhereCoreTests/SyncRegressionTests/<namedTest>()'`, adjusting the suite if the owning test lives elsewhere. Both original and shortened traces must reproduce the same failure twice. Show the named test failing with the defect or temporary fault and passing after the fix or restoration.
+
+**Default runtime (R-06).** Begin with the explicit scenarios plus at most eight fixed seeds and 24 actions per generated trace. Run two-store scenarios serially within each case. Measure the added suites three times on the same simulator with products already built. Record the median, slowest test and chosen limits. Aim for at most ten seconds of added warm execution. Reduce the number of random schedules first so the explicit cases still run.
+
+**Larger local runs (R-06).** Verify the runner passes its documented `TEST_RUNNER_` inputs into the hosted test. The command below should report seeds 1000 through 1031. Repeating a selected seed should produce the same operations. Reject invalid ranges and counts above 256.
+
+```sh
+TEST_RUNNER_WHERE_SYNC_FUZZ_SEED=1000 TEST_RUNNER_WHERE_SYNC_FUZZ_COUNT=32 ./test --only WhereCoreTests/SyncFaultTests
+```
+
+Run `./test --all` once with no overrides. Confirm the default cases run in both the focused and full suites, and inspect the diff for synthetic inputs and isolated state (X-01 through X-03). Document exploration and replay in the WhereCore guide, including how to keep an explicit Swift trace across generator changes. [WhereCore testing](../../Where/WhereCore/README.md#testing)
 
 ## Recovery, decisions and execution
 
-If verification stops, preserve the original trace before minimization. Ensure barriers resume on cancellation, await shutdown of every observer, and remove each temporary directory after its containers close. Resume with that trace and a fresh world. Keep prior failure evidence when updating the generator or replay helpers.
+If verification stops, preserve the original trace and prior failure evidence. Cancellation must release held operations. Await observer shutdown and close containers before removing their temporary directories. Resume from the saved trace in fresh fixtures.
 
-2026-11-29 — The requested permanent regression path uses explicit actions, so a later generator change can preserve the test's meaning. The seed and timing limits above are initial engineering budgets subject to measurement.
+On November 29, 2026 we chose explicit actions for permanent regressions because the generator will evolve. On December 2 the review moved this phase from ready to outline. Its final design depends on the working trace and runtime from phase 01.
 
-- [ ] Implement fault schedules and deterministic reachability checks.
-- [ ] Verify replay, reduction and the red/green regression workflow.
-- [ ] Measure the default corpus, verify the local controls and document usage.
+- [ ] Map each selected failure to its existing test owner. Identify the missing order of operations and verify that the test reaches it.
+- [ ] Demonstrate replay, reduction and the regression before and after a fix.
+- [ ] Measure the default suite, verify larger local runs and document usage.
 - [ ] Review and publish verified work.
 
-**Execution record and resume point.** The December 2 review moved this phase from ready to outline. Refine after 01 supplies a copyable trace, two real stores and measured warm runtime. Match each selected schedule to an existing owner and identify the one missing interleaving it proves. The counts and proposed suite names above are starting points for that refinement. Implementation awaits authorization.
+**Resume** after phase 01 supplies a copyable trace, two real stores and measured warm runtime. Use those results to refine this outline before implementation. Execution awaits authorization.

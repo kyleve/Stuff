@@ -4,21 +4,21 @@
 
 ## Deliverable
 
-An ordinary `WhereCoreTests` run creates two isolated phones, writes synthetic days and GPS samples, schedules delivery, and checks what each phone can read. A developer can paste a failing trace into a named Swift test and reproduce it from two empty stores.
+Start with one Friday GPS visit. Phone A records it while B is offline. A should immediately show the visit. After delivery, B should show the visit and identify A as the recorder. If B drops the visit, the failure should tell us which step first produced the wrong value and give us the exact Swift actions to run again.
 
-| Story | Requirement | Observable result |
-| --- | --- | --- |
-| US-02 | R-02 | Each phone has its own production SwiftData store, pending deliveries and remote-change source. |
-| US-02 | R-03 | Both phones retain independent edits after reconnecting. The suite detects loss even if both phones show the same wrong result. |
-| US-03 | R-05 | Generated and hand-written traces use the same interpreter. Explicit traces remain replayable after the generator changes. |
+Each “phone” is a separate Where store inside `WhereCoreTests`. This phase builds the smallest test that can replay the example, then uses the same operations to vary delivery order. A developer can paste a failing sequence into a named test and rerun it from two empty stores.
 
-[X-01 through X-03](README.md) limit this work to synthetic test data and the existing test target. Live accounts, signed builds, CloudKit replication internals and production hooks are outside this deliverable.
+## Why keep two stores?
 
-## Context and constraints
+Where already has a helper called `simulateRemoteDayImport`. It finds or creates a row for a day in the receiving store’s current generation. That works when the question is whether the app refreshes after a change.
 
-The existing [store factory](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) accepts a test-owned container and a [scripted remote-change source](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift). Its `simulateRemoteDayImport` helper runs a local upsert in the receiver's active generation. That helper is appropriate for consumer notification tests. Here the receiving context must preserve the source row's generation and distinguish an independent creation from repeat delivery of the same physical row. [SwiftDataStoreTests](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift) already commit rows through an external context before a notification. Follow the [WhereCore test contract](../../Where/WhereCore/Tests/AGENTS.md) and [Where testing guidance](../../Where/Guidance/testing.md).
+Now suppose both phones create a Friday entry while offline. Those are two independent rows. Merging them by date inside the test would hide any bug in how Where reads the pair. A second delivery of the very same row is different again. Where should see that row only once.
+
+Use two real stores and let the test save the incoming rows directly through a separate SwiftData context. Existing tests already make external saves this way. Preserve the source generation, which tells Where whether the row still belongs to the active history after a reset. [Store factory](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Scripted remote changes](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift) · [Store tests](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift)
 
 ## Data flow
+
+The trace is a Swift list of actions to perform in order. For each action the test runs Where’s code and independently predicts what each phone should see. This catches data loss even if both reports eventually agree on the same wrong result.
 
 ```mermaid
 flowchart LR
@@ -33,43 +33,66 @@ flowchart LR
     E --> C
 ```
 
-Start with an ordinary test in the existing bundle. Two separate `SwiftDataStore` instances and a short, explicit list of actions are sufficient. Only the test needs to remember a delivery that was withheld. Reuse the same action list for a named regression and a seeded run. The trace can be a Swift literal. A separate file format, decoder or production history recorder is unnecessary for this step. Introduce a test helper when the same action is used by more than one schedule.
+Only the test needs to hold back a delivery or decide when to notify the receiving app. Keep that state beside the action list in the existing test bundle. An ordinary Swift literal works for hand-written cases and generated failures alike. Extract helpers as schedules begin to share actions. [WhereCore test contract](../../Where/WhereCore/Tests/AGENTS.md) · [Testing guidance](../../Where/Guidance/testing.md)
 
 ## Steps
 
-1. Start with A recording one synthetic GPS sample and B reading the sample and its region after delivery. Create one `SwiftDataStore.makeContainer(storage: .inMemory)` per phone, wrap each with the existing `inMemory(modelContainer:remoteChangeSource:)` factory and give each `WhereServices.forTesting` its own explicit `InstallationRecordingContext`. Use a fixed calendar, clock, synthetic values and distinct installation IDs. Drive `DayJournal.ingest` and `addManualDay` so production code stamps the recorder or manual-day editor. An imported observation retains A’s `recordingDeviceID`; an imported manual day retains its `changedByDeviceID` even with no note or audit. The persistence observer’s local transaction-author token identifies a store instance and cannot stand in for either installation. [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) · [Factory and actor example](../../Where/WhereCore/Tests/DayJournalTests.swift)
-2. Read the committed value at the origin, then apply it on demand through a fresh external `ModelContext` on the receiving container. Schedule a scripted wake separately. Carry the source generation, payload and authors. Samples already have UUIDs. Give independently created manual rows distinct test handles only where an update, deletion or duplicate must address the same physical row. A receiver’s logical-day setter is unsuitable for this case because it reconciles by date. Keep successive versions of one physical row causal, ignore redelivery of an already applied event after a newer one, and vary the order of independent rows. Add pending work only after the originating commit succeeds, and mark a delivery applied only after the receiving save succeeds. Reuse the committed-row and remote-change examples from the [store tests](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift).
-3. Add directed schedules for independent offline writes on distinct days, independent additive creations for one day, reordered batches, duplicate delivery and rollback before commit followed by retry. For the ordinary lifecycle, A writes one manual entry, B receives it, A deliberately relabels the day with a different region and note, then removes the entry on a day without GPS points. After delivering the update and the deletion twice, B must first see the new value and then the absence. This fixture isolates row delivery from the separately planned Logged Days deletion behavior. An interrupted write stages two values in one `perform` and throws before save. Both stores must lack the failed effects and a retry must commit once.
-4. At each checkpoint derive expected membership, payloads and authors from the actions the test requested and the deliveries that succeeded. Compare with the real report and raw values from `readSnapshot`. A bug that loses A’s sample on both phones must fail even if their reports agree. Keep checks for raw IDs and attribution where an archive, correction or consumer uses them. Permit wake coalescing and compare the observable final value after the signal. An observer ping by itself cannot establish preservation.
-5. Vary the delivery order with the seeded generator from [FlightTrajectoryGenerator](../../Where/WhereCore/Tests/FlightTrajectoryGenerator.swift). Print the concrete operations, synthetic identities, clock values, delivery order, seed, first failing step, invariant and observed and expected values. A developer must be able to paste the trace into a named Swift test and replay it from fresh stores even after changing the generator. Preserve actual committed fields if a generated identity affects a winner. Incompatible whole-day overrides remain a divergence probe. [Plan 02](02-faults-and-regressions.md) expands the schedules and covers reduction to a permanent regression.
+### 1. Record and deliver Friday’s visit
+
+Give each phone its own `SwiftDataStore.makeContainer(storage: .inMemory)`. Wrap it with `inMemory(modelContainer:remoteChangeSource:)` so the test can signal when the app learns about incoming changes. Give each `WhereServices.forTesting` a distinct `InstallationRecordingContext` and installation ID. Fix the clock and calendar and use synthetic inputs.
+
+Record the visit through `DayJournal.ingest`. For the manual entries below, use `addManualDay`. These production writers stamp the installation that made the change. The persistence observer also identifies the local store instance that wrote a transaction. That identifier serves a different purpose. B can write an incoming transaction locally while A remains the recorder. [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) · [Test setup](../../Where/WhereCore/Tests/DayJournalTests.swift)
+
+Deliver the visit in three separately observable steps.
+
+1. After A’s commit succeeds, read the stored values and queue the delivery. A failed write adds nothing to the queue. Verify B still has no visit before delivery.
+2. When the trace allows delivery, save the row in a fresh external `ModelContext` on B. Copy the generation, payload and author. Mark the delivery complete only after B saves. Confirm B can already read the row.
+3. Signal B’s remote-change observer. Wait until B’s report reflects the visit and its region. Several commits can share a single notification, so check the final contents even when the number of notifications varies.
+
+At each checkpoint, compare `readSnapshot` and the production report with the effects the trace requested and the deliveries that actually succeeded. Derive expected membership, values and authors independently of the rows Where returned. Include the raw identifiers used by archives, corrections and readers. A visit must retain A’s `recordingDeviceID`. A manual entry must retain its `changedByDeviceID` even if it has no note or audit entry.
+
+### 2. Distinguish a new row from a retry
+
+A sample already has a UUID. For manual rows, assign a short test name when the trace needs to target the same row for an update, deletion or retry. The two independent Friday entries get different names. Preserve the order of successive versions of one row. If an older delivery repeats after a newer update, keep the newer version.
+
+Exercise these cases with explicit action lists before varying the order automatically.
+
+- **Independent days.** Disconnect the phones. A records Friday and B adds Saturday. Deliver in both orders and repeat a batch. Each report should contain both days.
+- **Two additions on Friday.** Give each phone a different additive entry for the same day. After delivery both contributions should survive. The question of which conflicting whole-day replacement should win is tracked separately in Q-03.
+- **Edit and remove one entry.** Use a day with no GPS samples so the result depends only on the manual entry. A creates the entry and B receives it. A changes its region and note. Deliver that update twice and check B’s new values. A removes the entry. Deliver the deletion twice and check that B no longer shows it. Logged Days has separate product tests for retaining GPS corrections.
+- **Rollback and retry.** Stage two values in one `perform` and throw before saving. Check both stores for any effect of the failed operation. Retry and verify one successful commit.
+
+### 3. Vary the order and keep each failure replayable
+
+Use the seeded generator from the flight tests to choose legal orders for independent rows and batches. A seed lets us repeat a run while the generator stays the same. To reproduce a bug months later, print the actual action list as a Swift literal. Include the synthetic identities, clock values and delivery order. If a generated ID affects which change wins, preserve the committed fields needed to recreate that choice. [FlightTrajectoryGenerator](../../Where/WhereCore/Tests/FlightTrajectoryGenerator.swift)
+
+Alongside the trace, report the seed, the first failing step, the expectation that failed and the observed value. For example, a missing Friday visit should identify the phone and sample that disappeared. [Phase 02](02-faults-and-regressions.md) describes how to shorten the sequence and keep it as a permanent regression test.
 
 ## Acceptance and verification
 
-Run commands from the repository root during implementation.
+These checks cover US-02 (detect two-device failures) and US-03 (keep them reproducible). Run commands from the repository root during implementation. [Requirements and exclusions](README.md#user-stories-and-requirements)
 
-| Requirement | Procedure | Expected evidence |
-| --- | --- | --- |
-| R-02, R-03 | Run `./test --only WhereCoreTests/SyncFuzzerTests --only WhereCoreTests/StoreRemoteChangeSourceTests`. | Every required transition has an executed witness. The receiver can read the committed batch before its wake. Existing external-author coverage passes. |
-| R-03 | Locally suppress one expected incoming sample, then locally collapse independent same-day rows into one. Run the focused suite for each mutation and restore the adapter. | The first run reports the missing sample. The second reports the lost day assertion. Both identify the first affected step. Repeat the correct suite successfully. These controlled changes verify the checker itself and stay outside the product. |
-| R-05 | Replay one emitted trace twice as a Swift literal from fresh stores and compare step evidence. With the first mutation active, repeat after changing which seed the generator would select. | Both replays retain the same projected state and the mutation fails at the same step. Commit a named passing literal regression case demonstrating the workflow. |
-| R-02, X-01–03 | Run `./test WhereCoreTests` and `./swiftformat --lint`. Inspect the final diff and record default seed count, maximum steps and the focused suite's duration on the simulator. | The bounded corpus runs in ordinary unit tests. Fixtures and the interpreter live in test sources. |
+1. **Run the ordinary cases (R-02, R-03).** Run `./test --only WhereCoreTests/SyncFuzzerTests --only WhereCoreTests/StoreRemoteChangeSourceTests`. Record where each required transition actually occurred. In particular B must be able to read an incoming batch before its notification. Keep the existing tests for writes from another store instance passing.
+2. **Demonstrate that the checks catch loss (R-03).** Temporarily drop an expected incoming sample in the test adapter. In a separate run, collapse two independent same-day rows into one. The focused suite should name the missing sample or lost contribution at the first affected step. Restore the adapter and confirm the suite passes.
+3. **Reproduce the failure (R-05).** Paste one emitted trace into a named test. Run it twice from fresh stores and compare the values at each step. With the dropped-sample fault active, change which seed the generator would choose. The literal must still fail at the same step. Remove the fault and commit the passing example.
+4. **Check the default run and scope (R-02, X-01 through X-03).** Run `./test WhereCoreTests` and `./swiftformat --lint`. Record the default seed count, maximum trace length and focused simulator runtime. Verify the ordinary bundle runs the bounded cases. Keep the interpreter, synthetic data and delivery controls in test sources. Live accounts, signed builds and changes to production replication are outside this phase.
 
 ## Recovery
 
-On a failure, save the concrete trace before changing the generator. Replay it from fresh replicas and determine whether the first discrepancy is an illegal schedule, a faulty expectation or a Where defect. Keep a discovered defect reproducible and link it to its Linear issue. Preserve the failing case for the fix's regression test. A scope or product-policy decision returns to the overview before changing an expectation.
+Save the trace before changing the generator. Replay from fresh stores and inspect the first discrepancy. Could that order actually occur? Did the test predict the right state? If both answers are yes, keep the reproducer with the Where defect in Linear and use it for the fix’s regression test. Resolve any policy or scope change in the overview before adjusting the expectation.
 
 ## Decisions and revisions
 
-November 29, 2026. The requested unit-test coverage uses independent stores and an explicit trace. The checked-in [LifecycleKit fuzzer](../../Shared/LifecycleKit/Tests/LifecycleRunnerFuzzTests.swift) provides a precedent for fixed seeds and independent expectations.
+November 29, 2026. The unit-test request calls for independent stores and repeatable inputs. The existing LifecycleKit fuzzer demonstrates how to use fixed seeds and independent expectations. [LifecycleKit example](../../Shared/LifecycleKit/Tests/LifecycleRunnerFuzzTests.swift)
+
+December 2. The review incorporated the merged authorship fields. Starting with a literal list of actions lets the first case work without a trace decoder or a general transport model for every record type.
 
 ## Progress and execution record
 
-- [ ] Implement the replay format, replicas, delivery adapter and reference expectations.
-- [ ] Add common-path witnesses and generated schedules. Verify replay, negative controls and normal bundle execution.
-- [ ] Review and publish verified implementation and timing evidence.
-
-December 2 review used the merged authorship model and removed the up-front trace decoder and per-record transport machinery from the first case. Preserve the concrete cross-phone sequence as the replay contract. Planning review covers design only. Implementation, checks and measured timing await authorization.
+- [ ] Follow one visit through both real stores and check the result independently.
+- [ ] Exercise the common cases, vary delivery order and prove the suite detects both deliberate faults.
+- [ ] Verify literal replay and ordinary bundle execution. Review and publish the implementation with simulator timings.
 
 ## Resume point and outcome
 
-Begin with one explicit A-to-B sample write and delivery. Follow it from the origin's real commit to the receiver's raw sample and report assertions before adding more schedules. Implementation has not started.
+Implementation awaits authorization. Begin with the A-to-B visit and verify B’s raw sample and report before adding more schedules.
