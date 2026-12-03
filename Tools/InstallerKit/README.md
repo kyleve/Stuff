@@ -51,7 +51,7 @@ The in-app update page is optional and can be added separately.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
-   Call `bash "$SRCROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 
@@ -205,6 +205,11 @@ Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 
 ## Publication contract
+
+Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through
+`StuffApps.xcworkspace` in the selected source checkout. The root
+`Stuff.xcodeproj` contains the Swift package. Merge `main` into branches that
+predate the workspace split before requesting an installable build.
 
 On PRs that change project generation, signing, or the build toolchain, the
 macOS CI job generates the exact PR source and checks the project, workspace,
