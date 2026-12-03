@@ -1,30 +1,33 @@
 # Reduce ordinary iOS test runtime
 
-## Planning checkpoint
+After the [snapshot performance work](../2026-11-18-snapshot-performance/README.md), developers could still spend a minute waiting for the ordinary iOS tests after the image comparisons finished. Two expensive tests did useful work. One zoomed a real Calendar through changes in width and motion settings. The other built demo years with every combination of data issues. We wanted the same failures to surface sooner.
 
-On November 20 the owner selected both Time Profiler findings for implementation as separate PRs into `main`. This follows the [snapshot performance work](../2026-11-18-snapshot-performance/README.md). The two experiments apply to ordinary iOS tests. They share a baseline and have independent implementations, branches, checks and merge order. The numbered records in this directory own measured results, review and delivery.
+Three passing CI runs put Calendar zoom first at 63–71 seconds and the demo issue test second at 24–25 seconds. In the [last of those runs](https://app.circleci.com/workflow/75b4d836-dd45-4a9b-87e3-86222eb101bc/job/3cd2c380-3c96-4784-8b45-627847f44c65), the unit worker consumed 1,792 credits. We started by looking for work the app repeated during those tests. A second survey found two cheaper ways to set up tests, and a final trial measured how much time went into launching separate test hosts.
 
-PRs [549](https://github.com/kyleve/Stuff/pull/549) and [548](https://github.com/kyleve/Stuff/pull/548) have merged. On November 20 the owner selected the early-January fixture from the remaining-suite profile. [Plan 04](04-demo-fixture-clock.md) records the eleven cases and their verification. Published in [PR 553](https://github.com/kyleve/Stuff/pull/553). [STU-340](https://linear.app/kve/issue/STU-340)
+## What merged
 
-| Deliverable | Outcome | Owner and execution branch |
+| Change | Measured result at the time | Delivery |
 | --- | --- | --- |
-| [01. Demo journal batch · PR 549](https://github.com/kyleve/Stuff/pull/549) · [reviewed plan](https://github.com/kyleve/Stuff/blob/26745d86c/Plans/2026-11-20-ios-test-performance/01-demo-journal-batch.md) · [STU-203](https://linear.app/kve/issue/STU-203) | US-01 / R-01. Seed the same demo world and publish its final derived data once. | Demo implementation agent, `perf/demo-journal-batch` |
-| [02. Calendar zoom layout · PR 548](https://github.com/kyleve/Stuff/pull/548) · [reviewed plan](https://github.com/kyleve/Stuff/blob/53c2bdf40/Plans/2026-11-20-ios-test-performance/02-calendar-zoom-layout.md) · [STU-338](https://linear.app/kve/issue/STU-338) | US-02 / R-02. Reduce rendering work while retaining the same zoom interactions and images. | Calendar implementation agent, `perf/calendar-zoom-layout` |
+| [01. Publish the finished demo year once](01-demo-journal-batch.md) | The local demo suite took 15.745 seconds less. | [PR 549](https://github.com/kyleve/Stuff/pull/549) · [STU-203](https://linear.app/kve/issue/STU-203) |
+| [02. Keep each month mounted through zoom](02-calendar-zoom-layout.md) | The existing local Calendar suite saved 3.103 seconds on average. | [PR 548](https://github.com/kyleve/Stuff/pull/548) · [STU-338](https://linear.app/kve/issue/STU-338) |
+| [03. Read native insets after layout](03-native-insets.md) | The local geometry test saved 7.307 seconds across twelve configurations. | [PR 552](https://github.com/kyleve/Stuff/pull/552) · [STU-339](https://linear.app/kve/issue/STU-339) |
+| [04. Give demo lifecycle tests a January clock](04-demo-fixture-clock.md) | Eleven local cases saved a combined 8.375 seconds against a November clock. | [PR 553](https://github.com/kyleve/Stuff/pull/553) · [STU-340](https://linear.app/kve/issue/STU-340) |
+| [05. Share one host across twelve libraries](05-group-library-test-host.md) | The CI unit test phase finished 58.042 seconds sooner. The full workflow cost 279 more credits in that pair. | [PR 554](https://github.com/kyleve/Stuff/pull/554) · [STU-342](https://linear.app/kve/issue/STU-342) |
 
-The primary agent owns the completed-diff reviews and PR handoff. Compare like-for-like, unprofiled runs and report sample weights separately. Verification and publication for either branch can proceed independently.
+These comparisons answer different questions. The CI worker also runs the local cases, so adding those savings together would count some work twice. The last comparison also included an extra inventory check on the builder. A [later experiment](../2026-11-21-snapshot-inventory/README.md) moved that check to the unit worker.
 
 ## Evidence and decisions
 
-Three passing CI runs ranked Calendar zoom first at 63–71 seconds and the demo issue-category matrix second at 24–25 seconds. On the latest run the iOS unit worker used 1,792 credits and finished about a minute after snapshots. A local control at the same tree as `798c61cc4` passed all 22 tests. Absolute simulator times depend on the runner. [CircleCI unit job](https://app.circleci.com/workflow/75b4d836-dd45-4a9b-87e3-86222eb101bc/job/3cd2c380-3c96-4784-8b45-627847f44c65)
+On November 20 the owner chose separate experiments for the two profile findings. We reviewed both plans against `798c61cc4` and ran all 22 tests locally on the same source tree. They passed. The implementation agents could work and land independently on `perf/demo-journal-batch` and `perf/calendar-zoom-layout`. The primary agent coordinated independent review and publication.
 
-Q-01 (closed). The demo spends time rebuilding widget history after intermediate writes. One transactional import can exercise the production services while retaining all issue masks. Q-02 (closed). The Calendar trace included substantially more SwiftUI layout work than test-side element lookup. Preserve the six real zoom cycles across both widths and motion preferences. Both decisions follow the measured profiles and the owner's November 20 request.
+Both experiments kept CI scheduling, worker counts and parallelism fixed. Time Profiler suggested where to look. The decision to keep each change depended on correctness checks and elapsed time in comparable runs without profiling.
 
-Reviewed against main `798c61cc4`. Each numbered plan defines a bounded experiment and the checks that determine whether to retain it. X-01 preserves data and audit semantics. X-02 preserves Calendar coverage, motion and rendering. Both exclude changes to CI scheduling, worker count and parallelism.
+**Q-01 (closed). Why change the demo writer?** Each manual entry caused the widget to rebuild a history that the next entry would change again. We wanted faster demo setup (US-01, R-01) while preserving the data and its audit history (X-01). [Plan 01](01-demo-journal-batch.md) verified that each entry retained its own audit record and that a failed correction left no partial day data.
 
-## Native child safe-area follow-up
+**Q-02 (closed). Where did Calendar spend its time?** SwiftUI layout appeared much more often in the trace than the test's element searches. We wanted faster zoom (US-02, R-02) while keeping the real interactions and images intact (X-02). The trace gave us a reason to look inside the renderer. The first drawing change shifted a visible pattern. [Plan 02](02-calendar-zoom-layout.md) explains why retaining the source months worked better.
 
-The November 20 suite survey measured two unnecessary visual settling passes around a read-only UIKit geometry check. The owner selected the measured change for a separate PR to main. [Plan 03](03-native-insets.md) records the twelve configurations and acceptance evidence. Published in [PR 552](https://github.com/kyleve/Stuff/pull/552). [STU-339](https://linear.app/kve/issue/STU-339)
+## Planning checkpoint
 
-## Shared test host trial
+The owner added the independent native inset and demo clock changes on November 20 after reviewing the remaining tests. The clock comparison includes the journal change in both versions. On November 21 the owner selected the shared host trial on top of the first four merges.
 
-The November 21 trial grouped twelve libraries into one host for full iOS runs. The paired CI unit worker used 298 fewer credits and ran its test phase 58 seconds faster. The rollout's complete native workflow used 279 more credits, including an extra snapshot inventory check on the builder. [Plan 05 and state isolation results](05-group-library-test-host.md) · [PR 554](https://github.com/kyleve/Stuff/pull/554) · [STU-342](https://linear.app/kve/issue/STU-342)
+All five plans are complete. The December 2 documentation review traced the merges, source and regression tests through `e7f6b738b`. The numbers above come from the original runs. No implementation step remains. Estimating recurring whole-workflow savings from grouping alone would require another matched comparison.
