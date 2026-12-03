@@ -1,50 +1,29 @@
-# External skill layout repair
+# Repair duplicate skill packages without changing their revision
 
 Status: complete
+
 Dependencies: [01](01-guidance.md)
-Requirements: R-03; exclusions X-01 through X-04 from the [overview](README.md).
 
-Read the [shared contracts and recovery](README.md#shared-contracts-and-recovery) for this deliverable.
+Scope: [US-03, R-03 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
-## Steps
+The pinned Swift Testing package shipped a standalone skill alongside a plugin variant. The old installer saw the top-level `SKILL.md` and skipped the package, so rerunning setup left two discoverable entries. A clean install and a repair both needed to produce one entry at the same revision.
 
-1. Add optional manifest `exclude` paths and configure Swift Testing's nested `skills` and `.claude-plugin` directories.
-2. Share source/layout validation across add, install, and update operations.
-3. Repair invalid existing layouts at their pinned revisions. Stage and validate before FileTransaction replacement.
-4. Test fresh installation, repair, idempotency, invalid inputs, and failure recovery; regenerate attribution and mirrors.
+## Select the useful files before walking the package
 
-## Acceptance and verification
+The [manifest](../../.agents/external-skills.json) still pins `swift-testing-pro` to `2d6bba14a3c8bf3694f218b92fffe617c41ae43e`. It excludes `skills` and `.claude-plugin` for that package. The real plugin tree contained a symlink. Ignoring files only after traversing the tree would still encounter it. The [installer](../../Tools/agent_skill_installer.rb) skips excluded paths before descending and rejects symlinks in the retained package.
 
-Run focused Ruby installer tests and public-command contracts with fake repositories and temporary directories.
-Verify failed fetch, copy, or replacement leaves the prior skill intact.
-Run the real pinned install; verify exactly one Swift Testing entry point and repeat installation without changes.
-Run `./attribution` and `./attribution --check`.
+[Skill validation](../../Tools/agent_skill.rb) keeps exclusions inside the selected directory and protects the root entry. Add, install, and update all require a single entry whose declared name matches the manifest. Install leaves valid layouts alone and fetches missing or invalid ones at their pin. Update can deliberately select newer revisions.
 
-## Progress
+## What happens when installation fails?
 
-- [x] Implement the steps.
-- [x] Verify acceptance and record evidence.
-- [x] Review and publish the deliverable.
+The installer stages and validates the candidate before replacing anything. When a pin changes, [FileTransaction](../../Tools/file_transaction.rb) commits the directory and manifest together. A failed fetch or copy leaves the previous installation available. A failed replacement rolls back changes. If restoration fails, keep the recovery files and inspect both errors before retrying.
 
-## Execution record
+This guarantee applies to one replacement. [06](06-native-claude.md) explains why an earlier successful Claude migration survives a later fetch failure.
 
-2026-11-14: approved plan recorded; execution authorized by the user.
+## Evidence from the repair
 
-2026-11-14: implemented shared metadata/layout validation, explicit exclusions, pinned repair, and staged directory/manifest replacement.
-The real pinned package contained a symlink inside its excluded plugin tree. Exclusions now prevent traversal and copying of that tree.
-Symlinks outside exclusions remain rejected. Regression fixtures cover both cases.
-Focused installer, orchestration, command, and transaction checks passed: 24 tests and 163 assertions before the final added outside-target assertion.
-Public command contracts passed separately: 2 tests and 130 assertions outside the sandbox.
-The sandbox run hit unrelated Xcode diagnostics from snapshot-shards help.
-The real install retained Swift Testing revision `2d6bba14a3c8bf3694f218b92fffe617c41ae43e` and produced one entry point in each source/mirror tree.
-A second install emitted no changes. Attribution regeneration and its offline check passed; the report remained unchanged.
-Independent review will cover the complete tooling change with deliverable 03.
+The implementation in `635682573` repaired the real install at the original pin. Each of the then-separate source and Claude trees contained one entry. A second install made no changes. `./attribution` and `./attribution --check` passed with an unchanged report.
 
-2026-11-14: the complete branch review is now recorded in deliverable 03. No installer findings remain.
-Implementation and verification are complete; publication is the remaining blocker.
+The initial Ruby selection passed 24 tests and 163 assertions before the final assertion about the excluded symlink target. [Installer fixtures](../../Tools/Tests/agent_skill_installer_test.rb) cover that target, rejected symlinks elsewhere, and injected copy and replacement failures. [Sync tests](../../Tools/Tests/sync_agents_test.rb) cover repair and repeat installation. Public command contracts passed 2 tests and 130 assertions outside the sandbox after unrelated Xcode diagnostics from snapshot-shard help.
 
-2026-11-14 publication: the user explicitly approved public publication. The reviewed branch is published in [PR #499](https://github.com/kyleve/Stuff/pull/499), ready for review.
-
-## Resume point
-
-Implementation is delivered. Continue any PR feedback through github-workflow. Linear linking remains unavailable without credentials.
+[03](03-validation.md) records the final combined run and independent review. [PR #499](https://github.com/kyleve/Stuff/pull/499) merged the repair. No follow-up installation is required for this plan.
