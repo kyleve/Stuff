@@ -2,7 +2,7 @@
 
 **Status** `ready` · **Stories** US-01, US-02 · **Requirements** R-01, R-02 · [Overview and exclusions](README.md)
 
-Start with a disposable Development store and one manual-day edit. Use typed Where log events under a common sync scope. One describes a mirror attempt. Another summarizes the local history observed in a batch. Gate the new observer, history enumeration and emission on the targeted Development diagnostic configuration. The viewer stays behind the existing DEBUG boundary. Both event types must be readable through the current Logs viewer before building a shortcut. [WhereLog](../../Where/WhereCore/Sources/Logging/WhereLog.swift) · [Logging contract](../../Where/Guidance/logging.md)
+Start with a disposable Development store and one manual-day edit. Use typed Where log events under a common sync scope. One describes a mirror attempt. Another summarizes the local history observed in a batch. Gate this phase’s capture and log emission on the targeted Development diagnostic configuration. Keep store identification and mirror outcomes usable independently of the log sink. [Settings status](03-settings-sync-status.md) will reuse that part for a consumer outside DEBUG. The detailed history counts and export stay in Developer Logs. Both event types must be readable through the current Logs viewer before building a shortcut. [WhereLog](../../Where/WhereCore/Sources/Logging/WhereLog.swift) · [Logging contract](../../Where/Guidance/logging.md)
 
 ## Implementation and evidence
 
