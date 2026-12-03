@@ -133,6 +133,26 @@ commands:
       - validate_build_environment
       - validate_simulator_environment
 
+  install_mise:
+    steps:
+      - run:
+          name: Install official Apple Silicon mise
+          command: |
+            # The official binary supports TLS 1.3 for Sigstore's trust metadata.
+            mise_version=2026.12.1
+            mise_sha256=9f3fd6df9b3f6f54ee81091468f3fbd9f544a1f77c77a2953f850c117d23d382
+            mise_dir="$(mktemp -d)"
+            mise_archive="$mise_dir/mise.tar.xz"
+            trap 'rm -f "$mise_archive"' EXIT
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$mise_archive" \
+              "https://github.com/jdx/mise/releases/download/v${mise_version}/mise-v${mise_version}-macos-arm64.tar.xz"
+            printf '%s  %s\n' "$mise_sha256" "$mise_archive" | shasum -a 256 --check
+            tar -xf "$mise_archive" -C "$mise_dir" mise/bin/mise
+            mise_bin="$mise_dir/mise/bin"
+            "$mise_bin/mise" --version
+            printf 'export PATH=%q:%s\n' "$mise_bin" "\$PATH" >> "$BASH_ENV"
+
   prepare_builder:
     parameters:
       test_workdir:
@@ -160,12 +180,10 @@ commands:
             - restore_cache:
                 keys:
                   - swiftpm-artifacts-v2-{{ arch }}-{{ checksum "Package.resolved" }}
+      - install_mise
       - run:
           name: Install pinned tools
           command: |
-            if ! command -v mise >/dev/null 2>&1; then
-              brew install mise
-            fi
             mise trust .mise.toml
             mise install
       - when:
@@ -378,12 +396,10 @@ jobs:
             if [[ -f "$RUNNER_TEMP/eligibility/superseded-main" ]]; then
               circleci-agent step halt
             fi
+      - install_mise
       - run:
           name: Install archive tools
           command: |
-            if ! command -v mise >/dev/null 2>&1; then
-              brew install mise
-            fi
             mise trust .mise.toml
             mise install
             BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
