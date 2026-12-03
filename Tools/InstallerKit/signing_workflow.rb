@@ -80,8 +80,9 @@ module InstallerSigning
       %w[INSTALLER_REPOSITORY_URL INSTALLER_CHANNEL INSTALLER_RUN INSTALLER_ATTEMPT INSTALLER_FEED_URL].each do |key|
         arguments << "#{key}=#{ENV.fetch(key)}" if ENV[key] && !ENV[key].empty?
       end
+      workspace = File.join(@source, native_project? ? 'StuffApps.xcworkspace' : 'Stuff.xcworkspace')
       {
-        workspace: File.join(@source, 'Stuff.xcworkspace'), scheme: @descriptor.fetch('scheme'),
+        workspace: workspace, scheme: @descriptor.fetch('scheme'),
         configuration: @descriptor.fetch('configuration'), destination: 'generic/platform=iOS',
         archive_path: File.join(output, "#{@descriptor.fetch('product')}.xcarchive"),
         derived_data_path: File.join(output, 'DerivedData'), output_directory: File.join(output, 'export'),
@@ -155,10 +156,15 @@ module InstallerSigning
     end
 
     def build_settings
+      project_directory = native_project? ? 'Apps' : '.'
       JSON.parse(capture('mise', 'exec', '--', 'xcodebuild', '-showBuildSettings', '-json',
-                         '-project', File.join(@source, 'Stuff.xcodeproj'),
+                         '-project', File.expand_path('Stuff.xcodeproj', File.join(@source, project_directory)),
                          *@descriptor.fetch('targets').flat_map { |target| ['-target', target.fetch('name')] },
                          '-configuration', @descriptor.fetch('configuration'), '-sdk', 'iphoneos'))
+    end
+
+    def native_project?
+      File.file?(File.join(@source, 'Apps', 'Project.swift'))
     end
 
     def policy(*arguments)

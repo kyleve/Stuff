@@ -109,6 +109,28 @@ class SigningWorkflowTest < Minitest::Test
     @targets.each { |target| assert_nil ENV[target.fetch('environment_key')] }
   end
 
+  def test_signing_chooses_project_and_workspace_for_the_source_layout
+    workflow = InstallerSigning::Workflow.new(@actions, @options)
+    commands = []
+    workflow.define_singleton_method(:capture) do |*arguments|
+      commands << arguments
+      '[]'
+    end
+
+    workflow.send(:build_settings)
+    legacy_workspace = workflow.build_options(@output, @export_options).fetch(:workspace)
+    FileUtils.mkdir_p(File.join(@root, 'Apps'))
+    File.write(File.join(@root, 'Apps', 'Project.swift'), '')
+    workflow.send(:build_settings)
+    native_workspace = workflow.build_options(@output, @export_options).fetch(:workspace)
+
+    projects = commands.map { |arguments| arguments.fetch(arguments.index('-project') + 1) }
+    source = File.realpath(@root)
+    assert_equal [File.join(source, 'Stuff.xcodeproj'), File.join(source, 'Apps', 'Stuff.xcodeproj')], projects
+    assert_equal File.join(source, 'Stuff.xcworkspace'), legacy_workspace
+    assert_equal File.join(source, 'StuffApps.xcworkspace'), native_workspace
+  end
+
   def test_refresh_renews_expired_certificates_and_all_profiles
     @workflow.refresh
     assert_equal [:match], @actions.calls.map(&:first)
