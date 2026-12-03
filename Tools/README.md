@@ -140,6 +140,10 @@ with rollback to the icon catalogs. The icon and physical-device selection
 policies are likewise tested with temporary catalogs and captured command
 output rather than tracked assets or devices.
 
+On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
+from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
+to regenerate the tracked picker images from the app catalog.
+
 `InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.

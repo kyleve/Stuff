@@ -41,7 +41,55 @@ class IconCatalogTest < Minitest::Test
       assert_equal({ "contrast" => "high" }, manifest.fetch("icons").first.fetch("extensionMetadata"))
       assert_equal "AppIconOcean", manifest.fetch("icons").last.fetch("assetName")
       assert_path_exists File.join(fixture.app_catalog, "AppIconOcean.appiconset", "AppIconOcean-Tinted.png")
-      assert_path_exists File.join(fixture.preview_catalog, "AppIconOcean.imageset", "AppIconOcean-Dark.png")
+      assert_equal [840, 840], fixture.dimensions(File.join(fixture.preview_catalog, "AppIconOcean.imageset", "AppIconOcean-Dark.png"))
+      assert_equal [1024, 1024], fixture.dimensions(File.join(fixture.app_catalog, "AppIconOcean.appiconset", "AppIconOcean-Dark.png"))
+    end
+  end
+
+  def test_refresh_regenerates_classic_and_alternate_previews_only
+    with_fixture do |fixture|
+      fixture.add_existing_ocean
+      before = fixture.snapshot
+
+      assert_equal "Would refresh 2 icon previews.", fixture.catalog.refresh_previews(dry_run: true)
+      assert_equal before, fixture.snapshot
+      assert_equal "Refreshed 2 icon previews.", fixture.catalog.refresh_previews(dry_run: false)
+
+      after = fixture.snapshot
+      changed = before.keys.union(after.keys).reject { |path| before[path] == after[path] }
+      assert changed.all? { |path| path.start_with?("AppIconPreviews.xcassets/") }
+      assert_equal [840, 840], fixture.dimensions(File.join(fixture.preview_catalog, "AppIconClassic.imageset", "AppIconClassic.png"))
+      assert_equal [840, 840], fixture.dimensions(File.join(fixture.preview_catalog, "AppIconOcean.imageset", "AppIconOcean.png"))
+      assert_equal [840, 840], fixture.dimensions(File.join(fixture.preview_catalog, "AppIconOcean.imageset", "AppIconOcean-Dark.png"))
+      refute_path_exists File.join(fixture.preview_catalog, "AppIconOcean.imageset", "AppIconOcean-Tinted.png")
+    end
+  end
+
+  def test_refresh_leaves_existing_previews_when_an_app_icon_cannot_be_read
+    with_fixture do |fixture|
+      fixture.add_existing_ocean
+      File.delete(File.join(fixture.app_catalog, "AppIconOcean.appiconset", "AppIconOcean.png"))
+      before = fixture.snapshot
+
+      assert_raises(IconCatalog::Error) { fixture.catalog.refresh_previews(dry_run: false) }
+      assert_equal before, fixture.snapshot
+    end
+  end
+
+  def test_refresh_rejects_paths_and_duplicate_preview_names_before_staging
+    with_fixture do |fixture|
+      fixture.add_existing_ocean
+      manifest = JSON.parse(File.read(fixture.manifest))
+
+      { "../outside" => "invalid previewImageName", "AppIconClassic" => "duplicate preview icon names" }.each do |name, diagnostic|
+        manifest.fetch("icons").last["previewImageName"] = name
+        File.write(fixture.manifest, JSON.generate(manifest))
+        before = fixture.snapshot
+
+        error = assert_raises(IconCatalog::Error) { fixture.catalog.refresh_previews(dry_run: true) }
+        assert_includes error.message, diagnostic
+        assert_equal before, fixture.snapshot
+      end
     end
   end
 
@@ -221,7 +269,10 @@ class IconCatalogTest < Minitest::Test
       @project_manifest = File.join(root, "Project.swift")
       @png = File.join(root, "icon.png")
       FileUtils.mkdir_p([@app_catalog, @preview_catalog])
-      File.binwrite(png, "\x89PNG\r\n\x1A\n".b + ("\0" * 8) + [1024, 1024].pack("NN"))
+      write_png_header(png, 1024)
+      classic = File.join(@app_catalog, "AppIcon.appiconset")
+      FileUtils.mkdir_p(classic)
+      write_png_header(File.join(classic, "AppIcon.png"), 1024)
       File.write(manifest, JSON.pretty_generate(
         "formatVersion" => 3,
         "icons" => [{
@@ -240,6 +291,7 @@ class IconCatalogTest < Minitest::Test
         manifest: @manifest,
         project_manifest: @project_manifest,
         transaction_factory: transaction_factory,
+        preview_resizer: ->(_source, output, pixels) { write_png_header(output, pixels) },
       )
     end
 
@@ -247,7 +299,9 @@ class IconCatalogTest < Minitest::Test
       app = File.join(app_catalog, "AppIconOcean.appiconset")
       preview = File.join(preview_catalog, "AppIconOcean.imageset")
       FileUtils.mkdir_p([app, preview])
-      File.write(File.join(app, "marker"), "app")
+      %w[AppIconOcean.png AppIconOcean-Dark.png AppIconOcean-Tinted.png].each do |name|
+        write_png_header(File.join(app, name), 1024)
+      end
       File.write(File.join(preview, "marker"), "preview")
       data = JSON.parse(File.read(manifest))
       data.fetch("icons") << {
@@ -268,6 +322,16 @@ class IconCatalogTest < Minitest::Test
         relative = path.delete_prefix("#{root}/")
         [relative, File.directory?(path) ? :directory : File.binread(path)]
       end
+    end
+
+    def dimensions(path)
+      File.binread(path, 8, 16).unpack("NN")
+    end
+
+    private
+
+    def write_png_header(path, pixels)
+      File.binwrite(path, "\x89PNG\r\n\x1A\n".b + ("\0" * 8) + [pixels, pixels].pack("NN"))
     end
   end
 end

@@ -533,6 +533,7 @@ let project = Project(
             settings: whereHostSettings(.app, base: [
                 "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "YES",
                 "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "ASSETCATALOG_COMPILER_OPTIMIZATION": "space",
             ]),
         ),
         .target(
