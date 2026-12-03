@@ -1,44 +1,83 @@
 # Check iCloud sync in Settings and inspect activity in Developer Logs
 
-Open **Settings → iCloud Sync Status**, directly below **Privacy & Diagnostics**, to see whether Where can use iCloud and when this phone last observed a download or upload. The page uses Ivory’s grouped account and activity rows as its visual reference. [STU-362](https://linear.app/kve/issue/STU-362)
+Imagine correcting Friday’s entry from New York to Ontario on one phone. A few minutes later the other phone still shows New York. Did the first phone upload anything? Has the second phone checked iCloud since the edit? Did either phone encounter an error?
 
-On either Development phone, open **Developer → Logs → CloudKit Sync**. See when Where’s store imported or exported, how the attempt ended, and which kinds of rows changed in the local store. Export the focused timeline from each phone to compare the two runs. [STU-361](https://linear.app/kve/issue/STU-361)
+This plan gives Where two ways to investigate.
+
+- In **Settings → iCloud Sync Status**, anyone can check whether Where is using iCloud and see the last download and upload this device observed. The new row sits immediately below **Privacy & Diagnostics**. [Settings outline](03-settings-sync-status.md) · [STU-362](https://linear.app/kve/issue/STU-362)
+- In a Development build, **Developer → Logs → CloudKit Sync** will show individual attempts alongside a count of the records that changed locally. During the two-phone trial we can export the timeline from each phone and compare them. [Developer Logs outline](02-focus-and-export.md) · [STU-361](https://linear.app/kve/issue/STU-361)
+
+Both views describe what happened on the device you’re holding. That distinction matters when you want to know whether a specific edit arrived.
 
 ## What a timeline can tell us
 
-These are illustrative entries from two local files for a disposable trial. A tester edits a manual day on A and later verifies the saved value in Where on B.
+Suppose we edit Friday on phone A while phone B is open. Here’s an illustrative comparison of the two log files. Each phone records its own times in UTC.
 
-| Time (UTC) | Phone | Source | Observation |
+| Time | Phone | Source | Observation |
 | --- | --- | --- | --- |
-| 18:40:01 | A | Local store history | Manual day · 1 update by this store instance |
-| 18:40:04 | A | CloudKit mirroring | Export succeeded · 2 seconds |
-| 18:40:10 | B | CloudKit mirroring | Import started |
-| 18:40:11 | B | Local store history | Manual day · 1 update by another writer |
-| 18:40:12 | B | CloudKit mirroring | Import succeeded · 2 seconds |
+| 18:40:01 | A | Local store history | Where updated one manual day. |
+| 18:40:04 | A | CloudKit | An export succeeded after two seconds. |
+| 18:40:10 | B | CloudKit | An import started. |
+| 18:40:11 | B | Local store history | Another writer updated one manual day. |
+| 18:40:12 | B | CloudKit | The import succeeded after two seconds. |
 
-Apple reports setup, import and export events with a store identifier, event ID, timing, success and optional error. SwiftData separately reports transactions with a timestamp, author and inserted, updated or deleted persistent identifiers. The public APIs expose no common operation ID for joining the two streams. A sibling app process can also write the local store. Keep each source visible. A successful export on A establishes its local export outcome. Verifying delivery of a particular edit still requires observing the value on B. [Apple mirroring events](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event) · [SwiftData transaction history](https://developer.apple.com/documentation/swiftdata/historytransaction) · [Apple sync diagnostics](https://developer.apple.com/documentation/technotes/tn3164-debugging-the-synchronization-of-nspersistentcloudkitcontainer)
+These events are consistent with the edit arriving. To verify it, open Friday on B and check that it says Ontario.
 
-## Planning checkpoint
+Why do we need that last step? CloudKit reports an import or export for a whole store. SwiftData records individual local changes, including writes by other processes on the same phone that share Where’s database. The two sources have no common identifier that ties a particular change to an import. Even a successful import can leave Friday untouched. [Apple mirroring events](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event) · [SwiftData transaction history](https://developer.apple.com/documentation/swiftdata/historytransaction) · [Apple sync diagnostics](https://developer.apple.com/documentation/technotes/tn3164-debugging-the-synchronization-of-nspersistentcloudkitcontainer)
 
-December 2, 2026. The owner requested per-phone developer diagnostics, then expanded this plan to include a read-only page in regular Settings. Source review used main at `f6c144165`. [01 · Capture the observations](01-observe-sync-and-store-changes.md) is ready to begin with a signed example. Two outlines follow. [02 · Focus and export](02-focus-and-export.md) uses the captured developer events. [03 · Show sync status in Settings](03-settings-sync-status.md) uses the verified store event source and can proceed independently of the log viewer. Implementation awaits a separate request.
+## What we need to build
 
-| Story | Requirement and acceptance | Owner |
-| --- | --- | --- |
-| US-01 · I want to understand an attempt on this phone | R-01 show the direction, original time and known outcome for the admitted Where store. A failed attempt, an unfinished observation and an onboarding wait that timed out have distinct meanings. | [01](01-observe-sync-and-store-changes.md) |
-| US-01 | R-02 show the observed insert, update and delete counts by record kind. Preserve missing or partial coverage. Looking at logs must never request an import, write Where data or alter readiness. | [01](01-observe-sync-and-store-changes.md) |
-| US-02 · I want to compare A and B after an edit | R-03 provide a named view in the existing DEBUG Logs destination. R-04 export each phone’s matching history, including source times and session/build context, across pagination. | [02](02-focus-and-export.md) |
-| US-03 · I want to check sync on this phone from Settings | R-05 place a searchable **iCloud Sync Status** row immediately below **Privacy & Diagnostics**. Show the account’s availability and whether the current Where store uses iCloud. | [03](03-settings-sync-status.md) |
-| US-03 | R-06 show the latest observed download and upload separately, with their outcomes and local times when known. Unknown activity and local-only storage have explicit states. The page works with Developer Logs and remote diagnostics turned off. | [03](03-settings-sync-status.md) |
+### Understand an attempt on one phone (US-01)
+
+First we need to establish which CloudKit events belong to Where’s open database. We also need a count of local changes that we can display beside those events. [01 · Capture sync attempts and local changes](01-observe-sync-and-store-changes.md)
+
+- **R-01.** Show the type of attempt, its original time and the outcome we observed. Distinguish a reported failure from an attempt whose ending we missed. If onboarding times out while waiting for an import, record the timeout separately.
+- **R-02.** Count the inserts, updates and deletes we observed for each kind of record. Make gaps in observation visible. Reading the log must leave data, sync scheduling and onboarding decisions alone.
+
+### Compare two phones after an edit (US-02)
+
+Once we can see both sources in the ordinary log viewer, make it easy to find and share just the relevant events. [02 · Focus and export the timeline](02-focus-and-export.md)
+
+- **R-03.** Give CloudKit Sync a named entry in the existing DEBUG Logs destination.
+- **R-04.** Export every matching event, including earlier pages. Preserve original times and enough session and build information to interpret each file later.
+
+### Check sync from regular Settings (US-03)
+
+The Settings page can use the same CloudKit observations as Developer Logs. It needs only the latest attempt in each direction, so it can work when detailed logging and remote diagnostics are off. [03 · Show iCloud sync status](03-settings-sync-status.md)
+
+- **R-05.** Make the new row searchable. Show both account availability and whether the open database uses iCloud. These can differ just after sign-in.
+- **R-06.** Show each direction’s outcome and local time when known. Explain when Where stores data only on this device or lacks enough information to report activity.
 
 ## Design decisions
 
-| ID | Status | Decision and evidence |
-| --- | --- | --- |
-| Q-01 | closed | The owner chose outcomes and local counts. Count each history change under its recorded operation and model kind. Two updates to one row in separate transactions count as two updates. Describe these as observed changes. Individual record contents and before/after diffs are outside scope (X-01). |
-| Q-02 | closed | The owner chose one view on each phone and comparable files. Use Periscope’s existing store, scope queries, event details and NDJSON export. A combined in-app viewer and syncing logs through iCloud are outside scope (X-02). [PeriscopeTools](../../Shared/Periscope/PeriscopeTools/README.md) |
-| Q-03 | deferred | Can the fresh-install import be recovered if it finished before durable logging attached? Each source has its own coverage interval. Report activity once that source is observing and the log can retain it. History before the classifier’s initial cursor and events lost before sink attachment are unknown. Share the signed store-identity and relaunch proof with onboarding phase 00. Revisit historical recovery only if the trial needs the missing interval. [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [Bootstrap logging issue](https://linear.app/kve/issue/STU-37) |
-| Q-04 | closed | The owner supplied Ivory’s Sync Status screen, specified the row placement and chose to add it to this plan on December 2. Adopt its account and directional activity layout for Where’s mirrored store as a whole. Per-record transfer times, a “Sync now” action and cross-device delivery claims are outside this status page (X-04). [Settings outline](03-settings-sync-status.md) |
+### What should we count? (Q-01, closed)
 
-The [two-store fuzzer](https://github.com/kyleve/Stuff/pull/626) can reproduce delivery orders and check saved values. This viewer provides evidence during the signed-device trial. The [onboarding fix](https://github.com/kyleve/Stuff/pull/627) still owns its import wait and edit-only Save. A log entry or an empty log never grants permission to continue setup (X-03). This tool can land independently of those fixes. First-import labeling depends on proving that the event belongs to the opened store.
+The owner wants the outcome of each sync attempt and the kinds and counts of records that changed locally. We count operations. If two transactions each update Friday, the log shows two manual-day updates. These entries omit record contents and before-and-after comparisons (X-01).
 
-Review compared a separate browser with a focused Periscope query. The existing viewer already pages, follows new events and exports every matching event. The Settings revision was checked against the Settings catalog, account transport, storage admission and the Development capture boundary on December 2. Settings can consume the same attributed activity without enabling detailed logs or history counts. The signed trial, event-to-store mapping on the supported OS and runtime cost of summarizing history remain unverified.
+### Where should the comparison happen? (Q-02, closed)
+
+The owner chose a view on each phone and a file from each that can be compared later. Periscope, the log viewer Where already uses, can filter by source, follow new entries, page through older ones and export every match. That covers the trial without building a second browser or syncing logs through iCloud (X-02). [PeriscopeTools](../../Shared/Periscope/PeriscopeTools/README.md)
+
+### Could we miss the first import on a new phone? (Q-03, deferred)
+
+Yes. An import can finish before Where starts saving logs to disk. Separately, when Where starts reading SwiftData history it takes the latest transaction as its starting point. A change before that point can be missing from the counts even when we have the CloudKit event.
+
+For the first trial we’ll label those gaps. They don’t block collecting subsequent activity. If we need the missing interval to diagnose setup, use the store identity and relaunch results from phase 01 and onboarding phase 00 to investigate what earlier events we can reliably recover. The existing bootstrap logging issue tracks general improvements to early capture. [Capture plan](01-observe-sync-and-store-changes.md) · [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [STU-37](https://linear.app/kve/issue/STU-37)
+
+### What belongs in Settings? (Q-04, closed)
+
+On December 2 the owner added the regular Settings page, specified its placement and supplied Ivory’s Sync Status screen as a visual reference. We’ll borrow its account section and separate rows for each direction. Where can report transfers for the store as a whole. Per-record times, confirmation that another phone received a change and a “Sync now” action are outside this read-only page (X-04). [Settings outline](03-settings-sync-status.md)
+
+## How this fits with the other sync plans
+
+The onboarding work decides when it is safe to let a new phone continue setup and how Save applies only the user’s edits. It can share the test that identifies the open store. A log entry, or a gap in the log, must never decide whether setup can continue (X-03). [Onboarding and shared edits](https://github.com/kyleve/Stuff/pull/627)
+
+The two-store tests can replay a particular order of changes and check the saved values. The logs help us see what actually happened when iOS scheduled sync on physical phones. This diagnostics work can land independently of both other plans. [Sync fuzzer](https://github.com/kyleve/Stuff/pull/626)
+
+## Planning checkpoint
+
+On December 2, 2026 we reviewed the developer and Settings paths against main at `f6c144165`, then revised the explanation after the owner found the first draft difficult to follow. The review covered Where’s history reader, Periscope’s filtering and export behavior, the Settings catalog, and how Where chooses a store after checking the iCloud account.
+
+[Phase 01](01-observe-sync-and-store-changes.md) is ready. Once implementation is requested, start by matching a CloudKit event to Where’s open store on a signed device. That mapping, the cost of counting changes and the two-phone trial still need runtime evidence.
+
+Phases 02 and 03 are outlines. Refine the viewer once both kinds of entry appear in Logs. Refine Settings once we know whether we can identify the store reliably. Either outline can advance first when its evidence is available.

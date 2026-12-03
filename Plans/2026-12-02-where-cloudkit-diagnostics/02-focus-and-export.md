@@ -1,13 +1,49 @@
-# 02. Open and export a per-phone CloudKit timeline
+# 02. Compare CloudKit activity on two phones
 
-**Status** `outline` · **Depends on** [01 · Capture the observations](01-observe-sync-and-store-changes.md) · **Story** US-02 · **Requirements** R-03, R-04 · [Decisions](README.md#design-decisions)
+**Status** `outline`. This covers the two-phone comparison in US-02, requirements R-03 and R-04. It depends on seeing both kinds of event from [phase 01](01-observe-sync-and-store-changes.md) in Logs. [Design decisions](README.md#design-decisions)
 
-Open **CloudKit Sync** inside Where’s existing DEBUG Developer Logs. With one action, show this phone’s mirror attempts interleaved with separately labeled local change summaries. An event detail can expose the source time, outcome, duration, coverage and classified error. Local changes display record kind and operation count. Make “last observed in progress” distinguishable from a currently verified running operation after relaunch. Preserve existing opening, unavailable and failed log-store states. The unrelated “Log View Mode” toggle inspects views and keeps that purpose. [Logs destination](../../Where/WhereUI/Sources/Developer/DeveloperLogToolContent.swift) · [Developer contracts](../../Where/WhereUI/Sources/Developer/AGENTS.md)
+Suppose Friday still shows New York on phone B after we changed it to Ontario on A. On A, we want to find the manual edit and see whether an export followed. On B, we want to see whether an import ran, how it ended and whether any manual days changed locally.
 
-Try the existing scope filter with the events from 01 first. A stable Where sync subtree can collect related events from multiple owners. If a shortcut needs a public entry point, let Where supply the name and starting scope to the generic viewer. PeriscopeTools keeps its existing live query, session filter, paging, details and trace. No Where models belong in PeriscopeTools. [Log queries](../../Shared/Periscope/PeriscopeCore/Sources/Store/LogQuery.swift) · [Linked scopes](../../Shared/Periscope/PeriscopeCore/Sources/Loggers/Log.swift) · [Viewer model](../../Shared/Periscope/PeriscopeTools/Sources/Viewer/PeriscopeViewerModel.swift)
+Today we can browse a phone’s logs in Periscope. The difficult part during a trial would be finding the relevant entries among everything else Where records. Give **Developer → Logs** a **CloudKit Sync** choice that brings those entries together in one action.
 
-Use the viewer’s manual NDJSON export of all matches to the active query, including earlier pages. Keep the referenced session/build header, event source, original UTC times, counts and outcome. If a log was emitted later than its observation, the detail and export distinguish those timestamps. Compare A and B as separate files labeled by the tester. Clock differences and unrelated activity make timestamp proximity insufficient to match events across phones. Existing local developer export includes full fields and can include ambient context. Focus limits which events are selected. Sharing that file preserves its full contents. Only an explicitly filtered export or the separately configured remote sink applies its field permissions. [Export behavior](../../Shared/Periscope/PeriscopeTools/Sources/Viewer/NDJSONExporter.swift) · [PeriscopeTools contracts](../../Shared/Periscope/PeriscopeTools/AGENTS.md)
+## Reading one phone’s timeline
 
-**Refine after 01** with a real, attributed event and a synthetic mixed-history batch in the standard viewer. Check whether its row and detail already communicate the distinction; add custom presentation only for a demonstrated gap. Verify a clear empty state for local-only or unobserved intervals, a captured error, multiple operations and a loaded store swap. Using two synthetic sessions, put an unrelated event inside the interval and enough matching events to span two pages. The focused export should contain every match exactly once, both session headers where relevant, and no unrelated event row. The ordinary Logs view must remain usable after exiting the focus.
+Keep CloudKit attempts and local changes in time order. Label each entry by its source so someone scanning the list can tell what happened.
 
-Extend [PeriscopeViewerModelTests](../../Shared/Periscope/PeriscopeTools/Tests/PeriscopeViewerModelTests.swift), [PeriscopeViewerInteractionTests](../../Shared/Periscope/PeriscopeTools/Tests/PeriscopeViewerInteractionTests.swift), [NDJSONExporterTests](../../Shared/Periscope/PeriscopeTools/Tests/NDJSONExporterTests.swift) and [DeveloperDestinationTests](../../Where/WhereUI/Tests/DeveloperDestinationTests.swift) at their respective boundaries. For signed acceptance, compare the two files with the observed values in Where. Keep this plan’s UI and export verification independent of whether Apple schedules a particular attempt during a test run.
+- For an attempt, show the operation and its outcome. Details can include the original time, duration and any error details allowed by the existing privacy rules.
+- For local history, show counts by record kind and operation. Two separate updates to Friday count twice. Explain any interval for which observations are missing.
+
+A start from yesterday’s session might still be the last entry after relaunch. In that case, say that the attempt was in progress when we last saw it. Calling it “Syncing” today would suggest we’ve checked that it’s still running.
+
+Keep the viewer’s existing states while the log database opens or if it’s unavailable or fails. When it opens successfully but the query returns nothing, distinguish a device using only local storage from a period in which we lack observations. Leaving CloudKit Sync should take us back to ordinary Logs.
+
+This destination belongs to the DEBUG developer tools. The similarly named **Log View Mode** toggle helps inspect views and serves a separate purpose. [Logs destination](../../Where/WhereUI/Sources/Developer/DeveloperLogToolContent.swift) · [Developer tools](../../Where/WhereUI/Sources/Developer/AGENTS.md)
+
+## Reuse Periscope’s filter
+
+Periscope already follows new entries, loads older pages, filters by session and shows details and traces. The first thing to try is selecting the Where sync scope from phase 01. Linking related scopes lets one query find entries written by different parts of Where. [Log queries](../../Shared/Periscope/PeriscopeCore/Sources/Store/LogQuery.swift) · [Linked scopes](../../Shared/Periscope/PeriscopeCore/Sources/Loggers/Log.swift)
+
+If the viewer needs a way to open directly into a filter, let the caller supply its title and initial scope. Where can then define what “CloudKit Sync” includes while PeriscopeTools continues to work with ordinary log events. [Viewer model](../../Shared/Periscope/PeriscopeTools/Sources/Viewer/PeriscopeViewerModel.swift)
+
+## Comparing the exports
+
+Use the viewer’s existing manual export on each phone. It writes newline-delimited JSON (NDJSON), with one JSON object per line. Label the two files by phone when comparing them.
+
+Include every match for the active query, even on pages the tester never scrolled to. Preserve the session and build headers those entries reference. A reader should be able to recover the source, original UTC times, counts and outcomes. When an event reaches the log later, distinguish the observation time from the log time in both the detail view and the file.
+
+UTC makes the timelines easier to read together. The clocks can still differ, and unrelated changes can occur around the same time. Check Friday’s actual value on B before concluding that this edit arrived. [Illustrative comparison](README.md#what-a-timeline-can-tell-us)
+
+### What sharing a file includes
+
+The CloudKit filter decides which entries the manual export includes. Each exported entry keeps its full fields and may carry additional context from the app. Sharing the file shares that context too. An export that explicitly filters fields, or a separately configured remote log destination, applies its own field permissions. [NDJSON exporter](../../Shared/Periscope/PeriscopeTools/Sources/Viewer/NDJSONExporter.swift) · [PeriscopeTools contracts](../../Shared/Periscope/PeriscopeTools/AGENTS.md)
+
+## When to refine this outline
+
+After phase 01, put a real CloudKit event that we matched to the store beside a test batch of mixed local changes in the standard viewer. Read the rows and open their details. Identify anything a tester would still struggle to interpret before deciding what custom presentation to add.
+
+Use repeatable fixtures for the following checks so they can run regardless of when Apple schedules the next sync.
+
+- **Navigation.** Open the filter, follow several operations including an error, and exit to ordinary Logs. Exercise a change of log database while the viewer is open and the empty states described above. [Viewer model tests](../../Shared/Periscope/PeriscopeTools/Tests/PeriscopeViewerModelTests.swift) · [Interaction tests](../../Shared/Periscope/PeriscopeTools/Tests/PeriscopeViewerInteractionTests.swift) · [Developer navigation tests](../../Where/WhereUI/Tests/DeveloperDestinationTests.swift)
+- **Export.** Write enough matches across two sessions to fill at least two pages. Add an unrelated event between them. The exported file should include both referenced session headers and each match exactly once. The unrelated event should be absent. [Export tests](../../Shared/Periscope/PeriscopeTools/Tests/NDJSONExporterTests.swift)
+
+Finish the implementation trial on two signed Development builds. Compare the exported files with what we saw in Where, including the value saved on B.

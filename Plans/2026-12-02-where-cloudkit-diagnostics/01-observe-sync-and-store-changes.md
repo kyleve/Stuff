@@ -1,23 +1,102 @@
-# 01. Capture mirror events and local changes
+# 01. Capture sync attempts and local changes
 
-**Status** `ready` · **Stories** US-01, US-02 · **Requirements** R-01, R-02 · [Overview and exclusions](README.md)
+**Status** `ready`. This phase supplies the observations needed for US-01 and US-02. It covers R-01 and R-02 in the [overview](README.md).
 
-Start with a disposable Development store and one manual-day edit. Use typed Where log events under a common sync scope. One describes a mirror attempt. Another summarizes the local history observed in a batch. Gate this phase’s capture and log emission on the targeted Development diagnostic configuration. Keep store identification and mirror outcomes usable independently of the log sink. [Settings status](03-settings-sync-status.md) will reuse that part for a consumer outside DEBUG. The detailed history counts and export stay in Developer Logs. Both event types must be readable through the current Logs viewer before building a shortcut. [WhereLog](../../Where/WhereCore/Sources/Logging/WhereLog.swift) · [Logging contract](../../Where/Guidance/logging.md)
+Start with a disposable database on a phone running a signed Development build configured for iCloud. Edit one manual day. By the end of this phase we should be able to open the ordinary Logs screen and find both the local edit and any upload attempt that CloudKit reported.
 
-## Implementation and evidence
+There are two independent questions to answer. Which CloudKit operations belong to this copy of Where? What changed in the local database while we were watching?
 
-1. **Establish store identity and observation lifetime.** Reuse the proof from [onboarding phase 00](https://github.com/kyleve/Stuff/pull/627) if available. Otherwise capture one event from a signed, admitted mirrored store and verify the mapping from its public store identifier to that opening. Record the OS and build. Test a different store and a late completion from a retired opening. If the public mapping cannot be verified in the initial signed trial, document the result and park Where-specific mirror labeling. History summaries and viewer fixtures can proceed independently. Keep the passive observation with the existing bootstrap/store lifetime. Today the readiness observer is created for discovery and stops on its first success or timeout. Opening and closing the viewer must neither start a second store nor stop collection. Local-only, demo, lockout and account replacement must not produce spurious cloud successes. [Current readiness observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) · [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift)
-2. **Report what Apple supplied.** Match lifecycle updates by the local event ID and store opening. Show setup, import or export, original start/end and duration when known. A missing end means the last observation was in progress. Only a completed event establishes success or failure. Accept a completion first seen after its start and deduplicate repeated notifications for the same transition. A user retry or later successful attempt remains separately visible. Use a safe error category/code with classified error detail. A timeout in Where’s onboarding wait says nothing about the eventual Apple outcome. [Apple event properties](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event)
-3. **Count changes where history is already read.** Extend the existing classifier’s history fetch to aggregate by the change’s persistent identifier entity name and insert/update/delete kind. Publish one summary per observed batch with its source time or time range, counts and whether this store instance wrote the transactions. Separate its own writes from other/unknown authors in a mixed batch. The v11 recorder or editing installation is domain authorship, distinct from the local SwiftData transaction author. Use a bounded set of model labels and an “other” count for unfamiliar types. Reading deleted records or fetching payloads is unnecessary. Keep the existing refresh behavior for external writes and the existing conservative refresh on classification failure. The classifier starts at its most recent transaction. Earlier history is outside this observation. A failed or incomplete history read yields unavailable counts. If only the diagnostics summary or sink fails, preserve the classifier’s original cursor and wake decisions for the same transactions. A coalesced notification is never a unit of change. [Classifier](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift) · [History operations](https://developer.apple.com/documentation/swiftdata/historychange) · [Downstream refresh](../../Where/WhereCore/Sources/Persistence/RemoteDataChangeReconciler.swift)
-4. **Preserve capture boundaries.** Emit under a Where-owned sync scope or link the existing owner’s event to that scope. Use the existing local Periscope store and retention policy. Existing diagnostic forwarding and field-permission rules continue to apply. Capture only model labels, operations, counts, classified diagnostics and timing needed for this task. Keep raw location, notes, record contents and arbitrary error metadata out of these events. Do not mirror logs or add a second history cursor that could consume updates. Before the durable sink attaches, specific earlier activity can appear only when there is verifiable evidence for the same opening. On restart, retirement, pruning or a missing sink, make clear which interval the viewer can account for. A missing observation supplies no zero count. [Where scope and sink](../../Where/WhereUI/Sources/Model/WhereScope.swift) · [Log retention](../../Where/WhereUI/Sources/Launch/LogHistoryPruner.swift) · [Classified fields](../../Shared/Periscope/PeriscopeCore/AGENTS.md)
+## How do we know an event belongs to Where?
 
-## Acceptance and resume
+Apple includes a store identifier with each CloudKit event. We need to establish whether we can match that identifier to the SwiftData store Where has actually opened after checking account and data compatibility.
 
-| Exercise | Expected observation |
+Consider an account switch. An import for the old account could finish after Where opens a store for the new account. If we display the last successful import we heard about, the new account could look healthy before it has downloaded anything.
+
+### Verify the match on a device
+
+The onboarding plan needs the same evidence. Start with its phase 00 results if they’re available. Otherwise capture one real event and check whether Apple’s public identifiers let us connect it to the open Where store. Record the OS, build and how we made the match. [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [Apple event properties](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event)
+
+Try the same check with a different store. Then replace the first store and deliver a late completion from its previous opening. Both cases should leave the current store’s status alone. Repeat across relaunch to see which observations we can still identify. Share the result with the onboarding work.
+
+If we can’t establish the match, record what failed and leave Where’s CloudKit activity unavailable. We can still count local changes and exercise the viewer with synthetic events. Claims about a particular store, including its first import, must wait for reliable evidence.
+
+### Keep watching while the store is open
+
+Where already listens for an import during discovery. That listener answers a one-time startup question and stops after success or timeout. An upload later in the day would pass unnoticed. [Current readiness observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift)
+
+Tie ongoing observation to the lifetime of the store Where opens at launch. Opening the viewer should read the observations already available. Closing it should leave collection running. Reuse the open store throughout. Demo data, a local-only store and a store Where refuses to open cannot produce a successful iCloud status for this session. [Launch and store setup](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift)
+
+## What happened during each CloudKit attempt?
+
+Apple distinguishes setup, import and export. Keep the operation type and original start time. For the same opening of the store, the event ID tells us which notifications refer to the same attempt.
+
+| What Where sees | What to record |
 | --- | --- |
-| Feed start, duplicate start, completion and duplicate completion. Repeat with completion alone, an unfinished event, a failure followed by a new successful attempt, and a foreign store event. | The timeline reports the observed phases once per event and outcome. A later success retains the earlier failure. A foreign event cannot appear as Where’s import. |
-| Save synthetic local and sibling-store transactions with known manual-day and region operations. Update the same row twice in separate transactions, delete a row and coalesce the wake. | Counts match independently specified operations by kind and writer class. A sibling write can appear with no mirroring event. Inject a diagnostic-summary failure for a batch authored only by this store, followed by a committed external write. The first emits no production wake and the second still triggers the normal refresh. |
-| Exercise an import success with no observed local history, then inject a failed history read, restart during an attempt and switch accounts while an event is in flight. | The success remains visible, missing data is labeled, and the old event cannot complete a new store’s attempt. Log-store writes never feed the Where history observer. |
-| On two signed Development builds, perform a known synthetic edit on A. Inspect A’s export, B’s import and B’s local change summary where observed. Independently read the edited value on B. | Record the actual OS/build and coverage gaps. Do not manufacture a failed mirror event by going offline; iOS may defer the attempt. Use injected lifecycle inputs for deterministic failure coverage. |
+| A start with no end yet | The operation was in progress when we last saw it. Its outcome is unknown. |
+| A completion, even if we missed the start notification | Use the event’s outcome, original end time and duration when available. For a failure, include a safe category and code. Apply the existing privacy classification to error details. |
+| The same transition twice | Keep one copy. Replaying an old start must preserve an outcome we already know. |
+| A later retry | Keep it as a separate attempt so the earlier failure remains visible. |
 
-Extend [StoreRemoteChangeSourceTests](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift), [WhereLaunchTests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) and focused tests for typed events using an isolated log system. Confirm that a missing or failing diagnostic sink cannot delay data writes or readiness. Run the affected suites via `./test` and `./test --architecture-only` if bootstrap wiring changes. **Resume** with the store-identity check and one fixture containing both a known local change and a sibling write. No implementation or signed capture has run for this plan.
+An onboarding timeout only tells us how long Where waited. CloudKit can finish later. Preserve both observations if that happens.
+
+## What changed on this phone?
+
+One notification can cover several saves. SwiftData’s transaction history tells us what each save changed. Where already reads this history to decide whether a change came from another writer and the app needs to refresh. The code that makes that decision is the history classifier in `StoreRemoteChangeSource.swift`. [History classifier](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift)
+
+Extend that read to produce one summary for each batch of transactions it examines. For example, suppose Where updates a manual day twice and another process adds a region before the reader wakes. The summary should cover the original transaction times and show both rows.
+
+| Writer | Record kind | Inserts | Updates | Deletes |
+| --- | --- | ---: | ---: | ---: |
+| This store instance | Manual day | 0 | 2 | 0 |
+| Other or unknown | Region | 1 | 0 | 0 |
+
+Use the SwiftData transaction author to identify this store’s own writes. The recorder and editor fields that Where preserves in v11 backups answer a different question about who originally made the edit. A change recorded on phone A can arrive in a transaction written on B.
+
+“Other or unknown” covers both CloudKit imports and writes from other processes on this phone. The author alone can’t tell us which happened.
+
+Each history change carries a persistent identifier with an entity name. Use it to classify inserts, updates and deletes without loading record contents. This also works for a deleted row. Give familiar kinds stable labels and group unfamiliar kinds under “other”. [SwiftData history operations](https://developer.apple.com/documentation/swiftdata/historychange)
+
+### Keep the app’s refresh behavior intact
+
+The classifier remembers the last transaction it examined. Continue to use that position and the existing decision about whether to refresh. A second reader advancing the position independently could cause the app to skip a change.
+
+Two failures have different consequences.
+
+- If reading history fails, Where already refreshes conservatively in case it missed an external write. Keep that behavior and report counts as unavailable. Label an incomplete read so partial counts cannot look complete.
+- If history was read successfully and only the diagnostic summary or log write fails, preserve the original position and refresh decision. In particular, logging a save by this store should never trigger an extra refresh.
+
+Keep the log database outside this observation. Writing an entry to the log must never feed another entry back into it. [How Where refreshes after external changes](../../Where/WhereCore/Sources/Persistence/RemoteDataChangeReconciler.swift)
+
+## Where the observations go
+
+Publish two typed Where log events, one for CloudKit activity and one for local history summaries. Periscope groups events by named scopes. Put both under a common Where sync scope, linking an existing owner’s scope where needed. That lets the standard viewer find both with one query. [WhereLog](../../Where/WhereCore/Sources/Logging/WhereLog.swift) · [Logging contract](../../Where/Guidance/logging.md)
+
+Enable this phase’s extra observation, counting and logging only for the intended Development diagnostics configuration. Keep the code that identifies a store and interprets a CloudKit event usable on its own. Later, Settings will need those results on shipping builds even when detailed logging is off. [Settings plan](03-settings-sync-status.md)
+
+Use Periscope’s existing on-device storage, retention and forwarding rules. Limit the new fields to the operation, timing, outcome, model labels, counts, writer category and classified diagnostics needed here. Omit coordinates, notes, record contents and arbitrary error metadata. [Where’s log setup](../../Where/WhereUI/Sources/Model/WhereScope.swift) · [Retention](../../Where/WhereUI/Sources/Launch/LogHistoryPruner.swift) · [Field permissions](../../Shared/Periscope/PeriscopeCore/AGENTS.md)
+
+### Explain gaps in the timeline
+
+Suppose an import finishes while the app is launching. We might see the CloudKit event before Periscope can save it. We might also start reading history after the imported changes have already landed. The history reader starts at the newest existing transaction.
+
+Track which interval each source can account for. If the app restarts, replaces a store, prunes old logs or never opens its log database, make those limits visible. Only recover an earlier event if we can verify it belongs to the same opening of the store. A gap means the count is unknown. A zero requires an actual observation. [First-import question](README.md#design-decisions)
+
+## How we’ll verify it
+
+### Repeatable tests
+
+Use an isolated log system and supply events directly so the tests can exercise failures on demand. Extend the existing [store change tests](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) and [launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) alongside tests for the two typed events.
+
+- **Attempts.** Supply duplicate starts and completions, a completion alone, an unfinished attempt and a failure followed by a successful retry. Check the logged phases and times against the input. Each transition should appear once. Restart during an attempt, then switch accounts with an event still outstanding. The old event must never complete the new store’s attempt.
+- **Counts.** Reproduce the mixed batch above, add a deletion and deliver a single notification for the saves. Compare the counts with the scripted operations. A write from a second store sharing the database can appear without a CloudKit event. Conversely, an import can succeed with no observed local changes. Fail the next history read and verify that the import still appears and the missing counts are clear.
+- **Failures in diagnostics.** Fail the summary for a batch written entirely by this store, then commit an external change. Only the second batch should trigger a refresh. Verify that a missing or failing log destination cannot delay data writes or readiness, and that Periscope’s own writes never trigger the Where observer.
+
+Run the affected suites with `./test`. If launch wiring changes, also run `./test --architecture-only`.
+
+### Trial on two signed phones
+
+Edit a known test day on A. Look for A’s export, B’s import and B’s local change summary in the ordinary viewer. Open that day on B to check the value itself. Record the OS and build on each phone, what we saw and any gaps. Going offline may simply delay an attempt, so rely on the repeatable tests for a definite failure.
+
+## Resume point
+
+Implementation and device testing are pending. Begin with the store match and the mixed batch above. Once we can read both kinds of event in Logs, use them to refine the [viewer and export](02-focus-and-export.md).
