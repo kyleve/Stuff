@@ -9,11 +9,7 @@
       "darkIcon": "Where/Where/Resources/AppIcon.xcassets/AppIcon.appiconset/AppIcon-Dark.png"
     },
     "bundlePath": "Payload/Where.app",
-    "signedBundles": [
-      "Payload/Where.app",
-      "Payload/Where.app/PlugIns/WhereWidgets.appex",
-      "Payload/Where.app/PlugIns/WhereShareExtension.appex"
-    ],
+    "signedExtensions": ["WhereWidgets", "WhereShareExtension"],
     "requiredInfo": {
       "WhereAudience": "development",
       "WhereConfiguration": "Debug",
@@ -29,9 +25,7 @@
       "subtitle": "Live views for your external display."
     },
     "bundlePath": "Payload/Throw.app",
-    "signedBundles": [
-      "Payload/Throw.app"
-    ],
+    "signedExtensions": [],
     "requiredInfo": {}
   }
 ]

@@ -40,7 +40,8 @@ The in-app update page is optional and can be added separately.
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
    Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
    Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed app and extension paths, and required Info.plist values.
+   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
+   The verifier derives each extension path from the app path and always verifies the app signature.
    The trusted controller uses this registration to validate the exported IPA.
    Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
    The product must match the registered app bundle name.
