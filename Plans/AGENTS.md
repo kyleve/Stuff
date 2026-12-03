@@ -84,6 +84,15 @@ Question closure does not authorize resolution of its GitHub review thread.
 
 ## Reviewable design
 
+Start with the problem and what someone should experience when the change works.
+Before prescribing a tricky step, explain what happens today, where it can go wrong, and why the proposed change helps.
+For example, a plan to identify the store behind a sync event could start with a person switching accounts while an import is running.
+If the old import finishes late, the new account could appear to have synced. That explains why matching the event to the open store matters.
+
+Give each paragraph one idea. Use headings that name the decision or the question a reviewer is likely to ask.
+Introduce unfamiliar terms in context. Briefly repeat a premise when it lets someone read a numbered plan on its own.
+Keep checkpoints and execution records compact. Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
+
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.
   Map requirements to deliverables and intended outcomes, with detailed acceptance criteria before readiness.
