@@ -1,125 +1,102 @@
 # Test simplification
 
+Suppose a designer makes a button larger. A test that copied its old height would fail.
+A test for the minimum tap target would accept that edit and still catch a button that became too small.
+The same problem showed up in image review. A change to a shared card could require reviewing the same pixels on several screens, in every appearance, on two devices.
+
+[PR #505](https://github.com/kyleve/Stuff/pull/505) removed 57 unit-test declarations and 65 reference images.
+It also changed the guidance that had encouraged those tests. The useful question for a new test is which failure someone would miss without it.
+
 ## Planning checkpoint
 
-- Updated: 2026-11-15, baseline `2193072f6a1c988f797c77c14c3b6cf0923d8ca0`.
-- Operation: approved implementation delivered; integrate current `main` at Kyle's request.
-- Authorization: Kyle requested both snapshot phases, guidance improvements, and other supported audit improvements on 2026-11-15.
-- Stage: implementation complete; PR review.
-- Completed: audit, all three deliverables, remaining candidate assessment, focused checks, and independent reviews.
-  [01](01-unit-tests-and-guidance.md) is in `7c3a06da1`; [02](02-snapshot-phase-one.md) is in `d36763ed8`; [03](03-snapshot-phase-two.md) is the final implementation commit.
-- Main integration: `15195ab9c8abfbf61f5619ecdd6e680887487211`; guidance conflicts reconciled and focused merge checks passed. See the integration record below.
-- Pending: PR review and CI on the final published revision. No implementation step remains.
-- Next action: review [PR #505](https://github.com/kyleve/Stuff/pull/505).
-- Branch: `codex/test-maintenance-reduction`.
-- Tracking: [STU-332](https://linear.app/kve/issue/STU-332/reduce-low-value-tests-and-automatic-snapshot-matrix-growth).
+Kyle approved the unit cleanup, both image passes, guidance changes and assessment of the remaining candidates on November 15, 2026.
+He later requested integration with the updated guidance on `main`.
+All three steps on `codex/test-maintenance-reduction` landed together in [`6676b36bc`](https://github.com/kyleve/Stuff/commit/6676b36bcd7a6dac1d0f7c72784b1d44b7c7f742).
+No implementation or PR review remains in this series.
+
+The December 2 documentation review compared that merge with its parent and checked subsequent coverage through `e7f6b738b`.
+The test runs below come from the original work. Linear owns [STU-332](https://linear.app/kve/issue/STU-332/reduce-low-value-tests-and-automatic-snapshot-matrix-growth) and the [separate findings](#related-work-and-delivery). This review did not check their live states.
 
 ## Outcome and requirements
 
-US-01: As a maintainer, I want fewer redundant tests so behavior changes and visual edits require less maintenance.
+**US-01.** A maintainer should be able to change a design once, review the places where it can fail differently, and trust the remaining checks to catch regressions.
 
-| ID | Requirement | Plan |
+| ID | What the change had to preserve or improve | Where it landed |
 | --- | --- | --- |
-| R-01 | Remove copied defaults and weak assertions; retain behavioral and regression guards. | [01](01-unit-tests-and-guidance.md) |
-| R-02 | Stop guidance from requiring a test per file, token, or preview state. | [01](01-unit-tests-and-guidance.md) |
-| R-03 | Apply the first 29-reference snapshot reduction with explicit retained identities. | [02](02-snapshot-phase-one.md) |
-| R-04 | Apply the second 32-reference reduction and assess the other audit candidates. | [03](03-snapshot-phase-two.md) |
-| R-05 | Preserve application behavior, useful preview states, capture fidelity, and meaningful failure guards. | All |
+| R-01 | Remove copied defaults and weak assertions while keeping behavior and regression checks. | [01](01-unit-tests-and-guidance.md) |
+| R-02 | Let a source file, style value or preview state exist without a matching test. | [01](01-unit-tests-and-guidance.md) |
+| R-03 | Account for 29 image removals and verify exactly which cases still ran. | [02](02-snapshot-phase-one.md) |
+| R-04 | Remove 32 repeated tablet images and assess the other candidates individually. | [03](03-snapshot-phase-two.md) |
+| R-05 | Preserve app behavior, useful previews, capture fidelity and checks for distinct failures. | All three steps |
 
-X-01: No production behavior, comparison tolerance, external skill, or toolchain changes.
-X-02: No arbitrary test-count target, blanket accessibility removal, or replacement tests that copy implementation.
+**X-01.** Shipping behavior, comparison tolerances, external skill contents and the toolchain were outside the cleanup.
+**X-02.** There was no deletion quota. The audit ruled out blanket removal of accessibility coverage and replacement assertions that simply copied the implementation.
 
 ## Evidence and decisions
 
-The baseline contains 3,030 unit-test declarations, 76 snapshot-test declarations, and 954 reference PNGs.
-The PNGs represent 1,011 panels because 57 files contain two-panel comparisons.
-These counts exclude parameter expansion and additional render probes.
+The November 15 review started from `2193072f6a1c988f797c77c14c3b6cf0923d8ca0`.
+It found 277 assertions in 28 tests that repeated stylesheet values.
+Other tests in the same suites checked calculations, contrast or how a mounted view responds to changing traits.
+Deleting entire suites would have lost those checks.
 
-The accepted audit identifies 50 unit-test removals, including 28 stylesheet tests with 277 copied-value assertions.
-It also identifies mixed stylesheet tests whose semantic assertions remain useful.
-The snapshot passes remove 29 and 32 references, respectively, before any separately reviewed fixture change.
+A number in a test can also record a real failure. SwiftUI copies view values during updates.
+Large bodies had exhausted the device stack in [#327](https://github.com/kyleve/Stuff/pull/327) and [#409](https://github.com/kyleve/Stuff/pull/409).
+That is why the [16 KiB body checks](../../Where/WhereUI/Tests/LocationsViewTests.swift) survived.
+The audit also protected cancellation, selection across folds, persisted identities, backup integrity, privacy filtering and renderer correctness.
 
-Retain the 16 KiB view-body guards: fixes #327 and #409 demonstrated device stack failures before those boundaries.
-Retain cancellation, fold-state preservation, persisted identities, backup integrity, privacy filtering, and renderer correctness checks.
-Calendar, Timeline, flight-detail, and gallery matrices already received substantial reductions in #436 and #438.
-
-Repository source and history establish these decisions; no external research is required.
-No data flow or Swift architecture changes are proposed, so a diagram and architecture sketch do not apply.
-
-## Contract map
-
-| Owner | Preserved contract and guards |
-| --- | --- |
-| `.agents/references/swift-conventions.md` | Behavioral test selection; observable conditions and isolated fixtures |
-| `Shared/SnapshotKit/AGENTS.md` | Explicit configurations, stable identities, production frames, independent fixtures |
-| `Shared/SnapshotKitTesting/AGENTS.md` | Readiness, strict comparison, panel budgets, and serial rendering |
-| `Where/WhereUI/Tests/AGENTS.md` | Root propagation, full-content coverage, theme ownership, and Flyover states |
-| `Where/WhereUI/Sources/Primary/AGENTS.md` | Fold state, native pane ownership, load-state insets, and view-body budgets |
-| `Where/WhereUI/Sources/Year/AGENTS.md` | Calendar/Timeline ownership and one navigation stack with a retained selector |
-| `Shared/InstallerKitUI/AGENTS.md` | Failure descriptions, cached-data visibility, and public-root propagation |
-| `.agents/AGENTS.md` | One rule owner, loading routes, external pins, and guidance budgets |
+Earlier work in [#436](https://github.com/kyleve/Stuff/pull/436) and [#438](https://github.com/kyleve/Stuff/pull/438) had already narrowed Calendar, Timeline, flight detail and gallery coverage.
+This pass concentrated on repeated screen compositions and tablet variants.
 
 ## Execution order and horizon
 
-1. [Unit tests and guidance](01-unit-tests-and-guidance.md): remove weak assertions and correct coverage policy.
-2. [Snapshot phase one](02-snapshot-phase-one.md): narrow repeated wrapper and load-state captures.
-3. [Snapshot phase two](03-snapshot-phase-two.md): narrow repeated tablet traits and assess remaining candidates.
-
-All three plans have executable detail from the accepted audit. Each deliverable receives its own commit and verification evidence.
-
-## Questions and resolutions
-
-- Q-01, closed: maintenance burden takes priority over a runtime target. Source: audit discussion and approval.
-- Q-02, closed: representative coverage replaces exhaustive repeated matrices. Source: audit discussion and approval.
-- Q-03, closed: implementation is authorized. Source: the 2026-11-15 request to proceed with both phases and guidance improvements.
-
-## Plan review
-
-- Reviewed on 2026-11-15 against the baseline, selected sources, guidance owners, reference identities, and prior fixes.
-- All requirements map to a deliverable. No unresolved product decision blocks execution.
-- The retained-identity audit and focused assertion runs distinguish a coverage reduction from an accidental image update.
-- Implementation and focused runtime results are recorded in the numbered plans. Rendered Xcode previews remain unverified.
+1. [Unit tests and guidance](01-unit-tests-and-guidance.md) removed 55 declarations and changed how the repository chooses tests.
+2. [Snapshot phase one](02-snapshot-phase-one.md) removed 29 images. Review exposed two ways that a passing capture can hide a broken preview.
+3. [Snapshot phase two](03-snapshot-phase-two.md) removed 36 images and two viewer tests. Inspecting the expanded flight row justified four more image removals than originally proposed.
 
 ## Delivered result
 
-These counts describe the original audit baseline through `6f2bc86e9`.
+Two sets of totals appear in the original records because [#504](https://github.com/kyleve/Stuff/pull/504) added Device Layout Lab coverage during review.
+Read each pair of rows together. Both comparisons give the same reduction.
 
-| Inventory | Before | After | Removed |
-| --- | --- | --- | --- |
-| Unit-test declarations | 3,030 | 2,973 | 57 |
-| Snapshot reference PNGs | 954 | 889 | 65 |
-| Reference panels | 1,011 | 946 | 65 |
+| Revision | Unit declarations | Reference PNGs | Panels |
+| --- | ---: | ---: | ---: |
+| Original audit, `2193072f6` | 3,030 | 954 | 1,011 |
+| After step 03 on that base, `6f2bc86e9` | 2,973 | 889 | 946 |
+| Parent of the merge, `15195ab9c` | 3,032 | 958 | 1,015 |
+| Merged #505, `6676b36bc` | 2,975 | 893 | 950 |
 
-The removed PNGs represent 97.2 MiB of hydrated reference data. All retained PNG bytes are unchanged.
-Focused unit runs passed 72, 15, and 23 tests; these selections overlap.
-Strict image runs covered 219 distinct retained references, with all 61 MainTabs images repeated after the preview correction.
-The Locations loading/failed navigation-bar and inset probes also passed.
-Formatting, guidance synchronization, skill validation, shard inventory, and the wrapper's architecture/host checks passed.
+Each revision had 76 snapshot test declarations. A single test can capture many cases.
+A single PNG can also contain two panels, as 57 files did here.
+Declaration counts exclude parameter expansion. The reference inventory excludes render probes that have no saved image.
 
-Coverage now follows distinct behavior and visual risk. The selected tablet matrices retain five phone traits and a light tablet baseline.
-The FlightReviewPointRow fixture keeps its Form context and tablet baseline; its parent's collapsed disclosure does not replace that coverage.
-Stylesheet calculations, accessibility constraints, environment propagation, fold behavior, and device stack guards remain.
-Independent reviews found two preview issues, both corrected before publication, and no remaining actionable code finding.
-This is a maintenance reduction, with no measured runtime claim.
+The merge deleted 101,888,066 bytes (97.2 MiB) of full image data. All 893 surviving paths kept identical Git LFS pointers.
+The later tree at `e7f6b738b` contains 975 reference PNGs under `__Snapshots__`. The original totals describe this change alone.
+The runs for #505 did not measure runtime savings.
+
+## Plan review
+
+The [original review record](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-15-test-simplification) includes the exact suite selections and the commands used to check formatting and repository guidance.
+
+The original review mapped requirements to source, earlier failures and exact reference names.
+Each step received independent review. The team corrected the two preview issues found in step 02 before publication.
+
+The three focused unit selections passed 72, 15 and 23 tests on Xcode 27.2 and iOS 27.2. They overlap.
+With recording disabled, the image runs exercised 219 distinct retained references and repeated all 61 MainTabs captures after the preview fix.
+The Locations navigation and inset probes passed too. The numbered records give the selections and supporting checks.
+
+The recorded checks did not include the entire local suite, rendered Xcode previews or physical devices.
+The [PR checks](https://github.com/kyleve/Stuff/pull/505/checks) carry the CI history.
 
 ## Main integration — 2026-11-15
 
-Kyle requested a merge after the guidance simplification in [#507](https://github.com/kyleve/Stuff/pull/507).
-Merged `15195ab9c8abfbf61f5619ecdd6e680887487211` into the existing feature branch.
-Kept main's shorter skill entry points, conditional references, Periscope contracts, and removal of the `simple-english` external skill.
-The obsolete local installation was moved outside the checkout; `./sync-agents` removed its recognized Claude link.
+The branch incorporated `15195ab9c8abfbf61f5619ecdd6e680887487211` at `dc3f6e667`.
+[PR #507](https://github.com/kyleve/Stuff/pull/507) had shortened skill entry points and moved details into references loaded as needed.
+The integration kept the concise PeriscopeTools contract and put image selection in the new [snapshot validation reference](../../.agents/skills/running-tests/references/snapshots.md).
+These resolved the two conflicts. The root still directs authors to the testing policy.
+The obsolete local `simple-english` installation moved outside the checkout and `./sync-agents` removed its Claude link, following #507.
 
-The two text conflicts were in `running-tests/SKILL.md` and `PeriscopeTools/AGENTS.md`.
-The former retains focused suite selection and moves snapshot-selection policy into main's new `running-tests/references/snapshots.md`.
-The latter uses main's concise module contract, which also removes the obsolete test-file prescription.
-The root testing-policy route and other coverage-policy changes remain.
-
-Reviewed the integration against `6f2bc86e9` and the merged main revision.
-Every Swift and PNG diff entry against the new base matches the previously reviewed implementation diff exactly.
-Main adds two Device Layout Lab unit tests and four references through [#504](https://github.com/kyleve/Stuff/pull/504).
-Against the new base, this branch still removes 57 unit-test declarations (3,032 to 2,975) and 65 references (958 to 893).
-
-Merge validation passed on Xcode 27.2 / iOS 27.2:
+At that integration commit the Swift and PNG changes relative to the new base matched the reviewed changes through `6f2bc86e9`.
+The incoming Device Layout Lab cases got a separate run.
 
 ```sh
 ./test --record never --timings \
@@ -127,18 +104,55 @@ Merge validation passed on Xcode 27.2 / iOS 27.2:
   --only WhereUISnapshotTests/DeviceLayoutLabViewSnapshotTests
 ```
 
-The run passed three unit tests and two snapshot tests with nine comparisons against eight references.
-The light phone capture recovered on its built-in second settling attempt. No references were recorded.
-The wrapper's architecture, Flyover, attribution, and backup-upgrader checks also passed.
-Guidance synchronization, all eight changed owned-skill entry-point validations, SwiftFormat for the two incoming Swift files, and diff checks passed.
-The guidance inventory has 57 instruction files and 13 owned skills; the largest chain is 23,734 of 28,672 bytes.
-The root contract is 5,611 bytes; the `running-tests` entry point is 3,388 bytes.
-The prior focused test evidence remains recorded above; the full local suite and rendered Xcode previews were not rerun for this merge.
+Three unit tests and two snapshot tests passed. Nine comparisons covered eight references because the light phone image needed the built-in settling retry.
+The wrapper's architecture, Flyover, attribution and backup checks passed. No images were recorded.
+
+Guidance synchronization, validation of eight changed owned skills, SwiftFormat on the two incoming Swift files and diff checks passed.
+The inventory then contained 57 instruction files and 13 owned skills. Its largest chain used 23,734 of 28,672 bytes.
+The root contract used 5,611 bytes and the running-tests entry point used 3,388.
+
+### Two further test fixes landed before merge
+
+The final branch tree at `63d9f2dd9` matches the squash merge. It differs from the integration commit in two files.
+Neither fix changed the inventory.
+
+The [Locations test](../../Where/WhereUI/Tests/LocationsViewTests.swift) could mistake initial navigation layout for the requested safe-area change.
+Branch commit `6ddf45116` waited for the bar and adjusted scroll inset to agree with the host before checking the top anchor.
+The focused test and all 677 WhereUI tests passed with zero skips or failures. The intermittent CI ordering did not recur locally.
+Formatting, architecture, host checks and review passed.
+
+The [command interruption fixture](../../Tools/Tests/test_xcode_command_contracts.py) exposed a child process ID before the file or signal handler was ready.
+Branch commit `63d9f2dd9` installed handlers first and published complete files by rename.
+A controlled pause reproduced the closed-pipe failure before the fix and passed afterward.
+All 494 Python tool tests, Ruff, formatting and review passed.
+
+## Contract map
+
+| Decision | Guidance to consult |
+| --- | --- |
+| Which behavior merits a test, including asynchronous changes | [Swift testing conventions](../../.agents/references/swift-conventions.md#testing) |
+| Which cases to capture, how previews load and how names stay stable | [SnapshotKit](../../Shared/SnapshotKit/AGENTS.md) |
+| When a capture is ready and how each panel is compared | [SnapshotKitTesting](../../Shared/SnapshotKitTesting/AGENTS.md) |
+| Where themes, full content, root propagation and Flyover belong | [WhereUI tests](../../Where/WhereUI/Tests/AGENTS.md) |
+| Which pane owns navigation, selection and insets across folds | [Primary](../../Where/WhereUI/Sources/Primary/AGENTS.md) and [Year](../../Where/WhereUI/Sources/Year/AGENTS.md) |
+| Which failure and cached-data states the updater owns | [InstallerKitUI](../../Shared/InstallerKitUI/AGENTS.md) |
+| Where repository guidance belongs and how its size is checked | [Agent guidance](../../.agents/AGENTS.md) |
+
+## Questions and resolutions
+
+Kyle's November 15 audit discussion and approval settled all three questions. None blocks further work.
+
+| ID | Status | Decision |
+| --- | --- | --- |
+| Q-01 | closed | Judge all steps by the maintenance they remove. No runtime target was required. |
+| Q-02 | closed | Steps 02 and 03 may use representative images wherever repeated combinations cover the same risk. |
+| Q-03 | closed | The request to proceed covered both image passes, unit cleanup, guidance and further changes supported by the audit. |
 
 ## Related work and delivery
 
-- [STU-20](https://linear.app/kve/issue/STU-20) remains open: removing a quarantine does not prove a renderer fix.
-- [STU-246](https://linear.app/kve/issue/STU-246) owns the separate Manual Day range-mode gap; existing named states remain.
-- [STU-49](https://linear.app/kve/issue/STU-49) owns the remaining Periscope mount-only checks; this series removes the two viewer checks and replaces its blanket snapshot prescription with the current selection policy.
-- Implementation PR: [#505](https://github.com/kyleve/Stuff/pull/505).
-- Outcome: implemented, verified, and published for review.
+[STU-332](https://linear.app/kve/issue/STU-332/reduce-low-value-tests-and-automatic-snapshot-matrix-growth) was In Review at handoff. The merged PR establishes delivery.
+Three separate questions survived that review.
+
+- [STU-20](https://linear.app/kve/issue/STU-20) records the Inspector search field instability. Removing the intermittent dark comparison left its cause unresolved.
+- [STU-246](https://linear.app/kve/issue/STU-246) covers the missing Manual Day range example. The [named cases](../../Where/WhereUI/Sources/Manual/ManualDayView.swift) still omit it at `e7f6b738b`.
+- [STU-49](https://linear.app/kve/issue/STU-49) records the other Periscope mounting checks. [Step 03](03-snapshot-phase-two.md) explains which cases remained and how later Settings coverage changed.

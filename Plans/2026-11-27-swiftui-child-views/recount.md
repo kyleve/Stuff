@@ -1,6 +1,24 @@
-# Recount the SwiftUI declarations
+# Reproduce the SwiftUI declaration counts
 
-Run from the repository root with the Xcode in `.xcode-version`. The recipe reads the working copies of tracked Swift files. Use a clean checkout of `5b1747d01` to reproduce the baseline, or run it on a later checkout to measure progress. If the checkout predates this plan, point `recipe` at this document in the plan checkout.
+The [migration report](README.md#implementation-audit) says the helper
+count fell from 194 to zero. This recipe checks what that number means.
+It finds explicitly typed `some View` methods and properties with at least
+five lines. It also compares the enclosing type of a `body` with the
+filename. A zero here cannot rule out a long inline button, an inferred
+view value or a misplaced child whose caller needs closer inspection.
+
+## Run the count against one revision
+
+Run the shell block from the repository root with the Xcode version in
+`.xcode-version`. It compiles the Swift block below against Xcode's bundled
+SwiftParser and SwiftSyntax, reads the **working copies** of tracked Swift
+files and writes a tab-separated file in a temporary directory. Local
+Swift edits will affect the result.
+
+For historical numbers use clean sources from the indicated revision.
+If the checkout predates this document, set `recipe` to the absolute path
+of this Markdown file in a checkout that has it. The shell block reads the
+first Swift code block in that file.
 
 ```sh
 (
@@ -25,9 +43,34 @@ printf 'Rows saved to %s\n' "$audit_dir/rows.tsv"
 )
 ```
 
-Each TSV row gives the disposition, source file, declaration or attribute line, owning type, symbol and measured body lines. The baseline yields 208 helper hits, 14 preserved boundaries, 194 candidates (124 same-file, 70 own-file) and 34 named bodies of 20+ lines in differently named files. Check callers before treating a filename mismatch as a misplaced child.
+## Interpret the rows
 
-The 113 rows marked `small-named-review` form a separate ownership review pool. Each body measures 5–19 lines and its declaring type matches the file stem. Trace its entry points and parents to distinguish a single parent’s private child from a screen, shared component or framework-facing entry point. See the [small named views](small-named-views.md).
+Each row gives a category, source path, declaration or leading attribute
+line, enclosing type, symbol and measured line count. The visitor counts
+distinct nonblank lines occupied by tokens in the body, including internal
+braces, branches and modifiers. It skips comment-only lines.
+
+| Output category | What it selects | Baseline `5b1747d01` | Merge `46cd3ca1d` |
+| --- | --- | ---: | ---: |
+| `same-file` | Candidate helpers of 5–19 lines | 124 | 0 |
+| `own-file` | Candidate helpers of at least 20 lines | 70 | 0 |
+| `preserve` | Known modifier or protocol declarations identified by name and context | 14 | 14 |
+| `named-review` | Large bodies in differently named files | 34 | 0 |
+| `small-named-review` | Short bodies in matching files | 113 | 117 |
+
+The shell summary includes preserved declarations in **Helpers**, giving
+208 at baseline. **Candidates** removes those 14 to get 194. Review
+[preserved declarations](audit.md#preserved-declaration-boundaries) if
+new protocols or modifiers appear. The visitor recognizes the original
+patterns by syntax.
+
+Neither filename category identifies the caller. Use the
+[small view examples](small-named-views.md) to distinguish a private child
+from an independent screen, capture root or shared component. The
+[later comparison](README.md#implementation-audit) shows how a new edit
+can change the count after a successful migration.
+
+## Declaration visitor
 
 ```swift
 import Foundation
@@ -128,4 +171,19 @@ for bytes in FileHandle.standardInput.readDataToEndOfFile().split(separator: 0) 
 
 ## Recheck the inline review locations
 
-Start at the opening lines in the [inline index](audit.md#inline-review-locations). For changed files, walk `ClosureExprSyntax` in call arguments and ordinary or labeled trailing closures. Count tokens in the statements, then identify the actual argument role from its label, overload and source. Inspect `if` and `switch` branches, local view bindings, and complete expressions with their modifiers, including expressions with short closures. For a button, trace the initializer, all arguments and trailing closures, and its attached modifiers. Count distinct code lines across that entire expression, even when the action or label fits on one line. Compare against the [whole-button inventory](buttons.md). Resolve nested label and layout hits to the same control. Preserve the parent’s state and any action it supplies. Inspect map and toolbar builders for the visual children they host.
+The [inline index](audit.md#inline-review-locations) records a separate
+inspection. For changed files, follow `ClosureExprSyntax` through call
+arguments and both ordinary and labeled trailing closures. Read the call
+and its overload to tell whether a closure supplies a label, action,
+drawing operation or group of views.
+
+Check branches, local bindings, concrete return types and siblings. A
+short closure can sit inside a long chain of modifiers. For buttons,
+follow the entire initializer and its modifiers, counting each code line
+once. Compare with the [button inventory](buttons.md). One button can
+account for several label and layout entries. A nested confirmation may
+contain a second action with its own role.
+
+Finally trace the caller that owns selection, presentation or ongoing
+work. This is where source inspection and host tests supplement the
+declaration counts.

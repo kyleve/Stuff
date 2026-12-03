@@ -1,93 +1,98 @@
 # 03 — Identify the device behind saved actions
 
 - Status: complete
-- Depends on: [01 — GPS capture and correction](01-location-provenance.md) and [02 — Device names](02-device-names.md)
-- Shared scope: [US-02, US-03](README.md#user-stories), [R-04 through R-07](README.md#requirements) and [X-01 through X-03](README.md#scope-boundaries)
+- Depends on: [01 · GPS capture and correction](01-location-provenance.md) and [02 · Device names](02-device-names.md)
+- [Series overview](README.md)
+- Merged in [#577](https://github.com/kyleve/Stuff/pull/577) as `f6c144165` on December 2, 2026
 
-## Intended outcome
+Suppose the owner asks Siri on a tablet to enter last week's trip. Automatic recording is off and there is no current fix. Later they add a photo on their phone. The tablet made the manual entry. The phone added the photo, even if someone else took it years ago. If another installation derives a point from that evidence, the point still belongs to the installation that supplied the evidence.
 
-The stored manual day or evidence item identifies the installation that entered it, including a Siri entry made with GPS off. An export of a corrected location identifies both the recorder and the author of the correction. Those answers survive rename, device removal, sync and restore for as long as Where retains the record. If an action overwrites a row, keep the author with the winning value. A deletion that already leaves a tombstone carries the deleting device on that tombstone. A hard delete stays a hard delete. [Owner’s retention decision](README.md#q-03)
+The earlier plans showed that a third device could restore a fix and a correction and look up both names. This step applies the same distinction to other saved actions. It covers [US-02 and US-03](README.md#user-stories), [R-04 through R-07](README.md#requirements) and the [existing limits on retention](README.md#scope-boundaries). The new roles are visible in Core and backups. Existing device labels continue to use the registry.
 
 ## Coverage inventory
 
-| Saved action or observation | Current owner and evidence | Contribution to check at refinement |
-| --- | --- | --- |
-| Record a GPS point, correct its regions, exclude it, restore its automatic attribution | [01](01-location-provenance.md) supplies capture and revision author IDs. | Read the raw observation and individual revisions with their respective device IDs. A correction by B cannot change which device's track the point belongs to. |
-| Add or override one day, backfill a range, clear an override | [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) writes manual days. The latest audit can replace an earlier one. Clear can delete a row. [WhereIntentWriter](../../Where/WhereIntents/Sources/WhereIntentWriter.swift) uses the same journal. Demo batches can write samples and manual overlays in one transaction. | Require the actor even when the caller supplies no note, fix or optional audit. Distinguish the act of entering a day from the date it describes. One range submission has one author across all its days. Keep the selected audit and its author together when an additive range meets an authoritative entry. Clearing the entry emits no new manual-history row. |
-| Enter a manual coordinate or derive a point from evidence | [LocationSample](../../Where/WhereCore/Sources/Location/LocationSample.swift) distinguishes GPS, manual and evidence-implied samples. | Attribute a manual assertion to its author. Retain the link from an evidence-derived point to its evidence and author. Neither is an automatic fix by the user who later views it. |
-| Add a document, photo, link or note | App writes through the journal. The [share extension](../../Where/WhereShareExtension/Sources/ShareEvidenceModel.swift) saves directly to the local App Group store. | Record which installation added the item even when the attachment has no bytes. A document date or photo's metadata does not establish that device took the photo. |
-| Dismiss or restore a detected issue | DayJournal changes dismissal state. Restore removes the stored dismissal. | Attribute each retained dismissal to the dismissing installation. Restoring the issue deletes that dismissal as it does today. |
-| Create, edit or delete a planned stay, change or clear the forecast home, edit or remove tracked regions | [PlannedStayCoordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) writes stay/home revisions. [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift) changes primary regions. Local writes can replace records or remove rows. | Carry the author on the stored stay/home revision, existing stay tombstone and changed region rows. For a reordered or otherwise edited selection, stamp only affected rows. Preserve forecast conflict resolution, region appearance and pick order. An inferred forecast or synthesized default has no user author. |
-| Remove another device, erase a year, erase all data, import | [DeviceRecordingController](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) records both the removed device and the issuing device. Renaming updates the profile nickname directly. DayJournal clears years and issues resets. [BackupCoordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) owns import. | Reuse recorded actors. A reset or Replace can retain its existing control record under its issuing ID. Year erase retains author on its existing correction resets. Keep account erase and import recovery semantics. Merge and Replace preserve original actors. |
+The [retention decision](README.md#q-03) determines how much a reader can learn. An immutable revision can identify a past edit even after a later edit wins. A row updated in place can identify only the value Where kept. A hard delete can remove the last record of an action.
 
-## Known design and assumptions
-
-The app and [App Intents](../../Where/WhereCore/Sources/WhereServices+Intents.swift) share one service stack. Bind fresh writes to that scope's installation identity, including with automatic recording Off. Pass author and subject separately. Stamp once before durable retry and commit the actor with the mutation. Failed, canceled and duplicate operations must yield no false or duplicate history. Keep CloudKit conflict ordering and never turn incoming records into new local actions.
-
-The share extension has no access to the application's private installation sidecar. Extend the app's audience-specific, backup-excluded App Group handoff with a read-only confirmed identity. Pair the proposed identity handoff with the verified receipt for the current domain and exact data version. The receipt’s change reason explains lockout. It carries no current author ID. Bind the handoff to the installation and data generation, revoke stale authority on account change, reset, removal or rejoin, and recheck at the write boundary. A missing or stale grant produces the existing “Open Where” path. Keep extension writes direct and local-only. [Share extension contract](../../Where/WhereShareExtension/AGENTS.md)
-
-```mermaid
-flowchart LR
-    Host["App or Siri with confirmed installation"] --> Write["Domain write with actor ID"]
-    Share["Share extension with verified host identity"] --> Evidence["Direct evidence write with actor ID"]
-    Write --> Store["WhereStore transaction"]
-    Evidence --> Store
-    Store --> Read["Stored records and backup with actor IDs"]
-    Store --> Labels["Existing device labels"]
-    Names["Current nickname or model from 02"] --> Labels
-```
-
-The diagram shows existing writers, persistence and read paths. Actor propagation and the share identity handoff are proposed. Extend each existing value, row and encoder with its required actor when the record lacks one. The resolved ID must travel with the same revision as its contents.
-
-```swift
-// Proposed boundary. App and intent writes use the same scope-owned actor.
-let actor = installation.currentDevice.id
-try await journal.saveManualEntry(entry, actor: actor)
-try await shareStore.save(evidence, actor: verifiedHostIdentity) // same transaction as bytes
-// Restores use the saved author on each value.
-try await backup.restore(archivedEvidence)
-```
-
-Keep existing historical device labels working through the resolver from 02. For the new author fields, compare the records returned by Core with their exported values. This phase requires no new audit rows, screens or controls in the app.
+| What the owner did | What remains |
+| --- | --- |
+| Recorded, corrected, excluded or reset a GPS point | The [original observation and separate revisions](01-location-provenance.md) keep their own IDs. A year clear can leave an authored reset after deleting the observation. |
+| Added a day, overrode it or entered a range | Each saved day names its editor, even without a note or fix. Clearing the manual entry removes it. |
+| Added a document, photo, link or note | The evidence identifies the adding installation, even for metadata alone. Deleting evidence creates no extra audit row. |
+| Entered a coordinate or used evidence to infer one | The [sample](../../Where/WhereCore/Sources/Location/LocationSample.swift) keeps its source. An inferred point also keeps its link to the evidence. |
+| Dismissed an issue | The dismissal names the device. Restoring the issue removes the dismissal. |
+| Changed a stay or forecast home | Each retained revision names its editor, including a stay deletion or a return to historical estimates. Calculated forecasts have no author. |
+| Changed the primary regions | Saved choices identify the device responsible for the retained edit. Removing a choice deletes its row. |
+| Renamed or removed an installation | A [rename](02-device-names.md) changes the current profile. A [removal](../../Where/WhereCore/Sources/Devices/RecordingDeviceRemoval.swift) already records both the target and the device that removed it. |
+| Reset history or imported a backup | Existing generation and import records identify the issuer where applicable. Restored observations retain their original authors. |
 
 ## Persisted roles
 
-| Archived value | Device field |
+These are the fields to inspect in a [v11 archive](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents). Each stores an installation ID of the form `store://devices/<uuid>`.
+
+| Record | Field |
 | --- | --- |
-| Manual day, planned stay revision, forecast home revision, saved primary-region choice | `changedByDeviceID` |
-| Evidence item | `addedByDeviceID` |
-| Dismissal | `dismissedByDeviceID` |
-| Manual or evidence-implied point | `assertedByDeviceID`, with the existing evidence link retained |
-| Automatic GPS and its correction history | Plan 01’s `recordingDeviceID` and `changedByDeviceID` |
+| Raw GPS observation | `recordingDeviceID` |
+| GPS revision, manual day, stay revision, home revision or saved primary region | `changedByDeviceID` |
+| Evidence | `addedByDeviceID` |
+| Manual or evidence-implied point | `assertedByDeviceID` |
+| Issue dismissal | `dismissedByDeviceID` |
 
-Each role uses the portable installation ID. The offline conversion preserves a known actor before applying a single-phone mapping and can derive an implied point’s author from the linked evidence.
+A manual point can also retain an older capture tag. Its assertion field answers who entered it. Missing optional audit details on a day likewise say nothing about whether someone entered that day manually.
 
-## Implementation and verification
+## How the author follows a write
 
-1. Bind the installation ID to the journal and forecast services at composition. A persisted manual day owns its editor even when its optional audit is absent. Use the receiving mutation’s author whenever the existing additive/authoritative merge selects its audit. Calculated DayPresence values can still lack an actor. Attribute manual and evidence-linked points at their original write and retain their SampleSource, evidence link and capture semantics. Exercise app and intent writes with GPS turned off.
-2. Store the adding installation on each evidence item, including metadata-only shares, and the dismissing installation on each retained dismissal. Preserve both through the SwiftData adapters and backup. Keep existing hard deletes for evidence, restored issues and manual clears. Verify rows and bytes together.
-3. Bind the author to each retained stay and home revision, including deletion and clearing. Preserve timestamps and UUID ordering. For primary region changes, retain the prior author when membership, pick order and appearance are unchanged. Record the editor on each changed region and keep the current removal behavior. Export persisted region choices separately from the picker’s synthesized defaults, so a fresh database can export without inventing an author. Imported regions carry their saved authors through merging and renumbering. When a nonempty Merge makes an untouched destination’s active defaults into saved choices, that import authors the newly saved rows. An empty Merge leaves its defaults implicit.
-4. Extend the existing App Group compatibility receipt with a confirmed share author and data generation. Only the host with a valid admission can publish it. Bind it to the account/version, revoke it on identity retirement, and republish after successful registration. Capture the verified grant when composing a share, then compare it before opening the store and in the generation-checked batch that saves evidence and blobs. Check the profile, removal and reset barrier in the transaction, including while the host has yet to observe a remote removal. Test a pending draft across rejoin or account switch, a share with recording Off and an absent grant. Use the existing Open Where recovery.
-5. Advance shared data to 5 with a localized reason and archives to 11. Strictly check authors at export and import. Keep the archive's original actors when rendering or restoring data. In the Ruby converter use an unambiguous original installation or the explicit source mapping for older rows with missing actors. Preserve all existing timestamps, notes, independent revisions, source links, tombstones, attachments and device profile fields. A strict current archive with missing authors fails before writes. Verify a v10 manual/evidence-only archive with no prior identity by supplying the original profile and its raw model. Merge and Replace onto a third device, then re-export. An existing actor survives even if the mapping names a different original installation. V10 did not distinguish an explicitly selected default region list from an exported computed default. Preserve the rows actually present in that archive under the original phone mapping.
-6. Run the affected Core, UI and intent suites, architecture/host checks, and catalog lint. Exercise a Siri trip range without a GPS fix. Replay two offline stay/home revisions in both orders and repeat one. The winning value and actor follow timestamp and UUID. Exercise both orders for manual days with a missing audit, preserving their existing merge rule. Inspect A’s and B’s records through Merge, Replace and re-export on C. Confirm identity survives remote rename/removal, unchanged regions keep their authors and erased data stays absent. Retain the existing suite for interrupted restore and generation rollback.
+The [app](../../Where/WhereCore/Sources/WhereServices.swift) and [App Intents](../../Where/WhereCore/Sources/WhereServices+Intents.swift) already share services. [Siri's writer](../../Where/WhereIntents/Sources/WhereIntentWriter.swift) reaches the same [journal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) as the app. The journal uses the current installation for new actions, including each day of a range. A computed report day can lack an editor. A persisted manual day requires one.
 
-A failed or stale transaction keeps the previous value and author together. Re-open the host to refresh a stale share grant. Recover a failed conversion from the original export. Do not advance a cloud account for validation in this run, per the owner's request.
+For a point derived from evidence, the journal takes the adding installation from that evidence. The [store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) checks that linked records agree, whichever arrives first. A failed batch leaves the prior data intact.
 
+### A share can outlive the installation that opened it
 
-## Refinement evidence
+The [share extension](../../Where/WhereShareExtension/Sources/ShareEvidenceModel.swift) writes directly to the local App Group store. It cannot read the app's private installation file. At refinement it could check an account and version receipt, but that receipt alone could not identify an author. Reading the latest profile at Save would also be unsafe. Someone could switch accounts or rejoin between opening the draft and saving it.
 
-Plan 01’s Merge and Replace fixture retains A’s recorder and B’s correction author when restored on C. Plan 02’s Core integration uses the existing registry to resolve the same roles against a familiar iPhone model and an unknown tablet identifier. Its backup verifier uses the original installation UUID for offline model mapping. At refinement, the share extension had the account compatibility receipt but no host author. This identified the receipt as the place for a scoped grant after confirmed registration.
+The host now adds the confirmed installation and active generation to the [receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) after registration. A [share writer](../../Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift) remembers that permission and its account or local domain when the draft opens. It checks for the same permission and exact version before opening the store.
 
-**Readiness and execution.** Reviewed after completion of [01](https://github.com/kyleve/Stuff/pull/573) and [02](https://github.com/kyleve/Stuff/pull/575). The owner’s selected scope and the two precursor verification results support all six steps. Execution began on `codex/where-action-attribution` at `6649b9016`.
+Inside the transaction, the writer checks the generation, profile, removals and account reset history. This catches a removal already in the store even if the host has yet to observe it. It stages the evidence and bytes together and checks permission again before commit. A missing or stale grant leads to **Open Where**. Reopen the host to refresh registration and start a fresh share. See the [extension contract](../../Where/WhereShareExtension/AGENTS.md).
+
+## When two edits meet
+
+### A range can add regions to an existing override
+
+Suppose the phone explicitly corrected a day to Ontario. The tablet later adds Quebec through a range that includes that day. The existing merge rule keeps the day authoritative and unions the two regions. The incoming audit details and editor travel together, even if those details are empty. The tablet is the editor of the resulting row. Other combinations replace the row. A report cannot reconstruct a separate author for each region from that one row.
+
+### A cleared forecast still has an editor
+
+The [forecast coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) writes revisions. The winner follows timestamp and UUID, including when its value is empty. Applying the same revision twice changes nothing. Review caught a different case in which two stored copies claimed the same revision ID but disagreed about their contents or authors. Reads and replacements now reject that conflict before discarding either copy.
+
+### A Merge can turn defaults into saved choices
+
+An untouched picker shows useful regions even with no rows in storage. Exporting those defaults as explicit choices would invent an editor. A fresh v11 export therefore contains zero saved primary regions. When the user edits the selection, unchanged rows keep their prior authors. New choices and changes to order or appearance take the editor.
+
+Review found that merging an archive with saved choices could make the destination's defaults disappear. [BackupCoordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) now keeps the destination order and appends new regions. When the destination had only defaults, an overlapping archived choice keeps its author. The importer authors only the additional defaults it has to save. An archive with no primary choices leaves implicit defaults alone.
+
+For two already saved choices, an archived appearance wins when supplied. Without one, the existing saved choice and author survive. Renumbering the merged list preserves the selected authors. Replace uses the archive's choices directly.
+
+## What an upgrade can recover
+
+Shared version 5 and ZIP v11 added the action authors together. The production reader requires the current format. The [converter](../../Where/Tools/upgrade-backup.rb) checks each earlier input against the roles already required at its version. A missing required v11 author is an error. Retry a failed conversion from the original export.
+
+For older gaps, a matching immutable record can supply an ID. Evidence and its linked points can supply one another's common author. Conflicting known authors stop conversion. A manual point's old capture tag can identify its author. Only the gaps left after those checks use the [single-phone mapping](01-location-provenance.md#bringing-an-old-phone-forward). This keeps a known tablet correction intact even when the owner selects the phone for missing values.
+
+Older ZIPs stored default regions and explicit selections in the same form. The converter cannot infer intent from that list. It preserves the exported rows, order and appearance and supplies missing authors under the original phone assumption.
 
 ## Execution evidence
 
-- Shared data version 5 and backup format 11 carry authors on the existing records. Siri attributes a trip to its installation with GPS off. Evidence and implied points share their original author even when a different device derives the point. Share tests cover absent and retired grants, generation changes and rollback of attachment bytes.
-- Merge and Replace on a third installation preserve both source authors on re-export. A fresh picker exports zero saved rows. Independent review caught a loss of active default regions during Merge. A nonempty import now authors only the default choices it materializes, preserving archived authors on overlap.
-- Two offline installations edit the same stay and home choice, including deletion and clearing. Arrival order and duplicate replay preserve the winners and their authors. Review also caught conflicting physical rows with the same revision ID. Store reads and replacements now reject contradictory content before discarding any history.
-- The offline Ruby checks passed 40 tests and 400 assertions. The synthetic v10 ZIP contained no original profile. Given the original phone descriptor and model identifier, the v11 converter and production `BackupService` preserved two points, two manual days, two evidence items, one dismissal, two stay revisions, two home revisions, one primary region and the attachment bytes.
-- The owner selected synthetic archives and deferred live two-device CloudKit verification. Device-to-device propagation, the mirrored Development fields and Production deployment remain rollout checks.
-- The final `./test --no-generate WhereCoreTests WhereUITests WhereIntentsTests` run passed 1,725 simulator tests and the architecture and host checks. Catalog serialization, Swift formatting and repository guidance checks passed. Independent diff review covered the full slice against `6649b9016`.
-- On December 2 the stack incorporated the profile-based nickname and main’s restore progress. All 3,134 iOS unit tests passed. The production v11 reader opened the converted synthetic v9 archive with two profiles, a location, its correction by the other device, and an attached evidence item. The converter preserved the latest nickname or clear, original recorder and editor, and attachment bytes.
+Work began on `codex/where-action-attribution` at `6649b9016` after reviewing the [GPS](https://github.com/kyleve/Stuff/pull/573) and [naming](https://github.com/kyleve/Stuff/pull/575) results. Independent review covered the full change and then the revised profile design, share writes and migration. The runs below used different revisions and fixtures.
 
-Delivered in [PR #577](https://github.com/kyleve/Stuff/pull/577).
+The first synthetic ZIP was v10 and had no profile. Given the original phone descriptor and model, the converter and production v11 reader preserved two points, two manual days, two evidence items, one dismissal, two stay revisions, two home revisions, one primary region and attachment bytes.
+
+On December 2 the team checked the revised profile design with a synthetic v9 ZIP. The production v11 reader opened the conversion. It kept two profiles, the winning nickname or clear, the phone fix, the other device's correction and attachment bytes. The chosen source supplied the missing evidence author.
+
+| During implementation | What the checks established |
+| --- | --- |
+| [Intent](../../Where/WhereIntents/Tests/WhereIntentWriterTests.swift), [journal](../../Where/WhereCore/Tests/DayJournalTests.swift) and [share](../../Where/WhereCore/Tests/SharedEvidenceWriterTests.swift) tests | Siri can enter a range with GPS off. Evidence and its point agree. Missing or retired permission, generation changes and failed saves leave no partial attachment batch. |
+| [Store](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift), [region](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift) and [restore](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) tests | Opposite arrival orders and replay preserve forecast winners. Manual edits keep the selected audit's author. A third installation re-exports original authors after Merge and Replace. |
+| Initial branch | `./test --no-generate WhereCoreTests WhereUITests WhereIntentsTests` passed 1,725 simulator tests plus architecture and host checks. Catalog serialization, Swift formatting and guidance checks passed. Ruby passed 40 tests with 400 assertions. |
+| Integrated run at `4fc901379` | `./test` passed 3,134 iOS unit tests, 89 snapshot tests, 28 host macro tests, architecture checks and 37 upgrader tests with 339 assertions. |
+| Later stack at `c92f719f6`, including GPS review fixes | `./test --all` passed 3,140 iOS unit tests, architecture checks, 28 host macro tests and 37 upgrader tests. |
+
+The series is merged. The owner selected synthetic archives and deferred the live account exercise. The remaining [release checks](README.md#versioning-and-rollout) cover physical sync and the Development and Production schemas.

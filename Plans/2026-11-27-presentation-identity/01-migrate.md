@@ -1,58 +1,90 @@
 # Migrate presentation lifetimes and triggers
 
-- Status: complete
-- Depends on: none
-- Shared requirements, exclusions and inventory: [overview](README.md)
+When two Locations cards trade places, Where needs to know which animation just finished. It may also need to request a haptic because the day counts changed. Finishing the wrong animation can move the cards out of order. Sending feedback once per changed card can buzz twice for a single update.
 
-## Design
+**Status: complete.** [#589](https://github.com/kyleve/Stuff/pull/589) merged at `626c2d441`. This was the only step and had no prerequisites. The [overview](README.md) records the requirements, exclusions and inventory.
 
-Existing owners create the proposed values at the user action or model transition. SwiftUI observes a stored value. Delayed callbacks capture the run they started and check it at completion.
+## Why the two values live in BroadwayCore
+
+BroadwayCore already supplied values to WhereUI, Flyover and PeriscopeTools. Putting both types there let those modules keep their existing models and callbacks. Inspector added an explicit BroadwayCore dependency for the same reason.
+
+- [`PresentationID<Owner>`](../../Shared/Broadway/BroadwayCore/Sources/PresentationID.swift) wraps a private UUID. Copies refer to the same run. The owner type prevents passing an editor ID to a calendar callback by mistake.
+- [`EventTrigger`](../../Shared/Broadway/BroadwayCore/Sources/EventTrigger.swift) advances a private counter when its owner calls `fire()`. SwiftUI can compare the new value with a saved copy. Several changes between view updates can coalesce, so a consumer that must receive every occurrence needs a queue or stream.
+
+Both values are hashable and sendable. The branch introduced them in `313ae5239` and migrated the original main inventory in `75dc71d46`.
+
+## How the cards use both values
+
+The [card model](../../Where/WhereUI/Sources/Primary/LocationCardsPresentationModel.swift) assigns an ID when it stages the swap. At release, the movement and event share that ID. A [separate task](../../Where/WhereUI/Sources/Primary/LocationCardsReconciliationModifier.swift) captures it for completion. A newer report can restart the task that updates counts without cancelling the one that finishes the swap.
+
+This diagram follows one animated swap and omits layout measurements.
 
 ```mermaid
-flowchart LR
-    Open[Open editor or stage motion] --> ID[PresentationID]
-    ID --> Route[Route or active movement]
-    Route --> Completion[Match captured ID on completion]
-    Action[Repeatable action] --> Fire[EventTrigger.fire]
-    Fire --> Observer[Feedback or task key]
+flowchart TD
+    Stage[Stage a pending swap with a fresh ID] --> Release[Release the swap with the same ID]
+    Release --> Feedback[Request feedback once for the update]
+    Release --> Animate[Both animators observe the released ID]
+    Release --> Wait[Wait for the motion to finish]
+    Wait --> Check{Does the ID still match the released swap?}
+    Check -->|Yes| Finish[Commit the new order and check for a waiting update]
+    Check -->|No| Ignore[Leave the active movement alone]
 ```
 
-```swift
-struct PresentationID<Owner>: Hashable, Sendable { /* private UUID */ }
-struct EventTrigger: Hashable, Sendable { mutating func fire() { /* advance private generation */ } }
-```
+Changing the year clears the movement. Both animators still observe the last released ID. Clearing that value too would itself change their trigger and could start motion during a quiet reset.
 
-## Steps and acceptance
+A count increase alone can also request feedback. The model combines both reasons before firing, so two increases and a swap in the same update still produce one request. The [model tests](../../Where/WhereUI/Tests/LocationCardsPresentationModelTests.swift) exercise the shared ID, stale completion and feedback behavior.
 
-1. Introduce the two values and document the review convention in BroadwayCore. Verify fresh and copied IDs, successive firings and value semantics through BroadwayCoreTests.
-2. Migrate the inventory on main, including callback signatures and composite task keys. Keep pending and released movement tied to one ID. Preserve the last released animator key when a year resets. Preserve independent retry inputs, one haptic per reconciliation, and silence on baseline changes. Check WhereUI, Flyover, Inspector and PeriscopeTools through ./test with focused suites and the architecture checks. Inspect each change for X-01.
-3. For branch-only sites, post a before-merge migration comment on each affected PR and verify its URL. The user selected comments on November 27. Review the final diff and publish.
+## Retrying without changing the data
 
-## Recovery and progress
+In [Elsewhere](../../Where/WhereUI/Sources/Elsewhere/ElsewhereView.swift), tapping Retry changes one field of the task key. The report input and visibility remain independent reasons to restart the task. The loader still checks whether it can publish the result. Tapping Retry can start fresh work without giving an older request permission to overwrite it.
 
-Resume at the first unverified step after checking the branch against its base. Preserve current PR work and operate from the latest head for each branch. If an affected PR merges, locate its code on main and migrate there. Track code review, test commands, publication, and outstanding work here.
+[PR #632](https://github.com/kyleve/Stuff/pull/632) later used the same pattern in the [planning region picker](../../Where/WhereUI/Sources/Forecasting/PlanningRegionPickerView.swift) to restart observation after a load failure.
 
-- November 27. Compared main and the 24 open PR diffs. Ready for authorized execution.
+## Calendar selection after #585 merged
 
-- Posted the requested migration notes on [#585](https://github.com/kyleve/Stuff/pull/585#issuecomment-7231873113), [#579](https://github.com/kyleve/Stuff/pull/579#issuecomment-7231873285), [#306](https://github.com/kyleve/Stuff/pull/306#issuecomment-7231873496), [#462](https://github.com/kyleve/Stuff/pull/462#issuecomment-7231873691), and its dependent [#464](https://github.com/kyleve/Stuff/pull/464#issuecomment-7231873882).
+[PR #585](https://github.com/kyleve/Stuff/pull/585) merged at `5674d5147` while this work was underway. On November 27, the migration expanded to include the new calendar.
+
+[In #589](https://github.com/kyleve/Stuff/blob/626c2d441b04660cdcd2342ee22ed58369ef416d/Where/WhereUI/Sources/Primary/LocationsView.swift), `CalendarPresentations.select(region:presentation:)` allocated a fresh ID and stored zoom state under it. Independent review traced compact navigation, the expanded reveal and cleanup after an exit. The [original test](https://github.com/kyleve/Stuff/blob/626c2d441b04660cdcd2342ee22ed58369ef416d/Where/WhereUI/Tests/LocationsViewTests.swift) opened California twice and discarded the first opening. The second kept its zoom state.
+
+[PR #620](https://github.com/kyleve/Stuff/pull/620) later put selection and zoom together in [`CalendarOpening`](../../Where/WhereUI/Sources/Primary/LocationsView.swift). Navigation owns the current opening. The [detail pane](../../Where/WhereUI/Sources/Primary/LocationDetailPaneContainer.swift) still checks opening IDs when revealing or removing calendars.
+
+The [current test](../../Where/WhereUI/Tests/LocationsViewTests.swift) checks both ways of returning to California. If California is still selected, returning preserves the opening. Deselecting and reopening it gives it a fresh ID and independent zoom.
+
+## Work on other branches
+
+The November 27 comments fulfilled the requested handoff for R-03. The December 2 check compared those requests with the following revisions. Only the calendar migration landed through #589.
+
+| Original comment | What happened |
+| --- | --- |
+| [#585 · calendar](https://github.com/kyleve/Stuff/pull/585#issuecomment-7231873113) | Found at `897ff79ef`. The migration moved to main as described above. |
+| [#579 · photo editor](https://github.com/kyleve/Stuff/pull/579#issuecomment-7231873285) | Found at `39d7751e6`. The [branch at `1d2a3d5f3`](https://github.com/kyleve/Stuff/blob/1d2a3d5f3ac0a45da2c0cc685af4da523e3880ac/Where/WhereUI/Sources/Onboarding/PhotoStayReviewView.swift) now creates a fresh `PresentationID<EditSelection>` for Add and Edit. |
+| [#306 · backup settings](https://github.com/kyleve/Stuff/pull/306#issuecomment-7231873496) | [`88d62375d`](https://github.com/kyleve/Stuff/blob/88d62375daecea7441718ea85fa54d4a56daf777/Where/WhereUI/Sources/Settings/BackupModel.swift) still uses a UUID for `BackupModel.appearanceGeneration`. Share one typed ID across activations until the section disappears, then invalidate it. Keep request IDs separate. |
+| [#462 · icon preview](https://github.com/kyleve/Stuff/pull/462#issuecomment-7231873691) | [`AppIconPreviewPanel` at `4b7bcd4b2`](https://github.com/kyleve/Stuff/blob/4b7bcd4b2d97636ecb35169b1526cf11434c8ca4/Where/WhereUI/Sources/Settings/AppIconPreviewPanel.swift) still takes an integer. Pass the same trigger to the bounce and haptic, and update previews and tests. |
+| [#464 · dependent theme](https://github.com/kyleve/Stuff/pull/464#issuecomment-7231873882) | [`5111206e9`](https://github.com/kyleve/Stuff/blob/5111206e9c9cd6f860bc6db103e57a7545e75356/Where/WhereUI/Sources/Settings/AppIconPreviewPanel.swift) inherits the integer. Carry #462’s change through and check the panel and previews at the tip. |
+
+When reconciling the theme branches, follow the trigger from `AppIconView`. [PR #593](https://github.com/kyleve/Stuff/pull/593) moved the bounce on main to [`AppIconPreviewModeButton`](../../Where/WhereUI/Sources/Settings/AppIconPreviewModeButton.swift).
 
 ## Execution record and outcome
 
-- Groundwork at `313ae5239` defines both BroadwayCore types. Main migration at `75dc71d46` applies them to the inventoried owners and consumers. The card animator retains its last released ID when the year changes. Mismatched completions leave the active movement intact.
-- `./test --only BroadwayCoreTests/PresentationIdentityTests` passed both tests on iPhone 17 / iOS 27.2, plus the repository architecture and host checks.
-- `./test --skip-architecture --skip-host-tests --no-generate --only-file /tmp/stuff-presentation-suites.txt` rebuilt the changed targets. Xcode's result bundle reports 125 passed, zero failed and zero skipped across 19 suites. The suite list is below to reproduce the run. Hardware haptics and physical-device motion were outside this representation change.
-- `./swiftformat --lint`, `./sync-agents --check` and `git diff --check` passed. Independent review traced the production counters and PR-only lifetimes. Its corrections are integrated in the overview.
-- Complete. [Implementation PR #589](https://github.com/kyleve/Stuff/pull/589) delivers main. Four open PRs retain the before-merge requests. The merged #585 site is included in #589.
+These results come from the November implementation and the [merge record](https://github.com/kyleve/Stuff/commit/626c2d441b04660cdcd2342ee22ed58369ef416d). The December comparison used source inspection only.
 
-### Calendar selection after #585 merged
+| Stage | Recorded checks |
+| --- | --- |
+| Shared values | `./test --only BroadwayCoreTests/PresentationIdentityTests` passed [both tests](../../Shared/Broadway/BroadwayCore/Tests/PresentationIdentityTests.swift) for fresh IDs, stable copies and successive firings. Architecture and host checks passed. |
+| First migration | The [19 focused suites](#focused-suites) rebuilt the changed targets. Xcode reported 125 passes with no failures or skips. |
+| After #585 | Four additional suites brought the total to 145 passes in 23 suites with no failures or skips. Architecture, host and SwiftFormat checks passed. |
+| After #590 | Merging `4f234d621` required keeping the Region Days retry trigger alongside the reformatted refresh code. At `9cabc12e7` all 145 tests passed again. `WhereUISnapshotTests/RegionDaysViewSnapshotTests` passed with `--record never`. Architecture, host and SwiftFormat checks passed. |
 
-On November 27, merged main at `5674d5147` into #589 and migrated `LocationsView.CalendarSelection`. Its owner allocates the ID in `select(region:presentation:)`. Independent review checked compact navigation, expanded reveal, retention, and delayed discard.
-
-`./test --only-file /tmp/stuff-presentation-585-merged-suites.txt` ran the 19 suites below plus `LocationsViewTests`, `LocationsViewTestsDuo`, `CalendarContentViewTests`, and `PresenceTimelineListTests` in WhereUITests. Xcode reported 145 passed, zero failed, and zero skipped on iPhone 17 / iOS 27.2. The outgoing-calendar test reopened California, discarded its earlier opening, and verified the newer opening retained its zoom state. Architecture checks, host checks and SwiftFormat lint passed.
+The original runs used iPhone 17 on iOS 27.2. The checks covered requests for feedback and motion. Physical haptics and motion on a device were outside the run. `./swiftformat --lint`, `./sync-agents --check` and `git diff --check` also passed during implementation.
 
 ### Focused suites
 
-Save these lines in the file passed to `--only-file`.
+The original commands used temporary files. To reconstruct the first list, save the 19 lines below to `/tmp/stuff-presentation-suites.txt`. For the second, copy the list to `/tmp/stuff-presentation-585-merged-suites.txt` and append `WhereUITests/LocationsViewTests`, `WhereUITests/LocationsViewTestsDuo`, `WhereUITests/CalendarContentViewTests` and `WhereUITests/PresenceTimelineListTests`, one per line.
+
+```sh
+./test --skip-architecture --skip-host-tests --no-generate --only-file /tmp/stuff-presentation-suites.txt
+./test --only-file /tmp/stuff-presentation-585-merged-suites.txt
+```
 
 ```text
 BroadwayCoreTests/PresentationIdentityTests

@@ -1,41 +1,61 @@
-# Shared snapshot world initialization
+# Sharing the demo world across snapshots
+
+A Locations snapshot can show California on a folded phone or on a tablet. Each image needs its own navigation and layout. Both can start with exactly the same travel history. Building that history took about a second each time, even when the only change was which device displayed it.
+
+[PR #517](https://github.com/kyleve/Stuff/pull/517) let 44 images reuse one initialized demo world per test process. The two affected suites saved **42.478 seconds (27.7%)** in a matched local run. Three narrow windows still start from scratch. Reusing the world there moved the native tab bar down by about 33 pixels.
 
 ## Planning checkpoint
 
-- Updated: 2026-11-17, starting at PR #516 revision `d366fd1cf`.
-- Operation: Execute the user's approved reuse of initialization across visual snapshot variants.
-- Scope: Evaluate 39 adaptive MainTabs variants and eight Device Layout Lab variants; retain the three narrow-window cold starts after failed warm-layout probes. Keep the cold/preloaded regression, world/lifecycle/mutation tests, and interactive Flyover behavior independent.
-- Stage: Complete; [PR #517](https://github.com/kyleve/Stuff/pull/517) is ready for review.
-- Completed: Share one initialization across 44 visual cases; retain three narrow cold starts. Eight unit tests, 70 matched images, 69 reversed-order images, and all 801 WhereUI images pass. Matched capture savings: 42.478s (27.7%).
-- Pending: Remote CI results and the separately recorded warm narrow-viewport renderer limitation. The issue remains In Review. After #516 merged, stack synchronization preserved the tested tree exactly on `e07e95cee`.
-- Next action: Review PR #517 and its remote CI results; no further implementation is planned in this slice.
+The user approved trying reuse in the MainTabs and Device Layout Lab image tests on November 17, 2026. This was a limited exception to the earlier decision to keep mutable fixtures separate. The only step, [share initialization and check the images](01-shared-world.md), is complete. It merged that day as [`e92bcb39a`](https://github.com/kyleve/Stuff/commit/e92bcb39a1595e33229e5b547f47fc2f39ea3abb). Both manual CI runs passed.
+
+The December 2 documentation review checked the merge, the saved November results and the fixtures at `e7f6b738b`. No implementation remains here. The narrow layout problem and further timing work were recorded under [STU-121](https://linear.app/kve/issue/STU-121).
+
+## Which images share a world?
+
+The [adaptive preparation experiment](../2026-11-16-adaptive-snapshots/02-preparation-costs.md) found that a single caller still spent most of its preparation time building the world. The [fixture data work](../2026-11-17-snapshot-fixture-data/README.md) had already looked at cheaper inputs. Here we kept the standard scenario, fixed date and real setup path, and changed how often the tests called the builder.
+
+A world includes a session, report, services and preferences. Even displaying Locations can [save the last day counts seen](../../Where/WhereUI/Sources/Primary/LocationCardsPresentationModel.swift). We therefore tried changing the capture order to see whether an earlier image could affect a later one. Both orders passed for the cases we kept. A test that edits a location or resets the demo still needs its own world.
+
+| Capture | When #517 merged | At `e7f6b738b` |
+| --- | ---: | ---: |
+| Adaptive MainTabs using the shared world | 36 | 34 |
+| Device Layout Lab using the shared world | 8 | 8 |
+| **Total using the shared world** | **44** | **42** |
+| Narrow MainTabs building fresh worlds | 3 | 3 |
+| Other MainTabs images using their own fixtures | 22 | 22 |
+| Separate tablet check using a fresh world | 1 | 1 |
+
+The tablet check loads a fresh model before mounting it and compares the result with the ordinary cold-start reference. That extra capture explains why the original timing run covered 70 images and the reversed order covered 69.
+
+[PR #521](https://github.com/kyleve/Stuff/pull/521) removed three right-to-left variants. [PR #588](https://github.com/kyleve/Stuff/pull/588) then added a selected location in outer portrait. That last case accounts for the difference between the 33 shared MainTabs cases listed in the [WhereUI README](../../Where/WhereUI/README.md) at the reviewed revision and the 34 in the [factory](../../Where/WhereUI/Sources/MainTabs.swift) and [references](../../Where/WhereUI/SnapshotTests/__Snapshots__/MainTabsSnapshotTests/). The November timings describe the original set.
 
 ## Outcome and constraints
 
-US-01: As a maintainer, I want repeated visual variants to initialize their common demo data once per test process.
+**US-01.** A maintainer running several layouts wanted to pay for common demo data once per process and still trust each image on its own.
 
-R-01: Scope reuse to the two approved image matrices. After measured geometry failures, share the 44 compatible cases and retain the three narrow-window cold starts. User approval supersedes the earlier blanket exclusion of shared worlds for this selected work.
-R-02: Keep each capture's presentation state independent. Preserve data content, lifecycle correctness, cancellation, retry behavior, and order-independent output.
-R-03: Keep all configurations, reference images, tolerances, settle policies, and cold-start coverage.
-R-04: Measure setup and capture time; review and publish above #516 with final manual CI gates.
-
-X-01: No shared worlds in mutation/lifecycle tests or ordinary interactive Flyover sessions. No lighter dataset or direct persistence bypass.
+| ID | What [plan 01](01-shared-world.md) had to establish |
+| --- | --- |
+| R-01 | Limit reuse to compatible images in the two approved suites. Keep the three narrow starts fresh after the failed trial. |
+| R-02 | Give each case independent presentation state. Check cancellation, retry and capture order. |
+| R-03 | Keep the data, configurations, references, tolerances, settling policy and cold-start coverage. |
+| R-04 | Measure preparation and capture time, review the change above [PR #516](https://github.com/kyleve/Stuff/pull/516) and run both manual CI checks. |
+| X-01 | Keep interactive Flyover, mutation tests and lifecycle tests independent of the shared fixture. No smaller dataset, persistence shortcut, change to the world builder or renderer adjustment. |
 
 ## Evidence and questions
 
-Before this change, `DuoLayoutSnapshotFixture` constructed `WhereDemoWorldModel` per case, and that model called `WhereFlyoverWorld.build()`. The same standard scenario and reference date are repeated. Different captures use different tabs, navigation selections, traits, and viewports. A separate Device Layout Lab regression builds a ninth fresh world and must remain fresh.
+Both questions closed on November 17 after the trials and independent review.
 
-Q-01 (closed): The selected image suites inject one test-owned world through fresh demo-model wrappers, except for three narrow-window cases retained after warm-layout failures. Views own navigation and selection. Session, report, services, and preferences are shared only for these noninteractive captures. Source inspection and 69 reversed-order image assertions on 2026-11-17 support this fixed matrix. Mounted Locations reconciliation can update last-seen counts automatically; the world is not immutable.
-Q-02 (closed): Matched 70-capture time falls from 153.241s to 110.763s; runner time falls from 165.430s to 124.253s. The full run passes all references, but it uses `--review` while the prior full profile omitted that diagnostic work. Those full runs do not establish overall or CI wall-clock savings. See plan 01 for exact phase evidence.
-
-This follows [fixture data measurements](../2026-11-17-snapshot-fixture-data/README.md) and [STU-121](https://linear.app/kve/issue/STU-121). The user approved implementation on 2026-11-17. Repository source and measured profiles own this design; no new external platform API is planned.
-
-## Review and delivery
-
-Branch `perf/snapshot-shared-world`, stack #513, [PR #517](https://github.com/kyleve/Stuff/pull/517), based on `main` after #516 merged. Implementation `6e3ec2062` has the same tested tree as reviewed `ce78104d7`. The unrelated untracked simple-english skill remains unchanged.
+- **Q-01. Where is reuse safe (R-01–R-03)?** The [narrow-window trial](01-shared-world.md#why-three-windows-still-start-fresh) ruled out sharing across all 47 candidates. Separate views and loading models passed the reference checks in both orders for the remaining 44. That evidence covers the tested interactions only.
+- **Q-02. How much time did we save (R-04)?** The [matched runs](01-shared-world.md#what-the-matched-runs-measured) cut runner time by 41.177 seconds (24.9%). The full runs used different pixel diagnostics, so they cannot establish a full-suite speedup. We did not measure a CI saving.
 
 ## Plan review
 
-2026-11-17, source `9af57f369`: reviewed plan 01 against all four requirements and X-01. The explicit injection keeps previews, lifecycle tests, and the cold regression fresh. Added cancellation and failure-retry checks because the shared task outlives an individual caller. Repository evidence suffices; no new platform API. Mermaid was inspected but not rendered. This is design review, not implementation verification. User approval authorizes execution.
+The initial review at `9af57f369` traced ordinary providers, previews and tests to their own builders. It added cancellation and retry checks because the shared task can outlive any one caller. The reviewer inspected the design diagram in source. The design needed no new platform API.
 
-2026-11-17 revision review: the initial candidate and ready-before-hosting probe fail the same three narrow-window references. A 1.5s settle diagnostic produces identical failures. Retaining those three fresh worlds is the bounded compatibility fallback; 44 cases remain shared. This revises the technical implementation within the approved two-matrix scope, preserves all coverage, and avoids a separate shared-renderer change. Independent review supports this boundary.
+Independent review against parent `2c24c3415` flagged the narrow regression. Two further trials reproduced it. Keeping fresh worlds there addressed the finding within the approved scope. The final review checked the fallback, capture inventory, timing limits and tested trees. It found no remaining defect in this change.
+
+## Review and delivery
+
+The branch `perf/snapshot-shared-world` started from #516 at `d366fd1cf` in [stack #513](https://github.com/kyleve/Stuff/stack/513). When #516 merged as `e07e95cee`, rebasing `ce78104d7` to `6e3ec2062` preserved the complete tested tree `034a8fc97630f57672500e4af2a01d077393718a`. Only these two plan documents changed between that implementation and the merge.
+
+[GitHub Actions](https://github.com/kyleve/Stuff/actions/runs/44105664514) and [CircleCI](https://app.circleci.com/workflow/fa4418d3-71f7-4c01-b8b2-bcf4971e258f), including the [iOS snapshot job](https://app.circleci.com/workflow/fa4418d3-71f7-4c01-b8b2-bcf4971e258f/job/326462b3-d1a3-4da5-bf65-bfbb59c21400), succeeded on the published revision `445375f86`. Its tree matches the merge.

@@ -1,67 +1,44 @@
-# Offline guidance validation and CI
+# Catch broken instructions even when a PR changes only Markdown
 
 Status: complete
-Dependencies: [01](01-guidance.md), [02](02-installation.md)
-Requirements: R-04; exclusions X-01 through X-04 from the [overview](README.md).
 
-Read the [shared contracts and recovery](README.md#shared-contracts-and-recovery) for this deliverable.
+Dependencies: [01](01-guidance.md) and [02](02-installation.md)
 
-## Steps
+Scope: [US-04, R-04 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
-1. Add an importable Ruby validator and the read-only `./sync-agents --check` command.
-2. Validate byte budgets, overrides, frontmatter, unique names, canonical entry points, local links, and present mirrors.
-3. Allow absent external skills and absent generated mirrors on clean CI checkouts; report that coverage distinction.
-4. Run validation after Linux classification and in the existing required lint job, preserving successful documentation shortcuts.
-5. Add boundary, parser, discovery, command, and CI regression tests. Review the complete branch and publish.
+Moving a reference can leave a link that works in one skill directory and fails in another. The first checker found seven such links in the Claude copies. A documentation-only PR could previously skip lint and merge those errors. Contributors needed the same check locally and in CI, including on a clean checkout with no installed skills.
 
-## Acceptance and verification
+## What the offline check can establish
 
-Test exact byte boundaries, UTF-8, combined chains, override precedence, duplicate/nested skills, and malformed frontmatter.
-Test local paths and anchors, fenced examples, mirrored links, absent external skills, and read-only command behavior.
-Test valid documentation-only selection and invalid guidance propagation to the required lint job.
-Run the checker, focused Ruby suites, Python CI regression suites, and affected linters.
-Review the complete diff through code-review, including its required independent static review.
+`mise exec ruby -- ./sync-agents --check` reads the checkout without installing, rewriting, or staging anything. It reports problems and exits unsuccessfully on errors. It rejects combinations with mutating options. The [tool contract](../../Tools/README.md#agent-guidance-tools) describes the parser's limits.
 
-## Progress
+- [AgentFiles](../../Tools/agent_files.rb) asks Git for tracked and nonignored untracked inputs, including hidden directories. [AgentGuidance](../../Tools/agent_guidance.rb) selects a nonempty override ahead of ordinary instructions in the same directory. An empty override falls back. The root and separators count even for relative paths.
+- The checker enforces the three [byte limits](README.md#how-much-guidance-fits), validates skill names and YAML metadata, and catches duplicate or nested entries. A missing external installation is reported and allowed. A present one must have a valid layout.
+- The [Markdown parser](../../Tools/agent_markdown.rb) checks local destinations and headings while ignoring examples in code and comments. Skill links must resolve from both project locations. Routing the seven broken links through the repository root fixed both paths.
+- The initial implementation checked generated copies when present. [06](06-native-claude.md) changed that rule. Legacy copies and incorrect links now fail. Missing local links are allowed, and manual Claude instructions produce a warning.
 
-- [x] Implement the steps.
-- [x] Verify acceptance and record evidence.
-- [x] Review and publish the deliverable.
+These checks cover repository inputs. They cannot fetch proof that a remote URL works or establish which guidance a model actually read.
 
-## Execution record
+## Why CI runs the command twice
 
-2026-11-14: approved plan recorded; execution authorized by the user.
+In the [GitHub workflow](../../.github/workflows/ci.yml), Linux classifies the change and checks guidance before dependent jobs can skip expensive validation. A clean documentation PR keeps the shortcut. If guidance fails, classification fails too. Required lint then runs and repeats the check, so a skip decision made earlier in classification cannot hide the error. [Workflow tests](../../Tools/Tests/test_ci_workflows.py) cover that dependency.
 
-2026-11-14: implemented the validator, Markdown checks, hidden-directory synchronization, and both CI invocations.
-The checker found seven relocated links that failed from the Claude mirror. Their targets now route through the repository root.
-Boundary tests caught and corrected root omission from relative Pathname ancestor accounting.
-Current focused checks pass: 33 tests, 215 assertions. Final checks and independent static review remain in progress.
-The Linux action's Ruby-only setup uses the documented `install_args` input from [mise-action v3](https://github.com/jdx/mise-action/blob/v3/action.yml).
+## Defects caught before merge
 
-2026-11-14 final verification:
+The initial boundary tests exposed a missing root in relative ancestor accounting. The first focused run passed 33 tests and 215 assertions after correction. Independent review then compared `b629d56ac` with `2df3ec197`, `635682573`, and the changes delivered in `2aeb63e0b`. It checked major moved rules, installation rollback, discovery, links, command behavior, and CI.
 
-- `mise exec ruby -- ./sync-agents --check`: passed; 57 instruction files, 12 owned skills, largest chain 27,801/28,672 bytes.
-- Ruby guidance, installer, synchronization, command, and FileTransaction suites: 43 tests, 278 assertions, all passed.
-- Public command contracts: 2 tests, 130 assertions, passed outside the sandbox because snapshot-shards help emits unrelated Xcode diagnostics inside it.
-- Python CI classifier, CircleCI selection, and GitHub workflow suites: 33 tests, all passed.
-- Ruff lint and format checks for the changed Python test, attribution check, and `git diff --check`: passed.
-- Native builds, image snapshots, and SwiftFormat were omitted because no Swift, UI, or native build inputs changed. Hosted CI and live model evaluations were not run.
+| Reproduction | Correction |
+| --- | --- |
+| An empty Markdown destination raised an exception. | [Link tests](../../Tools/Tests/agent_guidance_test.rb) require it to resolve to its own document. |
+| Sync generated copies for ignored instructions that validation rejected. | Both operations used the Git inventory for canonical inputs. [Sync tests](../../Tools/Tests/sync_agents_test.rb) retain the ignored-file case. |
+| An unqualified mise invocation could install unrelated tools. | CI invokes `mise exec ruby --`. Linux setup also selects Ruby through the [action's install argument](https://github.com/jdx/mise-action/blob/v3/action.yml). |
 
-Fresh static review covered baseline `b629d56ac` through commits `2df3ec197` and `635682573`, plus the full deliverable-03 working tree.
-It covered installation transactions, discovery, Markdown parsing, command boundaries, CI, tests, and required-read routes.
-Text comparisons found no lost invariant bullets in the major relocated contracts. This does not establish live model activation.
+Re-review found no remaining actionable defect in that scope.
 
-The reviewer reproduced three defects. Empty Markdown destinations raised an exception; they now resolve to the current document.
-Ignored instructions could acquire generated mirrors that the checker rejected; sync and check now share the Git inventory.
-An unqualified mise invocation could install unrelated tools; both CI checks now use `mise exec ruby --`.
-Each correction has regression coverage. Re-review and the repeated affected checks found no remaining actionable findings.
+## Verification and handoff
 
-2026-11-14 publication: the user explicitly approved public publication. The reviewed branch is published in [PR #499](https://github.com/kyleve/Stuff/pull/499), ready for review.
+At this step, the checker passed for 57 instructions and 12 owned skills. The largest chain used 27,801 of 28,672 bytes. The Ruby guidance, installer, sync, command, and transaction suites passed 43 tests and 278 assertions. Public command contracts passed another 2 tests and 130 assertions outside the sandbox for the [reason recorded in 02](02-installation.md).
 
-## Resume point
+The Python classifier, CircleCI selection, and GitHub workflow suites passed 33 tests. Ruff lint and formatting for the changed Python test, attribution validation, and `git diff --check` passed. After integrating `2e27fc5ba`, the 43 Ruby tests, 33 Python tests, and guidance check passed again. Merge review confirmed one reachable copy of the new Device Layout Lab rule.
 
-Implementation is delivered. Continue any PR feedback through github-workflow. Linear linking remains unavailable without credentials.
-
-After integrating `main` at `2e27fc5ba`, the 43 Ruby tests, 33 Python CI tests, and repository guidance check passed again.
-All Swift files, catalogs, and image references remain identical to that main revision. Native suites were not rerun for this documentation conflict resolution.
-Independent merge review confirmed the new invariant appears exactly once, its required read route remains valid, and no unresolved conflicts or logical guidance conflicts remain.
+[PR #499](https://github.com/kyleve/Stuff/pull/499) merged this work. [06](06-native-claude.md) records the larger final tooling run. These are local results. Swift, catalogs, and image references matched main, so the change needed no native build, snapshots, or SwiftFormat run. No implementation remains here.

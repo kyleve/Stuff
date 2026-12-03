@@ -1,128 +1,95 @@
 # 01 — Unified compatibility access
 
+If CloudKit cannot tell Where who is signed in, should the app open history locally? A person who signed out needs that option. A person whose account lookup failed briefly could still have a newer copy of the data in iCloud. Treating both cases alike would let the older app open history without the evidence it needs.
+
 - Status: complete
-- Depends on: none; follows the completed [ownership series](../2026-11-17-compatibility-review/README.md).
-- Shared context: [Overview](README.md)
+- Depends on: none within this series. Builds on the [ownership review](../2026-11-17-compatibility-review/README.md).
+- [Overview](README.md) · US-01–US-03, R-01–R-05 and R-09, especially X-01, X-03 and X-05
 
-## Deliverable
+## Decide which account the evidence belongs to
 
-R-01–R-05/R-09 and US-01–US-03: all builds verify through required transport/receipt dependencies. A confirmed absent cloud account admits safe local operation. Account/mode transitions revoke old admission and retire the old container before opening its replacement. Share extensions always check locally published access.
+At `743f8c96a`, calling `userRecordID()` was the only way to identify an account. Apple documents overlapping [lookup errors](https://developer.apple.com/documentation/cloudkit/ckcontainer/fetchuserrecordid(completionhandler:)). The [account status](https://developer.apple.com/documentation/cloudkit/ckaccountstatus) gives Where the distinction the user approved on November 17.
 
-## Context and constraints
+The [host](../../Where/Where/Sources/WhereBuildEnvironment.swift) resolves build flags once. The [runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift) creates one coordinator and one installation location owner. It supplies the [coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift) with both a version source and a receipt store. Isolated fixtures can keep receipts in memory, but even they start by verifying access. A **domain** identifies local operation or a particular iCloud container and user record.
 
-The overview maps owning rules and guards. Follow Swift, concurrency, testing, launch, app composition, and share contracts. Preserve X-01/X-03/X-05. The account lookup must distinguish `.noAccount` from `.restricted`, `.couldNotDetermine`, and `.temporarilyUnavailable`. The latter three never synthesize a local grant.
+| Configuration or result | What the coordinator can verify |
+| --- | --- |
+| Ordinary Development build | The local source reports the build’s version. Development can explicitly opt in to CloudKit validation. |
+| Cloud build, confirmed `.noAccount` | Use the same local source and open the App Group store with sync disabled if verification succeeds. |
+| Cloud build, `.available` | Resolve the user in the configured container and check that account’s version before enabling sync. |
+| Restricted, indeterminate, temporarily unavailable or failed account lookup | Keep history closed. None confirms sign-out. |
 
-The stored receipt remains outside SwiftData, atomic, and excluded from backups. Its highest version survives a change in domain. A local grant is not cloud publication evidence. Existing wire record/zone/field identifiers remain unchanged. The unpublished receipt identity shape may change; malformed receipts remain blocking, not treated as a fresh installation. No legacy data migration is introduced.
+The [CloudKit adapter](../../Where/WhereCore/Sources/Compatibility/CloudKitDataCompatibilityTransport.swift) checks the domain around operations that may suspend and again before a write. It centralizes setup, error classification and schema names. The rename to `PersistedDataModelVersion` makes the observed version and its conditional save revision distinct from the version this build understands. The zone, record and existing field identifiers stayed stable.
 
-## Data flow
+## Remember what an older build cannot open
 
-```mermaid
-flowchart TD
-    Build[Host build environment] --> Backend[Local or cloud-capable transport]
-    Backend --> Domain[Local or named cloud account]
-    Domain --> Verify[Existing coordinator verification]
-    Receipt[Atomic receipt and monotonic floor] --> Verify
-    Verify -->|compatible| Admission[Domain and process epoch admission]
-    Verify -->|changed or incompatible| Retire[Existing whole-scope retirement]
-    Admission --> Storage[Bootstrap resolves local or CloudKit configuration]
-    Storage --> Open[Open one container]
-    Retire --> Verify
-    Verify --> Receipt
-    Receipt --> Share[Required local share-access checker]
-```
+The app loads its [receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) before looking up the account. It keeps the highest version it has seen, even if access was withdrawn or the account changes. For example, a build that understands version 1 and has already seen version 2 stays blocked after sign-out. Otherwise, losing the account could erase the very warning meant to protect the local copy.
 
-Existing components: coordinator, bootstrap, scope retirement, receipt and share model. Proposed values: explicit domain and admission token; proposed implementation: local transport and required access checker. Transport calls can suspend; stale epochs and mismatched opening admissions reject their results. The diagram omits service assembly and log-store cleanup, which retain existing ownership.
+The app atomically replaces the receipt outside SwiftData and excludes it from backups. A missing file can be normal on first launch. An unreadable or malformed file blocks access because it may contain a higher version. The new receipt format was still unpublished, so this change needed no migration. Deleting a damaged receipt or resetting user data would destroy evidence.
 
-## Architecture sketch
+Knowing a version locally cannot establish that an account has adopted it. If the cloud record is missing, its effective version is 1. Only an eligible recorder may advance it by conditional save. That requires Automatic Recording, Always location permission and an installation that has not been removed. A newer viewer waits. A new installation can choose recording before opening history. Demo cannot publish with simulated permissions or bypass a lockout.
 
-```swift
-// Proposed domain values. Cloud identity records provenance as separate fields.
-struct DataCompatibilityAccountID: Codable, Hashable, Sendable {
-    let containerIdentifier: String
-    let userRecordName: String
-}
-enum DataCompatibilityDomain: Codable, Hashable, Sendable {
-    case local
-    case cloud(DataCompatibilityAccountID)
-}
-struct DataCompatibilityAdmission: Equatable, Sendable {
-    let domain: DataCompatibilityDomain
-    let epoch: UInt64 // process-local; never substitutes for receipt evidence
-}
-protocol DataCompatibilityTransport: Sendable {
-    func domain() async throws -> DataCompatibilityDomain
-    func read(domain: DataCompatibilityDomain) async throws -> PersistedDataModelVersion?
-    // Conditional advance and account-change stream retain the same responsibilities.
-}
-// The same coordinator verifies local or remote observations and persists receipts.
-let admission = try coordinator.requireAccess()
-let storage = configuredStorage.admitted(for: admission.domain)
-let store = try await open(storage)
-try coordinator.requireAccess(admission) // reject account changes during open
-```
+Offline access has a narrower exception. Where must first resolve the same domain. If a subsequent operation fails with a classified temporary error, a verified receipt for exactly this version can suffice when no higher version is known. A local receipt never authorizes offline cloud use.
 
-The local transport reports the build's current version, without server communication. Existing receipts still block an older build. The cloud transport delegates confirmed-no-account operations to that local implementation; it rechecks the account around suspended operations. Cloud publication continues to require real recording eligibility.
+## Why a successful open can still be discarded
 
-The coordinator owns transport, receipts, verification epoch and one in-flight check. Allowed/offline state carries its admission. An observed domain change revokes the existing admission before verifying a replacement. `WhereBootstrap` captures admission with each opening/prepared store; the existing scope compatibility collaborator captures it for a real scope. This prevents returning or revealing a stale scope if a replacement decision arrives while shutdown drains. Demo/test scope collaborators remain inert; the process gate still applies to demo.
+SwiftData chooses whether to mirror to CloudKit when the container opens. Signing in while a local open is suspended therefore changes what kind of container Where needs. Changing a flag on the completed open would leave the wrong services running.
 
-A required `DataCompatibilityAccessChecking` API returns a verified receipt or throws. Production app-group access is used for share builds, including Development after the app's local verification. Preview/test access uses a concrete fixture implementation. Filesystem receipt reads can run outside the main actor; coordinator writes and observable decisions stay main-actor owned.
+The November 17 review settled Q-03 by tying each opening to a process-local admission. This pairs the domain with a counter that changes when access is withdrawn. Even signing out and back into the same account invalidates the earlier admission.
 
-## Steps
+1. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) captures admission and resolves storage before it starts opening. Callers waiting on the same open and callers reusing a prepared store must still hold that admission.
+2. An account notification or a refresh that notices the change first revokes the old admission. Late verification replies cannot install a decision from before the change.
+3. The [monitor](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift) tells the root to mask history and retires the whole group of services using the store. Recording stops before shutdown waits for outstanding work. The replacement can open after retirement and fresh verification.
+4. A [real scope](../../Where/WhereUI/Sources/Model/WhereScope.swift) retains its admission too. While retirement drains, neither the UI nor onboarding discovery can reuse it just because the coordinator has recovered.
 
-1. Add typed domain/admission values, structured cloud identity, `PersistedDataModelVersion`, and local transport/receipt fixtures. Replace the coordinator's nil backend and all default-constructor callers with explicit local composition.
-2. Add account-status resolution to the cloud adapter, delegate only confirmed-no-account access locally, centralize schema strings and operation setup/error classification, and retain account checks before/after writes.
-3. Bind admitted storage and scope results to their admission token. Use existing retirement on domain changes; reject stale openings even if the domain later returns to the same account.
-4. Resolve compiler flags only in `WhereBuildEnvironment`; store the configured policy once in the runtime. Remove the share build's optional-access flag and require a receipt-backed checker everywhere, with an isolated preview implementation.
-5. Add deterministic tests for local verification/receipts, no-account access, restricted/unavailable rejection, preserved floors, cloud re-entry requiring recorder publication, and account changes during held opens. Exercise account-status classification below the coordinator's fake transport where practical.
-6. Extend CompatibilityPublication for local domain and transitions, preserving cloud-only publication and receipt/floor properties. Update source correspondence in both specs and retain deliberate broken variants/reachability witnesses for added safety properties.
-7. Update affected module documentation/contracts and plan evidence. Run selected checks, independent completed-diff review, commit, push, and reply to the nine addressed access/transport/share threads. Later UI/widget threads remain owned by their plans.
+[Coordinator tests](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift) cover a notification before the first check, a higher cached version without shared publication and a return to the same account. [Launch regressions](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift) hold an opening across withdrawal and recovery, both with and without an account change. Review extended the same check to onboarding’s fallback to the active scope.
 
-## Acceptance and verification
+## What a share draft must prove
 
-All commands run from the repository root.
+In [the merged share model](https://github.com/kyleve/Stuff/blob/1678df6123dc49946284ae1de99b8c2c74050a06/Where/WhereShareExtension/Sources/ShareEvidenceModel.swift), Save required a local check in every build, including Development. The app had to leave a verified receipt for exactly this version before the extension opened the shared store locally. Previews supplied an explicit checker. The extension has no CloudKit entitlement.
 
-| Requirement | Acceptance | Verification |
-| --- | --- | --- |
-| R-01/R-02 | Local mode verifies and publishes a local receipt; a higher floor blocks; unavailable/restricted never becomes local; cloud re-entry checks remote version and recorder eligibility | `./test --only WhereCoreTests/DataCompatibilityCoordinatorTests --only WhereCoreTests/DataCompatibilityReceiptTests --only WhereCoreTests/DataModelVersionTests` plus the new focused transport/access suites |
-| R-02 | Account changes invalidate held openings and old scopes; replacement waits for retirement | `./test --only WhereUITests/WhereCompatibilityModelTests --only WhereUITests/WhereLaunchTests` |
-| R-03/R-04 | Host flags are centralized; share checker is required and rejects missing/blocked/mismatched evidence | Build-environment tests, access tests, source review and `./test --architecture-only` |
-| R-05 | Stable schema identifiers; conditional saves/account fencing retained | Transport tests and source review |
-| R-09 | Extended model cases match declared outcomes and existing guards remain valid | `TLA_JAVA=<pinned Java> ./tla-check CompatibilityPublication CompatibilityLockout`; retain counts and bounds |
-| R-09 | Source and documentation agree; formatter/architecture pass | `./swiftformat --lint`, `./sf-symbols --lint`, `./sync-agents --check`, `git diff --check` |
-
-Run `./test --all` once the coherent integration is ready because the change reaches app composition and many fixtures. Regenerate with `./ide --no-open` for newly discovered source files. Physical account/sign-in synchronization remains device validation; fakes do not establish CloudKit delivery timing.
-
-## Recovery
-
-Use Git status and this execution record to identify uncommitted work. Do not discard partial changes or reset real user data. On a failing check, repair the affected source before committing. A receipt I/O/decoding failure stays blocked. Never recover tests by changing a known version floor or opening the user's on-disk store. Reuse test products only after rebuilding changed inputs.
-
-## Decisions and revisions
-
-- 2026-11-17: user approved local operation, required implementations, explicit sync policy, transport cleanup, and execution.
-- 2026-11-17: source inspection closes Q-03 with admission-bound bootstrap/scope ownership and existing retirement. This also handles an account change discovered during refresh before its notification arrives.
-
-## Progress
-
-- [x] Implement domain/backend/coordinator and receipt access.
-- [x] Integrate storage, host policy, scope ownership, and share access.
-- [x] Add Swift and formal coverage; update docs.
-- [x] Verify, independently review, and publish with individual replies.
+By `e7f6b738b`, [device attribution](https://github.com/kyleve/Stuff/pull/577) had added another question. If someone opens a share sheet, resets Where and then taps Save, which installation should get credit? [SharedEvidenceWriter](../../Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift) captures the original domain and author authorization, including the installation and data generation. It checks them before opening and again before committing, and verifies the installation inside the transaction. A renewed authorization has a different ID even if the same device returns. [Writer tests](../../Where/WhereCore/Tests/SharedEvidenceWriterTests.swift) cover this later contract.
 
 ## Execution record and resume point
 
-Plan published in `a0f844ec9`. Implementation committed and pushed in `ddcc4a2f3e32a3723ff1e3aa34e10a87ccf6a46f`.
+The reviewed plan was `a0f844ec9`. [Implementation `ddcc4a2f3`](https://github.com/kyleve/Stuff/commit/ddcc4a2f3e32a3723ff1e3aa34e10a87ccf6a46f) went into [PR #495](https://github.com/kyleve/Stuff/pull/495). The team replied individually to nine access threads and to the question about the deferred model split. It left thread resolution to the reviewer.
 
-- Focused `./test` selection passed 63 tests: coordinator, receipt/access, account-status adapter, model version, compatibility lifecycle, launch, and build environment. Architecture and host checks passed in the same run.
-- `TLA_JAVA="$PWD/.build/tla/mise/data/installs/java/temurin-21.0.8+9.0.LTS/bin/java" ./tla-check CompatibilityPublication CompatibilityLockout` passed all 50 declared outcomes (30 publication, 20 lockout). Added 10 local/transition cases; inspected their three deliberate-failure traces. Artifacts: `CompatibilityPublication.99savO` and `CompatibilityLockout.E9u5N2` under `.build/tla/runs/`.
-- `./swiftformat` and `git diff --check` passed. First Swift build exposed non-Sendable helper closures; explicit Sendable actor-isolated operations fixed it. Initial sandboxed TLC run was unable to open its local Java management socket; the authorized run outside that sandbox passed.
-- `./test --all --no-generate` exercised 2,986 iOS tests: 2,984 passed, with two demo fixture failures identified by independent review. Both fixtures now perform ordinary local verification before activation and assert activation succeeds. All other unit tests and 28 host macro tests passed; the final rebuilt affected-suite run passed all 55 tests.
-- Independent source review against `a0f844ec9` found only those fixture regressions; the reviewer confirmed their source fix and the audit of other activation callers. Formal review found a missing captured admission-generation boundary and a missing matching local-viewer configuration. Both are now modeled and verified: 31 publication outcomes in `CompatibilityPublication.xUKzT9`, 22 lockout outcomes in `CompatibilityLockout.DbwL0F`, with the new traces inspected. The source/model reviewer confirmed no remaining substantive findings.
-- Final reuse audit also bound onboarding discovery's active-scope fallback to its original admission; independent review confirmed the guard and regression assertion. The held-open regression now covers both same-account invalidation and ordinary blocked/recovered verification.
-- Final SwiftFormat, safe-symbol lint, guidance validation, and diff whitespace checks passed. No dependency or string-catalog changes in this step.
-- Final command: `./test --only WhereCoreTests/DataCompatibilityCoordinatorTests --only WhereCoreTests/DataCompatibilityReceiptTests --only WhereCoreTests/DataCompatibilityAccessTests --only WhereCoreTests/CloudKitDataCompatibilityTransportTests --only WhereUITests/WhereCompatibilityModelTests --only WhereUITests/DemoModeTests --only WhereUITests/DemoModeEnvironmentTests --no-generate`: 55 tests passed, including both formerly failing fixtures and the added cold-local-receipt/held-opening cases. Architecture and host helper checks also passed.
-- Published `ddcc4a2f3` to PR #495 and replied individually to all nine owned human threads plus the deferred onboarding/session composition thread (STU-335). No threads were resolved.
-- Resume: execute reviewed plan 02; 01 is complete.
+| Check at the time | Result |
+| --- | --- |
+| First build and focused tests | Marking the actor-isolated helper closures Sendable fixed the compile failure. The first selection passed 63 coordinator, receipt, transport, version, launch and build tests. |
+| `./test --all --no-generate` | 2,984 of 2,986 iOS tests passed, along with 28 host macro tests. Two demo fixtures assumed immediate local access. Both now verify locally and assert that activation succeeds. |
+| Rebuilt affected suites | All 55 passed, including those fixtures, a cold launch with a local receipt and the suspended opening cases. Independent reviewers checked the fixes and other activation callers. |
+| Repository checks | Architecture enforcement, host helpers, SwiftFormat, safe symbols, guidance and whitespace passed. No dependency or catalog changes were needed. |
 
-## Outcome
+The final focused command was
 
-Delivered in [PR #495](https://github.com/kyleve/Stuff/pull/495), commit `ddcc4a2f3`. All requirements for this step are implemented, checked, independently reviewed, and published with replies. Physical CloudKit transitions remain documented device acceptance. STU-334 remains In Review while the PR is open.
+```sh
+./test --no-generate \
+  --only WhereCoreTests/DataCompatibilityCoordinatorTests \
+  --only WhereCoreTests/DataCompatibilityReceiptTests \
+  --only WhereCoreTests/DataCompatibilityAccessTests \
+  --only WhereCoreTests/CloudKitDataCompatibilityTransportTests \
+  --only WhereUITests/WhereCompatibilityModelTests \
+  --only WhereUITests/DemoModeTests \
+  --only WhereUITests/DemoModeEnvironmentTests
+```
+
+### What the models added
+
+The earlier publication model excluded local operation. The revision added ten local and transition cases, including three intentionally broken cases whose failure traces were inspected. Independent review then found that the models also needed to remember admission across an open and exercise a local viewer with a matching version.
+
+Using the pinned Temurin runtime, the team ran
+
+```sh
+TLA_JAVA="$PWD/.build/tla/mise/data/installs/java/temurin-21.0.8+9.0.LTS/bin/java" \
+  ./tla-check CompatibilityPublication CompatibilityLockout
+```
+
+The first sandbox blocked Java’s local management socket. The authorized rerun and final revisions matched every declared outcome, including the expected counterexamples. Reviewers inspected the new traces. The directories below identify historical runs under `.build/tla/runs/`. The linked specifications record the bounds.
+
+| Model | First run | After review |
+| --- | --- | --- |
+| [Publication](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) | 30 in `CompatibilityPublication.99savO` | 31 in `CompatibilityPublication.xUKzT9` |
+| [Lockout](../../Where/Specifications/CompatibilityLockout/README.md#properties-and-bounds) | 20 in `CompatibilityLockout.E9u5N2` | 22 in `CompatibilityLockout.DbwL0F` |
+
+Publication holds recording eligibility fixed within each run. These checks cannot establish real account delivery timing or the later share transaction behavior. The [overview](README.md#plan-review-and-delivery) records the subsequent full integration pass. This step is complete and supplied the admission and receipt used by [widget access](02-widget-access.md).

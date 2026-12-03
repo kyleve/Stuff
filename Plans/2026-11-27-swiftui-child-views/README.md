@@ -1,103 +1,172 @@
-# Apply the SwiftUI child view rule across Stuff
+# Give SwiftUI children names and predictable homes
 
-The audit found **194 child-helper candidates in 88 files**. Their current bodies put **124 in the 5–19-line band** and **70 in the 20+-line band**. WhereUI accounts for 150, shared packages for 40, and the intent and share extensions for four. The [source index](audit.md) gives each helper’s file, declaration line and measured size. The [whole-button inventory](buttons.md) measures controls from their initializer through the last attached modifier.
+A maintainer looking for the region picker's tap behavior used to find a long
+button inside the file for the entire picker. Pulling out just the label would
+leave the hit area, selection animation and accessibility state behind. The
+[region row](../../Where/WhereUI/Sources/Regions/RegionPickerRegionRow.swift)
+now has its own file. Someone selecting a region still taps the same row and
+edits the same draft.
+
+[PR #593](https://github.com/kyleve/Stuff/pull/593) merged the migration on
+November 28, 2026. **The code landed. One acceptance check remains.** The
+maintainer deferred trying the interactive day-count card through Siri or
+Shortcuts on a physical iPhone. [Plan 04](04-where-composition.md#resume-on-a-test-iphone)
+explains how to finish [STU-352](https://linear.app/kve/issue/STU-352).
 
 ## Planning checkpoint
 
-On November 27, 2026 the maintainer requested an audit and an implementation plan for the rule merged in [PR #576](https://github.com/kyleve/Stuff/pull/576). The November 27 revision covers every confirmed finding and measures buttons as complete controls. The maintainer reviewed the plan and authorized execution of the full series on November 27. Source evidence uses `5b1747d01`. The pilot passed four behavior tests and both snapshot suites. [PR #594](https://github.com/kyleve/Stuff/pull/594) publishes it above the [plan PR](https://github.com/kyleve/Stuff/pull/593). [STU-352](https://linear.app/kve/issue/STU-352) tracks the migration. On November 27, the review of plans 02–04 checked the pilot measurements, each succeeding slice’s source boundaries, suite names and overlapping open PRs. The first three batches are the region picker, the Year mode picker and the Installer browser. The coordinator integrates their isolated source changes into the stack, runs tests and publishes each verified slice. `next_horizon` owns the region picker, Settings, Developer and widget surfaces, `pilot_review` owns Where composition and system hosts, and `pilot_source` owns shared packages. The coordinator owns the remaining feature slices and the final inventory reconciliation.
+On November 27 the maintainer requested an audit of the rule introduced in
+[PR #576](https://github.com/kyleve/Stuff/pull/576), clarified how to count
+buttons and authorized fixing all confirmed findings. The Installer pilot
+tested both size thresholds. After that, the three remaining groups could
+proceed independently. The individual PRs linked from the plans preserve the
+review and test records. Most closed when the combined change landed through
+#593. No further extraction is planned in this series.
 
-[PR #593](https://github.com/kyleve/Stuff/pull/593) merged the implementation on November 28. Plans 01–03 are complete. The maintainer deferred the physical-device Siri check in plan 04. [STU-352](https://linear.app/kve/issue/STU-352) stays open for that check.
+| Order | Status | Where to look |
+| --- | --- | --- |
+| [01 · Installer pilot](01-installer-pilot.md) | complete | Why the button moved and its sheet stayed on the page |
+| [02 · Shared modules](02-shared-modules.md) | complete | Navigation, drawing, capture fixtures and shared controls |
+| [03 · Where features](03-where-features.md) | complete | Pickers, editors, Settings, galleries and widget rendering |
+| [04 · Where screens and system hosts](04-where-composition.md) | blocked | State across layout changes, app launch, extensions and the device check |
 
-## What the audit measured
+On December 2 we repeated the [declaration counts](#implementation-audit)
+at the baseline, merge and later main revision `e7f6b738b`. The app test
+results below come from the migration runs.
 
-The merge introduced a rule for adding or changing a SwiftUI child view. This series applies it to existing children in tracked Swift sources, including app and extension hosts, packages, DEBUG previews, snapshots and test fixtures. For each child, count the nonblank, non-comment lines inside its formatted body, including modifiers and branches. Below five lines the rule requires no extraction. At 5–19 lines the named child belongs in the parent’s file. At 20 or more it belongs in its own Swift file. The [building-ui skill](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) owns the rule.
+## How to decide where a child belongs
 
-| Observed at the audited revision | How to use it |
-| --- | --- |
-| 1,615 tracked Swift files parsed. 208 non-body methods and properties explicitly returning `some View` reached five lines. | Eight modifier APIs, three button-style witnesses and three screen-content witnesses retain their contracts. The remaining 194 comprise 74 methods and 120 properties, including local and fixture helpers. |
-| 34 already-named views have a 20+-line body in a file named for another type. | Call-site review found 27 runtime children and seven preview, capture or test renderers. Identify the component each type already represents. Move the type intact when it owns a complete control. Recount after extracting separate children from a larger composition. |
-| 113 existing 5–19-line named bodies live in files matching their type names. | The [small named view index](small-named-views.md) supports a caller review. Bring a private, single-parent presentation child into its parent’s file. Identify the owning entry point for reusable components, independently presented screens and fixtures. |
-| 217 explicit SwiftUI buttons, of which 97 measure 5–19 lines and 14 measure 20+ lines. | The [whole-button index](buttons.md) lists all 111 threshold hits in 72 files. Ten already form the complete rendering expression of a named view. Check their placement and reconcile overlaps with helper and builder entries. |
-| 1,206 view-building closures reached five lines across 296 files. The index also identifies 335 branch expressions. | These are overlapping inspection locations. A builder can contain several siblings, setup code or a call to an existing named view. Identify a rendered child, count its complete expression including modifiers, and choose placement from its final body. |
+Start with the component someone sees or interacts with. Count the nonblank,
+non-comment lines inside its formatted body, including branches and attached
+modifiers. The [UI guidance](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction)
+owns the ongoing rule.
 
-## Choosing the child to extract
+| Body size | Decision | Example after extraction |
+| --- | --- | --- |
+| Under 5 lines | No extraction required | The four-line icon helper stays in [FeatureShareSource](../../Where/WhereUI/Sources/Settings/FeaturePreviews/Evidence/FeatureShareSource.swift). |
+| 5–19 lines | Name the child and keep it beside its parent | The seven-line Other Builds button lives with [UpdatePage](../../Shared/InstallerKitUI/Sources/UpdatePage.swift). |
+| 20 lines or more | Give the named child its own file | [FeatureShareSource](../../Where/WhereUI/Sources/Settings/FeaturePreviews/Evidence/FeatureShareSource.swift) is exactly 20 lines. |
 
-Identify the component a parent presents, then count its complete expression. For a button, include the initializer and role, action or intent, label, hit area, enabled state, styling and accessibility modifiers that belong to it. Its named view can receive an action from the parent that owns a sheet, selection or model. An existing named view that already represents the entire button is the extraction boundary. Count that view’s formatted body to choose its file.
+A count alone cannot tell who owns a view. Two branches of one layout can
+share a private child. A public screen, a reusable control or a snapshot
+entry point can need its own file even when its body is short. Check callers
+and measure the parent again once its children have moved.
 
-Builder lines locate the code. A three-line label can belong to a nine-line button. Conversely, the label and its stacks inside a complete button may all appear in the inline index. Reconcile those entries against the same control. Record a separately reusable label when it has its own callers and purpose.
-
-- `FeatureShareSheetPreview.shareSource` is exactly 20 lines. The same file contains a separate inline `Group` at line 19 that measures 37 with its frame modifier. The four-line `sourceIcon` stays below the threshold. [FeatureShareSheetPreview.swift](../../Where/WhereUI/Sources/Settings/FeaturePreviews/Evidence/FeatureShareSheetPreview.swift#L19)
-- `RegionPickerRegionRow` already has a name. Its 39-line body contains five setup lines and the complete 34-line region-selection button. Move the existing row intact to `RegionPickerRegionRow.swift`. Keep the animated draft toggle, hit area, selection indicator, accessibility traits and disabled state together. The 23-line label is part of that move. [RegionPickerView.swift](../../Where/WhereUI/Sources/Regions/RegionPickerView.swift#L215)
-- `RemovedDeviceView` has no qualifying view-returning helper. Its title-and-description stack at line 19 is an eight-line child. Its adjacent Rejoin button measures ten lines from the localized title through `.controlSize(.large)`, including the teardown action. Extract the complete button as a named child in the same file. [RemovedDeviceView.swift](../../Where/WhereUI/Sources/Devices/RemovedDeviceView.swift#L19)
-
-The [recount recipe](recount.md) reproduces the declaration tallies. The [inline index](audit.md#inline-review-locations) records source locations for the baseline. A separate pass identified [local view bindings and 30 direct sibling expressions](audit.md#local-values-and-sibling-expressions). Syntax alone cannot establish the result type of every inferred expression, its logical parent, or its effect on SwiftUI identity. The feature passes include review of concrete return types, local view values, specialized result builders and short closures with long enclosing modifier chains.
+Keep state where its lifetime makes sense. A button can ask a page to open
+a sheet. The page can then keep the sheet open even if the button
+disappears. A system dialog can also depend on seeing native actions
+directly in its builder. [Privacy confirmation](03-where-features.md#why-privacy-confirmation-stays-native)
+shows what can go wrong there.
 
 ## Stories and requirements
 
-| ID | Outcome |
-| --- | --- |
-| US-01 | A maintainer can find a child by name and predict where its implementation belongs. |
-| US-02 | Someone using the app, a widget, a snippet or a shared screen keeps the same interactions and presentation after extraction. |
-| R-01 | Give each qualifying component a named `View`. Select the complete control before measuring. Extract the entire button with its action, label and control modifiers. Apply the two placement bands to the formatted body, including for an existing named control. Serves US-01 in plans 01–04. |
-| R-02 | Preserve existing public entry points, hierarchy-sensitive modifier order, bindings, identity, environment, accessibility, navigation, side effects and cancellation. Use existing state and typed inputs. Serves US-02 in plans 01–04. |
-| R-03 | Address every confirmed extraction or placement issue across the selected work. Keep each open until its change and verification are recorded. Reconcile overlapping anchors to the delivered component and record source evidence for sites already compliant or outside the rule. Verify affected surfaces through their owning tests and hosts. Serves both stories in plans 01–04. |
-| X-01 | Product changes, public API redesign, state-model migrations and snapshot rebaselining for unintended differences are outside this migration. |
-| X-02 | A permanent lint rule, CI gate and repository-wide formatter changes are outside scope. |
+**US-01.** A maintainer can find a child by name and predict where to edit it.
 
-## Execution order
+**US-02.** People using an app, widget, snippet or shared screen see the same
+content and can still interact with it, including through accessibility.
 
-| Plan | Status | Deliverable |
-| --- | --- | --- |
-| [01 · InstallerKitUI pilot](01-installer-pilot.md) | Complete | Cover two source files with examples on both sides of the threshold. Verify the public update screen and build-detail rendering. |
-| [02 · Shared modules](02-shared-modules.md) | Complete | Finish the shared packages by owning module, including view tools, catalogs and test or preview fixtures. |
-| [03 · WhereUI features](03-where-features.md) | Complete | Work through feature-owned leaves, galleries, editors, Settings, Developer and shared presentation, with their tests and fixtures. |
-| [04 · Where composition and hosts](04-where-composition.md) | Blocked | Cover stateful screens, calendar and tab composition, launch, onboarding and app or extension hosts. |
+All four plans apply the same requirements and exclusions.
 
-The pilot supplies measured placement examples and a checked way to preserve state. Plans 02–04 can then proceed in independent, reviewable module or screen batches. Assign a test helper used by several features to the batch that owns its rendered subject and record the reference from any other consumer. For each batch, compare with the implementation base, record concrete child sizes and dispositions, and preserve existing tests and snapshot references.
-
-## After the implementation stack merges
-
-1. Rescan tracked Swift on the merged revision, including files added since the baseline. Reconcile each confirmed finding with its verified correction and each remaining review site with its disposition.
-2. Compare the stack’s review findings and verified fixes with the guidance agents read. Ensure the [building-ui extraction rule](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) tells agents to measure the complete button with its action, label and control modifiers, and to move an existing named control intact when its body warrants a separate file. Add any missing instruction and link a merged example.
-3. Use the [review-lessons criteria](../../.agents/skills/review-lessons/SKILL.md#correct-the-owner) for any other corrections. Put a verified module-specific exception in its nearest applicable `AGENTS.md`. Keep the shared extraction rule in `building-ui`. Follow the [guidance validation steps](../../.agents/skills/normalize-agent-guidance/SKILL.md#verify-and-deliver), including `./sync-agents --check` and validation of any edited skill. Record the merged example, guidance PR or existing coverage, and checks here before closing the series.
+- **R-01** serves US-01. Name each qualifying child. Count the complete
+  control, including an action or intent, and use the final body for placement.
+- **R-02** serves US-02. Keep public entry points, state, bindings,
+  environment, modifier order, identity, accessibility, navigation and the
+  lifetime of work and cancellation intact.
+- **R-03** serves both stories. Review every confirmed finding, including
+  previews and fixtures. Resolve overlapping hits to the same component,
+  explain retained boundaries and verify changes in the owning tests or host.
+- **X-01** excludes product changes, public API redesign, state migrations
+  and replacing reference images to hide unintended differences.
+- **X-02** excludes permanent lint or CI enforcement and repository-wide
+  formatter changes.
 
 ## Questions and review
 
-**Q-01 · closed.** Does a long scope, such as a view body, toolbar builder or drawing callback, count as a child by itself? The merged wording and source roles identify the rendered child as the unit. Inspect the hosted visuals while preserving framework witnesses, typed builders and callbacks. Incorporated into R-01, R-03 and the index on November 27.
+**Q-01 · closed November 27. Does every long closure need a view?** The
+merged rule applies to rendered children. A toolbar builder can contain
+several items and a drawing callback can contain no child at all. Checking
+their callers led to retaining framework methods, typed builders and
+modifier APIs while reviewing the views inside them. The [audit](audit.md)
+uses this distinction for R-01 and R-03.
 
-**Q-02 · closed.** How should overlapping candidates determine final file placement? The initial plan measured nested expressions first. On November 27 the maintainer clarified that the extraction unit for a button is the whole control. Select that boundary first, then measure its formatted body and remeasure an enclosing composition after the move. R-01, the region-picker example, the pilot and the whole-button inventory incorporate the correction. The maintainer also requested coverage of every finding, now explicit in R-03.
+**Q-02 · closed November 27. Should we extract nested labels first?** The
+maintainer corrected the initial approach. Start with the whole button.
+For example, the region row already had a name. Its 23-line label sits
+inside a 34-line button, and the complete body measures 39 lines with setup.
+Moving the row intact resolved all three observations. The
+[button inventory](buttons.md), pilot and R-01 reflect that decision. R-03
+also records the request to address every confirmed finding.
 
-The November 27 plan review checked the rule against its merge, source declarations against the two thresholds, and representative inline and named sites against their callers. The review removed protocol and modifier declarations from the helper tally, identified preview or test renderers among named bodies, and added a caller review for small views already in separate files. It traced each area to an owning deliverable and inspected the pilot’s proposed checks against actual hosted and snapshot suites. SwiftFormat lint passed on the audited tree. After [PR #592](https://github.com/kyleve/Stuff/pull/592) merged, the full scan at `5b1747d01` matched the declaration and builder totals at `51d7cbfbf`. The inline index uses the newer revision. For the whole-button revision, the review compared the independent control count with the source and checked the named region row, the inline Other Builds button and the intent-backed snippet. The diagram and Swift sketch describe proposed ownership. This static audit provides no runtime or image evidence for future extractions.
+The November 27 review checked both thresholds, traced representative
+callers and matched the pilot to hosted and image tests. SwiftFormat lint
+passed. The declaration and builder totals from `51d7cbfbf` held after
+[PR #592](https://github.com/kyleve/Stuff/pull/592) landed. Review of the
+next three plans used the pilot measurements, checked suite names and
+identified overlapping changes. The inventories below use the newer
+[baseline](https://github.com/kyleve/Stuff/tree/5b1747d01ddb5a3392d5b0499d6f5e3784613f01).
 
 ## Implementation audit
 
-The final source revision is `7827acd18`. The three original indexes refer to the Swift sources at `5b1747d01`. They contain 320 distinct paths. The shared-package review covered 81, the Settings, Developer, widget-rendering and snippet review covered 116, and the Where composition, extension and feature-flow review covered 83. The remaining 40 belong to Regions, Resolution, shared presentation, device recovery and their fixtures. The numbered plans group delivered components and retained framework, screen and fixture boundaries by owner. A path can contain several overlapping helper, label, control and modifier anchors.
+The [original migration records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-27-swiftui-child-views) list the commands used to select, record and compare snapshots as each group of views moved.
 
-| Check | Baseline | Implementation |
-| --- | ---: | ---: |
-| Tracked Swift files | 1,615 | 1,687 |
-| Qualifying view-returning helpers | 194 | 0 |
-| Named bodies of 20+ lines flagged for file placement | 34 | 0 |
-| Framework or modifier boundaries retained by the recount | 14 | 14 |
-| Complete button expressions of 5+ lines | 111 | 90 |
+The [source index](audit.md) starts with 194 helpers in 88 files. Of these,
+124 measured 5–19 lines and 70 measured at least 20. WhereUI accounted for
+150, shared packages for 40 and the intent and share extensions for four.
+The scan also located 1,206 builder closures, 335 branch expressions, local
+values and 30 direct siblings. These overlap. Adding their counts would
+overstate the number of children.
 
-The final broad verification ran 429 behavior tests and 53 snapshot tests. The targeted reruns also covered the Inspector and Periscope interactions, the evidence gallery, the export fixture and 10 grid-pixel and reference-image checks. All passed with the baseline images in place.
+The source, [button](buttons.md) and [small named view](small-named-views.md)
+tables identify 320 distinct files as review subjects. That count excludes
+extra links to callers, examples and the separate list of preserved APIs.
+The review grouped 81 shared paths,
+116 for Settings, Developer, widgets and snippets, 83 for composition,
+extensions and feature flows, and 40 for the remaining region, resolution,
+presentation, recovery and fixture work. The numbered plans summarize
+decisions by owner. The indexes preserve the original locations.
 
-The button count measures initializer expressions at the implementation site. Several callers now use one shared control. All except four expressions are direct roots of named button views. Two are the mutually exclusive modes of InspectorLaunchButton. DeveloperCrashButton and DiagnosticPersonalDataToggle contain the other two inside native confirmation-dialog action builders. Their destructive roles and presentation remain attached to the original controls.
+| Measurement | Before · `5b1747d01` | Merged · `46cd3ca1d` | Later main · `e7f6b738b` |
+| --- | ---: | ---: | ---: |
+| Tracked Swift files | 1,615 | 1,687 | 1,730 |
+| Qualifying helpers explicitly returning `some View` | 194 | 0 | 0 |
+| Large named bodies flagged by filename | 34 | 0 | 1 |
+| Retained modifier and protocol declarations | 14 | 14 | 14 |
+| Small named bodies in matching files, for caller review | 113 | 117 | 134 |
+| Explicit buttons of at least five lines, measured separately | 111 | 90 | No later count |
 
-The recount also reports 117 small views with a matching filename. These include public or navigable screens, independent snapshot or export roots and controls shared by several parents. The owner reviews and named placements in plans 02–04 distinguish those cases.
+The [declaration recount](recount.md) reproduced the first five rows. The
+November 28 merge audit also matched the button count at the last source
+change, `7827acd18`. Some callers now share a button. Of the 90 remaining
+expressions, 86 directly render a named view's button. The
+[other four](buttons.md#what-happened-to-the-buttons) serve two mutually
+exclusive Inspector actions and two native confirmations.
 
-### Native host results
-
-- Photos opened Where’s share sheet with a synthetic screenshot. Cancel returned to the share sheet. Save returned to Photos and wrote one byte-for-byte matching image to the isolated app-group store.
-- WidgetKit displayed Today small and Day Counts small and medium in the gallery. The medium Day Counts widget also rendered its live empty state on the Home Screen.
-- Inspector selected a row, cancelled its native deletion confirmation, returned to its table and loaded the next page. Periscope opened both Spans destinations, returned to Logs, filtered, searched and exported its seeded record.
-- The Privacy prompt exposed Cancel and the destructive action. Native cancellation preserved revision 2 and all three policy copies. Activating the destructive action in a fresh in-memory fixture advanced it to revision 3.
-- Broadway Catalog launched on the simulator. RegionViewer selected Alabama, reset with Show all, switched from Display to Tracking, and toggled the selection off on iOS 27.2. Its Mac Catalyst build succeeded. The binary requires macOS 27.2 and this Mac runs 27.0, so the live interaction ran in the iPhone host.
-- The physical-device Siri or Shortcuts invocation remains pending at the maintainer’s request.
-
-The November 28 recount on merge commit `46cd3ca1d` matched the implementation audit across all 1,687 tracked Swift files. It found zero qualifying helpers, zero large named bodies flagged for placement, and the same four exceptions among 90 complete button expressions. The [UI skill](../../.agents/skills/building-ui/SKILL.md#swiftui-view-extraction) now uses the merged region picker as its whole-button example. The [Settings contract](../../Where/WhereUI/Sources/Settings/AGENTS.md) records the native personal-data confirmation and its revision binding. Guidance sync, its check, and skill validation passed in [PR #619](https://github.com/kyleve/Stuff/pull/619).
+The later flag is `OnboardingRecordingSettings`. Its
+[11-line body at merge](https://github.com/kyleve/Stuff/blob/46cd3ca1de603d7df964422ff208f65ad8a9d6c9/Where/WhereUI/Sources/Onboarding/OnboardingRecordingChoice.swift#L59)
+fit beside its parent. The [onboarding redesign](https://github.com/kyleve/Stuff/pull/418)
+added styling. [Device naming](https://github.com/kyleve/Stuff/pull/575)
+added a name field and error display. By `e7f6b738b` the
+[same body](../../Where/WhereUI/Sources/Onboarding/OnboardingRecordingChoice.swift)
+took 31 lines and still shared its parent's file. That change followed
+this migration. The scan cannot certify every inline child or decide
+ownership on its own.
 
 ### Verification
 
-The implementation passed the repository formatter and architecture checks. Owning behavior, accessibility and snapshot results are recorded with their feature batches. The snapshot runs used the original reference images with recording disabled. The full declaration recount covered all tracked Swift files at the implementation revision above.
+The [execution record](https://github.com/kyleve/Stuff/pull/618) and
+[merged PR](https://github.com/kyleve/Stuff/pull/593)
+record 429 passing behavior tests and 53 passing snapshot tests in the
+broad run. Images were compared with recording disabled. Focused runs
+covered Inspector and Periscope interactions, gallery focus, image export
+and pixel placement. SwiftFormat and architecture checks passed. The
+Periscope formatting repair passed the Swift layout checks.
+
+[Plan 02](02-shared-modules.md) records the native shared-tool interactions.
+[Plan 03](03-where-features.md) covers the privacy dialog.
+[Plan 04](04-where-composition.md) separates the Photos, WidgetKit and
+RegionViewer results from the unverified device path.
+
+After merge, [PR #619](https://github.com/kyleve/Stuff/pull/619) added the
+region row to the shared guidance and documented the revision carried by the
+[Settings confirmation](../../Where/WhereUI/Sources/Settings/AGENTS.md).
+Guidance sync, its check and skill validation passed. That follow-up is complete.

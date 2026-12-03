@@ -1,100 +1,156 @@
 # Content width
 
+On a wide iPad, a Locations card could stretch across the whole pane. Calendar
+months grew just as wide. Narrowing the whole screen would also pull in the
+background, scroll indicator and navigation bar. We wanted people to keep
+scrolling anywhere in the pane while reading a shorter line of text.
+
+Where now centers the padded content in a column that normally stops growing
+at 600 points. In a 1,200-point pane that leaves 300 points on each side. In a
+320-point pane the column can use all 320 points. Each pane makes that
+calculation independently, so the same screen works in a split layout.
+
+[PR #506](https://github.com/kyleve/Stuff/pull/506) merged all five steps on
+November 16, 2026, in [`7a253841d`](https://github.com/kyleve/Stuff/commit/7a253841d6de9edcf5438ee7b2af07c80364e265).
+The PR shows the same Appearance settings fixture before and after the change.
+
 ## Planning checkpoint
 
-- Updated: 2026-11-16, integrated base `6676b36bcd7a6dac1d0f7c72784b1d44b7c7f742`.
-- Operation: Address the onboarding test review on `codex/content-width`.
-- Requested scope: The user pointed to the PR comment suggesting removal of the hosted onboarding layout test.
-- Stage: Complete; [05 — Onboarding test review](05-onboarding-test-review.md) is published.
-- Completed: Plans 01–05, including restored annotations, the reviewed test deletion, passing focused validation, and the GitHub reply.
-- Pending: CI, PR review, and eventual merge; no implementation work remains in this series.
-- Next action: Address subsequent review feedback. STU-331 remains In Review.
+The user requested the original layout change, expanded the rollout during
+review and then asked for two corrections to test coverage. All five steps are
+complete. There is no pending implementation or review in this series.
+
+On December 2, 2026, we checked the record against the merge and main at
+`e7f6b738b` as part of the requested documentation revision. The test results
+below belong to the original work on `codex/content-width`. The revision
+compared source, tests and Git history without running the app.
+
+[STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies)
+tracks the request. The original search covered 328 issues including archives.
+The last recorded issue update was In Review before merge. This history does
+not establish its current Linear status.
 
 ## Outcome and scope
 
-Calendar, Elsewhere, Locations cards, and Timeline use centered content columns inside their existing scroll views.
-Each adaptive pane applies its own width limit. Native navigation, backgrounds, and scrolling retain the available width.
-The approved follow-up adds screen conveniences and native-container support for selected Settings pages, Explore Features, onboarding, region editors, and license text.
+The choice of helper depends on who already owns scrolling.
+
+| Screen | Where the limit belongs |
+| --- | --- |
+| Calendar, Elsewhere, Locations and the full Timeline | Apply `.whereContentRoot()` to padded content inside the existing scroll view. These screens keep their positions, measurements and gestures. |
+| A simple scrolling page, such as license text | Use `.whereScreenRoot()` to supply scrolling and padding. A screen can also adopt `WhereScreen` for the same default body. |
+| A native Settings form or region list | Apply `.whereFormRoot()` to the container. Extra space goes into the side margins so native sections and scrolling still work. |
+
+The [WhereUI guide](../../Where/WhereUI/README.md#content-width) documents the
+current API. The [stylesheet](../../Where/WhereUI/Sources/Shared/ContentRootStyle.swift)
+keeps the limits fixed across themes and text sizes. Padding counts toward
+each limit. A native row can be narrower still because the system adds its
+own margins inside the column.
 
 ## User stories and requirements
 
-| ID | Story |
-| --- | --- |
-| US-01 | As a user on a wide device, I want readable content without stretched cards and calendars. |
-| US-02 | As a UI author, I want inherited width choices without another content closure. |
+**US-01.** A reader on a wide device can follow a calendar or a stack of cards
+without scanning the full width.
 
-| ID | Requirement | Story | Plan |
+**US-02.** A screen author can choose a width once and let descendants
+inherit it without wrapping their existing content in another closure.
+
+| ID | Agreed behavior | Story | Step |
 | --- | --- | --- | --- |
-| R-01 | `.whereContentRoot()` centers and limits existing padded scroll content. | US-01 | [01](01-content-width.md) |
-| R-02 | `.whereContentWidth(_:)` selects regular (600 points), wide (900 points), or fluid (available width). Regular is the default. | US-02 | [01](01-content-width.md) |
-| R-03 | The nearest ancestor width override wins. Width changes retain view identity and scrolling state. | US-02 | [01](01-content-width.md) |
-| R-04 | The selected screens adopt regular width. Calendar zoom and Timeline header alignment remain correct. | US-01 | [01](01-content-width.md) |
-| R-05 | Nested roots assert in debug builds and pass through in release builds. Sibling roots remain independent. | US-02 | [01](01-content-width.md) |
-| R-06 | Screen conveniences compose scrolling and configurable padding. Native Form/List adapters retain their container and scroll identity. | US-02 | [02](02-screen-roots.md) |
-| R-07 | Selected additional screens adopt the shared limit, with existing image coverage and focused hosted regression tests. | US-01 | [02](02-screen-roots.md) |
+| R-01 | Center and limit existing padded content with `.whereContentRoot()`. | US-01 | [01](01-content-width.md) |
+| R-02 | Offer regular (600 points, default), wide (900) and fluid (available width) through `.whereContentWidth(_:)`. | US-02 | [01](01-content-width.md) |
+| R-03 | Use the nearest width override. Keep view identity and scroll position when it changes. | US-02 | [01](01-content-width.md) |
+| R-04 | Use regular width on the four main screens. Preserve Calendar zoom and align Timeline's header with its rows. | US-01 | [01](01-content-width.md) |
+| R-05 | Diagnose nested roots with a debug assertion. Pass inner content through in release. Keep siblings independent. | US-02 | [01](01-content-width.md) |
+| R-06 | Supply a scrolling helper with configurable padding. Keep the native scroller for forms and lists. | US-02 | [02](02-screen-roots.md) |
+| R-07 | Extend the limit to selected screens and check them with existing images and focused layout tests. | US-01 | [02](02-screen-roots.md) |
 
 ## Exclusions
 
-- X-01: Plan 01 excluded Settings, onboarding, sheets, maps, and Timeline excerpts. Plan 02 adds its selected Settings and onboarding surfaces. Maps and Timeline excerpts retain their existing ownership.
-- X-02: The content-root modifier adds no scrolling, padding, clipping, height limit, or navigation container. Plan 02 adds a separate screen convenience that owns scrolling and padding.
-- X-03: No dependency, persistence, or exported API changes are required.
+- **X-01.** The first rollout left Settings, onboarding, sheets, maps and
+  Timeline excerpts alone. Review added selected Settings and onboarding
+  views, Explore Features, region editing and picking, and licenses. A new
+  sheet can start an independent column. There was no blanket change to
+  sheets, maps, media previews, excerpts, other data editors, the app icon
+  grid or the shared InstallerKitUI layout in App Updates.
+- **X-02.** The basic content modifier adds no scrolling, padding, clipping,
+  height limit or navigation. Only the separate screen convenience supplies
+  scrolling and padding.
+- **X-03.** The feature needed no new dependency, persistence change or
+  public layout API. A debug-only testing hook lets hosted tests observe the
+  nesting diagnostic.
 
 ## Discovery and evidence
 
-`CalendarContentView` measures tile anchors relative to a full-width content anchor.
-The content anchor must remain outside `.whereContentRoot()` to retain horizontal offsets during zoom.
-`PresenceTimelineList` places its year ribbon outside the scroll view at normal text sizes.
-The ribbon needs the same content modifier as the rows.
-Locations already owns stable navigation above its adaptive panes.
-The change does not move that ownership.
+Calendar illustrated why a single frame around the screen would fail.
+Its zoom overlay positions each month relative to a content origin. If that
+origin moves inward with the column, the overlay loses the left margin.
+[CalendarScrollView](../../Where/WhereUI/Sources/Primary/CalendarScrollView.swift)
+therefore measures the outer frame. The month stays in the narrower frame.
 
-Repository evidence is sufficient for this layout change. No external API or platform behavior changes are proposed.
+Timeline had the opposite problem. Its year ribbon can sit above the scroll
+view. Narrowing only the rows would leave the ribbon wider than the dates it
+summarizes. [PresenceTimelineScroll](../../Where/WhereUI/Sources/Primary/PresenceTimelineScroll.swift)
+applies the same limit to the pinned ribbon. When the ribbon scrolls with the
+rows, they share one column.
+
+Locations already kept navigation above the choice of panes. That let us
+limit cards and empty states inside each pane. Later,
+[#622](https://github.com/kyleve/Stuff/pull/622) sized the panes to the Duo
+fold. The pane still determines the space available to its content.
+[Step 05](05-onboarding-test-review.md) traces the later onboarding redesign.
 
 ## Questions and decisions
 
-Answers came from the user in this conversation on 2026-11-15, except Q-11 and Q-12 on 2026-11-16.
+The user settled Q-01 through Q-10 on November 15, 2026, and Q-11 and Q-12
+on November 16. All are closed. The last two changed which tests we kept.
 
-| ID | Status | Decision | Integration |
-| --- | --- | --- | --- |
-| Q-01 | closed | Roll out to the four main content screens. | R-04 and X-01. |
-| Q-02 | closed | Place the container inside existing scroll views. | R-01 and X-02. |
-| Q-03 | closed | Wide means 900 points. Fluid has no fixed cap. | R-02. |
-| Q-04 | closed | Width selection is inherited by descendant roots. | R-03. |
-| Q-05 | closed | Use `.whereContentRoot()` instead of a wrapper closure. | R-01. |
-| Q-06 | closed | Detect nested roots with a debug assertion and use an unconstrained pass-through for inner roots in release builds. | R-05. User requested an assertion and/or a silent fallback during implementation. |
-| Q-07 | closed | Accept one-pixel rendering differences from SwiftUI rounding. | The user accepted these differences during snapshot review. The simple two-frame modifier remains in use. |
-| Q-08 | closed | Add screen conveniences, configurable padding, and native-container support, then adopt the selected additional screens. | Plan 02 follows the approved PR review recommendations. |
-| Q-09 | closed | Remove the four added full snapshot matrices. | Plan 02 retains existing captures and focused hosted geometry coverage. |
-| Q-10 | closed | Merge main and reduce redundant snapshot axes while retaining distinct layout risks. | Plan 03 follows the user's latest request and main's revised coverage policy. |
-| Q-11 | closed | Retain the accessibility annotation snapshots removed by the additional reduction. | Plan 04 restores all five iPad annotation captures and their original identities. |
-| Q-12 | closed | Delete the hosted onboarding landscape test suggested in PR review. | Plan 05 retains production behavior and all onboarding snapshots, and corrects current validation claims. |
-
-The existing horizontal padding counts toward each limit. Limits remain fixed across themes and text sizes.
+| ID | Status | Decision and effect |
+| --- | --- | --- |
+| Q-01 | closed | Start with the four main screens (R-04, X-01). |
+| Q-02 | closed | Put the column inside each existing scroller (R-01, X-02). |
+| Q-03 | closed | Cap wide at 900 points and let fluid use all available space (R-02). |
+| Q-04 | closed | Pass width choices down to descendant roots (R-03). |
+| Q-05 | closed | Offer a modifier so callers can keep their existing content structure (R-01). |
+| Q-06 | closed | During implementation the user asked for a diagnostic or a safe fallback on nesting. We used both, depending on the build (R-05). |
+| Q-07 | closed | Accept the reviewed one-pixel shifts in Locations and keep the two frames ([01](01-content-width.md)). |
+| Q-08 | closed | Add screen helpers, configurable padding and native containers, then expand adoption (R-06, R-07). |
+| Q-09 | closed | Remove the four new sets of landscape images. Keep existing images and hosted measurements ([02](02-screen-roots.md)). |
+| Q-10 | closed | Integrate main and drop repeated variants while keeping distinct layout cases ([03](03-main-integration.md)). |
+| Q-11 | closed | Restore the five iPad accessibility annotations removed in that reduction ([04](04-accessibility-coverage.md)). |
+| Q-12 | closed | Drop the hosted onboarding landscape test after review. Keep scrolling and the images, and state the resulting gap ([05](05-onboarding-test-review.md)). |
 
 ## Execution order and horizon
 
-The initial deliverable, [01 — Content width](01-content-width.md), is complete.
-The follow-up, [02 — Screen roots](02-screen-roots.md), is also complete.
-The follow-up, [03 — Main integration](03-main-integration.md), is complete.
-The correction, [04 — Accessibility coverage](04-accessibility-coverage.md), is complete.
-The final review cleanup, [05 — Onboarding test review](05-onboarding-test-review.md), is complete.
+Each step is complete. Counts describe the revision checked at that step.
+The selections overlap and changed during review.
+
+| Step | What we learned or changed | Recorded checks |
+| --- | --- | --- |
+| [01. Center the main screens](01-content-width.md) | Two frames preserve the origin Calendar needs. | 717 WhereUI tests and 325 captures passed. |
+| [02. Extend the policy](02-screen-roots.md) | Native rows need additive gutters. Large onboarding text needs vertical scrolling. | 723 WhereUI tests passed. The 366 captures preceded the last scrolling fix, then all 13 onboarding captures passed again. |
+| [03. Integrate main](03-main-integration.md) | A shell image caught a Settings change outside the screen fixtures. The team narrowed five suites from 71 captures to 53. | 684 WhereUI tests and 220 distinct captures passed across the selections. |
+| [04. Restore annotations](04-accessibility-coverage.md) | Five iPad annotations answered a different question from large text. | All 58 captures in the five suites and both catalog tests passed. |
+| [05. Remove a fragile test](05-onboarding-test-review.md) | The remaining images cannot prove that a landscape reader can scroll to the last line. | Both catalog tests and 11 onboarding captures passed. |
 
 ## Initial plan review
 
-- Reviewed: 2026-11-15 against `2193072f6a1c988f797c77c14c3b6cf0923d8ca0`.
-- Scope: All requirements, exclusions, affected layout boundaries, and verification commands.
-- Findings: Calendar measurements must include the full-width outer frame. The implementation and tests explicitly retain that boundary.
-- Readiness: Ready for authorized implementation. No unresolved product decisions.
-- Limits: The proposed Swift shape is not compilation or rendering evidence.
+The November 15 review checked the requirements, exclusions, layout ownership
+and proposed checks against `2193072f6a1c988f797c77c14c3b6cf0923d8ca0`.
+Repository source was enough to identify the Calendar origin problem. The
+plan was ready with that constraint and no open product decisions. Hosted
+measurements and image review followed during implementation.
 
 ## Review and delivery
 
-- Linear: [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies). Searched 328 issues, including archives, before filing this human request.
-- Implementation PR: [#506](https://github.com/kyleve/Stuff/pull/506), ready for review.
-- Initial delivery: Published at source revision `3b467e91d4cdf4583d62b4f3614c9716a0a8a1ad`. All 717 WhereUI tests and 325 snapshot captures passed.
-- Review follow-up: Published at source revision `8ffba7b465bde1a445c020ba11b46c06c927b016`. All 723 WhereUI tests and 366 selected captures passed. After the final onboarding correction, all 13 onboarding captures passed again. See plan 02 for commands, independent review, and validation limits.
-- Main integration: Merge `cdbdf62cf` preserves all 65 upstream image deletions. All 684 WhereUI tests and 220 distinct retained image references passed across the integration selections. Coverage commit `9d5ab08b9` removes another 18 redundant variants (71→53 captures across five suites). PR #506 and STU-331 contain the final evidence; plan 03 records commands and limits.
+The [original review notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-15-content-width) include the commands used to compare the image changes and run the layout checks at each step.
 
-- Accessibility correction: `bf561d1a3` restores all five iPad annotation captures removed by the additional reduction. The five suites retain 58 captures, and all 58 plus both catalog tests passed with recording disabled. Restored and retained reference bytes are unchanged.
+The merge is the easiest way to see the final scope. Compared with its
+parent `6676b36bc`, it updated 84 PNG references, deleted 13 and added none.
+The 18 new landscape references from step 01 disappeared in step 02. The
+separate reduction in step 03 removed 18 existing images, of which step 04
+restored five. Main had already removed 65 others.
 
-- Onboarding test review: `8404606da` removes the extra hosted layout test as requested. Both catalog tests and all 11 unchanged onboarding captures passed. Current PR and screenshot descriptions reflect the retained coverage, and the review thread has a reply.
+Only plan text changed between the final reviewed source `8404606da` and
+the merge. The step records preserve the original commands, review findings
+and limits. Later changes to the annotation renderer and onboarding fixtures
+mean those counts and image hashes apply to the recorded revisions.
