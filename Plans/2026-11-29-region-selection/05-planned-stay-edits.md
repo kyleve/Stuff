@@ -2,26 +2,42 @@
 
 **Status** `outline` · Independent of region setup and journal edits · [US-04 · R-11](README.md#stories-and-requirements) · [STU-359](https://linear.app/kve/issue/STU-359)
 
-Phone B opens an existing trip due to end March 10. Phone A extends it to March 12. B receives that edit while its editor is still open. Pressing Save on B must write zero revisions if nothing changed. If B changes only the destination, both phones should show the new destination and March 12.
+Phone B opens a trip due to end March 10. Phone A extends it to March 12. The change reaches B while the editor is still open. Today pressing Save on B can put March 10 back, even if the person simply opened the trip to look at it.
 
-## What changes
+The editor copies the destination, arrival and departure into a draft. It enables Save for any valid draft. The coordinator checks that the trip still exists and then writes **all three** values as a newer revision. The current tests already cover separate trips and a deletion that has reached the editor. [Editor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) · [Coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) · [Revision ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift)
 
-Today the editor copies destination, arrival and departure into a draft and enables Save for any valid draft. The coordinator checks that the trip still exists, then writes the complete draft as a newer revision. The current tests cover separate trip identities and a previously observed deletion. [Editor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) · [Coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) · [Revision ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift)
+## If the other edit has reached this phone
 
-Start with the original trip already held by `PlannedStayEditorModel.Mode.edit` and capture its data generation. Visited and planned destinations supply choices for the editor. Accepting a suggestion changes the destination field. [Destination picker](../../Where/WhereUI/Sources/Forecasting/PlanningRegionSelectionModel.swift)
+The editor already remembers the original trip in `PlannedStayEditorModel.Mode.edit`. Remember its generation too, so a draft opened before a reset or restore cannot modify replacement history. A visited or planned region can supply a suggestion. Accepting one edits the destination field. [Destination picker](../../Where/WhereUI/Sources/Forecasting/PlanningRegionSelectionModel.swift)
 
-At Save, derive changes from the baseline and the final draft, so changing a value and undoing it has no effect. Read the current revision in the expected generation. Keep unedited fields, treat an edit already applied as success, and ask for review if a touched value has since changed to a third value. Revalidate the combined arrival/departure windows. If they conflict, preserve the draft for correction. A deleted trip stays deleted, and a draft from a retired account or generation cannot recreate it. Home and other trips keep their own identities.
+Compare the final draft with the original. In the example, leaving the draft alone or undoing a change should write zero revisions. Changing only the destination should preserve March 12 and apply the new destination on both phones.
 
-Reuse the coordinator’s revision choice, date validation, nil deletion and v11 `changedByDeviceID`. A successful edit produces a valid trip attributed to its editor. Selecting a destination that was already current preserves the earlier trip and author. [Stay record](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift) · [Forecasting contracts](../../Where/WhereCore/Sources/Forecasting/AGENTS.md)
+Read the current revision in the expected generation before committing. If the requested value is already there, keep its author and treat the edit as saved. If the same field has changed to a third value, ask for review. A deleted trip stays deleted. An old draft loses permission to write on account or generation change. Home and other trips have their own identities.
 
-Disconnected edits need their own replay. The current per-trip winner uses update time then revision UUID. That can discard A’s date change when B’s independent destination edit wins. If the two-store trace demonstrates the loss, persist enough information about which fields changed to combine valid independent edits. For competing disconnected edits to the same trip field, Q-10 selects the later original edit instant in UTC. Carry that field’s edit time and author across unrelated later updates and delivery retries. The coordinator can advance the whole-trip revision time past a prior revision, so that value alone cannot identify when an unchanged field was edited. A proposed tie-break for exactly equal instants is the existing stable revision UUID order. Q-12 covers two individually valid date edits that make a combined stay invalid. Resolve it before shipping. Keep the v11 import path through the external upgrader if a wire change is required. [Backup format](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+Run the coordinator’s date checks on the **combined** result. A new arrival from A might be after B’s proposed departure, even though each edit looked valid on its own. Keep the draft available for correction. Reuse existing revision selection, deletion via a nil value and v11’s `changedByDeviceID` to attribute a successful change. [Stay record](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift) · [Forecasting contracts](../../Where/WhereCore/Sources/Forecasting/AGENTS.md)
 
-## Acceptance and handoff
+## If both phones saved offline
 
-- Reproduce the March 10/12 case through the editor. Check the raw revision count for unchanged Save, the effective values after a destination edit, and an identical retry after a lost success response.
-- Exercise same-field disagreement, a compatible remote change to another date, a combined window that fails validation, and deletion or generation rotation before Save. A failed write leaves the draft available and the prior trip intact.
-- In two stores, deliver disconnected edits in opposite orders and with duplicates, then reopen. Independent valid edits must survive on both phones. A changes the destination at 16:00 UTC and B at 16:05 UTC. Deliver B first, replay A twice and reverse delivery on the other phone. Both show B’s destination with its original authorship. Changing only A’s departure later leaves that decision intact. Repeat at equal instants and verify both stores agree. Seed a prior whole-trip revision dated ahead of both edits so each writer has to advance its revision timestamp. The later original destination edit still wins. A delayed pre-deletion edit must not revive a deleted trip.
+Each editor can do the right thing locally and still lose an edit during sync. Today each phone picks a whole trip revision by update time and then revision UUID. If B’s destination revision wins, it can bring the old departure with it.
 
-Refine against the current stay model and use the first failing editor regression to choose the smallest change for already-imported edits. Use a separate replay for the offline case and apply Q-10 for same-field conflicts. [Decision register](README.md#decisions-and-review)
+Replay that example on two stores. If it loses the extension, save enough information about the edited fields to combine independent changes that form a valid trip.
 
-Extend [editor tests](../../Where/WhereUI/Tests/PlannedStayEditorModelTests.swift), [coordinator tests](../../Where/WhereCore/Tests/PlannedStayCoordinatorTests.swift) and [record tests](../../Where/WhereCore/Tests/PlannedStayRecordTests.swift). Execution awaits a separate request.
+When both phones changed the **same** field, keep the later original edit in UTC and its author (Q-10). The coordinator can advance the time on a whole revision past a previous revision. That timestamp says little about when someone last edited the destination. Preserve the original field time across unrelated changes and retries. For an exact tie, the existing stable UUID order is one candidate.
+
+An invalid combined date range needs a decision before shipping (Q-12). In the offline case both people already left their editors, so there may be nobody present to correct the draft. If these rules change the archive format, preserve the v11 upgrade path through the external tool. [Backup format](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+
+## How to verify the change
+
+**Through the editor.** Reproduce March 10 and March 12. Count raw revisions after an unchanged Save, then check the effective dates after changing only the destination. Retry after losing the acknowledgement. Also exercise a same-field disagreement, a compatible date change, an invalid combined range and deletion or generation rotation before Save. A failed write should leave the prior trip intact and the draft available.
+
+**Through sync.** Deliver independent offline changes in opposite orders, repeat deliveries and reopen both stores. Both should show every compatible edit. Also deliver an older change after deletion and check the trip stays deleted.
+
+For the same-field case, have A change the destination at 16:00 UTC and B at 16:05 UTC. Deliver B first, replay A twice and reverse the order on the other phone. Both should show B’s destination and author. Change only A’s departure later and check those results again.
+
+Repeat with equal instants and check that both stores agree. Then seed a whole-trip revision dated ahead of both edits so each writer has to advance its revision timestamp. B’s later original destination edit must still win the 16:00/16:05 case.
+
+## When to refine
+
+Begin with the open-editor regression. Use a separate offline replay to decide what needs to survive sync and resolve Q-12 before shipping. [Decision register](README.md#decisions-and-review)
+
+Extend the following suites when implementation is requested. [editor tests](../../Where/WhereUI/Tests/PlannedStayEditorModelTests.swift) · [coordinator tests](../../Where/WhereCore/Tests/PlannedStayCoordinatorTests.swift) · [record tests](../../Where/WhereCore/Tests/PlannedStayRecordTests.swift)

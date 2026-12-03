@@ -2,38 +2,66 @@
 
 **Status** `ready` · **Dependencies** None · [Overview](README.md) · [STU-356](https://linear.app/kve/issue/STU-356) · [STU-183](https://linear.app/kve/issue/STU-183)
 
-## Deliverable
+## When is it safe to show the picker?
 
-When B joins A’s account, the existing bootstrap waits for evidence of a successful import into B’s admitted Where store, then reads the saved choices. Return the choices in saved order with their stored appearances. A successful empty read is valid. A cloud failure, timeout or read failure offers Retry. Local-only operation reads immediately. [01 · Prefilled picker](01-safe-onboarding.md) consumes this result for presentation and Save.
+Imagine setting up phone B while phone A already has New York and Ontario saved. A query on B can return an empty list in two quite different situations. The account might genuinely have no selections, or iCloud might still be copying them onto B. The query can succeed in both cases.
 
-Main already has the two owners this needs. `WhereBootstrap.prepareStore()` opens one container and retains it for discovery and scope creation. `SwiftDataStore.persistedPrimaryRegions()` returns the stored choices it can decode, including order, optional appearance and author. Its empty-store behavior already has a unit test. The ordinary display read can synthesize California, New York and the EU. Keep those suggestions out of the editing baseline. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Persisted read](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Existing tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
+For a store that syncs with iCloud, wait until Apple reports a successful import into that store. Then read the saved choices. If the read succeeds, the picker can open even when the result is empty. If the import fails, the wait times out or the read fails, let the person Retry. A local-only store can read immediately.
 
-A local fetch alone cannot tell a valid empty account from an import that is still pending. Apple schedules mirroring. A completed import is evidence for that batch, and later batches may still arrive. [Apple on local fetches and sync timing](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer)
+Apple schedules imports. A successful import tells us that one batch finished. More changes can arrive while the picker is open, which is why the next phase also needs to protect those changes at Save. The picker and the recording recommendation can both read their own data after that first import. [Apple on local fetches and sync timing](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer) · [01 · Prefilled picker](01-safe-onboarding.md)
 
-## Steps
+## 1. Find out which import belongs to Where
 
-1. **Prove the signal on a signed Development build.** The existing observer listens process-wide. Capture an import’s public store identifier and compare it with the identifier available for the opened Where store. Store metadata at the configuration URL is one candidate. Use a disposable account and record the OS, app revision and successful match. Reuse that identifier in a deterministic test that rejects a different store’s event. Quit mid-onboarding and relaunch while A stays idle. Record whether another matching success arrives. If it does not, evaluate a public way to recover the earlier success for this same account, durable store and generation. Apple exposes a Core Data event request. Verify access from this SwiftData stack before designing around it. If either proof fails, record the observation, retain the waiting/Retry behavior and revisit the signal before rollout. Remove any temporary diagnostics after recording the result. [Existing observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) · [Store identifier](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event/storeidentifier) · [Store metadata](https://developer.apple.com/documentation/coredata/nsstoreuuidkey) · [Public event request](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainereventrequest)
-2. **Use the existing opening and observer.** Discovery currently creates a new observer per call. Its first successful import, cancellation or ten-second timeout finishes it permanently. Observe before opening the mirrored store, match the evidence proved in step 1, and retain that result with the prepared opening for both onboarding readers. An event from a retired opening or a foreign store, an export and an in-progress import cannot release either reader. Retirement invalidates the opening and its pending reads. Reuse the existing admission checks before and after suspension. Keep the ordinary readers sequential unless an actual caller requires overlapping waits. [Bootstrap and admission](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/WhereUI/Sources/Launch/AGENTS.md)
-3. **Read after success, retry the operation that failed.** Read generation and persisted choices together through the current store snapshot. A failed fetch leaves the user on Retry. A matching import arriving after timeout can satisfy Retry in the same opening. A failure or cancellation must leave a later caller able to read. The existing first-recorder compatibility exception permits local confirmation before opening. Keep that route and extend the permitted pre-scope reads to the picker. Service assembly, location recording and App Intents keep their existing launch order. [Snapshot contract](../../Where/WhereCore/AGENTS.md) · [Launch boundary](../../Where/Guidance/launch.md)
+Today the observer hears import notifications from across the process. A success from some other database could let onboarding continue before Where has received any of its data. Apple includes a store identifier with every event. Our first task is to prove we can match that identifier to the database that Where opened on this phone.
 
-Start with one successful observation in the existing opening. Introduce a durable readiness record only if the idle-A relaunch proves it necessary and its account and generation can be validated. The read itself needs no new synced record or archive version.
+Use a signed Development build and a disposable account. Capture an import and compare its identifier with the value available for the opened Where store. The public metadata at the configured store URL is one place to try. Record the OS, app revision and evidence for the match. Turn the example into a repeatable test that rejects an event for another store. [Current observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) · [Event identifier for the store](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event/storeidentifier) · [Store metadata](https://developer.apple.com/documentation/coredata/nsstoreuuidkey)
+
+### What if the person quits partway through setup?
+
+Quit B after the first import and start it again while A makes no changes. Check whether iOS reports another matching success. If the original import was the only one, B could wait indefinitely for activity that already happened.
+
+In that case, investigate whether SwiftData lets us recover the last successful event through a public API. Core Data offers an event request, but we need to demonstrate access from Where’s actual stack. Consider saving a local readiness result only if the trial shows a need. Any recovered success must belong to the same account, database and generation. A generation identifies the current history, which can change when someone replaces it from a backup. [Public event request](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainereventrequest)
+
+If either the identity check or the relaunch check fails, record what happened and keep setup waiting with Retry. Resolve the missing evidence before personal rollout. Remove temporary diagnostics once the results are recorded.
+
+## 2. Let both setup screens use the same successful import
+
+`WhereBootstrap.prepareStore()` already opens one container. Where checks compatibility before granting access to that store, then keeps it for device discovery and later service setup. This is the natural place to remember the import. The current discovery observer is too short-lived. Each call creates one, and its first success, cancellation or ten-second timeout ends observation permanently. [Bootstrap and admission](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/WhereUI/Sources/Launch/AGENTS.md)
+
+Start listening before the mirrored store opens so that an early completion is available when the first screen asks. Once the store is known, accept only a completed, successful import that matches it. Ignore exports and unfinished imports. Both readers can then proceed in their ordinary sequence without requiring a second event or overlapping waits.
+
+If Where closes or replaces the store, invalidate pending reads and ignore late callbacks from that opening. Check that access is still valid on both sides of any asynchronous wait. For example, if someone switches iCloud accounts during setup, an import from the old account might finish after the new store opens. Only a matching import into the new store can release the wait.
+
+## 3. Read the choices the person actually saved
+
+The usual display path can suggest California, New York and the EU on an untouched store. Seeding an editor with those suggestions would make them look like choices the person already made. Use `SwiftDataStore.persistedPrimaryRegions()` instead. It already returns the selections Where can decode, in order, with their optional appearance and author. Main also tests its empty result. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Persisted read](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Existing tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
+
+Read the current generation and choices together in one consistent snapshot. A failed fetch should leave Retry available. If the import already completed, retry the read. If an import finishes after a timeout while Retry is visible, that success can satisfy the next attempt on the same open store. Cancellation must also leave the next attempt usable.
+
+Extend the set of reads allowed during launch so the picker can load saved choices before the app assembles its normal services. Keep the existing exception that lets the first recorder confirm a local choice before the compatibility check completes. Preserve launch order for service assembly, location recording and App Intents. Reading the picker requires no new synced record or backup format. [Snapshot contract](../../Where/WhereCore/AGENTS.md) · [Launch boundary](../../Where/Guidance/launch.md)
 
 ## Acceptance and verification
 
-| Scenario | Expected result |
-| --- | --- |
-| A foreign store finishes importing, then B’s store finishes. B’s own success arrives before construction returns or before the picker asks. | The foreign success does not open setup. The matching success releases it. Both region and recording-device reads use the admitted store with no second import required. |
-| Import fails, times out or the waiting task is cancelled. A matching import then completes while the Retry screen is visible. | Editable account data is unavailable on failure. Retry obtains the saved data. A late completion from a retired account or opening cannot authorize the new one. |
-| A saved customized New York and Ontario. Repeat with an unfamiliar ID, absent appearance, explicit choices equal to the display defaults and zero saved choices. | B reads the representable selections in saved order, with real authors. Only the genuinely empty or unrepresentable selection displays empty. Reading causes no mutation. A corrupt authored row or failed fetch stays retryable. |
-| B relaunches mid-setup and A makes no new writes. | A signed trial demonstrates B can finish using valid evidence from its own store. Account change, a different store or a superseded generation invalidates stale evidence. |
-| Local-only opening, compatibility lockout or retirement during the read. | Local-only returns immediately. Blocked or retired access returns no editable account data. |
+Use repeatable tests to control the order of events. The signed trial above establishes whether iOS actually supplies the evidence those tests simulate.
 
-Extend the existing WhereCore and WhereUI tests at the observation and launch boundaries. Cover a foreign completion, a missed early success, Retry after timeout, retirement, and an error from the persisted read. For the proposed new readiness suite run `./test --only WhereCoreTests/CloudKitImportReadinessTests --only WhereCoreTests/PrimaryRegionStoreTests --only WhereUITests/WhereLaunchTests`. Run `./test --architecture-only` for the launch-boundary change and `./swiftformat --lint` after implementation. Test doubles establish ordering. Signed hardware establishes actual Apple event delivery. [Launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift)
+- **Early import.** Finish an import into another store first. Setup must keep waiting. Finish B’s import before store construction returns, then repeat with success just before the picker asks. Both readers should proceed after that one matching success.
+- **Recovery.** Fail an import, time out and cancel a wait in separate runs. Keep account data read-only until Retry succeeds. Deliver a late success from the previous account and verify that it cannot release the new reader.
+- **Saved choices.** Give A customized New York and Ontario. Verify the order, appearances and authors on B. Repeat with an unfamiliar ID, an absent appearance, saved choices identical to the display defaults and zero saved choices. An empty or wholly unrepresentable selection can display empty. Offer Retry if a saved row has corrupt authorship or the fetch throws. Inspect the raw rows to verify the read made no changes.
+- **Relaunch.** Show on signed hardware that B can finish setup while A stays idle. Change the account, database or generation in turn and verify that stale evidence becomes unusable.
+- **Local or blocked access.** Open a local-only store and read immediately. Trigger a compatibility lockout or retire the store during a read. In either failure case, withhold editable data.
+
+Extend the existing WhereCore and WhereUI suites and add the focused readiness suite below. Run the architecture check because the picker moves a read earlier in launch. [Launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift)
+
+```sh
+./test --only WhereCoreTests/CloudKitImportReadinessTests --only WhereCoreTests/PrimaryRegionStoreTests --only WhereUITests/WhereLaunchTests
+./test --architecture-only
+./swiftformat --lint
+```
 
 ## Progress and recovery
 
-- [ ] Record the store-identity and idle-relaunch results on the supported OS.
-- [ ] Integrate the verified observation and existing persisted read at the bootstrap.
+- [ ] Record the store match and the result of reopening B while A stays idle.
+- [ ] Share the verified observation and use the existing saved-region read during launch.
 - [ ] Run the focused checks and record the signed results before personal rollout.
 
-**Resume as of December 2, 2026.** Begin with the signed store-identity proof. Account model v5 and the persisted-region projection are already on main. No implementation or signed trial has run as part of this plan.
+**Resume as of December 2, 2026.** Start with the signed trial in step 1. Main includes account model v5 and the saved-region read. Implementation and device testing are pending.

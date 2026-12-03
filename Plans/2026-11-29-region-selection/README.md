@@ -1,66 +1,47 @@
-# Preserve shared Where data during onboarding and later edits
+# Set up a second phone without losing shared Where data
 
-On a new phone, open the regular region picker with the choices Where has imported. If New York and Ontario are already saved, show them selected with their saved order and appearance. Continue with no edits writes zero region records. If Ontario arrives while the picker is open and the person changes New York’s color, save only the color. Recording permission and consent still belong to the new phone.
+You already use Where on phone A. New York and Ontario are on your primary list. You install Where on phone B and sign in to the same iCloud account. When setup asks which regions you want, you expect to see both choices. If you like them, you should be able to tap Continue and move on to recording permissions for this phone.
 
-Once both phones are in use, an open editor or an older backup may contain only part of the current history. Four further steps cover adding or editing manual days, merging backups, saving planned stays, and deleting a logged entry or restoring GPS attribution. Each step names what that action can change and gives a regression where the other phone contributed data.
+Today the picker starts empty and the ordinary setup flow requires a selection. Suppose you pick just New York. By the time you finish, iCloud may already have copied Ontario onto B. Where treats your selection as the complete list and deletes Ontario. That deletion can then travel back to A.
 
-## Planning checkpoint
+Two changes work together here. First, wait for an import into the right database and open the regular picker with the saved choices. Second, save only what the person changed. Even a correctly prefilled picker can be out of date a moment later.
 
-December 2, 2026. The device-attribution stack is on main. The starting point for both plans is account model v5 and backup v11. Phone A holds the personal history and B joins later. An older export needs a verified v11 copy before using it with the new build. The stack supplies a persisted region read and records who made an edit. The remaining onboarding work is to wait for the right import and save only changes the person made. [Reviewed main](https://github.com/kyleve/Stuff/tree/f6c1441650230ff19984891828453a328d26af58) · [Account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
-
-[Phase 00](00-verify-setup-decision.md) is ready to establish which import the existing bootstrap can trust. Phases 01–06 remain outlines. The November 29 decisions about the prefilled picker, retained visits, manual deletion and Backup Merge still apply. This revision updates the plans only. Execution awaits a separate request.
+The [delivery order](#backlog-and-delivery-order) explains which checks to run before using each feature on two phones. The [record inventory](#which-icloud-records-affect-onboarding) walks through the rest of setup. Two [open decisions](#two-decisions-still-need-examples) affect later editing work.
 
 ## First launch on the second phone
 
-1. Once the person chooses the real account and compatibility permits access, observe an import for the opened Where store. iOS schedules the import. A successful event describes one batch and can arrive before the picker asks. Reuse that success for other onboarding reads on the same opening. Local-only operation reads immediately. On failure or timeout, offer Retry. [Apple TN3163](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer) · [Apple on sync timing](https://developer.apple.com/documentation/technotes/tn3164-debugging-the-synchronization-of-nspersistentcloudkitcontainer) · [Apple on import events](https://developer.apple.com/forums/thread/763876)
-2. Read persisted choices and prefill the existing editor. A successful read of zero visible choices opens an empty picker that can continue unchanged. A read error stays retryable. Rendering the editor never creates default rows. [Shared picker](../../Where/WhereUI/Sources/Regions/RegionPickerView.swift) · [Draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift)
-3. At Save, apply only intentional membership and field edits to the current data generation. Preserve untouched records and fields. If an edit from A has already reached B and conflicts with the same field in B’s draft, show the current value for review. A failed save retains the draft. Later deselection removes a region from the primary list and keeps past and future visits recognizable.
+Once Where knows which account to use and has checked that this build can open its data, it can wait for an import. iOS schedules that work. If an import into this store has already succeeded during setup, both the region picker and recording-device discovery can use that observation. Each still reads the data it needs. A local-only store can read immediately. [Apple TN3163](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer) · [Apple on sync timing](https://developer.apple.com/documentation/technotes/tn3164-debugging-the-synchronization-of-nspersistentcloudkitcontainer) · [Apple on import events](https://developer.apple.com/forums/thread/763876)
 
-## Which iCloud records affect onboarding
+If the wait times out or a read fails, show Retry. If the read **succeeds** and there are no visible selections, show an empty picker and allow Continue. Simply opening it should never save defaults. [Shared picker](../../Where/WhereUI/Sources/Regions/RegionPickerView.swift) · [Draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift)
 
-The inventory covers the 13 SwiftData record types on main and the separate account compatibility record. Device profiles now carry nicknames and hardware identifiers. The separate nickname-history model was removed. Read the data each screen consumes. A recent device check-in can change a recommendation while a saved trip can be left entirely alone. Each read and subsequent action belongs to the current account, store opening and data generation. [Schema](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Launch boundaries](../../Where/Guidance/launch.md)
+Suppose Ontario arrives after the picker opens. Changing New York’s color should save just that change. If A also changed that color and B already knows about it, let the person review the disagreement. A failed save keeps the draft available. Continuing unchanged writes zero region records.
 
-| Existing records | How onboarding uses them | What a second-phone test must establish |
-| --- | --- | --- |
-| Account model-version control record, then the Where data generation | The compatibility service decides whether this build can open the store. The current data generation identifies which history is live. Only the existing first-recorder eligibility flow can ask for local confirmation before opening. [Compatibility protocol](../../Where/Specifications/CompatibilityPublication/README.md) | A newer account version follows the update route. An account switch or generation change while B is waiting or editing invalidates its result and draft. There are zero stale account writes. |
-| Tracked regions, including order, optional appearances and authors | Seed the regular picker with representable, active saved picks. Unfamiliar rows and absent styling stay intact. [Store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) | A clean Continue writes zero region records, including for an empty result. Late Ontario survives an unrelated edit. |
-| Recording-device profiles with nickname and hardware model, status check-ins, and removals | Resolve which devices are still present and whether another recently reported recording or needing permission. Use that to suggest a choice. B explicitly confirms its own consent and display name. It may register its own profile and publish its status. [Recording recommendation](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift) · [Device contracts](../../Where/WhereCore/Sources/Devices/AGENTS.md) | Start with A renamed and recently recording. B offers its own model-based name, and confirming B’s name preserves A’s nickname. Repeat with A’s stale status or removal. B reflects the current recommendation without enabling recording on either phone by implication. An explicit rejoin uses its existing local confirmation route. |
-| Backup import receipts in the store and recovery state on this installation | An interrupted restore on B uses B’s pending operation and matching receipt. An explicitly chosen Merge or Replace owns the data changes it describes. Replace rotates the generation. [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md) · [Launch recovery](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift) | A’s receipt alone cannot complete or resume setup on B. Retry after B’s own committed restore finishes recovery without reimporting. A draft opened before Replace cannot save into the restored history. |
-| Location samples, sample-attribution revisions, and manual days | Ordinary onboarding preserves existing observations, corrections and manual entries. If photo-history onboarding lands, its review compares proposed days and previously saved photo points against the existing history and requests a decision on conflicts. It must recheck that evidence at commit. [History reader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) · [Photo commit under review](https://github.com/kyleve/Stuff/blob/1d2a3d5f3ac0a45da2c0cc685af4da523e3880ac/Where/WhereCore/Sources/PhotoHistory/PhotoHistoryCommit.swift) | Use a synthetic history with distinct capture and correction authors, an authored manual day and, for the photo flow, a previously approved photo point. Ordinary Continue preserves their values and authors. In the optional photo flow, Skip adds no history. Explicit review commits only approved changes with its receipt and preserves a late unrelated edit. |
-| Evidence records and attachments, dismissed issues, planned stays and Home-region records | These can already describe a populated account with zero primary regions. Ordinary onboarding has no editing step for them. The forecast Home choice and the primary-region list have separate meanings. [Archive families](../../Where/WhereCore/BACKUP_FORMAT.md) · [Where store](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) | Include one of each on A. After B finishes, compare IDs, payloads and available authors, including attachment bytes, evidence and assertion authors, dismissing device and the Home choice. Neither an empty picker nor a region edit may erase or recreate them. |
+Deliberately removing Ontario means something else again. The owner wants it out of the primary list while still counting both past and future visits there. That requires keeping enough information to recognize Ontario when Where interprets GPS coordinates.
 
-The regular picker can display “Used This Year” shortcuts when report totals are available. Photo review can also suggest regions. Either can help someone find a region. Only an explicit pick changes membership. Show the saved choices without waiting for a full annual report or a photo scan. [Picker shortcuts](../../Where/WhereUI/Sources/Regions/RegionPickerModel.swift) · [Photo suggestions under review](https://github.com/kyleve/Stuff/blob/1d2a3d5f3ac0a45da2c0cc685af4da523e3880ac/Where/WhereUI/Sources/Onboarding/PhotoStayReviewView.swift)
+## Planning checkpoint
 
-Theme, onboarding progress and region-welcome preferences belong to the device. The share extension reads an installation-local compatibility receipt whose author is tied to its admitted device and data generation. An ordinary picker read has no reason to publish that authority. [Local receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) · [Regions Settings draft](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift)
+On December 2, 2026 the device-attribution changes were on main. The account model is v5 and the backup format is v11. The store can already read saved choices and identify the device that made an edit. Only A currently holds personal history. If its export uses an older format, keep the original and verify an upgraded copy before using it. [Reviewed main](https://github.com/kyleve/Stuff/tree/f6c1441650230ff19984891828453a328d26af58) · [Account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
 
-Installation identity and recording consent use a backup-excluded sidecar, and location permission comes from the OS. Restoring device preferences can bring back an onboarding-complete flag while B still needs recording confirmation. Existing account history alone grants no permission. Demo and preview use isolated stores, and an unconfigured headless launch stays parked. [Preferences](../../Where/WhereCore/Sources/Preferences/WherePreferences.swift) · [Launch contract](../../Where/Guidance/launch.md)
-
-## Stories and requirements
-
-| Story | Acceptance | Plan |
-| --- | --- | --- |
-| US-01 · Join an existing account on a fresh phone | R-01 observe the admitted store’s import and distinguish a valid empty read from failure. R-02 show the seeded regular editor and offer Retry on failure. R-03 save only deliberate edits, survive later imports and retain the draft after a failed save. | [00](00-verify-setup-decision.md), [01](01-safe-onboarding.md) |
-| US-02 · Remove a primary region without losing visit recognition | R-04 recognize past and future visits to retained regions. R-05 use explicit edits in both picker entry points. R-06 preserve the relevant membership history and authorship across sync, backup and upgrade. | [01](01-safe-onboarding.md), [02](02-retain-deselected-regions.md) |
-| US-03 · Set up a device on an account that already contains other data | R-07 derive admission, recording advice and recovery from the appropriate records while keeping permission local. R-08 preserve unrelated account records and verify the boundaries of explicit restore and photo actions. | [Inventory and tests above](#which-icloud-records-affect-onboarding), [00](00-verify-setup-decision.md), [01](01-safe-onboarding.md) |
-| US-04 · Edit shared history without losing another phone’s work | R-09 distinguish adding manual regions from editing or overriding a day. R-10 preserve omitted records on Merge. For a conflicting manual day, keep the phone’s version and flag the day in the import summary. R-11 save only changed stay fields. In 03 and 05, offline edits to the same note or stay field resolve by the original UTC edit time in Q-10. R-12 preserve GPS corrections when deleting a manual entry. Clear them through the separate Restore to GPS action. | [03](03-manual-day-edits.md), [04](04-backup-merge.md), [05](05-planned-stay-edits.md), [06](06-delete-and-restore-gps.md) |
-
-**Boundaries.** X-01 covers planning for the Development rollout. X-02 confines normal saving to the intended data in the admitted account and generation. X-03 limits visit recognition to retained known regions. X-04 preserves explicit Backup Replace and whole-account reset, and confines changes to GPS reset behavior to the reviewed actions in 06. A historical membership that was physically deleted cannot be reconstructed reliably from a GPS coordinate.
+Phase 00 is ready to investigate which import Where can trust, including what happens after quitting and reopening setup. Phases 01–06 are outlines. The December 2 revision incorporates the owner’s UTC conflict rule and checks the plan against main. Implementation awaits a separate request. [Phase 00](00-verify-setup-decision.md)
 
 ## Backlog and delivery order
 
-On December 2, Linear had 182 open Stuff issues, including 11 High and zero Urgent. STU-356 remains High. Onboarding starts empty, requires a selection on the ordinary route and commits that partial list at Finish. Selecting just New York can remove Ontario after it imports. Fix this before connecting B to personal history. The attribution stack recorded 3,134 passing iOS unit tests and a synthetic v9-to-v11 conversion through the production reader. Those checks verify author preservation in the tested paths. Actual device-to-device propagation remains a rollout check. [Landed execution evidence](../2026-11-20-where-device-attribution/03-action-attribution.md#execution-evidence)
+### Before connecting B to personal history
 
-The existing Medium/P1 deselection issue covers a separate failure when someone actually removes a region. The store-scoping finding also affects recording-device discovery. [STU-356 · Onboarding overwrite](https://linear.app/kve/issue/STU-356) · [STU-189 · Retain deselections](https://linear.app/kve/issue/STU-189) · [STU-183 · Import readiness](https://linear.app/kve/issue/STU-183)
+Verify the first three phases on matching signed Development builds with disposable data.
 
-1. **[00 · Import readiness and persisted choices](00-verify-setup-decision.md)** is ready. Prove an import can be matched to the real store on a supported OS, then share that observation between onboarding reads. The picker requires no decision marker or archive version change.
-2. **[01 · Prefilled picker and edit-only Save](01-safe-onboarding.md)** is an outline. Refine against 00’s actual opening and snapshot interfaces. Exercise the other routes in the inventory, including changes that arrive during setup.
-3. **[02 · Retain explicit deselections](02-retain-deselected-regions.md)** is an outline. Implement retained membership after the shared editor has an explicit removal operation. Verify past and future recognition before using removal against personal history. Use v11 as the starting format. If retained membership changes the wire contract, cover it in the next format and test the upgrader with A’s original export kept intact.
-4. **[03 · Manual days](03-manual-day-edits.md)** is an independent outline. Add and backfill should union ordinary manual regions. A note edit should preserve unrelated membership and authorship. Exercise both the app and Siri.
-5. **[04 · Backup Merge](04-backup-merge.md)** is an outline. The omitted-region fix can start independently. Complete its retained-membership and overlapping-day tests with 02 and 03. A backup with zero regions must make zero region writes during Merge.
-6. **[05 · Planned stays](05-planned-stay-edits.md)** is an independent outline. A clean Save produces no revision. A destination edit preserves the other phone’s new departure date. Also exercise disconnected edits that reach each phone in opposite orders.
-7. **[06 · Logged Days deletion and GPS restore](06-delete-and-restore-gps.md)** is an outline. Narrow deletion to the reviewed entry and validate an explicit GPS reset against the corrections it will affect. Integrate the manual-entry identity and delete/recreate rules from 03.
+1. **Which import can setup trust?** Match Apple’s event to the database Where opened. Reopen B while A makes no changes and check that setup can still finish. The picker needs no separate “regions chosen” flag. [00 · Import readiness and persisted choices](00-verify-setup-decision.md)
+2. **Which choices did the person edit?** Share the prefilled picker and its save behavior between onboarding and Settings. Verify Retry, late imports and the other setup routes described below. [01 · Prefilled picker and edit-only Save](01-safe-onboarding.md)
+3. **What does deselection mean?** Keep the region available to GPS after removing it from the primary list. Verify reports, sync, backup and any required archive upgrade before relying on removal. [02 · Retain explicit deselections](02-retain-deselected-regions.md)
 
-For ordinary setup on phone B, verify 00–02. Verify 04 before using a personal archive with Merge, including during onboarding. Verify 03 and 05 before relying on shared manual or trip edits, and 06 before deleting a logged entry from either phone. The two-store fuzzer can keep each named regression alongside its generated scenarios. A phone receiving a change while a form is open and two phones writing before either receives the other’s change require separate traces.
+### Before using other editing paths on both phones
+
+The same risk appears whenever a form or archive holds a partial view of the account. These checks apply when using the corresponding feature. If you plan to use Merge during setup, verify it before importing a personal archive.
+
+- Logging Monday from Siri should preserve a note written earlier in the app. Verify ordinary additions, backfill and edits to shared days before relying on them. This can start independently. [03 · Manual days](03-manual-day-edits.md)
+- Merging a backup should preserve rows that the archive omitted. The unfamiliar-region fix can start independently. Full verification also needs the region and manual-day rules. [04 · Backup Merge](04-backup-merge.md)
+- Changing a destination should preserve a trip extension made on the other phone. This can start independently. [05 · Planned stays](05-planned-stay-edits.md)
+- Deleting a logged entry should leave GPS corrections intact. Verify the separate Restore to GPS command and use phase 03 to recognize a replacement entry on the same date. [06 · Logged Days deletion and GPS restore](06-delete-and-restore-gps.md)
 
 The arrows show which earlier work each step needs for full acceptance. The planned-stay fix can land on its own.
 
@@ -73,29 +54,127 @@ flowchart LR
     S["05 · Planned-stay edits"]
 ```
 
-The November 29 audit linked the four additions to [STU-357 · Manual days](https://linear.app/kve/issue/STU-357), [STU-358 · Backup day conflicts](https://linear.app/kve/issue/STU-358), [STU-359 · Planned stays](https://linear.app/kve/issue/STU-359) and [STU-360 · Logged Days deletion](https://linear.app/kve/issue/STU-360). The region-preservation part of Backup Merge also belongs to [STU-349 · Unfamiliar region IDs](https://linear.app/kve/issue/STU-349). The four new issues have no assigned priority.
+### What the backlog tells us
 
-For the two-store fuzzer, replay a populated A and a fresh B. Deliver A’s other region while B’s editor is open, then verify B’s explicit edit and the untouched records on both phones. Use the same prefilled-picker scenario in the signed trial. The unit harness controls delivery order, while the device trial observes an actual import. The wider downstream refresh and catalog-compatibility work remains tracked separately. [Fuzzer plan](https://github.com/kyleve/Stuff/pull/626) · [STU-188](https://linear.app/kve/issue/STU-188) · [STU-349](https://linear.app/kve/issue/STU-349)
+When we reviewed the backlog on December 2, Linear had 182 open Stuff issues, including 11 High and zero Urgent. The fresh-phone overwrite remains High. Deliberately deselecting a region is the separate Medium issue originally filed as P1. The question of which store finished importing also affects recording-device discovery. [STU-356 · Onboarding overwrite](https://linear.app/kve/issue/STU-356) · [STU-189 · Retain deselections](https://linear.app/kve/issue/STU-189) · [STU-183 · Import readiness](https://linear.app/kve/issue/STU-183)
+
+The November 29 audit linked the four additions to [STU-357 · Manual days](https://linear.app/kve/issue/STU-357), [STU-358 · Backup day conflicts](https://linear.app/kve/issue/STU-358), [STU-359 · Planned stays](https://linear.app/kve/issue/STU-359) and [STU-360 · Logged Days deletion](https://linear.app/kve/issue/STU-360). The region-preservation part of Backup Merge also belongs to [STU-349 · Unfamiliar region IDs](https://linear.app/kve/issue/STU-349). The four new issues had no assigned priority at that review.
+
+The attribution stack recorded 3,134 passing iOS unit tests and a synthetic v9-to-v11 conversion through the production reader. That establishes author preservation on the tested paths. We still need to observe real delivery between two phones. [Landed execution evidence](../2026-11-20-where-device-attribution/03-action-attribution.md#execution-evidence)
+
+Run the Ontario example both on signed hardware and in the two-store fuzzer, where we can control exactly when Ontario arrives. Also let the phones make edits **before either has heard from the other**. A transaction that checks current values can protect an edit B already received. The offline case tests what happens when the two saved versions eventually meet. The broader refresh and catalog work has its own issues. [Fuzzer plan](https://github.com/kyleve/Stuff/pull/626) · [STU-188](https://linear.app/kve/issue/STU-188) · [STU-349](https://linear.app/kve/issue/STU-349)
+
+## Which iCloud records affect onboarding
+
+An account with an empty primary list can still contain years of history. This inventory covers all 13 SwiftData record types on main and the separate iCloud record that controls account compatibility. The examples below double as acceptance cases for setting up B. [Schema](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Launch boundaries](../../Where/Guidance/launch.md)
+
+### Which history may this build open?
+
+The account’s model-version record tells the compatibility service whether this build may open the store. If the account is newer, direct the person to update. There is one existing exception for confirming locally that this phone should be the first recorder before opening. [Compatibility protocol](../../Where/Specifications/CompatibilityPublication/README.md)
+
+Within a store, the **generation** identifies the current history. Replace and reset can start a fresh generation. If the account, store or generation changes while B is waiting or editing, invalidate the old result and draft. Verify that no write crosses that boundary.
+
+### Which regions should appear?
+
+Read the active choices B can display, in saved order with their optional appearances. Leave unfamiliar IDs and missing styling intact. Check the actual stored rows and their authors after an unchanged Continue, including when there are zero visible picks. Then run the late Ontario example. [Store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+
+“Used This Year” can offer shortcuts if report totals are already available. Photo review may also suggest regions. The person can begin with the saved picks without waiting for an annual report or scan. Only choosing a suggestion changes membership. [Picker shortcuts](../../Where/WhereUI/Sources/Regions/RegionPickerModel.swift) · [Photo suggestions under review](https://github.com/kyleve/Stuff/blob/1d2a3d5f3ac0a45da2c0cc685af4da523e3880ac/Where/WhereUI/Sources/Onboarding/PhotoStayReviewView.swift)
+
+### Which phone should record?
+
+Device profiles now carry nicknames and hardware identifiers. Main removed the separate nickname-history model. Check-ins and removals tell B which other phones are present and whether they recently reported recording or needing permission. Use that information to suggest a choice. The person setting up B still confirms the name and decides whether to record on that phone. Where can register B’s own profile and publish its own status. [Recording recommendation](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift) · [Device contracts](../../Where/WhereCore/Sources/Devices/AGENTS.md)
+
+Rename A and give it a recent recording check-in. B should offer its own model-based name and preserve A’s nickname. Repeat with a stale status and a removed A. Check the recommendation in each case. Check that the recommendation alone cannot enable recording on either phone. An explicit rejoin uses the existing local confirmation.
+
+Theme, onboarding progress and region-welcome preferences live on the device. Restoring preferences can bring back a completed-setup flag, but installation identity and recording consent live in a separate file excluded from backup. B may still need recording confirmation. The OS controls location permission. Demo and preview have isolated stores. A launch without a user interface stays idle until configured. [Preferences](../../Where/WhereCore/Sources/Preferences/WherePreferences.swift) · [Launch contract](../../Where/Guidance/launch.md)
+
+The share extension also uses a local compatibility receipt. It ties permission to write to the device and generation that passed compatibility checks. Opening the picker should never issue such a receipt. [Local receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) · [Regions Settings draft](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift)
+
+### Is there a restore to finish?
+
+If B quits after committing a restore, it needs to resume exactly once. Match B’s pending operation with its own import receipt. Seeing a receipt from A alone should have no effect on setup.
+
+Try both Merge and Replace. An explicitly chosen import may change the data it describes. After Replace starts a new generation, a draft from before the restore must lose permission to save. [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md) · [Launch recovery](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift)
+
+### Which records should pass through untouched?
+
+Seed A with location samples, corrections made by a different device and a manual day with a known author. Add evidence and attachment bytes, a dismissed issue, a planned stay and a Home region. The Home choice used in forecasting is independent of the primary list.
+
+After ordinary setup on B, compare IDs, payloads and available authors, including the authors of evidence and assertions, the dismissing device and the devices that recorded and corrected samples. Repeat with an empty picker and with one deliberate region edit. All these records should survive. [Archive families](../../Where/WhereCore/BACKUP_FORMAT.md) · [Where store](../../Where/WhereCore/Sources/Persistence/WhereStore.swift)
+
+**If photo onboarding lands**, include a previously approved photo point and an existing manual day. Compare the proposed history with both, ask about conflicts and check again when committing. Skip adds no history. A confirmed review saves only approved changes with its receipt and preserves a late unrelated edit. [History reader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) · [Photo commit under review](https://github.com/kyleve/Stuff/blob/1d2a3d5f3ac0a45da2c0cc685af4da523e3880ac/Where/WhereCore/Sources/PhotoHistory/PhotoHistoryCommit.swift)
+
+## Stories and requirements
+
+### US-01 · Join an existing account on a fresh phone
+
+- R-01. Identify the matching import and distinguish an empty read from a failed one.
+- R-02. Prefill the regular picker and offer Retry on failure.
+- R-03. Save deliberate edits, protect later imports and keep the draft after failure.
+
+[00 · Verify the import](00-verify-setup-decision.md) · [01 · Prefill the picker](01-safe-onboarding.md)
+
+### US-02 · Remove a primary region and keep recognizing visits
+
+- R-04. Recognize past and future visits to retained regions.
+- R-05. Apply the same explicit edits through both pickers.
+- R-06. Preserve membership history and authors through sync, backup and upgrade.
+
+[01 · Prefill the picker](01-safe-onboarding.md) · [02 · Retain regions](02-retain-deselected-regions.md)
+
+### US-03 · Set up a device on an account that already has history
+
+- R-07. Check compatibility, recording recommendations and recovery against the relevant records. Keep consent local.
+- R-08. Preserve unrelated history and verify exactly what explicit restore and photo actions can change.
+
+[Inventory and tests above](#which-icloud-records-affect-onboarding) · [00 · Verify the import](00-verify-setup-decision.md) · [01 · Prefill the picker](01-safe-onboarding.md)
+
+### US-04 · Preserve work from another phone when editing shared history
+
+- R-09. Distinguish adding regions to a manual day from editing or overriding it.
+- R-10. Preserve omitted records on Merge. Keep the phone’s version of a conflicting day and flag it in the import summary.
+- R-11. Save only edited trip fields. For both R-09 and R-11, Q-10 governs offline edits to the same note or trip field.
+- R-12. Preserve corrections when deleting a manual entry. Clear them through Restore to GPS.
+
+[03 · Manual days](03-manual-day-edits.md) · [04 · Backup Merge](04-backup-merge.md) · [05 · Planned stays](05-planned-stay-edits.md) · [06 · Delete and restore GPS](06-delete-and-restore-gps.md)
+
+### Boundaries
+
+- X-01. This series plans the Development rollout.
+- X-02. Ordinary saves can change only the intended data in the account and generation Where has permission to use.
+- X-03. Recognition covers retained known regions. A coordinate alone cannot reconstruct a primary selection that an older build physically deleted.
+- X-04. Keep explicit Backup Replace and whole-account reset. Limit changes to GPS reset behavior to the reviewed actions in phase 06.
 
 ## Decisions and review
 
-| ID | Status | Decision and source |
-| --- | --- | --- |
-| Q-01 | closed | The owner chose to wait and offer Retry when iCloud is unavailable. The revised design applies this to a missing successful import or failed read. A successful empty read opens the picker. |
-| Q-02 | closed | The owner chose continued recognition of past and future visits after deselection. Phase 02 owns that behavior. |
-| Q-03 | closed | Only A has Where. A supplies the starting history. The offline backup tool is available for actual format changes. |
-| Q-04 | closed | The backlog and migration receipt identify explicit deselection as the historical P1. Fresh onboarding overwrite is High. [Migration receipt](../../Tools/BacklogMigration/manifest.json) |
-| Q-05 | closed | The owner initially suggested a “regions chosen” bit to skip the picker. The later decision to show the regular prefilled picker supersedes both the skip and its marker. |
-| Q-06 | closed | The owner requested an audit beyond regions. US-03 covers the other synced record families, device-local choices and route-specific writes in the inventory. |
-| Q-07 | closed | On November 29 the owner selected the four additional write paths for this series. Phases 03–06 and their Linear issues cover R-09 through R-12. They have separate rollout checks from onboarding. |
-| Q-08 | closed | On November 29 the owner chose to keep GPS corrections when deleting a manual entry. Restore to GPS is a separate action. [06 · Logged Days deletion and GPS restore](06-delete-and-restore-gps.md) |
-| Q-09 | closed | On November 29 the owner chose to keep the phone’s version of a conflicting manual day and flag the conflict in the import summary. Compatible additions still merge automatically. [04 · Backup Merge](04-backup-merge.md) |
-| Q-10 | closed | On December 2 the owner chose the later original edit date in UTC when offline phones change the same manual-day note or the same planned-stay field. Both delivery orders yield that value and its author. Edits to different fields combine. For equal instants, use a stable deterministic tie-break during implementation. Backup Merge still follows Q-09. [03 · Manual days](03-manual-day-edits.md) · [05 · Planned stays](05-planned-stay-edits.md) |
-| Q-11 | deferred | If two disconnected phones explicitly relabel the entire same day differently, which override should be displayed? The note decision in Q-10 does not settle whole-day authority. Capture the conflicting reports in the fuzzer, then settle the product rule before implementing that case in [03](03-manual-day-edits.md). |
-| Q-12 | deferred | What should happen if disconnected arrival and departure edits would create an invalid trip when combined? Preserve the valid-window contract and replay the case when refining [05](05-planned-stay-edits.md). Decide which valid result to display before shipping that case. |
+### Two decisions still need examples
 
-Review on November 29 matched the inventory to the schema on main, the attribution stack and the optional photo PR. Independent review added the interrupted-onboarding relaunch with no new cloud writes, Continue without stepping through every appearance, and picker shortcuts backed by existing history. Phase 00 is ready for its initial store-identity proof. The signed-device check must also demonstrate that B can resume when A stays idle. Test the personal rollout first with two matching signed builds and disposable data.
+**Q-11 · deferred.** If disconnected phones each override the entire same day differently, which version should appear? A note has its own rule, but a whole-day choice controls the report. Replay both overrides in the fuzzer and agree on the displayed result before phase 03 is ready. [03 · Manual days](03-manual-day-edits.md)
 
-A second November review traced the ordinary manual-day, backup, planned-stay and GPS-reset paths. The new regressions cover Siri logging over a human note, merging an older backup after a removal, and distinguishing a retried GPS reset from a second confirmed reset. Phases 01–06 retain their individual refinement triggers. Runtime reproduction and two-phone verification belong to execution.
+**Q-12 · deferred.** What if an arrival change and a departure change each work alone but make an invalid trip together? The combined result must still be a valid stay. Replay this when refining phase 05 and decide which valid result to show before shipping. [05 · Planned stays](05-planned-stay-edits.md)
 
-The December 2 review applied the new planning guidance to the existing owners. The bootstrap already opens one store and Settings already skips unchanged writes. A persisted empty read is covered on main. The new acceptance cases focus on the remaining failures, including a foreign import, an incomplete onboarding selection and independently authored edits. The landed stack supplies attribution and upgrade support. A signed two-device trial is still needed to establish actual delivery. [Planning guidance](https://github.com/kyleve/Stuff/pull/635) · [GPS provenance](https://github.com/kyleve/Stuff/pull/573) · [Device profiles](https://github.com/kyleve/Stuff/pull/575) · [Action attribution](https://github.com/kyleve/Stuff/pull/577)
+### Resolved questions
+
+Q-01 through Q-10 are closed. The owner made the product decisions. Q-04 records what the November backlog review established.
+
+| ID | Decision |
+| --- | --- |
+| Q-01 | Wait and offer Retry if iCloud is unavailable, a successful import is missing or the read fails. A successful empty read opens the picker. |
+| Q-02 | Keep recognizing past and future visits after deselection (02). |
+| Q-03 | Only A has Where. Use its history as the starting point and the offline upgrader when the format changes. |
+| Q-04 | The backlog identifies deliberate deselection as the historical P1. The fresh-install overwrite is High. [Migration receipt](../../Tools/BacklogMigration/manifest.json) |
+| Q-05 | Showing the regular prefilled picker supersedes the earlier suggestion to skip it using a “regions chosen” bit. |
+| Q-06 | Include the other shared records and device-local decisions in US-03. |
+| Q-07 | On November 29 the owner added the four editing paths in 03–06. Each has its own rollout check. |
+| Q-08 | On November 29 the owner chose to preserve corrections on manual deletion. [06 · Logged Days deletion and GPS restore](06-delete-and-restore-gps.md) |
+| Q-09 | On November 29 the owner chose to combine compatible additions on Merge and keep the phone’s version of a conflicting day with a visible warning. [04 · Backup Merge](04-backup-merge.md) |
+
+**Q-10 · offline edits.** On December 2 the owner chose the later original edit time in UTC when two disconnected phones edit the same manual-day note or the same trip field. Preserve the winning author even when the earlier edit arrives last. Choose a stable tie-break during implementation for equal instants. Combine compatible edits to different fields. Backup Merge follows Q-09. [03 · Manual days](03-manual-day-edits.md) · [05 · Planned stays](05-planned-stay-edits.md)
+
+### Review history
+
+On November 29, review matched the inventory to main, the attribution stack and the optional photo branch. Independent review added three cases. Reopen B while A stays idle. Let the person continue without visiting every appearance screen. Exercise picker shortcuts backed by existing history.
+
+A second November review traced manual edits, backups, stays and GPS reset. It added Siri logging over a personal note, merging an old backup after removal and distinguishing a retried reset from a second deliberate reset.
+
+On December 2, review against main at `f6c144165` confirmed that launch already opens one store, Settings already skips unchanged writes and the persisted empty read has a test. The updated cases cover a foreign import, a partial selection and independently authored edits. The readability revision keeps the same decisions, dependencies and verification work. The signed trial and runtime regressions remain pending. [Planning guidance](https://github.com/kyleve/Stuff/pull/635) · [GPS provenance](https://github.com/kyleve/Stuff/pull/573) · [Device profiles](https://github.com/kyleve/Stuff/pull/575) · [Action attribution](https://github.com/kyleve/Stuff/pull/577)
