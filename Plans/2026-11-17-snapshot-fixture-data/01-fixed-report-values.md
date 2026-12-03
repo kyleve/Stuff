@@ -1,51 +1,73 @@
 # 01 — Reuse fixed report values
 
-- Status: complete
-- Depends on: None
-- Requirements: [R-01, R-03–R-05](README.md); exclusions X-01–X-02.
+Every call to `sampleReport()` used to walk forward from January 1, 2026, creating the same 285 days and counting them by region. A caller that wanted the dots on the Locations card also rebuilt the same California and New York coordinates. We could do both jobs once per process. The subtle part was deciding where to stop.
 
-## Design
+Status: complete. No dependencies. This step covers [R-01, R-03 through R-05 and both exclusions](README.md#outcome-and-requirements).
 
-Create lazy immutable report and location values in `PreviewSupport`; preserve its existing factory signatures. Each caller still constructs its resolver wrapper, observable model, preferences, and services. Keeping the wrapper fresh preserves its current-time-zone calendar.
+## Why the calendar stays local
+
+The sample days always use a Gregorian calendar in Los Angeles. The calendar used to resolve the report's Elsewhere history takes the current time zone when the caller asks for details. Caching the entire result would let the first caller choose that time zone for everyone. A later caller could then interpret a date near midnight on the wrong day.
+
+[PreviewSupport](../../Where/WhereUI/Sources/Preview/PreviewSupport.swift) now stores two private constants, `fixedReport` and `fixedRegionLocations`. The public factories kept their signatures. Each request for [YearReportDetails](../../Where/WhereCore/Sources/Reporting/YearReportDetails.swift) creates an `ElsewhereInput` with a fresh calendar. The fixture still owns its models, services and preferences.
+
+The diagram follows one request for details. A caller that only needs the report can stop at `sampleReport()`.
 
 ```mermaid
-flowchart LR
-    P["PreviewSupport fixed values"] --> F["Existing report factories"]
-    F --> A["Fresh model and services A"]
-    F --> B["Fresh model and services B"]
+flowchart TD
+    subgraph Shared["Once per process in PreviewSupport"]
+        Days["Fixed report with days and totals"]
+        Points["Fixed California and New York points"]
+    end
+    subgraph Call["Each call to sampleYearReportDetails()"]
+        Report["sampleReport()"]
+        Calendar["New calendar in the current time zone"]
+        Resolver["ElsewhereInput"]
+        Details["YearReportDetails"]
+        Report --> Resolver
+        Calendar --> Resolver
+        Resolver --> Details
+    end
+    Days --> Report
+    Points --> Details
 ```
 
-```swift
-// Proposed shape; the factory keeps its current public API.
-private static let fixedReport = makeFixedReport()
-public static func sampleReport() -> YearReport { fixedReport }
+This division still holds at `e7f6b738b`. The sample itself has evolved. [PR #563](https://github.com/kyleve/Stuff/pull/563) assigned the 21 days previously shown as Canada to Ontario. The original image comparisons predate that change.
+
+## What the factory timers measured
+
+We ran the old and new code in separate debug simulator processes. Each process consumed three batches of 500 reports and 500 details. Totals include first use. The warm figures are medians for a batch of 500 calls after initialization.
+
+| Factory | Original total | With reuse | Original warm batch | Warm batch with reuse |
+| --- | ---: | ---: | ---: | ---: |
+| `sampleReport()` | 444.211 ms | 1.479 ms | 141.920 ms | 0.033 ms |
+| `sampleYearReportDetails()` | 428.271 ms | 3.443 ms | 143.237 ms | 0.411 ms |
+| **All 3,000 calls** | **872.482 ms** | **4.922 ms** | | |
+
+The original calls averaged about 0.29 ms each. That saving matters most when many tests repeat the same setup in one process. The first caller still pays to construct the data.
+
+The logging architecture check rejected the first probe before tests ran. We switched to typed Periscope spans, made the public span names explicitly `Sendable` and collected results in the test. The successful baseline used `bc02a4595` plus those probes. The same temporary test also built five fresh worlds per process for [plan 02](02-demo-seed-inputs.md). We removed all instrumentation before checking the retained change.
+
+## Did the same images still pass?
+
+The two unit suites passed all 33 tests. We then repeated the five artwork suites from [PR #515](https://github.com/kyleve/Stuff/pull/515). All five tests and 63 captures passed without retries.
+
+```sh
+./test --no-generate --skip-host-tests \
+  --only WhereUITests/YearReportModelTests \
+  --only WhereUITests/WhereFlyoverWorldTests
+
+./test --no-generate --skip-host-tests --timings --review --record never \
+  --only WhereUISnapshotTests/AppearanceSettingsViewSnapshotTests \
+  --only WhereUISnapshotTests/LocationForecastSummarySnapshotTests \
+  --only WhereUISnapshotTests/LocationForecastPanelSnapshotTests \
+  --only WhereUISnapshotTests/LocationsBackgroundSnapshotTests \
+  --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests
 ```
 
-## Steps and acceptance
+Names, dimensions, sizing, pixel counts and tile counts matched. All 19 emitted pixel diagnostics matched the earlier run. Three diagnostics that had previously reported zero differing pixels were absent. We kept the same references, thresholds and readiness rules.
 
-1. Add temporary benchmark probes to an existing test file. Measure three batches of fixed report/detail construction, consuming returned values. Profile five fresh demo worlds for plan 02 in the same invocation. No generation inputs change.
-2. Cache only immutable fixed values, preserving the original construction algorithm and public factory signatures. Repeat the same benchmark in separate processes. Record first-use and warm-call costs separately where useful.
-3. Run `./test --no-generate --only WhereUITests/YearReportModelTests` and relevant fixture consumers. Add behavior coverage only for a new ownership/date contract; do not test synthesized value semantics.
-4. Repeat the prior five-suite, 63-capture artwork matrix with `--timings --review --record never`, using the source-equivalent PR #515 repeat as its baseline. Broad WhereUI image integration in plan 02 covers calendar and other report consumers. Preserve references and readiness settings.
-5. Remove temporary probes, update the module README as needed, and commit this verified step separately. Keep raw measurements outside Git and concise results here.
-
-A supported microbenchmark improvement establishes avoided construction work, not an equivalent suite-wide speedup. Restore task-owned changes if output or date behavior differs.
-
-## Execution record
-
-The first temporary probe was rejected by the logging architecture guard; it ran no tests. It was replaced with typed Periscope spans and a test-only collector. A public span-name enum needed explicit Sendable conformance before the successful baseline. The successful source baseline is `bc02a4595` plus temporary probes; no generation inputs changed. The first structured-probe invocation ran the applicable host checks, and later invocations use `--skip-host-tests`.
-
-The probe passes one test, consumes three batches of 500 `sampleReport()` and 500 `sampleYearReportDetails()` results, and builds five fresh demo worlds. Baseline factory totals: report 0.444211s, details 0.428271s. Cached totals: report 0.001479s, details 0.003443s, including first use. Warm batch medians fall from 141.920ms to 0.033ms for report values, and 143.237ms to 0.411ms for details. The original cost is about 0.29ms per call, so this is a small setup improvement, not evidence of a large suite-wide gain.
-
-`PreviewSupport` now retains immutable report and location values. Its public factory signatures, data-construction algorithms, current-calendar wrapper, and model/service creation remain unchanged. All temporary instrumentation has been removed. Final clean-source checks:
-
-- `./test --no-generate --skip-host-tests --only WhereUITests/YearReportModelTests --only WhereUITests/WhereFlyoverWorldTests`: 33 tests pass in two suites.
-- `./test --no-generate --skip-host-tests --only WhereUISnapshotTests/AppearanceSettingsViewSnapshotTests --only WhereUISnapshotTests/LocationForecastSummarySnapshotTests --only WhereUISnapshotTests/LocationForecastPanelSnapshotTests --only WhereUISnapshotTests/LocationsBackgroundSnapshotTests --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests --timings --review --record never`: five tests and 63 captures pass, with no retries. Capture identity, sizing, pixel count, and tile count match the parent repeat. All 19 emitted pixel diagnostics equal the parent; three parent diagnostics with zero differing pixels are absent. References and thresholds are unchanged.
-- Capture time is 37.301s versus 37.319s in the earlier parent repeat. The 0.018s difference does not establish a suite speedup; factory setup sits outside capture timing.
-- Architecture checks, `./swiftformat --lint`, `./sf-symbols --lint`, and `git diff --check` pass. No generation inputs changed.
-
-Independent review of `bc02a4595` through `5ada50bbc` plus this working diff found no actionable source or measurement issue. It verified value ownership, fresh calendar construction, raw arithmetic, and probe removal. The final review also verified the broad image evidence and source equivalence after stack synchronization; see plan 02. The report change is `50a138520`, published in [PR #516](https://github.com/kyleve/Stuff/pull/516).
+Capture time moved from 37.319 to 37.301 seconds. Factory preparation happens outside that timer, so the 18 ms difference tells us little about the effect on a whole suite. [Plan 02](02-demo-seed-inputs.md#checks-on-the-code-we-kept) records the wider image run and repository checks.
 
 ## Resume point
 
-Complete. The retained change and evidence are published in PR #516. Remote CI results remain pending; the PR owns their dispatch records.
+Complete. Independent review checked the change against the original plan at `5ada50bbc`, including the timing arithmetic and fresh calendar. [PR #516](https://github.com/kyleve/Stuff/pull/516) merged the change. The [delivery record](README.md#review-and-delivery) connects the tested revision to the final checks.
