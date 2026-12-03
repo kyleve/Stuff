@@ -1,69 +1,78 @@
-# 01 — Extract the InstallerKitUI update-page children
+# 01 · Keep the build browser attached to the update page
 
-**Status** · complete
+**Status** · complete. This pilot had no prerequisite. It established how to
+apply [R-01–R-03 and X-01–X-02](README.md#stories-and-requirements) before
+the other three plans proceeded.
 
-**Dependency** · none
+On the App Updates page, tap **Other Builds**, dismiss the browser, then
+open it again. Both visits should work, including when Where opens App
+Updates from its compatibility lockout. A reference image can show that
+the button still looks right. It takes a second visit to show that the
+page can present the sheet again.
 
-**Scope** · [AppUpdatesView.swift](../../Shared/InstallerKitUI/Sources/AppUpdatesView.swift) and [UpdateBuildSummary.swift](../../Shared/InstallerKitUI/Sources/UpdateBuildSummary.swift), plus sibling Swift files required by their final sizes.
+## Why this was the pilot
 
-This pilot implements R-01 through R-03 under the [overview](README.md). The two files contain a method, computed properties, inline children and a named view with a body above the separate-file threshold. The update screen and build detail already have hosted or image coverage.
+Two Installer files covered the main decisions in a small, testable change.
+One already contained a named page large enough for its own file. The other
+contained a small summary shared by two screens. The page mixed a browser
+button, install choices, refresh work and several different layouts for
+available builds.
 
-## Inputs and ownership
+In the [original page](https://github.com/kyleve/Stuff/blob/5b1747d01ddb5a3392d5b0499d6f5e3784613f01/Shared/InstallerKitUI/Sources/AppUpdatesView.swift#L57),
+the Other Builds label was only three lines. Including the action, sizing,
+style and capsule shape brought the button to nine. Naming the whole control
+let the page say what happens when someone taps it.
 
-The host injects its existing model, branding and section decoration. The proposed metric accepts a localized title and an optional formatted value. The proposed install action accepts the current availability. The availability sections need the installed build and the host’s decoration for changes. Each child resolves the Installer stylesheet beneath the existing Broadway root. The refresh task, cancellation and browser sheet belong to the mounted page. See the [InstallerKitUI contract](../../Shared/InstallerKitUI/AGENTS.md).
+## What stayed on the page
 
-```mermaid
-flowchart TD
-    Host["Existing AppUpdatesView"] --> Page["Existing UpdatePage"]
-    Page --> Hero["Existing UpdateHero"]
-    Hero --> Action["Proposed install action"]
-    Page --> Browse["Proposed Other Builds button"]
-    Page --> Availability["Proposed availability sections"]
-    Availability --> Summary["Existing UpdateBuildSummary"]
-    Summary --> Metric["Proposed build metric"]
-```
+[AppUpdatesView](../../Shared/InstallerKitUI/Sources/AppUpdatesView.swift)
+remains the public entry point. It installs the stylesheet and passes the
+host's model, branding and section decoration to
+[UpdatePage](../../Shared/InstallerKitUI/Sources/UpdatePage.swift). The
+children read styles inside that root, even when another app supplies an
+outer theme.
 
-The sketch omits other page sections and styling. Proposed names describe roles. Final file placement follows each formatted body.
+The page passes the button a callback that sets `isBrowsingBuilds`. The
+page presents the sheet, starts refresh work and cancels an outstanding
+manual refresh on disappearance. Those lifetimes extend beyond any one
+button. The install action can even disappear when there is nothing to
+install.
 
-```swift
-// Inside UpdateBuildSummary's grid
-UpdateBuildMetric(title: .installerVersion, value: release.buildDetails?.version)
+| Original measurement | Placement after formatting |
+| --- | --- |
+| `UpdatePage` took 30 lines | Its 28-line body has its own file. The public wrapper remains four lines. |
+| Other Builds took 9 lines and `installAction` took 13 | `OtherBuildsButton` takes 7 and `UpdateInstallAction` takes 13. Both live with the page. |
+| `availability` took 34 lines | [UpdateAvailabilitySections](../../Shared/InstallerKitUI/Sources/UpdateAvailabilitySections.swift) takes 31 and has its own file. |
+| The summary took 18 lines and `metric` took 12 | [UpdateBuildSummary](../../Shared/InstallerKitUI/Sources/UpdateBuildSummary.swift) now wraps a 16-line grid in three lines. Its 12-line metric lives in the same file. |
 
-// Inside the page, below the stylesheet root
-UpdateHero(branding: branding, channelLabel: model.installed.source.channelLabel) {
-    UpdateInstallAction(availability: model.state.snapshot?.availability)
-}
-OtherBuildsButton { isBrowsingBuilds = true }
-UpdateAvailabilitySections(
-    availability: model.state.snapshot?.availability,
-    installed: model.installed,
-    sectionDecoration: sectionDecoration
-)
-```
+The availability sections still appear in page order. A retired channel
+shows a notice even when there is no main build to offer. The page decorates
+the installed build with `.check` and the sections decorate changes with
+`.changes`, so a host can still find the right section. The five-line
+[notice](../../Shared/InstallerKitUI/Sources/UpdateNoticeCard.swift) also
+serves unpublished builds.
 
-## Steps
+The summary remains shared with [build detail](../../Shared/InstallerKitUI/Sources/UpdateBuildView.swift).
+Each metric combines its title and value for accessibility and keeps the
+localized fallback for missing data. Its short wrapper illustrates why
+final size and caller ownership both matter.
 
-1. From the implementation base, inspect the two files against the [source inventory](audit.md) and [complete buttons](buttons.md). The baselines are `metric` (12), `installAction` (13), `availability` (34) and the already-named `UpdatePage.body` (30). The [small named view inventory](small-named-views.md) identifies the 18-line `UpdateBuildSummary`, used by both `UpdatePage` and `UpdateBuildView`. Retain its shared source file. Inspect the branches inside availability. A multiline initializer for an existing view can remain a call to that view.
-2. Extract the metric in the summary file. Retain the nil-value fallback, formatting, grid order and combined accessibility element. Extract the complete [Other Builds button](../../Shared/InstallerKitUI/Sources/AppUpdatesView.swift#L57). Its three-line label is part of a nine-line control. The named child owns the native `Button`, its action callback, localized label, font, frame, bordered style and capsule shape. `UpdatePage` supplies the callback that sets `isBrowsingBuilds` and keeps the sheet presenter. Pass availability values and decorations to their rendering children. Preserve the retired case with and without a main release, the unavailable and current cases, and the order of cards under `UpdatePageLayout`. Keep `.changes` on the changes section and `.check` on the installed build.
-3. Apply `./swiftformat` to the changed Swift sources using the repository command. Count each resulting child body. Keep 5–19-line children in their final parent’s file. Place 20+-line children in sibling files in the same target. Recount `UpdatePage` after replacing its children. Move its small children with it if it needs its own file. Keep a preview with a moved child using the existing fixture under the [preview guidance](../../.agents/skills/building-ui/references/previews.md). Preserve the public screen, its snapshot registration and the generic section-decoration seam. Regenerate with `./ide --no-open` if project membership needs refreshing.
-4. Verify with the following commands from the root. Use `--review` to inspect a difference. Fix unintended rendering changes before accepting a batch.
+## How the pilot was checked
 
-```sh
-./swiftformat --lint
-./test --only InstallerKitUITests/AppUpdatesViewTests --only InstallerKitUITests/UpdatePageRefreshTests
-./test --snapshots --record never --only InstallerKitUISnapshotTests/AppUpdatesViewSnapshotTests --only InstallerKitUISnapshotTests/UpdateBuildViewSnapshotTests
-```
+The November 27 review compared the pilot with `dbc169471`. The change at
+`d1f20b068` went through [PR #594](https://github.com/kyleve/Stuff/pull/594)
+and reached main in [PR #593](https://github.com/kyleve/Stuff/pull/593).
 
-## Acceptance and resume
+Four behavior tests passed on an iPhone 17 simulator. The
+[page tests](../../Shared/InstallerKitUI/Tests/AppUpdatesViewTests.swift)
+covered a forced refresh and navigation back through the cache. The
+[refresh test](../../Shared/InstallerKitUI/Tests/UpdatePageRefreshTests.swift)
+covered cancellation. The
+[Where lockout test](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift)
+activated the accessible Other Builds button and dismissed its browser
+twice on the mounted page.
 
-Fix every confirmed placement or extraction issue in the two pilot files. Record the final counts and source paths for the three helpers, the named page and each qualifying inline child. Check that the page calls the named Other Builds control and that the child contains the complete button with its action and modifiers. On the mounted update page, activate Other Builds, dismiss the browser sheet and open it again. Confirm the accessible button name and role. The page snapshots cover its appearance. Verify that section decoration still wraps the same sections, the metric exposes the same combined contents, update states render correctly, and navigation re-entry and refresh cancellation pass their hosted checks. Capture suite counts, observed interaction, revision and implementation PR here. Use the pilot’s final measurements to refine the later batches.
-
-**Progress.** The November 27 source audit and plan review are complete. The maintainer authorized implementation on November 27. Execution began at `dbc169471` with no outstanding plan PR review comments. After an interrupted extraction, compare callers, current file placement and recorded checks before moving the next child. Re-run checks for any changed rendering or ownership boundary.
-
-## Pilot measurements
-
-At the implementation base, the public screen’s body measured four lines. `UpdatePage` now owns 28 lines in its own file, including the original sheet, refresh, cancellation and check decoration. Its 13-line install action and seven-line Other Builds button share that file. The 31-line `UpdateAvailabilitySections` has its own file and renders the complete sections directly in the page layout. Its five-line notice card serves the retired and unpublished states. In the summary file, the 16-line metric grid contains 12-line named metrics. The three-line shared summary still serves the public update page and the build detail.
-
-The hosted interaction uses `WhereCompatibilityModelTests.updateLockoutCanBrowseAppUpdatesWithoutOpeningHistory` to activate the accessible button on the production page, dismiss the browser, then open and dismiss it again. The pilot source and host test were reviewed against `dbc169471`. No review defects remained.
-
-On an iPhone 17 simulator, the update-page, refresh and compatibility selections passed four behavior tests. Both snapshot suites passed with recording disabled. The combined run used the two InstallerKitUI selections above and the hosted compatibility test. SwiftFormat lint and the architecture checks passed. The reviewed implementation is published at `d1f20b068` in [PR #594](https://github.com/kyleve/Stuff/pull/594). The remaining plans can use its complete-control and state-ownership examples.
+Both `AppUpdatesViewSnapshotTests` and `UpdateBuildViewSnapshotTests` passed
+against existing images with recording disabled. SwiftFormat lint and
+architecture checks passed. No pilot work remains. The rest of the Installer
+browser is covered in [plan 02](02-shared-modules.md).

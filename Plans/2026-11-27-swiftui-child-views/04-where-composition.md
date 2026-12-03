@@ -1,67 +1,144 @@
-# 04 — Where screen composition and extension hosts
+# 04 · Preserve screen state and check the system hosts
 
-**Status** · blocked
+**Status** · blocked on a physical iPhone check deferred by the maintainer.
+[PR #593](https://github.com/kyleve/Stuff/pull/593) merged the code.
+[The device check](#resume-on-a-test-iphone) is the only remaining step. [STU-352](https://linear.app/kve/issue/STU-352)
+tracks that check.
 
-Depends on [01 — Installer pilot](01-installer-pilot.md). See the [overview](README.md) for requirements and the [audit](audit.md) for source locations.
+This plan followed the [Installer pilot](01-installer-pilot.md) and applies
+[the shared requirements and exclusions](README.md#stories-and-requirements)
+to Where's top-level screens, launch, onboarding and system hosts. The
+[feature plan](03-where-features.md) covers the shared rendering inside
+widgets and galleries. The measurements here describe the migration.
 
-## Outcome and scope
+Open a flight review sheet in Locations and change the fold layout. The
+list and detail can rearrange underneath the sheet. If the sheet belongs
+to a pane that disappears, the review can disappear too. The migration
+kept navigation and presentation on the screens that survive these changes.
+It also checked the places where iOS presents Where's content itself.
 
-Apply R-01 to WhereUI’s Primary, Year, Onboarding, Launch and Compatibility views, `MainTabs`, `RootView` and their previews, tests and fixtures. This plan also covers SwiftUI candidates in every Where module outside WhereUI, including the app, widgets, intents, share extension and RegionViewer. R-02 preserves observable lifetimes and host contracts. R-03 records the disposition and verification evidence for each reviewed surface. X-01 excludes product and public API changes. X-02 excludes permanent lint.
+## Your Year keeps one selection across layouts
 
-## Boundaries to review
+The screen owns the choice between calendar and timeline. The picker
+owns the animation namespace, which lets one selection capsule slide
+between the buttons. Each [YearModeButton](../../Where/WhereUI/Sources/Year/YearView.swift)
+gets that namespace and a binding to the same choice. The 17-line button
+stays beside the 19-line picker with its animation, hit area, matched
+geometry and selected accessibility trait.
 
-| Area | Existing ownership and proposed extraction |
-| --- | --- |
-| Locations and Your Year | Extract the whole mode button returned by the 17-line `YearModePicker.segment(_:)` into a named view in the picker’s file. Keep the animated mode change, label and hit shape, plain button style, matched-geometry source and selected accessibility trait together. Pass the picker’s existing mode binding and namespace to the child. [YearView.swift](../../Where/WhereUI/Sources/Year/YearView.swift#L129) |
-| Calendar and adaptive panes | Review the 166-line `CalendarContentView.calendarContent(months:)`. Keep typed scroll targets, focus and the zoom namespace with their present owners. Keep pane navigation and presented sheets mounted across folds. `LocationsView.browsePane`, `expandedBrowseContent` and `detailContent(arrangement:)` already construct named types. Review those types’ bodies and placement before adding a wrapper. |
-| Main tabs, launch and onboarding | Keep selection, the scene report, welcome model and planning destination on `MainTabs`. Review `RootView.rootContent(stylesheet:)` and `OnboardingView.introPages` by branch. Keep the outer compatibility lockout and the onboarding flow owner stable. The gate registry, tab-content builder and app runtime’s `makeRootView()` have their own contracts. Inspect the visual children they host. |
-| App and system hosts | Extract the ten-line `Button(intent:)` expression in `DaysInRegionInteractiveSnippet.content` into a named child in its parent’s WhereIntents file. Keep `LogDayIntent(regions: [region])`, the label, style and region tint together. The snippet decides when logging is available. Keep widget family and compatibility branches on `YearTotalsWidgetContent`, and share completion on the extension controller. Review `ShareEvidenceView.attachmentRow(_:)` and the view inside RegionViewer’s `WindowGroup`. [DaysInRegionSnippetIntent.swift](../../Where/WhereIntents/Sources/DaysInRegionSnippetIntent.swift#L89) |
+The [hosted Year test](../../Where/WhereUI/Tests/YearViewTests.swift)
+activated both modes across fold layouts. It checked the retained selection,
+navigation title and presence of a single navigation controller. Both
+Year image tests passed in [review #597](https://github.com/kyleve/Stuff/pull/597).
 
-## Refinement and acceptance
+## Calendar and Locations keep the user's place
 
-Use the [small named view inventory](small-named-views.md) to identify existing single-parent children in separate files. Verify their current callers and entry points before choosing the owning file.
+The old calendar helper spanned 166 lines. A zoom can change which scroll
+position is active while the transition still needs both layouts.
+[CalendarContentView](../../Where/WhereUI/Sources/Primary/CalendarContentView.swift)
+kept both positions, accessibility focus, zoom state and planning
+presentation. The [scroll view](../../Where/WhereUI/Sources/Primary/CalendarScrollView.swift)
+took 113 lines and the [overview month button](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift)
+took exactly 20. Each got a file. The grid still builds rows eagerly with
+stable scroll IDs. Smaller toolbar actions stayed with their parent.
 
-After the pilot, reconcile every candidate with the current checkout and detail one mounted flow or host per batch. Use the pilot’s ownership sketch to identify inputs, actions and the owner of each effect. Measure the complete button through its last attached modifier, including buttons with short labels. A batch is complete when every confirmed issue is fixed and verified. Record the resulting type, file and size, and link any overlapping label or modifier entries to the same control. For each remaining review location, identify the compliant view or applicable host contract.
+[Review #598](https://github.com/kyleve/Stuff/pull/598) records five passing
+suites covering scrolling, accessibility, readiness and zoom, plus calendar
+image comparisons.
 
-Use `./test` to select the relevant hosted and image suites. `YearViewTests.bottomSelectorAndSelectedModeSurviveEveryFoldLayout` activates both segments and reads the selected accessibility trait across folds. `CalendarContentViewTests`, `LocationsViewTestsDuo` and `MainTabsTests` exercise navigation and remounts. Pair them with the corresponding image suites. For launch and onboarding, include the compatibility and onboarding suites for the changed branches.
+[LocationsView](../../Where/WhereUI/Sources/Primary/LocationsView.swift)
+kept selection, navigation, tilt, the calendar namespace and sheet bindings.
+The [region card button](../../Where/WhereUI/Sources/Primary/LocationRegionCardButton.swift)
+combines the transition, ranking geometry, hit area and accessibility in
+one 61-line body. The compact navigator, content and screen got files at
+20, 22 and 31 lines. Smaller state views stayed beside the screen. The
+pane container remained visible to its preview and hosted tests.
 
-For host changes, exercise the widget family in its host, the snippet via Siri or Shortcuts on device, and share save/cancel from the system share sheet. WhereUI widget snapshots cover shared rendering. The share extension and RegionViewer have no hosted test bundle. Validate a changed RegionViewer shell with its documented Catalyst build. Record which host paths were actually exercised and any remaining limits alongside the final placements.
+[Review #600](https://github.com/kyleve/Stuff/pull/600) records nine passing
+behavior suites and Locations images. Hosted cases selected and cleared
+a pane, restored scroll and kept a flight review sheet open across folds.
+Later changes addressed [selection synchronization](https://github.com/kyleve/Stuff/pull/620)
+and [pane sizing](https://github.com/kyleve/Stuff/pull/622) separately.
 
-## Execution and verification
+The [timeline](../../Where/WhereUI/Sources/Primary/PresenceTimelineList.swift)
+kept scroll position, stable item IDs, planning navigation and its sheet.
+A named row chooses the appropriate existing item view. The welcome overlay
+keeps its animation and accessibility focus. The welcome model supplies
+the dismissal action. [Dismiss](../../Where/WhereUI/Sources/Primary/RegionWelcomeDismissButton.swift)
+and [location settings](../../Where/WhereUI/Sources/Primary/LocationSettingsButton.swift)
+each have a complete button. [Review #613](https://github.com/kyleve/Stuff/pull/613)
+covers timeline, tabs, welcome state and images of cards, timeline and
+flight detail.
 
-| Slice | Source and acceptance |
-| --- | --- |
-| Year mode | `Where/WhereUI/Sources/Year/YearView.swift` has a 17-line `YearModePicker.segment` helper. Extract the complete button into a private named segment next to the picker with the current binding, namespace, animation, hit shape and selected trait. Verify `YearViewTests.bottomSelectorAndSelectedModeSurviveEveryFoldLayout` and `YearViewSnapshotTests`. See [Year source contract](../../Where/WhereUI/Sources/Year/AGENTS.md). |
-| Calendar, Locations and timeline | Take MonthGrid/DayCell before the 166-line calendar content helper. Preserve typed scroll targets, focus and geometry namespace. Then take the Locations browse/detail panes and timeline rows. Reuse the types already constructed by `browsePane`, `expandedBrowseContent` and `detailContent`. Preserve pane identity and sheet mounting across folds. Select `CalendarContentViewTests`, `CalendarMonthAccessibilityTests`, `CalendarZoomTransitionStateTests`, `LocationsViewTests`, `PresenceTimelineListTests` and their affected owning snapshots. See [Primary source contract](../../Where/WhereUI/Sources/Primary/AGENTS.md). |
-| Tabs, launch and onboarding | Reconcile `RootView.swift`, `MainTabs.swift`, `Launch/`, `Compatibility/` and `Onboarding/` under WhereUI. Root owns compatibility gating and launch identity; MainTabs owns selection, destination and scene reporting. Review each branch of the 82-line `rootContent` and each Onboarding page with its mounted model. Use `MainTabsTests`, `WhereCompatibilityModelTests`, `RootViewSnapshotTests`, `DataCompatibilityViewSnapshotTests` and `OnboardingViewSnapshotTests` as applicable. |
-| System hosts and remaining Where files | Assign source and fixtures outside WhereUI by app/extension. Keep the snippet's 10-line `Button(intent:)` whole and the availability decision in the snippet. Validate a changed snippet via Siri/Shortcuts under [WhereIntents guidance](../../Where/WhereIntents/AGENTS.md). Widget entry/family ownership remains at the host; pair shared image coverage with the [widget host](../../Where/WhereWidgets/AGENTS.md). Confirm share save and cancel via the system sheet under [share extension guidance](../../Where/WhereShareExtension/AGENTS.md). Check the RegionViewer window in its [documented Catalyst build](../../Where/RegionViewer/README.md#running-it). Record actual host evidence and any unavailable hardware. |
+## Launch and recovery outlive their individual pages
 
-Apply each slice against its recorded parent. Format and remeasure its complete children, then exercise the named behavior and image suites through `./test --record never --only <bundle>/<suite>`. Compare any failure against the parent before publication. Resume with the first unverified slice and reconcile its paths against the original inventories.
+[RootView](../../Where/WhereUI/Sources/RootView.swift) keeps the compatibility
+decision outside the active session. [MainTabs](../../Where/WhereUI/Sources/MainTabs.swift)
+keeps the scene's report, selection, welcome model and planning destination.
+The [onboarding flow](../../Where/WhereUI/Sources/Onboarding/OnboardingView.swift)
+retains its draft, file selection and completion across pages. The app's
+root factory and launch gates still own their framework responsibilities.
 
-### Year mode picker
+The [removed-device screen](../../Where/WhereUI/Sources/Devices/RemovedDeviceView.swift)
+illustrates why searching for helpers alone missed work. It had none of
+the qualifying helpers. Its message and Rejoin button became named children
+in the same file, at eight and ten lines. Rejoin still asks the lifecycle
+owner to tear down the session.
 
-The 17-line `YearModeButton` lives beside the 19-line picker and retains the complete button, hit shape, animation and selected trait. The screen owns the mode and the picker owns the namespace. The hosted Year test activated both modes across all supported fold layouts and confirmed selection and navigation-stack identity. Both Year snapshot tests passed with recording disabled. The next batch covers the eager calendar grid and scroll/zoom owner.
+[Review #602](https://github.com/kyleve/Stuff/pull/602) records passing
+tab, readiness, compatibility, launch, failure, onboarding and reset tests.
+Root, tabs, splash, failure, lockout and both onboarding image suites passed
+on iPhone 17. Those checks did not tap Rejoin on an actually removed
+installation. The [overview](README.md#implementation-audit) dates the
+subsequent changes to onboarding separately.
 
-### Calendar grid and zoom
+## What ran in system hosts
 
-The month and day renderers retain their eager grid rows and stable scroll IDs. The calendar screen keeps both scroll positions, accessibility focus, the zoom transition and planning presentation. The shared calendar scroll view measures 113 lines in its own file. The complete overview month button is 20 lines in its own file. The zoom and planning toolbar controls stay beside their parent. The focused calendar content, month accessibility, snapshot readiness, zoom overlay and zoom transition suites passed, as did the calendar reference images with recording disabled.
+[Review #614](https://github.com/kyleve/Stuff/pull/614) covers extensions,
+including passing WhereIntents tests and widget images. The host checks
+below establish which paths someone actually exercised.
 
-### Locations
+**Photos.** The [share form](../../Where/WhereShareExtension/Sources/ShareEvidenceView.swift)
+renders attachment, kind, date and note. The
+[controller](../../Where/WhereShareExtension/Sources/ShareViewController.swift)
+still completes the extension request. On an iPhone 17 Pro simulator,
+sharing a synthetic screenshot and cancelling returned to the Photos
+share sheet. A second invocation saved and returned to Photos. The isolated
+app-group store contained one image matching the original byte for byte.
 
-The Locations screen retains navigation, its selection, tilt provider, calendar namespace and mounted sheet bindings. Its complete 61-line region card button owns the transition, ranking geometry, tap target and accessibility. The compact navigator (20), content (22) and screen (31) have separate files. Both small state views share the screen file. The pane container kept module visibility because its preview and hosted test also construct it. The nine Locations and pane behavior suites passed, including selecting and clearing a pane, restoring scroll and keeping a flight review sheet mounted across folds. Locations snapshots passed with recording disabled.
+**WidgetKit.** The extension keeps the entry, family and
+[compatibility choices](../../Where/WhereWidgets/Sources/YearTotalsWidgetContent.swift).
+The simulator gallery displayed Today small and Day Counts small and
+medium. The medium Day Counts widget also showed its live zero-day state
+on the Home Screen.
 
-### Root, tabs, lockout and onboarding
+**RegionViewer.** The [window](../../Where/RegionViewer/Sources/RegionViewerApp.swift)
+built for Mac Catalyst. The binary needed macOS 27.2 and the available
+Mac ran 27.0. The interaction check therefore ran in the iPhone host on
+iOS 27.2. It selected Alabama, reset with Show all, switched from Display
+to Tracking and toggled the selection off. No Catalyst interaction was
+verified.
 
-The root owns compatibility and session identity. MainTabs owns selection and the scene report. The gate-mounted onboarding model owns the draft, file selection and completion. The device recovery screen owns its nine-line message and complete ten-line Rejoin control. The tab, readiness, compatibility, launch, failure, onboarding and reset suites passed. The root, tabs, splash, failure, lockout and both onboarding image suites passed on iPhone 17. The actual Rejoin tap on a removed installation is outside those hosted runs.
+## Resume on a test iPhone
 
-### Timeline, region cards and welcome
+The [day-count snippet](../../Where/WhereIntents/Sources/DaysInRegionSnippetIntent.swift)
+can reload several times. It only reads the count. Its ten-line
+`LogTodayButton` sends the region to [LogDayIntent](../../Where/WhereIntents/Sources/LogDayIntent.swift),
+which owns the write. The label, tint and native intent stay together.
+Only the current year's card offers the action because logging today
+cannot change an earlier year.
 
-The timeline owns its scroll position, stable item identities, planning destination and sheet. The named item row switches between the existing semantic row types. Region cards retain accessibility and rendering inputs. The welcome overlay keeps its animation and dismissal lifetime. The complete dismissal and location-settings buttons carry their action, label, styling and hit target.
+The [intent tests](../../Where/WhereIntents/Tests/WhereIntentWriterTests.swift)
+can exercise writes with injected services. Only a system invocation
+checks that the button reaches the app's registered services through
+[App Intents](../../Where/WhereIntents/AGENTS.md#testing). The maintainer
+deferred that device check. It is the remaining acceptance step.
 
-### Share sheet, widgets and intent snippets
-
-Today and Day Counts retain their WidgetKit entry, family and compatibility branches. On the iPhone 17 Pro simulator, WidgetKit displayed Today small and Day Counts small and medium. The medium widget also rendered its live zero-day state on the Home Screen. Photos shared a synthetic screenshot to Where and showed the attachment, kind, date and note. Cancel returned to the originating share sheet. A second invocation saved and returned to Photos. The snippet’s native Button(intent:) keeps LogDayIntent, the original label, style and region tint together. The maintainer requested that the Siri/Shortcuts invocation on physical hardware remain pending.
-
-### Publication and acceptance
-
-The remaining acceptance check is the physical-device Siri or Shortcuts invocation. The maintainer requested deferral. Resume on a test iPhone with the reviewed build and an eligible region. Confirm the Log Day affordance invokes the intended action, then record the outcome. The implementation PRs for the closing batches are [#602](https://github.com/kyleve/Stuff/pull/602), [#613](https://github.com/kyleve/Stuff/pull/613), [#614](https://github.com/kyleve/Stuff/pull/614).
+1. On a test iPhone, record the build and OS. Choose a region with no entry
+   for today so a successful write will visibly change the count.
+2. Use Siri or Shortcuts to request that region's count for the current
+   year. Note the count and tap **Log today here** on the card.
+3. Check that the app recorded today for that region and that the reloaded
+   card reflects the change. Record the result here and in
+   [STU-352](https://linear.app/kve/issue/STU-352). If invocation, saving
+   or reload fails, name the failing step and keep the plan open.
