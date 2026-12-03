@@ -62,13 +62,15 @@ Split at independently verifiable deliverables, keeping setup and documentation 
 Apply the contract's requirement mapping, dependencies, and [design requirements](../../../../Plans/AGENTS.md#reviewable-design).
 Prefer sequential execution unless independent work benefits materially from parallel execution, within session delegation rules.
 Write concrete steps for the current horizon: affected paths, interfaces, observable outcomes, repository-relative commands/working directories, and recovery from partial operations.
-Link shared context instead of copying definitions. Replace template instructions with concrete content or explicit questions.
+Keep shared definitions in the overview and link to them where needed. Adapt the template layout so a reviewer can follow the explanation before looking up IDs, evidence or execution details.
+Replace template instructions with concrete content or explicit questions.
 
 ## Review the plan
 
 Review the whole series for scope and dependency consistency, and the current horizon for executable detail.
 Check later outlines against the [rolling-wave contract](../../../../Plans/AGENTS.md#rolling-wave-planning), rather than demanding premature implementation detail.
 
+- Read the overview and each numbered plan as an engineer who missed the discussion. Could you explain the problem, why the proposed design works and what could still go wrong? Fill in any reasoning the reader would have to reconstruct from the chat or chase through links.
 - Trace stories through requirements, deliverables, and acceptance. Find unowned requirements, unnecessary steps, scope additions, and contradictions with exclusions or decisions.
 - Compare the design with source, module boundaries, supported versions, and evidence. Trace ownership and interfaces through the steps and any sketches. Check failure, cancellation, persistence, and recovery paths where they affect a requirement.
 - Would a simpler implementation that fulfills the story fail an acceptance check? Write the criterion around the observable outcome. Require a specific representation when a consumer or explicit contract depends on it, such as a released backup format. Put checks specific to the chosen design in its implementation verification.

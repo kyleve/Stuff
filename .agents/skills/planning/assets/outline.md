@@ -9,7 +9,7 @@
 
 ## Intended outcome
 
-[Describe the user-visible result and what would demonstrate success.]
+[Explain the problem a person encounters, the proposed outcome and how they would recognize success. Say what earlier work still needs to establish when it affects that outcome.]
 [For an experiment, describe the decision it must inform and the evidence needed instead of promising a product capability.]
 
 ## User stories and requirements

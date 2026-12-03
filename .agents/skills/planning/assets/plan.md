@@ -10,7 +10,7 @@
 
 ## Deliverable
 
-[Describe the observable result of this plan and its scope.]
+[Explain the problem this step solves, how it fits into the larger change and what someone will be able to observe when it works.]
 
 ## Experiment design
 
@@ -49,8 +49,13 @@
 
 ## Steps
 
-1. [Concrete change with affected files, requirement IDs, and expected behavior.]
-2. [Next change, including documentation or integration needed for this deliverable.]
+<!-- A short sequence can be a numbered list. For substantial steps use a heading like the one below for each step. -->
+
+### 1. [Name the change or the question this step resolves]
+
+[Explain the situation that motivates the change and why this approach fits. Show how a tricky case should play out.]
+
+[Describe what to change, where it belongs and how to check the result. Include affected requirement IDs, integration and documentation where relevant.]
 
 ## Acceptance and verification
 
