@@ -1,37 +1,88 @@
 # 01. Build and measure the fixture cache
 
-Status: complete. [PR #557](https://github.com/kyleve/Stuff/pull/557) delivers R-01 through R-03 under X-01. The owner authorized the trial on November 21. Review covered the ordinary builder, target manifest and production fixture generator at `327b3f58e`.
+Generating the same pages twice looked wasteful, but a cache adds work to every build. Even a miss has to look for an entry and upload a replacement. We agreed to keep reuse only if an ordinary hit saved builder time, delivered identical HTML and passed the existing WebKit comparisons.
 
-1. Measure the normal fixture. Run the production Astro generator twice and compare the full JSON, the previously built fixture, and the unchanged snapshot references.
-2. On the shared iOS test builder, compute the input identity, restore one matching entry, and validate its receipt and output. On a miss, install dependencies and use the ordinary production generator. Pass the verified file into the test bundle. Test invalidation, cold and warm behavior, error recovery and the ordinary project-generation path.
-3. Compare a real cold PR build and a warm PR build on distinct heads with identical fixture inputs. Record the keys, output digests, lookup, preparation, upload, snapshot build and complete workflow costs where available. Compare the applicable steps with #555 and distinguish runner variation from repeatable work. A hit should save builder time with byte-identical output and passing WebKit snapshots. If reuse fails those checks, fix the cause and repeat or retain the negative result.
+**Status: complete.** [PR #557](https://github.com/kyleve/Stuff/pull/557) met [R-01 through R-03 within X-01](README.md#what-the-trial-had-to-prove). This was the only step and had no prerequisite. The measurements below come from that trial.
 
 ## Baseline
 
-Two local generations on the main fixture inputs took 4.439 and 3.983 seconds with site dependencies already installed. Both produced 19,340,117 bytes across twelve pages, SHA-256 `64197ba7b0c78f4cdb98ef63be54cd3ec87868ffc1759e28e51e1fa76f33dfe7`. An independently built #554 bundle had the same digest. All 24 PNG references were present locally.
+We first checked whether the production [fixture generator](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) could reproduce its own output. With dependencies already installed, two local runs on the `327b3f58e` inputs took 4.439 and 3.983 seconds. Both matched the independently built #554 test bundle. All 24 reference PNGs were available for comparison.
 
-The key must account for light and dark artwork named by the installer registry. The cache proof includes mutations to those bytes and generator inputs. Local work uses the same pinned tools as the ordinary renderer. The output goes through the current Xcode bundle and simulator comparison on both paths.
+The twelve pages occupied 19,340,117 bytes. The SHA-256 below identifies the trial fixture. Future site edits can legitimately change it.
+
+```text
+64197ba7b0c78f4cdb98ef63be54cd3ec87868ffc1759e28e51e1fa76f33dfe7
+```
+
+## How two checkouts agree on the inputs
+
+Python can write bytecode into the source tree just by importing a module. Independent review caught an early key that included those files. Two clean workers could start at the same revision and still miss each other's cache entries.
+
+The [helper](../../.circleci/installer_snapshot_fixture.py) now asks Git for tracked paths in the input set and hashes their names and working-tree bytes. The set includes InstallerKit, fixture sources, rendering and build helpers, workflow and project configuration, tool pins, workspace package manifests and lockfile inputs. It also records the Python runtime, platform, kernel release and machine architecture.
+
+Some inputs live outside those directories. For example, the generated pages embed Where's light and dark app icons. Following the [installer registry](../../.github/installer-apps.json) and hashing each referenced file catches a new drawing saved under the old name.
+
+The [regression tests](../../.circleci/Tests/test_installer_snapshot_fixture.py) move an entry to another checkout, change untracked bytecode and forbid npm. That must hit. Editing either icon, changing the renderer or tracking a new workspace manifest must change the key.
 
 ## Implementation and local verification
 
-The iOS test builder opts into a Tuist build phase that copies the verified JSON into the original test bundle. Every active snapshot worker receives the compiled bundle through the existing workspace. The helper validates an input fingerprint, output SHA-256 and byte count. It installs dependencies on a miss and publishes the new receipt after a complete render.
+The [CircleCI builder](../../.circleci/continue.yml) restores a candidate and runs the helper. Under a lock, the helper checks the input fingerprint and recomputes the JSON's length and SHA-256. If anything is missing or disagrees, it runs `npm ci` and stages a production render. A failed render leaves the previous pair intact. Publishing the receipt last lets a later run detect mismatched files after an interruption.
 
-A review found that otherwise identical checkouts could fingerprint different Python bytecode files. The corrected key enumerates tracked files and hashes their bytes, plus the two artwork paths from the registry. A regression test moves a restored entry to another checkout with different untracked bytecode and forbids npm. Adding a new tracked input changes the key. Missing, stale or damaged entries regenerate. CircleCI cache entries are immutable. A persistently damaged remote entry will regenerate locally on subsequent runs until it expires or the cache namespace changes.
+The tests cover missing output, corrupt bytes, malformed receipts and retry after generator failure. CircleCI entries are immutable. If the remote entry itself is damaged, each worker can rebuild locally, but misses can recur until expiry or a change of key or cache namespace.
 
-Both local Xcode builds ran the real installer WebKit suite. Each exercised all 24 existing references on iOS 27.2. The normal build had 20 byte-identical images and four differences of at most 1/255 on one channel. The cache build produced 24 byte-identical images. Both bundles contained the historical fixture digest. The warm build log confirms that Xcode ran the copy phase and replaced its destination.
+The [workflow test](../../Tools/Tests/test_flyover_workflows.py) checks that only `build-ios-tests` opts in. Xcode copies the verified JSON into the usual test bundle. The snapshot workers receive it with the compiled products. The local warm build log confirmed that the copy phase replaced its destination.
 
-The final tracked-input implementation took 8.065 seconds locally on a fixture miss with a warm npm download cache, then 0.088 seconds on a JSON hit. Both invocations returned the original fixture digest. CircleCI measurements own the production decision because local timings exclude remote cache transfer.
+Both local Xcode paths delivered the baseline digest and passed all 24 comparisons on iOS 27.2. Checking both the file and the images mattered because WebKit could draw slightly different pixels from identical bytes.
+
+| Local Xcode path | Images identical to the reference PNG | Other images |
+| --- | ---: | --- |
+| Ordinary generation | 20 | Four differed by at most 1/255 in a channel. |
+| Copy verified fixture | 24 | None differed. |
+
+With the corrected key and a warm npm download cache, local preparation took 8.065 seconds on a miss and 0.088 seconds on a hit. Neither timing includes CircleCI transfer. The PR also recorded 18 passing CircleCI helper tests and 20 passing workflow and selection tests, plus configuration, lint, SwiftFormat and guidance checks.
 
 ## CircleCI trial
 
-The first ordinary PR build used the full production builder on the large Mac. Fingerprinting took 0.405 seconds, the unsuccessful restore 0.379 seconds, npm and rendering 34.414 seconds, and saving the new entry 0.677 seconds. Together these steps took **35.875 seconds**. The zstd upload was 3.4 MiB. The generated fixture matched the local baseline's SHA-256 and byte count. The CI input fingerprint was `ba70b6cf27fb9498bc8ad26f93bf55cab5d777ec18fba292cd8671ce0c501246`. [Cold build #5036](https://app.circleci.com/workflow/19ab3f24-001b-465c-8483-8e6ab67568a4/job/6b37ed11-f9fc-4e43-b24c-a6ffec530a99)
+Before caching, Xcode rendered the pages inside the snapshot build. Afterwards, the builder prepared them earlier. Adding the two steps puts rendering on both sides of the comparison. The two #557 heads differed in documentation and used the same fixture inputs.
 
-The cold snapshot scheme took 11.575 seconds to build. The ordinary #555 builder took 28.720 seconds installing npm dependencies and 15.653 seconds on that scheme. Summing those boundaries gives 44.373 seconds on #555 and 47.450 seconds on the cold trial, a 3.077-second increase (about 21 large-Mac credits at the nominal rate). The compiled workspace had the same reported size of 1,453,637,632 bytes. The `Project.swift` change also triggers snapshot inventory validation on both PR heads. That cost is separate from fixture preparation.
+| Ordinary large-Mac run | Preparation | Snapshot build | Combined | Change from #555 |
+| --- | ---: | ---: | ---: | ---: |
+| [#555 without caching](https://app.circleci.com/workflow/4d564cf3-6055-4f7d-8335-8ec870e3c961/job/54de3385-fff7-4e48-af42-f1680c346db8) | 28.720 s | 15.653 s | 44.373 s | — |
+| [#557 miss, job 5036](https://app.circleci.com/workflow/19ab3f24-001b-465c-8483-8e6ab67568a4/job/6b37ed11-f9fc-4e43-b24c-a6ffec530a99) | 35.875 s | 11.575 s | 47.450 s | +3.077 s |
+| [#557 hit, full run](https://app.circleci.com/workflow/2ac4fe06-ecb5-44bf-af06-7407d08595b3) | 1.884 s | 10.921 s | 12.805 s | **−31.568 s** |
 
-A fresh Mac on the same Xcode 27.2 image restored the actual #5036 cache, with identical source inputs and fixture bytes. Fingerprinting took 0.500 seconds, restoring 0.918 seconds, and the verification step 0.511 seconds, for **1.929 seconds**. The helper itself ran for 0.107 seconds. That probe covered the real CircleCI cache transfer and excluded Xcode build, save and simulator steps. Its sole code difference was the one-off workflow entry point. [Remote warm probe #5039](https://app.circleci.com/workflow/b61de2b1-56eb-4baa-a16a-f99b63c48033/job/4af30fe7-c1f9-4d19-90e0-d82583248689)
+The miss uploaded a 3.4 MiB zstd archive. The hit restored it and skipped npm and Astro. Both produced the baseline bytes for this CI input fingerprint.
 
-Replaying the implementation's actual file paths, including workspace manifests and registered artwork on each side of each diff, found unchanged source inputs on 58 of 89 otherwise-paid final diffs and 45 of 68 paid earlier heads in the [selection study](https://github.com/kyleve/Stuff/pull/556). Unchanged source inputs model an opportunity to hit a warm entry. Runner image changes, cache expiry and eviction can still cause misses.
+```text
+ba70b6cf27fb9498bc8ad26f93bf55cab5d777ec18fba292cd8671ce0c501246
+```
 
-All 17 applicable checks passed on the cold head. The installer WebKit test exercised all 24 references. The 22 captures that reported a pixel difference had exactly the same counts, bounds and maximum one-channel-level difference as #555.
+| Preparation step | Ordinary miss | Ordinary hit | Separate restore probe |
+| --- | ---: | ---: | ---: |
+| Hash inputs | 0.405 s | 0.426 s | 0.500 s |
+| Look up or restore | 0.379 s | 0.727 s | 0.918 s |
+| Generate or verify | 34.414 s | 0.530 s | 0.511 s |
+| Save or check for an existing entry | 0.677 s | 0.201 s | Omitted |
+| Total | 35.875 s | 1.884 s | 1.929 s |
 
-The [implementation PR](https://github.com/kyleve/Stuff/pull/557) records the final ordinary warm builder and end-to-end CI measurements. Its second head changes the experiment record and cost documentation, with the same cache inputs as the first.
+[Probe 5039](https://app.circleci.com/workflow/b61de2b1-56eb-4baa-a16a-f99b63c48033/job/4af30fe7-c1f9-4d19-90e0-d82583248689) isolated transfer on a fresh large Mac with the same Xcode 27.2 image. Its only code change was a temporary workflow entry point. It restored job 5036's bytes and stopped after verification, where the helper itself took 0.107 seconds. The ordinary hit above includes the save check and continued through compilation and simulator tests.
+
+## Did the same tests run?
+
+Both #557 heads passed all 17 applicable checks. The [PR comparison](https://github.com/kyleve/Stuff/pull/557) matched all 3,009 unit and 80 snapshot results to #555 by identity and outcome. All three runs handed off 1,453,637,632 bytes of test products.
+
+WebKit captured all 24 installer images each time. The same 22 reported small differences from their references in all three runs. The differing pixel counts, bounds and maximum channel error of one level agreed across runs. That gave us a stronger comparison than a passing suite alone.
+
+## Why total spending rose
+
+Changing `Project.swift` triggered full snapshot inventory validation on both #557 heads. At the time, that check occupied the large builder for over 100 seconds. Other build and simulator timings also varied.
+
+| Run | Inventory check | Builder credits | Full native workflow credits |
+| --- | ---: | ---: | ---: |
+| #555 | 0.3 s | 1,377 | 7,069 |
+| #557 miss | 103.9 s | 2,138 | 7,765 |
+| #557 hit | 108.5 s | 1,916 | 7,227 |
+
+At nominal rates the comparable steps cost about 21 extra credits on a miss and saved about 210 on a hit. We replayed the actual input paths, including workspace manifests and registered artwork on both sides of each diff, over the [selection study](https://github.com/kyleve/Stuff/pull/556). Inputs stayed unchanged on 58 of 89 paid final diffs and 45 of 68 paid earlier heads.
+
+If all 58 opportunities hit and the other 31 missed at those rates, the average saving would be about 130 builder credits per paid final run. A new runner image, expiry or eviction can turn an opportunity into a miss. The projected saving and unchanged coverage justified keeping the cache. No retry is pending. The [overview](README.md#what-changed-after-the-trial) distinguishes later changes to inventory validation and WebKit.
