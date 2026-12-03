@@ -1,101 +1,64 @@
 # Local affected-test selection
 
-## Planning checkpoint
+Changing `TestStore.swift` can change a Where screenshot. Both the ordinary UI tests and the snapshot tests compile that file, but the old `./test` selected only the ordinary tests. Editing the app that hosts most test bundles was worse. The command could select nothing.
 
-- Updated: 2026-11-21; base `ddb0a85466d0ca8ee65e830a43f096e2fb72738e`.
-- Operation: Execute the user's request to fix selection gaps and try recent feature PRs locally.
-- Stage: Complete; [PR #555](https://github.com/kyleve/Stuff/pull/555) is open for review.
-- Completed: Selector and preview, 58 contract tests, lint, shellcheck, independent review, 11 simulator smoke tests, and six reproducible PR selections. See [01](01-selection.md) and [02](02-local-experiment.md).
-- Pending: PR review and CI results. No requested implementation or experiment work remains.
-- Next action: Review the PR and [experiment results](RESULTS.md); CI selection remains outside this series.
-- Linear: [STU-343](https://linear.app/kve/issue/STU-343/fix-local-affected-test-selection-and-measure-representative-prs), In Review. The archived-inclusive search found related vendor evaluation STU-147; this local implementation has separate scope.
-
-## Outcome and scope
-
-Extend the existing `./test` command to select affected bundles safely and explain its decision.
-Use recent merged feature PRs to measure the tests it would select on the current target graph.
-Keep CI's full validation and evidence rules in force during this local experiment.
-
-## User stories and requirements
-
-| ID | Story |
-| --- | --- |
-| US-01 | A contributor needs a reliable local selection to avoid unrelated test execution. |
-| US-02 | A maintainer needs repeatable evidence before deciding whether CI should use selection. |
-
-| ID | Requirement | Story | Plan |
-| --- | --- | --- | --- |
-| R-01 | Include every owner of shared sources and resources, transitive package dependencies, test hosts, and generated snapshot inputs. | US-01 | [01](01-selection.md) |
-| R-02 | Preserve both sides of renames and include local edits and untracked files. Missing history, unknown executable inputs, and unsupported manifest syntax must not silently skip tests. | US-01 | [01](01-selection.md) |
-| R-03 | Preview the same decision used for execution, with selected/skipped logical bundles and selection reasons, without running checks, building, or starting simulators. | US-01 | [01](01-selection.md) |
-| R-04 | Replay a small, varied sample of recent merged feature PRs, retain exact revisions and selections, and distinguish skipped bundles from measured runtime savings. | US-02 | [02](02-local-experiment.md) |
-
-## Exclusions
-
-| ID | Exclusion | Reason |
-| --- | --- | --- |
-| X-01 | Enable CI skipping or alter merged-PR validation reuse. | Local evidence is the requested first step. |
-| X-02 | Adopt a vendor service, coverage instrumentation, or change physical test grouping. | Extend the existing tool first. |
-| X-03 | Claim selection reduces compilation or proves elapsed-time savings. | The current runner builds the selected scheme; bundle selection limits execution. |
-| X-04 | Change app behavior or snapshot references. | This work changes test tooling only. |
-
-## Context and evidence
-
-The base has 22 ordinary logical bundles and six snapshot bundles.
-`Tools/test_runner.py` reads only the first source entry and does not model all host dependencies.
-`test` uses newline-delimited Git output and falls back to `HEAD` when its base is missing.
-Confirmed misses include `TestStore.swift`, `StuffTestHost/AppDelegate.swift`, installer site sources, and selector/CI scripts.
-Main now groups 12 library bundles for full runs. Logical selections must retain the existing grouped-filter translation.
-Earlier vendor research favored extending this graph before adding coverage-based selection.
-No new external dependency is needed.
-
-## Design and order
-
-```mermaid
-flowchart LR
-    Git["Git diff and local changes"] --> Selection["Python selection policy"]
-    Manifests["Package.swift and Project.swift"] --> Selection
-    Selection --> Preview["Text or JSON preview"]
-    Selection --> Runner["Existing ./test execution"]
-    PRs["Pinned merged PR diffs"] --> Selection
-```
-
-Git, manifests, and execution exist. Structured selection and preview are new.
-No Swift architecture changes are proposed; a Swift sketch does not apply.
-
-| Order | Plan | Deliverable |
-| --- | --- | --- |
-| 1 | [01 — Selection](01-selection.md) | Safe, inspectable local selection. |
-| 2 | [02 — Local experiment](02-local-experiment.md) | Reproducible PR sample and evidence. |
-
-The current horizon includes both deliverables. Refine the experiment after the selection interface is stable.
-
-## Questions and resolutions
-
-| ID | Status | Question | Impact and next action |
-| --- | --- | --- | --- |
-| Q-01 | closed | Should this enable CI skipping? | No. The user's 2026-11-21 request asks to test benefits locally first; incorporated in X-01. |
-| Q-02 | closed | Which recent PRs give a useful sample? | Six area-based cases are recorded in 02, selected from recent merged PR metadata and complete landed diffs. |
-
-Q-01 closed on 2026-11-21 after checking the scope against both deliverables.
-Q-02 closed on 2026-11-21 after source inspection: #506, #496, #494, #537, #495, and #503 cover UI, shared libraries, persistence, broad features, and tooling. Incorporated into 02's method and acceptance.
-
-## Plan review
-
-Reviewed 2026-11-21 against `ddb0a8546`: requirements, exclusions, dependency order, failure behavior, public flags, and acceptance checks agree.
-Both deliverables are complete. 01 passed verification and independent code review; 02 was executed against 01's published implementation revision.
-Review correction: historical replay must exclude local edits and explicitly use the current graph, so it cannot claim historical test execution or timing savings.
-Source inspection establishes known gaps; it does not establish safe selection or runtime savings.
-
-## Review and delivery
-
-Implementation and experiment: [PR #555](https://github.com/kyleve/Stuff/pull/555).
-Independent review covered omitted dependencies, unsupported syntax, Git history errors, preview/execution consistency, grouped hosts, and all six replay selections.
-The corrected findings and validation limits are recorded in 01 and the PR body.
+[PR #555](https://github.com/kyleve/Stuff/pull/555) taught the local runner to follow a change to multiple consumers. A contributor can now run `./test --dry-run` to see which bundles would run, which would be skipped and why. The preview is also useful for spotting omissions. A later study found [one involving installer artwork](01-selection.md#the-installer-artwork-exception).
 
 ## Outcome
 
-The local selector includes the previously missed consumers and explains its selections.
-Four representative PRs skip 15–23 of 28 iOS bundles; two conservatively select everything.
-[The report](RESULTS.md) and [machine-readable selections](selections.json) retain the evidence.
-No runtime-savings claim or CI skipping is introduced. STU-343 remains open while its implementation PR is unmerged.
+The [six-PR experiment](RESULTS.md) found room to narrow four runs by 15–23 of the 28 iOS bundles. Two diffs contained files the selector could not account for, so it kept all 28. We measured which bundles the command would run. Their sizes and build costs vary too much to infer a time saving from those counts.
+
+The change stayed local. The [CircleCI workflow](../../.circleci/continue.yml) still runs the full unit suite and snapshot shards when iOS validation is required. [Documentation shortcuts and reuse of verified PR results on main](../../Tools/AGENTS.md#ci-selection) have their own rules. A local selection cannot satisfy them.
+
+## Design and order
+
+The repository already described most dependencies in its build manifests. The earlier [vendor evaluation](https://linear.app/kve/issue/STU-147) favored trying that information first. Extending the existing model let the runner explain a selection without a new service or coverage collection.
+
+```mermaid
+flowchart TD
+    Local["Branch diff and local edits"] --> Policy
+    Replay["Pinned PR diff for preview"] --> Policy
+    Graph["Checkout manifests and known generated inputs"] --> Policy
+    Policy["Tools/test_selection.py follows each file to its consumers"] --> Preview["Text or JSON preview"]
+    Policy -->|Local execution only| Run["Existing ./test runner applies the selection"]
+```
+
+Preview and execution share the decision. For a historical preview, only the list of changed paths comes from the old commits. The checkout still supplies the dependencies. To reproduce the experiment we therefore needed to save both revisions of each change and the revision of the selector itself.
+
+## User stories and requirements
+
+**US-01.** A contributor wants to skip unrelated tests locally and see whether the runner understood the change. [01 — Local selection](01-selection.md) delivered R-01 through R-03 with the artwork exception below.
+
+**US-02.** A CI maintainer needs repeatable examples before deciding whether to narrow runs. [02 — Local experiment](02-local-experiment.md) used the published selector to answer R-04 once its interface was stable.
+
+| ID | What we needed | What landed |
+| --- | --- | --- |
+| R-01 | Find every consumer of shared files, resources, package products, hosts and generated inputs. | The reported misses were fixed. Registered artwork remains a gap under [STU-345](https://linear.app/kve/issue/STU-345). |
+| R-02 | Keep both rename paths and local edits. Handle missing history and unfamiliar inputs explicitly. | The runner widens the selection when ownership is uncertain and stops if it cannot read the graph. |
+| R-03 | Inspect the decision without starting checks, builds or simulators. | Text and JSON previews use the same policy as execution. |
+| R-04 | Replay complete landed diffs and separate bundle counts from timing evidence. | The [report](RESULTS.md) explains the six [saved selections](selections.json). |
+
+## Exclusions
+
+The owner requested local evidence first. **X-01** kept CI skipping and merge validation reuse unchanged. **X-02** kept the existing test grouping and ruled out adding a vendor service or coverage instrumentation.
+
+**X-03** limited claims to execution scope. Building a chosen scheme can still compile tests that will be skipped. **X-04** kept app behavior and snapshot references unchanged.
+
+## Questions and resolutions
+
+Both questions closed on November 21, 2026.
+
+- **Q-01. Should CI skip bundles now?** The owner's request in [STU-343](https://linear.app/kve/issue/STU-343/fix-local-affected-test-selection-and-measure-representative-prs) limited both steps to local work. X-01 records that decision.
+- **Q-02. Which changes would exercise different decisions?** Reviewing recent merged PRs yielded four cases involving UI, shared code or persistence and two broader controls. [The sample](02-local-experiment.md#why-these-six-prs) records the choices and their limits.
+
+## Plan review
+
+The November 21 review used base `ddb0a8546`. It checked the order of the two steps, the flags, failure behavior and acceptance criteria. It also corrected the replay method. Local edits had to stay out of the path list, and the report had to identify the checkout that supplied the graph.
+
+Independent review caught four [implementation defects](01-selection.md#what-review-changed) and reproduced the six selections after the fixes. The later [100-PR study](RESULTS.md#decision) exposed the remaining limit of R-01. A file can have a known owner and still feed a second consumer outside the manifests.
+
+## Planning checkpoint
+
+The requested local fix and experiment merged in [#555](https://github.com/kyleve/Stuff/commit/327b3f58e6896ce72a037aef0462187ff78e711b). The tested PR head `506d87bf1` and the merge have the same Git tree. STU-343 closed after merge verification.
+
+The December 2, 2026 review checked both completed steps against main at `e7f6b738b`. No step awaits execution here. [STU-345](https://linear.app/kve/issue/STU-345) owns the outstanding artwork case. Until that changes, include the installer snapshots explicitly when editing registered icons.
