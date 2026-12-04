@@ -33,17 +33,6 @@ class ArtifactTests(unittest.TestCase):
         (products / "StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun").touch()
         return root
 
-    def test_manifest_resolves_the_test_run_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = self.make_artifacts(directory)
-            MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
-
-            path = MODULE.resolved_path(
-                root, "StuffSnapshotTests", "xctestrun", METADATA
-            )
-
-            self.assertEqual(path.suffix, ".xctestrun")
-
     def test_manifest_resolves_all_paths_after_one_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_artifacts(directory)
@@ -57,18 +46,14 @@ class ArtifactTests(unittest.TestCase):
                 paths = MODULE.resolved_paths(root, ["StuffSnapshotTests"], METADATA)
 
             self.assertEqual(
-                paths["products"],
+                paths["StuffSnapshotTests"],
                 str(
                     root
                     / "DerivedData"
                     / "Build"
                     / "Products"
-                    / "Debug-iphonesimulator"
+                    / "StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun"
                 ),
-            )
-            self.assertEqual(
-                pathlib.Path(paths["schemes"]["StuffSnapshotTests"]).suffix,
-                ".xctestrun",
             )
             validate.assert_called_once_with(root, METADATA)
 
@@ -95,13 +80,13 @@ class ArtifactTests(unittest.TestCase):
                     paths = MODULE.resolved_paths(
                         root, [preferred], METADATA, unit_schemes
                     )
-                    self.assertEqual([alternative], list(paths["schemes"]))
+                    self.assertEqual([alternative], list(paths))
 
                     MODULE.create_manifest(root, unit_schemes, METADATA)
                     paths = MODULE.resolved_paths(
                         root, [preferred], METADATA, unit_schemes
                     )
-                    self.assertEqual([preferred], list(paths["schemes"]))
+                    self.assertEqual([preferred], list(paths))
 
             MODULE.create_manifest(root, ["StuffSnapshotTests"], METADATA)
             with self.assertRaisesRegex(ValueError, f"no scheme named {full}"):

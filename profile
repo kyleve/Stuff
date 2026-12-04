@@ -137,48 +137,6 @@ SECONDS=0
 ./ide --no-open >/dev/null
 generation_wall=$SECONDS
 
-# Xcode does not expand the scheme's $(BUILT_PRODUCTS_DIR) environment value
-# for command-line test runs. Resolve the profiler's isolated build-products
-# directory and hand it to SwiftPM's Bundle.module accessors through the same
-# TEST_RUNNER_ override as ./test. See packageResourceEnvironment in
-# TestSuites.swift for the hosted-test linking bug this works around.
-UNIT_TEST_RUN_ENV=()
-SNAPSHOT_TEST_RUN_ENV=("TEST_RUNNER_SNAPSHOT_TIMING=1")
-SECONDS=0
-BUILT_PRODUCTS_DIR="$(xcodebuild -showBuildSettings \
-    -workspace "$WORKSPACE" \
-    -scheme "$SCHEME" \
-    -destination "$DESTINATION" \
-    -derivedDataPath "$DERIVED" 2>/dev/null \
-    | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{print $2; exit}')"
-unit_build_settings_wall=$SECONDS
-if [ -n "$BUILT_PRODUCTS_DIR" ]; then
-    UNIT_TEST_RUN_ENV+=("TEST_RUNNER_PACKAGE_RESOURCE_BUNDLE_PATH=$BUILT_PRODUCTS_DIR")
-else
-    echo "warning: could not resolve BUILT_PRODUCTS_DIR; package resource" \
-        "bundle lookups will fall back to the linker's placement" >&2
-fi
-
-snapshot_build_settings_wall=0
-if [ "$DO_TESTS" = true ] && [ "$DO_SNAPSHOTS" = true ]; then
-    SECONDS=0
-    SNAPSHOT_BUILT_PRODUCTS_DIR="$(xcodebuild -showBuildSettings \
-        -workspace "$WORKSPACE" \
-        -scheme "$SNAPSHOT_SCHEME" \
-        -destination "$DESTINATION" \
-        -derivedDataPath "$SNAPSHOT_DERIVED" 2>/dev/null \
-        | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{print $2; exit}')"
-    snapshot_build_settings_wall=$SECONDS
-    if [ -n "$SNAPSHOT_BUILT_PRODUCTS_DIR" ]; then
-        SNAPSHOT_TEST_RUN_ENV+=(
-            "TEST_RUNNER_PACKAGE_RESOURCE_BUNDLE_PATH=$SNAPSHOT_BUILT_PRODUCTS_DIR"
-        )
-    else
-        echo "warning: could not resolve snapshot BUILT_PRODUCTS_DIR; package resource" \
-            "bundle lookups will fall back to the linker's placement" >&2
-    fi
-fi
-
 if [ "$DO_BUILD" = true ]; then
     echo "==> Clean build-for-testing on $DEVICE / iOS $OS (cold build)"
     SECONDS=0
@@ -227,8 +185,7 @@ if [ "$DO_TESTS" = true ]; then
     rm -rf "$RESULT_BUNDLE"
     SECONDS=0
     set +e
-    env ${UNIT_TEST_RUN_ENV[@]+"${UNIT_TEST_RUN_ENV[@]}"} \
-        xcodebuild "$TEST_ACTION" \
+    xcodebuild "$TEST_ACTION" \
         -workspace "$WORKSPACE" \
         -scheme "$SCHEME" \
         -destination "$DESTINATION" \
@@ -287,8 +244,7 @@ if [ "$DO_TESTS" = true ]; then
         rm -rf "$SNAPSHOT_RESULT_BUNDLE"
         SECONDS=0
         set +e
-        env ${SNAPSHOT_TEST_RUN_ENV[@]+"${SNAPSHOT_TEST_RUN_ENV[@]}"} \
-            xcodebuild "$SNAPSHOT_TEST_ACTION" \
+        TEST_RUNNER_SNAPSHOT_TIMING=1 xcodebuild "$SNAPSHOT_TEST_ACTION" \
             -workspace "$WORKSPACE" \
             -scheme "$SNAPSHOT_SCHEME" \
             -destination "$DESTINATION" \
@@ -336,10 +292,6 @@ echo "PROFILE WALLS"
 rule
 echo "  simulator resolve/boot: ${simulator_wall}s"
 echo "  project generation: ${generation_wall}s"
-echo "  unit build settings: ${unit_build_settings_wall}s"
-if [ "$DO_TESTS" = true ] && [ "$DO_SNAPSHOTS" = true ]; then
-    echo "  snapshot build settings: ${snapshot_build_settings_wall}s"
-fi
 if [ "$DO_BUILD" = true ]; then
     echo "  cold unit build: ${build_wall}s"
 fi
