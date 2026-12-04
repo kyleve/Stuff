@@ -85,14 +85,14 @@ class TestRunnerTests(unittest.TestCase):
 
     def test_affected_bundles_overselects_global_paths_and_rejects_short_parse(self):
         project = self.project_with_bundles([])
-        selected = affected_bundles(["Project.swift"], {"targets": []}, project)
+        selected = affected_bundles(["Apps/Project.swift"], {"targets": []}, project)
         self.assertEqual(len(selected), 15)
 
         selected = affected_bundles([".xcode-version"], {"targets": []}, project)
         self.assertEqual(len(selected), 15)
 
-        with self.assertRaisesRegex(ValueError, "only found 0 test bundles"):
-            affected_bundles(["Project.swift"], {"targets": []}, "")
+        with self.assertRaisesRegex(ValueError, "has no target declarations"):
+            affected_bundles(["Apps/Project.swift"], {"targets": []}, "")
 
     def test_empty_affected_input_does_not_invoke_swift_package_manager(self):
         with (
@@ -400,7 +400,11 @@ class TestRunnerTests(unittest.TestCase):
         )
 
     def test_discovers_snapshot_bundles(self):
-        project = 'name: "WhereUISnapshotTests"\nname: "WhereUISnapshotTests"\nname: "CoreTests"'
+        project = """
+            // unitTests(name: "OldSnapshotTests", sources: .paths([]))
+            unitTests(name: "WhereUISnapshotTests", sources: .paths(["//Where/SnapshotTests/**"])),
+            unitTests(name: "CoreTests", sources: .paths(["//Core/Tests/**"])),
+        """
         self.assertEqual(snapshot_bundles(project), ["WhereUISnapshotTests"])
 
     def project_with_bundles(self, leading):
@@ -417,7 +421,7 @@ class TestRunnerTests(unittest.TestCase):
                     [
                         "        unitTests(",
                         f'            name: "{name}",',
-                        f'            sources: ["{sources}/**"],',
+                        f'            sources: .paths(["//{sources}/**"]),',
                         f'            productDependency: "{product}"',
                         "        ),",
                     ]
@@ -425,9 +429,9 @@ class TestRunnerTests(unittest.TestCase):
             )
         helper = """
 func unitTests() -> Target {
-    var dependencies: [TargetDependency] = [.package(product: productDependency),]
+    var dependencies: [TargetDependency] = [.external(name: productDependency),]
     for product in extraPackageProducts {
-        dependencies.append(.package(product: product))
+        dependencies.append(.external(name: product))
     }
     return .target(name: name, dependencies: dependencies)
 }

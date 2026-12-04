@@ -33,7 +33,7 @@ After the shared Apple account and CI setup, each app has five setup phases.
 The in-app update page is optional and can be added separately.
 
 1. **Register the app.** Check that the distribution team has an explicit Apple App ID for the host and each extension.
-   Match each identifier to its target's bundle identifier in `Project.swift`.
+   Match each identifier to its target's bundle identifier in `Apps/Project.swift`.
    Check the capabilities and required App Group or iCloud container associations against the target's entitlements.
    Xcode automatic signing can create these registrations. Reuse matching registrations; do not create duplicates.
    If an identifier or capability is missing, configure it in Xcode or [Apple Developer](https://developer.apple.com/help/account/identifiers/register-an-app-id/).
@@ -49,7 +49,7 @@ The in-app update page is optional and can be added separately.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
-2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Project.swift`.
+2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
    Call `bash "$SRCROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:

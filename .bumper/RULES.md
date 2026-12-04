@@ -38,7 +38,7 @@ smallest required value or intent across the existing dependency edge. Do not
 expand the allow-list merely to make a new import pass.
 
 Delete or reshape a boundary only when the corresponding module architecture
-changes in its `AGENTS.md`, `Package.swift`, or `Project.swift`; update the
+changes in its `AGENTS.md`, `Package.swift`, or `Apps/Project.swift`; update the
 documentation and executable rule in the same change.
 
 ## Graph integrity

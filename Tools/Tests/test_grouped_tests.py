@@ -65,11 +65,14 @@ class GroupedTestSuiteTests(unittest.TestCase):
                 (root / module / "Tests").mkdir(parents=True)
                 declarations.append(
                     f'        unitTests(\n            name: "{module}",\n'
-                    f'            sources: ["{module}/Tests/**"],\n        ),\n'
+                    f'            sources: .paths(["//{module}/Tests/**"]),\n        ),\n'
                 )
-            (root / "Project.swift").write_text(
-                'private let groupedLibraryTestNames: Set<String> = ["FeatureTests", "StorageTests"]\n'
-                + "".join(declarations)
+            (root / "Tests").mkdir()
+            (root / "Tests/Project.swift").write_text("".join(declarations))
+            suites = root / "Tuist/ProjectDescriptionHelpers/TestSuites.swift"
+            suites.parent.mkdir(parents=True)
+            suites.write_text(
+                'public let groupedLibraryTestNames: Set<String> = ["FeatureTests", "StorageTests"]\n'
             )
             (root / "FeatureTests/Tests/Features.swift").write_text(
                 """

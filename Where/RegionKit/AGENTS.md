@@ -19,6 +19,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   (`Where/RegionKit/Sources`). The generated catalog manifest + per-region
   polygons and the region-name string catalog ship in `Sources/Resources/`. The
   (non-bundled) source geometry lives in `Tools/source/`.
+- The app and both extensions use the native `RegionKit.framework` from
+  [`Tuist/Package.swift`](../../Tuist/Package.swift). Keep geometry in that framework.
+  `WherePackagingTests` verifies the packaged layout through the Where host.
 
 ## Invariants
 

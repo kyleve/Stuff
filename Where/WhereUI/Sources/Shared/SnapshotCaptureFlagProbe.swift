@@ -9,7 +9,7 @@
     /// pixel-probed from the snapshot bundle
     /// (`WhereUISnapshotTests.SnapshotCaptureFlagProbeTests`): the bundle
     /// statically embeds a second copy of `SnapshotKit` via `SnapshotKitTesting`
-    /// (see the snapshot-bundle comment in `Project.swift`), so the pipeline
+    /// (see the snapshot-bundle comment in `Tests/Project.swift`), so the pipeline
     /// *writes* `SnapshotCaptureTrait` in the bundle's copy while WhereUI's
     /// stand-ins *read* `\.isCapturingSnapshot` through WhereUI's copy. If those
     /// copies ever split (the duplicate-type-metadata hazard in the root

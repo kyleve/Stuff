@@ -38,6 +38,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
         self.write("Tools/astro_site.py", "# renderer")
+        self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
@@ -94,6 +95,7 @@ if os.environ.get('FAIL_GENERATOR'):
             "art/main.png",
             "art/dark.png",
             "Tools/astro_site.py",
+            "Tests/Project.swift",
         ):
             with self.subTest(name=name):
                 self.write(name, "changed")

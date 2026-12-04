@@ -18,7 +18,7 @@ import UIKit
 /// linker could stop coalescing the `SnapshotKit` this bundle gets via
 /// `SnapshotKitTesting` with the one it gets via WhereUI, splitting the trait
 /// into two type metadata records (the root `AGENTS.md` "Targets" hazard — not
-/// how this bundle links today, see the `Project.swift` comment, but nothing
+/// how this bundle links today, see the `Tests/Project.swift` comment, but nothing
 /// in the build guarantees it stays that way).
 ///
 /// So it probes a **WhereUI-defined** view through the real pipeline rather

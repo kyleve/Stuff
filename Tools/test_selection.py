@@ -9,11 +9,14 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
+from repository import PROJECT_MANIFESTS
+
 
 GLOBAL_PATHS = {
     "Package.swift",
     "Package.resolved",
-    "Project.swift",
+    *(path.as_posix() for path in PROJECT_MANIFESTS),
+    "Workspace.swift",
     "Tuist.swift",
     ".swiftformat",
     ".mise.toml",
@@ -65,13 +68,17 @@ def _end(text: str, start: int) -> int:
 def declarations(project: str) -> dict[str, str]:
     """Read whole literal target calls, without consuming the next declaration."""
     project = _without_comments(project)
-    if re.search(r"\blet project = Project\(", project):
-        array = re.search(r"targets:\s*addingGroupedLibraryTests\(to:\s*\[", project)
+    if manifest := re.search(r"\blet project = Project\(", project):
+        project = project[manifest.end() :]
+        array = re.search(
+            r"\btargets:\s*(addingGroupedLibraryTests\(to:\s*)?\[", project
+        )
         if not array:
             raise ValueError("unsupported Project.swift target list")
         start = array.end() - 1
         end = _end(project, start)
-        if not re.match(r"\s*\)\s*,", project[end:]):
+        suffix = r"\s*\)\s*," if array[1] else r"\s*,"
+        if not re.match(suffix, project[end:]):
             raise ValueError("unsupported Project.swift target list expression")
         project = project[start + 1 : end - 1]
         remaining = project
@@ -98,45 +105,74 @@ def declarations(project: str) -> dict[str, str]:
     return result
 
 
-def _array(window: str, field: str, *, required: bool = False) -> str:
+def _array(window: str, field: str) -> str:
     match = re.search(rf"\b{field}:\s*", window)
     if not match:
-        if required:
+        if field == "sources":
             raise ValueError(f"missing {field}")
         return ""
     start = match.end()
+    suffix = r"\s*[,)]"
+    if field == "sources":
+        paths = re.match(r"\.paths\(\s*", window[start:])
+        if not paths:
+            raise ValueError("sources must be a literal array passed to .paths")
+        start += paths.end()
+        suffix = r"\s*,?\s*\)\s*[,)]"
     if window[start : start + 1] != "[":
         raise ValueError(f"{field} must be a literal array")
     end = _end(window, start)
-    if not re.match(r"\s*[,)]", window[end:]):
+    if not re.match(suffix, window[end:]):
         raise ValueError(f"unsupported {field} expression")
     return window[start + 1 : end - 1]
 
 
-def _strings(array: str) -> list[str]:
-    if re.sub(STRING, "", array).strip(" \t\r\n,"):
+def _strings(array: str, *, resources: bool = False) -> list[str]:
+    # Only explicit Path arguments interpret // relative to the checkout.
+    # Tuist treats a bare source or resource glob as a manifest-relative string.
+    element = (
+        rf"\.(?:folderReference\(\s*path|glob\(\s*pattern):\s*({STRING})\s*,?\s*\)"
+        if resources
+        else rf"({STRING})"
+    )
+    if re.sub(element, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported literal string array")
-    values = [json.loads(match[0]) for match in re.finditer(STRING, array)]
-    if any("\\" in value or ".." in PurePosixPath(value).parts for value in values):
-        raise ValueError("unsupported interpolated or relative path")
+    values = [json.loads(match[1]) for match in re.finditer(element, array)]
+    if any("\\" in value for value in values):
+        raise ValueError("unsupported interpolated string")
     return values
 
 
-def _roots(window: str) -> list[str]:
-    sources = _strings(_array(window, "sources", required=True))
+def _repository_paths(values: list[str]) -> list[str]:
+    if any(not value.startswith("//") for value in values):
+        raise ValueError("expected a repository-relative // path")
+    values = [value.removeprefix("//") for value in values]
+    if any(
+        not value or ".." in PurePosixPath(value).parts or value.startswith("/")
+        for value in values
+    ):
+        raise ValueError("invalid repository-relative path")
+    return values
+
+
+def target_sources(window: str) -> list[str]:
+    sources = _repository_paths(_strings(_array(window, "sources")))
     if not sources:
         raise ValueError("empty target sources")
-    resources = _array(window, "resources")
-    resources = re.sub(rf"\.folderReference\(path:\s*({STRING})\)", r"\1", resources)
-    return sources + _strings(resources)
+    return sources
+
+
+def _roots(window: str) -> list[str]:
+    resources = _strings(_array(window, "resources"), resources=True)
+    return target_sources(window) + _repository_paths(resources)
 
 
 def _dependencies(array: str) -> set[str]:
-    pattern = r'\.(package|target)\((?:product|name):\s*"(\w+)"\)'
+    pattern = r'\.(external|target)\(name:\s*"(\w+)"\)'
     if re.sub(pattern, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported target dependency expression")
     return {
-        ("product:" if match[1] == "package" else "target:") + match[2]
+        ("product:" if match[1] == "external" else "target:") + match[2]
         for match in re.finditer(pattern, array)
     }
 
@@ -151,6 +187,48 @@ def _owns(pattern: str, path: str) -> bool:
     return path == prefix or path.startswith(prefix + "/")
 
 
+def _unit_test_dependencies(project: str) -> set[str]:
+    helper = re.search(
+        r"func unitTests\([\s\S]*?\) -> (?:ProjectDescription\.)?Target\s*\{",
+        project,
+    )
+    if not helper:
+        if re.search(r"\bunitTests\(\s*name:", project):
+            raise ValueError("unsupported or missing unitTests helper")
+        return set()
+    signature = helper[0]
+    for field in ("resources", "extraPackageProducts", "scripts"):
+        if re.search(rf"\b{field}:", signature) and not re.search(
+            rf"\b{field}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
+            signature,
+        ):
+            raise ValueError(f"unsupported unitTests helper {field} default")
+    start = helper.end() - 1
+    body = project[start : _end(project, start)]
+    for field in ("dependencies", "sources", "resources", "scripts"):
+        if (
+            field == "dependencies" or re.search(rf"\b{field}:", signature)
+        ) and not re.search(rf"\b{field}:\s*{field}\s*[,)]", body):
+            raise ValueError(f"unsupported unitTests helper {field} forwarding")
+    match = re.search(r"var dependencies: \[TargetDependency\] = (\[[\s\S]*?\])", body)
+    if not match:
+        raise ValueError("unsupported unitTests helper dependencies")
+    dependency_section = body[1 : body.index("return .target(")]
+    known = re.compile(
+        r"\s*var dependencies: \[TargetDependency\] = \[[\s\S]*?\]"
+        r"\s*for product in extraPackageProducts\s*\{"
+        r"\s*dependencies.append\(\.external\(name: product\)\)\s*\}\s*"
+    )
+    if not known.fullmatch(dependency_section):
+        raise ValueError("unsupported unitTests helper dependency construction")
+    array = match[1][1:-1].replace(".external(name: productDependency),", "")
+    return _dependencies(array)
+
+
+def read_projects(root: Path) -> list[str]:
+    return [(root / manifest).read_text() for manifest in PROJECT_MANIFESTS]
+
+
 @dataclass
 class Graph:
     roots: dict[str, list[str]]
@@ -159,7 +237,7 @@ class Graph:
     host_tests: dict[str, str]
 
     @classmethod
-    def read(cls, package: dict, project: str) -> "Graph":
+    def read(cls, package: dict, *projects: str) -> "Graph":
         roots, dependencies, bundles, host_tests = {}, {}, {}, {}
         targets = package["targets"]
         names = {target["name"] for target in targets}
@@ -197,66 +275,37 @@ class Graph:
             for name in names:
                 dependencies["product:" + name] = {"package:" + name}
 
-        project = _without_comments(project)
-        helper_dependencies = set()
-        helper = re.search(
-            r"func unitTests\([\s\S]*?\) -> (?:ProjectDescription\.)?Target\s*\{",
-            project,
-        )
-        if not helper and re.search(r"\bunitTests\(\s*name:", project):
-            raise ValueError("unsupported or missing unitTests helper")
-        if helper:
-            signature = helper[0]
-            for field in ("resources", "extraPackageProducts", "scripts"):
-                if re.search(rf"\b{field}:", signature) and not re.search(
-                    rf"\b{field}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
-                    signature,
-                ):
-                    raise ValueError(f"unsupported unitTests helper {field} default")
-            start = helper.end() - 1
-            body = project[start : _end(project, start)]
-            for field in ("dependencies", "sources", "resources", "scripts"):
-                if (
-                    field == "dependencies" or re.search(rf"\b{field}:", signature)
-                ) and not re.search(rf"\b{field}:\s*{field}\s*[,)]", body):
-                    raise ValueError(f"unsupported unitTests helper {field} forwarding")
-            match = re.search(
-                r"var dependencies: \[TargetDependency\] = (\[[\s\S]*?\])", body
-            )
-            if not match:
-                raise ValueError("unsupported unitTests helper dependencies")
-            dependency_section = body[1 : body.index("return .target(")]
-            known = re.compile(
-                r"\s*var dependencies: \[TargetDependency\] = \[[\s\S]*?\]"
-                r"\s*for product in extraPackageProducts\s*\{"
-                r"\s*dependencies.append\(\.package\(product: product\)\)\s*\}\s*"
-            )
-            if not known.fullmatch(dependency_section):
-                raise ValueError("unsupported unitTests helper dependency construction")
-            array = match[1][1:-1].replace(".package(product: productDependency),", "")
-            helper_dependencies = _dependencies(array)
-
-        declared = declarations(project)
-        for name, window in declared.items():
-            node = "target:" + name
-            try:
-                roots[node] = _roots(window)
-                dependencies[node] = _dependencies(_array(window, "dependencies"))
-                if window.startswith("unitTests("):
-                    product = re.search(r'productDependency:\s*"(\w+)"\s*[,)]', window)
-                    if not product:
-                        raise ValueError("missing literal productDependency")
-                    dependencies[node] |= helper_dependencies | {
-                        "product:" + product[1]
-                    }
-                    dependencies[node] |= {
-                        "product:" + product
-                        for product in _strings(_array(window, "extraPackageProducts"))
-                    }
-                if name.endswith("Tests"):
-                    bundles[name] = node
-            except ValueError as error:
-                raise ValueError(f"{name}: {error}") from error
+        for project in projects:
+            helper_dependencies = _unit_test_dependencies(_without_comments(project))
+            targets = declarations(project)
+            if not targets:
+                raise ValueError("Project.swift has no target declarations")
+            for name, window in targets.items():
+                node = "target:" + name
+                if node in roots:
+                    raise ValueError(f"duplicate target {name} across projects")
+                try:
+                    roots[node] = _roots(window)
+                    dependencies[node] = _dependencies(_array(window, "dependencies"))
+                    if window.startswith("unitTests("):
+                        product = re.search(
+                            r'productDependency:\s*"(\w+)"\s*[,)]', window
+                        )
+                        if not product:
+                            raise ValueError("missing literal productDependency")
+                        dependencies[node] |= helper_dependencies | {
+                            "product:" + product[1]
+                        }
+                        dependencies[node] |= {
+                            "product:" + product
+                            for product in _strings(
+                                _array(window, "extraPackageProducts")
+                            )
+                        }
+                    if name.endswith("Tests"):
+                        bundles[name] = node
+                except ValueError as error:
+                    raise ValueError(f"{name}: {error}") from error
         if len(bundles) < 15:
             raise ValueError(f"only found {len(bundles)} test bundles")
         missing = {
@@ -411,9 +460,8 @@ def git_changes(root: Path, base: str, head: str | None) -> tuple[list[str], dic
         )
 
 
-def repository_selection(root: Path, base: str, head: str | None) -> dict:
-    changed, comparison, fallback = git_changes(root, base, head)
-    package = json.loads(
+def read_package(root: Path) -> dict:
+    return json.loads(
         subprocess.run(
             ["swift", "package", "dump-package"],
             cwd=root,
@@ -422,7 +470,11 @@ def repository_selection(root: Path, base: str, head: str | None) -> dict:
             check=True,
         ).stdout
     )
-    graph = Graph.read(package, (root / "Project.swift").read_text())
+
+
+def repository_selection(root: Path, base: str, head: str | None) -> dict:
+    changed, comparison, fallback = git_changes(root, base, head)
+    graph = Graph.read(read_package(root), *read_projects(root))
     report = graph.select(changed, fallback=fallback)
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"

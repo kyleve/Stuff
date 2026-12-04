@@ -92,7 +92,7 @@ done
 
 cd "$(dirname "$0")"
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 SCHEME="Stuff-iOS-Tests"
 SNAPSHOT_SCHEME="StuffSnapshotTests"
 # Boot the target up front and address it by UDID: a cold simulator otherwise
@@ -132,16 +132,16 @@ rule() { printf '%s\n' "========================================================
 # first instead of recompiling the world.
 tc_flags="\$(inherited) -Xfrontend -warn-long-function-bodies=$TC_THRESHOLD -Xfrontend -warn-long-expression-type-checking=$TC_THRESHOLD"
 
-echo "==> Regenerating project (tuist generate --no-open)"
+echo "==> Regenerating project (./ide --no-open)"
 SECONDS=0
-mise exec -- tuist generate --no-open >/dev/null
+./ide --no-open >/dev/null
 generation_wall=$SECONDS
 
 # Xcode does not expand the scheme's $(BUILT_PRODUCTS_DIR) environment value
 # for command-line test runs. Resolve the profiler's isolated build-products
 # directory and hand it to SwiftPM's Bundle.module accessors through the same
 # TEST_RUNNER_ override as ./test. See packageResourceEnvironment in
-# Project.swift for the hosted-test linking bug this works around.
+# TestSuites.swift for the hosted-test linking bug this works around.
 UNIT_TEST_RUN_ENV=()
 SNAPSHOT_TEST_RUN_ENV=("TEST_RUNNER_SNAPSHOT_TIMING=1")
 SECONDS=0

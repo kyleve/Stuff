@@ -88,6 +88,12 @@ The generated resources in `Sources/Resources/` contain the catalog manifest and
 Canada and the US have catalog nodes for looking up each subdivision’s parent.
 Users can track individual subdivisions and the EU bloc.
 
+Where embeds `RegionKit.framework` once under the app’s `Frameworks` directory.
+The app, widget, and share extension load the catalog and geometry from that
+framework through `Bundle.module`. `PeriscopeCore` and `JournalKit` are also
+shared frameworks so records produced inside RegionKit use each process’s
+existing logging state.
+
 ### `regions.json` — the catalog manifest
 
 The ordered array has one entry per geographic node.

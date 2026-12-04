@@ -12,7 +12,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from repository import repository_root
+from repository import TEST_PROJECT_MANIFEST, repository_root
+from test_selection import declarations, target_sources
 
 
 ROOT = repository_root(__file__)
@@ -21,17 +22,6 @@ FORMAT_VERSION = 1
 LFS_POINTER_HEADER = b"version https://git-lfs.github.com/spec/v1"
 # Minimum reduction in the slowest worker required to move existing suites.
 MINIMUM_IMPROVEMENT = 0.05
-SNAPSHOT_TARGET_HEADER = (
-    r"unitTests\(\s*"
-    r'name:\s*"(?P<bundle>[^"]+SnapshotTests)",'
-)
-SNAPSHOT_TARGET_PATTERN = re.compile(
-    SNAPSHOT_TARGET_HEADER
-    # Never borrow another target's sources when this declaration is unsupported.
-    + r"(?:(?!\bunitTests\s*\(|\n[ \t]*\),).)*?"
-    + r"sources:\s*\[(?P<sources>[^\]]*)\]",
-    re.DOTALL,
-)
 
 
 def load_plan(path):
@@ -52,28 +42,30 @@ def load_plan(path):
 
 
 def snapshot_source_roots(repo):
-    project = (repo / "Project.swift").read_text()
+    project = (repo / TEST_PROJECT_MANIFEST).read_text()
     roots = {}
-    declared = {
-        match.group("bundle") for match in re.finditer(SNAPSHOT_TARGET_HEADER, project)
-    }
-    parsed = set()
-    for match in SNAPSHOT_TARGET_PATTERN.finditer(project):
-        bundle = match.group("bundle")
-        sources = re.findall(r'"([^"\n]+/SnapshotTests)/\*\*"', match.group("sources"))
-        if not sources:
+    for bundle, target in declarations(project).items():
+        if not bundle.endswith("SnapshotTests"):
+            continue
+        try:
+            sources = target_sources(target)
+        except ValueError as error:
+            raise ValueError(f"{bundle}: {error}") from error
+        snapshot_roots = [
+            source.removesuffix("/**")
+            for source in sources
+            if source.endswith("/SnapshotTests/**")
+        ]
+        if not snapshot_roots:
             raise ValueError(f"{bundle} has no literal SnapshotTests/** source path")
-        parsed.add(bundle)
-        for source in sources:
+        for source in snapshot_roots:
             if source in roots:
                 raise ValueError(
-                    f"duplicate snapshot source path in Project.swift: {source}"
+                    f"duplicate snapshot source path in {TEST_PROJECT_MANIFEST}: {source}"
                 )
             roots[source] = bundle
-    if missing := sorted(declared - parsed):
-        raise ValueError(f"snapshot targets need literal source arrays: {missing}")
     if not roots:
-        raise ValueError("Project.swift has no snapshot test targets")
+        raise ValueError(f"{TEST_PROJECT_MANIFEST} has no snapshot test targets")
     return roots
 
 

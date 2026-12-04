@@ -35,11 +35,11 @@ def manifests():
     project = """
 func unitTests() -> Target {
     var dependencies: [TargetDependency] = [
-        .package(product: productDependency),
+        .external(name: productDependency),
         .target(name: "Host"),
     ]
     for product in extraPackageProducts {
-        dependencies.append(.package(product: product))
+        dependencies.append(.external(name: product))
     }
     return .target(name: name, dependencies: dependencies)
 }
@@ -48,14 +48,16 @@ let project = Project(
         .target(
             name: "Host",
             product: .app,
-            sources: ["Host/Sources/**"],
-            resources: ["Host/Resources/**"],
+            sources: .paths(["//Host/Sources/**"]),
+            resources: [.glob(
+                pattern: "//Host/Resources/**",
+            )],
             dependencies: [.target(name: "Extension")],
         ),
         .target(
             name: "Extension",
             product: .appExtension,
-            sources: ["Extension/Sources/**"],
+            sources: .paths(["//Extension/Sources/**"]),
             dependencies: [],
         ),
 """
@@ -64,19 +66,19 @@ let project = Project(
             "CoreTests",
             "Shared/Core/Tests/**/*.swift",
             "PublicCore",
-            'resources: [.folderReference(path: "Shared/Core/Tests/Fixtures")],',
+            'resources: [.folderReference(path: "//Shared/Core/Tests/Fixtures")],',
         ),
         ("UITests", "Shared/UI/Tests/**", "UI", ""),
         ("UISnapshotTests", "Shared/UI/SnapshotTests/**", "UI", ""),
         ("ToolsSnapshotTests", "Tools/SnapshotTests/**", "External", ""),
     ] + [(f"Other{i}Tests", f"Other/{i}/Tests/**", "External", "") for i in range(11)]:
-        sources = json.dumps(source)
+        sources = json.dumps("//" + source)
         if name == "UISnapshotTests":
-            sources += ',\n                "Shared/UI/Tests/Support/TestStore.swift"'
+            sources += ',\n                "//Shared/UI/Tests/Support/TestStore.swift"'
         project += f'''        unitTests(
             name: "{name}",
             productDependency: "{product}",
-            sources: [{sources}],
+            sources: .paths([{sources}]),
             {extra}
         ),
 '''
@@ -130,7 +132,10 @@ class SelectionPolicyTests(unittest.TestCase):
             "Tools/test_runner.py",
             ".circleci/continue.yml",
             "unknown.swift",
-            "Project.swift",
+            "Apps/Project.swift",
+            "Tests/Project.swift",
+            "Workspace.swift",
+            "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
             "Tools/InstallerKit/stamp-installer-info.sh",
         ):
             report = self.graph.select([path])
@@ -165,6 +170,15 @@ class SelectionPolicyTests(unittest.TestCase):
 
     def test_unsupported_sources_resources_dependencies_and_target_lists_fail(self):
         changes = [
+            ('"//Shared/UI/Tests/**"', '"Shared/UI/Tests/**"'),
+            (
+                'sources: .paths(["//Shared/UI/Tests/**"])',
+                'sources: ["//Shared/UI/Tests/**"]',
+            ),
+            (
+                '.folderReference(path: "//Shared/Core/Tests/Fixtures")',
+                '"//Shared/Core/Tests/Fixtures"',
+            ),
             ("-> Target", "-> UnknownTarget"),
             ('productDependency: "PublicCore"', 'productDependency: "Public" + "Core"'),
             (
@@ -179,13 +193,13 @@ class SelectionPolicyTests(unittest.TestCase):
                 "dependencies: dependencies)",
                 "dependencies: dependencies + otherDependencies)",
             ),
-            ('sources: ["Shared/UI/Tests/**"]', "sources: computedSources"),
+            ('sources: .paths(["//Shared/UI/Tests/**"])', "sources: computedSources"),
             (
-                'sources: ["Shared/UI/Tests/**"]',
-                'sources: ["Shared/UI/Tests/**"] + otherSources',
+                'sources: .paths(["//Shared/UI/Tests/**"])',
+                'sources: .paths(["//Shared/UI/Tests/**"]) + otherSources',
             ),
             (
-                'resources: [.folderReference(path: "Shared/Core/Tests/Fixtures")]',
+                'resources: [.folderReference(path: "//Shared/Core/Tests/Fixtures")]',
                 "resources: computedResources",
             ),
             ("dependencies: []", "dependencies: [.target(name: computedName)]"),
@@ -210,7 +224,20 @@ class SelectionCommandTests(unittest.TestCase):
         (self.fixture.bin / "git").unlink()
         (self.fixture.bin / "git").symlink_to(self.git_binary)
         package, project = manifests()
-        (self.root / "Project.swift").write_text(project)
+        self.write("Tests/Project.swift", project)
+        self.write(
+            "Apps/Project.swift",
+            """
+let appScheme = Scheme(buildAction: .buildAction(targets: ["App"]))
+let project = Project(
+    targets: [
+        .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"])),
+        .target(name: "AppTests", product: .unitTests, sources: .paths(["//App/Tests/**"]),
+                dependencies: [.target(name: "App")]),
+    ],
+)
+""",
+        )
         (self.root / "package-fixture.json").write_text(json.dumps(package))
         self.fixture._write_executable(
             self.fixture.bin / "swift",
@@ -281,6 +308,70 @@ cat package-fixture.json
         for name in report["selected"]:
             self.assertIn("-only-testing:" + name, commands)
         self.assertNotIn("-only-testing:CoreTests", commands)
+
+    def test_preview_combines_app_hosted_and_shared_tests(self):
+        self.write("App/Sources/Feature.swift", "new")
+        self.write("Shared/Core/Tests/Other.swift", "new")
+        self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
+
+    def explicit_bundles(self, command, project, *, cwd, changed=""):
+        result = subprocess.run(
+            [
+                sys.executable,
+                Path(__file__).resolve().parents[1] / "test_runner.py",
+                command,
+                "--project",
+                project,
+            ],
+            cwd=cwd,
+            env=self.fixture.environment(),
+            input=changed,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        return result.stdout.splitlines()
+
+    def test_explicit_project_selects_the_owning_checkout_from_another_directory(self):
+        for manifest in ("Apps/Project.swift", "Tests/Project.swift"):
+            for command, expected in (
+                ("affected-bundles", ["AppTests", "CoreTests"]),
+                ("snapshot-bundles", ["ToolsSnapshotTests", "UISnapshotTests"]),
+            ):
+                with self.subTest(manifest=manifest, command=command):
+                    bundles = self.explicit_bundles(
+                        command,
+                        self.root / manifest,
+                        cwd=self.temporary.name,
+                        changed="App/Sources/Feature.swift\nShared/Core/Tests/Other.swift\n",
+                    )
+                    self.assertEqual(expected, bundles)
+
+    def test_standalone_project_uses_its_own_targets_and_callers_package(self):
+        project = Path(self.temporary.name) / "Fixture.swift"
+        project.write_text(
+            (self.root / "Tests/Project.swift")
+            .read_text()
+            .replace("UISnapshotTests", "FixtureSnapshotTests")
+        )
+        bundles = self.explicit_bundles(
+            "affected-bundles",
+            project,
+            cwd=self.root,
+            changed="Shared/UI/Sources/View.swift\n",
+        )
+        self.assertEqual(["FixtureSnapshotTests", "UITests"], bundles)
+        self.assertEqual(
+            ["FixtureSnapshotTests", "ToolsSnapshotTests"],
+            self.explicit_bundles("snapshot-bundles", project, cwd=self.root),
+        )
+
+    def test_duplicate_target_in_another_project_stops_selection(self):
+        app = self.root / "Apps/Project.swift"
+        app.write_text(app.read_text().replace('"AppTests"', '"CoreTests"'))
+        result = self.fixture.run("test", "--dry-run", "--base", "base")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("duplicate target CoreTests across projects", result.stderr)
 
     def test_rename_deletion_newline_and_untracked_paths(self):
         old = "Shared/UI/Tests/Support/TestStore.swift"

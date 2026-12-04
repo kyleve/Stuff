@@ -8,7 +8,7 @@ Read the root [`AGENTS.md`](../../AGENTS.md) first. This file adds module rules.
 
 - **Use UIKit, Foundation, and ObjectiveC only.** Use no sibling dependencies. ObjectiveC supports the associated-object window marker below.
 - **Keep this module dependency-free.** Every test tree must link it without dragging in domain modules.
-- **Declare the library target in [`Package.swift`](../../Package.swift).** Hosted test bundles consume it through the `unitTests` helper in [`Project.swift`](../../Project.swift) and through the `StuffTestHost` app.
+- **Declare the library target in [`Package.swift`](../../Package.swift).** Hosted test bundles consume it through the `unitTests` helper in [`Tests/Project.swift`](../../Tests/Project.swift) and through the `StuffTestHost` app.
 - **Never link this module from a shipping app target.**
 
 ## Invariants an agent can't re-derive

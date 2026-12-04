@@ -537,7 +537,7 @@ Fixture dates use Foundation's default Codable representation: seconds since Jan
 This representation preserves timestamp precision without conversion to another epoch.
 The encoder preserves nonfinite sensor values as `NaN`, `Infinity`, or `-Infinity` strings.
 The JSON contains observations only. Swift tests keep the independently reviewed expectations.
-`Project.swift` copies the `Flights` folder into `WhereCoreTests.xctest`, including for CI workers that receive prebuilt products.
+`Tests/Project.swift` copies the `Flights` folder into `WhereCoreTests.xctest`, including for CI workers that receive prebuilt products.
 A missing or malformed fixture throws an error.
 
 ```swift

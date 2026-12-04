@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "json"
+require "open3"
 require "tmpdir"
 
 require_relative "file_transaction"
@@ -12,14 +13,17 @@ class IconCatalog
 
   PRIMARY_SET = "AppIcon"
   PRIMARY_ID = "classic"
+  # The icon picker caps its largest preview at 280 points, including on 3x displays.
+  PREVIEW_PIXELS = 840
 
-  def initialize(root:, app_catalog:, preview_catalog:, manifest:, project_manifest:, transaction_factory:)
+  def initialize(root:, app_catalog:, preview_catalog:, manifest:, project_manifest:, transaction_factory:, preview_resizer: nil)
     @root = File.expand_path(root)
     @app_catalog = File.expand_path(app_catalog, @root)
     @preview_catalog = File.expand_path(preview_catalog, @root)
     @manifest = File.expand_path(manifest, @root)
     @project_manifest = File.expand_path(project_manifest, @root)
     @transaction_factory = transaction_factory
+    @preview_resizer = preview_resizer || method(:resize_with_sips)
   end
 
   def list(output: $stdout)
@@ -139,6 +143,30 @@ class IconCatalog
     %(#{verb} "#{match.fetch('displayName')}" (id: #{match.fetch('id')}).)
   end
 
+  def refresh_previews(dry_run:)
+    icons = load_manifest.fetch("icons")
+    Dir.mktmpdir(".icons-stage-", @root) do |stage|
+      transaction = @transaction_factory.call
+      icons.each do |icon|
+        asset_name = icon.fetch("assetName")
+        preview_name = icon.fetch("previewImageName")
+        app_set = File.join(@app_catalog, "#{asset_name}.appiconset")
+        light = File.join(app_set, "#{asset_name}.png")
+        dark = File.join(app_set, "#{asset_name}-Dark.png")
+        dark = nil unless File.exist?(dark)
+        [light, dark].compact.each { |path| require_1024(path) }
+
+        imageset = "#{preview_name}.imageset"
+        staged_preview = File.join(stage, imageset)
+        stage_preview(staged_preview, set_name: preview_name, light: light, dark: dark)
+        transaction.replace(target: File.join(@preview_catalog, imageset), staged: staged_preview)
+      end
+      transaction.commit unless dry_run
+    end
+
+    "#{dry_run ? 'Would refresh' : 'Refreshed'} #{icons.length} icon previews."
+  end
+
   private
 
   def require_layout
@@ -160,16 +188,24 @@ class IconCatalog
 
     ids = []
     alternates = []
+    previews = []
     data.fetch("icons").each_with_index do |icon, index|
       raise Error, "icon #{index + 1} must be an object" unless icon.is_a?(Hash)
       %w[id displayName assetName previewImageName].each do |key|
         raise Error, "icon #{index + 1} has no #{key}" unless icon[key].is_a?(String) && !icon[key].empty?
       end
+      %w[assetName previewImageName].each do |key|
+        unless icon[key].match?(/\A[A-Za-z][A-Za-z0-9]*\z/)
+          raise Error, "icon #{index + 1} has an invalid #{key}"
+        end
+      end
       ids << icon.fetch("id")
       alternates << icon.fetch("assetName")
+      previews << icon.fetch("previewImageName")
     end
     raise Error, "manifest contains duplicate icon ids" unless ids.uniq.length == ids.length
     raise Error, "manifest contains duplicate alternate icon names" unless alternates.uniq.length == alternates.length
+    raise Error, "manifest contains duplicate preview icon names" unless previews.uniq.length == previews.length
   end
 
   def configured_primary_sets
@@ -199,10 +235,10 @@ class IconCatalog
   def stage_preview(directory, set_name:, light:, dark:)
     FileUtils.mkdir_p(directory)
     images = [{ "filename" => "#{set_name}.png", "idiom" => "universal" }]
-    copy(light, directory, "#{set_name}.png")
+    resize_preview(light, File.join(directory, "#{set_name}.png"))
     if dark
       images << appearance_image("#{set_name}-Dark.png", "dark", platform: false)
-      copy(dark, directory, "#{set_name}-Dark.png")
+      resize_preview(dark, File.join(directory, "#{set_name}-Dark.png"))
     end
     write_json(File.join(directory, "Contents.json"), "images" => images, "info" => xcode_info)
   end
@@ -237,6 +273,11 @@ class IconCatalog
   end
 
   def require_1024(path)
+    width, height = png_dimensions(path)
+    raise Error, "#{relative(path)} is #{width}x#{height}; app icons must be 1024x1024" unless [width, height] == [1024, 1024]
+  end
+
+  def png_dimensions(path)
     raise Error, "no such file: #{relative(path)}" unless File.file?(path)
 
     header = File.binread(path, 24)
@@ -244,10 +285,21 @@ class IconCatalog
       raise Error, "not a PNG: #{relative(path)}"
     end
 
-    width, height = header.byteslice(16, 8).unpack("NN")
-    raise Error, "#{relative(path)} is #{width}x#{height}; app icons must be 1024x1024" unless [width, height] == [1024, 1024]
+    header.byteslice(16, 8).unpack("NN")
   rescue EOFError
     raise Error, "not a PNG: #{relative(path)}"
+  end
+
+  def resize_preview(source, output)
+    @preview_resizer.call(source, output, PREVIEW_PIXELS)
+    return if png_dimensions(output) == [PREVIEW_PIXELS, PREVIEW_PIXELS]
+
+    raise Error, "#{relative(output)} must be #{PREVIEW_PIXELS}x#{PREVIEW_PIXELS}"
+  end
+
+  def resize_with_sips(source, output, pixels)
+    message, status = Open3.capture2e("/usr/bin/sips", "-Z", pixels.to_s, source, "--out", output)
+    raise Error, "couldn't resize #{relative(source)}: #{message.strip}" unless status.success?
   end
 
   def resolve_input(path)
@@ -320,6 +372,9 @@ def icon_catalog_main
       puts "If it was the active icon, the app falls back to the build's configured primary icon on next launch."
       puts "Run `./ide --no-open` to regenerate."
     end
+    puts "Dry run — nothing was changed." if dry_run
+  when "refresh-previews"
+    puts catalog.refresh_previews(dry_run: dry_run)
     puts "Dry run — nothing was changed." if dry_run
   else
     raise IconCatalog::Error, "unknown mode: #{ENV.fetch('MODE')}"

@@ -42,7 +42,7 @@ The app's CloudKit container picks the write up from the shared store's history.
 ## Installation
 
 `WhereShareExtension` is a Tuist app-extension target in
-[`Project.swift`](../../Project.swift), with a bundle ID and App Group selected
+[`Apps/Project.swift`](../../Apps/Project.swift), with a bundle ID and App Group selected
 by the Where audience (Development is isolated; Beta and App Store share the
 production family),
 depending on **WhereCore**, **WhereUI**, and **PeriscopeCore**. The main **Where** app

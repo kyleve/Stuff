@@ -27,11 +27,12 @@ class ShardTests(unittest.TestCase):
         repo = pathlib.Path(directory)
         source = repo / "Module" / "SnapshotTests"
         source.mkdir(parents=True)
-        (repo / "Project.swift").write_text(
+        (repo / "Tests").mkdir()
+        (repo / "Tests/Project.swift").write_text(
             """
             unitTests(
                 name: "ModuleSnapshotTests",
-                sources: ["Module/SnapshotTests/**"],
+                sources: .paths(["//Module/SnapshotTests/**"]),
             ),
             """
         )
@@ -80,17 +81,17 @@ class ShardTests(unittest.TestCase):
             (other / "OtherTests.swift").write_text(
                 "import Testing\nstruct OtherTests { @Test func example() {} }\n"
             )
-            (repo / "Project.swift").write_text("""
+            (repo / "Tests/Project.swift").write_text("""
             unitTests(
                 name: "ModuleSnapshotTests",
-                sources: [
-                    "Module/Tests/Support/TestStore.swift",
-                    "Module/SnapshotTests/**",
-                ],
+                sources: .paths([
+                    "//Module/Tests/Support/TestStore.swift",
+                    "//Module/SnapshotTests/**",
+                ]),
             ),
             unitTests(
                 name: "OtherSnapshotTests",
-                sources: ["Other/SnapshotTests/**"],
+                sources: .paths(["//Other/SnapshotTests/**"]),
             ),
             """)
             plan = self.make_plan()
@@ -126,12 +127,12 @@ class ShardTests(unittest.TestCase):
     def test_source_array_without_a_snapshot_glob_cannot_borrow_the_next_target(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = self.make_repo(directory)
-            project = repo / "Project.swift"
+            project = repo / "Tests/Project.swift"
             project.write_text(
                 """
             unitTests(
                 name: "BrokenSnapshotTests",
-                sources: ["Module/Tests/Support/TestStore.swift"],
+                sources: .paths(["//Module/Tests/Support/TestStore.swift"]),
             ),
             """
                 + project.read_text()
@@ -145,7 +146,7 @@ class ShardTests(unittest.TestCase):
     def test_nonliteral_sources_fail_without_borrowing_the_next_target(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = self.make_repo(directory)
-            project = repo / "Project.swift"
+            project = repo / "Tests/Project.swift"
             project.write_text(
                 """
             unitTests(
@@ -157,7 +158,7 @@ class ShardTests(unittest.TestCase):
             )
 
             with self.assertRaisesRegex(
-                ValueError, "literal source arrays.*BrokenSnapshotTests"
+                ValueError, "BrokenSnapshotTests: sources must be a literal array"
             ):
                 MODULE.source_inventory(repo)
 

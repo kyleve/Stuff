@@ -25,8 +25,8 @@ set -euo pipefail
 # Report only: like `./profile`, flaky/failing tests never make this script
 # exit non-zero — only a genuine *build* failure does. It builds once
 # (`build-for-testing`) and reuses that build for every run via
-# `test-without-building`, and it runs `tuist generate --no-open` first so it
-# never steals focus by opening Xcode.
+# `test-without-building`. The IDE wrapper installs the native package graph
+# before generating the workspace on a fresh checkout.
 #
 # macOS only (Tuist + iOS Simulator), matching CI on the xcode-27 image.
 
@@ -83,7 +83,7 @@ done
 
 cd "$(dirname "$0")"
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 # Boot the target up front and address it by UDID. This matters most here: a
 # name-based `simctl`/destination can hit a same-named device on another
 # runtime, and a device shared with another checkout can be installed to or
@@ -113,8 +113,8 @@ mkdir -p "$WORKDIR" "$SUITE_DIR" "$TIGHT_DIR"
 
 rule() { printf '%s\n' "============================================================"; }
 
-echo "==> Regenerating project (tuist generate --no-open)"
-mise exec -- tuist generate --no-open >/dev/null
+echo "==> Regenerating project (./ide --no-open)"
+./ide --no-open >/dev/null
 
 # Xcode does not expand the scheme's $(BUILT_PRODUCTS_DIR) environment value
 # for command-line test runs. Resolve the concrete package-resource location,

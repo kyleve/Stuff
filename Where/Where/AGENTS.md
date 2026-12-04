@@ -14,7 +14,7 @@ layering, and the domain rules this target merely starts up.
 
 - **Keep it tiny.** Domain behavior goes in `WhereCore`. Presentation goes in
   `WhereUI`. If a change here is more than wiring, it belongs in a module. The
-  target is a Tuist `.app` ([`Project.swift`](../../Project.swift)); its bundle
+  target is a Tuist `.app` ([`Apps/Project.swift`](../../Apps/Project.swift)); its bundle
   ID, Info.plist keys, entitlements, build settings, and audience schemes live
   in that manifest — there is no checked-in plist to edit.
 - `Scripts/` holds this target's build-phase scripts, not dev commands (those
@@ -83,7 +83,7 @@ layering, and the domain rules this target merely starts up.
   `onServicesReady` hook.
 - **Only the app owns the CloudKit capability.** Keep its App Group, CloudKit
   container (`iCloud.com.stuff.where`), Push Notifications entitlement, and
-  remote-notification background mode together in `Project.swift`; widgets and
+  remote-notification background mode together in `Apps/Project.swift`; widgets and
   the share extension stay App Group-only and never open a CloudKit container.
 - **Choose the regular runtime's store explicitly.** Beta and App Store use
   `.cloudKit`; Development uses `.localOnly` unless built with

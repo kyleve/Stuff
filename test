@@ -13,8 +13,8 @@ set -euo pipefail
 #
 #   2. Scope. Running every bundle for a one-module change was the default
 #      nobody chose. With no arguments this runs only the bundles the working
-#      tree affects, derived from the two manifests — `swift package
-#      dump-package` for the library graph, Project.swift for which bundle links
+#      tree affects, derived from the manifests — `swift package
+#      dump-package` for the library graph, both projects for which bundle links
 #      which product — rather than a table here that would go stale.
 #
 #   3. Silence. A run prints nothing useful for minutes, which is unnerving for
@@ -124,7 +124,7 @@ Independent checks:
 
 Running:
   --no-build        Reuse the last build (test-without-building)
-  --no-generate     Skip `tuist generate` (assumes the project is current)
+  --no-generate     Skip `./ide --no-open` (assumes the project is current)
   --build-artifacts DIR
                     Build selected iOS schemes into DIR without running them
                     Host checks still run unless --skip-host-tests is set
@@ -327,7 +327,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
 fi
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 UNIT_SCHEME="Stuff-iOS-Tests"
 FULL_UNIT_SCHEME="Stuff-iOS-FullTests"
 SNAPSHOT_SCHEME="StuffSnapshotTests"
@@ -569,14 +569,14 @@ if [ "${#SCHEMES[@]}" -eq 0 ]; then
 fi
 
 if [ "$DO_GENERATE" = true ]; then
-    echo "==> Regenerating project (tuist generate --no-open)"
+    echo "==> Regenerating project (./ide --no-open)"
     started="$(phase_started)"
-    if mise exec -- tuist generate --no-open >"$WORKDIR/generate.log" 2>&1; then
+    if ./ide --no-open >"$WORKDIR/generate.log" 2>&1; then
         emit_phase_timing generate "$started"
     else
         status=$?
         emit_phase_timing generate "$started" "" "$status"
-        echo "error: tuist generate failed. Tail of $WORKDIR/generate.log:" >&2
+        echo "error: project generation failed. Tail of $WORKDIR/generate.log:" >&2
         tail -n 20 "$WORKDIR/generate.log" >&2
         exit "$status"
     fi
@@ -657,7 +657,7 @@ done
 # Xcode-IDE runs, but xcodebuild does not expand build-setting macros in
 # scheme environment variables, so this script resolves the concrete path
 # and delivers it via TEST_RUNNER_ like the pins above. See
-# `packageResourceEnvironment` in Project.swift for why the lookup needs an
+# `packageResourceEnvironment` in TestSuites.swift for why the lookup needs an
 # override at all (Xcode 27 beta 4's package linking orphans the resource
 # bundles copied into each .xctest).
 if [ -n "$TEST_ARTIFACTS" ]; then

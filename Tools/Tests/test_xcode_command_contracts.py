@@ -45,8 +45,17 @@ class XcodeCommandFixture:
         (self.root / ".git").mkdir()
         self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
+        self._write_executable(
+            self.root / "ide",
+            "#!/bin/bash\n"
+            'printf "ide %s\\n" "$*" >>"$TOOL_LOG"\n'
+            'exec mise exec -- tuist generate "$@"\n',
+        )
         self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
-        (self.root / "Project.swift").write_text('name: "ExampleSnapshotTests"\n')
+        (self.root / "Tests").mkdir()
+        (self.root / "Tests/Project.swift").write_text(
+            'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
+        )
         self._write_executable(
             self.root / "simulator",
             "#!/bin/bash\nprintf 'fixture-udid\\n'\n",
@@ -119,21 +128,25 @@ cat >/dev/null
 echo '{"CoreTests":["ReadTests","WriteTests"],"UITests":["ViewTests"]}'
 """,
         )
-        (self.root / "Project.swift").write_text("""
-private let groupedLibraryTestNames: Set<String> = [
+        suites = self.root / "Tuist/ProjectDescriptionHelpers/TestSuites.swift"
+        suites.parent.mkdir(parents=True, exist_ok=True)
+        suites.write_text("""
+public let groupedLibraryTestNames: Set<String> = [
     "CoreTests",
     "UITests",
 ]
+""")
+        (self.root / "Tests/Project.swift").write_text("""
 let targets = [
         unitTests(
             name: "CoreTests",
             productDependency: "Core",
-            sources: ["Core/Tests/**"],
+            sources: .paths(["//Core/Tests/**"]),
         ),
         unitTests(
             name: "UITests",
             productDependency: "UI",
-            sources: ["UI/Tests/**"],
+            sources: .paths(["//UI/Tests/**"]),
         ),
 ]
 """)
@@ -645,6 +658,23 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
+        # Older artifacts lack a suite inventory. Resolve their owners from the
+        # checkout even when the caller launched ./test outside the repository.
+        del manifest["groupedSuiteOwners"]
+        (artifacts / "manifest.json").write_text(json.dumps(manifest))
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only",
+            "UITests/ViewTests",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn(
+            "-only-testing:GroupedLibraryTests/ViewTests", fixture.command_log()
+        )
+
     def test_test_preserves_xcode_failure_through_the_progress_pipeline(self):
         fixture = self.fixture()
 
@@ -954,6 +984,7 @@ exec /usr/bin/python3 "$@"
             0, observations.returncode, observations.stdout + observations.stderr
         )
         self.assertIn("1 flaky test(s) detected", observations.stdout)
+        self.assertIn("ide --no-open", fixture.command_log().splitlines())
         self.assertIn("CoreTests/ValueTests/works()", observations.stdout)
 
         build_failure = fixture.run(

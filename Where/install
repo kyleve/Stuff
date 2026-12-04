@@ -8,7 +8,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 
 CONFIGURATION="Debug"
 SCHEME=""
@@ -137,11 +137,11 @@ if [ "$CLOUDKIT" = true ]; then
 fi
 
 if [ "$DRY_RUN" = true ]; then
-    echo "==> Would run tuist generate --no-open"
+    echo "==> Would run ./ide --no-open"
     echo "==> Would build $SCHEME ($CONFIGURATION$([ "$OPTIMIZE" = true ] && echo ', optimized')) for device"
 else
-    echo "==> tuist generate --no-open"
-    mise exec -- tuist generate --no-open >/dev/null
+    echo "==> ./ide --no-open"
+    ./ide --no-open >/dev/null
 
     echo "==> xcodebuild $SCHEME ($CONFIGURATION$([ "$OPTIMIZE" = true ] && echo ', optimized')) for device"
     mise exec -- xcodebuild build \
