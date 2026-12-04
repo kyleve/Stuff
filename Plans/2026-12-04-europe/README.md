@@ -8,7 +8,7 @@ A traveler crosses from France into Belgium on Monday. With both countries selec
 
 ## Planning checkpoint
 
-On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). The owner authorized execution on PR #655 on December 4. Reviewed the checkout and feedback at `eb5a2acdf`. Plan 01 passed with the [November evidence](evidence/README.md). Plan 02 is executing under the same authorization. Continue at its [resume point](02-country-support.md#decisions-and-resume-point).
 
 ## Coverage
 
@@ -30,7 +30,7 @@ These are the agreed choices. Codes below identify the rows in the research samp
 | United Kingdom | GBR | 4 |
 | **12 countries** | | **165** |
 
-The UK includes Northern Ireland. Include domestic European islands such as Corsica, Sicily and the Balearics, plus the Canaries, Madeira and Azores. Exclude overseas possessions. I propose excluding Caribbean Netherlands, overseas France, Crown Dependencies, Gibraltar, Ceuta and Melilla. Keep neighbors and enclaves such as Andorra, Monaco and San Marino outside coverage. Verify the actual components of each source feature. Filtering only by country code or a continental bounding box can give the wrong answer.
+The UK includes Northern Ireland. Include domestic European islands such as Corsica, Sicily and the Balearics, plus the Canaries, Madeira and Azores. Exclude overseas possessions. Exclude the Caribbean Netherlands, overseas France, Crown Dependencies and Gibraltar. The owner approved the full Spanish source including Ceuta, Melilla and nearby possessions after the trial showed that Ceuta shares a territorial polygon with the mainland. Keep neighbors and enclaves such as Andorra, Monaco and San Marino outside coverage. Verify the actual components of each source feature. Filtering only by country code or a continental bounding box can give the wrong answer.
 
 Vatican City has no picker entry. If Overture represents it separately, preserve the exclusion from Italy. If it has no separate region, follow Italy’s published geometry. A point inside that geometry may count toward Italy. Preserve any existing hole and avoid drawing a new border by hand.
 
@@ -98,8 +98,8 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 
 ## Execution order and horizon
 
-1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. This is the current planning horizon.
-2. [Ship country support](02-country-support.md). Refine this outline after documenting a suitable Overture release, measured costs and a distribution path. Keep the country list and experience fixed unless the owner changes them.
+1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. The experiment is complete.
+2. [Ship country support](02-country-support.md). This is the current planning horizon. Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
 
 ## Questions and resolutions
 
@@ -114,7 +114,10 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 
 ### Q-04
 
-**Open**. Can a pinned Overture release meet coverage, App Store redistribution and fidelity requirements together (R-01)? This blocks adoption in [02](02-country-support.md). It is the subject of [01](01-boundary-evidence.md), which can proceed once requested. Record the result here and revisit the source if it fails.
+**Closed for feasibility, December 4**. [Plan 01](01-boundary-evidence.md) established a distribution path and exact tracking conversion with Overture 2026-11-18.0. [Plan 02](02-country-support.md) owns full verification before shipping.
+
+- **Q-08 · closed**. The owner approved preserving the [measured overlaps](evidence/README.md) with existing caller priority. Keep a stable catalog order for production and reject unreviewed overlaps or gaps. A changed tracked set can change the winning country. This applies to R-01 and R-02.
+- **Q-09 · closed**. The owner revised Q-01 during execution to include all Spanish components (R-01). Both decisions are reflected in the release checks. No other exclusions changed.
 
 ## Plan review and delivery
 
@@ -124,6 +127,6 @@ The December 4 follow-up review checked changes since `e43bc51e1` against the sa
 
 Read the three inline comments on PR head `6bce035d4` on December 4 at 22:19 UTC. Rechecked both plans against the generator, defaults and release checks. EU retirement now precedes activation, San Marino supplies an unconditional enclave check, and the experiment ends on evidence or a documented blocker. These revisions leave the 12 choices and accuracy requirement intact.
 
-Plan 01 is ready for execution when requested. Plan 02 remains an outline pending Q-04. Implementation has not started. Geometry, redistribution and runtime behavior remain unverified.
+On December 4 the execution review at `eb5a2acdf` advanced the horizon to plan 02. Checked dependencies, country and overlap decisions, existing release recovery, version gates, acceptance and recovery. Keep the North American lock independently replayable. The European source needs its own pins because it preserves overlapping polygons. Runtime and public distribution checks remain with 02.
 
 [Planning review on GitHub](https://github.com/kyleve/Stuff/pull/655)

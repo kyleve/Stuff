@@ -1,6 +1,6 @@
 # 01 — Validate Overture boundaries for App Store distribution
 
-- Status: ready
+- Status: complete
 - Depends on: None
 - [Overview and decisions](README.md) · [Next plan](02-country-support.md)
 
@@ -49,12 +49,12 @@ The driver is an experiment deliverable. Write deterministic encoded geometries,
 - R-02. Record which probes must become regression fixtures. Use San Marino to test a required exclusion within Italy regardless of the Vatican result. If results disagree, explain the water, perspective, source or conversion difference. Do not silently reduce coverage or accuracy.
 - Verify the tracked diff with `git status --short` and `git diff --check`. Retain the method, decision and permitted evidence here. Keep large or restricted inputs outside Git. On interruption reuse only hash-verified inputs in a fresh output directory. Retain the permitted replay inputs in the external cache. Remove disposable scratch products after recording results. There is no production adoption to undo.
 
-## Decisions, progress and resume point
+## Execution record and outcome
 
-On December 4 the owner selected Overture for the 12 countries and confirmed the eventual App Store release. This resolves source preference. Suitability remains open. No experiment has run.
+**Pass for rollout refinement on December 4, 2026.** [Results and distribution assessment](evidence/README.md) · [reproduction](evidence/replay.md) · [inventory and hashes](evidence/november.json) · [PR #655](https://github.com/kyleve/Stuff/pull/655).
 
-- [ ] Inventory both roles and document an App Store distribution path.
-- [ ] Convert the four-country sample, replay it from cache and compare results.
-- [ ] Record evidence and disposition, review and publish. Revisit Q-04 and refine plan 02 only if supported.
+At `eb5a2acdf` the converter discovery command above passed 14 tests. The planned joint conversion failed on real publisher overlaps. Individual simplification broke other borders. The revised four-country trial retained all vertices, certified zero tracking displacement and replayed identically. Use the linked reproduction steps for the actual driver. The inventory retains the original Spanish expectations to expose the scope change.
 
-Resume after an execution request by checking the roster and selecting a pinned release. Record results, limitations and the review link here.
+The owner approved the full Spanish source and keeping reviewed overlaps with existing first-match priority. The public distribution proposal is feasible subject to release verification. Review checked source identities, both role filters, certificates, replay and the limits of the license assessment. No app resources changed in this experiment.
+
+Complete. Continue authorized work in [02](02-country-support.md). Verify the full release and actual distribution materials there.

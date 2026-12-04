@@ -1,14 +1,16 @@
 # 02 — Ship country tracking and retire the EU outline
 
-- Status: outline
+- Status: executing
 - Depends on: [01 — Boundary evidence](01-boundary-evidence.md), with a viable Overture release and App Store distribution path
 - [Overview](README.md) · [Coverage](README.md#coverage) · [Requirements](README.md#requirements) · [Limits](README.md#limits)
 
 A person can pick France and the UK, travel offline, correct a day and reopen the same history after restoring a backup. They can still find Ontario under Canada. A visit to an excluded neighbor stays outside the supported set. All three stories and X-01–03 apply.
 
-## Refinement trigger
+## Execution decisions
 
-After 01, check [Q-04](README.md#q-04) against the Overture inventory, [distribution assessment](01-boundary-evidence.md#app-store-distribution), sample certificates and costs. A negative or inconclusive result leaves this outline pending. Resolve the named gap or revisit the [source decision](README.md#if-overture-fails) before changing providers. Return any change to territory coverage or water behavior for a product decision. Once supported, expand this file with concrete inputs, commands, failure recovery and acceptance fixtures. Recheck current compatibility versions and local contracts before marking ready.
+[01 passed](evidence/README.md). On December 4 the owner approved keeping the four territorial overlaps and all Spanish possessions in the pinned source. Retain every tracking vertex, prove exact round trips and pin reviewed inputs so changed boundaries, including new gaps, fail closed. Check known overlaps and interior, border, water, island and exclusion probes on refresh. Production follows stable manifest order. Exercise both caller orders and single-country tracking. Preserve North American release validation and use a separate versioned European input set to avoid re-downloading unchanged North American data.
+
+Use stable lowercase country codes, a Europe browse group and direct country rows. Keep the existing postal search priority. Test a saved EU-only selection against the no-active-choices fallback. Keep the public European database separable, with its own notice and a recipient-accessible release copy. Hold App Store distribution until its actual links, credits and terms are verified.
 
 ## Proposed implementation order
 
@@ -65,4 +67,6 @@ Start from the [RegionKit checks](../../Where/RegionKit/README.md#testing) at re
 
 ## Decisions and resume point
 
-December 4, 2026. [Q-01 through Q-03](README.md#questions-and-resolutions) set the list, retirement and selection rules. Q-06 selects Overture subject to Q-04, including App Store distribution. The proposed IDs, browse layout and stale-selection fallback remain implementation choices. Nothing has shipped. Resume at the refinement trigger after 01 and a new execution request.
+December 4. The user authorized execution in [PR #655](https://github.com/kyleve/Stuff/pull/655). The plan passed readiness review after incorporating Q-08 and Q-09. Start with retirement. Record each verified commit and remaining checks here.
+
+From the repository root run `ruby Tools/Tests/generate_regions_test.rb`, `ruby Tools/Tests/region_release_test.rb`, `ruby Where/RegionKit/Tools/generate-regions.rb --check`, GIS discovery from 01, `./test RegionKitTests WhereCoreTests WhereUITests WhereIntentsTests WhereTests` and affected image suites via `./test --snapshots` with suite selection. Check `./swiftformat --lint`, `./xcstrings --lint`, `./sync-agents --check` and whitespace. Repeat release generation offline after interruption, compare hashes, and restore the previous complete input set if validation fails before publication. Keep older published IDs readable. Report device-only gaps separately.

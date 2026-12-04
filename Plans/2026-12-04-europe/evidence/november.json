@@ -1,0 +1,869 @@
+{
+  "inventory": {
+    "AD": {
+      "areas": [
+        {
+          "bounds": [
+            1.4077997,
+            42.4288238,
+            1.786647,
+            42.6558959
+          ],
+          "group": 12,
+          "holes": 0,
+          "id": "37abbf42-9b55-4a53-8f41-abb069915642",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r9407@95",
+          "parts": 1,
+          "sha256": "758e0c6850ec448688e940db039ea610a2ad654d04a30e8b2736f84c8ba12ff3",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 9,
+          "vertices": 2499
+        }
+      ],
+      "division": "c8ddabc7-8bd8-4a96-afe1-853d2c1fdb7d",
+      "perspectives": null
+    },
+    "AT": {
+      "areas": [
+        {
+          "bounds": [
+            9.5307327,
+            46.3722987,
+            17.160776,
+            49.0205249
+          ],
+          "group": 55,
+          "holes": 0,
+          "id": "2a0e60c1-1e67-4a09-84a3-603bd8124c5c",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r16239@1491",
+          "parts": 2,
+          "sha256": "3467a720c85029d74082f09a856d9e8659b10151831d381e0014d1f5a406d937",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 126992
+        }
+      ],
+      "division": "ddfa4a50-340b-4432-abe4-215c72e6ebca",
+      "perspectives": null
+    },
+    "BE": {
+      "areas": [
+        {
+          "bounds": [
+            2.545539262351147,
+            49.4969821,
+            6.408097,
+            51.5051145
+          ],
+          "group": 15,
+          "holes": 13,
+          "id": "3ecc80d6-c29d-4e2c-924c-923a832fe985",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r52411@1119",
+          "parts": 23,
+          "sha256": "b9b79e467f1e3b8a19fd819c0c2e4f1e5763feee6bc12be338a4a34a9edae497",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 52609
+        },
+        {
+          "bounds": [
+            2.3889137,
+            49.4969821,
+            6.408097,
+            51.550781
+          ],
+          "group": 15,
+          "holes": 13,
+          "id": "c052271a-8812-4c0a-8ddc-12ba015fbad5",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r52411@1119",
+          "parts": 23,
+          "sha256": "dc51a328efc6c14b51777b80786d359142f4ad6c63ef71501c60ba93f32b2806",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 52726
+        }
+      ],
+      "division": "3b17bdf3-f498-4c72-a5ff-8b281a9ee37d",
+      "perspectives": null
+    },
+    "CH": {
+      "areas": [
+        {
+          "bounds": [
+            5.955902,
+            45.8179585,
+            10.4921713,
+            47.8084543
+          ],
+          "group": 30,
+          "holes": 2,
+          "id": "508f8d1f-2491-437c-b857-f44ccc0446ad",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r51701@678",
+          "parts": 1,
+          "sha256": "d186dd5490d5e6b9e0f453beedb51fd8a923be7ba6f64094e64f35d6c777ad0e",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 52357
+        }
+      ],
+      "division": "b9aa06a1-b832-451f-bcf2-051719e749dd",
+      "perspectives": null
+    },
+    "DE": {
+      "areas": [
+        {
+          "bounds": [
+            5.8663153,
+            47.2701114,
+            15.0419309,
+            55.058541
+          ],
+          "group": 53,
+          "holes": 1,
+          "id": "cb304648-1138-4527-a0e0-00bbe7c872a9",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r51477@2181",
+          "parts": 98,
+          "sha256": "5aaf7b8fd1813ab57921351072ae50849672f29fe501d994370f7f9342ea6990",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 160323
+        },
+        {
+          "bounds": [
+            5.8663153,
+            47.2701114,
+            15.0419309,
+            55.099161
+          ],
+          "group": 53,
+          "holes": 1,
+          "id": "d95d3f8a-a2f4-4436-b0e4-a3a86d15008e",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r51477@2181",
+          "parts": 8,
+          "sha256": "fadb039b2c60525e95042ec24b05a79c1da95f5dc4c74c5fffe8d5a43049d9ca",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 159158
+        }
+      ],
+      "division": "567d1698-7209-4b94-b7b8-0bc71bde0104",
+      "perspectives": null
+    },
+    "ES": {
+      "areas": [
+        {
+          "bounds": [
+            -18.3936845,
+            27.4335426,
+            4.5918885,
+            43.9933088
+          ],
+          "group": 40,
+          "holes": 0,
+          "id": "673f13eb-704d-4d7b-b855-6e414920a19e",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r1311341@937",
+          "parts": 17,
+          "sha256": "5063ebec3ed295051f34aae271e251e2a18b964b40fb9d739b9ae85ebfe18a5c",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 30952
+        },
+        {
+          "bounds": [
+            -18.156761,
+            27.6377389,
+            4.328026,
+            43.7903502
+          ],
+          "group": 40,
+          "holes": 0,
+          "id": "d7c5e5ff-be46-455a-a6b6-965760e3a336",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r1311341@937",
+          "parts": 74,
+          "sha256": "2f0ff48de4035f19cffc2630255a3d8166e6e35ce9c521344c252a380ad8bd1a",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 30199
+        }
+      ],
+      "division": "a1848d2c-d37f-4009-9410-e13a97d9e6ae",
+      "perspectives": null
+    },
+    "FR": {
+      "areas": [
+        {
+          "bounds": [
+            -5.1412766,
+            41.333446,
+            9.5600125,
+            51.08896112018817
+          ],
+          "group": 22,
+          "holes": 1,
+          "id": "166e386a-2b15-45b0-9b23-fb0260657b7b",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r2202162@756",
+          "parts": 119,
+          "sha256": "66e4aaa40cf405be1ee61be96b47fcd275e34be8d9011e4e7f4e9a985e806e27",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 75530
+        },
+        {
+          "bounds": [
+            -5.4517733,
+            41.2611155,
+            9.8282225,
+            51.3055721
+          ],
+          "group": 22,
+          "holes": 1,
+          "id": "51bc7545-7602-435d-8b11-90117246a387",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r2202162@756",
+          "parts": 2,
+          "sha256": "038a8614646efa01d811b73fe5070fc7296b9412b87fef4801c5608de4a679dd",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 79993
+        }
+      ],
+      "division": "6fc195b5-361b-487d-99a9-debff18b67c7",
+      "perspectives": null
+    },
+    "GB": {
+      "areas": [
+        {
+          "bounds": [
+            -8.6500072,
+            49.8831817,
+            1.7631985,
+            60.8563723
+          ],
+          "group": 42,
+          "holes": 0,
+          "id": "652da101-1a39-425a-bcae-f979d9ef8290",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r62149@887",
+          "parts": 703,
+          "sha256": "2e330c7876719006a1c449f9a2317d155a79915975d2985a849796f510c6d510",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 12,
+          "vertices": 30845
+        },
+        {
+          "bounds": [
+            -14.015517,
+            49.674,
+            2.0919117,
+            61.061
+          ],
+          "group": 63,
+          "holes": 0,
+          "id": "b1831b6d-1a3f-4941-abca-0b9418a0d6db",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r62149@887",
+          "parts": 5,
+          "sha256": "decdd4e108e7bd70398112a51525a32b543c835a18f9b94fda56591be0130345",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 12,
+          "vertices": 38407
+        }
+      ],
+      "division": "ce3429b1-d5c6-4763-91e7-0107e26d613e",
+      "perspectives": null
+    },
+    "IE": {
+      "areas": [
+        {
+          "bounds": [
+            -11.0133788,
+            51.222,
+            -5.6582363,
+            55.636
+          ],
+          "group": 48,
+          "holes": 0,
+          "id": "13937e60-4589-483f-b6c6-5c563eae356f",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r62273@737",
+          "parts": 1,
+          "sha256": "b81c6e9b1f0c3bab77f3a3d43d29cdd3f9b1c6d022e6e5efae4a882c27b6fcb4",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 12,
+          "vertices": 23815
+        },
+        {
+          "bounds": [
+            -10.6626169,
+            51.4200431,
+            -5.9945041,
+            55.4352632
+          ],
+          "group": 48,
+          "holes": 0,
+          "id": "b3665adc-160f-4e7d-b05f-0b9a973dd04c",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r62273@737",
+          "parts": 281,
+          "sha256": "06782ba927066240701e3c5aedafcb1ac37405cb3e0fb7ada4bbcb06a9f09fbe",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 12,
+          "vertices": 21991
+        }
+      ],
+      "division": "26eb817c-9361-444c-87f8-892d107b0c97",
+      "perspectives": null
+    },
+    "IT": {
+      "areas": [
+        {
+          "bounds": [
+            6.6272658,
+            35.493002,
+            18.5188369,
+            47.0921485
+          ],
+          "group": 38,
+          "holes": 2,
+          "id": "678c68ad-ae0d-4aeb-aa7c-03c413b5d32c",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r365331@585",
+          "parts": 88,
+          "sha256": "64e6f13bdcc46a974f2d42abab2ebbec500aa63f11da3850496f5fb29b925b42",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 75814
+        },
+        {
+          "bounds": [
+            6.6272658,
+            35.2889616,
+            18.7844746,
+            47.0921485
+          ],
+          "group": 38,
+          "holes": 2,
+          "id": "b08b431b-cfa6-4bdb-8959-1d9980739ff8",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r365331@585",
+          "parts": 6,
+          "sha256": "a4b949967b059a45eae1597dd7458d68b4380f268542ed90a2519f83492b6222",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 76396
+        }
+      ],
+      "division": "ce63abf0-b955-4f29-b40a-20c569b53da4",
+      "perspectives": null
+    },
+    "LU": {
+      "areas": [
+        {
+          "bounds": [
+            5.7356988,
+            49.4478587,
+            6.5312481,
+            50.1827989
+          ],
+          "group": 24,
+          "holes": 0,
+          "id": "2eb59c99-97e6-4885-aa69-d2692025757b",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r2171347@164",
+          "parts": 1,
+          "sha256": "9f8b8d02067c8ae3dc53d4f6bf5501935d18bb4b0f9baa828fcc067052fd4e41",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 11,
+          "vertices": 18081
+        }
+      ],
+      "division": "4e4c6e15-5f5d-40ca-93ad-6f0931ed0cd9",
+      "perspectives": null
+    },
+    "MC": {
+      "areas": [
+        {
+          "bounds": [
+            7.4090279,
+            43.72641201285299,
+            7.441000907673083,
+            43.7519173
+          ],
+          "group": 15,
+          "holes": 0,
+          "id": "0b88c2ba-94d4-4207-9937-4b6e99a16885",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r1124039@75",
+          "parts": 1,
+          "sha256": "9956046bda5812a7d76d2e7e683e8e3ad02ed8984fbdf28ae666d8f9a1a4fca2",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 9,
+          "vertices": 308
+        },
+        {
+          "bounds": [
+            7.4090279,
+            43.5165358,
+            7.5329917,
+            43.7519173
+          ],
+          "group": 14,
+          "holes": 0,
+          "id": "4fd509b7-ada1-4080-8033-20f4d76199c1",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r1124039@75",
+          "parts": 1,
+          "sha256": "29d00f7e3f8dfd7838c4d3192347657d46310cd4f11618c503889212d8be5d44",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 9,
+          "vertices": 520
+        }
+      ],
+      "division": "8c379db3-e741-4766-95c9-ee2a7d92d984",
+      "perspectives": null
+    },
+    "NL": {
+      "areas": [
+        {
+          "bounds": [
+            3.0807927,
+            50.7503658,
+            7.2274985,
+            53.748815
+          ],
+          "group": 56,
+          "holes": 22,
+          "id": "0d105a92-e7bc-4f14-8ea2-8f111f338e36",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r2323309@310",
+          "parts": 9,
+          "sha256": "86d5afbd48b72deb90a007a4005036e41489eb3380d11f47b080eb261ea19792",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 33434
+        },
+        {
+          "bounds": [
+            3.358384,
+            50.7503658,
+            7.2274985,
+            53.5534866
+          ],
+          "group": 50,
+          "holes": 22,
+          "id": "acba3187-ea68-4a70-9fe3-5fb102000afc",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00003-6cff5452-84f7-520d-9442-12e84ba1da82-c000.zstd.parquet",
+          "osm": "r2323309@310",
+          "parts": 37,
+          "sha256": "f9ed6fc7dbac35d8c6b78d39910b227e0d273557d3186265f2a08051adac0a63",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 13,
+          "vertices": 34044
+        }
+      ],
+      "division": "08dcf896-627e-46e8-9439-3d905390b7c3",
+      "perspectives": null
+    },
+    "PT": {
+      "areas": [
+        {
+          "bounds": [
+            -31.5575303,
+            29.828247,
+            -6.1891593,
+            42.1543112
+          ],
+          "group": 23,
+          "holes": 0,
+          "id": "b254ddae-9b0d-4c0f-84a6-c68371ed73bd",
+          "is_land": false,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r295480@313",
+          "parts": 6,
+          "sha256": "656789f02de0fff93a45c8921c3fd4acecf244cc827c64d9705a42fb62cee134",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 11,
+          "vertices": 16882
+        },
+        {
+          "bounds": [
+            -31.2688154,
+            30.0323334,
+            -6.1891593,
+            42.1543112
+          ],
+          "group": 23,
+          "holes": 0,
+          "id": "c9e0e11a-7348-46ed-96ff-e1fe21120d48",
+          "is_land": true,
+          "is_territorial": false,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00001-b0bcdf3c-4a31-5fa2-b613-95a74afe0693-c000.zstd.parquet",
+          "osm": "r295480@313",
+          "parts": 39,
+          "sha256": "559eea4b892c21878791a7b5a9e23bc385143e71bd23ac4b2fb2a955701de84d",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 14,
+          "vertices": 16279
+        }
+      ],
+      "division": "ae51c810-75b9-4be9-87d2-65238a469505",
+      "perspectives": null
+    },
+    "SM": {
+      "areas": [
+        {
+          "bounds": [
+            12.402433,
+            43.893632,
+            12.5169591,
+            43.992042
+          ],
+          "group": 50,
+          "holes": 0,
+          "id": "31785ed8-d1ab-4bd3-beb0-8a0e929c680c",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r54624@97",
+          "parts": 1,
+          "sha256": "1cb0657b56e027789c209098cd3cbe2fd786aab9d314cfeb6819f929ed925296",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 9,
+          "vertices": 1038
+        }
+      ],
+      "division": "b25f1541-0e46-45fe-81a0-25432ef4a86a",
+      "perspectives": null
+    },
+    "VA": {
+      "areas": [
+        {
+          "bounds": [
+            12.4457878,
+            41.9002048,
+            12.4583653,
+            41.9073829
+          ],
+          "group": 36,
+          "holes": 0,
+          "id": "919fe895-a910-4126-9582-5ffd7bfe022d",
+          "is_land": true,
+          "is_territorial": true,
+          "key": "release/2026-11-18.0/theme=divisions/type=division_area/part-00002-719749a2-cf4d-514c-996c-0d717c9ce1c7-c000.zstd.parquet",
+          "osm": "r36989@119",
+          "parts": 1,
+          "sha256": "d4bead839eec1ff76c90be070d9c2973b7937de612421b64661726c18f68fda7",
+          "source_date": "2026-11-09T00:00:00Z",
+          "version": 10,
+          "vertices": 257
+        }
+      ],
+      "division": "50127dcb-ba6f-4a46-a158-674e2d77b719",
+      "perspectives": null
+    }
+  },
+  "probes": {
+    "Ajaccio": [
+      8.7386,
+      41.9192,
+      "FR"
+    ],
+    "Amsterdam": [
+      4.9,
+      52.37,
+      "NL"
+    ],
+    "Andorra": [
+      1.5228,
+      42.5063,
+      ""
+    ],
+    "Annemasse": [
+      6.234,
+      46.195,
+      "FR"
+    ],
+    "Atlantic": [
+      -20,
+      45,
+      ""
+    ],
+    "Belfast": [
+      -5.93,
+      54.6,
+      "GB"
+    ],
+    "Berlin": [
+      13.405,
+      52.52,
+      "DE"
+    ],
+    "Bern": [
+      7.447,
+      46.948,
+      "CH"
+    ],
+    "Bonaire": [
+      -68.27,
+      12.15,
+      ""
+    ],
+    "Brussels": [
+      4.35,
+      50.85,
+      "BE"
+    ],
+    "Cayenne": [
+      -52.33,
+      4.94,
+      ""
+    ],
+    "Ceuta": [
+      -5.316,
+      35.889,
+      ""
+    ],
+    "Dublin": [
+      -6.26,
+      53.35,
+      "IE"
+    ],
+    "Funchal": [
+      -16.91,
+      32.65,
+      "PT"
+    ],
+    "Geneva": [
+      6.143,
+      46.204,
+      "CH"
+    ],
+    "Gibraltar": [
+      -5.35,
+      36.14,
+      ""
+    ],
+    "Jersey": [
+      -2.13,
+      49.21,
+      ""
+    ],
+    "Las Palmas": [
+      -15.43,
+      28.12,
+      "ES"
+    ],
+    "Lisbon": [
+      -9.14,
+      38.72,
+      "PT"
+    ],
+    "London": [
+      -0.1276,
+      51.507,
+      "GB"
+    ],
+    "Luxembourg": [
+      6.13,
+      49.61,
+      "LU"
+    ],
+    "Madrid": [
+      -3.7,
+      40.42,
+      "ES"
+    ],
+    "Melilla": [
+      -2.938,
+      35.292,
+      ""
+    ],
+    "Monaco": [
+      7.424,
+      43.738,
+      ""
+    ],
+    "Palermo": [
+      13.361,
+      38.116,
+      "IT"
+    ],
+    "Palma": [
+      2.65,
+      39.57,
+      "ES"
+    ],
+    "Paris": [
+      2.3522,
+      48.8566,
+      "FR"
+    ],
+    "Ponta Delgada": [
+      -25.67,
+      37.74,
+      "PT"
+    ],
+    "Rome": [
+      12.4964,
+      41.9028,
+      "IT"
+    ],
+    "San Marino": [
+      12.447,
+      43.936,
+      ""
+    ],
+    "Stornoway": [
+      -6.39,
+      58.21,
+      "GB"
+    ],
+    "Vatican": [
+      12.4534,
+      41.9033,
+      ""
+    ],
+    "Vienna": [
+      16.37,
+      48.21,
+      "AT"
+    ],
+    "off Nice": [
+      7.27,
+      43.66,
+      "FR",
+      ""
+    ]
+  },
+  "release": "2026-11-18.0",
+  "sample": {
+    "display": {
+      "CH": {
+        "bytes": 212172,
+        "encoded": "ac8c7aa893670a2e8f9bb0a2a21b0e16c846d97f82526ebff6863eda3d36a6fb",
+        "holes": 2,
+        "parts": 1,
+        "source": "d186dd5490d5e6b9e0f453beedb51fd8a923be7ba6f64094e64f35d6c777ad0e",
+        "vertices": 52357
+      },
+      "FR": {
+        "bytes": 314678,
+        "encoded": "22607e07dd362c4b5259807f34e4762dcd098dbb0e2952f22254127d2ba418ec",
+        "holes": 1,
+        "parts": 119,
+        "source": "66e4aaa40cf405be1ee61be96b47fcd275e34be8d9011e4e7f4e9a985e806e27",
+        "vertices": 75530
+      },
+      "IT": {
+        "bytes": 307447,
+        "encoded": "48b8f444a5b73b7eb705025075390f457b2fdbedf02abb92fd5335c13815fca4",
+        "holes": 2,
+        "parts": 88,
+        "source": "64e6f13bdcc46a974f2d42abab2ebbec500aa63f11da3850496f5fb29b925b42",
+        "vertices": 75814
+      },
+      "PT": {
+        "bytes": 72416,
+        "encoded": "b922344e8131332fc9a86dfa4a5bfacb5087181ab8f686e85ad91bb7bc93b48c",
+        "holes": 0,
+        "parts": 39,
+        "source": "559eea4b892c21878791a7b5a9e23bc385143e71bd23ac4b2fb2a955701de84d",
+        "vertices": 16279
+      }
+    },
+    "tracking": {
+      "CH": {
+        "bytes": 212172,
+        "encoded": "ac8c7aa893670a2e8f9bb0a2a21b0e16c846d97f82526ebff6863eda3d36a6fb",
+        "holes": 2,
+        "metres": 0.0,
+        "parts": 1,
+        "source": "d186dd5490d5e6b9e0f453beedb51fd8a923be7ba6f64094e64f35d6c777ad0e",
+        "vertices": 52357
+      },
+      "FR": {
+        "bytes": 337779,
+        "encoded": "eb52764bde5eb00436cf02decfbabfbf33d9eea19aaec64a316b7e507e63747a",
+        "holes": 1,
+        "metres": 0.0,
+        "parts": 2,
+        "source": "038a8614646efa01d811b73fe5070fc7296b9412b87fef4801c5608de4a679dd",
+        "vertices": 79993
+      },
+      "IT": {
+        "bytes": 310417,
+        "encoded": "5b02ea4f2ed9afa8c6723c7d3d956d92dd1dec224d8e8139fbe4c96243c905f5",
+        "holes": 2,
+        "metres": 0.0,
+        "parts": 6,
+        "source": "a4b949967b059a45eae1597dd7458d68b4380f268542ed90a2519f83492b6222",
+        "vertices": 76396
+      },
+      "PT": {
+        "bytes": 75906,
+        "encoded": "0fb3134a67ff6dbfb3a41c1eadc31d138ae5545ff517728885d21280a4e173dc",
+        "holes": 0,
+        "metres": 0.0,
+        "parts": 6,
+        "source": "656789f02de0fff93a45c8921c3fd4acecf244cc827c64d9705a42fb62cee134",
+        "vertices": 16882
+      }
+    }
+  },
+  "schema": "2.0.0"
+}
