@@ -172,6 +172,8 @@ let project = Project(
             sources: .paths(["//Shared/Periscope/PeriscopeTools/Tests/**"]),
             extraPackageProducts: [
                 "AccessibilitySnapshotParser",
+                "BroadwayCore",
+                "BroadwayUI",
                 "PeriscopeCore",
                 "PeriscopeUI",
             ],
@@ -189,6 +191,7 @@ let project = Project(
             productDependency: "Flyover",
             sources: .paths(["//Shared/Flyover/Tests/**"]),
             resources: [.glob(pattern: "//Shared/Flyover/Tests/Fixtures/*.json")],
+            extraPackageProducts: ["BroadwayCore", "SnapshotKit"],
         ),
         unitTests(
             name: "SnapshotKitTests",
@@ -196,33 +199,28 @@ let project = Project(
             productDependency: "SnapshotKit",
             sources: .paths(["//Shared/SnapshotKit/Tests/**"]),
         ),
-        // The capture/compare pipeline's own regression tests. They render
-        // through `renderSnapshotImage` (so they need the `StuffTestHost` key
-        // window) but assert on probed pixels rather than LFS reference images,
-        // so — unlike `StuffSnapshotTests` — this bundle is fast, has no
-        // `__Snapshots__/`, and runs in the `Stuff-iOS-FullTests` scheme /
-        // `test` CI job. `SnapshotKitTesting` embeds its dependency closure
-        // (SnapshotKit, SnapshotTesting, AccessibilitySnapshot) into the
-        // `.xctest`. Each hosted bundle resolves capture reads and writes
-        // through its own SnapshotKit image.
+        // Pixel probes need the host window but no reference images, so they run
+        // with the ordinary tests.
         unitTests(
             name: "SnapshotKitTestingTests",
             bundleIdSuffix: "snapshotkittesting",
             productDependency: "SnapshotKitTesting",
             sources: .paths(["//Shared/SnapshotKitTesting/Tests/**"]),
-            extraPackageProducts: ["SFSafeSymbols"],
+            extraPackageProducts: ["SFSafeSymbols", "SnapshotKit"],
         ),
         unitTests(
             name: "RegionKitTests",
             bundleIdSuffix: "regionkit",
             productDependency: "RegionKit",
             sources: .paths(["//Where/RegionKit/Tests/**"]),
+            extraPackageProducts: ["PeriscopeCore"],
         ),
         unitTests(
             name: "InstallerKitUITests",
             bundleIdSuffix: "installerkitui",
             productDependency: "InstallerKitUI",
             sources: .paths(["//Shared/InstallerKitUI/Tests/**"]),
+            extraPackageProducts: ["BroadwayCore", "InstallerKit"],
         ),
         unitTests(
             name: "InstallerKitTests",
@@ -236,7 +234,7 @@ let project = Project(
             productDependency: "WhereCore",
             sources: .paths(["//Where/WhereCore/Tests/**/*.swift"]),
             resources: [.folderReference(path: "//Where/WhereCore/Tests/Fixtures/Flights")],
-            extraPackageProducts: ["RegionKit"],
+            extraPackageProducts: ["InstallerKit", "PeriscopeCore", "RegionKit"],
         ),
         unitTests(
             name: "WherePresentationTests",
@@ -259,36 +257,34 @@ let project = Project(
             sources: .paths(["//Where/WhereUI/Tests/**"]),
             // The parser initializes SwiftUI accessibility for hosted interaction tests,
             // including on fresh CI simulators with no accessibility tooling attached.
-            extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
+            extraPackageProducts: [
+                "AccessibilitySnapshotParser",
+                "BroadwayCore",
+                "BroadwayUI",
+                "CreditKit",
+                "Flyover",
+                "Inspector",
+                "InstallerKit",
+                "InstallerKitUI",
+                "LifecycleKit",
+                "PeriscopeCore",
+                "PeriscopeTools",
+                "RegionKit",
+                "SnapshotKit",
+                "WhereCore",
+                "WherePresentation",
+            ],
         ),
         unitTests(
             name: "WhereIntentsTests",
             bundleIdSuffix: "whereintents",
             productDependency: "WhereIntents",
             sources: .paths(["//Where/WhereIntents/Tests/**"]),
+            extraPackageProducts: ["PeriscopeCore", "RegionKit", "WhereCore"],
         ),
-        // Workspace.swift runs the image bundles together. Each module links its
-        // own dependencies and records references beside the calling source file.
-        //
-        // Separate bundles are safe here because each `.xctest` gets its own
-        // `StuffTestHost` process: measured on Xcode 27 by probing
-        // `ProcessInfo.processIdentifier` from two bundles in one scheme, which
-        // reported different PIDs on both a filtered and a full unfiltered run.
-        // That matters specifically for these bundles, because each statically
-        // embeds its own copy of `SnapshotKitTesting`, whose capture state is
-        // module-global and therefore per copy (`_swizzleDepth` and the
-        // override globals in `SafeAreaInsetsSwizzling.swift`,
-        // `SnapshotCaptureLock`, the `UIView` category). Co-loaded into one
-        // process those copies would fight over the single `UIView` method
-        // exchange; in separate processes each is genuinely process-wide, as
-        // its docs claim. If a future toolchain ever starts sharing one host
-        // process across bundles, re-measure before adding another.
-        //
-        // `SnapshotCaptureFlagProbeTests` (in WhereUISnapshotTests) pins the
-        // pipeline's `traitOverrides` write reaching a WhereUI-defined view's
-        // `\.isCapturingSnapshot` read, so a toolchain that stopped coalescing
-        // the two SnapshotKit copies in that bundle would fail loudly rather
-        // than silently returning defaults.
+        // Xcode runs each snapshot bundle in a separate host process. That keeps
+        // SnapshotKitTesting’s lock and UIKit swizzle state local to one capture
+        // pipeline. Recheck process isolation if the runner starts sharing hosts.
         unitTests(
             name: "WhereUISnapshotTests",
             bundleIdSuffix: "whereui.snapshot",
@@ -299,7 +295,13 @@ let project = Project(
                 "//Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
                 "//Where/WhereUI/Tests/Support/TestStore.swift",
             ]),
-            extraPackageProducts: ["SnapshotKitTesting"],
+            extraPackageProducts: [
+                "Flyover",
+                "SnapshotKit",
+                "SnapshotKitTesting",
+                "WhereCore",
+                "WhereWidgetUI",
+            ],
             environmentVariables: snapshotEnvironment,
         ),
         unitTests(
@@ -327,7 +329,7 @@ let project = Project(
             bundleIdSuffix: "flyover.snapshot",
             productDependency: "Flyover",
             sources: .paths(["//Shared/Flyover/SnapshotTests/**"]),
-            extraPackageProducts: ["SnapshotKitTesting"],
+            extraPackageProducts: ["SFSafeSymbols", "SnapshotKit", "SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
         unitTests(
@@ -335,7 +337,7 @@ let project = Project(
             bundleIdSuffix: "periscopetools.snapshot",
             productDependency: "PeriscopeTools",
             sources: .paths(["//Shared/Periscope/PeriscopeTools/SnapshotTests/**"]),
-            extraPackageProducts: ["SnapshotKitTesting"],
+            extraPackageProducts: ["PeriscopeCore", "SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
         unitTests(

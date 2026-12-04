@@ -2,6 +2,17 @@
 
 `BumperBowling.swift` turns documented module boundaries and classified-event authoring rules into source-level checks. The Where architecture rules scan production sources. The Periscope authoring rules also scan affected test targets.
 
+## Direct imports
+
+Each target declares the modules it imports within the build graph. CircleCI
+runs Tuist's implicit dependency inspection. Tuist treats the local package
+as external, so [Tool Tests](../Tools/Tests/test_direct_imports.py) also check
+Swift imports against each owning target's direct dependencies. The mutation
+test covers a shared source whose second owner can only reach a module transitively.
+This check considers all conditional branches together. It recognizes repository
+modules and external products named by at least one dependency. It cannot identify
+an external module absent from every declaration or named differently from its product.
+
 ## Classified Periscope events
 
 Repository scopes use `@LogScope`. Their direct nested event structs use `@LogEvent`, and `@LogField` appears only in those event structs.

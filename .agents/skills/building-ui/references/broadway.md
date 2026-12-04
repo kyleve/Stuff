@@ -2,9 +2,7 @@
 
 ## Build appearance through Broadway
 
-Before adding dependencies, read the root static-linking tripwire. If a
-consumer already receives Broadway through another product, use that product's
-exported root seam and do not link `BroadwayCore` or `BroadwayUI` again.
+If a target imports Broadway, follow the [direct dependency guidance](../../../../.agents/references/targets.md#direct-dependencies-and-type-identity).
 
 For a module that owns a design language:
 

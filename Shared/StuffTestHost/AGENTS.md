@@ -17,7 +17,7 @@ Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build system,
 The host depends on `TestHostSupport` and nothing else. It embeds no resource bundles.
 
 Tuist generates the resource accessors for the libraries a test bundle links.
-Resolve a missing resource at its owning library or bundle. Follow the [double-linking rule](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries) when adding test dependencies.
+Resolve a missing resource at its owning library or bundle.
 
 ## Testing
 

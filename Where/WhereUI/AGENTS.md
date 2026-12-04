@@ -37,5 +37,5 @@ Read the matching instructions before changing or reviewing that behavior, inclu
   domain logic — see [Scopes and the launch](../Guidance/launch.md#scopes-and-the-launch).
 - Inject app and isolated worlds through `whereEnvironment(_:)`. Derive the app session, demo status, theme, and region styles from one model. Isolated hosts supply their session and clear inherited updates and developer tools. Guard: `WhereEnvironmentTests`.
 - WhereIntents gets Broadway through `whereBroadwayRoot()`. WhereWidgets gets
-  its root from WhereWidgetUI. Keep both adapters free of direct Broadway
-  links (root [double-link rule](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries)).
+  its root from WhereWidgetUI. Keep Broadway imports inside the presentation
+  modules as required by the [adapter boundary](../../.bumper/RULES.md#transitive-broadway-ownership).
