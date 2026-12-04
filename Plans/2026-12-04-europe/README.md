@@ -6,7 +6,7 @@ Where offers the 12 countries as individual choices. [Overture Maps 2026-11-18.0
 
 ## Planning checkpoint
 
-On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). The owner authorized execution on PR #655 on December 4. Reviewed the checkout and feedback at `eb5a2acdf`. Plan 01 passed with the [November evidence](evidence/README.md). Plan 02 is executing under the same authorization. Continue at its [resume point](02-country-support.md#decisions-and-resume-point).
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). The owner authorized execution on PR #655 on December 4. Reviewed the checkout and feedback at `eb5a2acdf`. Plan 01 passed with the [November evidence](evidence/README.md). The country implementation is in [PR #655](https://github.com/kyleve/Stuff/pull/655). Plan 02 is blocked on physical device and release acceptance. Continue at its [verification handoff](02-country-support.md#verification-handoff).
 
 ## Coverage
 

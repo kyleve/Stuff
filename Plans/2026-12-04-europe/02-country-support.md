@@ -1,6 +1,6 @@
 # 02 — Ship country tracking and retire the EU outline
 
-- Status: executing
+- Status: blocked on device and distribution verification. The implementation is in [PR #655](https://github.com/kyleve/Stuff/pull/655).
 - Depends on: [01 — Boundary evidence](01-boundary-evidence.md), with a viable Overture release and App Store distribution path
 - [Overview](README.md) · [Coverage](README.md#coverage) · [Requirements](README.md#requirements) · [Limits](README.md#limits)
 
@@ -106,3 +106,14 @@ The five-country run (France, UK, Germany, Spain, Italy) took 68.00 ms including
 | All regions | 3,978,933 | 17,726,964 | 20,922,753 |
 
 Three dual-purpose files explain the difference between role totals and installed bytes. No normalized GeoJSON or publisher cache ships with the app.
+
+### Verification handoff
+
+December 4. [Implementation at `64dc377ff8`](https://github.com/kyleve/Stuff/commit/64dc377ff8a958af2237dd43609d8a806bf0dce6) on [PR #655](https://github.com/kyleve/Stuff/pull/655) includes Q-10. Reviewed against `2c50209b3`. The independent pass covered the source, catalog switch and readers. The follow-up checked the fixes, cache consumers and final captures. [STU-363](https://linear.app/kve/issue/STU-363) stays open for review and acceptance.
+
+- **R-01**. The two Ruby generator and release suites passed 17 tests, including interrupted adoption. The offline generator check matched the bundle. Python discovery passed 17 GIS tests. Replayed all eight sample hashes and checked the public offer above.
+- **R-02–04**. On the simulator above, `./test --skip-architecture --skip-host-tests --no-generate RegionKitTests WhereCoreTests WhereUITests WhereIntentsTests WhereTests` passed 1,918 tests. These include attribution, selection, account compatibility, packaging, stale intents, restore and island framing. The Ruby archive suite passed 38 tests. The backup skill upgraded a synthetic v11 archive and verified it through the Swift v12 reader, retaining Ontario and an authored manual day while dropping the retired selection.
+- **R-03**. Reviewed 141 changed image references including light, dark and large text. Recording runs reported the expected reference changes. The final `./test --skip-architecture --skip-host-tests --no-build WhereUISnapshotTests --record never` passed all 80 tests. The Portugal pair shows Lisbon alone and Lisbon with São Miguel. Elsewhere exercises a visit to the islands without selecting Portugal.
+- **Repository checks**. Architecture, catalogs, guidance, attribution, tracked Swift formatting and whitespace passed. Unfiltered SwiftFormat also examined ignored Tuist output and flagged seven generated files. Those files stay outside the change.
+
+**Blocker and next action.** Release acceptance needs an authorized signed build on a physical device and a distribution decision. On the test installation, upgrade from existing selections, check the picker and reports after relaunch, exercise corrections, welcomes, VoiceOver, widgets, Spotlight and saved Shortcuts. Verify sync and old-reader behavior with a second installation before writing real country records. Compare cold first paint and peak memory against main on the same device. Check the signed archive contains one bundled copy and inspect the credits in that build. Before distribution, confirm terms and durable access to each published database, including a mirror. Record the results here and resolve any failures before marking 02 complete. No App Store build was submitted.
