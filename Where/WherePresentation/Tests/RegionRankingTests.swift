@@ -1,7 +1,7 @@
 import RegionKit
 import Testing
 import WhereCore
-import WhereUI
+import WherePresentation
 
 struct RegionRankingTests {
     private func report(_ totals: [Region: Int]) -> YearReport {

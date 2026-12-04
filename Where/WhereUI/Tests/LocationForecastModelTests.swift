@@ -2,6 +2,7 @@ import Foundation
 import RegionKit
 import Testing
 @_spi(Testing) import WhereCore
+import WherePresentation
 @testable import WhereUI
 
 @MainActor

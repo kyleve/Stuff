@@ -238,10 +238,20 @@ let project = Project(
             resources: [.folderReference(path: "//Where/WhereCore/Tests/Fixtures/Flights")],
             extraPackageProducts: ["RegionKit"],
         ),
-        // These tests import LifecycleKit and SFSafeSymbols directly. Keep their
-        // links explicit. Duplicating statically linked dependencies can break
-        // type-keyed lookups when the full scheme loads multiple bundles (PR #145).
-        // WhereStylesheetEnvironmentTests exercises that lookup.
+        unitTests(
+            name: "WherePresentationTests",
+            bundleIdSuffix: "wherepresentation",
+            productDependency: "WherePresentation",
+            sources: .paths(["//Where/WherePresentation/Tests/**"]),
+            extraPackageProducts: ["RegionKit", "SFSafeSymbols", "WhereCore"],
+        ),
+        unitTests(
+            name: "WhereWidgetUITests",
+            bundleIdSuffix: "wherewidgetui",
+            productDependency: "WhereWidgetUI",
+            sources: .paths(["//Where/WhereWidgetUI/Tests/**"]),
+            extraPackageProducts: ["BroadwayUI", "RegionKit", "WhereCore", "WherePresentation"],
+        ),
         unitTests(
             name: "WhereUITests",
             bundleIdSuffix: "whereui",
@@ -249,7 +259,7 @@ let project = Project(
             sources: .paths(["//Where/WhereUI/Tests/**"]),
             // The parser initializes SwiftUI accessibility for hosted interaction tests,
             // including on fresh CI simulators with no accessibility tooling attached.
-            extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit", "SFSafeSymbols"],
+            extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
         ),
         unitTests(
             name: "WhereIntentsTests",

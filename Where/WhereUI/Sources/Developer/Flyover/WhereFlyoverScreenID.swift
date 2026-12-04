@@ -3,10 +3,12 @@
     struct WhereFlyoverScreenID: Hashable, CustomStringConvertible {
         private let value: Value
         private let typeName: String
+        private let explicitExportIdentifier: String?
 
-        init(_ screenType: Any.Type) {
+        init(_ screenType: Any.Type, exportIdentifier: String? = nil) {
             value = .screen(ObjectIdentifier(screenType))
             typeName = String(reflecting: screenType)
+            explicitExportIdentifier = exportIdentifier
         }
 
         init(_ screenType: Any.Type, in contextType: Any.Type) {
@@ -15,6 +17,7 @@
                 context: ObjectIdentifier(contextType),
             )
             typeName = "\(String(reflecting: screenType)) in \(String(reflecting: contextType))"
+            explicitExportIdentifier = nil
         }
 
         var description: String {
@@ -22,7 +25,7 @@
         }
 
         var exportIdentifier: String {
-            typeName
+            explicitExportIdentifier ?? typeName
         }
 
         static func == (lhs: Self, rhs: Self) -> Bool {

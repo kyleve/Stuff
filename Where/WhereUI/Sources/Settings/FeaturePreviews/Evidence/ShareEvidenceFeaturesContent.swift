@@ -2,6 +2,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Keeps the gallery Form out of the enclosing focus and reveal scopes.
 struct ShareEvidenceFeaturesContent: View {

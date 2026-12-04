@@ -1,5 +1,5 @@
 import SwiftUI
-import WhereUI
+import WhereWidgetUI
 import WidgetKit
 
 struct YearTotalsWidgetContent: View {

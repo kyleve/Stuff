@@ -4,9 +4,8 @@ import WhereCore
 
 /// The predefined option sets the region-customization UI offers — the colors,
 /// emoji, and SF Symbols a user picks from — plus the mapping from a stored
-/// ``RegionColorToken`` to a concrete SwiftUI `Color`. Presentation data, so it
-/// lives in `WhereUI` next to the pickers and `RegionStyle` (which shares the
-/// color mapping and default look).
+/// ``RegionColorToken`` to a concrete SwiftUI `Color`. Shared by
+/// the region picker and `RegionStyle` so swatches and rendered regions match.
 public enum RegionAppearanceCatalog {
     /// Selectable accent colors, in the order the picker lays them out. Every
     /// persisted token is pickable; additions append so familiar choices keep
@@ -162,16 +161,6 @@ extension RegionColorToken {
             case .silver: Color(red: 0.55, green: 0.55, blue: 0.55)
             case .slate: Color(red: 0.45, green: 0.45, blue: 0.45)
             case .charcoal: Color(red: 0.35, green: 0.35, blue: 0.35)
-        }
-    }
-
-    /// Selection glyph color chosen for contrast against each swatch.
-    var selectionForeground: Color {
-        switch self {
-            case .gold, .lime, .silver: .black
-            case .coral: Color(uiColor: .systemBackground)
-            case .orange, .indigo, .red, .blue, .teal, .green, .mint, .cyan,
-                 .purple, .pink, .brown, .magenta, .slate, .charcoal: .white
         }
     }
 }

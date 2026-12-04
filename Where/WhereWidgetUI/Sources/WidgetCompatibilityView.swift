@@ -1,6 +1,8 @@
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
+import WhereCore
+import WherePresentation
 import WidgetKit
 
 /// History-free widget recovery. Opening the app supplies the specific update/verification action.
@@ -44,10 +46,10 @@ private struct WidgetCompatibilityContent: View {
 }
 
 private struct WidgetCompatibilityRectangularContent: View {
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: stylesheet.xSmall) {
             Label(String(localized: .widgetCompatibilityTitle), systemSymbol: .lock)
                 .font(.caption.weight(.semibold))
             Text(.widgetCompatibilityMessage).font(.caption2)
@@ -70,12 +72,12 @@ private struct WidgetCompatibilityHomeContent: View {
 }
 
 private struct WidgetCompatibilityHomeMessage: View {
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     var body: some View {
-        VStack(spacing: stylesheet.spacing.small) {
+        VStack(spacing: stylesheet.small) {
             Image(systemSymbol: .lock).font(.title3).foregroundStyle(.secondary)
-            VStack(spacing: stylesheet.spacing.xSmall) {
+            VStack(spacing: stylesheet.xSmall) {
                 Text(.widgetCompatibilityTitle).font(.headline)
                 Text(.widgetCompatibilityMessage).font(.caption).foregroundStyle(.secondary)
             }
@@ -106,17 +108,24 @@ private struct WidgetCompatibilityBackground: View {
         public static var snapshots: [SnapshotCase] {
             // Home widgets exercise both themes and the compact large-type fallback. Accessories
             // keep native monochrome styling, so their distinct shapes need only one theme.
-            whereThemeSnapshot(
+            SnapshotCase.cutsheet(
                 name: "Home",
                 configurations: .componentLightDark + [.init(dynamicType: .accessibility5)],
+                referenceGroup: .themes,
                 settle: .immediate,
             ) {
-                Self(family: .systemSmall).frame(width: 150, height: 150).background(.background)
+                for theme in WhereTheme.allCases {
+                    SnapshotPanel(id: .init(rawValue: theme.rawValue), label: theme.title) {
+                        Self(family: .systemSmall).frame(width: 150, height: 150)
+                            .background(.background)
+                            .whereWidgetRoot(theme: theme)
+                    }
+                }
             }
-            whereSnapshot(name: "Inline", configurations: .componentLightDark, settle: .immediate) {
+            SnapshotCase(name: "Inline", configurations: .componentLightDark, settle: .immediate) {
                 Self(family: .accessoryInline).frame(width: 180, height: 26).background(.background)
             }
-            whereSnapshot(
+            SnapshotCase(
                 name: "Circular",
                 configurations: .componentLightDark,
                 settle: .immediate,
@@ -124,7 +133,7 @@ private struct WidgetCompatibilityBackground: View {
                 Self(family: .accessoryCircular).frame(width: 76, height: 76)
                     .background(.background)
             }
-            whereSnapshot(
+            SnapshotCase(
                 name: "Rectangular",
                 configurations: .componentLightDark,
                 settle: .immediate,
@@ -133,15 +142,6 @@ private struct WidgetCompatibilityBackground: View {
                     .background(.background)
             }
         }
-    }
-
-    extension WidgetCompatibilityView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            Self.self,
-            title: "Widget Compatibility",
-            viewport: .fixed(CGSize(width: 180, height: 180)),
-            navigationContainer: .none,
-        )
     }
 
     #Preview { WidgetCompatibilityView.snapshotPreviews }

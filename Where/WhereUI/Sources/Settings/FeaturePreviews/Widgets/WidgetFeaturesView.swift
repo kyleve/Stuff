@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WhereWidgetUI
 
 /// A visual catalog of every widget family Where currently offers, grouped on
 /// the system surface where the user can add it.
@@ -206,7 +207,7 @@ private struct SmallHomeScreenWidgets: View {
 
 #if DEBUG
     #Preview("Feature Home Screen Example") {
-        FeatureHomeScreenExample(snapshot: PreviewSupport.sampleWidgetSnapshot())
+        FeatureHomeScreenExample(snapshot: WidgetPreviewData.snapshot())
             .padding()
             .whereBroadwayRoot()
     }

@@ -2,6 +2,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Home-screen widget content: year-to-date day counts per region — the
 /// number a residency-audit user wants at a glance. Renders from a
@@ -19,15 +20,15 @@ public struct YearTotalsWidgetView: View {
         self.maxRows = maxRows
     }
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     private var ranked: [RegionDays] {
         snapshot.rankedTotals(maxRows: maxRows)
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.small) {
-            HomeWidgetTitle(title: WhereFormat.widgetYearTitle(year: snapshot.year))
+        VStack(alignment: .leading, spacing: stylesheet.small) {
+            HomeWidgetTitle(title: WidgetFormat.yearTitle(year: snapshot.year))
 
             Spacer(minLength: 0)
 
@@ -44,18 +45,18 @@ public struct YearTotalsWidgetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhereFormat.widgetYearTitle(year: snapshot.year))
-        .accessibilityValue(WhereFormat.widgetYearAccessibilityValue(entries: ranked))
+        .accessibilityLabel(WidgetFormat.yearTitle(year: snapshot.year))
+        .accessibilityValue(WidgetFormat.yearAccessibilityValue(entries: ranked))
     }
 }
 
 private struct YearTotalsWidgetRows: View {
     let ranked: [RegionDays]
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: stylesheet.xSmall) {
             ForEach(ranked) { entry in
                 YearTotalsWidgetRow(entry: entry)
             }
@@ -66,11 +67,11 @@ private struct YearTotalsWidgetRows: View {
 private struct YearTotalsWidgetRow: View {
     let entry: RegionDays
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
-        HStack(spacing: stylesheet.spacing.small) {
+        HStack(spacing: stylesheet.small) {
             Text(regionStyles.style(for: entry.region).emoji)
                 .font(.caption)
                 .accessibilityHidden(true)
@@ -78,9 +79,9 @@ private struct YearTotalsWidgetRow: View {
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Spacer(minLength: stylesheet.spacing.small)
+            Spacer(minLength: stylesheet.small)
             Text(entry.days, format: .number)
-                .font(stylesheet.typography.widgetTotalNumber)
+                .font(stylesheet.widgetTotalNumber)
                 .monospacedDigit()
                 .foregroundStyle(regionStyles.style(for: entry.region).tint)
         }
@@ -90,12 +91,12 @@ private struct YearTotalsWidgetRow: View {
 #if DEBUG
     extension YearTotalsWidgetView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            SnapshotCase(
                 name: "Ranked",
                 configurations: .componentRepresentative,
                 settle: .immediate,
             ) {
-                YearTotalsWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                YearTotalsWidgetView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california],
                     totals: [
                         .california: 132,
@@ -106,8 +107,8 @@ private struct YearTotalsWidgetRow: View {
                     ],
                 ))
             }
-            whereSnapshot(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
-                YearTotalsWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+            SnapshotCase(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
+                YearTotalsWidgetView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [],
                     totals: [:],
                 ))
@@ -117,16 +118,5 @@ private struct YearTotalsWidgetRow: View {
 
     #Preview {
         YearTotalsWidgetView.snapshotPreviews
-    }
-#endif
-
-#if DEBUG
-    extension YearTotalsWidgetView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            YearTotalsWidgetView.self,
-            title: "Year Totals Widget",
-            viewport: .fixed(CGSize(width: 338, height: 158)),
-            navigationContainer: .none,
-        )
     }
 #endif

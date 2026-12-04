@@ -5,6 +5,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Developer tool: draws region boundary polygons on a real map, toggling
 /// between display coastlines and the boundaries used for GPS tracking.

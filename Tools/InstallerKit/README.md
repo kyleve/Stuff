@@ -40,7 +40,8 @@ The in-app update page is optional and can be added separately.
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
    Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
    Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed app and extension paths, and required Info.plist values.
+   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
+   The verifier derives each extension path from the app path and always verifies the app signature.
    The trusted controller uses this registration to validate the exported IPA.
    Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
    The product must match the registered app bundle name.
@@ -50,7 +51,7 @@ The in-app update page is optional and can be added separately.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
-   Call `bash "$SRCROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 
@@ -204,6 +205,18 @@ Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 
 ## Publication contract
+
+Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through
+`StuffApps.xcworkspace` in the selected source checkout. The root
+`Stuff.xcodeproj` contains the Swift package. Merge `main` into branches that
+predate the workspace split before requesting an installable build.
+
+On PRs that change project generation, signing, or the build toolchain, the
+macOS CI job generates the exact PR source and checks the project, workspace,
+scheme, and non-secret signing settings with the deployed controller from `main`. It
+also checks the proposed controller against that generated source so a signing
+change can be validated before deployment. This preflight uses Xcode's
+build-settings and scheme queries without importing profiles or signing an IPA.
 
 The `installable` label opts a same-repository PR into every enabled app distribution workflow.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.

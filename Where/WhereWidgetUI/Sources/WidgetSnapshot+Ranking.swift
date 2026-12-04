@@ -1,5 +1,6 @@
 import RegionKit
 import WhereCore
+import WherePresentation
 
 extension WidgetSnapshot {
     /// The snapshot's totals ranked exactly like the app's tabs

@@ -167,7 +167,7 @@ struct WhereStylesheetTests {
     }
 }
 
-/// Exercises the Where app and widget root across the WhereUI–BroadwayUI boundary.
+/// Exercises the Where app root across the WhereUI–BroadwayUI boundary.
 @MainActor
 struct WhereStylesheetEnvironmentTests {
     @Test func fallsBackToDefaultWithoutAContext() {

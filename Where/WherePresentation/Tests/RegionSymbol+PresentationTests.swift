@@ -1,6 +1,6 @@
 import Testing
 import WhereCore
-@testable import WhereUI
+import WherePresentation
 
 struct RegionSymbolPresentationTests {
     @Test func everyPersistedSymbolMapsToTheSameSFSymbolName() {

@@ -158,6 +158,40 @@ class CIWorkflowTests(unittest.TestCase):
             "${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}",
         )
 
+    def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
+        jobs = self.github["jobs"]
+        self.assertEqual(
+            jobs["changes"]["outputs"]["run_installer_preflight"],
+            "${{ steps.classify.outputs.run_installer_preflight }}",
+        )
+        job = jobs["test-macos"]
+        self.assertEqual(
+            job["env"]["RUN_INSTALLER_PREFLIGHT"],
+            "${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}",
+        )
+        steps = {step.get("name"): step for step in job["steps"]}
+        source = steps["Check out installer source"]
+        controller = steps["Check out the deployed signing controller"]
+        self.assertEqual(
+            source["with"]["ref"],
+            "${{ github.event.pull_request.head.sha || github.sha }}",
+        )
+        self.assertEqual(controller["with"]["ref"], "main")
+        self.assertFalse(source["with"]["persist-credentials"])
+        self.assertFalse(controller["with"]["persist-credentials"])
+        generate = steps["Generate the installer source project"]
+        self.assertEqual(generate["working-directory"], source["with"]["path"])
+        self.assertIn("./ide --no-open", generate["run"])
+        verify = steps["Verify the unsigned installer handoff"]
+        self.assertIn(
+            "signing_preflight.rb installer-controller installer-source", verify["run"]
+        )
+        self.assertIn(
+            "signing_preflight.rb installer-source installer-source", verify["run"]
+        )
+        for step in (source, controller, generate, verify):
+            self.assertEqual(step["if"], "env.RUN_INSTALLER_PREFLIGHT == 'true'")
+
     def test_github_uses_push_identity_and_reads_evidence_only_on_main_pushes(self):
         classifier = self.github["jobs"]["changes"]
         command = classifier["steps"][1]

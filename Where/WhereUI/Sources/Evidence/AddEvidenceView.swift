@@ -4,6 +4,7 @@ import SFSafeSymbols
 import SwiftUI
 import UniformTypeIdentifiers
 import WhereCore
+import WherePresentation
 
 /// In-app compose sheet for a new piece of evidence: pick an attachment (a file
 /// or a photo), choose a kind, set the capture date, and add an optional note.

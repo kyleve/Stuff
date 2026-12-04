@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 import WidgetKit
 
 /// Lock-screen inline accessory (the single line above the clock): today's
@@ -29,12 +30,12 @@ public struct TodayInlineAccessoryView: View {
                     systemSymbol: regionStyles.style(for: first).symbol,
                 )
             } else {
-                Label(String(localized: .widgetTodayEmpty), systemSymbol: .locationSlash)
+                Label(WherePresenceFormat.todayEmpty, systemSymbol: .locationSlash)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhereFormat.widgetTodayAccessibilityLabel(date: snapshot.day))
-        .accessibilityValue(WhereFormat.widgetTodayAccessibilityValue(regions: regions))
+        .accessibilityLabel(WidgetFormat.todayAccessibilityLabel(date: snapshot.day))
+        .accessibilityValue(WidgetFormat.todayAccessibilityValue(regions: regions))
     }
 }
 
@@ -58,8 +59,8 @@ public struct TodayCircularAccessoryView: View {
             TodayCircularAccessoryGlyph(regions: regions)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhereFormat.widgetTodayAccessibilityLabel(date: snapshot.day))
-        .accessibilityValue(WhereFormat.widgetTodayAccessibilityValue(regions: regions))
+        .accessibilityLabel(WidgetFormat.todayAccessibilityLabel(date: snapshot.day))
+        .accessibilityValue(WidgetFormat.todayAccessibilityValue(regions: regions))
     }
 }
 
@@ -84,18 +85,18 @@ private struct TodayCircularAccessoryGlyph: View {
 #if DEBUG
     extension TodayInlineAccessoryView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            SnapshotCase(
                 name: "Regions",
                 configurations: .componentLightDarkWithAnnotations,
                 settle: .immediate,
             ) {
-                TodayInlineAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                TodayInlineAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california, .newYork],
                     totals: [.california: 132, .newYork: 41],
                 ))
             }
-            whereSnapshot(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
-                TodayInlineAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+            SnapshotCase(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
+                TodayInlineAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [],
                     totals: [:],
                 ))
@@ -105,18 +106,18 @@ private struct TodayCircularAccessoryGlyph: View {
 
     extension TodayCircularAccessoryView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            SnapshotCase(
                 name: "Regions",
                 configurations: .componentLightDarkWithAnnotations,
                 settle: .immediate,
             ) {
-                TodayCircularAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+                TodayCircularAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [.california, .newYork],
                     totals: [.california: 132, .newYork: 41],
                 ))
             }
-            whereSnapshot(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
-                TodayCircularAccessoryView(snapshot: PreviewSupport.sampleWidgetSnapshot(
+            SnapshotCase(name: "Empty", configurations: .componentLightDark, settle: .immediate) {
+                TodayCircularAccessoryView(snapshot: WidgetPreviewData.snapshot(
                     dayRegions: [],
                     totals: [:],
                 ))
@@ -130,25 +131,5 @@ private struct TodayCircularAccessoryGlyph: View {
 
     #Preview("Circular") {
         TodayCircularAccessoryView.snapshotPreviews
-    }
-#endif
-
-#if DEBUG
-    extension TodayInlineAccessoryView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            TodayInlineAccessoryView.self,
-            title: "Today Inline",
-            viewport: .fixed(CGSize(width: 338, height: 60)),
-            navigationContainer: .none,
-        )
-    }
-
-    extension TodayCircularAccessoryView: WhereFlyoverProviding {
-        static let flyoverData = WhereFlyoverData.snapshots(
-            TodayCircularAccessoryView.self,
-            title: "Today Circular",
-            viewport: .fixed(CGSize(width: 76, height: 76)),
-            navigationContainer: .none,
-        )
     }
 #endif

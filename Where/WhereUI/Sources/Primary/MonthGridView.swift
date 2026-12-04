@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// One month section: weekday header row, a day grid, and a footer tallying the
 /// days spent in each region that month.

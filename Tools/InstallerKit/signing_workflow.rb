@@ -80,9 +80,8 @@ module InstallerSigning
       %w[INSTALLER_REPOSITORY_URL INSTALLER_CHANNEL INSTALLER_RUN INSTALLER_ATTEMPT INSTALLER_FEED_URL].each do |key|
         arguments << "#{key}=#{ENV.fetch(key)}" if ENV[key] && !ENV[key].empty?
       end
-      workspace = File.join(@source, native_project? ? 'StuffApps.xcworkspace' : 'Stuff.xcworkspace')
       {
-        workspace: workspace, scheme: @descriptor.fetch('scheme'),
+        workspace: File.join(@source, 'StuffApps.xcworkspace'), scheme: @descriptor.fetch('scheme'),
         configuration: @descriptor.fetch('configuration'), destination: 'generic/platform=iOS',
         archive_path: File.join(output, "#{@descriptor.fetch('product')}.xcarchive"),
         derived_data_path: File.join(output, 'DerivedData'), output_directory: File.join(output, 'export'),
@@ -133,7 +132,7 @@ module InstallerSigning
       team
       raise 'Set MATCH_PASSWORD to the signing repository encryption password' if ENV.fetch('MATCH_PASSWORD', '').empty?
       Dir.chdir(ROOT) do
-        # Resolve identities from Project.swift, without stale manual-profile overrides.
+        # Resolve identities from Apps/Project.swift, without stale manual-profile overrides.
         reset = @descriptor.fetch('targets').to_h { |target| [target.fetch('environment_key'), nil] }
         with_environment(reset) do
           run(File.join(@source, 'ide'), '--no-open')
@@ -156,15 +155,10 @@ module InstallerSigning
     end
 
     def build_settings
-      project_directory = native_project? ? 'Apps' : '.'
       JSON.parse(capture('mise', 'exec', '--', 'xcodebuild', '-showBuildSettings', '-json',
-                         '-project', File.expand_path('Stuff.xcodeproj', File.join(@source, project_directory)),
+                         '-project', File.join(@source, 'Apps', 'Stuff.xcodeproj'),
                          *@descriptor.fetch('targets').flat_map { |target| ['-target', target.fetch('name')] },
                          '-configuration', @descriptor.fetch('configuration'), '-sdk', 'iphoneos'))
-    end
-
-    def native_project?
-      File.file?(File.join(@source, 'Apps', 'Project.swift'))
     end
 
     def policy(*arguments)

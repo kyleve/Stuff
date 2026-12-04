@@ -1,6 +1,7 @@
 import Foundation
 import RegionKit
 import WhereCore
+import WherePresentation
 
 /// Personalizes the feature galleries once a report contains enough recorded
 /// days to make the user's own data more useful than canned examples.

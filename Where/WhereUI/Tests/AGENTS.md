@@ -16,8 +16,9 @@ Keep support fixtures outside `SnapshotTests/`, whose Swift files each declare o
 Only the noninteractive MainTabs and Device Layout Lab image matrices inject `SnapshotWorldFixture.shared` to reuse standard demo initialization. The three narrow-window MainTabs cases keep fresh worlds until warm native geometry matches the references. Keep their view/loading/navigation state separate and verify output in both capture orders when changing this boundary. Ordinary providers, previews, cold/preloaded regression, and lifecycle/mutation tests keep fresh worlds. Never use the image singleton for user actions. Guards: `SnapshotWorldFixtureTests`, `DeviceLayoutLabViewTests`, and the two image suites.
 
 `WhereStylesheetTests` covers trait-aware derivation, calculations, and semantic accessibility constraints.
-`WhereStylesheetEnvironmentTests` covers the `@Environment(\.stylesheet)`
-glue and `whereBroadwayRoot()` seeding, including the WhereWidgets path.
+`WhereStylesheetEnvironmentTests` covers the app's `@Environment(\.stylesheet)`
+glue and `whereBroadwayRoot()` seeding. `WhereWidgetRootTests` covers the
+published theme and region appearances on the widget path.
 Follow [Broadway coverage guidance](../../../.agents/skills/building-ui/references/broadway.md) for token changes.
 
 `WhereFlyoverCatalogTests` pins the catalog against the colocated registrations
@@ -34,8 +35,9 @@ Distinct screen, widget, and app-flow rendering is covered by selected image
 snapshots under [`SnapshotTests/`](../SnapshotTests). Those build as this module's
 `WhereUISnapshotTests` bundle in the shared `StuffSnapshotTests` scheme and CI
 job, deliberately outside `Stuff-iOS-Tests` (root
-[`AGENTS.md`](../../../.agents/references/targets.md#targets)). Declarations use the helpers in
+[`AGENTS.md`](../../../.agents/references/targets.md#targets)). App declarations use
 [`Sources/Preview/WhereSnapshot.swift`](../Sources/Preview/WhereSnapshot.swift).
+Widget declarations live alongside their views in WhereWidgetUI.
 Follow `building-ui` for authoring and the repo `running-tests` skill for
 recording/reviewing references. Apply [SnapshotKit's coverage policy](../../../Shared/SnapshotKit/AGENTS.md):
 Explore Features galleries share layout coverage; retain focused large-type checks
