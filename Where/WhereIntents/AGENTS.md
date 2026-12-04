@@ -10,10 +10,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 
 ## Scope & dependencies
 
-- Dependencies live in the root [`Package.swift`](../../Package.swift). It
-  depends on **WhereUI** for its snippet cards. It must **not** link
-  `BroadwayUI`/`BroadwayCore` directly (root
-  [double-link rule](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries)).
+- Use WhereUI's `whereBroadwayRoot()` for snippet cards. The
+  [adapter boundary](../../.bumper/RULES.md#transitive-broadway-ownership)
+  keeps Broadway imports out of WhereIntents.
 - Intents stay **thin adapters**. They `await intentServices.current()` and
   delegate to that `WhereServices`' collaborators. Domain rules stay in
   `WhereCore`. Card bodies stay in `WhereUI`.
@@ -79,8 +78,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 Swift Testing in [`Tests/`](Tests) (`WhereIntentsTests`, hosted in
 `StuffTestHost`). Drive intent read/write logic against
 `PreviewSupport.previewServices()` seeded via `DayJournal`. Never use the
-on-disk store. No `extraPackageProducts`. Everything arrives transitively
-through WhereUI.
+on-disk store.
 
 **Never call an intent's `perform()` in a test.** `perform()` resolves its
 `@Dependency` from the process-wide `AppDependencyManager`. In

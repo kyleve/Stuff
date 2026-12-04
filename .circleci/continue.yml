@@ -423,6 +423,9 @@ jobs:
           test_workdir: test-output-build
           require_site_dependencies: false
       - run:
+          name: Check implicit project dependencies
+          command: mise exec -- tuist inspect dependencies --only implicit
+      - run:
           name: Fingerprint installer-site snapshot inputs
           command: python3 .circleci/installer_snapshot_fixture.py key > "$TEST_WORKDIR/installer-site-fixture.key"
       - restore_cache:

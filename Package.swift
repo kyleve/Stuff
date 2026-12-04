@@ -300,6 +300,11 @@ let package = Package(
                     condition: .when(platforms: [.macOS]),
                 ),
                 .product(
+                    name: "SwiftSyntaxBuilder",
+                    package: "swift-syntax",
+                    condition: .when(platforms: [.macOS]),
+                ),
+                .product(
                     name: "SwiftSyntaxMacros",
                     package: "swift-syntax",
                     condition: .when(platforms: [.macOS]),

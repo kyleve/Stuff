@@ -11,10 +11,7 @@ import UIKit
 /// red unless it reads the flag as `true`; a green capture proves the flag
 /// crossed the pipeline into the SwiftUI environment.
 ///
-/// This probe view is compiled into *this bundle* — the same image as the
-/// pipeline — so it can't detect the flag splitting across the WhereUI
-/// framework boundary; `SnapshotCaptureFlagProbeTests` covers that side with a
-/// WhereUI-defined probe.
+/// SnapshotCaptureFlagProbeTests also exercises a reader compiled in WhereUI.
 @MainActor
 struct SnapshotCaptureFlagTests {
     @Test func viewsReadTheCaptureFlagDuringCapture() async throws {
