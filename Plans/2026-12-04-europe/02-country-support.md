@@ -14,6 +14,16 @@ After 01, check [Q-04](README.md#q-04) against the Overture inventory, [distribu
 
 Keep each independently testable step in its own commit. Use fixtures until the activation step so intermediate builds cannot write an ID before every reader is ready. Details of extraction and release layout depend on 01.
 
+### Retire the EU first (US-02, R-04)
+
+Remove `european-union`, the sketch, generated artifacts, unused credits and conveniences. Keep only explicit retirement handling where needed. [Spotlight](../../Where/WhereIntents/Sources/RegionEntity+Spotlight.swift) currently deletes ineligible nodes. A removed ID disappears from that list, so explicitly evict stale EU entries and reject a stale shortcut write. Never interpret it as Other or a specific country.
+
+Align [store defaults](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), shared tracker and release size reporting on California and New York. Preserve surviving picks, order and appearance. Check [SwiftDataStore](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) reads for no rows, mixed rows and a stale EU-only selection. For the last case propose the same fallback as no active choices, without writing defaults as user edits. Keep persisted-only export distinct. No in-app history rewrite. Raw coordinates remain eligible for ordinary recomputation.
+
+Remove the sketch input and its special cases in `generate-regions.rb` and `region_release.rb`, then regenerate. Update affected fixtures, previews, documentation and snapshots in this commit. Verify offline rebuild and exactly 65 eligible regions before adding countries. A Paris fix now yields Other and its coordinates survive. Check mixed and EU-only selections, stale shortcuts and rejection of unsupported explicit EU history before destructive restore.
+
+The generator can drop the sketch without any Overture input. Keep retirement independently testable even if both changes ship in one build. Check account and archive compatibility at retirement as well as activation. If a gate must advance here, use the next available version and reassess it before enabling new writes.
+
 ### Reproduce the release (US-03, R-01)
 
 Extend [RegionKit tooling](../../Where/RegionKit/Tools) at the existing refresh, replay, validation and journaled adoption boundaries. Map approved source components to explicit stable app IDs (for example `fr` and `gb`). Keep IDs independent of names and publisher keys. Use a resource group for European files independent of ancestry. The current group lookup assumes a North American parent. Preserve existing IDs, relative order and paired North American products.
@@ -30,19 +40,15 @@ Change generator, release validator and Swift decoder together. Validate eligibi
 
 Replace the parent allowlist in [PrimaryRegionDraft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) with eligible catalog choices. In [RegionPickerModel](../../Where/WhereUI/Sources/Regions/RegionPickerModel.swift) and its rows, show countries directly with localized names, browse and search. Keep selected and used-this-year shortcuts, accessible labels and existing postal priority. Check UK search aliases and collisions such as DE (Delaware). Avoid inventing two-letter subdivision labels for countries.
 
-Follow the same IDs through manual days, relabeling, planned stays, Home, region styling, card outlines, widgets and [intent queries](../../Where/WhereIntents/Sources/RegionEntity.swift). Update strings, examples, demo data and snapshots that assume only North America or use the EU. Reuse current attribution, effective history and live arrival rules. Verify that saving or syncing a choice refreshes dependent displays through normal store changes.
+Follow the same IDs through manual days, relabeling, planned stays, Home, region styling, card outlines, widgets and [intent queries](../../Where/WhereIntents/Sources/RegionEntity.swift). Update strings, examples, demo data and snapshots that assume only North America. Reuse current attribution, effective history and live arrival rules. Verify that saving or syncing a choice refreshes dependent displays through normal store changes.
 
 ### Protect readers and switch the catalog (US-02, R-04)
-
-Remove `european-union`, the sketch, generated artifacts, unused credits and conveniences. Keep only explicit retirement handling where needed. [Spotlight](../../Where/WhereIntents/Sources/RegionEntity+Spotlight.swift) currently deletes ineligible nodes. A removed ID disappears from that list, so explicitly evict stale EU entries and reject a stale shortcut write. Never interpret it as Other or a specific country.
-
-Align [store defaults](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), shared tracker and release size reporting on California and New York. Preserve surviving picks, order and appearance. Check [SwiftDataStore](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) reads for no rows, mixed rows and a stale EU-only selection. For the last case propose the same fallback as no active choices, without writing defaults as user edits. Keep persisted-only export distinct. No in-app history rewrite. Raw coordinates remain eligible for ordinary recomputation.
 
 Before enabling writes, append the next [account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and localized reason (currently 5 → 6). Exercise older reader lockout, receipt validation and widget refresh with the existing publication rules. Check recording-off and parallel-install behavior explicitly. Never lower a published floor. Resolve any unsafe writer window before shipping.
 
 Advance [archive format](../../Where/WhereCore/Sources/Backup/BackupArchive.swift) (currently 11 → 12) even for manual-only data. Older readers can lose unfamiliar values. Update the [external upgrader](../../Where/Tools/upgrade-backup.rb), fixtures and documentation. Preserve unrelated records and legacy upgrade paths. Diagnose unsupported explicit EU history before replace or merge mutates a store. Never guess a country. Distinguish a stale selection from actual history. Test the real export, external upgrade and strict BackupService import paths, including corrections, authors, tombstones, Home and stays.
 
-Activate generated resources and retirement together once safe. If candidate checks fail, withhold activation. After incompatible data has shipped, fix forward and retain readers for every written country ID.
+Enable the 12 new countries only after their readers and compatibility checks pass. If candidate checks fail, withhold activation. After incompatible data has shipped, fix forward and retain readers for every written country ID.
 
 ## Evidence required for release
 

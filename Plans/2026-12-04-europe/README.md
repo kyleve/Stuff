@@ -8,7 +8,7 @@ A traveler crosses from France into Belgium on Monday. With both countries selec
 
 ## Planning checkpoint
 
-On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. This revision records those decisions in both plans. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The December 4 review of PR #655 is being integrated. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
 
 ## Coverage
 
@@ -69,7 +69,9 @@ Copying Canada literally would make Germany a grouping row and remove the desire
 
 The [Canadian precedent](../2026-11-22-north-american-regions/05-country-parents.md) separated hierarchy from logging. However, the [generator](../../Where/RegionKit/Tools/generate-regions.rb), [release checks](../../Where/RegionKit/Tools/region_release.rb) and [catalog decoder](../../Where/RegionKit/Sources/RegionCatalog.swift) still forbid geometry on every country. Allow an explicitly loggable country with both boundaries. Keep the US and Canada as geometry-free grouping parents. No European parent is needed for attribution.
 
-The default tracker includes the hand-drawn EU outline. [PrimaryRegionDraft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) already restricts normal picks to children of the US and Canada. Adding files alone would leave every new country hidden. Offer European countries directly, with a Europe browse heading if useful. Make each country selectable without expanding an empty group.
+**Retire the hand-drawn EU outline in the first app change.** Today the generator reads the sketch on every rebuild and the default tracker uses it. Remove the source, generated polygon, catalog ID and defaults together. This leaves 65 North American choices until the 12 countries are enabled. During that interval European GPS fixes fall back to Other. Their saved coordinates remain available when someone later selects a country.
+
+[PrimaryRegionDraft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) already restricts normal picks to children of the US and Canada. Adding files alone would leave every new country hidden. Offer European countries directly, with a Europe browse heading if useful. Make each country selectable without expanding an empty group.
 
 [LocationHistoryReader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) projects saved coordinates through current tracking, subject to removal and corrections. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) can lazily open the full catalog. Preserve the distinction. A manual Other stays Other. Reopening a report after changing picks can change automatic attribution. A historical lookup must never trigger an arrival.
 
@@ -102,7 +104,7 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 The owner clarified the product scope on December 4, 2026. The recommendation on subdivisions follows from that scope and the comparison above.
 
 - **Q-01 · closed**. Geography (R-01–03). Broad Europe including nonmembers and microstates was initially requested. The owner narrowed this to Western Europe and accepted the [12-country list](#coverage), whole UK and island rule. Both plans use that scope.
-- **Q-02 · closed**. EU history (R-04). The initial request was to preserve old EU records. After clarifying there is no such history, the owner approved full removal without migration. [Limits](#limits) and upgrade checks reflect this.
+- **Q-02 · closed**. EU history (R-04). The initial request was to preserve old EU records. After clarifying there is no such history, the owner approved full removal without migration. In [review](https://github.com/kyleve/Stuff/pull/655#discussion_r4806591506) the owner asked about removing the sketch now. Plan 02 moves retirement into the first app commit, ahead of country activation. Plan 01 only evaluates data.
 - **Q-03 · closed**. Selection (R-02–04). The owner chose explicit picks, five slots and the two remaining defaults. This rules out silently filling the EU slot or tracking every country. See R-03 and R-04.
 - **Q-05 · closed**. Depth (R-02). The request needs countries now and asks for a comparison. The [comparison](#what-subdivisions-would-cost) recommends keeping optional subdivision implementation outside this series. No subdivision work is authorized.
 - **Q-06 · closed**. Source choice (R-01). On December 4 the owner selected Overture after comparing government sources and confirmed eventual App Store distribution. Both plans now target [Overture](#why-overture). Q-04 remains the separate feasibility decision.
