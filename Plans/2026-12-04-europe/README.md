@@ -4,9 +4,11 @@ A traveler crosses from France into Belgium on Monday. With both countries selec
 
 **Ship countries first.** This meets the travel need with the same choices and day rules as Ontario. The main uncertainty is obtaining boundaries that work offline, distinguish neighboring countries and can be redistributed. Adding subdivisions would still leave that work and introduce a second question about what a country total means.
 
+**Use Overture Maps for both boundary roles** if a pinned release passes the checks below. Where will eventually ship through the App Store, so the source decision must work for public distribution.
+
 ## Planning checkpoint
 
-On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). Planning and source review are complete at `2c50209b3`. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. This revision records those decisions in both plans. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
 
 ## Coverage
 
@@ -52,7 +54,7 @@ Copying Canada literally would make Germany a grouping row and remove the desire
 
 | ID | Outcome | Story | Plan |
 | --- | --- | --- | --- |
-| R-01 | Verify coverage, redistribution, replay, tracking accuracy and separate display behavior. Document source, vintage, rights, fidelity and exceptions for each role. | 01, 03 | [Evidence](01-boundary-evidence.md), [release](02-country-support.md) |
+| R-01 | Verify Overture coverage, App Store redistribution, replay, tracking accuracy and separate display behavior. Document source, vintage, rights, fidelity and exceptions for each role. | 01, 03 | [Evidence](01-boundary-evidence.md), [release](02-country-support.md) |
 | R-02 | Offer all 12 as ordinary regions. Keep one automatic winner per fix, confidence against the same set, unique days, explicit overrides and read-only Elsewhere. | 01 | [Release](02-country-support.md) |
 | R-03 | Support selection in onboarding and Settings, manual logging, correction, planning, intents, artwork, welcomes and reports. Keep five picks, search and existing US/Canada group behavior. | 01, 02 | [Release](02-country-support.md) |
 | R-04 | Remove the EU ID, outline and default. Keep California and New York as the fallback, retain other saved picks and GPS, and protect new IDs across account, widget and backup readers. | 02 | [Release](02-country-support.md) |
@@ -71,16 +73,29 @@ The default tracker includes the hand-drawn EU outline. [PrimaryRegionDraft](../
 
 [LocationHistoryReader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) projects saved coordinates through current tracking, subject to removal and corrections. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) can lazily open the full catalog. Preserve the distinction. A manual Other stays Other. Reopening a report after changing picks can change automatic attribution. A historical lookup must never trigger an arrival.
 
-## Source research
+## Why Overture
 
-- Test [Overture divisions](https://docs.overturemaps.org/guides/divisions/) first. Its [land and maritime classes](https://docs.overturemaps.org/schema/reference/divisions/division_area/) fit RegionKit's separate artwork and tracking uses. Verify coverage, perspective, holes and [ODbL distribution obligations](https://docs.overturemaps.org/attribution/) on a pinned release. No source has been cleared.
-- [geoBoundaries](https://www.geoboundaries.org/api) is a fallback inventory. Individual releases mix vintages and licenses. Independently sourced neighbors may disagree at borders. [Global composites](https://www.geoboundaries.org/globalDownloads) simplify and fill gaps. National publishers may resolve particular failures at the cost of separate adapters and seam checks.
-- [GISCO administrative data](https://ec.europa.eu/eurostat/en/web/gisco/geodata/administrative-units) carries use restrictions. Avoid assuming unrestricted redistribution. For every source the existing [25 m limit](../../Where/RegionKit/README.md) bounds conversion error relative to the publisher. It says nothing about survey accuracy or GPS error.
+[Overture Divisions](https://docs.overturemaps.org/guides/divisions/) provides two views of a country in the same release. A ferry in territorial waters can count toward France while the card still draws the French coastline. Use the [division area flags](https://docs.overturemaps.org/schema/reference/divisions/division_area/) independently.
+
+| Where use | Select | Check |
+| --- | --- | --- |
+| Artwork and map taps | `is_land = true` | Trace the coast and preserve included islands and excluded enclaves. |
+| GPS attribution and boundary confidence | `is_territorial = true` | Check assigned waters, shared borders and the existing [25 m conversion limit](../../Where/RegionKit/README.md). This limit measures conversion error against the source. |
+
+A single polygon can qualify for both roles. Keep one country ID and both role descriptors. Verify the actual extents for all 12 countries.
+
+Overture publishes Divisions under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Plan 01 must establish a workable route for public distribution, including [source credits](https://docs.overturemaps.org/attribution/) and any obligation to offer the derived data separately. Plan 02 must verify the shipped notices and any required access to the matching release. Private use on the owner's phone leaves these questions open.
+
+### If Overture fails
+
+Revisit only the failing requirement. The first alternative to investigate is [EuroRegionalMap](https://www.mapsforeurope.org/datasets/euro-regional-map). National mapping agencies supply data for all 12 countries. Its [open license](https://www.mapsforeurope.org/licence) allows commercial reuse subject to conditions. Check those conditions, territorial waters and border detail at 1:250,000 before relying on it. No second import is planned.
+
+[Eurostat GISCO](https://ec.europa.eu/eurostat/en/web/gisco/geodata/administrative-units) restricts commercial use under its standard download terms. National sources could address individual gaps but require separate license and border checks. The geoBoundaries figures above illustrate subdivision complexity only.
 
 ## Execution order and horizon
 
-1. [Test a boundary source](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. This is the current planning horizon.
-2. [Ship country support](02-country-support.md). Refine this outline after a viable source, measured costs and a distribution path are documented. Keep the country list and experience fixed unless the owner changes them.
+1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. This is the current planning horizon.
+2. [Ship country support](02-country-support.md). Refine this outline after documenting a suitable Overture release, measured costs and a distribution path. Keep the country list and experience fixed unless the owner changes them.
 
 ## Questions and resolutions
 
@@ -90,15 +105,18 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 - **Q-02 · closed**. EU history (R-04). The initial request was to preserve old EU records. After clarifying there is no such history, the owner approved full removal without migration. [Limits](#limits) and upgrade checks reflect this.
 - **Q-03 · closed**. Selection (R-02–04). The owner chose explicit picks, five slots and the two remaining defaults. This rules out silently filling the EU slot or tracking every country. See R-03 and R-04.
 - **Q-05 · closed**. Depth (R-02). The request needs countries now and asks for a comparison. The [comparison](#what-subdivisions-would-cost) recommends keeping optional subdivision implementation outside this series. No subdivision work is authorized.
+- **Q-06 · closed**. Source choice (R-01). On December 4 the owner selected Overture after comparing government sources and confirmed eventual App Store distribution. Both plans now target [Overture](#why-overture). Q-04 remains the separate feasibility decision.
 
 ### Q-04
 
-**Open**. Can a pinned release meet coverage, rights and fidelity requirements together (R-01)? This blocks adoption in [02](02-country-support.md). It is the subject of [01](01-boundary-evidence.md), which can proceed once requested. Record the result here and revisit the source if it fails.
+**Open**. Can a pinned Overture release meet coverage, App Store redistribution and fidelity requirements together (R-01)? This blocks adoption in [02](02-country-support.md). It is the subject of [01](01-boundary-evidence.md), which can proceed once requested. Record the result here and revisit the source if it fails.
 
 ## Plan review and delivery
 
 Reviewed both plans against main at `2c50209b3` on December 4, 2026. Traced the stories, dependencies, contracts, acceptance cases and exclusions. The review identified the picker allowlist, stale Spotlight entries and the distinction between no saved choices and an EU-only row. Plan 02 now covers all three. Checked the metadata arithmetic and relative links.
 
+The December 4 follow-up review checked changes since `e43bc51e1` against the same source tree, Overture schema and license references. Both plans now allow one shape to serve both roles and require evidence for public distribution before adoption. The original comparison and country scope still apply.
+
 Plan 01 is ready for execution when requested. Its proposed two-day limit bounds research only. Plan 02 remains an outline pending Q-04. Implementation has not started. Geometry, redistribution and runtime behavior remain unverified.
 
-[Planning review on GitHub](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fwhere-europe-plan)
+[Planning review on GitHub](https://github.com/kyleve/Stuff/pull/655)
