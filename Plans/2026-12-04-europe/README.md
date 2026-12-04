@@ -8,7 +8,7 @@ A traveler crosses from France into Belgium on Monday. With both countries selec
 
 ## Planning checkpoint
 
-On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The December 4 review of PR #655 is being integrated. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
 
 ## Coverage
 
@@ -110,6 +110,7 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 - **Q-03 · closed**. Selection (R-02–04). The owner chose explicit picks, five slots and the two remaining defaults. This rules out silently filling the EU slot or tracking every country. See R-03 and R-04.
 - **Q-05 · closed**. Depth (R-02). The request needs countries now and asks for a comparison. The [comparison](#what-subdivisions-would-cost) recommends keeping optional subdivision implementation outside this series. No subdivision work is authorized.
 - **Q-06 · closed**. Source choice (R-01). On December 4 the owner selected Overture after comparing government sources and confirmed eventual App Store distribution. Both plans now target [Overture](#why-overture). Q-04 remains the separate feasibility decision.
+- **Q-07 · closed**. Experiment bounds (plan 01, R-01). Following [review](https://github.com/kyleve/Stuff/pull/655#discussion_r4806626026), the sample, replay and evidence requirements define when to stop. They replace the original duration estimate.
 
 ### Q-04
 
@@ -121,6 +122,8 @@ Reviewed both plans against main at `2c50209b3` on December 4, 2026. Traced the 
 
 The December 4 follow-up review checked changes since `e43bc51e1` against the same source tree, Overture schema and license references. Both plans now allow one shape to serve both roles and require evidence for public distribution before adoption. The original comparison and country scope still apply.
 
-Plan 01 is ready for execution when requested. Its proposed two-day limit bounds research only. Plan 02 remains an outline pending Q-04. Implementation has not started. Geometry, redistribution and runtime behavior remain unverified.
+Read the three inline comments on PR head `6bce035d4` on December 4 at 22:19 UTC. Rechecked both plans against the generator, defaults and release checks. EU retirement now precedes activation, San Marino supplies an unconditional enclave check, and the experiment ends on evidence or a documented blocker. These revisions leave the 12 choices and accuracy requirement intact.
+
+Plan 01 is ready for execution when requested. Plan 02 remains an outline pending Q-04. Implementation has not started. Geometry, redistribution and runtime behavior remain unverified.
 
 [Planning review on GitHub](https://github.com/kyleve/Stuff/pull/655)

@@ -10,7 +10,9 @@ This experiment addresses US-01, US-03 and R-01. It supplies evidence for R-02. 
 
 ## Method and bounds
 
-Spend at most two engineering days on one pinned Overture divisions release. Inventory the whole list, then convert only the sample below. If access, redistribution, coverage or conversion fails, identify the smallest missing piece and the next candidate. A documented rejection or an inconclusive result at the time limit can complete this investigation. A passing result allows refinement of plan 02. Adoption still requires checks across all 12 countries. Record unresolved cases under [Q-04](README.md#q-04).
+Use one pinned Overture release. Inventory all 12 countries, convert the four sample countries for both roles, then replay that sample from cached inputs. Leave other releases, additional conversions and fallback providers outside this experiment.
+
+Finish when the checks yield a verdict. If a blocker prevents a check, finish the independent checks and record the evidence, missing result and smallest next test. A documented rejection or inconclusive result can complete the experiment. Only a pass allows refinement of plan 02 for adoption. Full release checks still cover all 12 countries. Record unresolved cases under [Q-04](README.md#q-04).
 
 1. From the repository root read the [RegionKit contract](../../Where/RegionKit/AGENTS.md), [release instructions](../../Where/RegionKit/README.md) and [previous accuracy work](../2026-11-22-north-american-regions/07-tracking-accuracy.md). Use the pinned Python environment there. Put downloads, queries and temporary conversion code in a fresh scratch directory outside the checkout. Use the publisher’s [download guide](https://docs.overturemaps.org/getting-data/) to extract `division` and `division_area` records by ID, including disconnected components. Record release, schema, query, tool versions, source URLs and hashes. Never query a moving latest release for replay.
 2. Check the pinned [division area schema](https://docs.overturemaps.org/schema/reference/divisions/division_area/). Join country areas to their divisions by `division_id`. Apply the [two role filters](README.md#why-overture) independently. If both flags are true, use the same feature for both roles. For all 12 countries record IDs, perspective, components, vintage and exceptions. Verify actual land and water coverage. Flag a missing role, conflicting matches or unreviewed seams. Document how to resolve disputed areas and include or exclude each island group.
@@ -52,7 +54,7 @@ The driver is an experiment deliverable. Write deterministic encoded geometries,
 On December 4 the owner selected Overture for the 12 countries and confirmed the eventual App Store release. This resolves source preference. Suitability remains open. No experiment has run.
 
 - [ ] Inventory both roles and document an App Store distribution path.
-- [ ] Convert, replay and evaluate the sample within the time limit.
+- [ ] Convert the four-country sample, replay it from cache and compare results.
 - [ ] Record evidence and disposition, review and publish. Revisit Q-04 and refine plan 02 only if supported.
 
 Resume after an execution request by checking the roster and selecting a pinned release. Record results, limitations and the review link here.
