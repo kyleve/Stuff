@@ -92,10 +92,42 @@ def validate_tracking(shapes):
             raise ValueError(f"Unexpected overlap {a}/{b}")
 
 
+# Reviewed adjacency is independent of the input hashes. On refresh, two
+# individually valid polygons can lose their common edge. Britain and France
+# share a maritime edge only. The Belgian/Dutch display seam has a small
+# overlap after rounding, confined to this exact pinned pair.
+LAND_NEIGHBORS = set(
+    "at-ch at-de at-it be-de be-fr be-lu be-nl ch-de ch-fr ch-it de-fr de-lu de-nl es-fr es-pt fr-it fr-lu gb-ie".split()
+)
+
+
+def validate_seams(shapes, role):
+    expected = LAND_NEIGHBORS.copy()
+    overlaps = {"de-lu", "de-nl", "fr-it"}
+    if role == "tracking":
+        expected.add("fr-gb")
+        overlaps.add("es-fr")
+    else:
+        overlaps.add("be-nl")
+    for a, b in itertools.combinations(sorted(shapes), 2):
+        pair = f"{a}-{b}"
+        left, right = shapes[a], shapes[b]
+        if pair not in expected:
+            if left.intersects(right):
+                raise ValueError(f"Unexpected {role} contact {pair}")
+        elif pair in overlaps:
+            if not left.overlaps(right):
+                raise ValueError(f"Missing {role} overlap {pair}")
+        elif not left.relate_pattern(
+            right, "F***1****"
+        ) or not shapely.coverage_is_valid([left, right]):
+            raise ValueError(f"Broken {role} seam {pair}")
+
+
 def build(pin, cache, out):
     countries = {}
     features = []
-    tracking = {}
+    shapes = {role: {} for role in ROLES}
     for code, country in pin["countries"].items():
         entry = countries[code] = {"name": country["name"], "geometry": {}}
         for role, area in roles(country).items():
@@ -142,6 +174,7 @@ def build(pin, cache, out):
                     or decoded.covers(point) != expected
                 ):
                     raise ValueError(f"Unexpected {label} in {name}")
+            shapes[role][code] = decoded
             entry["geometry"][role] = dict(
                 file=name, area=area["id"], sha256=digest(target)
             )
@@ -150,7 +183,6 @@ def build(pin, cache, out):
                 # to every pinned input preserves even sub-metre shared edges.
                 if not decoded.equals(source):
                     raise ValueError(f"Changed territorial coverage for {code}")
-                tracking[code] = decoded
                 cert = certify_tracking(
                     {code: source},
                     {code: geometry},
@@ -160,7 +192,9 @@ def build(pin, cache, out):
                 if cert["sha256"] != digest(target) or cert["upperBoundMetres"] != 0:
                     raise ValueError(f"Inexact tracking certificate for {code}")
                 entry["trackingAccuracy"] = cert
-    validate_tracking(tracking)
+    validate_tracking(shapes["tracking"])
+    for role, members in shapes.items():
+        validate_seams(members, role)
     portable = out / "countries.geojson.gz"
     with (
         portable.open("wb") as stream,

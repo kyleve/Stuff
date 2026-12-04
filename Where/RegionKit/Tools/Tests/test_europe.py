@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import box
 
-from europe import roles, validate_tracking
+from europe import roles, validate_seams, validate_tracking
 
 
 class EuropeTests(unittest.TestCase):
@@ -17,6 +17,16 @@ class EuropeTests(unittest.TestCase):
         for areas in ([land], [sea], [both, land], [both, sea]):
             with self.assertRaisesRegex(ValueError, "exactly one"):
                 roles(dict(areas=areas))
+
+    def test_rejects_gap_and_unexpected_contact(self):
+        left = box(0, 0, 1, 1)
+        right = box(1, 0, 2, 1)
+        for role in ("display", "tracking"):
+            validate_seams({"at": left, "de": right}, role)
+            with self.assertRaisesRegex(ValueError, "Broken .* seam"):
+                validate_seams({"at": left, "de": box(1.0000001, 0, 2, 1)}, role)
+            with self.assertRaisesRegex(ValueError, "Unexpected .* contact"):
+                validate_seams({"at": left, "gb": right}, role)
 
     def test_only_reviewed_overlaps_survive(self):
         a = box(6, 45, 7, 46)
