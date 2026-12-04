@@ -96,18 +96,17 @@ def load_apps(path=REGISTRY):
         bundle = value["bundlePath"]
         if not re.fullmatch(r"Payload/[A-Za-z0-9_-]+\.app", bundle):
             raise ValueError("Invalid IPA app bundle path")
-        signed = value["signedBundles"]
+        extensions = value["signedExtensions"]
         if (
-            not isinstance(signed, list)
-            or bundle not in signed
-            or len(signed) != len(set(signed))
+            not isinstance(extensions, list)
+            or not all(
+                isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]+", name)
+                for name in extensions
+            )
+            or len(extensions) != len(set(extensions))
         ):
-            raise ValueError("Signed bundles must include the app exactly once")
-        for item in signed:
-            if item != bundle and not re.fullmatch(
-                re.escape(bundle) + r"/PlugIns/[A-Za-z0-9_-]+\.appex", item
-            ):
-                raise ValueError("Invalid signed extension path")
+            raise ValueError("Signed extensions require unique bundle names")
+        signed = (bundle, *(f"{bundle}/PlugIns/{name}.appex" for name in extensions))
         source = value.get("sourceDirectory")
         if source is not None and (
             not isinstance(source, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", source)
@@ -125,7 +124,7 @@ def load_apps(path=REGISTRY):
             value["name"],
             value["bundleIdentifier"],
             bundle,
-            tuple(signed),
+            signed,
             info,
             presentation(value.get("site", {"subtitle": "Development build"})),
             source,

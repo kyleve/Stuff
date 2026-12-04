@@ -35,6 +35,7 @@ jobs:
     outputs:
       skip_validation: ${{ steps.classify.outputs.skip_validation }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
+      run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -201,8 +202,12 @@ jobs:
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@v3
       - name: Install site dependencies
         run: mise exec -- npm ci
@@ -212,6 +217,33 @@ jobs:
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
+      # Distribution runs main's controller against the exact source SHA.
+      - name: Check out installer source
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer-source
+          persist-credentials: false
+      - name: Check out the deployed signing controller
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: installer-controller
+          persist-credentials: false
+      - name: Generate the installer source project
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        working-directory: installer-source
+        run: |
+          mise trust .mise.toml
+          mise install
+          ./ide --no-open
+      - name: Verify the unsigned installer handoff
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        run: |
+          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
+          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
       # Tests can crash the host process on CI without leaving any error in
       # Tuist's summarized log. On failure, capture crash reports + the .xcresult
       # bundle (which holds the per-test crash backtraces) and upload them.
