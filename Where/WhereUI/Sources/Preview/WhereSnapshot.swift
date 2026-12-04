@@ -2,6 +2,7 @@
     import SnapshotKit
     import SwiftUI
     import WhereCore
+    import WherePresentation
 
     /// Builds a ``SnapshotCase`` whose content is seeded with `whereBroadwayRoot()`,
     /// so WhereUI views resolve trait-aware `WhereStylesheet` tokens under snapshot

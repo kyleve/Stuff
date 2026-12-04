@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A compact, calendar-proportional overview of the selected year's stays.
 /// Empty portions remain visible, so the ribbon shows both travel and gaps.

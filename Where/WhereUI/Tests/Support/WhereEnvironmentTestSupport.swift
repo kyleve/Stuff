@@ -6,6 +6,7 @@ import PeriscopeTools
 import SwiftUI
 import Testing
 import WhereCore
+import WherePresentation
 @_spi(Testing) @testable import WhereUI
 
 @MainActor

@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Editor for one region's look: color, emoji, and icon grids picked from the
 /// predefined `RegionAppearanceCatalog`, above a live `RegionSummaryCard`

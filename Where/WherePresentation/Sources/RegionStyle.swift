@@ -4,8 +4,7 @@ import SwiftUI
 import WhereCore
 
 /// Whimsical, location-themed styling for a `Region`: an SF Symbol, a playful
-/// emoji, and an accent color. Pure presentation, so it lives in `WhereUI`
-/// alongside the views it decorates.
+/// emoji, and an accent color. Shared by the app and widgets.
 ///
 /// Every region gets a stable style: a small set of hand-tuned looks for the
 /// regions the app started with, and an id-derived default (a deterministic

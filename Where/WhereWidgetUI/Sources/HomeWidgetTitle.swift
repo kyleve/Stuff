@@ -14,7 +14,7 @@ struct HomeWidgetTitle: View {
 
 #if DEBUG
     #Preview {
-        HomeWidgetTitle(title: WhereFormat.widgetYearTitle(year: PreviewSupport.year))
-            .whereBroadwayRoot()
+        HomeWidgetTitle(title: WidgetFormat.yearTitle(year: WidgetPreviewData.year))
+            .whereWidgetRoot(theme: .standard)
     }
 #endif

@@ -4,6 +4,7 @@ import SwiftUI
 import TestHostSupport
 import Testing
 @testable import WhereCore
+import WherePresentation
 @testable import WhereUI
 
 /// The primary-region picker model: North American options, the pick cap, ordered

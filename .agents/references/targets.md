@@ -32,12 +32,8 @@ isolated `./test WhereUITests` run. Guard:
 `WhereStylesheetEnvironmentTests.updatesResolvedStylesWithEnvironmentChanges` fails if a
 duplicate copy answers.
 
-**Exception:** `WhereUITests` names `LifecycleKit` and `SFSafeSymbols` because
-its test sources use those public types directly and Xcode 27 emits those
-products as shared package frameworks in this graph. Copying them transitively
-through `WhereUI` does not put them on the test bundle's link command. This
-links the same generated frameworks rather than another static copy. Re-measure
-on a toolchain change.
+**Exception:** `WhereUITests` links `LifecycleKit` explicitly because its tests
+import that module directly. Recheck the full scheme when changing this link.
 
 The guard test is the authority on whether a given duplication is harmful.
 Measured symbol-coalescing detail and the correction history: PR #145.

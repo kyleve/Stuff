@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
+import WherePresentation
 
 /// A feature-marketing gallery for the region appearance and alternate app-icon
 /// systems, with links into their existing editors.

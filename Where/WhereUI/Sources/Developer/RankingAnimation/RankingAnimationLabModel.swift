@@ -2,6 +2,7 @@
     import Observation
     import RegionKit
     import WhereCore
+    import WherePresentation
 
     /// Session-only fixture for repeatedly reversing the same two ranked cards
     /// through the production presentation coordinator.

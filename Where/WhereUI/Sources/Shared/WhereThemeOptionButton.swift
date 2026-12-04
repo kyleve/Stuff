@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 struct WhereThemeOptionButton: View {
     @Environment(\.stylesheet) private var stylesheet

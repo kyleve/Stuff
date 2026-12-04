@@ -1,14 +1,15 @@
 import SFSafeSymbols
 import SwiftUI
+import WherePresentation
 
 struct HomeWidgetEmptyState: View {
     let symbol: SFSymbol
     let title: String
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.widgetStylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: stylesheet.xSmall) {
             Image(systemSymbol: symbol)
                 .font(.title3)
                 .foregroundStyle(.tertiary)
@@ -22,7 +23,7 @@ struct HomeWidgetEmptyState: View {
 
 #if DEBUG
     #Preview {
-        HomeWidgetEmptyState(symbol: .locationSlash, title: String(localized: .widgetTodayEmpty))
-            .whereBroadwayRoot()
+        HomeWidgetEmptyState(symbol: .locationSlash, title: WherePresenceFormat.todayEmpty)
+            .whereWidgetRoot(theme: .standard)
     }
 #endif

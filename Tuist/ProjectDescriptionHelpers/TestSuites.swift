@@ -62,6 +62,8 @@ public let ordinaryTests: [TargetReference] = [
     sharedTarget("InstallerKitUITests"),
     sharedTarget("WhereCoreTests"),
     appTarget("WhereTests"),
+    sharedTarget("WherePresentationTests"),
+    sharedTarget("WhereWidgetUITests"),
     sharedTarget("WhereUITests"),
     sharedTarget("WhereIntentsTests"),
     sharedTarget("BroadwayCoreTests"),

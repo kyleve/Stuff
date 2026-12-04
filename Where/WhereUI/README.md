@@ -1,13 +1,13 @@
 # WhereUI
 
 The SwiftUI layer of the **Where** app: every screen the user sees, the shared
-components and widget views, and the `@Observable` view models that turn
+components, and the `@Observable` view models that turn
 `WhereCore`'s domain services into something SwiftUI can render. It sits on top
 of `WhereCore` (domain, persistence, GPS) and `RegionKit` (geometry) — both of
 which stay UI-free — and leans on the Broadway design system for its tokens. The
 app target is a thin shell that builds a model at launch and shows WhereUI's
-`RootView`. The **WhereWidgets** extension reuses WhereUI's views to render a
-published snapshot.
+`RootView`. The in-app widget gallery uses [WhereWidgetUI](../WhereWidgetUI)
+to render the same views as the widget extension.
 
 For the module's *rules* — the domain/presentation layering, localization,
 required previews, and how to extend the `WhereStylesheet` design system — see
@@ -431,7 +431,7 @@ journal intent.
   recently reported recording) but has both automatic recording and Always location access disabled.
   The user can acknowledge that occurrence, and a later recovery then regression starts a new warning
   generation.
-- **Widget views** — the shared renderers the **WhereWidgets** extension draws
+- **Widget views** — the [shared renderers](../WhereWidgetUI) the **WhereWidgets** extension draws
   with: `TodayWidgetView`, `YearTotalsWidgetView`, and the accessory family
   (`TodayInlineAccessoryView`, `TodayCircularAccessoryView`,
   `YearTotalsRectangularAccessoryView`). Each takes a `WidgetSnapshot` and
@@ -443,8 +443,8 @@ journal intent.
 - **`RegionStyle` / `RegionStyleResolver`** — a region's typed `SFSymbol`, emoji, and
   tint, shared across cards, calendar dots, and timelines. Views resolve it from
   `@Environment(\.regionStyles)` (`regionStyles.style(for: region)`), seeded by
-  `whereBroadwayRoot(theme:regionStyles:)` — from `WhereSession`'s live resolver
-  in the app, the `WidgetSnapshot` in the widget process, and services in App Intents —
+  the app root from `WhereSession`, the widget root from `WidgetSnapshot`,
+  and the App Intents root from its services,
   falling back to a deterministic default from `RegionAppearanceCatalog`.
 - **Feature discovery galleries** — Settings markets Siri/Spotlight, widgets,
   evidence, private insights, data accuracy, and personalization with shared
@@ -521,8 +521,8 @@ Appearance tokens — geometry, fonts, colors, motion — live in one place,
 `WhereStylesheet`, a Broadway `BStylesheet` resolved from the environment. Views
 read it with `@Environment(\.stylesheet)`. Off the `View` tree (layout helpers,
 tests) code uses `WhereStylesheet.default`. The active sheet is seeded by
-`whereBroadwayRoot()` at the app root and in each Broadway-root-less consumer
-(WhereWidgets). With no root present, resolution falls back to `.default`.
+`whereBroadwayRoot()` in the app and App Intents snippets. The widgets use their
+own compact stylesheet under `whereWidgetRoot()`.
 The rules for what may and may not live in the sheet are in
 [`AGENTS.md`](Sources/Shared/AGENTS.md#design-system--wherestylesheet).
 
@@ -646,8 +646,8 @@ overrides; the app-icon preview shows a mode override.
 `@Environment(\.regionStyles)` (a `RegionStyleResolver`) and call
 `regionStyles.style(for: region)`. The resolver is seeded by
 `whereBroadwayRoot(theme:regionStyles:)`: the app passes `WhereSession`'s live
-resolver (updated on launch + `changes()`), the widget process one built from
-its `WidgetSnapshot`, and App Intents snippets one from their services. The
+resolver (updated on launch + `changes()`), and App Intents snippets pass one from their services. The widget root builds
+its resolver from the published `WidgetSnapshot`. The
 default empty resolver yields the fallback looks
 (`RegionAppearanceCatalog.defaultAppearance(for:)`) for previews and the
 region-map viewer. The catalog also owns the selectable color/emoji/symbol

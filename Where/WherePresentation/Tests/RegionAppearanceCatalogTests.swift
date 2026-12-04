@@ -1,7 +1,7 @@
 import RegionKit
 import Testing
 import WhereCore
-import WhereUI
+import WherePresentation
 
 /// The picker and id-derived fallback appearances share one complete palette.
 struct RegionAppearanceCatalogTests {

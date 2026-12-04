@@ -1,6 +1,6 @@
 import SnapshotKitTesting
 import Testing
-@testable import WhereUI
+import WhereWidgetUI
 
 @MainActor
 struct TodayCircularAccessoryViewSnapshotTests {

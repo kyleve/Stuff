@@ -1,5 +1,6 @@
 import RegionKit
 import SwiftUI
+import WherePresentation
 
 /// A compact "days in a region" card for Siri / Spotlight / Shortcuts snippets:
 /// the region's emoji, the day count, and a "days in <region> · <year>" caption

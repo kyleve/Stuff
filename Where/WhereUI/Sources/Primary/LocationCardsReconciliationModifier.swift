@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import WherePresentation
 
 /// Runs the one visibility-aware delay that releases Location-card counts,
 /// ranking order, flourish, persistence, and haptic feedback together.
