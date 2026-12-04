@@ -177,7 +177,6 @@ private let whereAudienceSchemes: [Scheme] = [
     let testAction: TestAction? = switch audience.configuration.variant {
         case .debug: .targets(
                 ["WhereTests"],
-                arguments: .arguments(environmentVariables: packageResourceEnvironment),
                 configuration: audience.configuration.name,
             )
         case .release: nil
@@ -387,7 +386,6 @@ let project = Project(
                 .external(name: "WhereCrashReporting"),
                 .external(name: "WhereUI"),
             ],
-            environmentVariables: packageResourceEnvironment,
         ),
         .target(
             name: "BroadwayCatalog",

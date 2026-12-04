@@ -636,48 +636,25 @@ else
     DERIVED_DATA_ARGS=()
 fi
 
-# xcodebuild strips the TEST_RUNNER_ prefix on the way in, which is why the
-# pipeline reads SNAPSHOT_* rather than these names.
-RUN_ENV=()
-[ -n "$RECORD" ] && RUN_ENV+=("TEST_RUNNER_SNAPSHOT_RECORD=$RECORD")
-[ "$TIMINGS" = true ] && RUN_ENV+=("TEST_RUNNER_SNAPSHOT_TIMING=1")
-[ "$REVIEW" = true ] && RUN_ENV+=("TEST_RUNNER_SNAPSHOT_DIFF=1")
-[ -n "${SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER:-}" ] \
-    && RUN_ENV+=("TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER=$SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER")
-for flyover_name in DIRECTORY PROFILES COMMIT DIRTY BRANCH GENERATED_AT XCODE_VERSION SIMULATOR_DEVICE SIMULATOR_OS; do
-    flyover_variable="FLYOVER_EXPORT_$flyover_name"
-    if [ -n "${!flyover_variable:-}" ]; then
-        RUN_ENV+=("TEST_RUNNER_$flyover_variable=${!flyover_variable}")
+# The first stage of the pipeline runs in a subshell, so these exports reach
+# only xcodebuild. Launch it directly so a broken executable on PATH fails
+# here instead of letting env search for another copy.
+run_xcode_tests() {
+    # xcodebuild strips TEST_RUNNER_ before passing values to the test process.
+    [ -n "$RECORD" ] && export TEST_RUNNER_SNAPSHOT_RECORD="$RECORD"
+    [ "$TIMINGS" = true ] && export TEST_RUNNER_SNAPSHOT_TIMING=1
+    [ "$REVIEW" = true ] && export TEST_RUNNER_SNAPSHOT_DIFF=1
+    if [ -n "${SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER:-}" ]; then
+        export TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER="$SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER"
     fi
-done
-
-# SwiftPM's generated `Bundle.module` accessors honor
-# PACKAGE_RESOURCE_BUNDLE_PATH as their first lookup candidate (DEBUG-only,
-# which test builds are). The schemes set it to $(BUILT_PRODUCTS_DIR) for
-# Xcode-IDE runs, but xcodebuild does not expand build-setting macros in
-# scheme environment variables, so this script resolves the concrete path
-# and delivers it via TEST_RUNNER_ like the pins above. See
-# `packageResourceEnvironment` in TestSuites.swift for why the lookup needs an
-# override at all (Xcode 27 beta 4's package linking orphans the resource
-# bundles copied into each .xctest).
-if [ -n "$TEST_ARTIFACTS" ]; then
-    BUILT_PRODUCTS_DIR="$(python3 .circleci/test_artifacts.py resolve \
-        --root "$TEST_ARTIFACTS" --scheme "${SCHEMES[0]}" --field products)"
-elif [ -n "$BUILD_ARTIFACTS" ]; then
-    BUILT_PRODUCTS_DIR=""
-else
-    BUILT_PRODUCTS_DIR="$(xcodebuild -showBuildSettings \
-        -workspace "$WORKSPACE" \
-        -scheme "${SCHEMES[0]}" \
-        -destination "$DESTINATION" 2>/dev/null \
-        | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{print $2; exit}')"
-fi
-if [ -n "$BUILT_PRODUCTS_DIR" ]; then
-    RUN_ENV+=("TEST_RUNNER_PACKAGE_RESOURCE_BUNDLE_PATH=$BUILT_PRODUCTS_DIR")
-elif [ -z "$BUILD_ARTIFACTS" ]; then
-    echo "warning: could not resolve BUILT_PRODUCTS_DIR; package resource" \
-        "bundle lookups will fall back to the linker's placement" >&2
-fi
+    for flyover_name in DIRECTORY PROFILES COMMIT DIRTY BRANCH GENERATED_AT XCODE_VERSION SIMULATOR_DEVICE SIMULATOR_OS; do
+        flyover_variable="FLYOVER_EXPORT_$flyover_name"
+        if [ -n "${!flyover_variable:-}" ]; then
+            export "TEST_RUNNER_$flyover_variable=${!flyover_variable}"
+        fi
+    done
+    xcodebuild test-without-building "$@"
+}
 
 for scheme in "${SCHEMES[@]}"; do
     filters=()
@@ -717,7 +694,7 @@ for scheme in "${SCHEMES[@]}"; do
 
     if [ -n "$TEST_ARTIFACTS" ]; then
         XCTESTRUN="$(python3 .circleci/test_artifacts.py resolve \
-            --root "$TEST_ARTIFACTS" --scheme "$scheme" --field xctestrun)"
+            --root "$TEST_ARTIFACTS" --scheme "$scheme")"
         TEST_LOCATION=(-xctestrun "$XCTESTRUN")
     else
         TEST_LOCATION=(-workspace "$WORKSPACE" -scheme "$scheme")
@@ -764,8 +741,7 @@ for scheme in "${SCHEMES[@]}"; do
     echo "==> Testing $scheme on $DEVICE / iOS $OS"
     started="$(phase_started)"
     set +e
-    env ${RUN_ENV[@]+"${RUN_ENV[@]}"} \
-        xcodebuild test-without-building \
+    run_xcode_tests \
         ${TEST_LOCATION[@]+"${TEST_LOCATION[@]}"} \
         -destination "$DESTINATION" \
         -resultBundlePath "$result" \

@@ -49,8 +49,7 @@ func unitTests(
         scripts: scripts,
         dependencies: dependencies,
         settings: hostedTestSettings,
-        environmentVariables: packageResourceEnvironment
-            .merging(environmentVariables) { _, new in new },
+        environmentVariables: environmentVariables,
     )
 }
 
@@ -63,11 +62,8 @@ private func addingGroupedLibraryTests(to targets: [Target]) -> [Target] {
         "Unknown grouped library test target",
     )
     precondition(
-        members
-            .allSatisfy {
-                $0.scripts.isEmpty && $0.environmentVariables == packageResourceEnvironment
-            },
-        "Grouped library tests must share the test host environment and have no per-target build scripts",
+        members.allSatisfy { $0.scripts.isEmpty && $0.environmentVariables.isEmpty },
+        "Grouped library tests cannot have per-target build scripts or environment variables",
     )
     var linked = Set<TargetDependency>()
     let group = Target.target(
@@ -80,7 +76,6 @@ private func addingGroupedLibraryTests(to targets: [Target]) -> [Target] {
         resources: .resources(members.flatMap { $0.resources?.resources ?? [] }),
         dependencies: members.flatMap(\.dependencies).filter { linked.insert($0).inserted },
         settings: hostedTestSettings,
-        environmentVariables: packageResourceEnvironment,
     )
     return targets + [group]
 }

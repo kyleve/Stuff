@@ -222,16 +222,13 @@ exit "$status"
             self.bin / "xcodebuild",
             """#!/bin/bash
 printf 'xcodebuild %s\\n' "$*" >>"$TOOL_LOG"
+if [ "$1" = "test-without-building" ]; then
+  env | grep '^TEST_RUNNER_' >>"$TOOL_LOG"
+fi
 if [ "$*" = "-version" ]; then
   printf 'Xcode %s\\nBuild version %s\\n' "${FAKE_XCODE_VERSION:?}" "${FAKE_XCODE_BUILD:?}"
   exit 0
 fi
-case " $* " in
-  *" -showBuildSettings "*)
-    printf '    BUILT_PRODUCTS_DIR = /tmp/fixture-products\\n'
-    exit "${SHOW_SETTINGS_STATUS:-0}"
-    ;;
-esac
 case " $* " in
   *" build-for-testing "*)
     if [ "${BUILD_STATUS:-0}" -ne 0 ]; then exit "$BUILD_STATUS"; fi
@@ -673,6 +670,39 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn(
             "-only-testing:GroupedLibraryTests/ViewTests", fixture.command_log()
+        )
+
+    def test_runner_forwards_snapshot_and_flyover_settings_without_resource_paths(self):
+        fixture = self.fixture()
+        export_directory = str(fixture.root / "Flyover output")
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--snapshots",
+            "--record",
+            "never",
+            "--timings",
+            "--review",
+            SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER="2",
+            FLYOVER_EXPORT_DIRECTORY=export_directory,
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertCountEqual(
+            [
+                "TEST_RUNNER_SNAPSHOT_RECORD=never",
+                "TEST_RUNNER_SNAPSHOT_TIMING=1",
+                "TEST_RUNNER_SNAPSHOT_DIFF=1",
+                "TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER=2",
+                f"TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY={export_directory}",
+            ],
+            [
+                line
+                for line in fixture.command_log().splitlines()
+                if line.startswith("TEST_RUNNER_")
+            ],
         )
 
     def test_test_preserves_xcode_failure_through_the_progress_pipeline(self):
