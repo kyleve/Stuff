@@ -157,7 +157,7 @@ struct WherePreferencesTests {
     @Test func locationDayCountsRoundTripIndependentlyByYear() {
         let preferences = preferences()
         let counts2025: [Region: Int] = [.california: 42, .other: 3]
-        let counts2026: [Region: Int] = [.newYork: 81, .europeanUnion: 7]
+        let counts2026: [Region: Int] = [.newYork: 81, .france: 7]
 
         preferences.setLastSeenLocationDayCounts(counts2025, in: 2025)
         preferences.setLastSeenLocationDayCounts(counts2026, in: 2026)
@@ -182,7 +182,7 @@ struct WherePreferencesTests {
         #expect(restored.calendarOverview(forKey: .region(.california)) == false)
         #expect(restored.calendarOverview(forKey: .region(.newYork)) == true)
         #expect(restored.calendarOverview(forKey: custom) == false)
-        #expect(restored.calendarOverview(forKey: .region(.europeanUnion)) == nil)
+        #expect(restored.calendarOverview(forKey: .region(.france)) == nil)
 
         restored.reset()
         #expect(preferences.calendarOverview(forKey: .year) == nil)

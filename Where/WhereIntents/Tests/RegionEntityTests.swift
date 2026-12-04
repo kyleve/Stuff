@@ -8,6 +8,19 @@ import WhereCore
 /// resolves any *available* region by id, while its suggestions / Spotlight
 /// index surface the user's *tracked* set.
 struct RegionEntityTests {
+    @Test func staleShortcutCannotWriteOther() {
+        var entity = RegionEntity(.other)
+        entity.id = "european-union"
+        #expect(throws: (any Error).self) { try entity.resolvedRegion() }
+    }
+
+    @Test func mixedRetiredShortcutFailsAsAWhole() async {
+        let query = RegionEntityQuery()
+        await #expect(throws: (any Error).self) {
+            try await query.entities(for: ["us-CA", "european-union"])
+        }
+    }
+
     @Test func roundTripsEveryRegion() {
         for region in Region.allCases {
             let entity = RegionEntity(region)
@@ -30,17 +43,17 @@ struct RegionEntityTests {
             "ca-ON",
             "canada",
         ])
-        #expect(resolved.map(\.region) == [.california, texas, ontario])
+        #expect(resolved.compactMap(\.region) == [.california, texas, ontario])
     }
 
     @Test func typedNamesFindAvailableRegionsWithoutExposingCountryParents() async throws {
         let query = RegionEntityQuery()
         let ontario = try #require(Region(rawValue: "ca-ON"))
-        #expect(try await query.entities(matching: "  onTarIo  ").map(\.region) == [ontario])
-        #expect(try await query.entities(matching: Region.europeanUnion.localizedName)
-            .map(\.region) == [.europeanUnion])
+        #expect(try await query.entities(matching: "  onTarIo  ").compactMap(\.region) == [ontario])
+        #expect(try await query.entities(matching: Region.france.localizedName)
+            .compactMap(\.region) == [.france])
         #expect(try await query.entities(matching: Region.other.localizedName)
-            .map(\.region) == [.other])
+            .compactMap(\.region) == [.other])
         #expect(try await query.entities(matching: "United States").isEmpty)
         #expect(try await query.entities(matching: "Canada").isEmpty)
     }
@@ -58,7 +71,7 @@ struct RegionEntityTests {
         let entities = try await RegionEntity
             .tracked(from: IntentTestSupport.services(store: store))
         // Canonical order: California (us-CA) precedes Texas (us-TX).
-        #expect(entities.map(\.region) == [.california, texas, ontario])
+        #expect(entities.compactMap(\.region) == [.california, texas, ontario])
     }
 
     @Test func trackedEntitiesUseTheStoreDefaultsWhenUnset() async throws {
@@ -66,6 +79,6 @@ struct RegionEntityTests {
         let store = try SwiftDataStore.inMemory()
         let entities = try await RegionEntity
             .tracked(from: IntentTestSupport.services(store: store))
-        #expect(Set(entities.map(\.region)) == SwiftDataStore.defaultTrackedRegions)
+        #expect(Set(entities.compactMap(\.region)) == SwiftDataStore.defaultTrackedRegions)
     }
 }

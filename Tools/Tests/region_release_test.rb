@@ -16,16 +16,27 @@ class RegionReleaseTest < Minitest::Test
     @resources = File.join(@root, "Sources/Resources")
     FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools")])
     FileUtils.cp(File.expand_path("../file_transaction.rb", __dir__), File.join(@work, "Tools"))
-    %w[generate-regions.rb region_release.rb tiny_wkb.rb].each do |file|
+    %w[generate-regions.rb region_release.rb tiny_wkb.rb europe.json].each do |file|
       FileUtils.cp(File.join(__dir__, "../../Where/RegionKit/Tools", file), @tools)
     end
-    FileUtils.cp(File.join(SOURCE, "europeanUnion.geojson"), @source)
+    FileUtils.cp_r(File.join(SOURCE, "europe"), @source)
     File.write(File.join(@resources, "Localizable.xcstrings"), "unrelated")
     make_candidate
   end
 
   def teardown
     FileUtils.remove_entry(@work)
+  end
+
+  def test_changed_european_input_cannot_replace_installed_resources
+    cli("--adopt", @candidate)
+    installed = File.join(@resources, "regions/europe/fr.tracking.twkb")
+    previous = File.binread(installed)
+    File.write(File.join(@source, "europe/fr.tracking.twkb"), "changed")
+    _, error, status = invoke("--adopt", @candidate)
+    refute status.success?
+    assert_includes error, "Changed European input"
+    assert_equal previous, File.binread(installed)
   end
 
   def test_check_detects_drift_and_regeneration_repairs_it_offline
@@ -49,10 +60,10 @@ class RegionReleaseTest < Minitest::Test
     FileUtils.mkdir_p(directory)
     %w[canada.twkb united-states.twkb us-CA.twkb].each { |name| File.write(File.join(directory, name), "old resource") }
     cli("--adopt", @candidate)
-    assert_equal %w[ca eu us], Dir.children(directory).sort
+    assert_equal %w[ca europe us], Dir.children(directory).sort
     assert_equal US_TRACKING_CODES.product(%w[tracking display]).map { |code, purpose| "us-#{code}.#{purpose}.twkb" }.sort, Dir.children(File.join(directory, "us")).sort
     assert_equal RegionRelease::PROVINCES.product(%w[tracking display]).map { |code, purpose| "ca-#{code}.#{purpose}.twkb" }.sort, Dir.children(File.join(directory, "ca")).sort
-    assert_equal ["european-union.geojson"], Dir.children(File.join(directory, "eu"))
+    assert_equal 21, Dir.children(File.join(directory, "europe")).size
     cli("--check")
 
     stale = File.join(directory, "ca/canada.twkb")
@@ -210,11 +221,11 @@ class RegionReleaseTest < Minitest::Test
     assert status.success?, error
     inventory = JSON.parse(File.read(File.join(fresh, "bundle-report.json")))
     sizes = inventory.fetch("bytesByID")
-    assert_equal sizes.values_at("us-CA", "us-NY", "european-union").sum { |roles| roles.fetch("tracking") }, inventory.fetch("defaultTrackingBytes")
+    assert_equal sizes.values_at("us-CA", "us-NY").sum { |roles| roles.fetch("tracking") }, inventory.fetch("defaultTrackingBytes")
     assert_equal sizes.values.sum { |roles| roles.fetch("display") }, inventory.fetch("bytesByRole").fetch("display")
-    assert_equal 131, inventory.fetch("uniqueFiles")
-    assert_equal 132, inventory.fetch("logicalReferences")
-    assert_equal inventory.fetch("bytesByRole").values.sum - sizes.fetch("european-union").fetch("display"), inventory.fetch("uniqueBytes")
+    assert_equal 151, inventory.fetch("uniqueFiles")
+    assert_equal 154, inventory.fetch("logicalReferences")
+    assert_equal inventory.fetch("bytesByRole").values.sum - sizes.values_at("at", "ch", "lu").sum { |roles| roles.fetch("display") }, inventory.fetch("uniqueBytes")
     cli("--adopt", fresh)
     installed_lock = File.binread(File.join(@source, "release", "sources.lock.json"))
     replay = File.join(@work, "replay")

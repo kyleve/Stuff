@@ -63,9 +63,12 @@ public struct BackupService: Sendable {
         /// Planning revisions violate identity or date-window invariants.
         case invalidPlanningData
         case invalidActionAttribution
+        case retiredRegion
 
         public var errorDescription: String? {
             switch self {
+                case .retiredRegion:
+                    String(localized: .backupErrorRetiredRegion)
                 case .manifestMissing:
                     String(localized: .backupErrorManifestMissing)
                 case let .unsupportedFormatVersion(version):
@@ -277,7 +280,22 @@ public struct BackupService: Sendable {
             throw BackupError.unsupportedFormatVersion(envelope.formatVersion)
         }
         guard !envelope.containsLegacyDeviceNames else { throw BackupError.legacyDeviceNames }
-        let archive = try decoder.decode(BackupArchive.self, from: data)
+        var archive = try decoder.decode(BackupArchive.self, from: data)
+        // A retired picker row can be discarded. Explicit history cannot be inferred
+        // from a country outline, even if the archive also contains GPS observations.
+        func retired(_ region: Region) -> Bool {
+            region.rawValue == Region.retiredUnionID || region.rawValue == "europeanUnion"
+        }
+        archive.trackedRegions.removeAll(where: retired)
+        archive.primaryRegions.removeAll { retired($0.region) }
+        guard !archive.manualDays.contains(where: { $0.regions.contains(where: retired) }),
+              !archive.evidence.contains(where: { $0.region.map(retired) == true }),
+              !archive.plannedStayRecords
+                  .contains(where: { $0.value.map { retired($0.region) } == true }),
+              !archive.homeRegionRecords.contains(where: { $0.region.map(retired) == true }),
+              !archive.sampleAttributionRevisions
+                  .contains(where: { $0.replacementRegions?.contains(where: retired) == true })
+        else { throw BackupError.retiredRegion }
         try validatePlanningData(
             stays: archive.plannedStayRecords,
             homes: archive.homeRegionRecords,

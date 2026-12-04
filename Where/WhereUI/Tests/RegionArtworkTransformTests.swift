@@ -3,6 +3,19 @@ import Testing
 @testable import WhereUI
 
 struct RegionArtworkTransformTests {
+    @Test func wideIslandGroupsFitInsideTheStandardCard() throws {
+        let path = Path(CGRect(x: 0, y: 0, width: 300, height: 100))
+        let style = try #require(WhereStylesheet.default.card.regular.regionShape?.watermark)
+        let size = CGSize(width: 320, height: 180)
+        let transform = try #require(RegionArtworkTransform(path: path, size: size, style: style))
+        let bounds = path.boundingRect.offsetBy(
+            dx: transform.translation.x,
+            dy: transform.translation.y,
+        )
+        #expect(bounds.minX * transform.scale >= 0)
+        #expect(bounds.maxX * transform.scale <= size.width)
+    }
+
     @Test func fitsAndCentersProjectedGeometryUsingTheArtworkSpec() throws {
         let path = Path { $0.addRect(CGRect(x: 0, y: 0, width: 100, height: 50)) }
         let style = try #require(WhereStylesheet.default.card.regular.regionShape?.watermark)

@@ -2,7 +2,7 @@ import Foundation
 
 /// A geographic region we track presence in for purposes like state-residency
 /// audits. Available regions include Canadian provinces and territories, US
-/// jurisdictions and the European Union.
+/// jurisdictions and European countries.
 ///
 /// A `Region` is a thin `Hashable` value wrapping a **stable string id**
 /// (`rawValue`, e.g. `"us-CA"`, `"ca-ON"`) — the identifier used by SwiftData,
@@ -72,6 +72,21 @@ extension Region {
         RegionCatalog.shared.localizedName(for: self)
     }
 
+    /// Match the displayed name and common ways to ask for the United Kingdom.
+    public func matchesName(_ query: String) -> Bool {
+        if localizedName.localizedStandardContains(query) {
+            return true
+        }
+        guard RegionCatalog.shared.node(for: self)?.kind == .country else { return false }
+        if rawValue == query.lowercased() {
+            return true
+        }
+        guard rawValue == "gb" else { return false }
+        return ["UK", "U.K.", "Great Britain", "United Kingdom"].contains {
+            $0.localizedStandardContains(query)
+        }
+    }
+
     /// Stable `region://regions/<id>` identity, built with ``RegionURL``, for
     /// logging/tooling correlation (e.g. a Periscope `LogEvent.externalID`) so
     /// every event about one region shares a namespaced key. Distinct from the
@@ -89,11 +104,15 @@ extension Region {
     /// no geometry and is not a catalog entry.
     public static let other = Region(unchecked: "other")
 
+    /// Removed from the catalog. Readers can discard a stale picker row, but
+    /// must never reinterpret this identifier as a country or as Other.
+    public static let retiredUnionID = "european-union"
+
     /// Frequently used regions in app defaults and previews.
     public static let california = Region(unchecked: "us-CA")
     public static let newYork = Region(unchecked: "us-NY")
     public static let ontario = Region(unchecked: "ca-ON")
-    public static let europeanUnion = Region(unchecked: "european-union")
+    public static let france = Region(unchecked: "fr")
 }
 
 // MARK: - CaseIterable compatibility

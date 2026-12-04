@@ -7,7 +7,7 @@ import Foundation
 /// about the data, not presentation. The values here are proper nouns, URLs, and
 /// license terms, so they are deliberately **not** localized — the UI supplies
 /// the translated framing around them, and reads ``fidelity`` rather than
-/// hard-coding which source happens to be approximate.
+/// inferring authority from a product name.
 ///
 /// Coverage is derived from ``RegionCatalog`` rather than listed by hand, so a
 /// regenerated catalog can't leave a region silently uncredited —
@@ -18,13 +18,13 @@ public struct RegionDataSource: Sendable, Hashable {
         case censusCartographic
         case statcanDigital
         case statcanCartographic
-        case original
+        case overture
 
         var purposes: [RegionGeometryPurpose] {
             switch self {
                 case .censusTIGER, .statcanDigital: [.tracking]
                 case .censusCartographic, .statcanCartographic: [.display]
-                case .original: [.tracking, .display]
+                case .overture: [.tracking, .display]
             }
         }
 
@@ -34,12 +34,11 @@ public struct RegionDataSource: Sendable, Hashable {
                 case .censusCartographic: "US Census Bureau Cartographic Boundary Files (1:500,000)"
                 case .statcanDigital: "Statistics Canada, Census Digital Boundary Files"
                 case .statcanCartographic: "Statistics Canada, Census Cartographic Boundary Files"
-                case .original: "Hand-drawn outlines"
+                case .overture: "Overture Maps Foundation Divisions · 2026-11-18.0"
             }
         }
 
-        func sourceURL(year: Int?) -> URL? {
-            guard let year else { return nil }
+        func sourceURL(year: Int) -> URL? {
             switch self {
                 case .censusTIGER:
                     return URL(string: "https://www2.census.gov/geo/tiger/TIGER\(year)/STATE/")
@@ -52,8 +51,10 @@ public struct RegionDataSource: Sendable, Hashable {
                     return URL(
                         string: "https://geo.statcan.gc.ca/geo_wa/rest/services/\(year)/\(product)_boundary_files/MapServer",
                     )
-                case .original:
-                    return nil
+                case .overture:
+                    return URL(
+                        string: "https://docs.overturemaps.org/blog/2026/11/18/release-notes/",
+                    )
             }
         }
 
@@ -62,7 +63,7 @@ public struct RegionDataSource: Sendable, Hashable {
                 case .censusTIGER,
                      .censusCartographic: .publicDomain("US Government works — 17 U.S.C. § 105")
                 case .statcanDigital, .statcanCartographic: .openGovernmentCanada
-                case .original: .originalWork
+                case .overture: .openDatabase
             }
         }
     }
@@ -72,21 +73,13 @@ public struct RegionDataSource: Sendable, Hashable {
         /// A public-domain publication; the associated value names *why* it's in
         /// the public domain. Attribution is still requested for these.
         case publicDomain(String)
-        /// Drawn in this repository, so it carries the project's own license
-        /// rather than a third party's.
-        case originalWork
+        case openDatabase
         case openGovernmentCanada
     }
 
-    /// How closely the geometry follows the real boundary — the difference
-    /// between "simplified from a published boundary set" and "sketched well
-    /// enough to spot-check with".
     public enum Fidelity: Sendable, Hashable {
-        /// Simplified from an authoritative published boundary set.
         case authoritative
-        /// A coarse outline with no authoritative basis. Fine for tests and a
-        /// rough answer, not for a residency audit.
-        case approximate
+        case community
     }
 
     private let product: Product
@@ -112,7 +105,7 @@ public struct RegionDataSource: Sendable, Hashable {
     }
 
     public var fidelity: Fidelity {
-        product == .original ? .approximate : .authoritative
+        product == .overture ? .community : .authoritative
     }
 
     /// The regions this source provides geometry for, in catalog order.
@@ -127,9 +120,20 @@ public struct RegionDataSource: Sendable, Hashable {
             case .openGovernmentCanada: URL(
                     string: "https://open.canada.ca/en/open-government-licence-canada",
                 )
-            case .publicDomain, .originalWork: nil
+            case .publicDomain: nil
+            case .openDatabase: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")
         }
     }
+
+    /// Keep the exact adapted database available independently of the app and later releases.
+    public var databaseURL: URL? {
+        guard product == .overture else { return nil }
+        return URL(
+            string: "https://github.com/kyleve/Stuff/tree/73a4d1b4b2d0b9c1c8a562cbbe8fd27c5b58aa1b/Where/RegionKit/Tools/source/europe",
+        )
+    }
+
+    public static let europeanBoundaries = all.first { $0.product == .overture }
 
     /// Every data source behind the bundled geometry, each covering at least one
     /// catalog region.

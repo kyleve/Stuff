@@ -51,6 +51,24 @@ private struct RegionCustomizationToolbar: ViewModifier {
             }
 
             whereSnapshot(
+                name: "France",
+                configurations: .fullContentPhoneLightDark,
+                measurementReadiness: .immediate,
+                prepareForCapture: {
+                    await PreviewSupport.loadCardArtwork(
+                        for: [.france],
+                        cache: PreviewSupport.snapshotArtworkCache,
+                    )
+                },
+            ) {
+                NavigationStack {
+                    RegionCustomizeView(draft: PrimaryRegionDraft(existing: [
+                        PrimaryRegion(region: .france, appearance: nil, order: 0),
+                    ]))
+                }
+            }
+
+            whereSnapshot(
                 name: "NeutralEditor",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,

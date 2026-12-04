@@ -52,7 +52,7 @@ class GenerateRegionsTest < Minitest::Test
         assert_raises(ArgumentError) { generator.generate(invalid) }
         assert_equal previous, generated_files(resources)
       end
-      assert_raises(KeyError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
+      assert_raises(ArgumentError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
       assert_equal previous, generated_files(resources)
     end
   end

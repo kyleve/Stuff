@@ -15,6 +15,7 @@ public struct DataModelVersion: RawRepresentable, Codable, Hashable, Comparable,
         Change(version: Self(rawValue: 3), reason: .compatibilityVersion3Reason),
         Change(version: Self(rawValue: 4), reason: .compatibilityVersion4Reason),
         Change(version: Self(rawValue: 5), reason: .compatibilityVersion5Reason),
+        Change(version: Self(rawValue: 6), reason: .compatibilityVersion6Reason),
     ]
     public static let current = changes.last!.version
     public let rawValue: Int

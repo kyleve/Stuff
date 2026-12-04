@@ -43,14 +43,16 @@
             )
         }
 
-        static func elsewhereCatalogYearReportModel() -> YearReportModel {
+        static func elsewhereCatalogYearReportModel(
+            destination: Coordinate = Coordinate(latitude: 49.2827, longitude: -123.1207),
+        ) -> YearReportModel {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
             let samples = [
                 ElsewherePreview.vegas,
                 ElsewherePreview.vegas,
                 ElsewherePreview.portland,
-                Coordinate(latitude: 49.2827, longitude: -123.1207),
+                destination,
             ].enumerated().map { offset, coordinate in
                 AttributedLocationSample(
                     sample: LocationSample(

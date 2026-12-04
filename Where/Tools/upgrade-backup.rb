@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Reshapes legacy Where backups into the current v11 manifest. The automatic-recording feature
+# Reshapes legacy Where backups into the current v12 manifest. The automatic-recording feature
 # was not shipped in v1 or v2, so upgrading adds empty recording tables without inventing consent.
 # v4 expands device kinds and groups metadata edit payloads; v5 adds the planned-stay register.
 # v6 preserves optional motion readings and adds per-sample attribution history.
@@ -9,6 +9,7 @@
 # v8 admits Canadian subdivisions. v9 requires GPS capture and correction author device IDs.
 # v10 stores the latest nickname and raw model on each profile.
 # v11 records the author of each retained action.
+# v12 adds individual European countries and retires the EU selection.
 
 require "json"
 require "tmpdir"
@@ -18,7 +19,7 @@ require "set"
 require "date"
 
 MANIFEST_NAME = "manifest.json"
-CURRENT_FORMAT_VERSION = 11
+CURRENT_FORMAT_VERSION = 12
 SUPPORTED_SOURCE_FORMAT_VERSIONS = (1..CURRENT_FORMAT_VERSION).freeze
 # All legacy singular records revised the same logical stay. Keep that identity across archives, including
 # clearing tombstones, so merging upgraded backups cannot revive superseded plans.
@@ -463,6 +464,19 @@ def upgrade_device_names!(manifest, mapping, source_profile)
   end
 end
 
+def retire_eu_selection!(manifest)
+  retired = %w[european-union europeanUnion]
+  history = manifest.fetch("manualDays").flat_map { |row| Array(row["regions"]) } +
+            manifest.fetch("sampleAttributionRevisions").flat_map { |row| Array(row["replacementRegions"]) } +
+            manifest.fetch("evidence").map { |row| row["region"] } +
+            manifest.fetch("homeRegionRecords").map { |row| row["region"] } +
+            manifest.fetch("plannedStayRecords").map { |row| row.dig("value", "region") }
+  die "European Union history cannot be assigned to individual countries" if history.intersect?(retired)
+
+  manifest["trackedRegions"] = manifest.fetch("trackedRegions") - retired
+  manifest["primaryRegions"] = manifest.fetch("primaryRegions").reject { |row| retired.include?(row["region"]) }
+end
+
 def upgrade_manifest(manifest, source_profile: nil, device_models: {})
   source_version = source_format_version(manifest)
   manifest = manifest.except("recordingDevices", "recordingDeviceCheckIns", "recordingPolicyChanges")
@@ -477,6 +491,7 @@ def upgrade_manifest(manifest, source_profile: nil, device_models: {})
   if (source_version < 10 || manifest.key?("recordingDeviceMetadataChanges")) && !manifest["recordingDeviceMetadataChanges"].is_a?(Array)
     die "manifest is missing array recordingDeviceMetadataChanges"
   end
+  retire_eu_selection!(manifest)
   upgrade_device_roles!(manifest, source_version, source_profile)
   validate_duplicate_samples!(manifest.fetch("samples"))
   validate_revisions!(manifest.fetch("sampleAttributionRevisions"))

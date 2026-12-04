@@ -11,7 +11,7 @@ The same screen as the in-app **developer overlay → Region map** entry:
 
 - A segmented control chooses the boundary product.
   - **Display** opens by default and draws the cartographic shorelines used in region cards.
-  - **Tracking** loads all 66 loggable regions into a `RegionAttributor` and draws the boundaries used for GPS attribution. Compare Long Island Sound or the Strait of Georgia in both modes to see where water counts toward a region.
+  - **Tracking** loads all 77 loggable regions into a `RegionAttributor` and draws the boundaries used for GPS attribution. Compare Long Island Sound or the Strait of Georgia in both modes to see where water counts toward a region.
 - `MapPolygon` overlays tinted by `RegionStyle` for known regions and a stable per-title color for unmapped source features.
 - A camera framed to the shown geometry, and a filterable legend that narrows the map to a single feature (keeping the dense geometry responsive).
 
@@ -54,4 +54,4 @@ It runs the iOS-simulator `Stuff-iOS-FullTests` scheme on the `xcode-27` image a
 
 `RegionViewerApp` is a `@main App` with a `WindowGroup { NavigationStack { RegionMapView() } }`.
 It has **no** `WhereSession`, SwiftData store, or App Group.
-`RegionMapView` reads bundled outlines through `RegionGeometryCatalog`. North American geometry uses Tiny Well-Known Binary and the EU uses GeoJSON. The map draws interior holes and adjusts coastline detail to the current zoom. Zoom in to inspect small islands or choose a region in the legend. [RegionKit data and sources](../RegionKit/README.md#bundled-data)
+`RegionMapView` reads bundled outlines through `RegionGeometryCatalog`. All bundled boundaries use Tiny Well-Known Binary. The map draws interior holes and adjusts coastline detail to the current zoom. Zoom in to inspect small islands or choose a region in the legend. [RegionKit data and sources](../RegionKit/README.md#bundled-data)

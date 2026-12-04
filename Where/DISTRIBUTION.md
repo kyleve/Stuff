@@ -306,3 +306,9 @@ Run `./ide --no-open` afterward to restore normal local signing settings.
 
 The importable policies live in [`Tools/`](../Tools/README.md).
 Their tests use fake processes and credentials. Complete the physical-device checks after configuring the signing secrets and Pages.
+
+## European boundary data
+
+Where distributes a separable [ODbL database](RegionKit/Tools/source/europe/README.md) from Overture Maps Foundation and OpenStreetMap contributors. Keep the exact adapted data available free of charge without an account. App terms must preserve recipients’ separate rights to that database.
+
+Before public distribution, including the App Store, check the signed build and applicable agreements. Follow the download in Settings → About from a signed-out device. Compare the license, release and hashes with the installed European files. Verify the credits beside maps, artwork and any detached exports. Maintain an unrestricted mirror and retain earlier offers when updating the source. Hold distribution if any of these checks fail. See the [release procedure](RegionKit/Tools/EUROPE.md).

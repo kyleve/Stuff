@@ -48,11 +48,54 @@ struct RegionOutlinePathCacheTests {
         let path = await cache.path(for: .newYork, resolution: .full)
         let locations = [coast, sound]
             .map { RegionDayPoint(coordinate: $0, horizontalAccuracy: 10) }
-        let dots = await cache.projectedPoints(for: .newYork, points: locations)
+        let dots = await cache.watermark(for: .newYork, points: locations).points
         try #require(dots.count == 2)
         #expect(path.contains(dots[0].position))
         #expect(!path.contains(dots[1].position))
         #expect(RegionAttributor(for: [.newYork]).region(at: sound) == .newYork)
+    }
+
+    @Test(arguments: [
+        (
+            "pt",
+            Coordinate(latitude: 38.72, longitude: -9.14),
+            Coordinate(latitude: 37.78, longitude: -25.5)
+        ),
+        (
+            "pt",
+            Coordinate(latitude: 38.72, longitude: -9.14),
+            Coordinate(latitude: 32.75, longitude: -16.95)
+        ),
+        (
+            "es",
+            Coordinate(latitude: 39.63, longitude: 2.85),
+            Coordinate(latitude: 28.28, longitude: -16.62)
+        ),
+    ])
+    func distantVisitsWidenOnlyTheWatermark(
+        id: String,
+        nearby: Coordinate,
+        island: Coordinate,
+    ) async throws {
+        let region = try #require(Region(rawValue: id))
+        let cache = RegionOutlinePathCache()
+        let visits = [nearby, island].map { RegionDayPoint(coordinate: $0, horizontalAccuracy: 10) }
+        let local = await cache.watermark(for: region, points: [visits[0]])
+        let wide = await cache.watermark(for: region, points: visits)
+        let hidden = await cache.watermark(for: region, points: [])
+        let stamp = await cache.path(for: region, resolution: .small)
+        let complete = await RegionGeometryCatalog.displayOutlines(for: region)
+        let projection = try #require(RegionArtworkProjection(outlines: complete))
+
+        #expect(local.path.boundingRect.width < wide.path.boundingRect.width)
+        let dot = try #require(local.points.first)
+        #expect(local.path.contains(dot.position))
+        #expect(wide.points.map(\.position) == [nearby, island].map(projection.point(for:)))
+        #expect(wide.points.allSatisfy { wide.path.contains($0.position) })
+        #expect(hidden.path == local.path)
+        #expect(hidden.points.isEmpty)
+        #expect(stamp.boundingRect == local.path.boundingRect)
+        #expect(RegionAttributor(for: [region]).region(at: island) == region)
     }
 
     @Test func microResolutionBoundsRepeatedBorderDetail() async {

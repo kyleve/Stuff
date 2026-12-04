@@ -33,7 +33,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   are generated. Never hand-edit them.
 - **Keep geographic nodes and tracking eligibility explicit.** Use each
   subdivision’s `parentID` for ancestry and its parent’s child index to enumerate
-  subdivisions. Country nodes have no geometry and cannot be tracked.
+  subdivisions. Grouping countries have no geometry. Trackable countries and subdivisions require both boundary roles.
   `Region.allCases` appends the separate `.other` sentinel to the loggable
   catalog. Preserve the relative order of existing tracking choices.
 - **A GPS observation credits one region.** Preserve caller order when
@@ -52,7 +52,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   [README](README.md#source-data-not-bundled) provenance notes.
 - **Region names are manifest data (a documented trade-off).** `localizedName`
   resolves a manifest entry's optional `localizationKey` from the string catalog,
-  else the manifest's English `name`. Dynamic ids cost static string-catalog
+  then the locale’s country name for trackable countries, then the manifest’s English `name`. Dynamic ids cost static string-catalog
   extraction for region names.
 - **Missing or corrupt bundled geometry (or manifest) is a programmer error.**
   The loader logs a `fault` via `RegionLog` *and* `assertionFailure`s (debug).

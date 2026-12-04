@@ -22,6 +22,7 @@ struct ElsewhereRegionList: View {
                     EmptyElsewhere()
                 } else {
                     ElsewhereRegionCards(content: content, report: report, model: model)
+                    EuropeanBoundaryCredit(regions: content.regions.map(\.region))
                 }
             }
             .padding()

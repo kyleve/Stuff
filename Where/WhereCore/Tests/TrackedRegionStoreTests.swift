@@ -10,8 +10,25 @@ struct TrackedRegionStoreTests {
     @Test func usesTheDefaultTrackingChoicesWhenNoRowsExist() async throws {
         let store = try SwiftDataStore.inMemory()
         let defaults = try await store.trackedRegions()
-        #expect(defaults == [.california, .newYork, .europeanUnion])
+        #expect(defaults == [.california, .newYork])
         #expect(defaults == Set(RegionAttributor.shared.loadedRegions))
+    }
+
+    @Test func retiredSelectionDoesNotMaskDefaultsOrSurvivingPicks() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let retired = try JSONDecoder().decode(Region.self, from: Data(#""european-union""#.utf8))
+        let author = WhereCoreTestSupport.authorID
+        try await store.perform {
+            try await store.setTrackedRegion(true, region: retired, changedBy: author)
+        }
+        #expect(try await store.trackedRegions() == [.california, .newYork])
+        #expect(try await store.primaryRegions().map(\.region) == [.california, .newYork])
+        #expect(try await store.persistedPrimaryRegions().isEmpty)
+        try await store.perform {
+            try await store.setTrackedRegion(true, region: .ontario, changedBy: author)
+        }
+        #expect(try await store.trackedRegions() == [.ontario])
+        #expect(try await store.persistedPrimaryRegions().map(\.region) == [.ontario])
     }
 
     @Test func addAndRemoveRoundTrip() async throws {

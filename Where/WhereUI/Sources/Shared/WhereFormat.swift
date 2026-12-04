@@ -687,7 +687,7 @@ enum WhereFormat {
     static func regionDataSourceFidelity(_ fidelity: RegionDataSource.Fidelity) -> String {
         switch fidelity {
             case .authoritative: String(localized: .settingsAboutDataSourceAuthoritative)
-            case .approximate: String(localized: .settingsAboutDataSourceApproximate)
+            case .community: String(localized: .settingsAboutDataSourceCommunity)
         }
     }
 
@@ -695,8 +695,8 @@ enum WhereFormat {
         switch license {
             case let .publicDomain(rationale):
                 String(localized: .settingsAboutDataSourcePublicDomain(rationale))
-            case .originalWork:
-                String(localized: .settingsAboutDataSourceOriginalWork)
+            case .openDatabase:
+                String(localized: .settingsAboutDataSourceOpenDatabase)
             case .openGovernmentCanada:
                 String(localized: .settingsAboutDataSourceOpenGovernmentCanada)
         }

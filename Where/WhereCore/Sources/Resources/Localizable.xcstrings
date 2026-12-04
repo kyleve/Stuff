@@ -100,6 +100,17 @@
         }
       }
     },
+    "backup.error.retiredRegion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup contains European Union history. Where cannot assign those entries to individual countries. The original backup is unchanged."
+          }
+        }
+      }
+    },
     "backup.error.unsupportedFormatVersion" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -211,6 +222,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Where now saves which device made changes to your entries, evidence, and plans."
+          }
+        }
+      }
+    },
+    "compatibility.version6.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where now tracks individual European countries. Update Where to read and edit these regions."
           }
         }
       }

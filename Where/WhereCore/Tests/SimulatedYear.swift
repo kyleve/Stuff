@@ -243,7 +243,7 @@ enum SimulatedYear {
                 17,
                 .boardingPass,
                 "JFK → CDG overnight",
-                .europeanUnion,
+                .france,
                 "00000000-0000-0000-0000-000000000517"
             ),
             (

@@ -12,7 +12,9 @@ A person can pick France and the UK, travel offline, correct a day and reopen th
 
 Use stable lowercase country codes, a Europe browse group and direct country rows. Keep the existing postal search priority. Test a saved EU-only selection against the no-active-choices fallback. Keep the public European database separable, with its own notice and a recipient-accessible release copy. Hold App Store distribution until its actual links, credits and terms are verified.
 
-## Proposed implementation order
+## Original implementation order
+
+See the [execution log](#execution-log) for the revised commit order and actual checks.
 
 Keep each independently testable step in its own commit. Use fixtures until the activation step so intermediate builds cannot write an ID before every reader is ready. Details of extraction and release layout depend on 01.
 
@@ -67,7 +69,7 @@ Start from the [RegionKit checks](../../Where/RegionKit/README.md#testing) at re
 
 ## Decisions and resume point
 
-December 4. The user authorized execution in [PR #655](https://github.com/kyleve/Stuff/pull/655). The plan passed readiness review after incorporating Q-08 and Q-09. Start with retirement. Record each verified commit and remaining checks here.
+December 4. The user authorized execution in [PR #655](https://github.com/kyleve/Stuff/pull/655). The plan passed readiness review after incorporating Q-08 and Q-09. The execution log below supersedes the original sequence.
 
 From the repository root run `ruby Tools/Tests/generate_regions_test.rb`, `ruby Tools/Tests/region_release_test.rb`, `ruby Where/RegionKit/Tools/generate-regions.rb --check`, GIS discovery from 01, `./test RegionKitTests WhereCoreTests WhereUITests WhereIntentsTests WhereTests` and affected image suites via `./test --snapshots` with suite selection. Check `./swiftformat --lint`, `./xcstrings --lint`, `./sync-agents --check` and whitespace. Repeat release generation offline after interruption, compare hashes, and restore the previous complete input set if validation fails before publication. Keep older published IDs readable. Report device-only gaps separately.
 
@@ -78,3 +80,29 @@ December 4. Land the separable European database first. Combine retirement and a
 All 21 files and normalized GeoJSON reproduced byte for byte from a second anonymous fetch. All 12 territorial certificates measured zero displacement. The 16 GIS tests passed. The baseline simulator run on the plan-only checkout took 3.33 ms for defaults, 35.08 ms for all 66, 1.89 ms for New York outlines and 573.24 ms for the display map. Next integrate the pinned release and verify readers.
 
 The [public release](https://github.com/kyleve/Stuff/tree/73a4d1b4b2d0b9c1c8a562cbbe8fd27c5b58aa1b/Where/RegionKit/Tools/source/europe) is pinned to the groundwork commit. A signed-out HTTPS check opened the release page and compared all 24 files byte for byte, including the notice. A second independent review verified the tracking shapes, probes and overlaps. The final offline replay passed the additional [adjacency checks](../../Where/RegionKit/Tools/EUROPE.md#seam-checks-for-november-2026) and matched the published files. GIS discovery now passes 17 tests. Keep the verified public revision available and establish retention and mirroring before store distribution.
+
+The catalog switch keeps the 65 existing IDs in order, retires the sketch, adds 12 explicit countries and keeps the two grouping parents. Both account v6 and backup v12 protect new writes. The existing publication gate requires an eligible recording installation for an older cloud floor. With recording off, a viewer waits for publication. A previously verified offline reader can use its last receipt until it observes a newer floor. Update every installation before writing country history. No installed version can retrospectively invalidate another device’s offline receipt.
+
+Review found missing notices beside Elsewhere and appearance artwork and a stale Shortcut path that could silently log only part of a trip or show Other. Added adjacent credits and rejected retired IDs both during query resolution and before reads or writes. Extended the archive verifier to compare surviving choices. Raw GPS stays unchanged.
+
+The first Portugal snapshot showed why a single frame was awkward. Fitting the Azores left mainland Portugal tiny at the right edge, where the standard watermark could clip it. The standard width now leaves room at that edge. For Q-10, checked every land component against 11° W in the pinned source. No component crosses that meridian. Portugal keeps 14 nearby components and Spain keeps 63, including the Balearics, Ceuta and Melilla. The other 25 Portuguese and 11 Spanish components return when a card shows a fix west of the meridian. The card swaps the entire watermark and its projected fixes together. Stamps and other decoration stay close. Recheck this separation on refresh. Maps, tracking, IDs and day totals remain independent of framing.
+
+### Simulator cost
+
+One isolated Debug run per workload on iPhone 17, iOS 27.2, Apple M5 Pro. The baseline used the plan-only revision with main’s code. Each full run loads defaults first, so the subsequent all-region load reuses those two entries. Timings are observations, not thresholds.
+
+| Workload | Before | With countries |
+| --- | ---: | ---: |
+| Default tracking | 3.33 ms | 2.50 ms |
+| All tracking, including Elsewhere and welcome data | 35.08 ms | 146.62 ms |
+| First New York display outlines | 1.89 ms | 1.84 ms |
+| All display geometry | 573.24 ms | 646.36 ms |
+
+The five-country run (France, UK, Germany, Spain, Italy) took 68.00 ms including catalog lookup. Peak process RSS was 243 MiB for that run and 354 MiB for the full run. These values include the test host. Baseline RSS, signed archive compression and physical-device first paint were not measured. The full tracker loads 2,913,328 more European tracking bytes before subtracting the sketch. Keeping every vertex increases full-load work but preserves all seams. The observed loads fit the 1 s tracking and 2 s display budgets.
+
+| TWKB bytes | Tracking | Display | Unique |
+| --- | ---: | ---: | ---: |
+| Europe | 2,913,328 | 2,835,258 | 4,965,442 |
+| All regions | 3,978,933 | 17,726,964 | 20,922,753 |
+
+Three dual-purpose files explain the difference between role totals and installed bytes. No normalized GeoJSON or publisher cache ships with the app.
