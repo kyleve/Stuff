@@ -1,0 +1,59 @@
+# 02 — Ship country tracking and retire the EU outline
+
+- Status: outline
+- Depends on: [01 — Boundary evidence](01-boundary-evidence.md), with a viable source
+- [Overview](README.md) · [Coverage](README.md#coverage) · [Requirements](README.md#requirements) · [Limits](README.md#limits)
+
+A person can pick France and the UK, travel offline, correct a day and reopen the same history after restoring a backup. They can still find Ontario under Canada. A visit to an excluded neighbor stays outside the supported set. All three stories and X-01–03 apply.
+
+## Refinement trigger
+
+After 01, check [Q-04](README.md#q-04) against the release inventory, rights, sample certificates and costs. A negative or inconclusive result leaves this outline pending. Resolve the named gap or plan a replacement source test. Return any change to territory coverage or water behavior for a product decision. Once supported, expand this file with concrete inputs, commands, failure recovery and acceptance fixtures. Recheck current compatibility versions and local contracts before marking ready.
+
+## Proposed implementation order
+
+Keep each independently testable step in its own commit. Use fixtures until the activation step so intermediate builds cannot write an ID before every reader is ready. Details of extraction and release layout depend on 01.
+
+### Reproduce the release (US-03, R-01)
+
+Extend [RegionKit tooling](../../Where/RegionKit/Tools) at the existing refresh, replay, validation and journaled adoption boundaries. Map approved source components to explicit stable app IDs (for example `fr` and `gb`). Keep IDs independent of names and publisher keys. Use a resource group for European files independent of ancestry. The current group lookup assumes a North American parent. Preserve existing IDs, relative order and paired North American products.
+
+Pin exact releases, query, raw hashes, coordinate transforms, exceptions and normalized inputs. Update the lock version, membership checks, certificates and bundle report together. Document replay of the old lock with its original checkout. Require matching shared edges, holes and islands, both roles per ID, deterministic offline rebuild and the 25 m tracking certificate for **every** new ID. Reject missing coverage or unreviewed source drift before adoption. Interrupted adoption must resume from verified journal inputs. Keep the last good release on validation failure.
+
+Extend [source credits](../../Where/RegionKit/Sources/RegionDataSource.swift) and Settings → About with accurate license, date, fidelity and required redistribution material. Avoid calling a compiled community source authoritative by default. Update module documentation, the country rule in [RegionKit instructions](../../Where/RegionKit/AGENTS.md) and relevant tooling guidance. Follow the attribution and instruction checks when applicable.
+
+### Allow countries as ordinary choices (US-01, R-02–03)
+
+Change generator, release validator and Swift decoder together. Validate eligibility and paired geometry independently of jurisdiction kind. Test both legal country shapes and reject mismatches. Preserve ancestry, canonical order, one winner and boundary confidence. Leave North American locale-specific subdivision lists intact. Audit consumers that use those lists as the entire catalog.
+
+Replace the parent allowlist in [PrimaryRegionDraft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) with eligible catalog choices. In [RegionPickerModel](../../Where/WhereUI/Sources/Regions/RegionPickerModel.swift) and its rows, show countries directly with localized names, browse and search. Keep selected and used-this-year shortcuts, accessible labels and existing postal priority. Check UK search aliases and collisions such as DE (Delaware). Avoid inventing two-letter subdivision labels for countries.
+
+Follow the same IDs through manual days, relabeling, planned stays, Home, region styling, card outlines, widgets and [intent queries](../../Where/WhereIntents/Sources/RegionEntity.swift). Update strings, examples, demo data and snapshots that assume only North America or use the EU. Reuse current attribution, effective history and live arrival rules. Verify that saving or syncing a choice refreshes dependent displays through normal store changes.
+
+### Protect readers and switch the catalog (US-02, R-04)
+
+Remove `european-union`, the sketch, generated artifacts, unused credits and conveniences. Keep only explicit retirement handling where needed. [Spotlight](../../Where/WhereIntents/Sources/RegionEntity+Spotlight.swift) currently deletes ineligible nodes. A removed ID disappears from that list, so explicitly evict stale EU entries and reject a stale shortcut write. Never interpret it as Other or a specific country.
+
+Align [store defaults](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), shared tracker and release size reporting on California and New York. Preserve surviving picks, order and appearance. Check [SwiftDataStore](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) reads for no rows, mixed rows and a stale EU-only selection. For the last case propose the same fallback as no active choices, without writing defaults as user edits. Keep persisted-only export distinct. No in-app history rewrite. Raw coordinates remain eligible for ordinary recomputation.
+
+Before enabling writes, append the next [account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and localized reason (currently 5 → 6). Exercise older reader lockout, receipt validation and widget refresh with the existing publication rules. Check recording-off and parallel-install behavior explicitly. Never lower a published floor. Resolve any unsafe writer window before shipping.
+
+Advance [archive format](../../Where/WhereCore/Sources/Backup/BackupArchive.swift) (currently 11 → 12) even for manual-only data. Older readers can lose unfamiliar values. Update the [external upgrader](../../Where/Tools/upgrade-backup.rb), fixtures and documentation. Preserve unrelated records and legacy upgrade paths. Diagnose unsupported explicit EU history before replace or merge mutates a store. Never guess a country. Distinguish a stale selection from actual history. Test the real export, external upgrade and strict BackupService import paths, including corrections, authors, tombstones, Home and stays.
+
+Activate generated resources and retirement together once safe. If candidate checks fail, withhold activation. After incompatible data has shipped, fix forward and retain readers for every written country ID.
+
+## Evidence required for release
+
+| Area | What should demonstrate success |
+| --- | --- |
+| R-01 | Every country has an interior probe, correct component inventory, credits for both roles, replay hashes and displacement bounds. Check border pairs, an excluded enclave, coastal water, islands and the Irish land border. Compare tracking against display taps and artwork. |
+| R-02 | With France and Belgium selected, a same-day round trip gives one day each. One fix near the border cannot credit both. Check confidence on each side. Deselect Belgium, reopen, inspect Elsewhere and reselect. Preserve raw data, manual Other, correction resets and authoritative days. Only qualified live arrivals trigger welcomes. |
+| R-03 | Onboard, browse, search, reach five picks, change a pick, relaunch and exercise manual, planning and correction flows. Compare report, widget and intent results. Review matched screenshots, small and large text, light and dark, island framing and VoiceOver. Exercise actual Shortcut and Spotlight behavior on device. |
+| R-04 | Expect 77 eligible regions (52 US, 13 Canadian, 12 European), two grouping parents and separate Other. Test empty, mixed, stale and merged selections. No EU choice, default, polygon or stale index result. Verify old-reader rejection and lossless supported merge and replace round trips. |
+| Cost | Compare the same device, build configuration and cold runs against main. Record shipped bytes by role, peak memory, default and five-country tracker loads, full Elsewhere and welcome load, map and first card. Check existing span budgets, investigate regressions and verify the single bundled copy in app packaging. |
+
+Start from the [RegionKit checks](../../Where/RegionKit/README.md#testing) at repository root, including both Ruby suites, Python discovery and generator `--check`. Add drift and interrupted adoption cases. Use [running-tests](../../.agents/skills/running-tests/SKILL.md) for `./test` coverage of RegionKit, Core, UI, intents, packaging, backup upgrade and affected snapshots. Inspect actual selections and record device-only gaps. Recheck formatting, catalogs and updated instructions. Record measurements separately from estimates.
+
+## Decisions and resume point
+
+December 4, 2026. [Q-01 through Q-03](README.md#questions-and-resolutions) set the list, retirement and selection rules. The proposed IDs, browse layout and stale-selection fallback remain implementation choices. Nothing has shipped. Resume at the refinement trigger after 01 and a new execution request.

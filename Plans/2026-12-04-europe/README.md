@@ -1,0 +1,104 @@
+# Track 12 European countries in Where
+
+A traveler crosses from France into Belgium on Monday. With both countries selected, Monday counts once in each. Returning to France that evening adds no second French day. If Belgium was unselected, Elsewhere can still name the visit from GPS. Selecting Belgium later lets ordinary reports reconsider those coordinates.
+
+**Ship countries first.** This meets the travel need with the same choices and day rules as Ontario. The main uncertainty is obtaining boundaries that work offline, distinguish neighboring countries and can be redistributed. Adding subdivisions would still leave that work and introduce a second question about what a country total means.
+
+## Planning checkpoint
+
+On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). Planning and source review are complete at `2c50209b3`. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). Await a separate execution request. Start at the [01 resume point](01-boundary-evidence.md#decisions-progress-and-resume-point). Q-04 remains open for 02.
+
+## Coverage
+
+These are the agreed choices. Codes below identify the rows in the research sample. App IDs should be stable even if a publisher changes its identifiers.
+
+| Country | Code | First-level units in sample |
+| --- | --- | ---: |
+| Austria | AUT | 9 |
+| Belgium | BEL | 3 |
+| France | FRA | 13 |
+| Germany | DEU | 16 |
+| Ireland | IRL | 26 |
+| Italy | ITA | 5 |
+| Luxembourg | LUX | 12 |
+| Netherlands | NLD | 12 |
+| Portugal | PRT | 20 |
+| Spain | ESP | 19 |
+| Switzerland | CHE | 26 |
+| United Kingdom | GBR | 4 |
+| **12 countries** | | **165** |
+
+The UK includes Northern Ireland. Include domestic European islands such as Corsica, Sicily and the Balearics, plus the Canaries, Madeira and Azores. Exclude overseas possessions. I propose excluding Caribbean Netherlands, overseas France, Crown Dependencies, Gibraltar, Ceuta and Melilla. Keep neighbors and enclaves such as Andorra, Monaco, San Marino and Vatican City outside coverage. Verify the actual components of each source feature. Filtering only by country code or a continental bounding box can give the wrong answer.
+
+## What subdivisions would cost
+
+These counts come from the [geoBoundaries gb80 first-level metadata](https://www.geoboundaries.org/api/gb80/gbOpen/ALL/ADM1/), snapshot prefix `1c423398df24`. Filter `boundaryISO` to the table and sum `admUnitCount` across the 12 rows. This gives about **14 times as many units** to identify and check. The ratio describes catalog size. Polygon bytes and engineering time depend on coastline detail, shared edges, source quality and the experience chosen.
+
+| Option | Same trip through Berlin and Bavaria on Monday | Incremental complexity and upkeep |
+| --- | --- | --- |
+| Countries first | Germany gets Monday in one primary slot. | Moderate. One new source pipeline if feasible, 12 names, border and island checks, country eligibility, picker integration and existing compatibility gates. National borders still need periodic refresh. |
+| Optional detail within a country | Germany keeps Monday. A breakdown can show Berlin and Bavaria from coordinates. | Higher. Curate a useful level per country, maintain smaller boundaries and names, and handle visits known only to country. Lazy lookup could limit the memory cost. A single-country pilot could test demand. |
+| Independently selectable subdivisions with country totals | A person can log Bavaria manually and still count Germany once, including a day also spent in Berlin. | Highest. Define overlapping choices, corrections, manual country-only days, Home, stays, confidence, welcomes and cross-surface totals. Count distinct days across children. Adding their totals double-counts Monday. Stable subdivision IDs also become a restore and sync commitment. |
+
+Copying Canada literally would make Germany a grouping row and remove the desired German choice. Even a perfect geometry import would leave that problem. The sample calls the four UK constituent countries first-level units, lists 26 Swiss cantons, and has just five Italian units. A uniform import would need local review. Prefer a read-only pilot if a specific need emerges. [Subdivision exploration](https://linear.app/kve/issue/STU-364) stays outside this series.
+
+## User stories
+
+- **US-01**. As a traveler I can select, record, correct and revisit country days offline, including after a border crossing or a change of picks.
+- **US-02**. As an existing user I keep unrelated history, preferences and North American choices when upgrading, syncing or restoring.
+- **US-03**. As a maintainer I can reproduce and audit the boundaries and explain their limitations.
+
+## Requirements
+
+| ID | Outcome | Story | Plan |
+| --- | --- | --- | --- |
+| R-01 | Verify coverage, redistribution, replay, tracking accuracy and separate display behavior. Document source, vintage, rights, fidelity and exceptions for each role. | 01, 03 | [Evidence](01-boundary-evidence.md), [release](02-country-support.md) |
+| R-02 | Offer all 12 as ordinary regions. Keep one automatic winner per fix, confidence against the same set, unique days, explicit overrides and read-only Elsewhere. | 01 | [Release](02-country-support.md) |
+| R-03 | Support selection in onboarding and Settings, manual logging, correction, planning, intents, artwork, welcomes and reports. Keep five picks, search and existing US/Canada group behavior. | 01, 02 | [Release](02-country-support.md) |
+| R-04 | Remove the EU ID, outline and default. Keep California and New York as the fallback, retain other saved picks and GPS, and protect new IDs across account, widget and backup readers. | 02 | [Release](02-country-support.md) |
+
+## Limits
+
+- **X-01**. No subdivisions, continent totals, EU rollup, additional countries or changes to US/Canadian eligibility. No automatic enrollment or increase to the primary limit.
+- **X-02**. No EU history migration, guessed replacement country or frozen GPS totals. The owner confirmed a single phone with no EU history. Hypothetical explicit EU records will be unsupported. Surface incompatible archives before destructive restore.
+- **X-03**. Keep offline lookup. Avoid online reverse geocoding, new per-country Swift cases, handwritten outlines and weaker accuracy checks. Preserve raw samples and existing override precedence.
+
+## What changes in the current design
+
+The [Canadian precedent](../2026-11-22-north-american-regions/05-country-parents.md) separated hierarchy from logging. However, the [generator](../../Where/RegionKit/Tools/generate-regions.rb), [release checks](../../Where/RegionKit/Tools/region_release.rb) and [catalog decoder](../../Where/RegionKit/Sources/RegionCatalog.swift) still forbid geometry on every country. Allow an explicitly loggable country with both boundaries. Keep the US and Canada as geometry-free grouping parents. No European parent is needed for attribution.
+
+The default tracker includes the hand-drawn EU outline. [PrimaryRegionDraft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) already restricts normal picks to children of the US and Canada. Adding files alone would leave every new country hidden. Offer European countries directly, with a Europe browse heading if useful. Make each country selectable without expanding an empty group.
+
+[LocationHistoryReader](../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) projects saved coordinates through current tracking, subject to removal and corrections. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) can lazily open the full catalog. Preserve the distinction. A manual Other stays Other. Reopening a report after changing picks can change automatic attribution. A historical lookup must never trigger an arrival.
+
+## Source research
+
+- Test [Overture divisions](https://docs.overturemaps.org/guides/divisions/) first. Its [land and maritime classes](https://docs.overturemaps.org/schema/reference/divisions/division_area/) fit RegionKit's separate artwork and tracking uses. Verify coverage, perspective, holes and [ODbL distribution obligations](https://docs.overturemaps.org/attribution/) on a pinned release. No source has been cleared.
+- [geoBoundaries](https://www.geoboundaries.org/api) is a fallback inventory. Individual releases mix vintages and licenses. Independently sourced neighbors may disagree at borders. [Global composites](https://www.geoboundaries.org/globalDownloads) simplify and fill gaps. National publishers may resolve particular failures at the cost of separate adapters and seam checks.
+- [GISCO administrative data](https://ec.europa.eu/eurostat/en/web/gisco/geodata/administrative-units) carries use restrictions. Avoid assuming unrestricted redistribution. For every source the existing [25 m limit](../../Where/RegionKit/README.md) bounds conversion error relative to the publisher. It says nothing about survey accuracy or GPS error.
+
+## Execution order and horizon
+
+1. [Test a boundary source](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. This is the current planning horizon.
+2. [Ship country support](02-country-support.md). Refine this outline after a viable source, measured costs and a distribution path are documented. Keep the country list and experience fixed unless the owner changes them.
+
+## Questions and resolutions
+
+The owner clarified the product scope on December 4, 2026. The recommendation on subdivisions follows from that scope and the comparison above.
+
+- **Q-01 · closed**. Geography (R-01–03). Broad Europe including nonmembers and microstates was initially requested. The owner narrowed this to Western Europe and accepted the [12-country list](#coverage), whole UK and island rule. Both plans use that scope.
+- **Q-02 · closed**. EU history (R-04). The initial request was to preserve old EU records. After clarifying there is no such history, the owner approved full removal without migration. [Limits](#limits) and upgrade checks reflect this.
+- **Q-03 · closed**. Selection (R-02–04). The owner chose explicit picks, five slots and the two remaining defaults. This rules out silently filling the EU slot or tracking every country. See R-03 and R-04.
+- **Q-05 · closed**. Depth (R-02). The request needs countries now and asks for a comparison. The [comparison](#what-subdivisions-would-cost) recommends keeping optional subdivision implementation outside this series. No subdivision work is authorized.
+
+### Q-04
+
+**Open**. Can a pinned release meet coverage, rights and fidelity requirements together (R-01)? This blocks adoption in [02](02-country-support.md). It is the subject of [01](01-boundary-evidence.md), which can proceed once requested. Record the result here and revisit the source if it fails.
+
+## Plan review and delivery
+
+Reviewed both plans against main at `2c50209b3` on December 4, 2026. Traced the stories, dependencies, contracts, acceptance cases and exclusions. The review identified the picker allowlist, stale Spotlight entries and the distinction between no saved choices and an EU-only row. Plan 02 now covers all three. Checked the metadata arithmetic and relative links.
+
+Plan 01 is ready for execution when requested. Its proposed two-day limit bounds research only. Plan 02 remains an outline pending Q-04. Implementation has not started. Geometry, redistribution and runtime behavior remain unverified.
+
+[Planning review on GitHub](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fwhere-europe-plan)
