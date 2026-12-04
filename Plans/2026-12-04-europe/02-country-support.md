@@ -70,3 +70,9 @@ Start from the [RegionKit checks](../../Where/RegionKit/README.md#testing) at re
 December 4. The user authorized execution in [PR #655](https://github.com/kyleve/Stuff/pull/655). The plan passed readiness review after incorporating Q-08 and Q-09. Start with retirement. Record each verified commit and remaining checks here.
 
 From the repository root run `ruby Tools/Tests/generate_regions_test.rb`, `ruby Tools/Tests/region_release_test.rb`, `ruby Where/RegionKit/Tools/generate-regions.rb --check`, GIS discovery from 01, `./test RegionKitTests WhereCoreTests WhereUITests WhereIntentsTests WhereTests` and affected image suites via `./test --snapshots` with suite selection. Check `./swiftformat --lint`, `./xcstrings --lint`, `./sync-agents --check` and whitespace. Repeat release generation offline after interruption, compare hashes, and restore the previous complete input set if validation fails before publication. Keep older published IDs readable. Report device-only gaps separately.
+
+### Execution log
+
+December 4. Land the separable European database first. Combine retirement and activation in one app revision so Paris fixtures and snapshots transition once, with both reader gates in place. Test retirement separately through stale IDs, explicit history rejection and unselected Paris. Keep the 65 existing choices in order. The European format has its own v1 lock and immutable Git revision. The installer journals all generated resources together. This avoids changing the North American v4 replay format.
+
+All 21 files and normalized GeoJSON reproduced byte for byte from a second anonymous fetch. All 12 territorial certificates measured zero displacement. The 16 GIS tests passed. The baseline simulator run on the plan-only checkout took 3.33 ms for defaults, 35.08 ms for all 66, 1.89 ms for New York outlines and 573.24 ms for the display map. Next integrate the pinned release and verify readers.
