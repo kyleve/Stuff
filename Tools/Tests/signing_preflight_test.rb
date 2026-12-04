@@ -13,8 +13,8 @@ class SigningPreflightTest < Minitest::Test
   def setup
     @directory = Dir.mktmpdir('signing preflight ')
     @source = File.join(@directory, 'source')
-    FileUtils.mkdir_p(File.join(@source, 'Stuff.xcworkspace'))
-    FileUtils.mkdir_p(File.join(@source, 'Stuff.xcodeproj'))
+    FileUtils.mkdir_p(File.join(@source, 'StuffApps.xcworkspace'))
+    FileUtils.mkdir_p(File.join(@source, 'Apps', 'Stuff.xcodeproj'))
     fake_mise = File.join(@directory, 'mise')
     File.write(fake_mise, <<~'RUBY')
       #!/usr/bin/env ruby
@@ -48,7 +48,7 @@ class SigningPreflightTest < Minitest::Test
     stdout, stderr, status = preflight
 
     assert status.success?, stderr
-    assert_match(/where: .*WhereShareExtension.*Stuff\.xcworkspace \(Where Development\)/, stdout)
+    assert_match(/where: .*WhereShareExtension.*StuffApps\.xcworkspace \(Where Development\)/, stdout)
     refute_includes stdout, 'throw:'
   end
 
@@ -57,7 +57,8 @@ class SigningPreflightTest < Minitest::Test
     refute status.success?
     assert_includes stderr, 'scheme Where Development is missing'
 
-    FileUtils.mv(File.join(@source, 'Stuff.xcodeproj'), File.join(@source, 'Moved.xcodeproj'))
+    # The root package project can exist even when the app project is missing.
+    FileUtils.mv(File.join(@source, 'Apps', 'Stuff.xcodeproj'), @source)
     _stdout, stderr, status = preflight
     refute status.success?
     assert_includes stderr, 'Where target missing from project'
