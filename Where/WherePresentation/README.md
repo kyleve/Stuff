@@ -8,4 +8,4 @@ The app, widgets, and App Intents share `RegionStyleResolver` and
 `RegionAppearanceCatalog` for per-region tints, symbols, and emoji. Shared
 region day counts and theme titles resolve through this module's catalog.
 
-The shared presentation tests run in `WhereUITests`.
+[`WherePresentationTests`](Tests) covers shared formatting, ranking, and appearance.

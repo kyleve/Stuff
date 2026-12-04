@@ -7,4 +7,4 @@ and the [module README](README.md).
   The app's observable models and screens belong in WhereUI.
 - Use generated catalog symbols for shared localized strings. The share sheet
   and the evidence screens must render the same kinds with the same copy.
-- Run `./test WhereUITests` for the shared formatting coverage.
+- Run `./test WherePresentationTests` for the shared formatting coverage.
