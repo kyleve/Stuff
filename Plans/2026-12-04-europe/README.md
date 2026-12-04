@@ -30,7 +30,9 @@ These are the agreed choices. Codes below identify the rows in the research samp
 | United Kingdom | GBR | 4 |
 | **12 countries** | | **165** |
 
-The UK includes Northern Ireland. Include domestic European islands such as Corsica, Sicily and the Balearics, plus the Canaries, Madeira and Azores. Exclude overseas possessions. I propose excluding Caribbean Netherlands, overseas France, Crown Dependencies, Gibraltar, Ceuta and Melilla. Keep neighbors and enclaves such as Andorra, Monaco, San Marino and Vatican City outside coverage. Verify the actual components of each source feature. Filtering only by country code or a continental bounding box can give the wrong answer.
+The UK includes Northern Ireland. Include domestic European islands such as Corsica, Sicily and the Balearics, plus the Canaries, Madeira and Azores. Exclude overseas possessions. I propose excluding Caribbean Netherlands, overseas France, Crown Dependencies, Gibraltar, Ceuta and Melilla. Keep neighbors and enclaves such as Andorra, Monaco and San Marino outside coverage. Verify the actual components of each source feature. Filtering only by country code or a continental bounding box can give the wrong answer.
+
+Vatican City has no picker entry. If Overture represents it separately, preserve the exclusion from Italy. If it has no separate region, follow Italy’s published geometry. A point inside that geometry may count toward Italy. Preserve any existing hole and avoid drawing a new border by hand.
 
 ## What subdivisions would cost
 
@@ -103,7 +105,7 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 
 The owner clarified the product scope on December 4, 2026. The recommendation on subdivisions follows from that scope and the comparison above.
 
-- **Q-01 · closed**. Geography (R-01–03). Broad Europe including nonmembers and microstates was initially requested. The owner narrowed this to Western Europe and accepted the [12-country list](#coverage), whole UK and island rule. Both plans use that scope.
+- **Q-01 · closed**. Geography (R-01–03). Broad Europe including nonmembers and microstates was initially requested. The owner narrowed this to Western Europe and accepted the [12-country list](#coverage), whole UK and island rule. The [review clarification](https://github.com/kyleve/Stuff/pull/655#discussion_r4806605789) relaxed the original Vatican exclusion. Both plans apply the source-dependent rule above only there.
 - **Q-02 · closed**. EU history (R-04). The initial request was to preserve old EU records. After clarifying there is no such history, the owner approved full removal without migration. In [review](https://github.com/kyleve/Stuff/pull/655#discussion_r4806591506) the owner asked about removing the sketch now. Plan 02 moves retirement into the first app commit, ahead of country activation. Plan 01 only evaluates data.
 - **Q-03 · closed**. Selection (R-02–04). The owner chose explicit picks, five slots and the two remaining defaults. This rules out silently filling the EU slot or tracking every country. See R-03 and R-04.
 - **Q-05 · closed**. Depth (R-02). The request needs countries now and asks for a comparison. The [comparison](#what-subdivisions-would-cost) recommends keeping optional subdivision implementation outside this series. No subdivision work is authorized.
