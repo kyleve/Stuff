@@ -29,7 +29,15 @@ struct WherePackagingTests {
     }
 
     @Test func shipsCaptureSDKPrivacyManifest() throws {
-        let url = try #require(Bundle.main.url(
+        let frameworks = try #require(Bundle.main.privateFrameworksURL)
+        let capture =
+            try #require(Bundle(url: frameworks.appendingPathComponent("Capture.framework")))
+        #expect(capture.bundleIdentifier == "io.bitdrift.Capture")
+        let files = try FileManager.default.contentsOfDirectory(atPath: capture.bundlePath)
+        #expect(!files.contains("Headers"))
+        #expect(!files.contains("Modules"))
+
+        let url = try #require(capture.url(
             forResource: "PrivacyInfo",
             withExtension: "xcprivacy",
         ))
@@ -44,5 +52,9 @@ struct WherePackagingTests {
                 $0["NSPrivacyAccessedAPIType"] as? String ==
                     "NSPrivacyAccessedAPICategoryFileTimestamp"
             })
+        let collected = try #require(entries["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        #expect(collected.contains {
+            $0["NSPrivacyCollectedDataType"] as? String == "NSPrivacyCollectedDataTypeProductInteraction"
+        })
     }
 }
