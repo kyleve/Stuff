@@ -3,7 +3,12 @@ import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError
 
-from Tools.circleci_pipeline import CircleCI, wait_for_archive
+from Tools.circleci_pipeline import (
+    ArchiveTimeout,
+    CircleCI,
+    PendingArchive,
+    wait_for_archive,
+)
 from Fixtures.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
@@ -88,11 +93,11 @@ class CircleCIPipelineTests(unittest.TestCase):
             artifact="installer/app.ipa",
         )
         server.workflows = []
-        self.assertIsNone(client.artifact(PIPELINE))
+        self.assertIs(client.artifact(PIPELINE), PendingArchive.MISSING)
         setup = setup_workflow("failed")
         del setup["tag"]
         server.workflows = [setup]
-        self.assertIsNone(client.artifact(PIPELINE))
+        self.assertIs(client.artifact(PIPELINE), PendingArchive.MISSING)
         setup.update(tag="setup", name="Renamed setup workflow")
         with self.assertRaisesRegex(
             ValueError, "setup workflow ended with status failed"
@@ -111,7 +116,9 @@ class CircleCIPipelineTests(unittest.TestCase):
             artifact="installer/app.ipa",
         )
         server.workflows[0]["status"] = "running"
-        self.assertIsNone(client.artifact(PIPELINE))
+        self.assertIs(client.artifact(PIPELINE), PendingArchive.RUNNING)
+        server.workflows[0]["status"] = "on_hold"
+        self.assertIs(client.artifact(PIPELINE), PendingArchive.ON_HOLD)
         server.workflows[0]["status"] = "success"
         self.assertEqual(client.artifact(PIPELINE), ARTIFACT_URL)
 
@@ -191,6 +198,27 @@ class CircleCIPipelineTests(unittest.TestCase):
                         sleep=sleep,
                     )
                 self.assertEqual(sleep.call_count, 2)
+
+    def test_timeout_reports_the_last_observation_without_echoing_workflow_data(self):
+        server = CircleCIServer()
+        setup = setup_workflow("running")
+        setup["name"] = "private workflow data"
+        server.workflows = []
+
+        def show_setup(_):
+            server.workflows = [setup]
+
+        with self.assertRaises(ArchiveTimeout) as raised:
+            wait_for_archive(
+                self.client(server),
+                PIPELINE,
+                clock=Mock(side_effect=[0, 0, 15, 3600]),
+                sleep=show_setup,
+            )
+        diagnostic = str(raised.exception)
+        self.assertIn("timed out after 3600 seconds", diagnostic)
+        self.assertIn("only listed setup", diagnostic)
+        self.assertNotIn("private workflow data", diagnostic)
 
     def test_other_http_failures_propagate_without_retry(self):
         cases = [
