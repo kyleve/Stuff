@@ -18,6 +18,7 @@ struct DeviceSettingsRowModelTests {
         #expect(row.displayName == "Home iPad")
         #expect(row.systemSymbol == .ipad)
         #expect(row.isCurrent == false)
+        #expect(!row.requestRecordingChange(true))
         #expect(row.beginNextOperation() == nil)
     }
 
@@ -37,9 +38,13 @@ struct DeviceSettingsRowModelTests {
             configuration: configuration(status: .recording, isCurrent: true, enabled: true),
         )
 
-        row.isEnabled = false
+        #expect(row.requestRecordingChange(false))
 
         #expect(row.beginNextOperation() == .setRecordingEnabled(false))
+        row.update(from: configuration(status: .recording, isCurrent: true, enabled: true))
+        #expect(!row.isEnabled)
+        row.finish(.setRecordingEnabled(false))
+        #expect(row.beginNextOperation() == nil)
     }
 
     @Test func syncedRefreshDoesNotOverwriteAnUnsavedNickname() {

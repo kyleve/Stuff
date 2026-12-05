@@ -1,4 +1,5 @@
 import Foundation
+import TestHostSupport
 import Testing
 @_spi(Testing) import WhereCore
 @testable import WhereUI
@@ -29,8 +30,13 @@ struct DevicesSettingsModelTests {
         await model.retry()
         let current = try #require(model.rows.first)
 
-        current.isEnabled = false
-        await model.recordingPreferenceChanged(for: current)
+        // No view observes this edit. The binding must submit it on its own.
+        model[recordingEnabledFor: current.id] = false
+        try await waitForAsync {
+            guard case let .applied(configuration) = fixture.session.recordingRuntimeState
+            else { return false }
+            return configuration.localAutomaticRecordingEnabled == false && !current.isSaving
+        }
 
         let currentConfiguration = try #require(
             try await fixture.session.recordingDevices().first { $0.id == Self.currentID },
@@ -72,6 +78,32 @@ struct DevicesSettingsModelTests {
         await model.saveNickname(remote)
 
         #expect(model.presentedFailure?.context == .operation(deviceID: Self.remoteID))
+    }
+
+    @Test func toggleDuringFailedRenameRefreshIsSavedWithoutRetryingRename() async throws {
+        let fixture = try await makeFixture()
+        let model = DevicesSettingsModel(session: fixture.session)
+        await model.retry()
+        let current = try #require(model.rows.first)
+        current.nickname = "Work phone"
+        let refresh = TestStore.OperationGate()
+        await fixture.store.failNextRecordingDeviceWrite()
+        await fixture.store.gateNextRecordingDevicesRead(with: refresh)
+
+        let save = Task { await model.saveNickname(current) }
+        await refresh.waitUntilReached()
+        #expect(model.presentedFailure?.context == .operation(deviceID: current.id))
+        #expect(!current.isSaving)
+        model[recordingEnabledFor: current.id] = false
+        await refresh.release()
+        await save.value
+
+        let saved = try #require(
+            try await fixture.session.recordingDevices().first { $0.id == Self.currentID },
+        )
+        #expect(saved.localAutomaticRecordingEnabled == false)
+        #expect(saved.device.nickname == nil)
+        #expect(current.hasUnsavedNickname)
     }
 
     private func makeFixture() async throws -> Fixture {

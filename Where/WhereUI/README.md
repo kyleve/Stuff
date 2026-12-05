@@ -426,7 +426,9 @@ journal intent.
   for regions used in the selected year.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
-  can toggle recording. Remote rows can be renamed or removed while preserving their earlier
+  can toggle recording. The toggle submits the edit immediately so leaving the page
+  before the next render cannot drop it. Refreshes preserve a pending recording choice.
+  Remote rows can be renamed or removed while preserving their earlier
   history. The current row can open Settings.app to promote location access even while recording is
   off. Settings badges when the current phone is the expected recorder (no other installation
   recently reported recording) but has both automatic recording and Always location access disabled.

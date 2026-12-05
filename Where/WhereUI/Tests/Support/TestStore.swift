@@ -80,6 +80,7 @@ actor TestStore: WhereStore {
     private var arrival: CheckedContinuation<Void, Never>?
 
     private var nextProfileReadGate: OperationGate?
+    private var nextRecordingDevicesReadGate: OperationGate?
 
     private var nextPlanningOperationGate: OperationGate?
     private var nextPlannedStayWriteGate: OperationGate?
@@ -122,6 +123,11 @@ actor TestStore: WhereStore {
 
     func failNextRecordingDeviceWrite() {
         shouldFailNextRecordingDeviceWrite = true
+    }
+
+    func gateNextRecordingDevicesRead(with gate: OperationGate) {
+        precondition(nextRecordingDevicesReadGate == nil)
+        nextRecordingDevicesReadGate = gate
     }
 
     func failManualDays() {
@@ -254,7 +260,10 @@ actor TestStore: WhereStore {
     }
 
     func recordingDevices() async throws -> [RecordingDevice] {
-        try await backing.recordingDevices()
+        let gate = nextRecordingDevicesReadGate
+        nextRecordingDevicesReadGate = nil
+        await gate?.suspend()
+        return try await backing.recordingDevices()
     }
 
     func recordingDeviceProfiles() async throws -> [RecordingDeviceProfile] {

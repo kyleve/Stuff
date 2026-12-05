@@ -197,20 +197,16 @@ private struct DeviceLastActiveRow: View {
 }
 
 private struct DeviceRecordingToggle: View {
-    let model: DevicesSettingsModel
-    @Bindable var row: DeviceSettingsRowModel
+    @Bindable var model: DevicesSettingsModel
+    let row: DeviceSettingsRowModel
 
     var body: some View {
         Toggle(
             String(localized: .settingsDevicesAutomaticRecording),
-            isOn: $row.isEnabled,
+            isOn: $model[recordingEnabledFor: row.id],
         )
         .disabled(row.isSaving)
         .settingsRow(DevicesSettingsView.Item.automaticRecording)
-        .onChange(of: row.isEnabled) { oldValue, newValue in
-            guard oldValue != newValue else { return }
-            Task { await model.recordingPreferenceChanged(for: row) }
-        }
     }
 }
 
