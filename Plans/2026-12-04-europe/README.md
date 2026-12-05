@@ -8,7 +8,7 @@ Where offers the 12 countries as individual choices. [Overture Maps 2026-11-18.0
 
 On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). The owner authorized execution on PR #655 on December 4. Reviewed the checkout and feedback at `eb5a2acdf`. Plan 01 passed with the [November evidence](evidence/README.md). The country implementation is in [PR #655](https://github.com/kyleve/Stuff/pull/655). Plan 02 is blocked on physical device and release acceptance. Continue at its [verification handoff](02-country-support.md#verification-handoff).
 
-The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. This is the current horizon. Follow its progress for [STU-366](https://linear.app/kve/issue/STU-366).
+The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. [PR #657](https://github.com/kyleve/Stuff/pull/657) delivers that step above #655. Plan 02 still owns device and distribution checks. See [STU-366](https://linear.app/kve/issue/STU-366).
 
 ## Coverage
 
@@ -99,7 +99,7 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 
 1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. The experiment is complete.
 2. [Ship country support](02-country-support.md). Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
-3. [Show picker silhouettes](03-picker-outlines.md) in a separate PR using the artwork from 02.
+3. [Show picker silhouettes](03-picker-outlines.md) using the artwork from 02. Delivered in [PR #657](https://github.com/kyleve/Stuff/pull/657).
 
 ## Questions and resolutions
 

@@ -1,6 +1,6 @@
 # 03 — Show region silhouettes in pickers
 
-- Status: executing
+- Status: complete in [PR #657](https://github.com/kyleve/Stuff/pull/657)
 - Depends on the implemented catalog and artwork cache in [02](02-country-support.md). Its device and distribution checks can proceed separately.
 - [STU-366](https://linear.app/kve/issue/STU-366) · [Overview and Q-11](README.md#questions-and-resolutions) · Parent [PR #655](https://github.com/kyleve/Stuff/pull/655)
 
@@ -18,4 +18,14 @@ Compare the same expanded Europe snapshot against the parent. Check narrow and i
 
 December 4. The owner requested implementation and snapshots and chose silhouettes for all mapped picker rows. Reviewed the three rendering paths, disclosure and search behavior, source notices, existing cancellation guards and snapshot fixtures at `e3dd85224`. The existing cache supplies the stamp paths and keeps projections for different frames separate.
 
-Implemented on `codex/where-picker-outlines`. All 730 WhereUI tests passed. Reviewed 38 changed references, including the large-text manual form that previously showed placeholders. All 80 snapshot tests passed with recording disabled. Publish the stack and link the comparison.
+### Delivery
+
+[Implementation `945464a09b`](https://github.com/kyleve/Stuff/commit/945464a09b15cf0369d87bc891c1ac97cef3e0f8) is in [PR #657](https://github.com/kyleve/Stuff/pull/657) above #655. The comparison uses the same simulator, selected rows and expanded Europe group. All mapped picker rows use silhouettes even when the traveler has saved an emoji.
+
+The first capture reduced Hawaii to a speck. Its picker path now fits whole components east of 161° W. Tests check that no included component straddles this line, both Kauai and Hawaii are inside the path, and the full stamp remains unchanged. Portugal and Spain reuse the preferred frames from 02. The appearance editor and all other emoji uses keep their existing behavior.
+
+Independent review found stale colors after draft edits, incomplete cold captures and a hidden correction footer link. The primary picker now uses the draft tint for both the icon and checkmark. The large-text fixture exercises a custom green Ontario with a tree emoji. A single footer container keeps both the explanation and source link visible. Snapshot tests load the catalog before presenting the list because the first load took longer than the capture hook allowed. Large-text captures exposed a second issue. Newly mounted rows could draw a placeholder even with a warm cache. They now read completed paths synchronously. Only dictionary access takes a lock.
+
+Where computes missing paths asynchronously for mounted rows and displays a map symbol while waiting.
+
+`./test --skip-architecture --skip-host-tests --no-generate WhereUITests` passed 730 tests including all 77 paths and hosted search and selection. Reviewed 38 changed references across four suites. After recording, `./test --skip-architecture --skip-host-tests --no-generate WhereUISnapshotTests --record never` passed 80 tests. Architecture, repository lint, tracked Swift formatting and catalogs passed. Simulator annotations keep one labeled control per choice. Spoken VoiceOver and physical scrolling remain device checks alongside 02. STU-366 stays in review pending merge.
