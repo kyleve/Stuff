@@ -40,8 +40,11 @@ into it for lookup. RegionKit depends only on
   crossing it could change the winner. An attributor loads the files for its
   tracked set, including water assigned to each jurisdiction. `.all` covers all 77 available regions. `.shared` tracks
   California and New York.
-- **`RegionGeometryCatalog`** supplies shoreline geometry for rendering. A card
-  calls `await displayOutlines(for: region)` to load one region’s artwork.
+- **`RegionArtwork.load(for:)`** supplies ordered rings and the projection for
+  a requested region, frame and resolution. Renderers cache their own paths.
+  See [precomputed artwork](#precomputed-artwork) for regeneration.
+- **`RegionGeometryCatalog`** supplies original shoreline geometry for rendering.
+  `displayOutlines(for:)` loads one region on demand.
   The developer map draws the outlines from `try await displayGeometry(for:)`.
   The returned geometry also supports coordinate lookup with `region(containing:)`.
   Uncovered water returns `nil`. Input order decides overlaps.
@@ -82,7 +85,7 @@ print(region.localizedName) // "California"
 
 ## Bundled data
 
-The generated resources in `Sources/Resources/` contain the catalog manifest and
+The generated resources in `Sources/Resources/` contain the catalog manifest, the artwork archive and
 151 geometry files for 77 loggable IDs. Under `regions/`, `us/` holds the 52 US jurisdictions,
 `ca/` holds the 13 Canadian provinces and territories, and `europe/` holds 12 countries.
 Canada and the US have catalog nodes for looking up each subdivision’s parent.
@@ -135,9 +138,26 @@ Add alternate search names to [aliases.json](Tools/aliases.json) by stable regio
 
 Each North American file holds a 2D MultiPolygon in [Tiny Well-Known Binary](https://github.com/TWKB/Specification/blob/master/twkb.md). Its integer deltas preserve all seven decimal places of the normalized GeoJSON, including every island and interior ring. Tracking files serve GPS attribution, distance and confidence. Display files serve artwork, projected dots and map overlays. A fix north of Port Jefferson in Long Island Sound can count toward New York while falling outside its displayed shoreline. A Toronto fix matches Ontario when the user tracks it. Otherwise the tracked attributor returns `.other`, and a full-catalog lookup can still identify Ontario.
 
+### Precomputed artwork
+
+[region-artwork.bin](Sources/Resources/region-artwork.bin) contains only derivatives of the display boundaries. The same [source credits](#source-data-not-bundled) apply. Never use these reduced shapes for tracking, distances or map hit testing.
+
+RegionKit indexes records on first use and decodes only the rings requested. The 77 regions have micro borders, small stamps and medium watermarks. Pickers share stamps except for Hawaii, where they show the main islands. Portugal and Spain have a second, wider watermark for visits outside the closer frame. A record stores the extent before simplification so visit dots and all sizes share the correct projection. Full detail and recovery from unavailable records use the original display files.
+
+After changing display data, catalog membership, frames, tolerances or the format, run both commands from the repository root on macOS. The first runs the same Swift simplifier as recovery, checks every decoded record against the input and atomically replaces the file. The second rebuilds and checks the actual bundled bytes. Commit the resource with the inputs. Keep the file in place during regeneration because it is a declared package resource.
+
+```sh
+TEST_RUNNER_WRITE_REGION_ARTWORK=1 ./test --only 'RegionKitTests/RegionArtworkArchiveTests/bundledArtworkMatchesDisplayGeometry()'
+./test --only RegionKitTests/RegionArtworkArchiveTests
+```
+
+Version 1 starts with ASCII `WhereArtwork` and byte 1. Records follow in catalog order. Each has a one-byte UTF-8 ID length, ID bytes, one frame byte, one resolution byte (see [RegionArtwork](Sources/RegionArtwork.swift)), and a little-endian UInt32 payload length. The payload starts with four little-endian binary64 values in degrees (center longitude, midpoint latitude, longitude span, latitude span). The remaining bytes are ordered TWKB ring streams with implicit closure, including holes in their original winding. Each ring starts with its vertex count as an unsigned variable-length integer. Coordinates use signed zigzag delta pairs in longitude, latitude order at seven decimal places. Reset deltas at each record. See the [writer](Tests/RegionArtworkArchiveTests.swift) and [reader](Sources/RegionArtworkArchive.swift).
+
+For distribution, publish the artwork and boundary inputs together. Update the pinned European download URL to a revision containing both and verify public access, including the linked artwork file.
+
 ### Regenerating
 
-Run the following from the repository root. Ruby alone can regenerate or check the adopted release offline. The source lock, conversion report and compressed normalized features live in [the release directory](Tools/source/release).
+Run the following from the repository root. Ruby alone can regenerate or check the adopted boundary files offline. Follow [precomputed artwork](#precomputed-artwork) separately after adopting changed inputs. The source lock, conversion report and compressed normalized features live in [the release directory](Tools/source/release).
 
 ```sh
 tool=Where/RegionKit/Tools/generate-regions.rb
@@ -195,7 +215,7 @@ Adoption verifies source and output hashes before it installs the normalized inp
 
 ## Adding a region
 
-Map the publisher ID to a stable app ID in the source adapter. Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key, the system country name for trackable countries, or the English manifest name.
+Regenerate [precomputed artwork](#precomputed-artwork) with the new catalog before shipping. Map the publisher ID to a stable app ID in the source adapter. Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key, the system country name for trackable countries, or the English manifest name.
 
 When adding a publisher source, pass its original coordinates and pinned input hashes to the shared tracking converter. Require an accuracy result for every encoded tracking region from that source. Display uses the cartographic detail appropriate to the app’s maps and artwork. Keep resource directories independent of grouping ancestry.
 

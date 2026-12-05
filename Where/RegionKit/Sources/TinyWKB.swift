@@ -10,6 +10,18 @@ enum TinyWKB {
         }
     }
 
+    /// Artwork stores just the ring streams. The renderer closes each ring
+    /// itself and needs their original order and winding, including holes.
+    static func artworkRings(in bytes: UnsafeRawBufferPointer) throws -> [[Coordinate]] {
+        var reader = Reader(bytes: bytes)
+        var rings: [[Coordinate]] = []
+        while reader.offset < bytes.count {
+            try rings.append(reader.ring(close: false))
+        }
+        guard !rings.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        return rings
+    }
+
     private struct Reader {
         let bytes: UnsafeRawBufferPointer
         var offset = 0
@@ -42,7 +54,7 @@ enum TinyWKB {
             return polygons
         }
 
-        mutating func ring() throws -> [Coordinate] {
+        mutating func ring(close: Bool = true) throws -> [Coordinate] {
             let count = try unsigned()
             guard count >= 3,
                   count <= (bytes.count - offset) / 2
@@ -60,7 +72,9 @@ enum TinyWKB {
                     longitude: Double(longitude) / 10_000_000,
                 ))
             }
-            ring.append(ring[0])
+            if close {
+                ring.append(ring[0])
+            }
             return ring
         }
 
