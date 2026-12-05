@@ -17,7 +17,6 @@ struct LocationDetailPaneContainer: View {
 
     var body: some View {
         let current = navigation.calendar
-        let pendingID = current?.id == revealedID ? nil : current?.id
         ZStack {
             if let calendar = current {
                 LocationsPaneCalendar(
@@ -35,19 +34,6 @@ struct LocationDetailPaneContainer: View {
             }
         }
         .animation(motion.animation, value: current?.id)
-        .task(id: pendingID) {
-            guard let pendingID else { return }
-            // Normally the first measured viewport starts the entrance. A missing
-            // measurement must not leave the selected pane invisible and untappable.
-            let maximumLayoutWait = Duration.seconds(1)
-            do {
-                try await Task.sleep(for: maximumLayoutWait)
-            } catch {
-                return
-            }
-            guard !Task.isCancelled else { return }
-            reveal(pendingID)
-        }
     }
 
     private var removal: AnyTransition {

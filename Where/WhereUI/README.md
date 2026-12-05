@@ -847,11 +847,11 @@ while recorded points refresh. Each surface owns its resolutions and rendering.
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
 card presentation state. The selected card, title, and calendar share one navigation
 selection. Each opening owns its zoom state. SwiftUI animates the previous calendar
-away while navigation identifies the current one. The new pane appears when its
-viewport is measured, or after one second if layout never reports a size. A late
-measurement can only reveal the opening that requested it. Ranked content and
-short states render through separate named views, with shared flight-notice and
-estimate-panel components.
+away while navigation identifies the current one. Locations shows the browse pane
+until it has a report. A newly selected calendar enters once it has a nonempty
+viewport and the selected year's data. A late measurement can only reveal the
+opening that requested it. Ranked content and short states render through
+separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 

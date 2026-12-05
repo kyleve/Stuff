@@ -133,30 +133,6 @@ struct LocationsViewTestsDuo {
         }
     }
 
-    @Test func missingViewportCannotKeepTheSelectedPaneHidden() async throws {
-        // Withhold the report so the calendar never produces a measured scroll viewport.
-        let report = try PlanningTestSupport.report(store: TestStore())
-        let navigation = LocationsView.Navigation(report: report)
-        let host = UIHostingController(rootView: NavigationStack {
-            LocationDetailPaneContainer(report: report, navigation: navigation)
-        }.whereBroadwayRoot())
-        try await show(host) { host in
-            try await waitForStage("empty detail") {
-                HostedAccessibility.isVisible(
-                    String(localized: .locationsNoRegionTitle),
-                    in: host.view,
-                )
-            }
-            navigation.select(region: .california)
-            try await waitForStage("selected pane exposes its unavailable state") {
-                HostedAccessibility.isVisible(
-                    String(localized: .commonLoadErrorTitle),
-                    in: host.view,
-                )
-            }
-        }
-    }
-
     @Test func interruptedCardSelectionsShowOnlyTheLastRegionsDays() async throws {
         let report = PreviewSupport.loadedYearReportModel()
         for region in [Region.california, .newYork] {
@@ -718,6 +694,19 @@ struct LocationsViewTestsDuo {
                 ] {
                     try await AdaptivePaneTestSupport.resize(controller, state: state, to: pose)
                     #expect(await store.sampleReadCount == readsAfterYearChange)
+                }
+                // The selected calendar can appear as soon as the new year is ready,
+                // even while the old report is still waiting on the store.
+                try await AdaptivePaneTestSupport.resize(
+                    controller,
+                    state: state,
+                    to: .innerPortrait,
+                )
+                try await waitForStage("selected calendar for the new year") {
+                    HostedAccessibility.isVisible(
+                        String(localized: .calendarShowYear),
+                        in: controller.view,
+                    )
                 }
                 await store.releaseFirstSamplesCall()
                 await olderRead.value
