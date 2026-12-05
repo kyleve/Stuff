@@ -197,7 +197,7 @@ struct DiagnosticReportingSettingsModelTests {
             let navigation = SettingsView.Navigation()
             let root = SettingsView(
                 report: PreviewSupport.loadedYearReportModel(),
-                navigation: navigation,
+                initialNavigation: navigation,
                 initialRoute: route,
             )
             .environment(app)

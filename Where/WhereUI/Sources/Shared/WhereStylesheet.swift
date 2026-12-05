@@ -2235,9 +2235,6 @@ extension WhereStylesheet {
         var flashAnimation: Animation?
         /// How long the row stays highlighted before it fades back.
         var flashDuration: Duration
-        /// A short wait after the push lands before scrolling, so the row is laid
-        /// out and the scroll reliably lands on it.
-        var scrollSettleDelay: Duration
 
         static let standard = SettingsStyle(
             iconSize: 29,
@@ -2245,7 +2242,6 @@ extension WhereStylesheet {
             iconSymbolSize: 15,
             flashAnimation: .easeInOut(duration: 0.4),
             flashDuration: .seconds(1),
-            scrollSettleDelay: .milliseconds(350),
         )
     }
 }

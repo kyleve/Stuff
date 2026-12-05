@@ -9,6 +9,7 @@ Keep history in the audit PR.
 | Pattern | Probe |
 | --- | --- |
 | Copies of a data struct share mutable state | [Copy isolation](#domain-types-and-state) |
+| A mounted view shows an old selection, edits the wrong model, or stops responding | [State ownership and interruption](#mounted-views-and-interrupted-transitions) |
 | Old/cancelled work publishes after a newer request | [Completion ordering](#domain-types-and-state) |
 | A consumer creates another resource or retains an old session | [Launch and reset](#composition-and-transactions) |
 | A write leaves sibling readers stale | [Transaction and reconciliation](#composition-and-transactions) |
@@ -28,11 +29,19 @@ Keep history in the audit PR.
 When a data struct gains reference-backed state, trace a write through one copy and verify the original still reads its previous value. See `copyIndependence` in [BTraitsTests](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
 When two presentations or requests for the same entity can overlap, finish the older one and verify the newer one still has its state.
 
-When a view mirrors navigation or selection through a change callback, construct the view, change the selection before mounting, then mount it. Probe both selection and clearing; verify the rendered detail agrees with the current selection. See `calendarUsesLatestSelectionWhenLocationsMounts` in [LocationsViewTests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift), [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition), and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
-
 For completion ordering, release superseded work after the newer request finishes.
 For failure state, fail a refresh after a successful result.
 [UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) guards both through `foregroundReentrySupersedesCancelledCheck` and `failedManualCheckKeepsLastResultAndOriginalError`.
+
+## Mounted views and interrupted transitions
+
+Use the [UI ownership rules](../../../../.agents/skills/building-ui/SKILL.md#state-ownership-and-interrupted-transitions) and probe the relevant lifetime boundary.
+
+- **Before mounting**, construct the view, then select or clear an item. Mount it and check that the detail agrees with the current selection in both cases. See [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition) and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
+- **While mounted**, replace the input without changing view identity. Check the rendered value and perform the next edit. Verify that only the new owner receives it. [Locations tests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) cover both cases in `calendarUsesLatestSelectionWhenLocationsMounts` and `mountedCardsSendSelectionToTheCurrentNavigation`.
+- **On dismissal**, leave immediately after an edit that should persist. Verify the saved result even if the view never renders again. See the [Devices tests](../../../../Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
+- **During a transition**, trace what blocks input and what releases it. Slow the animation or hold the data load open. Exercise a real interruption, such as backgrounding or cancelling a gesture, then check accessibility and perform another action. Verify that the production parent can reach the state a regression test constructs before adding recovery logic. See the [welcome cover tests](../../../../Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift).
+- **When presentations can overlap**, reopen the same item. Deliver the old completion late and verify the new presentation still responds. The [Locations reopening test](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) checks scrolling after a rapid reopen.
 
 ## Composition and transactions
 

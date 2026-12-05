@@ -38,7 +38,7 @@ The calendar initially opens at full size. It remembers the last zoom level sepa
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
 Pinch inward or tap Show Year to see all twelve months in a three-column overview.
 Tap an available month or pinch outward over it to return to full size. The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
-Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` holds the outgoing tiles until the destination scroll position settles; `CalendarZoomOverlay` animates fixed-layout copies without changing the scroll layout. Reduce Motion uses a crossfade.
+Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
 Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Activating one gives a light haptic and a brief shake.
 The overview uses stronger region fills, with extra opacity in dark mode. Future plans retain diagonal stripes; possible dates retain hollow dots and dashed outlines.
 Month cards are transparent in both zoom levels, so the screen background shows through. The current month uses an accent outline and title.
@@ -112,6 +112,8 @@ Your Year uses one navigation stack and the bottom calendar/timeline selector at
 Its calendar and timeline share the same selected-year background as Locations.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
+Settings scrolls to a search result once the form has content and its data is ready.
+Choosing another result on the same detail page scrolls to and highlights the new row.
 Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
 the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
 Theme choices stack when the available pane cannot fit two readable card specimens.
@@ -233,6 +235,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
   asset as an alternate, so primary status may differ by build audience.
+  The Settings detail stack shares one icon selection across Personalization
+  and Appearance. Changing it in either picker updates the gallery preview.
 - **`WhereLaunch`** — the launch, reset, and exit-demo plans themselves. Every
   step declares a budget (`BudgetedLaunchStep`) and joins the
   plan through `.measured()`, so each run is one Periscope span named after
@@ -425,7 +429,9 @@ journal intent.
   for regions used in the selected year.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
-  can toggle recording. Remote rows can be renamed or removed while preserving their earlier
+  can toggle recording. The toggle submits the edit immediately so leaving the page
+  before the next render cannot drop it. Refreshes preserve a pending recording choice.
+  Remote rows can be renamed or removed while preserving their earlier
   history. The current row can open Settings.app to promote location access even while recording is
   off. Settings badges when the current phone is the expected recorder (no other installation
   recently reported recording) but has both automatic recording and Always location access disabled.
@@ -843,10 +849,12 @@ while recorded points refresh. Each surface owns its resolutions and rendering.
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
 card presentation state. The selected card, title, and calendar share one navigation
-selection. Each opening owns its zoom state. Reopening a region creates a fresh
-calendar so an earlier exit animation cannot remove it. Ranked content and
-short states render through separate named views, with shared flight-notice and
-estimate-panel components.
+selection. Each opening owns its zoom state. SwiftUI animates the previous calendar
+away while navigation identifies the current one. Locations shows the browse pane
+until it has a report. A newly selected calendar enters once it has a nonempty
+viewport and the selected year's data. A late measurement can only reveal the
+opening that requested it. Ranked content and short states render through
+separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 

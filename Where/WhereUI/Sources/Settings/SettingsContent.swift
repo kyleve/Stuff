@@ -19,7 +19,7 @@ extension EnvironmentValues {
 struct SettingsContent: View {
     let report: YearReportModel
     let recordingWarning: RecordingConfigurationWarningModel
-    @State private var navigation: SettingsView.Navigation
+    @Bindable var navigation: SettingsView.Navigation
     @Environment(UpdateModel.self) private var updates: UpdateModel?
     @Environment(WhereSession.self) private var session
     @Environment(WhereModel.self) private var model
@@ -30,13 +30,13 @@ struct SettingsContent: View {
     init(
         report: YearReportModel,
         recordingWarning: RecordingConfigurationWarningModel? = nil,
-        navigation: SettingsView.Navigation? = nil,
+        navigation: SettingsView.Navigation,
     ) {
         self.report = report
         self
             .recordingWarning = recordingWarning ??
             RecordingConfigurationWarningModel(preferences: report.preferences)
-        _navigation = State(initialValue: navigation ?? SettingsView.Navigation())
+        self.navigation = navigation
     }
 
     private var searchQuery: String {
@@ -62,7 +62,6 @@ struct SettingsContent: View {
     }
 
     var body: some View {
-        @Bindable var navigation = navigation
         List(selection: $navigation.selectedRoute) {
             if isSearching {
                 ForEach(searchResults) { result in

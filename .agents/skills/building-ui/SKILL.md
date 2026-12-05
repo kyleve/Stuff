@@ -16,6 +16,16 @@ Use `swiftui-pro` when a task needs additional API, performance, or platform gui
 - Previews and tests use protocol fakes or production-shaped fixtures, not DEBUG state or parallel refresh paths in product code.
 - Presentation work follows visibility. Key tasks by identity-relevant inputs; cancelled work must not publish late state, durable changes, or haptics.
 
+## State ownership and interrupted transitions
+
+- Give each editable value one owner. Pass read-only inputs directly and use `@Binding` when a child edits the parent's value. Pass an observable model through unchanged and use `@Bindable` where a control needs a binding.
+- SwiftUI can retain the first `@State` seed while the parent supplies new inputs. Derive live selection and navigation from the owner. Seed local state only when it has an independent lifetime, such as a draft. Decide when that draft resets.
+- If an edit must survive dismissal, submit it to its owner when the user acts. The view can disappear before an `onChange` observer sees the edit.
+- Keep input available during transitions where possible. When it must wait, name the event that makes interaction safe, such as a measured viewport or SwiftUI animation completion. Handle cancellation, disappearance and replacement explicitly. Ignore callbacks from earlier openings of the same item.
+- Never infer readiness from elapsed time. A timer can fire mid-animation on a slow device or leave a fast one waiting. If an event can genuinely be absent, trace that path and handle its state directly. Use durations for intentional presentation, such as how long a highlight stays visible.
+
+When changing these behaviors, use the [mounted view and interruption checks](../../../.agents/skills/code-review/references/repository-checks.md#mounted-views-and-interrupted-transitions) to choose regression coverage.
+
 ## SwiftUI view extraction
 
 When adding or changing a child view, count the nonblank, non-comment lines

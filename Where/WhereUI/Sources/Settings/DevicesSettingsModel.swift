@@ -82,12 +82,17 @@ final class DevicesSettingsModel {
         await load(showLoading: true)
     }
 
-    func recordingPreferenceChanged(for row: DeviceSettingsRowModel) async {
-        guard row.isCurrent else {
-            assertionFailure("A remote device cannot change another installation's preference.")
-            return
+    subscript(recordingEnabledFor deviceID: RecordingDeviceID) -> Bool {
+        get { rows.first { $0.id == deviceID }?.isEnabled ?? false }
+        set {
+            // The user can leave Devices before SwiftUI renders the changed toggle.
+            // Submit the choice as part of the edit so it survives that dismissal.
+            guard let row = rows.first(where: { $0.id == deviceID }),
+                  row.requestRecordingChange(newValue) else { return }
+            if !operationDeviceIDs.contains(deviceID) {
+                Task { await processPendingOperations(for: row) }
+            }
         }
-        await processPendingOperations(for: row)
     }
 
     func saveNickname(_ row: DeviceSettingsRowModel) async {
@@ -152,8 +157,9 @@ final class DevicesSettingsModel {
                     context: .operation(deviceID: row.id),
                     message: failure.message,
                 )
+                // The controls are editable again while this read suspends. Keep draining
+                // new edits because this loop still owns the device until it returns.
                 await load(showLoading: false)
-                return
             }
         }
     }
