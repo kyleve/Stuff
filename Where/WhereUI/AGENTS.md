@@ -23,6 +23,10 @@ Read the matching instructions before changing or reviewing that behavior, inclu
 
 - Own presentation observables at the smallest stable screen, sheet, or flow that serves their consumers.
   Keep shared projections and drafts in the scene or flow that must preserve them across navigation or layout changes.
+- Pass live values down and use `@Binding` for edits. For an observable model, pass the same instance and use `@Bindable` where a control needs a binding.
+  A child that seeds `@State` from a changing input can keep the first value indefinitely. Reserve copies for independent state such as an uncommitted draft.
+- If a transition hides content or blocks interaction, trace how input and accessibility return when layout, gesture, or animation callbacks never arrive.
+  Exercise interruption and make sure a late completion cannot change a newer presentation.
 - Use [`ObservableHostingView`](Sources/Shared/ObservableHostingView.swift) when a view-owned model should be created only after its destination mounts.
   Give the host a new identity when a different input needs a fresh model. Use `@State` directly for simple view-local state.
 - Drive visibility-sensitive work separately from model lifetime. Cancel obsolete reads and suppress late presentation.
