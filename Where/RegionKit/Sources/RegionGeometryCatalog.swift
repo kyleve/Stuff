@@ -83,8 +83,8 @@ extension RegionGeometryError: LocalizedError {
 public enum RegionGeometryCatalog {
     /// Drawable outlines for one region, cached after the first request.
     ///
-    /// This is the lightweight path for region-specific UI artwork: it decodes
-    /// only `region` rather than the full source catalog. `.other` returns an
+    /// This decodes the original display file for one region. For simplified
+    /// artwork, use `RegionArtwork.load(for:)`. `.other` returns an
     /// empty array because it intentionally has no geometry. Missing, corrupt,
     /// or empty bundled geometry logs a fault and asserts in debug; release
     /// builds safely omit the decorative outline.
@@ -193,7 +193,7 @@ public enum RegionGeometryCatalog {
         }
     }
 
-    /// Cards request individual regions repeatedly. Keep their outlines off the main actor.
+    /// Keep repeated requests for original display geometry off the main actor.
     actor RegionCache {
         static let shared = RegionCache(
             catalog: .shared,

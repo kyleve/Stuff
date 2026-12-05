@@ -29,7 +29,10 @@ struct RegionArtworkProjectionTests {
             holes: [Array(hole)],
         )
         let projection = try #require(RegionArtworkProjection(outlines: [outline]))
-        let path = projection.path(from: [outline])
+        let path = RegionArtwork(
+            projection: projection,
+            rings: [outline.coordinates] + outline.holes,
+        ).path
         #expect(!path.contains(projection.point(for: Coordinate(latitude: 44, longitude: -80))))
         #expect(path.contains(projection.point(for: Coordinate(latitude: 42.5, longitude: -80))))
         #expect(outline.mapPolygon.interiorPolygons?.count == 1)
@@ -89,9 +92,10 @@ struct RegionArtworkProjectionTests {
         region: Region,
         coordinate: Coordinate,
     ) async throws {
-        let outlines = await RegionGeometryCatalog.displayOutlines(for: region)
-        let projection = try #require(RegionArtworkProjection(outlines: outlines))
-        let path = projection.path(from: outlines)
+        let loaded = try await RegionArtwork.load(for: .init(region: region, resolution: .medium))
+        let artwork = try #require(loaded)
+        let projection = artwork.projection
+        let path = artwork.path
 
         #expect(path.isEmpty == false)
         #expect(path.contains(projection.point(for: coordinate)))

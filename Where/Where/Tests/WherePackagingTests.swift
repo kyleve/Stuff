@@ -2,7 +2,12 @@ import Foundation
 import Testing
 
 struct WherePackagingTests {
-    @Test(arguments: ["ca/ca-NU.display.twkb", "europe/fr.tracking.twkb", "europe/at.both.twkb"])
+    @Test(arguments: [
+        "regions/ca/ca-NU.display.twkb",
+        "regions/europe/fr.tracking.twkb",
+        "regions/europe/at.both.twkb",
+        "region-artwork.bin",
+    ])
     func shipsRegionGeometryOnceInTheEmbeddedFramework(path: String) throws {
         let app = Bundle.main
         let frameworks = try #require(app.privateFrameworksURL)
@@ -12,7 +17,7 @@ struct WherePackagingTests {
         #expect(manifest != nil)
 
         let expected = try #require(regionKit.resourceURL)
-            .appendingPathComponent("regions/\(path)").standardizedFileURL
+            .appendingPathComponent(path).standardizedFileURL
         let contents = try #require(FileManager.default.enumerator(
             at: app.bundleURL,
             includingPropertiesForKeys: nil,

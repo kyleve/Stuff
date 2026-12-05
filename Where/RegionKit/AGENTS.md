@@ -42,8 +42,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment
-  and confidence-gated welcome lookups. Hierarchy traversal reads metadata alone. Rendering fidelity,
-  MapKit conversion and render-artifact caches belong to consumers.
+  and confidence-gated welcome lookups. Hierarchy traversal reads metadata alone. RegionKit owns artwork
+  resolutions, framing and generated rings. Consumers choose a resolution
+  and own MapKit conversion and render-artifact caches.
 - **Credit bundled geometry in code, not only in prose.** `RegionDataSource`
   states each boundary set's origin, license, and fidelity. It derives its
   coverage from each descriptor’s source product. Credit each (region, purpose)
