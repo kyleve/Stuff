@@ -10,7 +10,7 @@ On December 4, 2026 the owner requested a plan and a comparison following [Canad
 
 The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. [PR #657](https://github.com/kyleve/Stuff/pull/657) delivers that step above #655. Plan 02 still owns device and distribution checks. See [STU-366](https://linear.app/kve/issue/STU-366).
 
-On December 5 the owner approved [04 — Precompute artwork](04-precomputed-artwork.md) above #657. This is the execution horizon for [STU-367](https://linear.app/kve/issue/STU-367). Follow its verification and publication there.
+On December 5 the owner approved [04 — Precompute artwork](04-precomputed-artwork.md) above #657. [PR #664](https://github.com/kyleve/Stuff/pull/664) delivers [STU-367](https://linear.app/kve/issue/STU-367). The remaining acceptance work is in the [plan 02 handoff](02-country-support.md#verification-handoff).
 
 ## Coverage
 
@@ -103,7 +103,7 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. The experiment is complete.
 2. [Ship country support](02-country-support.md). Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
 3. [Show picker silhouettes](03-picker-outlines.md) using the artwork from 02. Delivered in [PR #657](https://github.com/kyleve/Stuff/pull/657).
-4. [Precompute artwork](04-precomputed-artwork.md) using the frames from 03.
+4. [Precompute artwork](04-precomputed-artwork.md) using the frames from 03. Delivered in [PR #664](https://github.com/kyleve/Stuff/pull/664).
 
 ## Questions and resolutions
 
