@@ -226,12 +226,17 @@ let project = Project(
                 ),
             ]),
             sources: .paths(["//Where/Where/Sources/**"]),
-            resources: [
-                .glob(pattern: "//Where/Where/Resources/**"),
-                // Tuist links the Capture XCFramework statically. Copy its pinned SDK manifest into
-                // Where.
-                .glob(
-                    pattern: "//Tuist/.build/artifacts/capture-ios/Capture/Capture.xcframework/ios-arm64/Capture.framework/PrivacyInfo.xcprivacy",
+            resources: [.glob(pattern: "//Where/Where/Resources/**")],
+            // Tuist links Capture statically and leaves its privacy manifest behind.
+            // Embedding the XCFramework lets Xcode select the platform slice and keep
+            // the manifest in Capture.framework without copying the static library.
+            copyFiles: [
+                .frameworks(
+                    name: "Embed Capture",
+                    files: [.folderReference(
+                        path: "//Tuist/.build/artifacts/capture-ios/Capture/Capture.xcframework",
+                        codeSignOnCopy: true,
+                    )],
                 ),
             ],
             entitlements: whereAppEntitlements,
@@ -271,6 +276,9 @@ let project = Project(
                 "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "YES",
                 "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
                 "ASSETCATALOG_COMPILER_OPTIMIZATION": "space",
+                // Tuist's Copy Files phase keeps Capture's headers and Swift modules.
+                // Omit development files when copying bundles into the app.
+                "REMOVE_HEADER_DIRECTORIES": "YES",
             ]),
         ),
         .target(
