@@ -10,6 +10,8 @@ On December 4, 2026 the owner requested a plan and a comparison following [Canad
 
 The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. [PR #657](https://github.com/kyleve/Stuff/pull/657) delivers that step above #655. Plan 02 still owns device and distribution checks. See [STU-366](https://linear.app/kve/issue/STU-366).
 
+On December 5 the owner approved [04 — Precompute artwork](04-precomputed-artwork.md) above #657. This is the execution horizon for [STU-367](https://linear.app/kve/issue/STU-367). Follow its verification and publication there.
+
 ## Coverage
 
 These are the agreed choices. Codes below identify the rows in the research sample. App IDs should be stable even if a publisher changes its identifiers.
@@ -61,6 +63,7 @@ Copying Canada literally would make Germany a grouping row and remove the desire
 | R-03 | Support selection in onboarding and Settings, manual logging, correction, planning, intents, artwork, welcomes and reports. Keep five picks, search and existing US/Canada group behavior. | 01, 02 | [Release](02-country-support.md) |
 | R-04 | Remove the EU ID, outline and default. Keep California and New York as the fallback, retain other saved picks and GPS, and protect new IDs across account, widget and backup readers. | 02 | [Release](02-country-support.md) |
 | R-05 | Distinguish mapped choices by their silhouettes across region pickers. Preserve names, selection and saved appearance. | 01, 02 | [Pickers](03-picker-outlines.md) |
+| R-06 | Avoid decoding full display geometry for decorative artwork. Preserve paths, visit positions and source credits. | 01, 03 | [Precompute artwork](04-precomputed-artwork.md) |
 
 ## Limits
 
@@ -100,6 +103,7 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. The experiment is complete.
 2. [Ship country support](02-country-support.md). Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
 3. [Show picker silhouettes](03-picker-outlines.md) using the artwork from 02. Delivered in [PR #657](https://github.com/kyleve/Stuff/pull/657).
+4. [Precompute artwork](04-precomputed-artwork.md) using the frames from 03.
 
 ## Questions and resolutions
 
