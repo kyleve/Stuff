@@ -426,6 +426,13 @@ journal intent.
   five, the latest five appear at the top and the other saved regions stay checked in the list.
   Browse US and Canadian subdivisions and the Europe group. Search by name, postal abbreviation or country code. Exact postal matches come first. Settings also offers shortcuts
   for regions used in the selected year.
+- **Picker icons** use the card stamp silhouette for each mapped region in primary setup,
+  planning, manual logging and corrections. Hawaii focuses on the main islands at row size.
+  The row keeps its name and selection semantics
+  while the shared cache loads the path. A mounted row can read a finished path immediately.
+  Only the path dictionary lookup and insertion take a lock. Geometry work stays on the cache actor.
+  Other keeps its compass. Custom emoji still apply
+  outside these pickers. The European data link follows the choices that use the artwork.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
   can toggle recording. The toggle submits the edit immediately so leaving the page

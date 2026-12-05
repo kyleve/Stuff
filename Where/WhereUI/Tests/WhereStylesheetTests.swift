@@ -64,6 +64,19 @@ struct WhereStylesheetTests {
         #expect(accessible.timeline.overview.pinsToViewport == false)
     }
 
+    @MainActor
+    @Test func pickerSilhouettesRespondToTextSizeAndContrast() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility3)
+        context.traitOverrides.accessibility = BAccessibility(isDarkerSystemColorsEnabled: true)
+        let accessible = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        #expect(accessible.iconSize > regular.iconSize)
+        #expect(accessible.inkContrast > regular.inkContrast)
+    }
+
     @Test func interactiveTargetsMeetMinimumSize() {
         #expect(style.flightReviewPoint.minimumActionHeight >= 44)
         #expect(style.locationWelcome.accessory.minimumActionHeight >= 44)

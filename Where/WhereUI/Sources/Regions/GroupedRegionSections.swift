@@ -26,13 +26,7 @@ struct GroupedRegionSections<Row: View>: View {
             }
         }
 
-        Section {
-            MoreRegionsDisclosure(
-                regions: grouping.other,
-                initiallyExpanded: grouping.hasNoGroupsBeforeOther,
-                row: row,
-            )
-        }
+        MoreRegionsDisclosure(grouping: grouping, row: row)
     }
 }
 
@@ -55,21 +49,27 @@ private struct PrimaryRegionsSection<Row: View>: View {
 }
 
 private struct MoreRegionsDisclosure<Row: View>: View {
-    let regions: [Region]
+    let grouping: RegionGrouping
     @State private var isExpanded: Bool
     @ViewBuilder let row: (Region) -> Row
 
-    init(regions: [Region], initiallyExpanded: Bool, @ViewBuilder row: @escaping (Region) -> Row) {
-        self.regions = regions
-        _isExpanded = State(initialValue: initiallyExpanded)
+    init(grouping: RegionGrouping, @ViewBuilder row: @escaping (Region) -> Row) {
+        self.grouping = grouping
+        _isExpanded = State(initialValue: grouping.hasNoGroupsBeforeOther)
         self.row = row
     }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
-            ForEach(regions, id: \.self, content: row)
-        } label: {
-            Text(String(localized: .regionGroupMore))
+        Section {
+            DisclosureGroup(isExpanded: $isExpanded) {
+                ForEach(grouping.other, id: \.self, content: row)
+            } label: {
+                Text(String(localized: .regionGroupMore))
+            }
+        } footer: {
+            EuropeanBoundaryCredit(
+                regions: grouping.primary + grouping.suggested + (isExpanded ? grouping.other : []),
+            )
         }
     }
 }

@@ -357,7 +357,10 @@ private struct ManualDayRegionsSection: View {
             } header: {
                 Text(String(localized: .manualRegionsHeader))
             } footer: {
-                Text(String(localized: .manualRegionsFooter))
+                VStack(alignment: .leading) {
+                    Text(String(localized: .manualRegionsFooter))
+                    EuropeanBoundaryCredit(regions: regions.items.map(\.region))
+                }
             }
         }
     }

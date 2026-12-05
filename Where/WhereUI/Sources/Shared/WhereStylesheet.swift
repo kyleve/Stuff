@@ -69,6 +69,12 @@ struct WhereStylesheet: BStylesheet {
             adaptivePane.panes = .multiple
         }
 
+        regionPicker.iconSize = BScaledDimension.value(
+            regionPicker.iconSize,
+            relativeTo: .body,
+            category: traits.contentSizeCategory,
+        )
+
         developerOverlay.launcher.diameter = BScaledDimension.value(
             developerOverlay.launcher.diameter,
             relativeTo: .title2,
@@ -130,6 +136,7 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            regionPicker.inkContrast = 0.45
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
             plannedStayWarningStamp.ink = .increasedContrast
@@ -1871,7 +1878,18 @@ extension WhereStylesheet {
     /// Selection motion for the primary-region picker, plus the swatches
     /// and glyph tiles in the appearance editor.
     struct RegionPickerStyle: Equatable {
-        // Picker artwork stays inside fixed, tappable tiles at every text size.
+        var iconSize: CGFloat = 22
+        // Pull pale region colors toward the label color on either background.
+        var inkContrast: Double = 0.22
+        var silhouette = CardStyle.RegionShape.Artwork(
+            center: CGPoint(x: 0.5, y: 0.5),
+            extent: CGSize(width: 1, height: 1),
+            scale: 0.95,
+            fillOpacity: 1,
+            stroke: .init(opacity: 1, width: 0.5),
+        )
+
+        // Appearance editor tiles stay fixed at every text size.
         var emojiFontSize: CGFloat = 22
         var symbolFontSize: CGFloat = 20
         var selectionAnimation: Animation? = .smooth(duration: 0.4)
