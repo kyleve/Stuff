@@ -16,8 +16,10 @@
   when introducing custom containers or scroll behavior.
 - Animate insertion/removal with a transition on each state branch plus an
   animation keyed to the state. Pair each `contentTransition` with an animation
-  keyed to the displayed value. Hidden content must leave the tree rather
-  than remain at zero opacity.
+  keyed to the displayed value.
+- Remove dismissed content from the tree. If incoming content must lay out
+  invisibly before appearing, keep it out of hit testing and accessibility
+  until revealed. Follow the [interruption rules](../SKILL.md#state-ownership-and-interrupted-transitions).
 - Keep the visual structure consistent across states and variants unless the
   difference is intentional and modeled by the component style.
 - Put large row trees behind small named `View` types before applying focus,
