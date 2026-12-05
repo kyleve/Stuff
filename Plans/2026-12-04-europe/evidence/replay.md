@@ -38,8 +38,14 @@ def encode(code, raw, role):
     normalized = cb.canonical(original)
     writer = Path(cb.__file__).with_name("tiny_wkb.rb")
     data = subprocess.check_output(
-        ["ruby", "-rjson", "-r", str(writer), "-e",
-         "STDOUT.binmode.write(TinyWKB.encode(JSON.parse(STDIN.read)))"],
+        [
+            "ruby",
+            "-rjson",
+            "-r",
+            str(writer),
+            "-e",
+            "STDOUT.binmode.write(TinyWKB.encode(JSON.parse(STDIN.read)))",
+        ],
         input=shapely.to_geojson(normalized).encode(),
     )
     decoded = decode_twkb(data)
