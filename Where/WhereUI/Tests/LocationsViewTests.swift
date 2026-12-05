@@ -95,7 +95,7 @@ struct LocationsViewTestsDuo {
         if initiallySelected {
             navigation.select(region: .california)
         }
-        let screen = LocationsView(report: report, navigation: navigation)
+        let screen = LocationsView(report: report, initialNavigation: navigation)
         navigation.toggleSelection(of: .california)
 
         let state = AdaptivePaneHostState()
@@ -111,6 +111,48 @@ struct LocationsViewTestsDuo {
                 HostedAccessibility.isVisible(emptyTitle, in: controller.view) == initiallySelected
                     && HostedAccessibility
                     .isVisible(showYear, in: controller.view) != initiallySelected
+            }
+        }
+    }
+
+    @Test func mountedCardsSendSelectionToTheCurrentNavigation() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let first = LocationsView.Navigation(report: report)
+        let replacement = LocationsView.Navigation(report: report)
+        @MainActor func pane(_ navigation: LocationsView.Navigation) -> some View {
+            LocationsBrowseFixture(report: report, navigation: navigation).whereBroadwayRoot()
+        }
+        try await show(UIHostingController(rootView: pane(first))) { host in
+            try await tapCard(for: .california, in: host.view)
+            #expect(first.selectedRegion == .california)
+            host.rootView = pane(replacement)
+            host.view.layoutIfNeeded()
+            try await tapCard(for: .newYork, in: host.view)
+            #expect(first.selectedRegion == .california)
+            #expect(replacement.selectedRegion == .newYork)
+        }
+    }
+
+    @Test func missingViewportCannotKeepTheSelectedPaneHidden() async throws {
+        // Withhold the report so the calendar never produces a measured scroll viewport.
+        let report = try PlanningTestSupport.report(store: TestStore())
+        let navigation = LocationsView.Navigation(report: report)
+        let host = UIHostingController(rootView: NavigationStack {
+            LocationDetailPaneContainer(report: report, navigation: navigation)
+        }.whereBroadwayRoot())
+        try await show(host) { host in
+            try await waitForStage("empty detail") {
+                HostedAccessibility.isVisible(
+                    String(localized: .locationsNoRegionTitle),
+                    in: host.view,
+                )
+            }
+            navigation.select(region: .california)
+            try await waitForStage("selected pane exposes its unavailable state") {
+                HostedAccessibility.isVisible(
+                    String(localized: .commonLoadErrorTitle),
+                    in: host.view,
+                )
             }
         }
     }
@@ -171,6 +213,84 @@ struct LocationsViewTestsDuo {
             try await tapCard(for: .newYork, in: view)
             try await waitForStage("empty detail without calendar days") {
                 HostedAccessibility.isVisible(emptyTitle, in: view) && visibleMayValues().isEmpty
+            }
+        }
+    }
+
+    @Test func reopeningDuringRemovalRestoresAndScrollsTheActiveDetail() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let state = AdaptivePaneHostState()
+        let calendar = ScrollPositionCapture()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, initialRegion: .california)
+                .overlay {
+                    ScrollPositionProbe(
+                        CalendarContentView.self,
+                        role: LocationsView.ScrollRole.calendar,
+                        context: CalendarContentView.ScrollContext(
+                            region: .california,
+                            year: report.selectedYear,
+                        ),
+                        idType: CalendarPresentationState.Target.self,
+                        capture: calendar,
+                    )
+                }
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .innerPortrait)
+            let view = try #require(controller.view)
+            @MainActor func visibleMonth(_ name: String) -> Bool {
+                let bounds = view.convert(view.bounds, to: nil)
+                return HostedAccessibility.objects(in: view).contains {
+                    $0.accessibilityLabel?.hasPrefix("\(name) ") == true
+                        && $0.accessibilityFrame.intersects(bounds)
+                }
+            }
+            @MainActor func detailScrolls() -> [UIScrollView] {
+                AdaptivePaneTestSupport.descendants(of: view, matching: UIScrollView.self).filter {
+                    $0.convert($0.bounds, to: view).minX > 0 && $0.contentSize.height > $0.bounds
+                        .height
+                }
+            }
+            try await waitForStage("initial July detail") {
+                visibleMonth("July") && !visibleMonth("February") && detailScrolls().count == 1
+            }
+            let original = try #require(detailScrolls().first)
+            let position = try #require(calendar.binding)
+            let february = CalendarPresentationState.Target.month(CalendarDay(
+                year: report.selectedYear,
+                month: 2,
+                day: 1,
+            ))
+            position.wrappedValue.scrollTo(id: february, anchor: .bottom)
+            try await waitForStage("February before closing California") {
+                visibleMonth("February") && !visibleMonth("July")
+            }
+            try await tapCard(for: .california, in: view)
+            try await waitForStage("California card deselected") {
+                HostedAccessibility.objects(in: view).contains {
+                    $0.accessibilityLabel?.hasPrefix("California:") == true
+                        && $0.accessibilityTraits.contains(.button)
+                        && !$0.accessibilityTraits.contains(.selected)
+                }
+            }
+            try await tapCard(for: .california, in: view)
+            // Wait for the outgoing pane to leave so it cannot satisfy either scroll assertion.
+            try await waitForStage("reopened California restores February") {
+                let scrolls = detailScrolls()
+                return scrolls.count == 1 && scrolls.first !== original
+                    && visibleMonth("February") && !visibleMonth("July")
+            }
+            let july = CalendarPresentationState.Target.month(CalendarDay(
+                year: report.selectedYear,
+                month: 7,
+                day: 1,
+            ))
+            position.wrappedValue.scrollTo(id: july, anchor: .bottom)
+            try await waitForStage("reopened California scrolls to July") {
+                visibleMonth("July") && !visibleMonth("February")
             }
         }
     }
@@ -237,7 +357,7 @@ struct LocationsViewTestsDuo {
         let browse = ScrollPositionCapture()
         let calendar = ScrollPositionCapture()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: world.report, navigation: navigation)
+            LocationsView(report: world.report, initialNavigation: navigation)
                 .overlay {
                     ScrollPositionProbe(
                         LocationsCardsView.self,
@@ -326,7 +446,7 @@ struct LocationsViewTestsDuo {
         let navigation = LocationsView.Navigation(report: world.report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: world.report, navigation: navigation)
+            LocationsView(report: world.report, initialNavigation: navigation)
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
         try await show(host) { controller in
@@ -363,7 +483,7 @@ struct LocationsViewTestsDuo {
         let navigation = LocationsView.Navigation(report: world.report)
         let store = BScrollRestorationStore()
         let capture = ScrollPositionCapture()
-        let host = UIHostingController(rootView: LocationsBrowsePane(
+        let host = UIHostingController(rootView: LocationsBrowseFixture(
             report: world.report,
             navigation: navigation,
         )
@@ -456,8 +576,11 @@ struct LocationsViewTestsDuo {
             }
             #expect(navigation.selectedRegion == nil)
         }
-        let restored = UIHostingController(rootView: LocationsBrowsePane(report: world.report)
-            .dynamicTypeSize(.accessibility5).whereBroadwayRoot().bScrollRestorationScope(store))
+        let restored = UIHostingController(rootView: LocationsBrowseFixture(
+            report: world.report,
+            navigation: navigation,
+        )
+        .dynamicTypeSize(.accessibility5).whereBroadwayRoot().bScrollRestorationScope(store))
         try await show(restored) { controller in
             controller.view.frame = CGRect(x: 0, y: 0, width: 466, height: 678)
             controller.view.layoutIfNeeded()
@@ -481,7 +604,7 @@ struct LocationsViewTestsDuo {
         let navigation = LocationsView.Navigation(report: report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: report, navigation: navigation)
+            LocationsView(report: report, initialNavigation: navigation)
                 .whereEnvironment(.isolated(model: world.model, session: world.session))
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
@@ -570,7 +693,7 @@ struct LocationsViewTestsDuo {
         navigation.select(region: .california)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: report, navigation: navigation)
+            LocationsView(report: report, initialNavigation: navigation)
         })
         host.safeAreaRegions = []
         do {

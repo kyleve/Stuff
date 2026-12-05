@@ -267,7 +267,7 @@ struct CalendarContentViewTests {
         navigation.select(region: .california)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: report, navigation: navigation)
+            LocationsView(report: report, initialNavigation: navigation)
         }.bScrollRestorationScope())
         host.safeAreaRegions = []
         try await show(host) { controller in

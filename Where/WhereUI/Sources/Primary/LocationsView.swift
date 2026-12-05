@@ -76,20 +76,20 @@ struct LocationsView: View {
 
     let report: YearReportModel
     var openElsewhere: (() -> Void)?
-    @State private var navigation: LocationsView.Navigation
+    @State private var navigation: Navigation
     @State private var cardPresentation: LocationCardsPresentationModel
     @State private var tilt = TiltProvider()
     @Namespace private var calendarTransition
 
     init(
         report: YearReportModel,
-        navigation: LocationsView.Navigation? = nil,
+        initialNavigation: Navigation? = nil,
         initialRegion: Region? = nil,
         openElsewhere: (() -> Void)? = nil,
     ) {
         self.report = report
         self.openElsewhere = openElsewhere
-        let navigation = navigation ?? LocationsView.Navigation(report: report)
+        let navigation = initialNavigation ?? Navigation(report: report)
         if let initialRegion {
             navigation.select(region: initialRegion)
         }
@@ -147,14 +147,14 @@ struct LocationsView: View {
     }
 
     private var browsePane: LocationsBrowsePane {
-        LocationsBrowsePane(
+        LocationsBrowsePane(content: LocationsContent(
             report: report,
             navigation: navigation,
             cardPresentation: cardPresentation,
             tilt: tilt,
             calendarTransition: calendarTransition,
             openElsewhere: openElsewhere,
-        )
+        ))
     }
 
     private var expandedBrowseContent: LocationsContent {
@@ -198,58 +198,12 @@ private struct LocationsColumns<Browse: View, Detail: View>: View {
     }
 }
 
-/// The stable browse stack. Pushed flows retain their native navigation and draft state.
 struct LocationsBrowsePane: View {
-    let report: YearReportModel
-    var openElsewhere: (() -> Void)?
-    @State private var navigation: LocationsView.Navigation
-    @State private var cardPresentation: LocationCardsPresentationModel
-    @State private var tilt: TiltProvider
-    @Namespace private var localTransition
-    private let transition: Namespace.ID?
-    let cardVariant: WhereStylesheet.CardStyle.Variant
-    let showsSelection: Bool
-    let showsToolbarActions: Bool
-
-    init(
-        report: YearReportModel,
-        navigation: LocationsView.Navigation? = nil,
-        cardPresentation: LocationCardsPresentationModel? = nil,
-        tilt: TiltProvider? = nil,
-        calendarTransition: Namespace.ID? = nil,
-        cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-        showsSelection: Bool = false,
-        showsToolbarActions: Bool = true,
-        openElsewhere: (() -> Void)? = nil,
-    ) {
-        self.report = report
-        self.openElsewhere = openElsewhere
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation(report: report))
-        _cardPresentation = State(initialValue: cardPresentation ?? LocationCardsPresentationModel(
-            preferences: report.preferences,
-            year: report.selectedYear,
-        ))
-        _tilt = State(initialValue: tilt ?? TiltProvider())
-        transition = calendarTransition
-        self.cardVariant = cardVariant
-        self.showsSelection = showsSelection
-        self.showsToolbarActions = showsToolbarActions
-    }
+    let content: LocationsContent
 
     var body: some View {
         NavigationStack {
-            LocationsContent(
-                report: report,
-                navigation: navigation,
-                cardPresentation: cardPresentation,
-                tilt: tilt,
-                calendarTransition: transition ?? localTransition,
-                cardVariant: cardVariant,
-                showsSelection: showsSelection,
-                showsToolbarActions: showsToolbarActions,
-                openElsewhere: openElsewhere,
-            )
-            .containerBackground(.clear, for: .navigation)
+            content.containerBackground(.clear, for: .navigation)
         }
     }
 }
@@ -340,6 +294,41 @@ private struct ResolveIssueCountBadge: View {
 }
 
 #if DEBUG
+    /// Standalone captures and scroll tests have no adaptive layout to own these resources.
+    struct LocationsBrowseFixture: View {
+        let report: YearReportModel
+        let navigation: LocationsView.Navigation
+        let cardVariant: WhereStylesheet.CardStyle.Variant
+        @State private var cardPresentation: LocationCardsPresentationModel
+        @State private var tilt = TiltProvider()
+        @Namespace private var calendarTransition
+
+        init(
+            report: YearReportModel,
+            navigation: LocationsView.Navigation,
+            cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
+        ) {
+            self.report = report
+            self.navigation = navigation
+            self.cardVariant = cardVariant
+            _cardPresentation = State(initialValue: LocationCardsPresentationModel(
+                preferences: report.preferences,
+                year: report.selectedYear,
+            ))
+        }
+
+        var body: some View {
+            LocationsBrowsePane(content: LocationsContent(
+                report: report,
+                navigation: navigation,
+                cardPresentation: cardPresentation,
+                tilt: tilt,
+                calendarTransition: calendarTransition,
+                cardVariant: cardVariant,
+            ))
+        }
+    }
+
     extension LocationsView: SnapshotProviding {
         /// Allow native glass adaptation and the background artwork to settle before capture.
         static var snapshots: [SnapshotCase] {
@@ -503,8 +492,12 @@ private struct ResolveIssueCountBadge: View {
             report: YearReportModel,
             cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
         ) -> some View {
-            LocationsBrowsePane(report: report, cardVariant: cardVariant)
-                .visitedRegionsBackground(report)
+            LocationsBrowseFixture(
+                report: report,
+                navigation: Navigation(report: report),
+                cardVariant: cardVariant,
+            )
+            .visitedRegionsBackground(report)
         }
 
         private static func forecastsHiddenReport() -> YearReportModel {
