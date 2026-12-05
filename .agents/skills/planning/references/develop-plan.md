@@ -33,9 +33,24 @@ Compare meaningful alternatives against requirements, integration cost, and main
 When a simpler design depends on a product choice, describe what the user would experience. For example, if two devices rename the same item, can one rename overwrite the other?
 Resolve material, unanswered trade-offs through the question loop before selecting an approach.
 Record the decision source and why alternatives were rejected, without inventing alternatives for routine choices.
+When correctness depends on event ordering, [assess protocol verification](#assess-protocol-verification) before settling on a design.
 If feasibility needs a prototype, plan an [experiment deliverable](../../../../Plans/AGENTS.md#experiment-deliverables); execute it only within existing authorization.
 For an interactive browser experiment, use [Browser prototypes with Astro](browser-prototypes.md) to specify the development loop and device-preview evidence.
 Stop when material decisions have enough evidence and remaining uncertainty is explicit. Record when repository evidence suffices without external research.
+
+## Assess protocol verification
+
+Look for existing specifications when work can change a coordination guarantee.
+State what must hold across overlapping operations, cancellation, retries, or resource handoff.
+For example, can a retry write to a retired store after teardown returns?
+Skip a new model when source inspection and focused tests settle the question.
+
+Use [tla-verify-protocol](../../tla-verify-protocol/SKILL.md) when an existing model is affected or exploring possible orderings could change an important decision.
+When using model checking, carry the evidence through the plan.
+
+- Compare candidate designs against the same claim before committing to one. If modeling needs a separate investigation, use the [experiment rules](../../../../Plans/AGENTS.md#experiment-deliverables) within existing authorization.
+- Record the question, decision, and limits. Keep decisions open when the evidence they require is inconclusive.
+- Link the model or specify where to create it. Include the exact check and expected outcomes, the assumptions to verify against code, and deterministic tests for significant failure traces.
 
 ## Resolve questions
 
@@ -73,6 +88,7 @@ Check later outlines against the [rolling-wave contract](../../../../Plans/AGENT
 - Read the overview and each numbered plan as an engineer who missed the discussion. Could you explain the problem, why the proposed design works and what could still go wrong? Fill in any reasoning the reader would have to reconstruct from the chat or chase through links.
 - Trace stories through requirements, deliverables, and acceptance. Find unowned requirements, unnecessary steps, scope additions, and contradictions with exclusions or decisions.
 - Compare the design with source, module boundaries, supported versions, and evidence. Trace ownership and interfaces through the steps and any sketches. Check failure, cancellation, persistence, and recovery paths where they affect a requirement.
+- For ordering risks, revisit [protocol verification](#assess-protocol-verification). Check that the plan covers affected models and carries design assumptions into implementation checks.
 - Would a simpler implementation that fulfills the story fail an acceptance check? Write the criterion around the observable outcome. Require a specific representation when a consumer or explicit contract depends on it, such as a released backup format. Put checks specific to the chosen design in its implementation verification.
 - Verify that the proposed checks distinguish success from failure and cover material constraints. Experiment acceptance measures evidence, not whether the hypothesis succeeds.
 - For each Mermaid diagram, check syntax and render it when possible. Record any rendering limit. Swift pseudocode is not compilation evidence.
