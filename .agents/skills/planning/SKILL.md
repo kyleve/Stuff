@@ -52,6 +52,7 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
    Report unavailable feedback as a gap.
 2. Reconcile progress and evidence with the checkout before repeating work.
    Distinguish committed work, uncommitted work, and steps that never ran. Resume pending answer integration and revisit due deferrals.
+   Treat prior model checks as stale if the design, assumptions, or relevant source changed.
 3. Establish readiness:
    - Skip valid `complete` and `superseded` plans. Investigate evidence that disagrees with the source.
    - Refine selected outlines through [Advance the planning horizon](references/develop-plan.md#advance-the-planning-horizon).
@@ -59,6 +60,10 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
    - Verify dependencies are complete and their results exist. Revise consumers of a superseded dependency to its replacement.
    Continue only independent, ready work if another plan remains blocked.
 4. Mark the selected plan `executing` and implement its steps within the authorized requirements and exclusions.
+   When changing coordination behavior, [assess protocol verification](references/develop-plan.md#assess-protocol-verification) and revise dependent steps as needed.
+   For planned or affected models, follow [tla-verify-protocol](../tla-verify-protocol/SKILL.md).
+   Check the mapping against actual code, rerun affected cases, and cover real counterexamples with deterministic tests.
+   Record what the model established, its limits, and links to the model and test results.
    Request authorization for additional scope. Use [running-tests](../running-tests/SKILL.md), [code-review](../code-review/SKILL.md), and github-workflow for verification and publication.
 5. After meaningful steps, record progress, actual commands/results, relevant revisions or artifacts, and the resume point.
    Keep concise evidence in tracked files rather than relying on ignored logs or chat.
