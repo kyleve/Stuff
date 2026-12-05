@@ -4,8 +4,8 @@ import BroadwayUI
 import SwiftUI
 import TestHostSupport
 import Testing
-import WhereCore
-@testable import WhereUI
+@_spi(Testing) import WhereCore
+@_spi(Testing) @testable import WhereUI
 
 @MainActor
 @Suite(.serialized)
@@ -164,6 +164,90 @@ struct CalendarContentViewTests {
             guard clock.now < deadline
             else { throw TestHostError("Timed out waiting for \(condition)") }
             try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    @Test func yearToolbarReturnsToJanuaryWithLaterPlans() async throws {
+        let base = PreviewSupport.plannedStayYearReportModel()
+        let january = CalendarDay(year: base.selectedYear, month: 1, day: 1)
+            .startOfDay(in: base.calendar)
+        let report = YearReportModel(
+            services: base.services,
+            details: YearReportDetails(
+                primaryRegions: [.newYork],
+                report: YearReport(year: base.selectedYear, days: [], totals: [:]),
+                primaryRegionLocations: [:],
+            ),
+            selectedYear: base.selectedYear,
+            preferences: base.preferences,
+            now: { january },
+        )
+        report.forecasts.setPlanning(base.forecasts.planning)
+        let host = UIHostingController(rootView: YearView(report: report)
+            .whereBroadwayRoot().bScrollRestorationScope())
+        try await show(host) { host in
+            // The initial month normally aligns to the bottom. January cannot move
+            // down that far, and the planned stay keeps later months below it.
+            host.view.window?.layer.speed = 1
+            try await waitForCalendar("January detail") {
+                isEnabled("Show Year", in: host.view)
+                    && isVisible("January", in: host.view, expanded: true)
+            }
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("overview") {
+                isEnabled("Show Months", in: host.view)
+                    && isVisible("January", in: host.view, expanded: false)
+            }
+            try activate(#require(element("Show Months", in: host.view)))
+            try await waitForCalendar("interactive January after zooming back in") {
+                isEnabled("Show Year", in: host.view)
+                    && isVisible("January", in: host.view, expanded: true)
+            }
+        }
+    }
+
+    @Test func switchingToTimelineDuringZoomKeepsBothModesInteractive() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let host = UIHostingController(rootView: YearView(report: report)
+            .bTraitOverrides { _, overrides in
+                overrides.accessibility = BAccessibility(isReduceMotionEnabled: false)
+            }
+            .whereBroadwayRoot().bScrollRestorationScope())
+        try await show(host) { host in
+            host.view.window?.layer.speed = 1
+            @MainActor func segment(_ mode: YearMode) -> NSObject? {
+                let viewport = host.view.convert(host.view.bounds, to: nil)
+                return HostedAccessibility.objects(in: host.view).first {
+                    $0.accessibilityLabel == mode.title && $0.accessibilityTraits.contains(.button)
+                        && $0.accessibilityFrame.intersects(viewport)
+                }
+            }
+
+            try await waitForCalendar("initial calendar") {
+                isEnabled("Show Year", in: host.view)
+                    && HostedAccessibility.isVisible("Estimated Time", in: host.view)
+            }
+            try activate(#require(element("Show Year", in: host.view)))
+            try await waitForCalendar("zoom to disable the toolbar button") {
+                element("Show Months", in: host.view)?.accessibilityTraits
+                    .contains(.notEnabled) == true
+            }
+            try activate(#require(segment(.timeline)))
+            try await waitForCalendar("timeline to replace the zooming calendar") {
+                segment(.timeline)?.accessibilityTraits.contains(.selected) == true
+                    && element("Show Months", in: host.view) == nil
+                    && HostedAccessibility.isVisible("Estimated Time", in: host.view)
+            }
+            try activate(#require(segment(.calendar)))
+            try await waitForCalendar("interactive year overview") {
+                isEnabled("Show Months", in: host.view)
+                    && isVisible("July", in: host.view, expanded: false)
+            }
+            try activate(#require(element("Show Months", in: host.view)))
+            try await waitForCalendar("interactive month detail") {
+                isEnabled("Show Year", in: host.view)
+                    && HostedAccessibility.isVisible("Estimated Time", in: host.view)
+            }
         }
     }
 

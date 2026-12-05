@@ -207,6 +207,9 @@ struct CalendarZoomOverlay<TileContent: View>: View {
     let phase: CalendarZoomTransitionState.Phase
     let content: (CalendarPresentationState.Target, CalendarPresentationState.Mode) -> TileContent
     let completion: (CalendarZoomTransitionState.ID) -> Void
+    private static var maximumInteractionDelay: Duration {
+        .seconds(2)
+    }
 
     var body: some View {
         CalendarZoomFlight(phase: phase, content: content, completion: completion)
@@ -214,6 +217,17 @@ struct CalendarZoomOverlay<TileContent: View>: View {
             .clipped()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .task(id: phase.source.id) {
+                // The live calendar ignores touches until completion. If layout never
+                // settles or the animation is interrupted, reveal the selected mode anyway.
+                do {
+                    try await Task.sleep(for: Self.maximumInteractionDelay)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                completion(phase.source.id)
+            }
     }
 }
 

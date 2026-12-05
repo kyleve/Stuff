@@ -185,6 +185,35 @@ struct CalendarZoomTransitionStateTests {
         #expect(!tile.destination.intersects(viewport))
     }
 
+    @Test func bottomAlignmentCanBeLimitedByTheStartOfTheCalendar() throws {
+        let january = CalendarPresentationState.Target.month(CalendarDay(
+            year: 2026,
+            month: 1,
+            day: 1,
+        ))
+        let model = CalendarZoomTransitionState()
+        model.begin(
+            from: .init(
+                mode: .overview,
+                frames: [january: compact],
+                viewport: viewport,
+                content: content,
+            ),
+            to: .detail,
+            focus: january,
+            alignment: .bottom,
+        )
+        // Scrolling farther up would leave blank space above the calendar.
+        let firstFrame = expanded.offsetBy(dx: 0, dy: 16)
+        model.resolve(destination: .init(
+            mode: .detail,
+            frames: [january: firstFrame],
+            viewport: viewport,
+            content: content,
+        ))
+        #expect(try movingPlan(model).tiles.first?.destination == firstFrame)
+    }
+
     @Test func estimateCanSettleAgainstTheBottomInsteadOfTheTop() throws {
         let model = CalendarZoomTransitionState()
         let estimate = CalendarPresentationState.Target.estimate(CalendarDay(

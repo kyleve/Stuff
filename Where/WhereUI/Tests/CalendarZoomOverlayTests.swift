@@ -5,16 +5,17 @@ import WhereCore
 @testable import WhereUI
 
 @MainActor
+@Suite(.serialized)
 struct CalendarZoomOverlayTests {
-    @Test(.serialized, arguments: [false, true])
-    func mountsEachEndpointOnce(destinationAlreadyReady: Bool) async throws {
+    private let month = CalendarPresentationState.Target.month(CalendarDay(
+        year: 2026,
+        month: 11,
+        day: 1,
+    ))
+    private let viewport = CGRect(x: 0, y: 0, width: 402, height: 800)
+
+    private func preparingZoom() -> CalendarZoomTransitionState {
         let zoom = CalendarZoomTransitionState()
-        let month = CalendarPresentationState.Target.month(CalendarDay(
-            year: 2026,
-            month: 11,
-            day: 1,
-        ))
-        let viewport = CGRect(x: 0, y: 0, width: 402, height: 800)
         zoom.begin(
             from: .init(
                 mode: .overview,
@@ -25,11 +26,31 @@ struct CalendarZoomOverlayTests {
             to: .detail,
             focus: month,
         )
+        return zoom
+    }
+
+    @Test func missingDestinationMeasurementReleasesTheCalendar() async throws {
+        let zoom = preparingZoom()
+        let phase = try #require(zoom.phase)
+        let overlay = CalendarZoomOverlay(phase: phase) { _, _ in
+            Color.blue
+        } completion: { id in
+            _ = zoom.finish(id)
+        }
+        try await show(UIHostingController(rootView: overlay)) { _ in
+            // No incoming anchors arrive, so the animation cannot start or call its completion.
+            try await waitForAsync { zoom.phase == nil }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func mountsEachEndpointOnce(destinationAlreadyReady: Bool) async throws {
+        let zoom = preparingZoom()
         let source = try #require(zoom.phase)
         var mounts: [CalendarPresentationState.Mode: Int] = [:]
         var finished: CalendarZoomTransitionState.ID?
 
-        var overlay = CalendarZoomOverlayFixture(
+        var overlay = CalendarZoomFlightFixture(
             phase: nil,
             mounted: { mounts[$0, default: 0] += 1 },
             finished: { finished = $0 },
@@ -62,14 +83,15 @@ struct CalendarZoomOverlayTests {
     }
 }
 
-private struct CalendarZoomOverlayFixture: View {
+/// Exercise the flight directly so the overlay's recovery cannot satisfy the completion check.
+private struct CalendarZoomFlightFixture: View {
     var phase: CalendarZoomTransitionState.Phase?
     let mounted: (CalendarPresentationState.Mode) -> Void
     let finished: (CalendarZoomTransitionState.ID) -> Void
 
     var body: some View {
         if let phase {
-            CalendarZoomOverlay(phase: phase) { _, mode in
+            CalendarZoomFlight(phase: phase) { _, mode in
                 Color.blue.onAppear { mounted(mode) }
             } completion: { finished($0) }
                 .transaction { $0.animation = nil }
