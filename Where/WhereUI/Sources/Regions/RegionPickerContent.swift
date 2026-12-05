@@ -9,9 +9,10 @@ struct RegionPickerContent: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
+        let visibleRows = rows
         ScrollViewReader { proxy in
             List {
-                ForEach(rows) { row in
+                ForEach(visibleRows) { row in
                     switch row {
                         case let .message(message):
                             RegionPickerMessageRow(message: message, model: model)
@@ -28,6 +29,7 @@ struct RegionPickerContent: View {
                             )
                     }
                 }
+                EuropeanBoundaryCredit.listRow(for: visibleRows.compactMap(\.regionValue))
             }
             .scrollDismissesKeyboard(.interactively)
             .whereFormRoot()
@@ -51,6 +53,11 @@ struct RegionPickerContent: View {
         case region(Region, includesCountryCode: Bool)
         case country(RegionPickerModel.CountryGroup)
         case message(Message)
+
+        var regionValue: Region? {
+            guard case let .region(region, _) = self else { return nil }
+            return region
+        }
 
         enum Message: Hashable {
             case selection

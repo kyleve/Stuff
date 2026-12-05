@@ -29,7 +29,9 @@ struct PlanningRegionPickerView: View {
                 }
             }
             if model.isSearching {
-                ForEach(model.filteredRegions, id: \.self, content: regionRow)
+                let matches = model.filteredRegions
+                ForEach(matches, id: \.self, content: regionRow)
+                EuropeanBoundaryCredit.listRow(for: matches)
             } else {
                 GroupedRegionSections(
                     grouping: model.grouping,

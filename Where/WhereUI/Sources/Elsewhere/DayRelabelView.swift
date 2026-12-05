@@ -195,7 +195,10 @@ private struct DayRelabelRegionsSection: View {
         } header: {
             Text(String(localized: .relabelRegionsHeader))
         } footer: {
-            Text(String(localized: .relabelRegionsFooter))
+            VStack(alignment: .leading) {
+                Text(String(localized: .relabelRegionsFooter))
+                EuropeanBoundaryCredit(regions: regionSelection.items.map(\.region))
+            }
         }
     }
 }

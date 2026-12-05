@@ -88,12 +88,20 @@ private struct OnboardingRegionPickerContent: View {
                     ],
                 ) {
                     NavigationStack {
-                        RegionPickerView { selectedSnapshotModel() }
+                        RegionPickerView {
+                            let model = selectedSnapshotModel()
+                            model.draft[appearanceFor: .ontario].color = .green
+                            model.draft[appearanceFor: .ontario].emoji = "🌲"
+                            return model
+                        }
                     }
                 },
                 whereSnapshot(
                     name: "Europe",
-                    configurations: [.init(device: phone)],
+                    configurations: [
+                        .init(device: phone),
+                        .init(colorScheme: .dark, device: phone),
+                    ],
                 ) {
                     NavigationStack {
                         RegionPickerView {
