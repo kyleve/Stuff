@@ -84,4 +84,20 @@ struct OnboardingWelcomePresentationTests {
             #expect(support.revealCount == 0)
         }
     }
+
+    @Test func aRevealWithoutAnAnimationCompletionReleasesTheDestinationOnce() async throws {
+        let support = OnboardingWelcomePresentationTestSupport()
+        support.destination = .ready
+        support.model.present()
+        // Enter the same state as removing the cover, but leave no animation to finish it.
+        let deadline = try #require(support.model.startHold(at: .now, duration: .zero))
+        try #require(support.model.beginReveal(at: .now, deadline: deadline))
+        try await show(UIHostingController(rootView: OnboardingWelcomePresentationTestSupport
+                .Root(support: support)))
+        { _ in
+            try await waitForAsync { !support.model.isPresented }
+            #expect(support.revealCount == 1)
+            #expect(!support.model.finishReveal(deadline: deadline))
+        }
+    }
 }

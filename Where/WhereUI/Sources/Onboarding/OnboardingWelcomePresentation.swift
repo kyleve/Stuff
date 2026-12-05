@@ -25,6 +25,16 @@ struct OnboardingWelcomePresentation: ViewModifier {
 
     @Environment(\.stylesheet) private var stylesheet
 
+    /// Both reveal animations normally finish in under a second. Bound the time an
+    /// absent cover can keep the destination inaccessible if its completion never arrives.
+    private static let maximumRevealWait: Duration = .seconds(2)
+
+    private var activeReveal: ContinuousClock.Instant? {
+        guard isPresentationVisible, destination == .ready,
+              case let .revealing(deadline) = model.phase else { return nil }
+        return deadline
+    }
+
     func body(content: Content) -> some View {
         ZStack {
             content
@@ -72,10 +82,24 @@ struct OnboardingWelcomePresentation: ViewModifier {
             ) {
                 _ = model.beginReveal(at: .now, deadline: deadline)
             } completion: {
-                guard model.finishReveal(deadline: deadline) else { return }
-                onReveal()
+                finishReveal(deadline)
             }
         }
+        .task(id: activeReveal) {
+            guard let deadline = activeReveal else { return }
+            do {
+                try await Task.sleep(for: Self.maximumRevealWait)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            finishReveal(deadline)
+        }
+    }
+
+    private func finishReveal(_ deadline: ContinuousClock.Instant) {
+        guard model.finishReveal(deadline: deadline) else { return }
+        onReveal()
     }
 }
 
