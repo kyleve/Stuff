@@ -1,5 +1,6 @@
 import AccessibilitySnapshotParser
 @testable import Inspector
+import SwiftData
 import SwiftUI
 import TestHostSupport
 import Testing
@@ -7,6 +8,68 @@ import UIKit
 
 @MainActor
 struct EntityTableInteractionTests {
+    @Test func switchingStoresReplacesTheMountedEntityList() async throws {
+        let fixture = try InspectorModeControllerFixture()
+        defer { fixture.cleanup() }
+        let widgets = InspectorConfiguration.SwiftDataSource(
+            id: .init(rawValue: "widgets"),
+            title: "Widgets",
+            storageRootURL: FileManager.default.temporaryDirectory,
+            makeContainer: {
+                try ModelContainer(
+                    for: TestWidget.self,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true),
+                )
+            },
+        )
+        let gadgets = InspectorConfiguration.SwiftDataSource(
+            id: .init(rawValue: "gadgets"),
+            title: "Gadgets",
+            storageRootURL: FileManager.default.temporaryDirectory,
+            makeContainer: {
+                try ModelContainer(
+                    for: TestGadget.self,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true),
+                )
+            },
+        )
+        let model = InspectorModel(configuration: InspectorConfiguration(
+            title: "Inspector",
+            fileContainers: [],
+            defaultsDomains: [],
+            swiftDataSources: [widgets, gadgets],
+        ), modeController: fixture.controller)
+        await model.prepare()
+        let host = UIHostingController(rootView: InspectorNavigation(
+            model: model,
+            modeController: fixture.controller,
+            selection: .constant(.swiftData(widgets.id)),
+        ))
+        host.traitOverrides.horizontalSizeClass = .regular
+        try await show(host) { host in
+            host.view.frame.size = CGSize(width: 1100, height: 800)
+            host.view.layoutIfNeeded()
+            try await waitForHostedState("Show the widget store", in: host.view) {
+                hostedAccessibilityObjects(in: host.view)
+                    .contains { $0.accessibilityLabel?.contains("TestWidget") == true }
+            }
+            host.rootView = InspectorNavigation(
+                model: model,
+                modeController: fixture.controller,
+                selection: .constant(.swiftData(gadgets.id)),
+            )
+            try await waitForHostedState(
+                "Replace the widget store with the gadget store",
+                in: host.view,
+            ) {
+                let labels = hostedAccessibilityObjects(in: host.view)
+                    .compactMap(\.accessibilityLabel)
+                return labels.contains { $0.contains("TestGadget") } && !labels
+                    .contains { $0.contains("TestWidget") }
+            }
+        }
+    }
+
     @Test func selectedRowReturnsToItsPageAndLoadsMoreAfterCancellingDeletion() async throws {
         let container = try makeContainer()
         seed(container, widgets: 5, gadgets: 0)
