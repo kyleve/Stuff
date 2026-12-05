@@ -53,10 +53,10 @@ struct SettingsView: View {
     init(
         report: YearReportModel,
         recordingWarning: RecordingConfigurationWarningModel? = nil,
-        navigation: SettingsView.Navigation? = nil,
+        initialNavigation: SettingsView.Navigation? = nil,
         initialRoute: SettingsRoute? = nil,
     ) {
-        let navigation = navigation ?? SettingsView.Navigation()
+        let navigation = initialNavigation ?? SettingsView.Navigation()
         if let initialRoute {
             navigation.selectedRoute = initialRoute
         }
@@ -218,13 +218,18 @@ private struct SettingsDetailColumn: View {
     private struct SettingsSnapshotList: View {
         let report: YearReportModel
         var recordingWarning: RecordingConfigurationWarningModel?
+        @State private var navigation = SettingsView.Navigation()
 
         var body: some View {
             NavigationStack {
-                SettingsContent(report: report, recordingWarning: recordingWarning)
-                    .navigationDestination(for: SettingsRoute.self) { route in
-                        SettingsDestinationView(route: route, report: report)
-                    }
+                SettingsContent(
+                    report: report,
+                    recordingWarning: recordingWarning,
+                    navigation: navigation,
+                )
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    SettingsDestinationView(route: route, report: report)
+                }
             }
         }
     }

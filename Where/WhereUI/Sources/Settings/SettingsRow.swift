@@ -94,15 +94,22 @@ struct SettingsRowModifier: ViewModifier {
 /// Wraps a settings sub-screen's scrollable content so a search deep-link can
 /// scroll a focused row into view and flash it. Owns the highlight state, injects
 /// it into the environment for ``SettingsRowModifier``, and honors Reduce Motion
-/// (no fade — still scrolls and shows a brief static highlight). Flashes once per
-/// appearance so returning to the screen doesn't re-flash.
+/// (no fade — still scrolls and shows a brief static highlight).
 struct SettingsFocusScope<Content: View>: View {
     let focus: SettingsFocus?
     let isReady: Bool
     let content: Content
 
-    @State private var highlighted: SettingsFocus?
-    @State private var didReveal = false
+    private struct Reveal {
+        let focus: SettingsFocus
+        var isHighlighted = true
+
+        func highlight(for target: SettingsFocus?) -> SettingsFocus? {
+            isHighlighted && focus == target ? focus : nil
+        }
+    }
+
+    @State private var reveal: Reveal?
     @Environment(\.stylesheet) private var stylesheet
 
     init(
@@ -116,33 +123,45 @@ struct SettingsFocusScope<Content: View>: View {
     }
 
     var body: some View {
+        let target = isReady ? focus : nil
         ScrollViewReader { proxy in
             content
-                .environment(\.settingsHighlight, highlighted)
-                .task(id: isReady) {
-                    guard isReady, !didReveal else { return }
-                    didReveal = true
-                    await reveal(using: proxy)
+                .environment(\.settingsHighlight, reveal?.highlight(for: target))
+                // A split detail can stay mounted when search selects another row on
+                // the same page. Returning from a push should leave the same row alone.
+                .task(id: target) {
+                    guard !Task.isCancelled, reveal?.focus != target else { return }
+                    reveal = nil
+                    guard let target else { return }
+                    await highlight(target, using: proxy)
                 }
+                .onDisappear { reveal?.isHighlighted = false }
         }
     }
 
-    private func reveal(using proxy: ScrollViewProxy) async {
-        guard let focus else { return }
+    private func highlight(_ focus: SettingsFocus, using proxy: ScrollViewProxy) async {
         let settings = stylesheet.settings
         // Let the push settle so the row is laid out before we scroll to it.
-        try? await Task.sleep(for: settings.scrollSettleDelay)
+        do {
+            try await Task.sleep(for: settings.scrollSettleDelay)
+        } catch {
+            return
+        }
         guard !Task.isCancelled else { return }
 
         let animation = settings.flashAnimation
         withAnimation(animation) {
             proxy.scrollTo(focus, anchor: .center)
-            highlighted = focus
+            reveal = Reveal(focus: focus)
         }
 
-        try? await Task.sleep(for: settings.flashDuration)
+        do {
+            try await Task.sleep(for: settings.flashDuration)
+        } catch {
+            return
+        }
         guard !Task.isCancelled else { return }
-        withAnimation(animation) { highlighted = nil }
+        withAnimation(animation) { reveal?.isHighlighted = false }
     }
 }
 

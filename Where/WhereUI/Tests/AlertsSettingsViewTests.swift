@@ -6,6 +6,38 @@ import Testing
 
 @MainActor
 struct AlertsSettingsViewTests {
+    @Test func searchScrollsTheAlreadyOpenAlertsPage() async throws {
+        let first = AlertsSettingsView.Item.dailyReminder
+        let last = AlertsSettingsView.Item.arrivalNotifications
+        let result = try #require(SettingsCatalog.results.first { $0.focus == SettingsFocus(last) })
+        let navigation = SettingsView.Navigation()
+        let root = SettingsView(
+            report: PreviewSupport.loadedYearReportModel(),
+            initialNavigation: navigation,
+            initialRoute: SettingsRoute(.alerts),
+        )
+        .environment(PreviewSupport.loadedSession())
+        .environment(PreviewSupport.loadedModel())
+        .whereBroadwayRoot()
+
+        try await show(UIHostingController(rootView: root)) { controller in
+            // Keep the two controls farther apart than the visible part of the form.
+            controller.view.frame.size.height = 420
+            controller.view.layoutIfNeeded()
+            try await waitForHostedState("Alerts opens at the first control", in: controller.view) {
+                HostedAccessibility.isVisible(first.title, in: controller.view)
+                    && !HostedAccessibility.isVisible(last.title, in: controller.view)
+            }
+            navigation.selectedRoute = SettingsRoute(result)
+            try await waitForHostedState(
+                "Reveal the search result on the same page",
+                in: controller.view,
+            ) {
+                HostedAccessibility.isVisible(last.title, in: controller.view)
+            }
+        }
+    }
+
     @Test(arguments: [false, true])
     func noneDisablesArrivalsAndRestoringScopeKeepsTheSavedChoice(saved: Bool) async throws {
         let session = PreviewSupport.loadedSession()
@@ -67,7 +99,7 @@ struct AlertsSettingsViewTests {
         let navigation = SettingsView.Navigation()
         let root = SettingsView(
             report: PreviewSupport.loadedYearReportModel(),
-            navigation: navigation,
+            initialNavigation: navigation,
             initialRoute: SettingsRoute(.dataResolution),
         )
         .environment(PreviewSupport.loadedSession())
