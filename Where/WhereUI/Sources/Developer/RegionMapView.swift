@@ -53,6 +53,7 @@ public struct RegionMapView: View {
                         legendColor: { color(forTitle: $0.title, region: $0.region) },
                         select: select,
                     )
+                    EuropeanBoundaryCredit(regions: RegionCatalog.shared.all)
             }
         }
         .navigationTitle(String(localized: .regionMapTitle))

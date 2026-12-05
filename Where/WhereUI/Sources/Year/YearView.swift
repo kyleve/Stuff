@@ -55,6 +55,14 @@ struct YearView: View {
             // Crossfade between the two views rather than hard-cutting.
             .animation(.default, value: mode)
             .navigationTitle(mode.title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    EuropeanBoundaryCredit(
+                        regions: LocationsBackgroundArtwork.regions(in: report.ranking),
+                        compact: true,
+                    )
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             // Keep the bar background on at all times. The calendar auto-scrolls
             // under the bar (so its scroll-edge material is showing) while the

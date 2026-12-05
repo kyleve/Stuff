@@ -32,7 +32,6 @@ struct RegionAppearanceCatalogTests {
         let expected: [Region: RegionColorToken] = [
             .california: .orange,
             .newYork: .indigo,
-            .europeanUnion: .blue,
             .other: .teal,
         ]
         for (region, color) in expected {

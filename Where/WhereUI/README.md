@@ -18,7 +18,7 @@ the feature [`Where/AGENTS.md`](../AGENTS.md) and this module's
 
 Locations shows every configured primary region with recorded days.
 Elsewhere appears beside Locations when the selected year has other visits.
-Its compact cards name visited US jurisdictions, Canadian provinces and territories, and the European Union
+Its compact cards name visited US jurisdictions, Canadian provinces and territories, and 12 European countries
 from the existing catalog. Unknown visits stay under Other. Each card shows
 distinct recorded days and can show an optional place label. A multi-region
 day can appear on more than one card.
@@ -388,7 +388,7 @@ journal intent.
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
   setup opens with a paged intro and theme selection. The owner picks and styles up to five
-  regions in the United States and Canada, then confirms this installation's name and
+  US and Canadian subdivisions or European countries, then confirms this installation's name and
   automatic-recording choice. Setup suggests the model name and uses the hardware identifier
   for unknown models. A custom name can be changed or cleared later in Devices.
   After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
@@ -424,8 +424,7 @@ journal intent.
   picker for membership changes. Picking a region moves its row to the top of the list,
   newest first. Tap a selected row to remove it. If a backup merge brings the total above
   five, the latest five appear at the top and the other saved regions stay checked in the list.
-  Browse US and Canadian regions by country or use the bottom search field on iPhone to
-  find a name or postal abbreviation across both countries. Settings also offers shortcuts
+  Browse US and Canadian subdivisions and the Europe group. Search by name, postal abbreviation or country code. Exact postal matches come first. Settings also offers shortcuts
   for regions used in the selected year.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
@@ -845,6 +844,15 @@ from the latest uncancelled operation and hides artwork for mismatched display
 keys. Region cards use a separate static-artwork key to retain their outlines
 while recorded points refresh. Each surface owns its resolutions and rendering.
 
+Portugal and Spain use a closer view for decorative artwork. The cache selects
+whole land components east of 11° W and fits their actual bounds. This keeps the
+Balearics, Ceuta and Melilla in the Spanish silhouette. When visible fixes include
+the Azores, Madeira or Canaries, the card loads the complete country watermark
+and projects all dots in that same frame. They update together. Stamps and borders
+keep the closer view. Hiding dots restores it on the watermark too. The usual
+land mask and point density limits still apply. Maps and tracking always use
+their complete source geometries.
+
 ### Locations composition
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
@@ -887,10 +895,10 @@ Each covered view declares its matrix through a colocated `SnapshotProviding` co
 shared with its `#Preview` cutsheet (`Self.snapshotPreviews`).
 `whereSnapshot` and `whereThemeSnapshot` forward SnapshotKit's readiness hooks.
 They inject `PreviewSupport.snapshotArtworkCache`, one actor per process for
-paths keyed by region and resolution. Explicit artwork preparation uses the
+paths keyed by region, frame and resolution. Explicit artwork preparation uses the
 same cache. Broadway roots reuse an inherited cache and own a fallback when
 none is supplied, so nested roots preserve the injected dependency. The shared
-cache stores only paths. Unit tests for initial loading inject fresh
+cache stores geometry projections and paths, never recorded locations. Unit tests for initial loading inject fresh
 caches. Geometry remains lazy; independent production roots continue to create their own caches.
 Fixed sample report and location values also initialize once per process. The
 report-details wrapper still creates its calendar on each call; models, services,

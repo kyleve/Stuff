@@ -135,7 +135,7 @@ struct PresenceCalendarTests {
 
     @Test func dayWithPresenceIncludesMatchingRegions() throws {
         let days = [
-            DayPresence(date: day(2026, 6, 10), in: calendar, regions: [.ontario, .europeanUnion]),
+            DayPresence(date: day(2026, 6, 10), in: calendar, regions: [.ontario, .france]),
         ]
         let months = try PresenceCalendar.months(
             from: report(days),
@@ -144,7 +144,7 @@ struct PresenceCalendarTests {
             flightDays: [],
         )
         let juneDay = months[5].days.first { $0.dayOfMonth == 10 }
-        #expect(juneDay?.regions == [.ontario, .europeanUnion])
+        #expect(juneDay?.regions == [.ontario, .france])
     }
 
     @Test func marksReferenceDateAsToday() throws {

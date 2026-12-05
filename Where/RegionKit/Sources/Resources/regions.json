@@ -1250,19 +1250,218 @@
     "isLoggable": false
   },
   {
-    "id": "european-union",
-    "name": "European Union",
-    "kind": "bloc",
+    "id": "at",
+    "name": "Austria",
+    "kind": "country",
     "isLoggable": true,
-    "localizationKey": "region.europeanUnion",
     "geometry": {
-      "tracking": {
-        "file": "eu/european-union.geojson",
-        "product": "original"
-      },
       "display": {
-        "file": "eu/european-union.geojson",
-        "product": "original"
+        "file": "europe/at.both.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/at.both.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "be",
+    "name": "Belgium",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/be.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/be.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "fr",
+    "name": "France",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/fr.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/fr.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "de",
+    "name": "Germany",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/de.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/de.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "ie",
+    "name": "Ireland",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/ie.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/ie.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "it",
+    "name": "Italy",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/it.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/it.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "lu",
+    "name": "Luxembourg",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/lu.both.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/lu.both.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "nl",
+    "name": "Netherlands",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/nl.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/nl.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "pt",
+    "name": "Portugal",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/pt.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/pt.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "es",
+    "name": "Spain",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/es.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/es.tracking.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "ch",
+    "name": "Switzerland",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/ch.both.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/ch.both.twkb",
+        "product": "overture",
+        "year": 2026
+      }
+    }
+  },
+  {
+    "id": "gb",
+    "name": "United Kingdom",
+    "kind": "country",
+    "isLoggable": true,
+    "geometry": {
+      "display": {
+        "file": "europe/gb.display.twkb",
+        "product": "overture",
+        "year": 2026
+      },
+      "tracking": {
+        "file": "europe/gb.tracking.twkb",
+        "product": "overture",
+        "year": 2026
       }
     }
   }

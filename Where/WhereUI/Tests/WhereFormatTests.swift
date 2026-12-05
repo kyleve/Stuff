@@ -344,8 +344,8 @@ struct WhereFormatTests {
                 == "Based on the publisher’s official boundaries.",
         )
         #expect(
-            WhereFormat.regionDataSourceFidelity(.approximate)
-                == "Approximate outline drawn for this app — coarse, and not authoritative.",
+            WhereFormat.regionDataSourceFidelity(.community)
+                == "Community boundaries can differ from legal boundaries.",
         )
     }
 
@@ -357,8 +357,9 @@ struct WhereFormatTests {
         #expect(WhereFormat.regionDataSourceLicense(.openGovernmentCanada)
             .contains("Contains information licensed under the Open Government Licence – Canada."))
         #expect(
-            WhereFormat.regionDataSourceLicense(.originalWork)
-                == "No external source; covered by the app's own license.",
+            WhereFormat.regionDataSourceLicense(.openDatabase)
+                ==
+                "© OpenStreetMap contributors via Overture Maps Foundation. Where selected 12 countries, normalized the coordinates and encoded the boundaries under ODbL 1.0.",
         )
     }
 }

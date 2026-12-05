@@ -22,14 +22,7 @@ public final class PrimaryRegionDraft {
     /// ``RegionAppearanceCatalog/defaultAppearance(for:)`` until customized.
     private var drafts: [Region: RegionAppearance] = [:]
 
-    /// Loggable US and Canadian subdivisions in manifest order.
-    public static let supportedRegions: [Region] = {
-        let countries: Set<RegionCatalog.Node.ID> = [.unitedStates, .canada]
-        return RegionCatalog.shared.nodes.compactMap { node in
-            guard let parent = node.parentID, countries.contains(parent) else { return nil }
-            return node.region
-        }
-    }()
+    public static let supportedRegions = RegionCatalog.shared.all
 
     /// Loggable US jurisdictions in their canonical order.
     public static var usRegions: [Region] {

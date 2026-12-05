@@ -27,33 +27,55 @@ actor RegionOutlinePathCache {
         }
     }
 
-    private struct Key: Hashable {
+    /// The meridian at 11° W runs through open water between Iberia and
+    /// all three distant island groups. Select whole land components so their
+    /// coastlines and holes stay intact. The projection fits their actual bounds.
+    private enum Frame: Hashable {
+        case complete
+        case nearIberia
+
+        init(region: Region, points: [RegionDayPoint] = []) {
+            switch region.rawValue {
+                case "pt", "es":
+                    self = points.allSatisfy { Self.nearIberia.includes($0.coordinate) }
+                        ? .nearIberia : .complete
+                default:
+                    self = .complete
+            }
+        }
+
+        func includes(_ coordinate: Coordinate) -> Bool {
+            self == .complete || coordinate.longitude >= -11
+        }
+    }
+
+    private struct Footprint: Hashable {
         let region: Region
+        let frame: Frame
+    }
+
+    private struct Key: Hashable {
+        let footprint: Footprint
         let resolution: Resolution
     }
 
     private var paths: [Key: Path] = [:]
-    private var projections: [Region: RegionArtworkProjection] = [:]
-
-    private func projection(
-        for region: Region,
-        outlines: [RegionOutline],
-    ) -> RegionArtworkProjection? {
-        if let cached = projections[region] {
-            return cached
-        }
-        let projection = RegionArtworkProjection(outlines: outlines)
-        projections[region] = projection
-        return projection
-    }
+    private var projections: [Footprint: RegionArtworkProjection] = [:]
 
     func path(for region: Region, resolution: Resolution) async -> Path {
-        let key = Key(region: region, resolution: resolution)
+        await path(
+            for: Footprint(region: region, frame: Frame(region: region)),
+            resolution: resolution,
+        )
+    }
+
+    private func path(for footprint: Footprint, resolution: Resolution) async -> Path {
+        let key = Key(footprint: footprint, resolution: resolution)
         if let cached = paths[key] {
             return cached
         }
 
-        let fullOutlines = await RegionGeometryCatalog.displayOutlines(for: region)
+        let source = await RegionGeometryCatalog.displayOutlines(for: footprint.region)
         guard !Task.isCancelled else { return Path() }
         // Another caller may have populated this key while the actor was
         // suspended on RegionKit's cache.
@@ -61,8 +83,13 @@ actor RegionOutlinePathCache {
             return cached
         }
 
-        guard let projection = projection(for: region, outlines: fullOutlines)
+        let fullOutlines = footprint.frame == .complete ? source : source.filter {
+            $0.coordinates.contains(where: footprint.frame.includes)
+        }
+        guard let projection = projections[footprint] ??
+            RegionArtworkProjection(outlines: fullOutlines)
         else { return Path() }
+        projections[footprint] = projection
         let longestSide = max(
             projection.maximum.x - projection.minimum.x,
             projection.maximum.y - projection.minimum.y,
@@ -107,25 +134,22 @@ actor RegionOutlinePathCache {
         }
     #endif
 
-    /// Projects raw fixes into the same local coordinate space as every cached
-    /// path. Selection remains UI policy and is applied by the card after this
-    /// method returns; user locations are never retained by this shared cache.
-    func projectedPoints(
+    /// Return the watermark and fixes together so an island visit changes
+    /// both projections in the same refresh. Only geometry enters the cache.
+    func watermark(
         for region: Region,
         points: [RegionDayPoint],
-    ) async -> [RegionLocationConstellationLayout.Point] {
-        guard points.isEmpty == false else { return [] }
-        let outlines = await RegionGeometryCatalog.displayOutlines(for: region)
-        guard
-            Task.isCancelled == false,
-            let projection = projection(for: region, outlines: outlines)
-        else { return [] }
-        return points.map {
+    ) async -> (path: Path, points: [RegionLocationConstellationLayout.Point]) {
+        let footprint = Footprint(region: region, frame: Frame(region: region, points: points))
+        let path = await path(for: footprint, resolution: .medium)
+        guard !Task.isCancelled, let projection = projections[footprint] else { return (path, []) }
+        let projected = points.map {
             RegionLocationConstellationLayout.Point(
                 position: projection.point(for: $0.coordinate),
                 horizontalAccuracy: $0.horizontalAccuracy,
             )
         }
+        return (path, projected)
     }
 }
 

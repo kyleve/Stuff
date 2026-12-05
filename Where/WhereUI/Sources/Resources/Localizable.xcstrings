@@ -6434,6 +6434,17 @@
         }
       }
     },
+    "regionGroup.europe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europe"
+          }
+        }
+      }
+    },
     "regionGroup.more" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6629,7 +6640,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Browse by country"
+            "value" : "Browse regions"
           }
         }
       }
@@ -7318,17 +7329,6 @@
         }
       }
     },
-    "settings.about.dataSource.approximate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Approximate outline drawn for this app — coarse, and not authoritative."
-          }
-        }
-      }
-    },
     "settings.about.dataSource.authoritative" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7336,6 +7336,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Based on the publisher’s official boundaries."
+          }
+        }
+      }
+    },
+    "settings.about.dataSource.community" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community boundaries can differ from legal boundaries."
+          }
+        }
+      }
+    },
+    "settings.about.dataSource.download" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download these European boundaries"
           }
         }
       }
@@ -7351,6 +7373,17 @@
         }
       }
     },
+    "settings.about.dataSource.openDatabase" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© OpenStreetMap contributors via Overture Maps Foundation. Where selected 12 countries, normalized the coordinates and encoded the boundaries under ODbL 1.0."
+          }
+        }
+      }
+    },
     "settings.about.dataSource.openGovernmentCanada" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7358,17 +7391,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adapted from Statistics Canada. Contains information licensed under the Open Government Licence – Canada."
-          }
-        }
-      }
-    },
-    "settings.about.dataSource.originalWork" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No external source; covered by the app's own license."
           }
         }
       }

@@ -29,6 +29,7 @@ struct LocationForecastPanel: View {
                 homeRegion: homeRegion,
                 planningAction: planningAction,
             )
+            EuropeanBoundaryCredit(regions: microprintRegions)
         }
         .padding(style.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,17 +94,42 @@ private struct ForecastPanelBorder: View {
 
     extension LocationForecastPanel: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            snapshot()
-        }
-
-        private static func snapshot() -> SnapshotCase {
-            let cache = PreviewSupport.snapshotArtworkCache
-            let artwork = RegionArtworkModel<[Region], [Path]>()
             let report = PreviewSupport.plannedStayYearReportModel()
-            let regions = report.ranking.primary.map(\.region)
-            return whereThemeSnapshot(
+            snapshot(
                 name: "Expanded",
                 configurations: .componentRepresentative,
+                forecasts: report.primaryRegionForecasts,
+                regions: report.ranking.primary.map(\.region),
+                home: report.forecasts.planning.homeRegion,
+            )
+            let france = LocationForecast.estimate(
+                region: .france,
+                report: PreviewSupport.sampleReport(),
+                asOf: PreviewSupport.referenceNow,
+                calendar: Calendar(identifier: .gregorian),
+                planning: PlanningSnapshot(stays: [], homeRegion: .france),
+            )
+            snapshot(
+                name: "France",
+                configurations: .componentLightDark,
+                forecasts: [france].compactMap(\.self),
+                regions: [.france],
+                home: .france,
+            )
+        }
+
+        private static func snapshot(
+            name: String,
+            configurations: [SnapshotConfiguration],
+            forecasts: [LocationForecast],
+            regions: [Region],
+            home: Region?,
+        ) -> SnapshotCase {
+            let cache = PreviewSupport.snapshotArtworkCache
+            let artwork = RegionArtworkModel<[Region], [Path]>()
+            return whereThemeSnapshot(
+                name: name,
+                configurations: configurations,
                 measurementReadiness: .immediate,
                 prepareForCapture: {
                     await artwork.load(for: regions) {
@@ -111,11 +137,10 @@ private struct ForecastPanelBorder: View {
                     }
                 },
             ) {
-                let report = PreviewSupport.plannedStayYearReportModel()
                 var panel = LocationForecastPanel(
-                    forecasts: report.primaryRegionForecasts,
+                    forecasts: forecasts,
                     microprintRegions: regions,
-                    homeRegion: report.forecasts.planning.homeRegion,
+                    homeRegion: home,
                     planningAction: {},
                 )
                 panel._artworkModel = State(initialValue: artwork)

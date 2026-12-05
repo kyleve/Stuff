@@ -350,16 +350,15 @@ class RegionRelease
     by_id = records.to_h { |record| [record.fetch("id"), record] }
     states = US_TRACKING_CODES.map { |code| "us-#{code}" }
     provinces = PROVINCES.map { |code| "ca-#{code}" }
-    expected = states + provinces + COUNTRIES + ["european-union"]
+    expected = states + provinces + COUNTRIES + RegionGenerator::EUROPE_IDS
     raise "Incomplete catalog" unless records.length == expected.length && by_id.keys.sort == expected.sort
+    europe = JSON.parse(File.read(File.join(@source, "europe/sources.lock.json"))).fetch("countries")
     expected.each do |id|
       node = by_id.fetch(id)
       parent = states.include?(id) ? "united-states" : (provinces.include?(id) ? "canada" : nil)
       raise "Wrong parent for #{id}" unless node["parentID"] == parent
-      kind = if COUNTRIES.include?(id)
+      kind = if parent.nil?
                "country"
-             elsif id == "european-union"
-               "bloc"
              elsif id == "us-DC"
                "federalDistrict"
              elsif %w[us-PR ca-NT ca-NU ca-YT].include?(id)
@@ -368,23 +367,31 @@ class RegionRelease
                states.include?(id) ? "state" : "province"
              end
       raise "Wrong kind for #{id}" unless node.fetch("kind") == kind
-      raise "Wrong eligibility for #{id}" unless node.fetch("isLoggable") == (kind != "country")
-      if kind == "country"
+      raise "Wrong eligibility for #{id}" unless node.fetch("isLoggable") == !COUNTRIES.include?(id)
+      if COUNTRIES.include?(id)
         raise "Unexpected geometry for #{id}" if node.key?("geometry")
         next
       end
       geometry = node.fetch("geometry")
       raise "Incomplete geometry for #{id}" unless geometry.keys.sort == RegionGenerator::NORMALIZED.keys.sort
       geometry.each do |purpose, descriptor|
-        product = parent ? RegionGenerator::PRODUCTS.fetch(parent).fetch(purpose) : "original"
+        if europe.key?(id)
+          area = europe.fetch(id).fetch("geometry").fetch(purpose)
+          file = "europe/#{area.fetch('file')}"
+          path = regular_file(File.join(resources, "regions"), file)
+          unless descriptor == { "file" => file, "product" => "overture", "year" => 2026 } &&
+                 Digest::SHA256.file(path).hexdigest == area.fetch("sha256")
+            raise "Unexpected European #{purpose} geometry for #{id}"
+          end
+          next
+        end
+        product = RegionGenerator::PRODUCTS.fetch(parent).fetch(purpose)
         file = RegionGenerator.geometry_file(id, parent, purpose)
         expected_descriptor = { "file" => file, "product" => product }
-        expected_descriptor["year"] = lock.fetch(RegionGenerator::YEARS.fetch(product)) unless product == "original"
+        expected_descriptor["year"] = lock.fetch(RegionGenerator::YEARS.fetch(product))
         raise "Unexpected #{purpose} geometry for #{id}" unless descriptor == expected_descriptor
         path = regular_file(File.join(resources, "regions"), file)
         next unless purpose == "tracking"
-        # The existing hand-drawn EU file is the only tracking resource outside the release pipeline.
-        next if id == "european-union" && product == "original"
         unless Digest::SHA256.file(path).hexdigest == certificates.fetch(id).fetch("sha256")
           raise "Tracking geometry for #{id} differs from the certified TWKB"
         end
@@ -406,7 +413,7 @@ class RegionRelease
     bytes_by_role = RegionGenerator::NORMALIZED.keys.to_h do |purpose|
       [purpose, bytes_by_id.values.sum { |roles| roles.fetch(purpose) }]
     end
-    defaults = %w[us-CA us-NY european-union]
+    defaults = %w[us-CA us-NY]
     { "uniqueBytes" => sizes.values.sum, "uniqueFiles" => sizes.size, "logicalReferences" => paths.values.sum(&:size),
       "bytesByRole" => bytes_by_role, "defaultTrackingBytes" => defaults.sum { |id| bytes_by_id.fetch(id).fetch("tracking") },
       "bytesByID" => bytes_by_id }

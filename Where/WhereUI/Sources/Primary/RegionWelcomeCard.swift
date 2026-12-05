@@ -39,6 +39,7 @@ struct RegionWelcomeCard: View {
             }
 
             RegionWelcomeHeading(regionName: presentation.region.localizedName)
+            EuropeanBoundaryCredit(regions: [presentation.region])
 
             if planStayAction != nil {
                 RegionWelcomePlanButton(tint: regionStyle.tint, planStay: planStay)
@@ -146,25 +147,34 @@ private struct RegionWelcomePlanButton: View {
 
     extension RegionWelcomeCard: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
+            snapshot(name: "Welcome", region: .newYork, configurations: .componentRepresentative)
+            snapshot(name: "France", region: .france, configurations: .componentLightDark)
+        }
+
+        private static func snapshot(
+            name: String,
+            region: Region,
+            configurations: [SnapshotConfiguration],
+        ) -> SnapshotCase {
             let cache = PreviewSupport.snapshotArtworkCache
-            return [whereThemeSnapshot(
-                name: "Welcome",
-                configurations: .componentRepresentative,
+            return whereThemeSnapshot(
+                name: name,
+                configurations: configurations,
                 measurementReadiness: .immediate,
                 prepareForCapture: {
-                    _ = await cache.path(for: .newYork, resolution: .medium)
-                    _ = await cache.path(for: .newYork, resolution: .micro)
+                    _ = await cache.path(for: region, resolution: .medium)
+                    _ = await cache.path(for: region, resolution: .micro)
                 },
             ) {
                 RegionWelcomeCard(
-                    presentation: .init(region: .newYork),
+                    presentation: .init(region: region),
                     dismissAction: {},
                     planStayAction: { _ in },
                 )
                 .padding(24)
                 .background(.background)
                 .environment(\.regionOutlinePathCache, cache)
-            }]
+            }
         }
     }
 

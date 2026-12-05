@@ -15,7 +15,7 @@ struct WidgetSnapshotRankingTests {
     @Test func rankedTotalsOrderAndCapMatchTheApp() {
         let snapshot = Self.snapshot(
             dayRegions: [],
-            totals: [.california: 132, .newYork: 41, .ontario: 9, .europeanUnion: 4, .other: 2],
+            totals: [.california: 132, .newYork: 41, .ontario: 9, .france: 4, .other: 2],
         )
         let ranked = snapshot.rankedTotals(maxRows: 3)
         #expect(ranked.map(\.region) == [.california, .newYork, .ontario])
@@ -26,10 +26,10 @@ struct WidgetSnapshotRankingTests {
         let country = try JSONDecoder().decode(Region.self, from: Data(#""canada""#.utf8))
         let snapshot = Self.snapshot(
             dayRegions: [country, .ontario, .other],
-            totals: [country: 20, .ontario: 5, .europeanUnion: 2],
+            totals: [country: 20, .ontario: 5, .france: 2],
         )
         #expect(snapshot.orderedDayRegions == [.ontario, .other])
-        #expect(snapshot.rankedTotals(maxRows: 3).map(\.region) == [.ontario, .europeanUnion])
+        #expect(snapshot.rankedTotals(maxRows: 3).map(\.region) == [.ontario, .france])
     }
 
     @Test func orderedDayRegionsFollowDeclarationOrder() {

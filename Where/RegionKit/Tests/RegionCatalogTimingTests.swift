@@ -3,12 +3,28 @@ import RegionKit
 import Testing
 
 struct RegionCatalogTimingTests {
+    private var peakBytes: Int {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return usage.ru_maxrss
+    }
+
+    @Test func fiveCountryLoad() {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let five = RegionAttributor(for: RegionCatalog.shared.all.filter {
+            ["fr", "gb", "de", "es", "it"].contains($0.rawValue)
+        })
+        print("Five-country load \(start.duration(to: clock.now)), peak RSS \(peakBytes) bytes")
+        #expect(five.loadedRegions.count == 5)
+    }
+
     @Test func bundledCatalogWorkload() async throws {
         let clock = ContinuousClock()
         let sample = Coordinate(latitude: 43.65, longitude: -79.38)
         let ids = RegionCatalog.shared.all
         let start = clock.now
-        let tracked = RegionAttributor(for: [.california, .newYork, .europeanUnion])
+        let tracked = RegionAttributor(for: [.california, .newYork])
         let trackedTime = start.duration(to: clock.now)
         let allStart = clock.now
         let all = RegionAttributor(for: ids)
@@ -26,7 +42,7 @@ struct RegionCatalogTimingTests {
         #expect(result == .ontario)
         #expect(!card.isEmpty && !map.outlines.isEmpty)
         print(
-            "RegionKit timing for \(ids.count) regions: default \(trackedTime), all \(allTime), card \(cardTime), map \(mapTime), Toronto lookup \(lookupTime)",
+            "RegionKit timing for \(ids.count) regions: default \(trackedTime), all \(allTime), card \(cardTime), map \(mapTime), Toronto lookup \(lookupTime), peak RSS \(peakBytes) bytes",
         )
     }
 }

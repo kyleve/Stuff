@@ -92,6 +92,18 @@ private struct OnboardingRegionPickerContent: View {
                     }
                 },
                 whereSnapshot(
+                    name: "Europe",
+                    configurations: [.init(device: phone)],
+                ) {
+                    NavigationStack {
+                        RegionPickerView {
+                            let model = selectedSnapshotModel()
+                            model.expandedCountries.insert(nil)
+                            return model
+                        }
+                    }
+                },
+                whereSnapshot(
                     name: "Search",
                     configurations: [.init(device: phone)],
                     // The native clear button finishes appearing after the toolbar mounts.

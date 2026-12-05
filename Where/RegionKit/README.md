@@ -16,13 +16,13 @@ into it for lookup. RegionKit depends only on
 - **`Region`** — a `Hashable`/`Codable` value type wrapping a stable string id
   (`rawValue`, e.g. `"us-CA"`, `"ca-ON"`), with a `localizedName`. It is **not**
   a hardcoded enum: the set of *available* regions is data (see `RegionCatalog`).
-  Conveniences (`.california`, `.newYork`, `.ontario`, `.europeanUnion`, `.other`)
+  Conveniences (`.california`, `.newYork`, `.ontario`, `.france`, `.other`)
   read naturally at call sites. `.other` is the catch-all sentinel (no geometry).
   (Day-count *ranking* lives in `WhereCore`, not here.)
 - **`RegionCatalog`** reads all geographic nodes from the bundled `regions.json`.
   Use `node(for:)` for a loggable region or `node(id:)` for any node. A node has a
   jurisdiction `kind`, localized name and optional loggable `region`. Use
-  `RegionCatalog.Node.ID.unitedStates` and `.canada` to identify the country
+  `RegionCatalog.Node.ID.unitedStates` and `.canada` to identify the grouping country
   nodes. Each US or Canadian subdivision carries its parent ID and a pair of
   boundaries.
   `parent(of:)` and `children(of:)` look up its immediate relatives entirely in
@@ -38,8 +38,8 @@ into it for lookup. RegionKit depends only on
   order determines which tracked region wins where publishers' polygons overlap.
   `matchWithBoundaryDistance(at:)` also checks an earlier region's edge when
   crossing it could change the winner. An attributor loads the files for its
-  tracked set, including water assigned to each jurisdiction. `.all` covers all 66 available regions. `.shared` tracks
-  California, New York and the European Union.
+  tracked set, including water assigned to each jurisdiction. `.all` covers all 77 available regions. `.shared` tracks
+  California and New York.
 - **`RegionGeometryCatalog`** supplies shoreline geometry for rendering. A card
   calls `await displayOutlines(for: region)` to load one region’s artwork.
   The developer map draws the outlines from `try await displayGeometry(for:)`.
@@ -50,7 +50,7 @@ into it for lookup. RegionKit depends only on
   simplification through `RegionGeometrySimplifier`.
 - **`RegionDataSource.all`** lists each boundary product, its publisher,
   licence, fidelity, covered regions and use. Settings → About renders these
-  credits. The EU’s original artwork serves both purposes.
+  credits. Three inland European countries share one file across both purposes.
 - **`RegionLog`** — RegionKit's Periscope logging facade: one `"RegionKit"`
   root scope with a typed `LogEvent` per collaborator (`RegionAttributor`,
   `RegionCatalog`, `RegionGeometryCatalog`), emitted into the process-wide
@@ -83,10 +83,10 @@ print(region.localizedName) // "California"
 ## Bundled data
 
 The generated resources in `Sources/Resources/` contain the catalog manifest and
-131 geometry files for 66 loggable IDs. Under `regions/`, `us/` holds the 52 US jurisdictions,
-`ca/` holds the 13 Canadian provinces and territories, and `eu/` holds the EU bloc outline.
+151 geometry files for 77 loggable IDs. Under `regions/`, `us/` holds the 52 US jurisdictions,
+`ca/` holds the 13 Canadian provinces and territories, and `europe/` holds 12 countries.
 Canada and the US have catalog nodes for looking up each subdivision’s parent.
-Users can track individual subdivisions and the EU bloc.
+Users can track individual subdivisions and European countries.
 
 Where embeds `RegionKit.framework` once under the app’s `Frameworks` directory.
 The app, widget, and share extension load the catalog and geometry from that
@@ -108,31 +108,30 @@ The ordered array has one entry per geographic node.
 ```
 
 - `id` — a stable data identifier, never shown to the user. US states are
-  `us-<USPS>` (`us-CA`, `us-NY`, …). Canadian subdivisions use `ca-<postal code>`. Countries and blocs use a slug (`canada`,
-  `european-union`). The `other` catch-all isn't in the manifest — it's a
+  `us-<USPS>` (`us-CA`, `us-NY`, …). Canadian subdivisions use `ca-<postal code>`. Grouping countries retain their slugs. European choices use stable lowercase codes such as `gb` and `fr`. The `other` catch-all isn't in the manifest — it's a
   sentinel with no geometry.
 - `name` — the English display name (the `localizedName` fallback).
 - `localizationKey` — optional. When present, `localizedName` resolves it from
-  `Localizable.xcstrings` (`bundle: .module`), else falls back to `name`. Only
+  `Localizable.xcstrings` (`bundle: .module`), then tries the system country name for trackable countries, then `name`. Only
   the handful with existing translations carry one. (Dynamic ids mean names are
   data, so region names lose static string-catalog extraction — a deliberate
   trade-off.)
 - `kind` classifies the jurisdiction as `state`, `federalDistrict`, `territory`,
-  `province`, `country` or `bloc`.
+  `province` or `country`.
 - `parentID` optionally names the immediate parent by its stable ID. A root
   omits this field. Parents may occur anywhere in the manifest. The loader
   rejects unresolved parents, duplicate IDs and cycles.
 - `isLoggable` controls whether the node appears in tracking choices and can
   construct a validated `Region`. The independent bare-string `Codable`
   representation preserves stored IDs across catalog changes.
-- Each `geometry` descriptor identifies its file relative to `regions/`, source product and vintage. The EU uses the same undated file for each purpose. Country entries omit geometry.
+- Each `geometry` descriptor identifies its file relative to `regions/`, source product and vintage. Only grouping countries omit geometry.
   To find their children, use the catalog’s index of `parentID` values.
 - Array order fixes the order of available regions and the day-count ranking
   tiebreak. WhereCore also uses it to order its tracked set for GPS attribution.
 
 ### Per-region geometry
 
-Each North American file holds a 2D MultiPolygon in [Tiny Well-Known Binary](https://github.com/TWKB/Specification/blob/master/twkb.md). Its integer deltas preserve all seven decimal places of the normalized GeoJSON, including every island and interior ring. Tracking files serve GPS attribution, distance and confidence. Display files serve artwork, projected dots and map overlays. A fix north of Port Jefferson in Long Island Sound can count toward New York while falling outside its displayed shoreline. The EU retains its existing plain GeoJSON. A Toronto fix matches Ontario when the user tracks it. Otherwise the tracked attributor returns `.other`, and a full-catalog lookup can still identify Ontario.
+Each North American file holds a 2D MultiPolygon in [Tiny Well-Known Binary](https://github.com/TWKB/Specification/blob/master/twkb.md). Its integer deltas preserve all seven decimal places of the normalized GeoJSON, including every island and interior ring. Tracking files serve GPS attribution, distance and confidence. Display files serve artwork, projected dots and map overlays. A fix north of Port Jefferson in Long Island Sound can count toward New York while falling outside its displayed shoreline. A Toronto fix matches Ontario when the user tracks it. Otherwise the tracked attributor returns `.other`, and a full-catalog lookup can still identify Ontario.
 
 ### Regenerating
 
@@ -190,13 +189,13 @@ Adoption verifies source and output hashes before it installs the normalized inp
 - **US display.** The independently published 2025 Census 1:500,000 cartographic file supplies a generalized shoreline. RegionKit retains the publisher’s detail. Both Census products are public domain. [Cartographic state boundaries](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_500k.zip)
 - **Canadian tracking.** Statistics Canada’s 2026 digital province and territory boundaries include assigned coastal water. The updater requests each WGS84 feature at full precision, checks its ring and vertex counts against the native-coordinate response and applies the common displacement cap. [Digital boundaries](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Digital_boundary_files/MapServer/0)
 - **Canadian display.** Statistics Canada’s 2026 detailed cartographic boundaries represent land and coastal islands. The 45 m area-based simplification preserves narrow Maritime waterways that disappeared at 180 m. Inland water coverage varies by product and lake. Contains information adapted from Statistics Canada under the Open Government Licence – Canada. [Cartographic boundaries](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0), [Canadian licence](https://open.canada.ca/en/open-government-licence-canada)
-- **EU tracking and display.** The European Union uses the repository’s approximate hand-drawn GeoJSON for both roles.
+- **European countries.** © OpenStreetMap contributors via Overture Maps Foundation. The [ODbL release](Tools/source/europe/README.md) uses territorial areas for tracking and land for display. Exact source coverage retains overlapping claims. Caller order breaks ties. See [refresh and replay](Tools/EUROPE.md).
 
 ## Adding a region
 
-Map the publisher ID to a stable app ID in the source adapter. Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key or the publisher's English name.
+Map the publisher ID to a stable app ID in the source adapter. Assign the node's immediate parent, jurisdiction kind, tracking eligibility and both source products. Verify a known interior location, add the applicable membership check and update the compatibility gates before shipping a new writable ID. RegionKit resolves a display name from the optional localization key, the system country name for trackable countries, or the English manifest name.
 
-When adding a publisher source, pass its original coordinates and pinned input hashes to the shared tracking converter. Require an accuracy result for every encoded tracking region from that source. Display uses the cartographic detail appropriate to the app’s maps and artwork. For the first geometry from another country or bloc, map its catalog ID to a directory in `RegionGenerator::GEOMETRY_GROUPS`.
+When adding a publisher source, pass its original coordinates and pinned input hashes to the shared tracking converter. Require an accuracy result for every encoded tracking region from that source. Display uses the cartographic detail appropriate to the app’s maps and artwork. Keep resource directories independent of grouping ancestry.
 
 ## Testing
 

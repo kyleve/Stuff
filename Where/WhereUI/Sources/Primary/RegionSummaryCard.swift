@@ -161,9 +161,9 @@ struct RegionSummaryCard: View {
         -> RegionArtworkPaths?
     {
         guard card.regionShape != nil else { return nil }
-        async let watermark = regionOutlinePathCache.path(
+        async let watermark = regionOutlinePathCache.watermark(
             for: regionDays.region,
-            resolution: .medium,
+            points: showsRecordedPoints ? recordedPoints : [],
         )
         async let stamp = regionOutlinePathCache.path(
             for: regionDays.region,
@@ -173,26 +173,16 @@ struct RegionSummaryCard: View {
             for: regionDays.region,
             resolution: .micro,
         )
-        let visibleRecordedPoints = showsRecordedPoints ? recordedPoints : []
-        async let projectedPoints = regionOutlinePathCache.projectedPoints(
-            for: regionDays.region,
-            points: visibleRecordedPoints,
-        )
-        let (watermarkPath, stampPath, microprintPath, projected) = await (
-            watermark,
-            stamp,
-            microprint,
-            projectedPoints,
-        )
+        let (background, stampPath, microprintPath) = await (watermark, stamp, microprint)
         guard Task.isCancelled == false else { return nil }
         let constellation = cardStyles.constellation
         return RegionArtworkPaths(
-            watermark: watermarkPath,
+            watermark: background.path,
             stamp: stampPath,
             microprint: microprintPath,
             constellation: RegionLocationConstellationLayout.selectedPoints(
-                from: projected,
-                inside: watermarkPath,
+                from: background.points,
+                inside: background.path,
                 gridResolution: constellation.gridResolution,
                 maximumCount: constellation.maximumPointCount,
             ),
@@ -335,7 +325,7 @@ struct RegionArtworkPaths {
                 year: 2026,
             )
             RegionSummaryCard(
-                regionDays: RegionDays(region: .europeanUnion, days: 22),
+                regionDays: RegionDays(region: .france, days: 22),
                 variant: .elsewhere,
                 year: 2026,
             )
@@ -376,6 +366,51 @@ struct RegionArtworkPaths {
 
     extension RegionSummaryCard: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
+            let portugal = Region(rawValue: "pt")
+            let islands = ["pt", "es", "gb"].compactMap(Region.init(rawValue:))
+            let visits = [
+                Coordinate(latitude: 38.72, longitude: -9.14),
+                Coordinate(latitude: 37.78, longitude: -25.5),
+            ].map { RegionDayPoint(coordinate: $0, horizontalAccuracy: 10) }
+            let cache = PreviewSupport.snapshotArtworkCache
+            whereSnapshot(
+                name: "EuropeanIslands",
+                configurations: .componentLightDark,
+                measurementReadiness: .immediate,
+                prepareForCapture: {
+                    await PreviewSupport.loadCardArtwork(for: islands, cache: cache)
+                    if let portugal {
+                        _ = await cache.watermark(for: portugal, points: visits)
+                    }
+                },
+            ) {
+                VStack {
+                    if let portugal {
+                        RegionSummaryCard(
+                            regionDays: RegionDays(region: portugal, days: 12),
+                            caption: "Lisbon",
+                            year: 2026,
+                            recordedPoints: Array(visits.prefix(1)),
+                        )
+                        RegionSummaryCard(
+                            regionDays: RegionDays(region: portugal, days: 12),
+                            caption: "Lisbon and the Azores",
+                            year: 2026,
+                            recordedPoints: visits,
+                        )
+                    }
+                    ForEach(islands.filter { $0 != portugal }, id: \.self) { region in
+                        RegionSummaryCard(
+                            regionDays: RegionDays(region: region, days: 12),
+                            year: 2026,
+                        )
+                    }
+                    EuropeanBoundaryCredit(regions: islands)
+                }
+                .padding()
+                .background(.background)
+                .environment(\.regionOutlinePathCache, cache)
+            }
             for variant in [
                 WhereStylesheet.CardStyle.Variant.regular,
                 .compact,
