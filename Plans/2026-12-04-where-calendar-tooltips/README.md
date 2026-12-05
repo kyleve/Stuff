@@ -27,8 +27,7 @@ Discovery at `03ead0466` and two rounds of product decisions are complete.
 [STU-365](https://linear.app/kve/issue/STU-365/inspect-days-and-month-ranges-in-where-with-interactive-calendar) tracks delivery.
 All five [questions](#questions-and-resolutions) are settled.
 The three plans are reviewed and ready for implementation in order.
-Publication is pending explicit approval to share the plan and illustration on public GitHub.
-If approved, push the planning branch, open the review PR and link it from STU-365.
+The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for design review.
 For implementation, await a separate request and start at the [01 resume point](01-tooltip-container.md#recovery-and-progress).
 
 ## User stories
@@ -134,9 +133,7 @@ Collect interaction, rendering and accessibility evidence during execution.
 
 ## Review and delivery
 
-The reviewed plan is committed locally at `c128a95f3`.
-Automatic approval review stopped the push because the plan contains repository-derived details and public disclosure needs explicit permission.
-STU-365 records the local path. No PR has been opened.
+The [planning PR](https://github.com/kyleve/Stuff/pull/656) contains the three plans and the illustrative October comparison.
 Implementation has not started.
 Review the placement fallback, hold versus scroll behavior and the unavailable-month interaction.
 Record implementation evidence in each numbered file and reconcile STU-365 after merged acceptance is verified.
