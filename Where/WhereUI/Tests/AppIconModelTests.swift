@@ -1,4 +1,7 @@
+import AccessibilitySnapshotParser
 import Foundation
+import SwiftUI
+import TestHostSupport
 import Testing
 @testable import WhereUI
 
@@ -29,6 +32,25 @@ struct AppIconModelTests {
             setter: setter,
         )
         #expect(model.selectedID == AppIconID("ocean"))
+    }
+
+    @Test func mountedPickerFollowsTheCurrentModelSelection() async throws {
+        let first = AppIconModel.preview()
+        let original = try #require(first.selectedOption)
+        let alternate = try #require(first.options.first { $0.id != original.id })
+        let replacement = AppIconModel.preview(activeAlternateIconName: alternate.assetName)
+        let host = UIHostingController(rootView: AppIconView(model: first).whereBroadwayRoot())
+        try await show(host) { host in
+            @MainActor func isSelected(_ name: String) -> Bool {
+                HostedAccessibility.objects(in: host.view).contains {
+                    $0.accessibilityLabel == name && $0.accessibilityTraits.contains(.selected)
+                }
+            }
+            try await waitForAsync { isSelected(original.displayName) }
+            host.rootView = AppIconView(model: replacement).whereBroadwayRoot()
+            try await waitForAsync { isSelected(alternate.displayName) }
+            #expect(!isSelected(original.displayName))
+        }
     }
 
     @Test func initialSelectionFallsBackToThePrimary() {

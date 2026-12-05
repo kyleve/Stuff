@@ -10,7 +10,6 @@ struct SettingsDestinationView: View {
     @Environment(\.isInDemoMode) private var isInDemoMode
     @Environment(WhereSession.self) private var session
     @Environment(WhereModel.self) private var model
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
 
     var body: some View {
         switch route.destination {
@@ -69,11 +68,13 @@ struct SettingsDestinationView: View {
                     focus: route.focus,
                 )
             case .personalization:
-                PersonalizationFeaturesView(
-                    report: report,
-                    focus: route.focus,
-                    primaryAppIconName: primaryAppIconName,
-                )
+                AppIconModelHost { model in
+                    PersonalizationFeaturesView(
+                        report: report,
+                        focus: route.focus,
+                        iconModel: model,
+                    )
+                }
             case .data:
                 DataSettingsDestination(report: report, focus: route.focus)
             case .privacyDiagnostics:
