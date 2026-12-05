@@ -4,28 +4,12 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 
-/// Appearance owns the picker for one sheet. The personalization gallery shares
-/// the same model with its sheet so its example reflects the user's selection.
-struct AppIconModelHost<Content: View>: View {
-    let content: (AppIconModel) -> Content
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
-
-    var body: some View {
-        ObservableHostingView {
-            AppIconModel(primaryAppIconName: primaryAppIconName)
-        } content: { model in
-            content(model)
-        }
-        .id(primaryAppIconName)
-    }
-}
-
 /// The app-icon picker. A grid of options that flexes with the container width
 /// (two columns on phones, more on wider displays — see `AppIconLayout`).
 /// Tapping a cell slides a preview panel up from the bottom over the dimmed
 /// grid: the panel's background reflects a light/dark mode you toggle by tapping
-/// the icon, and a Set button applies it. Presented as a sheet from the
-/// Appearance sub-screen, so it owns its navigation bar and a Done button.
+/// the icon, and a Set button applies it. Appearance and Personalization present
+/// the picker as a sheet with its own navigation bar and Done button.
 struct AppIconView: View {
     @Bindable var model: AppIconModel
     @State private var preview: AppIconOption?

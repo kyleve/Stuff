@@ -235,6 +235,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
   asset as an alternate, so primary status may differ by build audience.
+  The Settings detail stack shares one icon selection across Personalization
+  and Appearance. Changing it in either picker updates the gallery preview.
 - **`WhereLaunch`** — the launch, reset, and exit-demo plans themselves. Every
   step declares a budget (`BudgetedLaunchStep`) and joins the
   plan through `.measured()`, so each run is one Periscope span named after

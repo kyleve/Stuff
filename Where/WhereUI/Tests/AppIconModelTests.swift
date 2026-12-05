@@ -53,6 +53,69 @@ struct AppIconModelTests {
         }
     }
 
+    @Test func changingIconInAppearanceUpdatesPersonalizationAndAllowsSwitchingBack() async throws {
+        let setter = FakeIconSetter(alternateIconName: nil)
+        let primaryName = "AppIcon"
+        let icons = AppIconModel(primaryAppIconName: primaryName, setter: setter)
+        let original = try #require(icons.selectedOption)
+        let alternate = try #require(icons.options.first { $0.id != original.id })
+        let navigation = SettingsView.Navigation()
+        navigation.selectedRoute = SettingsRoute(.personalization)
+        let root = SettingsDetailColumn(
+            navigation: navigation,
+            report: PreviewSupport.loadedYearReportModel(),
+            iconModel: icons,
+            minimumWidth: 0,
+        )
+        .environment(PreviewSupport.loadedSession())
+        .environment(PreviewSupport.loadedModel())
+        .whereBroadwayRoot()
+
+        try await show(UIHostingController(rootView: root)) { host in
+            // Keep the gallery's Appearance link and the icon row on screen.
+            let view = try #require(host.view)
+            view.frame.size.height = 2000
+            view.layoutIfNeeded()
+            @MainActor func tap(_ label: String, in view: UIView) async throws {
+                try await activateHostedButton(label, in: view) { $0 == label }
+            }
+            @MainActor func expectPreview(_ option: AppIconOption) async throws {
+                let caption = String(localized: .settingsExplorePersonalizationCurrentIcon)
+                try await waitForHostedState(
+                    "Personalization shows \(option.displayName)",
+                    in: view,
+                ) {
+                    HostedAccessibility.objects(in: view).contains {
+                        $0.accessibilityLabel?.hasPrefix(option.displayName) == true
+                            && $0.accessibilityLabel?.contains(caption) == true
+                    }
+                }
+            }
+            @MainActor func choose(_ option: AppIconOption) async throws {
+                try await waitForAsync { host.presentedViewController != nil }
+                let sheet = try #require(host.presentedViewController?.view)
+                try await tap(option.displayName, in: sheet)
+                try await tap(String(localized: .appIconSet), in: sheet)
+                try await waitForAsync {
+                    setter.alternateIconName == option
+                        .alternateIconName(primaryAppIconName: primaryName)
+                }
+                try await tap(String(localized: .commonDone), in: sheet)
+                try await waitForAsync { host.presentedViewController == nil }
+            }
+            try await expectPreview(original)
+            try await tap(SettingsDestination.appearance.rowTitle, in: view)
+            try await tap(AppearanceSettingsView.Item.appIcon.title, in: view)
+            try await choose(alternate)
+            try #require(navigation.path.count == 1)
+            navigation.path.removeLast()
+            try await expectPreview(alternate)
+            try await tap(String(localized: .settingsExplorePersonalizationOpenIcon), in: view)
+            try await choose(original)
+            try await expectPreview(original)
+        }
+    }
+
     @Test func initialSelectionFallsBackToThePrimary() {
         let setter = FakeIconSetter(alternateIconName: nil)
         let model = AppIconModel(
