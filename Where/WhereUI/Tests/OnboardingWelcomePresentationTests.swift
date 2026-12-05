@@ -85,19 +85,35 @@ struct OnboardingWelcomePresentationTests {
         }
     }
 
-    @Test func aRevealWithoutAnAnimationCompletionReleasesTheDestinationOnce() async throws {
+    @Test func interruptingARevealRestartsItWhenTheSceneReturns() async throws {
         let support = OnboardingWelcomePresentationTestSupport()
         support.destination = .ready
         support.model.present()
-        // Enter the same state as removing the cover, but leave no animation to finish it.
-        let deadline = try #require(support.model.startHold(at: .now, duration: .zero))
-        try #require(support.model.beginReveal(at: .now, deadline: deadline))
-        try await show(UIHostingController(rootView: OnboardingWelcomePresentationTestSupport
-                .Root(support: support)))
-        { _ in
+        let root = OnboardingWelcomePresentationTestSupport.Root(support: support)
+        try await show(UIHostingController(rootView: root)) { host in
+            host.view.window?.layer.speed = 1
+            try await waitForAsync {
+                if case .revealing = support.model.phase {
+                    true
+                } else {
+                    false
+                }
+            }
+            support.visible = false
+            try await waitForAsync { support.model.phase == .waiting }
+            #expect(support.revealCount == 0)
+
+            support.visible = true
+            try await waitForAsync {
+                if case .holding = support.model.phase {
+                    true
+                } else {
+                    false
+                }
+            }
+            #expect(support.revealCount == 0)
             try await waitForAsync { !support.model.isPresented }
             #expect(support.revealCount == 1)
-            #expect(!support.model.finishReveal(deadline: deadline))
         }
     }
 }

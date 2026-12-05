@@ -377,8 +377,6 @@ journal intent.
   is ready and the scene is active, the welcome stays for at least 1.5 seconds
   before a 0.6-second startup-style zoom reveal. Reduce Motion uses a crossfade.
   An interrupted hold or reveal starts a fresh visible hold on return.
-  If the reveal loses its animation callback, the ready destination regains touch
-  and accessibility after two seconds. Only the current reveal can finish.
   A launch failure removes the cover so the failure remains actionable.
   The developer preview uses the same presentation, then dismisses without
   an additional sheet animation. It never starts a session for the demo.
