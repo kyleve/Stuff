@@ -2,7 +2,7 @@
 
 - Status: ready
 - Depends on: [01 — Broadway tooltip container](01-tooltip-container.md)
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04, Q-05
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04, Q-05, Q-06
 
 ## Deliverable
 
@@ -91,8 +91,22 @@ Check toolbar, bottom mode picker and tab bar overlap in the actual hierarchy.
 Do not introduce another system reserved-region reader.
 
 Add a tooltip style to `WhereStylesheet`.
-Resolve from theme and slicing traits, including larger type, contrast and Reduce Motion.
-Use the semantic system background in both appearances.
+Resolve the fill from the theme and `traits.accessibility.isReduceTransparencyEnabled` when slicing.
+Both calendar scales consume the same resolved style.
+
+| Theme | Default | Reduce Transparency |
+| --- | --- | --- |
+| Standard | Frosted glass with 10% system background tint | Frosted glass with 80% system background tint |
+| Flat | Opaque matte background | Opaque matte background |
+
+Use the semantic background color in light and dark appearances.
+Apply the tint once across the whole silhouette. Avoid stacking the two tints when the setting changes.
+The material underneath may itself respond to accessibility settings. Respect that system behavior.
+Keep the foreground fully legible over dense calendar text and changing region colors.
+Update an open card without losing selection, focus or its current action.
+Resolve Reduce Motion separately so either motion policy works with either tint.
+Continue to resolve larger type and contrast in the stylesheet.
+
 Follow the outside outline treatment in `Shared/MatteSurfaceModifier.swift`.
 Reuse compatible matte styling for Flat without doubling its existing shadow or adding glass.
 Supply one tight and one diffuse shadow in total.
@@ -182,6 +196,7 @@ Commit each verified step with its coverage.
 | R-01, R-06, R-07 | Mount both entry paths. Retain CalendarContentViewTests, month summaries, estimate, zoom, restoration and layout guards. Exercise compact push, split selection replacement, resize, tab changes and welcome interruption. At large text sizes, use VoiceOver to cross the viewport edge in both directions, interrupt a reveal by scrolling, then verify escape and focus return. Verify item selection, detail and return at runtime, including note-only, deleted and failed preview cases. |
 | R-02, R-03, R-07 | Record a real touch sequence on a phone. Compare quick vertical swipe, short hold, diagonal scrub through a gap, rapid reversal, lift, inside button, outside tap and pinch. Check continuous movement, no repeated entrance, no lost action and no stuck scrolling. Repeat with Reduce Motion. |
 | Appearance | Add a tooltip comparison sheet via `whereThemeSnapshot` and an integrated calendar case. Run `./test --snapshots --only WhereUISnapshotTests/CalendarContentViewSnapshotTests` plus the new suite if separate. Record then assert separately. Inspect Standard and Flat, light and dark, accessibility text, both pointer edges, outline and shadows. Check an injected occlusion. |
+| R-02, R-07 | Extend `WhereStylesheetTests` to verify that Reduce Transparency strengthens the tint, Flat stays opaque and motion changes independently. Compare the same mounted date over colored bands with Reduce Transparency off and on. Inspect the resolved style against the 10% and 80% design values at review time. System material also affects rendered pixels. Toggle while open, then drag and activate the attachment button. Check the pointer, contrast, selection and action throughout. |
 | Integration | Run `./swiftformat --lint`, `./sf-symbols --lint`, `./xcstrings --lint`, `./test --architecture-only` and affected `./test`. Review actual selections and record counts, captures and outstanding device checks. |
 
 ## Recovery and progress
@@ -192,6 +207,7 @@ Keep the independently verified read and host work while fixing the gesture.
 No persisted data needs rollback.
 
 The December 4 answers Q-01 and Q-04 settle touch intent and date ownership.
+The December 4 glass revision Q-06 sets the two Standard tint opacities. Flat follows its existing opaque theme contract.
 Sheet routing, focus traversal and gesture implementation are proposed means to those ends.
 
 - [ ] Verify grouped metadata and shared day facts.

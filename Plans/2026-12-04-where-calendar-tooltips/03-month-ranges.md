@@ -2,7 +2,7 @@
 
 - Status: ready
 - Depends on: [02 — Day inspection and attachments](02-day-inspection.md), which includes [01](01-tooltip-container.md)
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-02, Q-03, Q-04
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-02, Q-03, Q-04, Q-06
 
 ## Deliverable
 
@@ -39,6 +39,8 @@ An attention flag on the 14th adds text to the existing row and keeps the total 
 [CalendarOverviewMonthButton](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift) currently expands immediately. Change its live button to select the month by first logical day and use the whole tile as the anchor. Retain its zoom frame and rejection feedback. Pass selection through the overview grid and scroll view to the stable calendar owner. Never attach live presentation to zoom copies. Replace the previous card on another month tap. Inspection alone must leave mode, position and preferences unchanged.
 
 Render a localized month and year heading, close control, divided date ranges and **Show month** in the shared shell.
+Reuse the [day tooltip fill](02-day-inspection.md#install-and-style-the-host) across the heading, scrolling rows and footer.
+Keep the list background clear so the shell supplies one continuous surface through the pointer.
 Use the calendar's date formatting.
 Keep labels clear for one date, many dates, no visible presence and overlapping regions.
 Wrap or stack long rows.
@@ -79,6 +81,7 @@ Run from the repository root using [running-tests](../../.agents/skills/running-
 | R-04, R-05 | Run `./test WhereUITests`. Test the October split and rejoin, leap February, empty and fully flagged months, multiple regions, a change in plan certainty, assumed home, hidden plans, focus and adjacent events. Expanding the ranges back to dates reproduces the original ordered days exactly once. Adjacent ordinary runs differ. Every action resolves to its own date. |
 | R-01, R-06, R-07 | Update [CalendarContentViewTests](../../Where/WhereUI/Tests/CalendarContentViewTests.swift), including the direct November and March activations and `selectMonth`. Mount 01's host in every affected harness. Use an exact action label and role or scoped identifier. Prefix matching can confuse the card heading with the tile or **Show month** with the toolbar's **Show Months**. Assert inspection first, then activate **Show month**. Retain repeated zoom, resize, restoration, estimate and reduced-motion assertions. Keep model availability and month accessibility guards. Verify unavailable feedback and a planned month becoming available or unavailable mid-inspection. |
 | R-02, R-05, R-07 | Extend CalendarContentView snapshot subjects and the theme sheet from 02. Run `./test --snapshots --only WhereUISnapshotTests/CalendarContentViewSnapshotTests` plus any separate sheet suite. Inspect and assert after recording. Cover a first or last column, the opposite pointer edge, an empty month, mixed ranges, long content and accessibility text. Confirm the tip points to the tapped tile, shadows are intact and the final action is reachable. |
+| R-02, R-07 | Compare the same dense month at 10% and 80% Standard tint in light and dark appearances. Toggle Reduce Transparency partway down the list. The fill updates without resetting the scroll position or focus. Verify readable dates and working actions. Flat stays opaque in both settings. |
 | R-04, R-06, R-07 | Exercise Your Year and Locations on phone and split layouts. Tap, replace, dismiss, scroll inside a dense card and open a note and a file on different dates. Close each viewer and verify overview position. Expand the selected month. Repeat with VoiceOver and Reduce Motion together. Verify focus after zoom with and without a moving overlay. Pinch, toolbar and estimate must still work. Reopen to verify independent zoom memory. |
 | Integration | Run `./swiftformat --lint`, `./sf-symbols --lint`, `./xcstrings --lint` and affected `./test`. Inspect changed references and record results and runtime limits. |
 
@@ -91,6 +94,7 @@ The day flow remains independently usable.
 No preference migration is needed.
 
 The December 4 user answers Q-02 and Q-03 select explicit zoom and complete ranges.
+The December 4 revision Q-06 applies the same glass treatment at both scales.
 The unavailable-month treatment above is a proposed integration detail.
 
 - [ ] Verify range partitioning and live updates.

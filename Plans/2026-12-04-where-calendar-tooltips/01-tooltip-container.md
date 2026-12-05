@@ -2,7 +2,7 @@
 
 - Status: ready
 - Depends on: None
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-05
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-05, Q-06
 
 ## Deliverable
 
@@ -95,6 +95,11 @@ Never resize the underlying scroll layout.
 
 Provide a style input with sensible defaults for fill, corner and pointer geometry, spacing, outside stroke, two shadows and motion.
 Join the chevron to the rounded rectangle in a single outline.
+Support an opaque fill and a frosted backdrop with a caller-supplied tint color and opacity.
+Use the same shape for the live material and tint, including the pointer.
+Place the content above both layers. Applying the tint opacity to the whole tooltip would also fade its buttons.
+Keep theme selection and the two Where opacity values in the caller.
+Ensure the shadow pass leaves the interior clear so an opaque shadow mask cannot hide the backdrop.
 Stroke wholly outside the fill, including the tip.
 Cast a tight contact shadow and a wider, softer shadow from the silhouette.
 Avoid a seam, a shadow on the text or clipping the stroke.
@@ -122,6 +127,7 @@ Run from the repository root with the pinned Xcode and [running-tests](../../.ag
 | --- | --- |
 | R-01, X-02 | Run `./test BroadwayUITests`. Hosted tests move the container inside and outside the clip and verify the visible and tappable extent changes. Exercise nesting, no host, two independent roots, rapid replacement, stale teardown and dismissal. One activation invokes the current action exactly once. |
 | R-02, R-07 | In the same bundle check geometry at all edges, supplied restricted bounds, right-to-left layout, size changes and oversized text. Check the tip still addresses the target, the body fits and long content remains reachable. Verify motion policy under trait changes. |
+| R-02, R-07 | Move a mounted card over contrasting bands. The frosted fill picks up the changing backdrop through the body and pointer. The opaque fill blocks it. Change tint in place and verify the label, controls, stroke and both shadows retain their own opacity. |
 | R-01, R-02, R-07 | Exercise the mounted example. Record opening, repeated movement, reversal during exit and dismissal at normal and reduced motion. Inspect the border and both shadows on light and dark surroundings. Outside scroll, another target and inside buttons must work without an extra tap. Verify that a clipped descendant's visible overflow is actually tappable. Verify VoiceOver escape and that dismissed controls disappear. Retain a clip or explicit observations. |
 | Integration | Run `./swiftformat --lint` and `./test` against the actual implementation base. Inspect affected image changes. Plan 02 adds Where-specific visual references. |
 
@@ -133,6 +139,7 @@ Keep the public API and tests together.
 Record any interface adjustment in 02 before integration.
 
 The December 4 user decision Q-05 sets the module boundary.
+The same day's Q-06 adds a configurable glass fill within that boundary.
 The source API above is a design proposal.
 
 - [ ] Land the host, rendering, usage and tests as verified groundwork.
