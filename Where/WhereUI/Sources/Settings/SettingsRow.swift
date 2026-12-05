@@ -110,6 +110,7 @@ struct SettingsFocusScope<Content: View>: View {
     }
 
     @State private var reveal: Reveal?
+    @State private var hasScrollLayout = false
     @Environment(\.stylesheet) private var stylesheet
 
     init(
@@ -123,10 +124,17 @@ struct SettingsFocusScope<Content: View>: View {
     }
 
     var body: some View {
-        let target = isReady ? focus : nil
+        let target = isReady && hasScrollLayout ? focus : nil
         ScrollViewReader { proxy in
             content
                 .environment(\.settingsHighlight, reveal?.highlight(for: target))
+                // An offscreen row may only mount after we scroll to it. Wait for the
+                // form to lay out its content instead of waiting for that row to appear.
+                .onScrollGeometryChange(for: Bool.self) {
+                    $0.containerSize.height > 0 && $0.contentSize.height > 0
+                } action: { _, ready in
+                    hasScrollLayout = ready
+                }
                 // A split detail can stay mounted when search selects another row on
                 // the same page. Returning from a push should leave the same row alone.
                 .task(id: target) {
@@ -141,14 +149,6 @@ struct SettingsFocusScope<Content: View>: View {
 
     private func highlight(_ focus: SettingsFocus, using proxy: ScrollViewProxy) async {
         let settings = stylesheet.settings
-        // Let the push settle so the row is laid out before we scroll to it.
-        do {
-            try await Task.sleep(for: settings.scrollSettleDelay)
-        } catch {
-            return
-        }
-        guard !Task.isCancelled else { return }
-
         let animation = settings.flashAnimation
         withAnimation(animation) {
             proxy.scrollTo(focus, anchor: .center)

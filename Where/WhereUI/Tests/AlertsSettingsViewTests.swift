@@ -6,15 +6,19 @@ import Testing
 
 @MainActor
 struct AlertsSettingsViewTests {
-    @Test func searchScrollsTheAlreadyOpenAlertsPage() async throws {
+    @Test(arguments: [false, true])
+    func searchScrollsToAnOffscreenAlertsControl(alreadyOpen: Bool) async throws {
         let first = AlertsSettingsView.Item.dailyReminder
         let last = AlertsSettingsView.Item.arrivalNotifications
         let result = try #require(SettingsCatalog.results.first { $0.focus == SettingsFocus(last) })
         let navigation = SettingsView.Navigation()
+        if !alreadyOpen {
+            navigation.searchText = last.title
+        }
         let root = SettingsView(
             report: PreviewSupport.loadedYearReportModel(),
             initialNavigation: navigation,
-            initialRoute: SettingsRoute(.alerts),
+            initialRoute: alreadyOpen ? SettingsRoute(.alerts) : nil,
         )
         .environment(PreviewSupport.loadedSession())
         .environment(PreviewSupport.loadedModel())
@@ -24,16 +28,27 @@ struct AlertsSettingsViewTests {
             // Keep the two controls farther apart than the visible part of the form.
             controller.view.frame.size.height = 420
             controller.view.layoutIfNeeded()
-            try await waitForHostedState("Alerts opens at the first control", in: controller.view) {
-                HostedAccessibility.isVisible(first.title, in: controller.view)
-                    && !HostedAccessibility.isVisible(last.title, in: controller.view)
+            if alreadyOpen {
+                try await waitForHostedState(
+                    "Alerts opens at the first control",
+                    in: controller.view,
+                ) {
+                    HostedAccessibility.isVisible(first.title, in: controller.view)
+                        && !HostedAccessibility.isVisible(last.title, in: controller.view)
+                }
+                navigation.selectedRoute = SettingsRoute(result)
+            } else {
+                try await activateHostedButton(last.title, in: controller.view) {
+                    $0.hasPrefix(last.title)
+                }
             }
-            navigation.selectedRoute = SettingsRoute(result)
             try await waitForHostedState(
-                "Reveal the search result on the same page",
+                "Reveal the focused control in Alerts",
                 in: controller.view,
             ) {
-                HostedAccessibility.isVisible(last.title, in: controller.view)
+                navigation.selectedRoute == SettingsRoute(result)
+                    && HostedAccessibility.isVisible(last.title, in: controller.view)
+                    && !HostedAccessibility.isVisible(first.title, in: controller.view)
             }
         }
     }

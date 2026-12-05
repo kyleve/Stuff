@@ -112,7 +112,8 @@ Your Year uses one navigation stack and the bottom calendar/timeline selector at
 Its calendar and timeline share the same selected-year background as Locations.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
-Choosing another search result on the same detail page scrolls to and highlights the new row.
+Settings scrolls to a search result once the form has content and its data is ready.
+Choosing another result on the same detail page scrolls to and highlights the new row.
 Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
 the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
 Theme choices stack when the available pane cannot fit two readable card specimens.
