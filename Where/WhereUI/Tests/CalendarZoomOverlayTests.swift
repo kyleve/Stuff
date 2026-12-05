@@ -14,8 +14,7 @@ struct CalendarZoomOverlayTests {
     ))
     private let viewport = CGRect(x: 0, y: 0, width: 402, height: 800)
 
-    private func preparingZoom() -> CalendarZoomTransitionState {
-        let zoom = CalendarZoomTransitionState()
+    private func begin(_ zoom: CalendarZoomTransitionState) {
         zoom.begin(
             from: .init(
                 mode: .overview,
@@ -26,75 +25,81 @@ struct CalendarZoomOverlayTests {
             to: .detail,
             focus: month,
         )
-        return zoom
     }
 
-    @Test func missingDestinationMeasurementReleasesTheCalendar() async throws {
-        let zoom = preparingZoom()
-        let phase = try #require(zoom.phase)
-        let overlay = CalendarZoomOverlay(phase: phase) { _, _ in
-            Color.blue
-        } completion: { id in
-            _ = zoom.finish(id)
+    @Test(arguments: [false, true])
+    func modeChangeCrossfadesOnlyWhenTilesCannotMove(hasDestination: Bool) async throws {
+        let zoom = CalendarZoomTransitionState()
+        var faded = false
+        var moved = false
+        let overlay = CalendarZoomOverlayFixture(zoom: zoom, mounted: { _ in }) { id in
+            moved = zoom.finish(id)
         }
-        try await show(UIHostingController(rootView: overlay)) { _ in
-            // No incoming anchors arrive, so the animation cannot start or call its completion.
+        try await show(UIHostingController(rootView: overlay)) { host in
+            host.view.window?.layer.speed = 1
+            zoom.withModeChange(style: .init(), finish: { id in
+                // Once the crossfade starts, late geometry must not start a second animation.
+                zoom.updateMeasurement(destination)
+                #expect(zoom.phase?.showsTiles == false)
+                faded = zoom.finish(id)
+            }) {
+                begin(zoom)
+                if hasDestination {
+                    zoom.updateMeasurement(destination)
+                }
+            }
             try await waitForAsync { zoom.phase == nil }
+            #expect(faded == !hasDestination)
+            #expect(moved == hasDestination)
         }
+    }
+
+    private var destination: CalendarZoomTransitionState.Measurement {
+        .init(
+            mode: .detail,
+            frames: [month: CGRect(x: 16, y: 0, width: 370, height: 360)],
+            viewport: viewport,
+            content: viewport,
+        )
     }
 
     @Test(arguments: [false, true])
     func mountsEachEndpointOnce(destinationAlreadyReady: Bool) async throws {
-        let zoom = preparingZoom()
-        let source = try #require(zoom.phase)
+        let zoom = CalendarZoomTransitionState()
         var mounts: [CalendarPresentationState.Mode: Int] = [:]
         var finished: CalendarZoomTransitionState.ID?
 
-        var overlay = CalendarZoomFlightFixture(
-            phase: nil,
+        let overlay = CalendarZoomOverlayFixture(
+            zoom: zoom,
             mounted: { mounts[$0, default: 0] += 1 },
             finished: { finished = $0 },
         )
 
-        func measuredDestination() throws -> CalendarZoomTransitionState.Phase {
-            zoom.updateMeasurement(.init(
-                mode: .detail,
-                frames: [month: CGRect(x: 16, y: 0, width: 370, height: 360)],
-                viewport: viewport,
-                content: viewport,
-            ))
-            return try #require(zoom.phase)
-        }
-
-        let initialPhase = try destinationAlreadyReady ? measuredDestination() : source
         let host = UIHostingController(rootView: overlay)
         try await show(host) { host in
             host.view.window?.layer.speed = 1
-            overlay.phase = initialPhase
-            host.rootView = overlay
+            begin(zoom)
+            let id = try #require(zoom.phase?.source.id)
             if !destinationAlreadyReady {
                 try await waitForAsync { mounts[.overview] == 1 }
-                overlay.phase = try measuredDestination()
-                host.rootView = overlay
             }
-            try await waitForAsync { finished == source.source.id }
+            zoom.updateMeasurement(destination)
+            try await waitForAsync { finished == id }
             #expect(mounts == [.overview: 1, .detail: 1])
         }
     }
 }
 
-/// Exercise the flight directly so the overlay's recovery cannot satisfy the completion check.
-private struct CalendarZoomFlightFixture: View {
-    var phase: CalendarZoomTransitionState.Phase?
+private struct CalendarZoomOverlayFixture: View {
+    let zoom: CalendarZoomTransitionState
     let mounted: (CalendarPresentationState.Mode) -> Void
     let finished: (CalendarZoomTransitionState.ID) -> Void
 
     var body: some View {
-        if let phase {
-            CalendarZoomFlight(phase: phase) { _, mode in
+        if let phase = zoom.phase {
+            CalendarZoomOverlay(phase: phase) { _, mode in
                 Color.blue.onAppear { mounted(mode) }
             } completion: { finished($0) }
-                .transaction { $0.animation = nil }
         }
     }
 }

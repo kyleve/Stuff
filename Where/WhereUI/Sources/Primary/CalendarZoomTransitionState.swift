@@ -58,16 +58,25 @@ final class CalendarZoomTransitionState {
     enum Phase {
         case preparing(Source)
         case moving(Plan)
+        case fading(Source)
 
         var source: Source {
             switch self {
-                case let .preparing(source): source
+                case let .preparing(source), let .fading(source): source
                 case let .moving(plan): plan.source
+            }
+        }
+
+        var showsTiles: Bool {
+            switch self {
+                case .preparing, .moving: true
+                case .fading: false
             }
         }
     }
 
     private(set) var phase: Phase?
+
     /// Geometry changes on every scroll frame. Cache it without invalidating the
     /// calendar body; only starting or finishing a transition changes presentation.
     @ObservationIgnored private(set) var measurement: Measurement?
@@ -76,6 +85,29 @@ final class CalendarZoomTransitionState {
         self.measurement = measurement
         if let measurement {
             resolve(destination: measurement)
+        }
+    }
+
+    /// The mode change lays out the incoming scroll view. If it finishes without
+    /// usable frames, crossfade to the live calendar. Once the tiles are moving, their
+    /// own animation completion takes over.
+    func withModeChange(
+        style: WhereStylesheet.CalendarStyle.Overview,
+        finish: @escaping (ID) -> Void,
+        _ change: () -> Void,
+    ) {
+        var startedID: ID?
+        let animation = style.usesSpatialMotion ? nil : style.animation
+        withAnimation(animation, completionCriteria: .removed) {
+            change()
+            startedID = phase?.source.id
+        } completion: {
+            guard case let .preparing(source) = self.phase, source.id == startedID else { return }
+            withAnimation(style.animation, completionCriteria: .removed) {
+                self.phase = .fading(source)
+            } completion: {
+                finish(source.id)
+            }
         }
     }
 
