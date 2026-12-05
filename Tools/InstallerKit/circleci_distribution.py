@@ -13,6 +13,7 @@ import zipfile
 from Tools.InstallerKit.circleci_archive import ArchiveRequest, public_github_fetch
 from Tools.InstallerKit.installer_distribution import is_current
 from Tools.circleci_pipeline import (
+    ArchiveTimeout,
     ArtifactRedirects,
     artifact_url,
     CircleCI as PipelineClient,
@@ -120,6 +121,9 @@ def main(argv=None):
         if args.github_output:
             with args.github_output.open("a") as output:
                 print(f"outcome={outcome}", file=output)
+    except ArchiveTimeout as error:
+        error.report()
+        return 1
     except (
         OSError,
         ValueError,
