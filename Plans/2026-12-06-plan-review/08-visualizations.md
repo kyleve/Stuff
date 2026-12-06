@@ -71,7 +71,7 @@ Start with the permission comparison above. If each side lays out its graph inde
 
 Extract the pieces that prove useful into a small versioned Mr Review library. Start with graph drawing, comparison labels, step selection and variable changes. Have MrReviewUI resolve the figure’s typography, colors and motion settings from the window’s Broadway context. Pass these display values and selection IDs as data. Verify that a trait change restyles the figure while preserving the selected step. Keep TLA+ parsing, evidence checks and native actions outside these helpers. [Authors](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) can then reuse a trace interaction for a different kind of event.
 
-Ship pinned library assets and license notices with the app. Record the exact versions and asset digests in a release inventory. Include its identity in render caches. Use [local D3 assets](https://d3js.org/getting-started) and test with external networking disabled. Run `./attribution` and commit the report when adding dependencies.
+Ship pinned library assets and license notices with the app. Record the exact versions and asset digests in a release inventory. Include its identity in render caches. Use [local D3 assets](https://d3js.org/getting-started) and test with external networking disabled. Run `./attribution` and commit the report when adding dependencies. Check each bundled JavaScript library against [About](07-ios.md#about-and-credits). CreditKit’s current generator cannot discover vendored scripts. Include their pinned notices alongside the generated credits.
 
 ## Keep ordinary review actions working
 

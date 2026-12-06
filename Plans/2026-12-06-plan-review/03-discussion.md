@@ -56,6 +56,16 @@ Extend the [SwiftData stores](SYNC.md#what-swiftdata-stores) with pending sends 
 
 When offline, distinguish a draft from a deliberate queued comment and show that neither has reached the checkout. Save pending operations across relaunch. On reconnect preserve both independent comments on a still-open target, recover an acknowledged event by ID and pause an unsafe replay for review. Check newer discussion before resolving. Test a lost acknowledgement, a changed target, a resolved thread and an interrupted cache reset with pending sends. Race two devices sending the same shared draft version. Reconcile under the writer lock using the shared send identity, including after a crash between the file write and private receipt. Verify one durable event per accepted send and no implicit publication.
 
+## Inspect a pending send
+
+Extend the [DEBUG Inspector runtime](01-reader.md#persist-the-first-read) when the device starts holding irreplaceable work. A developer should be able to queue a comment offline, relaunch into Inspector and tell which draft, target and operation are waiting, even if regular startup is failing.
+
+Inspector supports deletion. For a store containing drafts or sends, show a protected, disposable local copy of the relevant records with its capture time. Build it from a consistent local read without starting sync. Keep it in a separate directory. Omit credentials and unnecessary message text. Keep the originals outside all configured file, defaults and recovery paths. Check pending erase requests from older builds before migrating the store. Report unavailable data if a safe copy cannot be made.
+
+Apply the [device access rules](SYNC.md#catch-up-without-a-gap) to inspection. Limit the copy to the permitted pairing and scope. Exclude it from sync and backup. Delete it after use or on detected revocation. A crash can bypass cleanup, so discard stale copies before launching either runtime.
+
+Test an unsynced draft alongside a queued send. Inspect offline, erase the inspection copy and return to regular mode. Verify the original draft survives, inspection sent nothing and reconnect delivers the queued operation exactly once. Separately, kill Inspector and revoke access. Verify the copy is gone on restart and revoked content stays inaccessible once revocation is detected. Repeat when adding new kinds of pending work.
+
 ## One conversation, two actions
 
 Use the [same composer](README.md#ask-now-or-add-to-batch) for an initial message and every follow-up. Make **Add to batch** the default, including for keyboard submission. Explain that plan discussion can be published later. **Ask now** requests a reply to this message alone. Keep it unavailable until [04](04-review.md#answer-one-question) can deliver it. Neither action changes the plan text.

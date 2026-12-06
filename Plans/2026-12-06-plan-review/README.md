@@ -60,6 +60,16 @@ Follow Where’s app structure from the first reader on iPhone, iPad and Mac Cat
 
 For example, open a plan from chat while the Mac mini is unreachable. The app can show the permitted cached copy and reconnect in the background. Open a second Catalyst window on a different review. Both use the same store and sync work. Each keeps its own selection, navigation and pending destination. [Startup and ownership](01-reader.md#start-the-app-with-lifecyclekit)
 
+### Shared app tooling
+
+We can adopt three more tools from Where as the app grows. The timing is provisional.
+
+| When | What to reuse |
+| --- | --- |
+| [01 · First reader](01-reader.md#6-wire-checks-into-the-repository) | Share SnapshotKit cases between previews and image tests. Start with the focused passage and figure, then add cases as new review surfaces arrive. |
+| [01 · First cache](01-reader.md#persist-the-first-read) and [03 · Pending sends](03-discussion.md#inspect-a-pending-send) | Like Where, let a developer relaunch straight into Inspector. Inspect a real cached read first. Extend inspection to drafts and delivery state when the app can write. |
+| [07 · About](07-ios.md#about-and-credits) | Use CreditKit to show the app’s credits and license notices offline. Generate and bundle Mr Review’s own report from 01 so dependency changes stay visible before About ships. |
+
 ## Native navigation and Liquid Glass
 
 Give both platforms one Mr Review stylesheet in Broadway. Use it for document typography, diff lines, focus marks, criticality, guidance and discussion. A critical change keeps its meaning as the available space, appearance and accessibility settings change. [Content styling](01-reader.md#style-review-content-with-broadway)
@@ -462,7 +472,7 @@ WhereUI resolves its own stylesheet from Broadway and tests propagation through 
 
 ### What we can reuse for persistence
 
-[Inspector](../../Shared/Inspector/README.md) already browses explicitly registered SwiftData schemas. [Where](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift) runs it in a separate debug mode. [PeriscopeStore](../../Shared/Periscope/PeriscopeCore/Sources/Store/PeriscopeStore.swift) exposes a container factory and tests schema parity. These are concrete reuse points for [01](01-reader.md#persist-the-first-read). Inspector has destructive controls and UI dependencies. Keep it out of the headless service and exercise the schemas on disposable data. The service and Catalyst build still need their own compatibility checks.
+[Inspector](../../Shared/Inspector/README.md) already browses explicitly registered SwiftData schemas. [Where](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift) runs it in a separate debug mode. [PeriscopeStore](../../Shared/Periscope/PeriscopeCore/Sources/Store/PeriscopeStore.swift) exposes a container factory and tests schema parity. These are concrete reuse points for [01](01-reader.md#persist-the-first-read). Inspector has destructive controls and UI dependencies. Keep it out of the headless service. Exercise destructive operations on disposable data and protect pending work when inspecting the device. The service and Catalyst build still need their own compatibility checks.
 
 ### Ordering and recovery
 
@@ -558,6 +568,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-28 · Closed, December 6, 2026.** The owner chose Where’s general structure for both app destinations, including LifecycleKit startup, a Core and UI split and Broadway for custom styles. R-23 and R-24 apply throughout. The module paths and exact launch steps are proposals to verify in 01. [App structure](#app-structure)
 
+### Shared tooling guidance
+
+**Q-29 · Closed, December 6, 2026.** The owner suggested CreditKit for About, Where’s launch-time Inspector and SnapshotKit for testing. Treat these as [implementation guidance](#shared-app-tooling) for the shared app. Revisit the proposed timing as each feature lands.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -579,11 +593,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Share Swift code and reuse SwiftData tooling.** Chose Swift for the service and CLI. Mapped private state to separate SwiftData stores and documented how to inspect them, recover interrupted saves and upgrade devices independently. Git and GitHub retain their review records.
 - **2026-12-06 · Group illustrations.** Moved the diagrams into `illustrations/` so the plan directory is easier to scan. The artwork is unchanged.
 - **2026-12-06 · Follow Where’s app structure.** Assigned startup to LifecycleKit, client services to Core and presentation to UI. Added Broadway styling, window ownership and checks for offline launch, trait changes and native controls on both platforms.
+- **2026-12-06 · Stage the shared app tooling.** Share preview and test examples from the first screen. Extend debug inspection as local state grows. Keep credits current from the first build so the About screen can wait.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Revised the iOS and Catalyst plan around Where’s app structure. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-28](#app-structure-decision) · [Later decisions](#later-decisions)
+- **Stage** · Mapped Where’s shared tooling to the first reader, queued sends and delivery. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-29](#shared-tooling-guidance) · [Later decisions](#later-decisions)
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -627,5 +642,7 @@ For the December 6 guidance revision from `5155cce6d`, we followed both authors 
 For the December 6 Swift revision from `a7a1931c1`, we checked R-23 and R-28–30 against the package graph, Inspector, Periscope and the existing sync rules. Independent review identified two gaps. Recording a revision must work while the service owns its private store. A failed lightweight history check must reach a required CI result. Added both cases, checked links and dependencies and inspected the new storage illustration. Revisited 01 and 02 for execution in sequence. Both remain ready. No package resolution, store migration, process locking or platform build was attempted for this planning change.
 
 For the December 6 app structure revision from `f91a834f3`, we traced Where’s process startup, session presentation and stylesheet lookup into 01 and the installed checks in 07. Independent review identified a session that finishes local work before its first scene activates. Added explicit foreground promotion and a check for interrupted launch from a link. The shared test host disables multiple scenes, so the two-window check uses the installed Catalyst app. Checked links, dependency order and the rendered illustration. The first two phases remain ready in sequence. Verify the actual target graph, session behavior and Broadway propagation during implementation.
+
+For the December 6 tooling revision from `00b5837a6`, we traced Where’s launch selection and About screen to the shared modules. Independent review caught an inspection copy that could survive a crash. Added cleanup before either runtime starts and a revocation check. Checked snapshot target boundaries, Inspector deletion paths, attribution ownership, links and phase order. Phases 01 and 02 remain ready in sequence. Verify the bundled notices, captures and debug launches in the app during implementation.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

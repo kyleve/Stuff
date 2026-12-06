@@ -51,6 +51,12 @@ Rehearse a changed PR head while backgrounded, a reply on a removed line, a code
 
 Rehearse the [app structure](README.md#app-structure) on the installed iOS and Catalyst builds. Cold-open a chat link during startup, return from background offline and reconnect. Open two Catalyst windows on different reviews. Close one during refresh and verify the other retains its destination and draft. Change text size, appearance and contrast while a discussion is visible. Check Broadway styling through the sheet and native selection surface, including distinct focus, guidance and criticality markers. Exercise Liquid Glass toolbar overflow in the same session.
 
+## About and credits
+
+Use [CreditKit](../../Shared/CreditKit/README.md) for the About screen on iOS and Catalyst. Follow Where’s [bundle loader](../../Where/WhereCore/Sources/About/AppAttribution.swift) and [About view](../../Where/WhereUI/Sources/Settings/AboutSettingsView.swift). Load the app’s own `AttributionManifest` in MrReviewCore. In MrReviewUI show the installed version and build, group shipped libraries separately from development tools and let the reviewer open each full license notice offline.
+
+Check the actual bundled resource in an [app-hosted test](../../Where/Where/Tests/AppAttributionTests.swift). Surface a missing or unreadable report. Let `./attribution --check` verify freshness. Use a small SnapshotKit fixture with a long credit to check wrapping. Verify navigation to a notice on both installed builds and confirm release builds offer no Inspector launch option.
+
 ## Verify installation and updates
 
 Keep the [single target](README.md#product-name-and-identifiers) in [Apps/Project.swift](../../Apps/Project.swift). The proposal uses `MrReview` and base bundle ID `com.stuff.mrreview`. Check the generated identifiers, signing, entitlements, API connectivity and scheme registration on each installed product. [RegionViewer](../../Where/RegionViewer/README.md#running-it) demonstrates opting into Catalyst per target and documents an SDK mismatch that can break launch. Launch on the intended Mac even when compilation succeeds.
