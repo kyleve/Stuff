@@ -10,7 +10,7 @@ The **Inbox is the v1 home screen** for plan and PR review. Deliver [US-14 and R
 
 ## Whose turn is it?
 
-![Illustrative inbox. A reply needs the owner, a batch still needs requesting, a PR has work left, a worker is answering and a reminder is snoozed. Opening the reply reveals the original question.](inbox.svg)
+![Illustrative inbox. A reply needs the owner, a batch still needs requesting, a PR has work left, a worker is answering and a reminder is snoozed. Opening the reply reveals the original question.](illustrations/inbox.svg)
 
 | Section | Why an item appears | Where it opens |
 | --- | --- | --- |

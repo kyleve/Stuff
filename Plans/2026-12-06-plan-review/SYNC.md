@@ -4,7 +4,7 @@ Start a reply on your Mac. Pick up your phone, tap **Continue reviewing** and fi
 
 This is the shared v1 design for [R-28 through R-30](README.md#requirements). The [numbered phases](README.md#execution-order) own delivery. Endpoint names, storage choices and the example values below are proposals.
 
-![Illustrative interruption. The phone sends a comment, loses the acknowledgement, then uses REST to catch up from its saved cursor and confirm the original save. A socket hint lets the desktop fetch the same comment.](sync.svg)
+![Illustrative interruption. The phone sends a comment, loses the acknowledgement, then uses REST to catch up from its saved cursor and confirm the original save. A socket hint lets the desktop fetch the same comment.](illustrations/sync.svg)
 
 ## One API on the Mac mini
 

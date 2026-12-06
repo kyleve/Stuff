@@ -10,7 +10,7 @@ Deliver [US-13 and R-26](README.md#requirements) locally for standalone plans, e
 
 ## What comes back into view?
 
-![Illustrative return to a review. Retry logic opens at the latest edit, an unchanged section stays reviewed, a changed skip returns and unseen tests open in full.](incremental.svg)
+![Illustrative return to a review. Retry logic opens at the latest edit, an unchanged section stays reviewed, a changed skip returns and unseen tests open in full.](illustrations/incremental.svg)
 
 Offer **Mark reviewed**, **Skip** and **Mark unreviewed** on plan sections, files and individual hunks. Allow undo. Show mixed progress within a file. A file action must state its scope and disclose folded or skimmed changes before including them. Keep unavailable material outstanding. Opening, scrolling, commenting, folding and following a link make no marks.
 

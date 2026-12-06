@@ -14,7 +14,7 @@ This post-v1 outline owns [US-16 and R-31–32](README.md#requirements). The own
 
 In [PR #263](https://github.com/kyleve/Stuff/pull/263), open **Visualize folder** on `Where/Specifications/TrackingReconciliation`. Just two files changed there. The six unchanged case configurations tell us what the author asked TLC to check. Include them as context. Show the comparison endpoints, the question the model asks, its processes, the cases and the limits of available evidence.
 
-![Proposed model comparison for the actual TLA+ to PlusCal migration. The old action and new labeled step each handle the same two branches of a permission response. The reviewer can inspect guards, effects and source on either side.](model-diff.svg)
+![Proposed model comparison for the actual TLA+ to PlusCal migration. The old action and new labeled step each handle the same two branches of a permission response. The reviewer can inspect guards, effects and source on either side.](illustrations/model-diff.svg)
 
 Choose the permission step, then **Source**. Inspect the [old action](https://github.com/kyleve/Stuff/blob/4a3b56beeb489bdc2f85ae45921464be0f4010fb/Where/Specifications/TrackingReconciliation/TrackingReconciliation.tla#L101-L112) beside the [new process](https://github.com/kyleve/Stuff/blob/3f22b9e022e53678fb06e8b6d49039cf1c4cd27f/Where/Specifications/TrackingReconciliation/TrackingReconciliation.tla#L106-L119). Both branches are within one modeled atomic step on each side. The grouping in the sketch is a human comparison. A similar name or passing cases cannot establish semantic equivalence.
 
@@ -90,7 +90,7 @@ Start from the [repository convention](../../Where/Specifications/README.md). Di
 
 ## Step through a counterexample
 
-![Actual eight-state broken case, summarized for review. The older enable completes last and sets published to On while the requested, stored and active values remain Off.](model-trace.svg)
+![Actual eight-state broken case, summarized for review. The older enable completes last and sets published to On while the requested, stored and active values remain Off.](illustrations/model-trace.svg)
 
 Select **broken** and step from state 7 to 8. The older enable finishes after the stop. Both commands are now done. The UI says On while recording is Off, violating [CorrectAtQuiescence](../../Where/Specifications/TrackingReconciliation/TrackingReconciliation.tla). This is the intended failure of the broken control. In **stale-reachability**, the separate witness ends when a late permission result is rejected. That establishes that the rejection branch was exercised.
 

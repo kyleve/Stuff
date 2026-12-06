@@ -51,7 +51,7 @@ If a note changes or is withdrawn, trace every affected criterion to its remaini
 
 ## Review a batch
 
-![Local and pushed copies diverge when you resolve a thread. A requested push shares the resolution without creating v3.](review-states.svg)
+![Local and pushed copies diverge when you resolve a thread. A requested push shares the resolution without creating v3.](illustrations/review-states.svg)
 
 Use a native toolbar action and confirmation sheet under the [shared navigation contract](README.md#native-navigation-and-liquid-glass). **Review batch** previews outstanding requests, affected threads, guidance changes and the saved discussion eligible for publication, including immediate exchanges. Distinguish pending answers from pending edits. Show the checkout, branch and proposed commit and push. **Request review and push** hands those exact inputs to the authorized planning agent. Keep this authority separate from the reply worker. Where there is no authorized connection, offer **Copy batch request** for chat and show that delivery is still pending. Support the same request directly in chat with the server stopped. Opening the preview or adding an item cannot start that pass.
 

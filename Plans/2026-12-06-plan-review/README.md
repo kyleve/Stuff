@@ -29,7 +29,7 @@
 
 Open Mr Review on either device. The **Inbox** is home in v1. See which replies need a decision, what is ready to read, where the agent is still working and what you set aside. Choose a reason to go straight to the conversation, batch or remaining change. **All reviews** includes quiet plans and PRs. A chat link still opens its exact destination.
 
-![Illustrative inbox and selected reply. The owner can decide what to do with the answer, request a different batch, resume a PR or come back to a reminder.](inbox.svg)
+![Illustrative inbox and selected reply. The owner can decide what to do with the answer, request a different batch, resume a PR or come back to a reminder.](illustrations/inbox.svg)
 
 In this example you have read the answer about the interrupted download. It stays under **Waiting on me** because you still have a decision to make. Reading, snoozing and resolving have separate effects. [The inbox plan](04e-inbox.md) explains how both devices share reminders and unread state, what alerts can tell you and which reviews each device may see.
 
@@ -39,7 +39,7 @@ Start a review on your Mac. On your phone, **Continue reviewing** shows the last
 
 Both apps read and write through the Mac mini’s REST API. A WebSocket tells connected apps when to fetch changes. After a missed update, the app asks for everything since its last saved position in the change history. Each device keeps a private cache and a queue for work awaiting delivery.
 
-![Illustrative recovery after the phone misses a save confirmation. The desktop fetches the new comment immediately. The phone confirms the same save after reconnecting.](sync.svg)
+![Illustrative recovery after the phone misses a save confirmation. The desktop fetches the new comment immediately. The phone confirms the same save after reconnecting.](illustrations/sync.svg)
 
 The [sync design](SYNC.md) covers offline reading, draft conflicts, changes made directly in Git or GitHub and recovery after restarts. A comment marked **On this device** still needs to reach the Mac. Check pending sends before sign-off. Native alerts can report activity the app has observed. Remote push delivery waits until after v1.
 
@@ -47,7 +47,7 @@ The [sync design](SYNC.md) covers offline reading, draft conflicts, changes made
 
 Imagine reading a plan for offline city guides. The diagram shows a successful download. You highlight a sentence and ask what happens if the train goes through a tunnel. Later, you ask the agent to review your comments. It changes the plan, draws the failure path and replies where you asked. You can go back to the original, see exactly what changed and decide whether the answer is good enough.
 
-![Illustrative Mr Review page showing deleted and added text, the revised download diagram, an agent reply and one thread awaiting your decision](reader.svg)
+![Illustrative Mr Review page showing deleted and added text, the revised download diagram, an agent reply and one thread awaiting your decision](illustrations/reader.svg)
 
 *Illustrative content and interaction.* All reader sketches show information and behavior. Use the [native controls below](#native-navigation-and-liquid-glass) for their final appearance, including the title bar, toolbars, menus and buttons. You are comparing two named revisions. The yellow mark connects a passage to the discussion after reattachment. Turn off changes to read v2 cleanly, or choose **Latest draft** to follow work in progress. The reply leaves one thread open.
 
@@ -76,7 +76,7 @@ Keep plan text, figures, code and discussion legible on ordinary content surface
 
 A reviewer resolves “Can this work offline?” after agreeing to bundle D3 and Dagre. Weeks later, a different agent starts the viewer. It should see that decision and a pointer left by the planning agent without reading every closed thread.
 
-![Illustrative Mr Review guidance. After Kyle resolves the thread, the next agent sees the phase 08 requirement to bundle D3 and Dagre locally beside a planning agent’s tip for testing offline.](guidance.svg)
+![Illustrative Mr Review guidance. After Kyle resolves the thread, the next agent sees the phase 08 requirement to bundle D3 and Dagre locally beside a planning agent’s tip for testing offline.](illustrations/guidance.svg)
 
 Use **Add guidance** on the plan, a phase, a section, selected text or a figure. Both reviewers and agents can leave notes proactively. Use focus areas to direct attention during review, threads for a conversation and guidance for something worth carrying into later work. They can share a target.
 
@@ -94,7 +94,7 @@ The proposed default gives agents discretion to add hints and preferences immedi
 
 A focus area tells the reviewer **where to look and what to judge**. The [list near the top of this plan](#review-focus) is a working Markdown example. Follow its links in an ordinary Git viewer. In Mr Review, each placed item also highlights the relevant passage, figure or code change. Read the question in the margin and move to the previous or next target. A focus area can be useful before anyone has commented.
 
-![Same illustrative download plan at the same scale. Two marked passages stay visible in Focus only. Four other paragraphs collapse into three gaps. One gap still shows its open discussion.](focus.svg)
+![Same illustrative download plan at the same scale. Two marked passages stay visible in Focus only. Four other paragraphs collapse into three gaps. One gap still shows its open discussion.](illustrations/focus.svg)
 
 Start with the complete document and labeled highlights. Turn on **Focus only** to read the targets together in document order. Keep their headings, reasons and necessary context, including captions and both sides of a replacement. Show where material was folded and how much. Expand one gap, follow a thread into it or restore the full page at the same passage. Keep the series list available when the targets span pages. The reviewer chooses whether to collapse anything.
 
@@ -116,7 +116,7 @@ Suppose you’re reading v2 and wonder whether a phone can hold both guides duri
 | **Ask now** | Ask the Mac to investigate this question and reply here. Keep the page stable and leave the other three edits alone. |
 | **Review batch** | Inspect queued work and the discussion that will travel with it. Explicitly request a pass to answer, revise and publish together. |
 
-![Illustrative Mr Review conversation about storage. Ask for an explanation, queue a follow-up change in the same thread and decide when to resolve it.](ask-now.svg)
+![Illustrative Mr Review conversation about storage. Ask for an explanation, queue a follow-up change in the same thread and decide when to resolve it.](illustrations/ask-now.svg)
 
 If the answer settles your question, resolve it. If it exposes a gap, write “Please add that case to the diagram and test it” and choose **Add to batch** in that thread. The batch now has four items. The agent sees the reasoning, makes the agreed edits together and links the revision. You can also ask about an existing queued item without losing the requested edit.
 
@@ -155,7 +155,7 @@ Keep the original diff order. Change how much of each edit the reviewer sees at 
 | **Skim** | Show the changes in a compact preview with less surrounding context. |
 | **Unimportant** | Collapse the change into an expandable row. |
 
-![Illustrative rules on the same landed diff. The critical upgrade stays in place, the regular upgrade looks unchanged, the manifest has a compact preview and snapshots and hashes fold.](pr-review.svg)
+![Illustrative rules on the same landed diff. The critical upgrade stays in place, the regular upgrade looks unchanged, the manifest has a compact preview and snapshots and hashes fold.](illustrations/pr-review.svg)
 
 *Illustrative UI, measured counts.* Both panels use the [landed change](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c) and the same scale. They summarize pairs of changed lines and omit unchanged context. The [example settings](04b-diff-rules.md#repository-defaults) and [reproduction commands](04b-diff-rules.md#reproduce-the-example) show how to repeat the comparison. A changed hash can point to different code and a snapshot can reveal a regression. **Show everything** restores the complete comparison.
 
@@ -177,7 +177,7 @@ Criticality is a reusable reading preference. [Review focus](#read-just-the-focu
 
 Mark a plan section, file or hunk **Reviewed** or **Skipped**. Leave the rest unseen. When you return, pick up where you stopped or step through what remains. Each item remembers its own last review. An unrelated edit or rebase should leave your progress intact.
 
-![Illustrative Monday and Tuesday review of the same four items. One reviewed edit and one skipped image changed. The untouched tests still need a first read.](incremental.svg)
+![Illustrative Monday and Tuesday review of the same four items. One reviewed edit and one skipped image changed. The untouched tests still need a first read.](illustrations/incremental.svg)
 
 [Incremental review](04d-incremental-review.md) keeps the full comparison available. A folded item stays unseen until you act. A skipped item comes back if it changes. Open discussions still count even on unchanged material. Personal progress has no effect on sign-off.
 
@@ -190,7 +190,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | A recurring file type or a folder whose files belong together | Select a built-in viewer with inherited `.mrreview` settings. The first one explains TLA+ and PlusCal protocols, compares changes and steps through available counterexamples. |
 | An explanation specific to this proposal | Bundle HTML, JavaScript and assets with an ordinary readable fallback. Link the figure inline in plan Markdown or the PR body. Optionally offer it beside selected files and folders. |
 
-![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](model-trace.svg)
+![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](illustrations/model-trace.svg)
 
 [08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) bundles D3 and Dagre in the app. Start with the TLA+ viewer and extract reusable ways to compare graphs, step through a trace and inspect variables. [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) makes those helpers and the underlying libraries available to authors in an isolated web view. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
 
@@ -245,7 +245,7 @@ Verify effective identifiers and signing for each built destination. Keep the ex
 
 The owner runs the agent on an always-on Mac mini and already has Tailscale on every device. With private access enabled, the phone can reach the same uncommitted draft the agent is editing. A plan comment sent from the train counts toward the open total as soon as the Mac saves it in the designated worktree. If the connection drops, the phone retains the pending send and verifies the outcome before claiming success.
 
-![One Mac mini API. The Mac Catalyst app uses loopback and the paired iPhone reaches it privately through Tailscale. Git and the agent stay on the Mac.](private-review.svg)
+![One Mac mini API. The Mac Catalyst app uses loopback and the paired iPhone reaches it privately through Tailscale. Git and the agent stay on the Mac.](illustrations/private-review.svg)
 
 The API owns access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
@@ -257,7 +257,7 @@ Use Swift for the Mac service, agent CLI and shared app. Start with Hummingbird 
 
 Use **SwiftData** for private persistence on the Mac and in each app installation. This lets us reuse the repository’s [Inspector](../../Shared/Inspector/README.md) and established store and test patterns. Save threads in the checkout immediately and publish them through Git on request. A draft waiting on the phone belongs to that installation until delivered. The [storage design](SYNC.md#what-swiftdata-stores) explains how the two writes survive a crash.
 
-![Proposed Mr Review storage. Each app has a local SwiftData store and talks to the Mac service. The Mac keeps private state in SwiftData, plan review in Git and submitted code review on GitHub.](persistence.svg)
+![Proposed Mr Review storage. Each app has a local SwiftData store and talks to the Mac service. The Mac keeps private state in SwiftData, plan review in Git and submitted code review on GitHub.](illustrations/persistence.svg)
 
 This choice fits the always-on Mac mini. Plan on replacing SwiftData and Mac-specific services if we later target a Linux host. Keep those dependencies behind the operations used by the service so a different host could preserve the API and Git format. No second host or database backend is planned.
 
@@ -555,6 +555,7 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Reuse the protocol viewer’s drawing tools.** Selected local libraries so authors can share interactions without copying dependencies into each diff. Pin the release used by a figure so an app update cannot silently change an older review.
 - **2026-12-06 · Keep instructions after discussion closes.** Added reviewer and agent guidance to 03–04 and carried it through handoff and completion. A later agent can distinguish a useful lead from an agreed constraint and see where each came from. Aligned 01–04 with [the merged CI policy](https://github.com/kyleve/Stuff/pull/666) so checking review records can stay lightweight on documentation changes.
 - **2026-12-06 · Share Swift code and reuse SwiftData tooling.** Chose Swift for the service and CLI. Mapped private state to separate SwiftData stores and documented how to inspect them, recover interrupted saves and upgrade devices independently. Git and GitHub retain their review records.
+- **2026-12-06 · Group illustrations.** Moved the diagrams into `illustrations/` so the plan directory is easier to scan. The artwork is unchanged.
 
 ## Planning checkpoint
 
