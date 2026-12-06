@@ -233,7 +233,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
-| 1 | [Build the API and native reader](01-reader.md) · ready | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
+| 1 | [Build the API and native reader](01-reader.md) · executing | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
 | 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
@@ -656,9 +656,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 ## Planning checkpoint
 
-- **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Applied the phase 01 and 02 review and narrowed pre-release updates to matching builds. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-31](#final-reader-and-history-review) · [Q-32](#pre-release-scope) · [Later decisions](#later-decisions)
-- **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
+- **Operation** · Execute phases 01 and 02, authorized December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Started 01 on `codex/mr-review-reader` above the reviewed plan at `f98e67910`. The three PR comments remain answered and open for the owner. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-31](#final-reader-and-history-review) · [Q-32](#pre-release-scope) · [Later decisions](#later-decisions)
+- **Ownership** · In the same worktree, the documents agent owns portable input and history, the host agent owns the service and CLI, and the client agent owns the app. The coordinating agent owns contracts, rendering, guidance, CI, integration, review and publication. Each returns changes and checks to the coordinator.
+- **Next** · Verify the first complete read and the [phase 01 checks](01-reader.md#acceptance-and-verification). Recheck the input map before building 02. Later phases remain outside execution scope.
 
 ## Plan review
 
@@ -710,4 +711,4 @@ On December 6 at 22:44 UTC we checked [PR #665](https://github.com/kyleve/Stuff/
 
 Two local probes informed the revised checks. Git invoked a configured filesystem monitor during a status read in a disposable checkout. The CI evidence matcher rejected a simulated passing history job alongside skipped workers. Added both cases, stale capture retries and reconciliation after a fork. Independent review also identified an offline phone reset after the Mac accepted a send. Phase 06 now checks the original outcome and retires the old grant. Verified links, focus placement, examples and dependencies. Build matching, destructive reset, archive recovery and revised CI behavior still need implementation evidence.
 
-Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.
+Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. Execution evidence belongs in the numbered plans below their acceptance criteria.

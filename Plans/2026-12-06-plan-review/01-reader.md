@@ -1,6 +1,6 @@
 # 01 — Read plans through the Mac API in Mr Review
 
-- **Status** ready
+- **Status** executing
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
@@ -322,8 +322,8 @@ December 6, 2026 · The owner approved the review findings. [Serve the checkout]
 - [ ] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
 
-No execution evidence or implementation PR yet.
+December 6, 2026 · Began implementation from the reviewed plan at `f98e67910`. Checked the open planning PR and all three replies before starting.
 
 ## Resume point
 
-Await authorization. Recheck current guidance, tooling pins and CI paths, then prove the smallest end-to-end read and interrupted catch-up alongside the authoring example. Revisit 02 using the actual set of supported inputs.
+Continue on `codex/mr-review-reader`. Prove the smallest end-to-end read and interrupted catch-up alongside the authoring example. Revisit 02 using the actual set of supported inputs.
