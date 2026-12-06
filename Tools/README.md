@@ -198,8 +198,11 @@ An empty diff, unavailable history, or classification error selects full CI and 
 The existing `NO-CI` title marker remains available for prototypes.
 
 GitHub runs one Linux classification job and checks agent guidance before skipping the existing required jobs for documentation-only PRs.
-That job checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+That job checks out full history without LFS objects and installs the pinned Ruby with mise hooks disabled.
+It also [checks named Mr Review revisions](ci_review_history.py) against their Git parents and earlier PR heads, including displaced heads from the PR timeline.
+When the tree contains revisions, a pinned Linux Swift image reconstructs them from Git blobs. Full checks also run the portable tests. A plan edit can still skip Apple builds.
+Before committing a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
+If classification or validation fails, the required jobs run. Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -222,7 +225,7 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
-- GitHub checks guidance, lint, attribution and architecture. It runs the [Mac checks](../MrReview/Tools/test.rb) and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
+- GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../MrReview/Tools/test.rb) and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
