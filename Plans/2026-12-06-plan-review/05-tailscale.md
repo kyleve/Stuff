@@ -14,11 +14,17 @@ Keep the API listener on loopback. Opt in on the Mac mini to [Tailscale Serve](h
 
 Extend the [sync design](SYNC.md) to the paired connection for [R-28–30](README.md#requirements). Both clients initiate connections to the same Mac service. Verify authenticated REST and the secure WebSocket upgrade through Serve on the actual tailnet. Block the upgrade in a test and prove REST polling and writes still work. Neither app needs a webhook.
 
-Add opt-in `launchd` supervision for the Swift executable. Start with a per-user LaunchAgent on the Mac mini. Document login requirements, trusted executable and checkout paths, Keychain availability, setup, status, graceful stop, restart and removal alongside `./mr-review`. Keep foreground operation available. Exercise logout, reboot and a crash during a save. Suspend automatic restart for direct CLI access that needs [exclusive store ownership](SYNC.md#what-swiftdata-stores). Check [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) independently. Prevent a surviving proxy from exposing another process that reuses a port. Preserve unrelated routes. Document any login or recovery steps. Exclude public Funnel and a LAN listener.
-
 Restrict the tailnet policy. Extend 01’s out-of-band pairing to verify the same service identity over HTTPS. A proposed flow has the owner initiate pairing on the Mac, compare a short-lived challenge on both devices and approve that device. Bind its revocable credential to this service. Refuse replay, expiry and an unexpected service identity. List paired devices and allow individual revocation. Resolve the mechanism in Q-07.
 
 Recheck authorization on reads, writes, retries and queued work. A direct loopback caller can forge forwarded identity headers. Tagged devices may lack user identity. Never trust those headers alone. Protect session secrets on each device. Keep credentials, private addresses and machine paths out of tracked files, GitHub links and application logs. Review the proposed DNS name before requesting HTTPS. [Certificate transparency](https://tailscale.com/docs/how-to/set-up-https-certificates#machine-names-in-the-public-ledger) can publish it.
+
+## Run the same service under launchd
+
+Reuse [01’s Mac runtime](01-reader.md#start-and-stop-the-mac-process) and command with explicit configuration. The job owns process restart. The Swift service owns readiness, requests and shutdown. A running job can still be waiting on the Keychain or recovering its store. Show those states in local status. Limit repeated restarts on persistent failure and give the operator a recovery step.
+
+Add opt-in `launchd` supervision for the Swift executable. Start with a per-user LaunchAgent on the Mac mini. Document login requirements, trusted executable and checkout paths, Keychain availability, setup, status, graceful stop, restart and removal alongside `./mr-review`. Keep foreground operation available. Exercise logout, reboot and a crash during a save. Suspend automatic restart for direct CLI access that needs [exclusive store ownership](SYNC.md#what-swiftdata-stores). Check [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) independently. Prevent a surviving proxy from exposing another process that reuses a port. Preserve unrelated routes. Document any login or recovery steps. Exclude public Funnel and a LAN listener.
+
+Compare foreground and supervised runs against the same checkout and credentials. Verify service identity, actual readiness and reconnection after termination. Capture supervised stdout, stderr and logging sinks on success and failure. Check that none contains the fixture’s private paths, review text, links or credentials. Try a second foreground host and a private command during restart. Neither may bypass the store lock. Stop supervision, run the command directly, then restart and verify the result from both apps.
 
 ## Limit what the phone can reach
 

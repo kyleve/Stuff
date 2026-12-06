@@ -33,6 +33,8 @@ A temporary override can survive app restarts on the Mac for the open PR. Revali
 
 ## Recover work without repeating it
 
+Run compatibility fixtures through the [Mac service library](01-reader.md#compose-the-mac-service) and its adapters. Compare direct and forwarded local commands with equivalent authority. Include denied cases for paired clients. When upgrading a supervised host, test an older local command meeting a newer service. Fail explicitly on incompatible commands and preserve pending operations. A version mismatch cannot grant direct access to an occupied store.
+
 Retain one authority on the Mac for validation, authorization, placement and writes. Keep [03’s writer rules](03-discussion.md) across app and CLI use. Recheck permission even on status reads and retries. Bind each operation ID to actor, destination, expected state and exact input. Return the recorded result for an identical retry. Reject conflicting reuse or stale new actions while preserving typed text.
 
 Define how long results survive, including restarts and upgrades. If an outcome cannot be established, make reconciliation explicit before retry. Test storage migration and interrupted upgrades against earlier files and outstanding requests. Preserve readable Git history and document a safe recovery route if downgrade is unsupported.

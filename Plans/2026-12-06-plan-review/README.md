@@ -1,12 +1,13 @@
 # Mr Review
 
-[App structure](#app-structure) · [Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[App structure](#app-structure) · [Mac service structure](#mac-service-structure) · [Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
 - [How does a second window open?](01-reader.md#start-the-app-with-lifecyclekit) Trace a link that launches the app, then open another review. Check which work runs once and which state belongs to the receiving window.
+- [Who owns the Mac store?](01-reader.md#compose-the-mac-service) Follow the same operation from a paired app and the local command. Try it while the service is stopping. Check which work needs the store at all.
 - [Where does a save become durable?](SYNC.md#what-swiftdata-stores) Follow an offline comment from the phone to the Mac. Check what survives if the service stops after writing the thread but before recording the receipt.
 - [Who can leave instructions?](04-review.md#use-guidance-during-work) Follow a reviewer’s requirement and an agent’s hint into a fresh implementation session. Check when an agent suggestion becomes binding.
 - [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
@@ -269,9 +270,19 @@ The owner runs the agent on an always-on Mac mini and already has Tailscale on e
 
 ![One Mac mini API. The Mac Catalyst app uses loopback and the paired iPhone reaches it privately through Tailscale. Git and the agent stay on the Mac.](illustrations/private-review.svg)
 
-The API owns access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
+The Mac service controls app access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
 Start with one selected series in 01. [04e](04e-inbox.md) brings explicitly selected reviews together under the same service identity. [05](05-tailscale.md) exposes only the subset authorized for the paired device. See [Q-08](#later-decisions). [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+
+## Mac service structure
+
+Give the Mac mini its own small entry point and service library, following Where’s separation of startup from day-to-day operations. The proposed `MrReviewServiceCore` serves both the CLI and the API. It owns review behavior on the Mac. The app’s `MrReviewCore` owns the client session. Both use the same portable rules and API values.
+
+![Proposed Mr Review service structure. The app reaches the running Mac service. Local commands share its operations. Only one process can own the private store. Checkout commands can run independently.](illustrations/service-structure.svg)
+
+For example, an agent can record a named revision while the phone is reading the draft. That command needs the checkout and its series lock. The service notices the revision and the phone can fetch it. Looking up a private delivery receipt needs the Mac store. The local command asks the running service or, when stopped, takes exclusive ownership for the duration of the command.
+
+Reuse Where’s way of assembling focused services, injecting test dependencies and waiting for work to stop. Try PeriscopeCore directly for diagnostics. Keep LifecycleKit driving the app. On the Mac, use typed startup steps and give [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) responsibility for the running process. A stop must release the store and exit cleanly. [Proposed wiring and checks](01-reader.md#compose-the-mac-service) · [Supervision in 05](05-tailscale.md#run-the-same-service-under-launchd)
 
 ## Swift and SwiftData
 
@@ -386,7 +397,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both in 01. Follow Where’s thin app, Core and UI split. Use LifecycleKit and LifecycleKitUI for launch. Share operations and wire values. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both in 01. Follow Where’s thin app, Core and UI split. Use LifecycleKit and LifecycleKitUI for app launch. Share Mac operations between CLI and API. Share wire values with the app. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-24 | Use Broadway stylesheets for custom content and native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-26 | Mark, skip or reset sections, files and hunks. Resume on either device. Preserve unchanged marks across unrelated edits and rebases. Compare each changed item against its own last review, surface changed skips and show unseen work in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
@@ -469,6 +480,14 @@ The [checker](../../Tools/tla_check.py) keeps its generated module, summary and 
 Where selects the regular or Inspector runtime before constructing services. Its regular runtime owns the runner. WhereUI assembles a typed launch plan and renders the resulting session with a lifecycle container. WhereCore supplies services. This gives us a working example for opening the client store once and keeping window navigation independent. [App runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift) · [Launch plan](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Session presentation](../../Where/WhereUI/Sources/WhereSessionLaunch.swift) · [Services](../../Where/WhereCore/Sources/WhereServices.swift)
 
 WhereUI resolves its own stylesheet from Broadway and tests propagation through a hosted view. Mr Review can use the shared packages with its own review semantics. [Where stylesheet](../../Where/WhereUI/Sources/Shared/WhereStylesheet.swift) · [Stylesheet tests](../../Where/WhereUI/Tests/WhereStylesheetTests.swift)
+
+### What carries over to the Mac service
+
+[WhereServices](../../Where/WhereCore/Sources/WhereServices.swift) builds a group of focused services with production and test dependencies. [A second entry point](../../Where/WhereCore/Tests/WhereServices+IntentsTests.swift) exercises the same collaborators. [Shutdown](../../Where/WhereCore/Sources/WhereShutdownable.swift) is terminal and safe to repeat. Adapt those patterns locally. Keep the Mac executable independent of Where, scene state and UI packages.
+
+[LifecycleKit](../../Shared/LifecycleKit/README.md) has valuable typed ordering. Its runner coordinates foreground promotion and relaunches after successful teardown. A server instead needs to handle termination during startup, drain work and return an exit status. Use one supervisor for signals and running tasks. Revisit direct reuse of startup steps only if it simplifies that ownership.
+
+[PeriscopeCore](../../Shared/Periscope/PeriscopeCore/README.md) separates structured events and spans from presentation. Verify the native macOS target and macros before adopting it. Its [OSLog sink](../../Shared/Periscope/PeriscopeCore/Sources/Pipeline/OSLogSink.swift) makes early redaction important. Its [store contract](../../Shared/Periscope/PeriscopeCore/AGENTS.md) rules out a shared on-disk log store with concurrent CLI writers.
 
 ### What we can reuse for persistence
 
@@ -572,6 +591,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-29 · Closed, December 6, 2026.** The owner suggested CreditKit for About, Where’s launch-time Inspector and SnapshotKit for testing. Treat these as [implementation guidance](#shared-app-tooling) for the shared app. Revisit the proposed timing as each feature lands.
 
+### Mac service guidance
+
+**Q-30 · Closed, December 6, 2026.** The owner asked to draw on the repository’s proven architecture for the Mac mini process. Apply that direction to R-02 and R-23. The [service structure](#mac-service-structure), library names, supervisor integration and logging choice are proposals to verify in 01.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -594,11 +617,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Group illustrations.** Moved the diagrams into `illustrations/` so the plan directory is easier to scan. The artwork is unchanged.
 - **2026-12-06 · Follow Where’s app structure.** Assigned startup to LifecycleKit, client services to Core and presentation to UI. Added Broadway styling, window ownership and checks for offline launch, trait changes and native controls on both platforms.
 - **2026-12-06 · Stage the shared app tooling.** Share preview and test examples from the first screen. Extend debug inspection as local state grows. Keep credits current from the first build so the About screen can wait.
+- **2026-12-06 · Design the Mac process.** App requests and agent commands need the same decisions even when the listener is stopped. Added shared Mac operations, startup and shutdown ownership, scoped change notifications and checks for competing processes.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Mapped Where’s shared tooling to the first reader, queued sends and delivery. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-29](#shared-tooling-guidance) · [Later decisions](#later-decisions)
+- **Stage** · Mapped the Mac process to existing service, storage and diagnostics patterns. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-30](#mac-service-guidance) · [Later decisions](#later-decisions)
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -644,5 +668,7 @@ For the December 6 Swift revision from `a7a1931c1`, we checked R-23 and R-28–3
 For the December 6 app structure revision from `f91a834f3`, we traced Where’s process startup, session presentation and stylesheet lookup into 01 and the installed checks in 07. Independent review identified a session that finishes local work before its first scene activates. Added explicit foreground promotion and a check for interrupted launch from a link. The shared test host disables multiple scenes, so the two-window check uses the installed Catalyst app. Checked links, dependency order and the rendered illustration. The first two phases remain ready in sequence. Verify the actual target graph, session behavior and Broadway propagation during implementation.
 
 For the December 6 tooling revision from `00b5837a6`, we traced Where’s launch selection and About screen to the shared modules. Independent review caught an inspection copy that could survive a crash. Added cleanup before either runtime starts and a revocation check. Checked snapshot target boundaries, Inspector deletion paths, attribution ownership, links and phase order. Phases 01 and 02 remain ready in sequence. Verify the bundled notices, captures and debug launches in the app during implementation.
+
+For the December 6 Mac service revision from `cddbbbd41`, we traced service construction, startup, shutdown, storage and notifications against Where and the shared packages. Independent review caught a private checkout path that supervised startup could print into logs. Restricted detailed output to local operator use and added a capture check in 05. Added a restart test for a helper that outlives the process and could retain a lock. Reviewed the diagram, links, CLI paths and phase dependencies. The first two phases remain ready in sequence. Native package compatibility, process ownership, failure recovery and log privacy need executable checks.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

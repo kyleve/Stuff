@@ -57,7 +57,7 @@ Use the same structure on iPhone, iPad and Mac Catalyst. Group the app and its l
 | `MrReviewCore` | Provide UI-independent domain operations, pairing, API client, SwiftData cache and sync. Group focused services in an injectable container. Add the durable send queue when writes arrive. Expose values and operations usable in isolation. |
 | `MrReviewUI` | Own the root view, typed client launch plan, observable presentation models, scene routing, screens, localized presentation and styles. Organize by feature. Views render model state and forward intents. Use UIKit bridges where native text selection requires them. |
 
-Keep dependencies pointing from UI to Core. The app wires their public entry points. Declare direct imports on each target. Keep Apple client persistence, Broadway and scene handling on the client side of the shared Swift contracts. The Mac service has its own private store and uses Swift Service Lifecycle.
+Keep dependencies pointing from UI to Core. The app wires their public entry points. Declare direct imports on each target. Keep Apple client persistence, Broadway and scene handling on the client side of the shared Swift contracts. The Mac service owns a separate private store and its own process lifetime.
 
 #### Start the app with LifecycleKit
 
@@ -77,20 +77,52 @@ Keep review-specific UI decisions in the UI module. For example, Core reports wh
 | **Requirement** · Use Swift for the Mac service and CLI. Use SwiftData for private persistence on the Mac and each client. | Owner decision [Q-27](README.md#service-and-persistence-decision), starting here and continuing through delivery. |
 | **Hint** · Share the schema definition with Inspector. Test it against the models the actual store opens. | Agent suggestion based on [Periscope’s schema test](../../Shared/Periscope/PeriscopeCore/Tests/PeriscopeStoreTests.swift). |
 
-Start with one heading and one diagram. Read both through the real service, stop it and reopen the cached page on Catalyst and the iOS simulator. Verify this path before expanding the renderer. The following parts support the client modules above. Choose the smallest set of targets that preserves their dependency boundaries.
+Start with one heading and one diagram. Read both through the real service, stop it and reopen the cached page on Catalyst and the iOS simulator. Verify this path before expanding the renderer. Use these boundaries to choose targets. The names are provisional. The CLI and server can start as parts of one executable.
 
 | Part | Responsibility |
 | --- | --- |
 | Portable review rules | Share document identities, validation and review rules as Swift values. Let Core and the Mac tools consume them. Build the Git validator independently of SwiftData and app frameworks for lightweight CI. |
 | MrReviewAPI | Share versioned `Codable`, `Sendable` request and response values, errors, stable IDs and compatibility fixtures. Keep persistence models private. |
-| MrReviewServer | Run [Hummingbird](https://github.com/hummingbird-project/hummingbird) with authenticated [WebSocket upgrades](https://github.com/hummingbird-project/hummingbird-websocket). Use [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) to coordinate the listener, observation, cancellation and orderly shutdown. |
+| MrReviewServiceCore | Share Mac operations and their dependencies across local commands and the server. Import the portable rules. Keep HTTP, process startup and client presentation outside this library. |
+| MrReviewServer | Adapt authenticated [Hummingbird](https://github.com/hummingbird-project/hummingbird) requests and [WebSocket upgrades](https://github.com/hummingbird-project/hummingbird-websocket) to scoped operations. Translate results into API values. |
 | MrReviewCLI | Keep `./mr-review` as the public entry point. Share Mac operations for reading the checkout, validating and later recording changes. The CLI must work when the app and listener are stopped. |
 
-Keep blocking filesystem work off request event loops and the UI. Use [Swift Subprocess](https://github.com/swiftlang/swift-subprocess) for Mac commands as needed, including Git and later `gh`. Pass validated arguments to trusted executables, bound output and time, handle cancellation and drain output streams. Continue using established renderers and tools where appropriate. A service shutdown must leave a recoverable operation or a clear failure.
+Keep blocking filesystem work off request event loops and the UI. Use [Swift Subprocess](https://github.com/swiftlang/swift-subprocess) for Mac commands as needed, including Git and later `gh`. Pass validated arguments to trusted executables, bound output and time, handle cancellation and drain output streams. Keep store lock handles, listeners and local control sockets out of child processes. A service shutdown must leave a recoverable operation or a clear failure.
 
 Declare reusable libraries in [Package.swift](../../Package.swift). Keep the portable validation sources buildable independently for [the history check](02-history.md#acceptance-and-verification). Follow [Swift conventions](../../.agents/references/swift-conventions.md), [target ownership](../../.agents/references/targets.md) and [module documentation](../../.agents/references/repository-docs.md). Verify the Mac executable and the generated app graph independently. Select a Markdown parser with block locations. Check deployment support, offline operation, source fidelity and licensing on fixtures. Pin package versions, follow [build guidance](../../.agents/references/build-system.md#attribution), run `./attribution` and commit the report when adding dependencies.
 
 Register Mr Review’s own `attribution-sources.json` with [the root command](../../attribution). Set `shippedFrom` to the client’s shipping package roots and bundle its generated report in the app. Verify registration with `./attribution --list`, check drift with `./attribution --check` and decode the bundled report in an app-hosted test. This keeps notices current while the [About screen](07-ios.md#about-and-credits) waits until delivery.
+
+#### Compose the Mac service
+
+Follow the [Where examples](README.md#what-carries-over-to-the-mac-service). Keep the trusted executable under `Tools/MrReview` thin. Parse the command, select its runtime, build dependencies once and translate the outcome into output and exit status. The foreground `serve` command and later LaunchAgent use the same runtime.
+
+In `MrReviewServiceCore`, assemble a small `Sendable` group of services with production and isolated test factories. Start with reading a selected series, checking access and tracking changes. Inject checkout and Git access, the store, credentials, time and trusted tools where used. Supply each operation with its verified caller and exact review selection. For example, a series reader takes an authorized selection and returns immutable blocks and a digest. It has no access to pairing secrets or publication credentials. Two concurrent requests can then read different series without switching a global selection. Add GitHub and agent delivery with their phases.
+
+| Entry | What it can do |
+| --- | --- |
+| Paired app | Derive the caller from the credential. Offer only the allowed review operations. Check grants and the target again before committing or returning sensitive data after a suspension. |
+| Local command needing private state | Use a separately authenticated local channel to the running owner. Keep privileged commands unreachable through the app listener and Tailscale. When stopped, acquire the same exclusive process lock and open the store with the same factory and recovery checks. A failed connection alone never permits opening the store. |
+| Checkout command | Construct just the checkout operations. Use the [series lock and stale checks](SYNC.md#what-swiftdata-stores) for changes. From 02, recording a revision works even while another process owns the store. |
+
+Keep validation, access decisions, expected versions and recovery in the operations so both adapters enforce the same rules for equivalent authority. Derive local privileges from trusted local configuration. Never accept a claimed role in the payload. Document how to establish and revoke local command access. A user-private Unix socket with verified peer identity and a separate local credential is one option.
+
+#### Start and stop the Mac process
+
+Use typed Swift steps. For example, opening the store requires proof of exclusive ownership. Only a recovered set of services can start serving requests. Follow Where’s explicit ordering and terminal [shutdown contract](../../Where/WhereCore/Sources/WhereShutdownable.swift). Use one [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) service group to handle signals and supervise the listener, observation and later workers. Keep signal handling active through startup. Run blocking work away from the coordinator.
+
+1. Validate trusted configuration and selection. Acquire private store ownership before opening or migrating it. Load service identity and grants. Allow a fresh installation to pair locally.
+2. Build the services, recover outstanding operations as they are introduced and reconcile selected sources. Cover edits during startup with observation and a rescan. Keep uncertain deliveries pending reconciliation. An unavailable optional source can report stale data without disabling local reading.
+3. Admit requests and report ready only after required recovery, access checks and listener binding succeed. Give the local operator the failed step and remedy on error. Unwind partial setup in reverse order, preserve durable data and exit unsuccessfully. Never report readiness just because the process exists.
+4. On interrupt, termination or a required task failure, stop admission and new dispatch. Close subscriptions, cancel and await owned tasks and child processes, and finish or leave recoverable writes. Bound the drain. Keep exclusive ownership until all store users finish or the process exits. Repeated stop requests are safe. Return to the caller. Supervised restart belongs to [05](05-tailscale.md#run-the-same-service-under-launchd).
+
+#### Diagnose a running service
+
+Expose local status through the trusted command, including readiness, last successful reconciliation and any failed component. Distinguish inaccessible, starting, busy and stopped where known. Avoid opening a second store to answer status. Keep operator output separate from logs. If the command cannot verify ownership or reach the process, report uncertainty.
+
+Try [PeriscopeCore](../../Shared/Periscope/AGENTS.md) on native macOS for typed events and timed spans, following [Where’s measured steps](../../Where/WhereUI/Sources/Launch/MeasuredStep.swift). Use the repository’s generated, classified events with OSLog and one system per process. Use a fresh injected system in tests. If the host build cannot use the core, record the blocker and use OSLog directly behind the same small diagnostics interface. Keep persistent logging optional. Operation receipts must survive dropped logs.
+
+Allow only fixed operation and stage names, timings, counts and safe outcomes. Scrub framework access logs, tags, scopes, errors and subprocess output at the source. Never record review text, paths, addresses, arguments or credentials. Verify failures with recognizable private fixture values and inspect every enabled sink.
 
 #### Persist the first read
 
@@ -110,7 +142,7 @@ For a trusted checkout, run the proposed entry point from its root.
 ./mr-review serve Plans/2026-11-21-installer-snapshot-fixture
 ```
 
-Use a thin launcher for the Swift command with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `Tools/MrReview`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Print the selected checkout, series, connection steps, app link and stop instructions. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
+Use a thin launcher for the Swift command with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `Tools/MrReview`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Show the selected checkout, series, connection steps, app link and stop instructions only in an interactive local session or on explicit authenticated local request. Keep unattended stdout and stderr safe for logging. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
 
 Bind only to loopback. Require authentication for every review read, including assets. Propose a device credential issued after explicit local pairing. Verify service identity out of band on the Mac before exchanging secrets, use a protected connection and retain credentials in the Keychain. Support revocation and re-pairing. Keep addresses and credentials outside tracked files, links and logs. Reject unexpected hosts, cross-origin requests and arbitrary filesystem or command input. Verify the peer again on reconnect, including when a port is reused. Test the minimum app transport and network permissions without a global security exception. Reserve Tailscale and remote enrollment for 05.
 
@@ -197,6 +229,8 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
 | R-23 | Cold-open a link before pairing. Finish local setup offline before the first activation, then interrupt foreground promotion. Open two real Catalyst windows on different passages. Close one during refresh. Exercise required-step failure and Inspector separately. | One regular session owns the store and sync work. Startup and failure are visible. The original window opens its pending link once. The other retains its own destination. Inspector shows the saved read on iOS and Catalyst. A regular relaunch reopens the cache. A late result from a retired session cannot replace the new view. |
 | R-24 | Mount the real Broadway root through the module boundary. Change traits and a theme override in place. Compare a focus mark in the reader, a presented surface and a UIKit host. | Each follows its own root, including at accessibility sizes. A nondefault value reaches the rendered component. This catches a second linked copy of Broadway silently falling back to defaults. Selection survives. Review light and dark snapshots and exercise native controls on both platforms. |
+| R-02, R-23 | Read one fixture through the core, CLI and authenticated loopback API. Vary the caller, retire the selection mid-read and try a privileged command through the app port. | Equivalent authority gives the same content, IDs and errors. Unauthorized requests disclose no data. Retired work cannot update the replacement. |
+| R-02, R-23 | Race two processes for the same store. Interrupt startup after opening it, occupy the port and stop twice with a refresh suspended. | Only one owner. Failed startup never reports ready. Shutdown waits for the worker. The next process can recover and open the store. Compare a private read forwarded to the running owner with the same command after stop. Verify exit status, local status and redacted output. |
 | Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Reader changes exercise host and app checks. Plan-only changes retain the documentation shortcut. Catalyst launches on the intended Mac. Guidance and attribution agree. |
 
 ```sh
@@ -214,6 +248,8 @@ python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
 ```
 
 Use the generated app scheme and [running-tests](../../.agents/skills/running-tests/SKILL.md) for the actual test scopes. Verify selected bundles, run omitted new suites explicitly and exercise the public wrapper and new host tests. Include [Ruby checks](../../Tools/README.md#testing) if using a Ruby wrapper and `./shellcheck` for shell changes. Follow [distribution guidance](../../.agents/references/targets.md) for any linkage or signing changes. Record SDK, running OS, signing and actual Catalyst launch alongside simulator results. A successful generic build alone misses the [known launch risk](../../Where/RegionViewer/README.md#build-it-with-an-sdk-that-matches-your-macos).
+
+Run native macOS tests outside the iOS host. Record the command and verify CI actually selects it. Inject deterministic time, temporary checkouts, fake command results and controllable suspension points for service tests. Follow [Where’s shutdown tests](../../Where/WhereCore/Tests/RemoteDataChangeReconcilerTests.swift). Use real processes, signals, a loopback socket and temporary disk stores for ownership and restart. Kill the host with a helper still running. Prove the helper cannot retain the store lock or listener. Reconcile uncertain effects before retrying. Check that the Mac target builds independently of the app and the portable validator still builds without Mac dependencies.
 
 Exercise the Mac executable from a terminal without an app lifecycle. Test a failed save, restart during a refresh, graceful termination with a socket open and CLI access while the server is stopped. Use real temporary on-disk stores for reopen and recovery. Inspect the same fixture through the DEBUG tool, compare schema membership and confirm that release builds expose no inspection action. Record actual package versions, test commands and platform results. Run `./test InspectorTests` for the reused inspection path. Run the new Mac host and app suites separately for their own behavior.
 
@@ -239,11 +275,14 @@ December 6, 2026 · Q-28 applies Where’s app structure from the first screen. 
 
 December 6, 2026 · [Q-29](README.md#shared-tooling-guidance) uses the first reader to exercise shared preview cases and real cache inspection. Bundle the attribution report now and present it in 07.
 
+December 6, 2026 · [Q-30](README.md#mac-service-guidance) proposes a shared Mac service library. Verify native logging support, startup failure and exclusive ownership in the first end-to-end read.
+
 ## Progress and evidence
 
 - [ ] Update author guidance and verify CI selection.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
 - [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
+- [ ] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
 - [ ] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
 - [ ] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
