@@ -324,6 +324,12 @@ December 6, 2026 · The owner approved the review findings. [Serve the checkout]
 
 December 6, 2026 · Began implementation from the reviewed plan at `f98e67910`. Checked the open planning PR and all three replies before starting.
 
+December 6 · The [portable reader](../../MrReview/Portable/README.md) found 30 series in this checkout and placed all 19 of this series’ questions. Its package tests cover linked worktrees, input changes, inert Git enumeration and limits on expansion of repeated focus targets. The [authoring example](../README.md#illustrate-a-decision) covers prose, figures and focus. The public command produced a verified draft destination from a disposable registration. A direct HTTPS read with its pinned certificate returned only the granted series.
+
+The [Mac service](../../MrReview/Tools/README.md) has five Swift tests and a real process exercise in `MrReview/Tools/Tests/command_test.rb`. These passed with paired clients, WSS hints, grant revocation, contention, a restart and explicit reset. Nine offline renderer cases passed. The standalone Periscope consumer hit a duplicate MrReviewAPI target even though PeriscopeCore builds alone. Use a small typed OSLog adapter until we can share that dependency without importing the app graph. The app and service share the SwiftData schema for the DEBUG fixture.
+
+The generated Catalyst target launched on macOS 27.0 with Xcode 27.2 after aligning the linked Catalyst targets to the installed iOS support version. Initial pairing exposed a certificate trust failure. Keep that check open until the production client reads the same fixture. The architecture check, implicit dependency inspection, direct imports, agent checks and both attribution reports passed.
+
 ## Resume point
 
-Continue on `codex/mr-review-reader`. Prove the smallest end-to-end read and interrupted catch-up alongside the authoring example. Revisit 02 using the actual set of supported inputs.
+Continue on `codex/mr-review-reader`. Verify pairing in both clients, run the integrated checks and review publication evidence. Revisit 02 using the actual set of supported inputs.
