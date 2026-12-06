@@ -60,7 +60,7 @@ Placement grants no data access. In the example, the simulation reads bundled `c
 
 ## Reuse a view in a plan or PR
 
-Offer the [libraries shipped in 08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) inside the isolated instance. Authors can use the Mr Review helpers, call D3 and Dagre directly, or bring their own local code. Supply the theme, available size, reduced-motion preference, declared resources and permitted source IDs. Sharing drawing code grants no access to the built-in viewer or the live API.
+Offer the [libraries shipped in 08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) inside the isolated instance. Authors can use the Mr Review helpers, call D3 and Dagre directly, or bring their own local code. Supply the same bounded display values derived from Broadway in 08, available size, declared resources and permitted source IDs. Sharing drawing code grants no access to the built-in viewer or the live API.
 
 For example, the download simulation can reuse the protocol viewer’s graph and step selection. Dragging the slider selects a simulated interruption. Highlight the last completed operation and show which guide is readable. The following sketch illustrates the proposed author interface. Settle names against the working viewer.
 

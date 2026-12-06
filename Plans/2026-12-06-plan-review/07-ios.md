@@ -49,6 +49,8 @@ Follow [UI conventions](../../.agents/skills/building-ui/SKILL.md) and [Liquid G
 
 Rehearse a changed PR head while backgrounded, a reply on a removed line, a code-only PR and cancellation before submission. Confirm the resulting Git diff, drafts and delivery status. Use [04c’s authorization rules](04c-code-discussion.md) for any actual post.
 
+Rehearse the [app structure](README.md#app-structure) on the installed iOS and Catalyst builds. Cold-open a chat link during startup, return from background offline and reconnect. Open two Catalyst windows on different reviews. Close one during refresh and verify the other retains its destination and draft. Change text size, appearance and contrast while a discussion is visible. Check Broadway styling through the sheet and native selection surface, including distinct focus, guidance and criticality markers. Exercise Liquid Glass toolbar overflow in the same session.
+
 ## Verify installation and updates
 
 Keep the [single target](README.md#product-name-and-identifiers) in [Apps/Project.swift](../../Apps/Project.swift). The proposal uses `MrReview` and base bundle ID `com.stuff.mrreview`. Check the generated identifiers, signing, entitlements, API connectivity and scheme registration on each installed product. [RegionViewer](../../Where/RegionViewer/README.md#running-it) demonstrates opting into Catalyst per target and documents an SDK mismatch that can break launch. Launch on the intended Mac even when compilation succeeds.

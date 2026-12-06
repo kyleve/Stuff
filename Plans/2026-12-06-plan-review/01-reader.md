@@ -45,7 +45,30 @@ Parse actual Markdown blocks. Read entries only from the selected version’s pl
 
 ### 2. Establish one app target and a separate Mac service
 
-Use [RegionViewer](../../Apps/Project.swift) as the per-target destination example. Add one `MrReview` iOS app targeting iPhone, iPad and Mac Catalyst. Keep global destinations unchanged. Verify the generated scheme, effective identifiers, signing, local network policy and sandbox permissions on the intended builds. Keep local development installation independent of distribution. Update the “only Catalyst target” descriptions in the manifest and RegionViewer’s [README](../../Where/RegionViewer/README.md) and [guidance](../../Where/RegionViewer/AGENTS.md) when adding the second target.
+Add one `MrReview` iOS app for iPhone, iPad and Mac Catalyst. Opt in to Catalyst per target as RegionViewer does. Enable multiple scenes for the app. Verify the generated scene manifest, scheme, effective identifiers, signing, local network policy and sandbox permissions on the intended builds. Keep local development installation independent of distribution. Update the references to RegionViewer as the only Catalyst target when adding the second target. [App manifest](../../Apps/Project.swift) · [RegionViewer](../../Where/RegionViewer/README.md) · [Target guidance](../../Where/RegionViewer/AGENTS.md)
+
+#### Follow Where’s app structure
+
+Use the same structure on iPhone, iPad and Mac Catalyst. Group the app and its libraries under `MrReview/`. Give each module its own sources, resources where needed, tests, README and local guidance. Keep the app target in the app manifest and declare the libraries in the package. Use Mr Review’s own service types, launch steps and visual language. [Owner decision](README.md#app-structure-decision) · [Where app](../../Where/Where/README.md) · [Core](../../Where/WhereCore/README.md) · [UI](../../Where/WhereUI/README.md)
+
+| Owner | Responsibility |
+| --- | --- |
+| `MrReview` app | Own the SwiftUI entry point, build configuration, scene connections and process runtime selection. Construct and inject the regular runtime or the separate DEBUG Inspector runtime before opening stores. |
+| `MrReviewCore` | Provide UI-independent domain operations, pairing, API client, SwiftData cache and sync. Group focused services in an injectable container. Add the durable send queue when writes arrive. Expose values and operations usable in isolation. |
+| `MrReviewUI` | Own the root view, typed client launch plan, observable presentation models, scene routing, screens, localized presentation and styles. Organize by feature. Views render model state and forward intents. Use UIKit bridges where native text selection requires them. |
+
+Keep dependencies pointing from UI to Core. The app wires their public entry points. Declare direct imports on each target. Keep Apple client persistence, Broadway and scene handling on the client side of the shared Swift contracts. The Mac service has its own private store and uses Swift Service Lifecycle.
+
+#### Start the app with LifecycleKit
+
+1. Select the runtime once per process. The regular runtime owns the process model and one `LifecycleRunner` for the client session. Inject both into each window. Keep visibility, navigation, selection and pending links in the receiving scene. [Where entry point](../../Where/Where/Sources/WhereApp.swift) · [Regular runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift)
+2. Build a typed launch plan with LifecycleKit. Open or migrate the protected device store through its isolated owner, restore local pairing and cache state, and construct the session with its services. Return the session to the ready destination. [LifecycleKit](../../Shared/LifecycleKit/README.md)
+3. Start the runner once with `.undetermined`. Until a scene becomes active, run only background-safe steps. On genuine aggregate activation, call `enterForeground()` even if the session is already ready. Recheck activity and session identity after suspension. Each scene supplies its own presentation visibility. [LifecycleKit contracts](../../Shared/LifecycleKit/AGENTS.md)
+4. Render the runner’s progress, applicable gates, terminal failure and ready session through LifecycleKitUI’s `LifecycleContainer`. Let a first launch reach pairing. A temporarily unreachable Mac is a recoverable session state. Allow permitted cached reading and label freshness while reconnecting. A failed required launch step shows the failure and recovery instructions for relaunch. [LifecycleKitUI](../../Shared/LifecycleKitUI/README.md)
+5. Retain an incoming link through startup and pairing. Verify its service, scope and target before revealing content in that scene. Open the reader in 01 and the inbox by default from 04e. Coalesce refresh work for windows on the same authorized scope. Closing one window must preserve another window’s work and durable sends.
+6. When retiring a session, protect inaccessible content immediately, stop and drain its work, and reject late results before publishing a replacement. Use LifecycleKit teardown for session replacement. Follow the existing access and pending-work rules. [Sync recovery](SYNC.md#catch-up-without-a-gap)
+
+Keep review-specific UI decisions in the UI module. For example, Core reports which version is cached and why a refresh failed. The scene model decides which passage to display and the view presents the offline status. From 03, the durable queue owns a submitted operation even after its composer disappears.
 
 #### Use Swift for the service and CLI
 
@@ -54,15 +77,14 @@ Use [RegionViewer](../../Apps/Project.swift) as the per-target destination examp
 | **Requirement** · Use Swift for the Mac service and CLI. Use SwiftData for private persistence on the Mac and each client. | Owner decision [Q-27](README.md#service-and-persistence-decision), starting here and continuing through delivery. |
 | **Hint** · Share the schema definition with Inspector. Test it against the models the actual store opens. | Agent suggestion based on [Periscope’s schema test](../../Shared/Periscope/PeriscopeCore/Tests/PeriscopeStoreTests.swift). |
 
-Start with one heading and one diagram. Read both through the real service, stop it and reopen the cached page on Catalyst and the iOS simulator. Verify this path before expanding the renderer. The following names describe proposed boundaries. Keep the number of targets small.
+Start with one heading and one diagram. Read both through the real service, stop it and reopen the cached page on Catalyst and the iOS simulator. Verify this path before expanding the renderer. The following parts support the client modules above. Choose the smallest set of targets that preserves their dependency boundaries.
 
 | Part | Responsibility |
 | --- | --- |
-| MrReviewCore | Share document identities, validation and review rules as Swift values. Keep the check for Git records usable in lightweight CI without Apple storage or UI dependencies. |
+| Portable review rules | Share document identities, validation and review rules as Swift values. Let Core and the Mac tools consume them. Build the Git validator independently of SwiftData and app frameworks for lightweight CI. |
 | MrReviewAPI | Share versioned `Codable`, `Sendable` request and response values, errors, stable IDs and compatibility fixtures. Keep persistence models private. |
 | MrReviewServer | Run [Hummingbird](https://github.com/hummingbird-project/hummingbird) with authenticated [WebSocket upgrades](https://github.com/hummingbird-project/hummingbird-websocket). Use [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) to coordinate the listener, observation, cancellation and orderly shutdown. |
 | MrReviewCLI | Keep `./mr-review` as the public entry point. Share Mac operations for reading the checkout, validating and later recording changes. The CLI must work when the app and listener are stopped. |
-| MrReview app | Compose the native UI, API client and device store. Keep server packages, Git access and process execution out of the app. |
 
 Keep blocking filesystem work off request event loops and the UI. Use [Swift Subprocess](https://github.com/swiftlang/swift-subprocess) for Mac commands as needed, including Git and later `gh`. Pass validated arguments to trusted executables, bound output and time, handle cancellation and drain output streams. Continue using established renderers and tools where appropriate. A service shutdown must leave a recoverable operation or a clear failure.
 
@@ -137,9 +159,19 @@ Collect entries across the series, preserving source page and order. Offer the l
 
 **Focus only** collapses everything outside the union of placed targets. Keep the list accessible without rendering its prose twice. Retain page titles, ancestor headings and paths back. Show an expandable gap with counts for each omitted run and a summary for pages with no targets. Reveal one gap without leaving the mode. Following a search hit or deep link reveals its destination even inside a gap. Restore the full view near the same passage without moving keyboard focus unexpectedly. If there are no placed targets anywhere, show the complete plan and explain any unplaced notes. Recompute after a draft reload and expose newly missing targets. Toggling or expanding never writes a file.
 
+#### Style review content with Broadway
+
+In `MrReviewUI`, build a `MrReviewStylesheet` conforming to `BStylesheet`. Declare BroadwayCore and BroadwayUI directly where imported. Supply a deterministic default for tests and off-tree layout. Provide one root helper that seeds `broadwayRoot(themes:)` above launch and ready content in each scene. Expose the active sheet through a typed environment property backed by `bContext.stylesheet(MrReviewStylesheet.self, fallback: .default)`. Propagate it to sheets, separately hosted roots and UIKit bridges. [Broadway](../../Shared/Broadway/README.md) · [Repository styling guidance](../../.agents/skills/building-ui/references/broadway.md)
+
+Group authored typography, spacing, colors, outlines and motion by component. Start with the reader, focus marks and launch surfaces. Extend the same sheet as diffs, threads, guidance and inbox rows arrive. Keep fixed values in nested component defaults. Resolve trait-sensitive choices in `init(context:)`. Keep measurements such as the current column width in layout. Let native controls supply Liquid Glass navigation, menus and toolbars.
+
+For example, a focused line can use a tinted range and a labeled marker. Resolve its emphasis, contrast, text sizing and motion together. Keep the marker legible when color differentiation is unavailable. Changing appearance in a window should restyle the selected text while preserving its source anchor. The same review can then appear in two differently sized windows without either changing the other’s presentation.
+
 ### 6. Wire checks into the repository
 
 Use temporary series for service and public command tests. Exercise real loopback pairing and requests, including offline operation with external networking disabled. Add direct tests for document mapping, link validation, digest consistency and access limits. Include these Mac host checks in CI and document their exact invocation. Register native tests and snapshots through [target guidance](../../.agents/references/targets.md). Check selection and shared schemes. Add Catalyst compilation to a macOS job and verify actual launch separately. Capture both layouts with real toolbars and controlled fixtures.
+
+Use the installed Catalyst app for the two-window check because the shared test host disables multiple scenes. Register hosted Core and UI tests in the test project and app wiring tests with their app host. Include ordinary bundles in the shared schemes. Put distinct visual risks in the repository snapshot scheme. Use production views, real root injection and isolated service fixtures for DEBUG previews and SnapshotKit cases. Keep previews with their views. [Test host](../../Tests/Project.swift) · [Test ownership](../../.agents/references/targets.md) · [Preview guidance](../../.agents/skills/building-ui/references/previews.md)
 
 ## Acceptance and verification
 
@@ -157,14 +189,18 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
 | R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
 | R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
+| R-23 | Cold-open a link before pairing. Finish local setup offline before the first activation, then interrupt foreground promotion. Open two real Catalyst windows on different passages. Close one during refresh. Exercise required-step failure and Inspector separately. | One regular session owns the store and sync work. Startup and failure are visible. The original window opens its pending link once. The other retains its own destination. Inspector starts separately. A late result from a retired session cannot replace the new view. |
+| R-24 | Mount the real Broadway root through the module boundary. Change traits and a theme override in place. Compare a focus mark in the reader, a presented surface and a UIKit host. | Each follows its own root, including at accessibility sizes. A nondefault value reaches the rendered component. This catches a second linked copy of Broadway silently falling back to defaults. Selection survives. Review light and dark snapshots and exercise native controls on both platforms. |
 | Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Reader changes exercise host and app checks. Plan-only changes retain the documentation shortcut. Catalyst launches on the intended Mac. Guidance and attribution agree. |
 
 ```sh
 ./sync-agents
 ./sync-agents --check
 ./ide --no-open
+mise exec -- tuist inspect dependencies --only implicit
+python3 -m unittest Tools.Tests.test_direct_imports
 mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview -destination 'generic/platform=macOS,variant=Mac Catalyst'
-./test
+./test --all
 ./test --snapshots
 ./swiftformat --lint
 python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
@@ -193,12 +229,15 @@ December 6, 2026 · [Q-22](README.md#sync-decision) moves the complete read and 
 
 December 6, 2026 · [Q-27](README.md#service-and-persistence-decision) selects Swift and SwiftData. Verify the headless service, local store recovery and reuse of Inspector in the first working reader.
 
+December 6, 2026 · Q-28 applies Where’s app structure from the first screen. Exercise the launch and stylesheet paths through the production root. Check that module linkage carries Broadway context into the hosted view. [Direct dependencies and type identity](../../.agents/references/targets.md#direct-dependencies-and-type-identity)
+
 ## Progress and evidence
 
 - [ ] Update author guidance and verify CI selection.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
 - [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
-- [ ] Implement native reading, Liquid Glass navigation, app links, focus placement and reversible folding.
+- [ ] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
+- [ ] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
 
 No execution evidence or implementation PR yet.

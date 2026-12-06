@@ -1,11 +1,12 @@
 # Mr Review
 
-[Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[App structure](#app-structure) · [Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
+- [How does a second window open?](01-reader.md#start-the-app-with-lifecyclekit) Trace a link that launches the app, then open another review. Check which work runs once and which state belongs to the receiving window.
 - [Where does a save become durable?](SYNC.md#what-swiftdata-stores) Follow an offline comment from the phone to the Mac. Check what survives if the service stops after writing the thread but before recording the receipt.
 - [Who can leave instructions?](04-review.md#use-guidance-during-work) Follow a reviewer’s requirement and an agent’s hint into a fresh implementation session. Check when an agent suggestion becomes binding.
 - [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
@@ -51,7 +52,17 @@ Imagine reading a plan for offline city guides. The diagram shows a successful d
 
 *Illustrative content and interaction.* All reader sketches show information and behavior. Use the [native controls below](#native-navigation-and-liquid-glass) for their final appearance, including the title bar, toolbars, menus and buttons. You are comparing two named revisions. The yellow mark connects a passage to the discussion after reattachment. Turn off changes to read v2 cleanly, or choose **Latest draft** to follow work in progress. The reply leaves one thread open.
 
+## App structure
+
+Follow Where’s app structure from the first reader on iPhone, iPad and Mac Catalyst. The thin app target selects a runtime and connects it to each scene. LifecycleKit prepares one session per running app. MrReviewCore owns the client services. MrReviewUI renders launch and review screens, with observable models for interaction and Broadway stylesheets for custom content.
+
+![Proposed Mr Review app structure. One runtime supplies the session to independent windows. MrReviewUI presents it with LifecycleKitUI and Broadway. MrReviewCore owns local services and communicates with the separate Mac service through shared API values.](illustrations/app-structure.svg)
+
+For example, open a plan from chat while the Mac mini is unreachable. The app can show the permitted cached copy and reconnect in the background. Open a second Catalyst window on a different review. Both use the same store and sync work. Each keeps its own selection, navigation and pending destination. [Startup and ownership](01-reader.md#start-the-app-with-lifecyclekit)
+
 ## Native navigation and Liquid Glass
+
+Give both platforms one Mr Review stylesheet in Broadway. Use it for document typography, diff lines, focus marks, criticality, guidance and discussion. A critical change keeps its meaning as the available space, appearance and accessibility settings change. [Content styling](01-reader.md#style-review-content-with-broadway)
 
 Use the system’s [Liquid Glass controls](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) throughout Mr Review. Build one adaptive SwiftUI interface, with UIKit where native selection or another interaction needs it. Let each platform supply the appearance, motion and accessibility behavior of its navigation and controls. The solid headers in the sketches are placeholders.
 
@@ -235,6 +246,7 @@ Use **Mr Review** on iOS and macOS, in command help and in agent handoffs. The o
 | Repository command | `./mr-review` |
 | Mac API and command implementation | `Tools/MrReview` |
 | Shared app target and scheme | `MrReview` |
+| Client libraries | `MrReviewCore` and `MrReviewUI` |
 | Base bundle identifier | `com.stuff.mrreview` |
 | App URL scheme | `mrreview://` |
 | Chat action | **Open in Mr Review** |
@@ -364,8 +376,8 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both service and app in 01. Share operations and wire values. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-24 | Use native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
+| R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both in 01. Follow Where’s thin app, Core and UI split. Use LifecycleKit and LifecycleKitUI for launch. Share operations and wire values. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-24 | Use Broadway stylesheets for custom content and native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-26 | Mark, skip or reset sections, files and hunks. Resume on either device. Preserve unchanged marks across unrelated edits and rebases. Compare each changed item against its own last review, surface changed skips and show unseen work in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-27 | Make the inbox home in v1. Show what needs me, what is ready to review, what awaits the agent and what I snoozed. Open exact targets. Share unread state and reminders across devices. Offer native notifications. Respect access, report stale sources and keep progress and sign-off independent. | 05, 06, 11, 13, 14 | [04e](04e-inbox.md), [05](05-tailscale.md)–[07](07-ios.md) |
@@ -441,6 +453,12 @@ On December 6, 2026 we ran `./tla-check TrackingReconciliation` at `ffc3d62ab`. 
 | current-reversed | Passed within bounds | 17 / 12 / 8 |
 
 The [checker](../../Tools/tla_check.py) keeps its generated module, summary and logs in ignored run storage. The illustration uses selected values from the actual difference trace. Reproduce it with the command above. [08](08-visualizations.md#step-through-a-counterexample) describes the missing provenance and translation mapping needed for automatic display.
+
+### Where’s app structure
+
+Where selects the regular or Inspector runtime before constructing services. Its regular runtime owns the runner. WhereUI assembles a typed launch plan and renders the resulting session with a lifecycle container. WhereCore supplies services. This gives us a working example for opening the client store once and keeping window navigation independent. [App runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift) · [Launch plan](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Session presentation](../../Where/WhereUI/Sources/WhereSessionLaunch.swift) · [Services](../../Where/WhereCore/Sources/WhereServices.swift)
+
+WhereUI resolves its own stylesheet from Broadway and tests propagation through a hosted view. Mr Review can use the shared packages with its own review semantics. [Where stylesheet](../../Where/WhereUI/Sources/Shared/WhereStylesheet.swift) · [Stylesheet tests](../../Where/WhereUI/Tests/WhereStylesheetTests.swift)
 
 ### What we can reuse for persistence
 
@@ -536,6 +554,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-27 · Closed, December 6, 2026.** The owner endorsed the Swift stack and chose SwiftData to reuse repository tooling. This settles the language and local persistence under R-23 and R-28–30. [01](01-reader.md#use-swift-for-the-service-and-cli) starts with Hummingbird. Confirm package versions, deployment support and exact schema boundaries during implementation. [05](05-tailscale.md) adds service supervision. [06](06-api.md) verifies migrations independently of API compatibility.
 
+### App structure decision
+
+**Q-28 · Closed, December 6, 2026.** The owner chose Where’s general structure for both app destinations, including LifecycleKit startup, a Core and UI split and Broadway for custom styles. R-23 and R-24 apply throughout. The module paths and exact launch steps are proposals to verify in 01. [App structure](#app-structure)
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -556,11 +578,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Keep instructions after discussion closes.** Added reviewer and agent guidance to 03–04 and carried it through handoff and completion. A later agent can distinguish a useful lead from an agreed constraint and see where each came from. Aligned 01–04 with [the merged CI policy](https://github.com/kyleve/Stuff/pull/666) so checking review records can stay lightweight on documentation changes.
 - **2026-12-06 · Share Swift code and reuse SwiftData tooling.** Chose Swift for the service and CLI. Mapped private state to separate SwiftData stores and documented how to inspect them, recover interrupted saves and upgrade devices independently. Git and GitHub retain their review records.
 - **2026-12-06 · Group illustrations.** Moved the diagrams into `illustrations/` so the plan directory is easier to scan. The artwork is unchanged.
+- **2026-12-06 · Follow Where’s app structure.** Assigned startup to LifecycleKit, client services to Core and presentation to UI. Added Broadway styling, window ownership and checks for offline launch, trait changes and native controls on both platforms.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with the [Swift service and SwiftData decision](#service-and-persistence-decision). See [storage and recovery](SYNC.md#what-swiftdata-stores) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised the iOS and Catalyst plan around Where’s app structure. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-28](#app-structure-decision) · [Later decisions](#later-decisions)
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -602,5 +625,7 @@ For the December 6 library revision from `42484c270`, we traced a protocol selec
 For the December 6 guidance revision from `5155cce6d`, we followed both authors through saving a note, resolving the source thread, offline handoff and acceptance. Independent review found that a note could need an edit without a thread and a cited rule could change outside the plan. Added a direct edit request and checks for changed sources, withdrawals and independent obligations. Checked links, focus targets, dependency order and the rendered illustration. The first two phases remain ready in sequence. Authorship, stale decisions and delivery evidence need working tests in 03–04.
 
 For the December 6 Swift revision from `a7a1931c1`, we checked R-23 and R-28–30 against the package graph, Inspector, Periscope and the existing sync rules. Independent review identified two gaps. Recording a revision must work while the service owns its private store. A failed lightweight history check must reach a required CI result. Added both cases, checked links and dependencies and inspected the new storage illustration. Revisited 01 and 02 for execution in sequence. Both remain ready. No package resolution, store migration, process locking or platform build was attempted for this planning change.
+
+For the December 6 app structure revision from `f91a834f3`, we traced Where’s process startup, session presentation and stylesheet lookup into 01 and the installed checks in 07. Independent review identified a session that finishes local work before its first scene activates. Added explicit foreground promotion and a check for interrupted launch from a link. The shared test host disables multiple scenes, so the two-window check uses the installed Catalyst app. Checked links, dependency order and the rendered illustration. The first two phases remain ready in sequence. Verify the actual target graph, session behavior and Broadway propagation during implementation.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.
