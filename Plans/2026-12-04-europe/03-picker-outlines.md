@@ -20,7 +20,7 @@ December 4. The owner requested implementation and snapshots and chose silhouett
 
 ### Delivery
 
-[Implementation `54eb0705c0`](https://github.com/kyleve/Stuff/commit/54eb0705c0ea9956ffc39cdc12d8ac06ad5178ad) is in [PR #657](https://github.com/kyleve/Stuff/pull/657) above #655. The comparison uses the same simulator, selected rows and expanded Europe group. All mapped picker rows use silhouettes even when the traveler has saved an emoji.
+[PR #657](https://github.com/kyleve/Stuff/pull/657) implements this step above #655. The comparison uses the same simulator, selected rows and expanded Europe group. All mapped picker rows use silhouettes even when the traveler has saved an emoji.
 
 The first capture reduced Hawaii to a speck. Its picker path now fits whole components east of 161° W. Tests check that no included component straddles this line, both Kauai and Hawaii are inside the path, and the full stamp remains unchanged. Portugal and Spain reuse the preferred frames from 02. The appearance editor and all other emoji uses keep their existing behavior.
 
