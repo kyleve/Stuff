@@ -1,6 +1,6 @@
 # 01 — Read plans through the Mac API in Mr Review
 
-- **Status** executing
+- **Status** complete
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
@@ -313,14 +313,14 @@ December 6, 2026 · The owner approved the review findings. [Serve the checkout]
 
 ## Progress and evidence
 
-- [ ] Update author guidance and verify CI selection.
-- [ ] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
-- [ ] Prove the shared target, matching builds, reset, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
-- [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
-- [ ] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
-- [ ] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
-- [ ] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
-- [ ] Record checks, review the diff and publish.
+- [x] Update author guidance and verify CI selection.
+- [x] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
+- [x] Prove the shared target, matching builds, reset, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
+- [x] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
+- [x] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
+- [x] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
+- [x] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
+- [x] Record checks, review the diff and publish.
 
 December 6, 2026 · Began implementation from the reviewed plan at `f98e67910`. Checked the open planning PR and all three replies before starting.
 
@@ -330,6 +330,12 @@ The [Mac service](../../MrReview/Tools/README.md) has five Swift tests and a rea
 
 The generated Catalyst target launched on macOS 27.0 with Xcode 27.2 after aligning the linked Catalyst targets to the installed iOS support version. Initial pairing exposed a certificate trust failure. Keep that check open until the production client reads the same fixture. The architecture check, implicit dependency inspection, direct imports, agent checks and both attribution reports passed.
 
+December 6 · Published the reader in [PR #667](https://github.com/kyleve/Stuff/pull/667) above #665. The live Swift client now handles streaming certificate challenges per request. After development provisioning on this Mac, the signed app paired, loaded the plan, opened another window and reopened its saved page and diagram with the service stopped. The iPhone 17 Pro simulator on iOS 27.2 did the same cold offline read. Its first link missed the requested heading. A hosted viewport test and a second real launch verified the fix. Use [app setup](../../MrReview/App/README.md) for signing.
+
+The independent review through `62b4b87e9` found ignored Unicode filename aliases, large summary expansion, stale offline selection and missing source details. The fixes include exact Git spellings, bounded metadata and explicit navigation after layout. The final reader packages passed 13 portable and seven service tests. The public command regression now drives the actual Swift transport. The repository Python suite passed 604 tests and the integrated unit run passed 3,170 iOS tests. Rechecked the changed reader with hosted tests and the four [snapshot cases](../../MrReview/MrReviewUI/Sources/ReaderSnapshots.swift). Both attribution reports verify, including the separate host dependencies.
+
+Evidence limits include the still-running repository snapshot suite, hosted CI, exhaustive interruption and accessibility permutations, and manual Inspector interaction. Store tests reopen both schemas. The two-window check established separate initial destinations. No physical phone or off-LAN access was required.
+
 ## Resume point
 
-Continue on `codex/mr-review-reader`. Verify pairing in both clients, run the integrated checks and review publication evidence. Revisit 02 using the actual set of supported inputs.
+Use the verified series map for 02. Keep later discussion files outside it. Follow the PR for integrated check results.
