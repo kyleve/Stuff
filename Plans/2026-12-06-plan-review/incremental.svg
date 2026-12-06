@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="416" viewBox="0 0 1120 416" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review remembers where you stopped</title>
+  <desc id="desc">Illustrative review of four items in the same order on Monday and Tuesday. The plan is unchanged. One reviewed hunk changed. A skipped snapshot changed. The unread tests are still available in full.</desc>
+  <style>
+    text {font: 20px Arial, sans-serif; fill: #203741}
+    .title {font: bold 29px Georgia, serif}
+    .label {font: bold 16px Arial, sans-serif; letter-spacing: 1px; fill: #4b616e}
+    .action {font-weight: bold; fill: #195893}
+    .muted {fill: #50646e}
+  </style>
+  <rect width="1120" height="416" rx="16" fill="#f1f5f7"/>
+  <text x="34" y="49" class="title">Where to pick up the review</text>
+  <text x="1086" y="46" text-anchor="end" class="label">ILLUSTRATIVE EXAMPLE</text>
+  <rect x="24" y="76" width="1072" height="274" rx="10" fill="white" stroke="#cbd7df"/>
+  <path d="M25 126H1095 M25 182H1095 M25 238H1095 M25 294H1095" stroke="#d9e2e7"/>
+  <g class="label">
+    <text class="label" x="46" y="107">IN REVIEW ORDER</text>
+    <text class="label" x="346" y="107">MONDAY</text>
+    <text class="label" x="544" y="107">TUESDAY</text>
+    <text class="label" x="772" y="107">RESUME REVIEW</text>
+  </g>
+  <text x="46" y="161">Plan · Offline access</text><text x="346" y="161">Reviewed</text>
+  <text x="544" y="161">Unchanged</text><text x="772" y="161" class="muted">Keep folded</text>
+  <text x="46" y="217">Code · Retry condition</text><text x="346" y="217">Reviewed</text>
+  <text x="544" y="217">One line changed</text><text x="772" y="217" class="action">Compare with Monday</text>
+  <text x="46" y="273">Snapshot · Large text</text><text x="346" y="273">Skipped</text>
+  <text x="544" y="273">Image changed</text><text x="772" y="273" class="action">Offer full image pair</text>
+  <text x="46" y="329">Tests · Interrupted retry</text><text x="346" y="329">Unseen</text>
+  <text x="544" y="329">Unchanged</text><text x="772" y="329" class="action">Offer full test diff</text>
+  <text x="35" y="390">Two items changed. Three need attention because the tests are still unread.</text>
+</svg>

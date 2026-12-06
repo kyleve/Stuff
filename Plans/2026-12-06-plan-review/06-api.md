@@ -32,6 +32,7 @@ Retain one authority on the Mac for validation, authorization, placement and wri
 
 Define how long results survive, including restarts and upgrades. If an outcome cannot be established, make reconciliation explicit before retry. Test storage migration and interrupted upgrades against earlier files and outstanding requests. Preserve readable Git history and document a safe recovery route if downgrade is unsupported.
 
+- Preserve [incremental progress](04d-incremental-review.md) through upgrades. An older client without progress support can still read the full review. It cannot clear marks it does not understand. Replay a delayed phone mark after a Mac reset and a new push. Check that neither the reset nor the new edit is lost. Simulate expired comparison data and verify the visible fallback.
 - Distinguish a saved message from a worker accepting **Ask now**. Rejoin the original request to learn progress, failure, cancellation or the single reply. The Mac limits input and destination. Never accept client commands, arbitrary paths or actor labels.
 - Preserve owner-only resolution and separate authorization for batch publication. Preview the exact items and scope, keep the copy handoff and prevent duplicate delivery if a planning connection exists.
 - Keep private code questions, **Copy to draft** and explicit GitHub submission separate. Check the selected excerpt and expected draft version. Preserve attribution. Return per-item outcomes and confirmed permalinks. Reconcile uncertain remote effects under [04c](04c-code-discussion.md).
