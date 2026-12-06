@@ -71,6 +71,7 @@ public struct PlanLibrary: Sendable {
     }
 
     private let cache = Cache()
+    let historyCache = HistoryCache()
     let checkout: Checkout
     public var checkoutIdentity: String {
         checkout.identity
@@ -234,12 +235,14 @@ enum SeriesMap {
         func addAsset(path: String, data: Data, type: String) {
             let id = Reference.assetID(path)
             assets[id] = data
+            let textual = type.hasPrefix("text/") || type == "application/json" || type == "image/svg+xml"
             descriptors.append(.init(
                 id: id,
                 path: path,
                 digest: Identity.digest(data),
                 mediaType: type,
                 byteCount: data.count,
+                source: textual ? String(data: data, encoding: .utf8) : nil,
             ))
         }
         var cursor = 0

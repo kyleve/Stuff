@@ -56,6 +56,8 @@ import Testing
             "chart.csv",
         ]))
         #expect(before.content.assets.count == 2)
+        #expect(before.content.assets.first { $0.path == "chart.csv" }?.source == "units\n1")
+        #expect(before.content.assets.first { $0.path == "more/map file.svg" }?.source == "<svg/>")
         try fixture.write("unused.md", "unrelated edit")
         #expect(try fixture.read().content.digest == before.content.digest)
         try fixture.write("chart.csv", "units\n2")
@@ -152,6 +154,7 @@ import Testing
         #expect(page.blocks[3].source.hasSuffix("```"))
         let diagram = try #require(page.blocks[3].assetID)
         #expect(snapshot.assets[diagram] == Data("graph LR\nA --> B\n".utf8))
+        #expect(snapshot.content.assets.first?.source == "graph LR\nA --> B\n")
         #expect(snapshot.inputs.count == 1)
     }
 }
