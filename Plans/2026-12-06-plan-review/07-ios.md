@@ -41,6 +41,8 @@ If the app retains private pages or unsent text, scope them to the owner and the
 
 Open a PR at the same head as the browser. Move between the diff and its plans without losing position or typed text. Inspect the full comparison, preview personal rules, override one for this PR and expand a folded edit with touch or VoiceOver. Opening a code link uses the same scene routing and reveals the original side. Standalone plan links keep their current meaning.
 
+In both views start with [review focus](README.md#read-just-the-focus-areas) highlighted. Give reasons, unplaced references and threads distinct accessible labels. Test **Focus only** with enlarged text and VoiceOver. Read a reason, hear the folded counts, follow a hidden thread and restore the full view. Match browser placement and precedence after a PR body edit and a plan version switch.
+
 Use different actions and confirmation text for local plan comments and GitHub feedback. Preview the exact account, target and text before explicitly submitting code feedback through the Mac. On interruption show what is still private, confirmed or uncertain. Reconcile before offering retry. Never place GitHub credentials on the device.
 
 For [R-19 and R-20](README.md#requirements), show where each answer will live before asking. Rejoin the Mac’s request after backgrounding or losing connectivity. Show unavailable or revoked access without silently changing the action. A plan answer remains open for the owner to resolve. A private code answer stays out of the plan. Offer text selection and **Copy to draft** with attribution, followed by a separate submission preview. There is no immediate edit action.

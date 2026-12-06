@@ -8,7 +8,7 @@ A reviewer who last read “First draft” should be able to return after a squa
 
 ## Contract
 
-[US-01 and US-03](README.md#user-stories) need [R-03, R-04 and named links for R-12](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
+[US-01, US-03 and US-10](README.md#user-stories) need [R-03, R-04, named links for R-12 and historical focus for R-21](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
 
 ## Steps
 
@@ -52,6 +52,12 @@ Have the agent use the reader’s link generator in [chat](README.md#open-the-ch
 
 Preserve document, section and selection of endpoints in navigation and reloadable links using relative identities. If a page is absent, show when it was added or removed and a path back. Show added and removed passages with words and marks as well as color. Link each change to its explanation where available. Offer source comparison for tables, code and ambiguous moves. Compare diagrams and images at matched scale with labels, captions and source changes, including asset-only edits at unchanged paths. Stack the same views on narrow screens. Never substitute current bytes for missing historical content.
 
+### 5. Preserve the author’s review questions
+
+The [focus list](01-reader.md#place-a-focus-area) is part of the versioned Markdown. Include a changed question or target in the normal capture and explanation, even when the underlying decision is unchanged. A reader changing the view creates no revision. Never backfill an older revision from the latest list.
+
+Resolve each endpoint against its own captured pages and assets. In a comparison label which side supplied each reason. **Focus only** keeps the union of both sets, including retired targets, unchanged marked passages and the corresponding other side of an edit where known. Show a missing side explicitly. Keep unplaced notes and the full comparison reachable. Preserve version, selection and position when toggling focus independently of change display.
+
 ## Acceptance and verification
 
 From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-verification), including guidance sync, direct tests, public command tests and browser runs. Add the following reproducible scenarios to the workspace tests. Use disposable repositories.
@@ -62,6 +68,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | R-03, X-03 | Squash into a fresh branch and clone only that tip without local object sharing. Remove access to the source. Run `check` and serve the clone offline. | Both versions reconstruct exactly from tracked bytes. The old figure and deleted page open. |
 | R-12 | Follow an agent’s comparison link after recording v3 and a draft link after changing the passage. | The comparison still opens the requested v1 → v2 page. The live view identifies drift. A missing endpoint is explicit. |
 | R-04 | Step backward and forward, compare nonadjacent endpoints, toggle clean reading, reload a link and return to a changing draft. Repeat with keyboard and narrow layout. | Correct names, reasons, markers, figures and absent-page explanations. Navigation leaves HEAD, index and live files untouched. Retain matched captures. |
+| R-21 | In v1 flag a paragraph and a figure. Move one, remove the other, revise the reason in v2 and change only the focus list in the draft. Compare each pair after a squash. | The v1 question and image still open. Both sides label their own marks. Removed and unchanged targets survive filtering. The draft-only change is visible and no view toggle alters history. |
 | R-03, R-04 | Interrupt staging, retry after a lost acknowledgement, race two captures, omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry and fork a parent. | No duplicate success, partial version, guessed ordering or substitution. An actionable error identifies each fault. Intact views remain usable. |
 
 Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Verify `check` runs on captured plan changes in CI alongside the retained tests. Keep unadopted series readable.
@@ -73,10 +80,12 @@ After interruption inspect the destination with `check` before retrying. Quarant
 ## Progress and evidence
 
 - [ ] Define and document recording, history and validation.
-- [ ] Exercise comparison, squash recovery and failure cases.
+- [ ] Exercise comparison, historical focus, squash recovery and failure cases.
 - [ ] Review real diff size and readability, record evidence and publish.
 
 No execution yet. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
+
+December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. Use the proposed archive of whole pages so the questions and the text they reference travel together.
 
 ## Resume point
 

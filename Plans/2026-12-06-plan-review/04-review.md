@@ -40,6 +40,8 @@ In the originating chat, follow the [changed-plan link rule](README.md#open-the-
 
 Use stable revision links in tracked replies. A reply cannot contain the hash of its own future commit. Derive publication evidence from Git and the verified remote, or report it unknown. Keep GitHub feedback on its existing [separate route](../../.agents/skills/planning/references/github-review.md). Read the linked discussions for conflicts and sign-off. Reply there when authorized, following its publication order. Never automatically mirror or resolve them. Link related decisions across the two channels.
 
+During a batch, refresh the [review questions](01-reader.md#place-a-focus-area) for affected decisions and explain changes to them. Include a useful focus link in the handoff when available. Review all relevant pages and threads even when the reader has **Focus only** enabled. Check that a hidden unresolved thread blocks sign-off and a highlighted passage with no discussion creates no new blocker. A focus entry never starts a worker or queues an edit.
+
 ## When can the agent declare success?
 
 Put the rule in [Plans/AGENTS.md](../AGENTS.md), the procedure in [planning](../../.agents/skills/planning/SKILL.md) and concise evidence fields in [templates](../../.agents/skills/planning/assets/). Document usage in [Plans](../README.md). Extend the same validator used by the command, reader and CI. Distinguish structural validity from clearance. A PR collecting open comments is valid.

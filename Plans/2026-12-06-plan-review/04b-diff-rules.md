@@ -4,9 +4,9 @@
 - **Depends on** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Matched before and after](README.md#review-a-pull-request)
 
-A file name can tell you that 99 changes are snapshot references. It cannot tell you which lines of a lockfile are worth reading. A content rule can fold the hash replacements inside the same block as a dependency upgrade. You can read the versions first, then reopen the exact hashes before deciding.
+A file path can tell you that a change is a snapshot reference. It cannot tell you which lines of a lockfile are worth reading. A content rule can fold the hash replacements inside the same block as a dependency upgrade. You can read the versions first, then reopen the exact hashes before deciding.
 
-[US-08](README.md#user-stories) needs [R-15 and R-16](README.md#requirements). Respect the [exclusions](README.md#not-required-and-explicitly-avoided). Apply rules to presentation after loading the full comparison. Keep a single set of original line coordinates for navigation, review and comments.
+[US-08 and US-10](README.md#user-stories) need [R-15, R-16 and R-22](README.md#requirements). Respect the [exclusions](README.md#not-required-and-explicitly-avoided). Apply rules to presentation after loading the full comparison. Keep a single set of original line coordinates for navigation, review and comments.
 
 ## Start with the reviewer’s own rules
 
@@ -37,6 +37,12 @@ Reserve visible markers and counts for discussions inside folded ranges. Exercis
 
 In [04c](04c-code-discussion.md#ask-about-code-in-private), use those original coordinates for private questions too. A folded hash beside a visible version may explain the upgrade. Changing a display rule must never change which code the agent was asked about or expose a private answer in a GitHub thread.
 
+## When focus meets a personal rule
+
+Combine [R-22](README.md#read-just-the-focus-areas) with folds after locating every target on the complete diff. Explicit reveals, including following a hidden thread, always win. Next keep highlighted targets visible, even inside a file or range a personal rule would fold. Then apply **Focus only** and personal rules to the remainder. Show the reason for each fold and count each hidden change once. Leaving **Focus only** restores ordinary browsing with saved preferences. **Show everything** opens all folds without erasing those preferences.
+
+Test this variation on the example. Highlight both sides of the AccessibilitySnapshot revision at line 9. With the hash rule enabled and **Focus only** off, six of ten changed lockfile lines should now be visible. Four remain folded. Turn **Focus only** on, follow a discussion on the other dependency and check its exact side opens without losing either marker. Show everything and verify all ten lines return. Repeat with a whole-file rule. Neither focusing nor revealing changes the review totals, thread state or evidence required for full review.
+
 ## What the counts mean
 
 Use the immutable original comparison for comments, review evidence, PR totals and plan discovery. Collapsing a change never marks it viewed, reviewed, skipped, approved or resolved. Keep unavailable data separate from deliberate folds. The agent's complete-diff review still follows [code-review](../../.agents/skills/code-review/SKILL.md). If only a subset was examined, say which subset. A clean-looking screen cannot clear the plan gate.
@@ -56,7 +62,7 @@ Of 105 files, 99 paths match, leaving six expanded. In the lockfile, five lines 
 
 ## Refinement and proof
 
-After 04a provides stable coordinates, replay this case and use a small synthetic equivalent in automated tests. Check a mixed replacement, a removed-only change, an unchanged matching context line, a cross-boundary rename, conflicting rules, Unicode paths, a binary, an open thread and a pattern that exceeds its budget. Test an all-folded result, a stale response after refresh and a new edit to a previously folded file. Turning off all rules must restore the original comparison and comment coordinates exactly. Retain matched captures and keyboard and touch evidence.
+After 04a provides stable coordinates, replay this case and use a small synthetic equivalent in automated tests. Check a mixed replacement, a removed-only change, an unchanged matching context line, a cross-boundary rename, conflicting rules, Unicode paths, a binary, an open thread and a pattern that exceeds its budget. Test an all-folded result, a stale response after refresh and a new edit to a previously folded file. Turning off all rules and **Focus only** must restore the original comparison and comment coordinates exactly. Retain matched captures and keyboard and touch evidence.
 
 ## Resume point
 

@@ -1,8 +1,20 @@
 # Mr Review
 
-[Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in a local web tool and a companion iOS app. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
+
+## Review focus
+
+- [What should stay visible?](#read-just-the-focus-areas) Check whether the collapsed view gives you enough context to judge a decision and find discussion outside the highlights.
+- [When should a focus mark follow a passage?](01-reader.md#place-a-focus-area) Would you want a broader highlight when a quote changes or a figure appears twice? The proposal keeps the question visible without guessing.
+- [What if a question changes hands?](04-review.md#answer-one-question) Check the rule that prevents an immediate reply and a batch from both answering the same question.
+
+  > Give each request one current handler.
+
+- [Which rule wins in a diff?](04b-diff-rules.md#when-focus-meets-a-personal-rule) Check what happens when a reviewer normally folds the very change the author wants them to inspect.
+
+## The plan reader
 
 Imagine reading a plan for offline city guides. The diagram shows a successful download. You highlight a sentence and ask what happens if the train goes through a tunnel. Later, you ask the agent to review your comments. It changes the plan, draws the failure path and replies where you asked. You can go back to the original, see exactly what changed and decide whether the answer is good enough.
 
@@ -12,11 +24,27 @@ Imagine reading a plan for offline city guides. The diagram shows a successful d
 
 ## What a review feels like
 
-1. **Read.** Start with the latest files in this checkout. Move between the overview and numbered plans. Expand a diagram, inspect its source or read the takeaway beside it.
+1. **Read.** Start with the latest files in this checkout. Follow the author’s focus areas or read the whole plan. Move between the overview and numbered plans. Expand a diagram, inspect its source or read the takeaway beside it.
 2. **Comment.** Select words or a figure. Choose **Ask now** for an answer while reading or **Add to batch** to collect feedback for later. Both save to the same local thread. You can close the tab once the save is confirmed.
 3. **Request a batch.** For example, “Use $planning to review the local comments on this series.” The agent reads the discussion, asks about conflicts, revises the Markdown, explains each change, names the revision and replies in the same threads. It checks and publishes the requested batch. A discussion-only answer needs no artificial plan revision.
 4. **Return.** Follow a reply to the revision it discusses. Step backward or forward, compare any two versions or return to the draft. A rewritten passage may need your help to reconnect it. It stays in the open list.
 5. **Decide.** Reply again, resolve or reopen. Only you close local plan threads. Independent authorized work can continue. Sign-off and completion wait for all discussion to clear, including a separate check of relevant GitHub feedback. Implementation still needs authorization and delivery evidence.
+
+## Read just the focus areas
+
+A focus area tells the reviewer **where to look and what to judge**. The [list near the top of this plan](#review-focus) is a working Markdown example. Follow its links in an ordinary Git viewer. In Mr Review, each placed item also highlights the relevant passage, figure or code change. Read the question in the margin and move to the previous or next target. A focus area can be useful before anyone has commented.
+
+![Same illustrative download plan at the same scale. Two marked passages stay visible in Focus only. Four other paragraphs collapse into three gaps. One gap still shows its open discussion.](focus.svg)
+
+Start with the complete document and labeled highlights. Turn on **Focus only** to read the targets together in document order. Keep their headings, reasons and necessary context, including captions and both sides of a replacement. Show where material was folded and how much. Expand one gap, follow a thread into it or restore the full page at the same passage. Keep the series list available when the targets span pages. The reviewer chooses whether to collapse anything.
+
+| Where you are | Who supplies the highlights |
+| --- | --- |
+| Plan or embedded plan | The author or planning agent writes optional Markdown entries in the overview or numbered pages. [01](01-reader.md#place-a-focus-area) defines placement. [02](02-history.md) preserves the list with each revision. |
+| PR diff | Read the existing **Review focus** section in the PR description. [04a](04a-pr-reader.md) maps explicit references to the patch. Notes that cannot be placed stay readable in the list. |
+| Diff with personal rules | [04b](04b-diff-rules.md#when-focus-meets-a-personal-rule) keeps marked changes visible even inside a normally folded range. Leaving the view preserves personal rules. |
+
+Keep focus marks visually distinct from discussion highlights and additions or deletions. A request for attention carries no new approval or resolution state. Opening it, folding its surroundings or omitting a focus list never changes what counts toward sign-off. Unplaced notes stay visible even in **Focus only**. If nothing can be placed, keep the complete view available by default and explain why there is nothing to isolate.
 
 ## Ask now or add to batch
 
@@ -66,11 +94,11 @@ The composer tells you where your words will go. **Comment on plan** opens the G
 
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
-| 1 | [Read a visual plan](01-reader.md) · ready | Read an existing series locally and judge a new figure in the context of the decision. |
+| 1 | [Read a visual plan](01-reader.md) · ready | Read an existing series, inspect a figure and isolate the passages the author flagged. |
 | 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Leave, resume and resolve a durable thread, including one whose passage disappeared. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, queue a follow-up edit and check sign-off separately. |
-| 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch and inspect the plans at that revision. |
+| 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
 | 4b | [Fold changes by path or content](04b-diff-rules.md) · outline | Preview a rule, inspect its matches and reveal any edit. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
 | 5 | [Review over Tailscale](05-tailscale.md) · outline | Review a plan or PR on the Mac mini from Safari away from home. |
@@ -176,6 +204,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-07 | As a reviewer I want the PR and its plans together so I can compare the proposed behavior with the patch and follow each conversation. |
 | US-08 | As a reviewer I want to set repetitive changes aside temporarily and recover them with their original context. |
 | US-09 | As a reviewer I want an answer while reading, then the choice to turn it into a change request without interrupting the rest of my review. |
+| US-10 | As a reviewer I want the author’s review questions beside the relevant plan passages and code changes so I can read those first and restore context as needed. |
 
 ## Requirements
 
@@ -201,6 +230,8 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-18 | Bring the combined PR and plan review to private browsing, the shared API and iOS. Use the same rules, anchors, draft ownership and explicit GitHub submission. | 05–08 | [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-19 | Choose immediate discussion or a batch per message. Keep answers and later requests together. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
+| R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve personal rules and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 
 ## Not required and explicitly avoided
 
@@ -222,6 +253,12 @@ The [installer trial](../2026-11-21-installer-snapshot-fixture/README.md) alread
 The [prototype launcher](../../Tools/README.md#browser-prototypes) runs a chosen Astro project and can expose it to the LAN. A reader must treat the selected series as data. Reuse the [web workspace](../../package.json) and [browser test pattern](../../Shared/Flyover/Web/playwright.config.ts) with a small dedicated loopback command. Follow the [tool contract](../../Tools/AGENTS.md) and extend [CI selection](../../Tools/ci_changes.py) before consuming plan Markdown.
 
 [Merge validation](../../Tools/ci_merge_validation.py) already accounts for disappearing PR commits. Commit lookup alone loses the review sequence after squash. Full copies of every file obscure the diff. The proposal stores only changed files with an inventory per named revision. Measure the extra diff in 02. Avoid a patch chain that would need an unchanged draft or replay to read a single page.
+
+### Existing review focus
+
+The [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) already offers **Review focus**. [Writing guidance](../../.agents/skills/github-workflow/references/pr-writing.md) makes it optional. In the December 6 sample, [#664](https://github.com/kyleve/Stuff/pull/664) links a Markdown heading, [#655](https://github.com/kyleve/Stuff/pull/655) links a directory and [#661](https://github.com/kyleve/Stuff/pull/661) explains a concern in prose. A list can be valuable even when it has no line coordinates. Preserve it and ask future authors to link precise targets when available.
+
+The [planning overview template](../../.agents/skills/planning/assets/overview.md) already has a free-text **Review focus** field under delivery. Build on it with ordinary linked bullets that survive Git diffs and named revisions. Keep placement independent of comment anchors so the first read-only phase can ship this feature.
 
 ### Where the mobile boundary belongs
 
@@ -282,6 +319,10 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 
 **Q-15 · Closed, December 6, 2026.** In chat the owner chose immediate conversation and batched changes. This extends Q-01 and Q-10. Keep the batch as the default. A question can get a reply before any commit. Only an explicit review or publication pass publishes plan discussion. Code questions stay private unless the reviewer selects text for a draft and submits it. See [the interaction](#ask-now-or-add-to-batch), R-19–20 and the [review findings](#plan-review). The local worker design and exact labels are proposals.
 
+### Focus decision
+
+**Q-16 · Closed, December 6, 2026.** The owner requested highlights for existing PR focus areas, the same authoring opportunity in plans and a way to collapse the rest of a plan. [R-21 and R-22](#requirements) cover both. The linked bullet format, highlight styling, priority over personal folds and offering **Focus only** on code too are proposed design choices. See the [matched example](#read-just-the-focus-areas) and [review findings](#plan-review).
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -290,11 +331,12 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 - **2026-12-06 · Review code alongside the plan.** Added the PR view, reversible diff rules and discussion outlines. The example uses real changes from #539 to show why a whole-file rule alone can lose useful detail. Integrated the five owner decisions above. The later Tailscale, API and iOS outlines now cover both workflows. The original plan discussion and completion rules remain in force.
 - **2026-12-06 · Name the tool Mr Review.** Applied the owner’s name to the web and app experience, diagrams and chat handoffs. Updated the [technical identifiers](#product-name-and-identifiers) and command examples together. Kept the reviewed plan directory and filenames stable so existing links still work.
 - **2026-12-06 · Ask while reading.** The owner wanted an answer without first submitting all outstanding comments. Added a per-message choice, a local worker for replies and a way to queue the resulting change in context. Extended the private code, Tailscale and iOS outlines. X-02 and X-04 now allow this narrow action. Immediate edits remain outside the rollout.
+- **2026-12-06 · Highlight review focus.** Added real review questions above, a matched illustration and guidance for authoring, mapping and testing highlights. Start plan focus in 01 so readers can use it before discussion exists. Preserve it in 02, carry it into PR review and keep collapsed content reachable on every client. The change gives reviewers a starting point while retaining complete review and sign-off checks.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. Both stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [immediate discussion and batched changes](#ask-now-or-add-to-batch). See [Q-15](#immediate-discussion-decision). Revisit [Q-07–09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [review focus](#read-just-the-focus-areas). See [Q-16](#focus-decision). Revisit [Q-07–09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -314,5 +356,7 @@ We reproduced the #539 counts and version changes from Git, inspected the matche
 For the December 6 naming revision from `2710f35bb`, we checked the command and workspace examples across the series, inspected all four rendered illustrations and compared the two link forms. Both examples select the same review, revision pair and thread. The iOS target, bundle and URL scheme still need registration and device checks during implementation.
 
 For the December 6 discussion revision from `782749450`, we traced Q-15 and R-19–20 through local threads, code review and both remote clients. The earlier batch-only assumption no longer applies. Independent review found two races. A request can switch handlers while a reply is being prepared. A new message can also arrive between the reviewed input and the batch reply in the same file. [04](04-review.md) now checks the current assignment before delivery and pauses publication if it would skip a thread event. Rehearse both cases when choosing the runner. The illustration and Git example describe the intended behavior. Dispatch, cancellation and publication still need implementation evidence. The first two phases remain ready in order.
+
+For the December 6 focus revision from `296117ab7`, we traced US-10 and R-21–22 through authoring, version capture, discussion, PR review and both remote clients. We checked the four focus entries in this overview, inspected the matched illustration and compared the proposed placement rules with three existing PR descriptions. Independent review clarified that only the selected version supplies plan entries and that a verified line outside a hunk needs context or an explanation. Added both cases to the checks. We rechecked 01 and 02 for execution in sequence. Both remain ready. Parsing, accessibility and fold behavior still need working reader tests.
 
 Repository sources establish the current constraints. Package selection, browser behavior, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

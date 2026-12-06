@@ -6,7 +6,7 @@
 
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
 
-[US-07](README.md#user-stories) needs [R-13 and R-14](README.md#requirements). Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Extend the local Mr Review reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.
+[US-07 and US-10](README.md#user-stories) need [R-13, R-14 and R-22](README.md#requirements). Use the [same review controls](README.md#read-just-the-focus-areas) for plan and PR focus. Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Extend the local Mr Review reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.
 
 ## Start at the pull request
 
@@ -17,6 +17,24 @@ Use GitHub metadata through `gh` and the actual Git objects for the selected com
 Follow the [repository evidence](README.md#where-the-pr-diff-comes-from) for paths and coverage. Represent additions, removals, copies, renames, mode changes, binary files and submodules. Keep large or missing content discoverable with an explicit reason and a route to inspect it. A snapshot pointer is insufficient evidence for an image comparison. When both images are available, compare them at matched scale.
 
 Treat PR objects as untrusted data. Load by verified repository, revision and path without switching checkouts, executing code, following repository symlinks or running external diff drivers. Restrict exposed repositories and PRs explicitly before adding private network access. Never let a URL become a shell command or arbitrary filesystem read.
+
+## Highlight what the author wants checked
+
+Read the optional `## Review focus` section of the PR description, as offered by the [existing template](../../.github/PULL_REQUEST_TEMPLATE.md). Keep ordinary Markdown readable. For example, an author reviewing the landed dependency change could write this one item with two targets.
+
+> Check the [old minimum versions](https://github.com/kyleve/Stuff/blob/1678df6123dc49946284ae1de99b8c2c74050a06/Package.swift#L44-L45) against the [new minimum versions](https://github.com/kyleve/Stuff/blob/e19c63f7709320bd5d2e677d56f1ab44496b216c/Package.swift#L44-L45). Do both test dependencies need a higher minimum, or would changing the lockfile alone suffice?
+
+This is illustrative wording against the landed comparison. At implementation, update [GitHub author guidance](../../.agents/skills/github-workflow/references/pr-writing.md) to explain the reason and link precise targets on the actual PR comparison. Preserve human edits, keep the section optional and recheck links after pushes.
+
+- Parse the Markdown section through the next peer or higher heading. Ignore lookalike headings in examples and comments. Keep paragraphs, list items, order and links, including prose with no target.
+- Match unambiguous repository file paths to whole changed files. For precise ranges, verify each GitHub permalink against repository, pinned old or new tree, path and lines. Recognize Markdown source links with `?plain=1` and line fragments. Support both sides, including removals and renames. Keep several targets per reason. Treat links as data. Never fetch an arbitrary destination to place a mark.
+- A verified line can fall outside the visible hunks. Reveal the exact source context with a label if available. Otherwise retain a link to that revision and explain why the range is outside the patch. Never highlight a nearby edit or the whole file as a substitute.
+- For a pinned Markdown heading link, verify the exact fragment against the headings on that side. Use the section's source extent to mark the changed lines it contains. If the heading is ambiguous, missing or its section has no changed lines, keep the reference with an explanation. Never silently broaden it to the whole file.
+- Keep every reason discoverable. Label each ambiguous, missing, stale or unavailable target and retain its original reference. Never guess from nearby text, a basename or a matching line number after a push. One failed target must leave its valid siblings usable.
+
+Label these reasons with the PR body source and refresh time. Recheck on a body edit even at an unchanged head, and on either comparison endpoint changing. Distinguish an unavailable body from an absent section. When viewing an older comparison, identify the body actually available. Never present today's body as historical evidence. Embedded plans use the section, paragraph and figure targets recorded in their selected Markdown revision. Show both sources distinctly when a PR reason points into a plan.
+
+Start on the full diff with placed targets highlighted and reasons one action away. Label focus separately from discussion and additions or deletions, even when all three mark a line. Offer the same **Focus only** toggle as the plan reader. Keep file headings, reasons and both sides of a replacement together in diff order. Show reversible folds with counts elsewhere. Leave unplaced reasons, missing content and all thread navigation accessible. With no placed targets keep the full view available and explain why there is nothing to isolate. [04b](04b-diff-rules.md#when-focus-meets-a-personal-rule) combines this with personal folds.
 
 ## Embed the existing plan reader
 
@@ -44,6 +62,10 @@ Refresh every linked review for relevant feedback before sign-off. Record the ch
 After 04, use the actual reader and checkout handoff to refine discovery, source selection and thread access. Exercise a code-only PR, a plan-only PR, multiple series, a deleted page and a PR with an unchanged linked plan. Switch from a pinned figure to a different dirty draft and back. A direct plan link and the embedded view must show the same saved thread. Preserve diff position through the round trip. Opening a plan from a chat link must still reach the precise review when its PR has closed.
 
 Link the same series to two PRs, leaving a relevant unresolved thread only on the second. Verify that sign-off stays blocked from either entry point, including after filtering, reopening the checkout or losing access to that PR. Exercise an unrelated thread and a private draft separately.
+
+Capture small fixtures for the existing formats. Use [#664](https://github.com/kyleve/Stuff/pull/664) for pinned heading links, [#661](https://github.com/kyleve/Stuff/pull/661) for prose with commit IDs and [#655](https://github.com/kyleve/Stuff/pull/655) for directory and external references. Keep the latter references readable without inventing line highlights. Also exercise an absent section, a file path, the two-sided example and a Markdown source link to unchanged lines beyond a hunk. Verify both the expanded context and the fallback when that context is unavailable.
+
+Edit only the PR body, then push a rename with a stale link. Check partial placement, both line ranges, source labels and a historical plan whose own focus never changed. Toggle back to the full diff and verify identical coordinates.
 
 Compare the complete file inventory with Git in a disposable stacked repository. Change the base and head independently, interrupt loading and withhold a large blob. Account for every missing item explicitly. An old response cannot replace a newer review. Include a malicious filename and a plan with unsafe markup. Reading a PR leaves the checked-out branch, index, working files and review decisions untouched.
 
