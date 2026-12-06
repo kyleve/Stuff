@@ -42,7 +42,7 @@ An ordinary fresh launch opens the inbox. Preserve an active reading session on 
 
 ## Which reviews can appear?
 
-Extend the [single-series service](01-reader.md#serve-one-series-through-the-api) so the owner can explicitly add and remove plans from several worktrees and PRs from several repositories. Preserve existing service-bound links and the one-review case. A code-only PR needs no checkout. Retiring a selection removes it from discovery and invalidates its old routes. Explain any pending private or unpublished work before removal. Keep the original records intact.
+Extend the [plan library](01-reader.md#serve-the-plan-library) into **All reviews**. Let the owner add or retire entire worktrees and PRs from several repositories. Discover new plans within each selected checkout. Keep identically named series in different worktrees distinct. Preserve existing service-bound links and the one-review case. A code-only PR needs no checkout. Retiring a selection removes it from discovery and invalidates its old routes. Explain any pending private or unpublished work before removal. Keep the original records intact.
 
 Derive rows from authorized plan files, requests, private drafts, review progress and GitHub reads. Apply each device's permissions **before** grouping, counts, badges and alerts. A visible PR cannot expose a private draft by association. Never enumerate arbitrary disk paths or every accessible GitHub repository. Keep Git and GitHub authoritative for their discussions. Rebuilding the list cannot write to either.
 

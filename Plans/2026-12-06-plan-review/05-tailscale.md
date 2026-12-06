@@ -28,7 +28,7 @@ Compare foreground and supervised runs against the same checkout and credentials
 
 ## Limit what the phone can reach
 
-- Expose only selected reviews. Pin live plans to the designated checkout, branch and series. A retired checkout, even at a reused path, cannot receive a pending reply.
+- The Mac discovers all plans in an authorized checkout. Apply the phone’s grants before returning any library or inbox results, including counts and newly discovered plans. Pin live plans to the designated checkout, branch and series. A retired checkout, even at a reused path, cannot receive a pending reply.
 - A pinned PR can open without a plan checkout. Authorize its committed content separately from live drafts, guidance, local discussions and associated PRs. Check every asset, link, result and metadata read. Discovering a relationship grants no access.
 - Apply the same grants to socket hints, changes since a cursor, unsent drafts and handoff details. Test narrowing access during a live subscription and during offline use. Stop disallowed updates on the Mac immediately. Explain that a disconnected phone can retain cached material until it learns of revocation. On detection, clear revoked data and prevent pending operations from reaching a replacement session.
 - Use the Mac’s [active review settings](04b-diff-rules.md#which-rules-apply) on both devices. Keep temporary overrides on the Mac, scoped to that PR. Neither committed settings nor previewing a proposal can grant access or change the permissions of the worker or paired device.

@@ -14,7 +14,7 @@ A reviewer who last read “First draft” should be able to return after a squa
 
 ### 1. Define the change log people will read in Git
 
-Extend [Plans usage](../README.md), [its contract](../AGENTS.md) and the [planning templates](../../.agents/skills/planning/assets/). Link the series overview to `review/versions/`. Each ordered directory contributes a Markdown entry. Show the same entries together as a timeline in the reader. A person browsing Git can follow the same order. Existing series open on the draft and opt in at their first named review.
+Extend [Plans usage](../README.md), [its contract](../AGENTS.md) and the [planning templates](../../.agents/skills/planning/assets/). Link the series overview to `review/versions/`. Each revision directory contributes a Markdown entry with links to its predecessors. Show the same entries together as a timeline in the reader. Existing series open on the draft and opt in at their first named review.
 
 During edits keep dated reasons beside the decisions they affect, using the existing revision records. When presenting the first proposal or a changed proposal for review, the agent names the coherent result. Collect every change since the last named revision, including changes unrelated to comments. Explain what changed, why, where and the source (request, thread, question or evidence). Group related edits with one reason. Link detailed decisions instead of copying whole discussions. The first entry explains the starting scope. Expose unrecorded differences as draft changes. Never infer intent from a textual diff.
 
@@ -22,15 +22,23 @@ Update [creation](../../.agents/skills/planning/references/develop-plan.md), [re
 
 ### 2. Capture a series without depending on branch history
 
-Extend the Mr Review command and its importable modules. Run the proposed commands from the root. Replace the example series path and supply a prepared Markdown explanation on standard input. Generate a unique operation ID once and reuse it on retries.
+Extend the Mr Review command and its importable modules. A draft can change while the agent writes an explanation. First show the actual differences and save the expected parent and full draft digest together in a private request file outside the checkout. Review that exact comparison and write the explanation. Reuse the original request file and explanation on retry. Here is a proposed sequence from the root.
 
 ```sh
-request_id=$(uuidgen)
-./mr-review record Plans/YYYY-MM-DD-topic --request "$request_id" --name "Safer updates" < /path/to/reasons.md
-./mr-review check Plans/YYYY-MM-DD-topic
+series=Plans/YYYY-MM-DD-topic
+request_dir=$(mktemp -d)
+./mr-review prepare "$series" --out "$request_dir/request.json"
+# Review the proposed changes and write reasons.md in the private directory.
+./mr-review record "$series" --request "$request_dir/request.json" \
+  --name "Safer updates" < "$request_dir/reasons.md"
+./mr-review check "$series"
 ```
 
-Use one stable revision ID independent of display name and commit SHA. Record parent ID, order, title, UTC date, author, per-change explanations and source links in the entry. Keep a small versioned inventory mapping every logical page and local figure to an immutable stored path and byte digest. Limit capture to the reader's declared inputs. Include underlying local chart data used to render a figure. Ordinary external references stay links. Exclude discussion, guidance files, the archive itself, caches and unrelated files. Allow 03 to reference the guidance in force at capture separately. Resolve historical relative links against the logical paths.
+Have `prepare` generate a UUID once. Use it as both the operation ID and immutable revision ID, including in the directory name (`<UUID>-<slug>/`). Store the parent ID (explicitly none on first capture), title, UTC date, author, explanations and source links in the entry. Display numbers are positions in the current timeline. Use full IDs for inventory references, thread anchors and URLs. The short IDs in the [example](README.md#what-goes-into-git) are illustrative.
+
+Use the same [authorized series map and digest](01-reader.md#define-the-series-inputs) as the reader. Cover logical paths, kinds and bytes for every included page, supplementary Markdown file, figure and declared data input, even for an unpublished draft. Show exactly what would be included before recording and report any unavailable input. Ordinary external references stay links. Exclude discussion, guidance files, the archive itself, caches and unrelated files. Allow 03 to reference the guidance in force at capture separately.
+
+Keep a small inventory mapping each logical path to an immutable stored path and byte digest. Resolve historical relative links against the logical paths. Ensure publication includes every referenced byte, including copies of previously untracked inputs. Verify the staged or published tree independently of loose files.
 
 Copy changed inputs verbatim under the new directory. Reuse prior immutable bytes for identical inputs. A missing path in the new complete inventory means removal. Show renames as removal and addition when identity is uncertain. Use a single consistent renderer for both sides and expose sources. Promise the historical content, with no guarantee of pixel-identical rendering after a renderer update.
 
@@ -40,19 +48,35 @@ Keep only the live files editable. Never treat archive copies as new plans, inst
 
 Implement recording as a checkout operation in [the Mac service library](01-reader.md#compose-the-mac-service). The CLI uses it directly. Run the same fixture while the listener holds the private store lock and with the listener stopped. Neither path needs the store or starts background workers. Verify that the running service discovers the revision, including after a missed file notification.
 
-Serialize cooperating mutations per checkout and series. Read the input map, validate the explanation and stage one complete new directory outside discovery on the same filesystem. Recheck parent and input digests before installing it with a single rename into a fresh destination under the lock. Abort on changed inputs or collisions. If a source changes immediately afterwards the draft differs. Editing the draft or using Git stays outside this lock.
+Serialize cooperating mutations per checkout and series. Bind the private request to the originating checkout, branch and series. Keep machine paths out of the Git entry. Verify the caller and target before using a request. Under the lock, handle retries in this order.
 
-Store the request ID with the entry. Look it up under the lock before allocating a revision. Return the existing ID and captured digest for the same title and explanation, even if the draft advanced. Flag any newer draft separately. Reject conflicting reuse. The check detects broken ancestry, duplicate order, missing or unsafe paths, malformed entries and digest mismatch. Validate the whole referenced set before success. Surface divergent histories after branch merges and require explicit reconciliation preserving IDs and links. Never silently pick by timestamp. Digests alone cannot detect a rewrite that also updates the inventory. At publication compare prior entries byte for byte with the last published tree and the PR base. In CI fetch the comparison tree explicitly and reject removals or rewrites of previously recorded history, including changes to the inventory itself. Check successive available PR revisions as well as the net diff. Treat missing required evidence as unknown. For initial adoption explicitly establish the first baseline. This detects regressions relative to known history, without claiming protection against a rewritten repository.
+1. Look for the installed ID first. The entry binds it to the series, actor, expected parents, full draft digest, title, exact explanation and any reconciliation choices. Reject different input for that ID. For a match, verify the stored inventory and return the original success even if the draft or latest revision has advanced. Report later changes separately.
+2. For a new ID, require the prepared parents to match the current tips exactly and recompute the entire input map. Reject any change from the prepared digest, including a new file or removal. Ask for a fresh comparison, explanation review and request. Never silently refresh expectations on retry.
+3. Validate the explanation and stage the whole entry on the same filesystem outside discovery. Verify the staged bytes against the prepared digest. Recheck parents and live inputs before installing with a single rename into a fresh destination. Abort on collision or drift. Other editors and Git do not take this lock. An edit after the last check appears as a draft difference against the verified capture.
 
-Exercise `record` while the API is running and again with it stopped. Follow [the checkout and store ownership rules](SYNC.md#what-swiftdata-stores). Confirm the app observes the new revision and a paired client cannot invoke the agent command.
+Follow [the checkout and store ownership rules](SYNC.md#what-swiftdata-stores) and 01’s restrictions on Git helpers for every read and comparison, including validation. Confirm the app observes the new revision and a paired client cannot invoke the agent command.
 
 Keep the log inside the new directory so recording has one installation point. Follow [Tools mutation rules](../../Tools/AGENTS.md#mutations) and use its FileTransaction if a later design stages replacements across multiple paths.
+
+#### Reconcile divergent revisions
+
+Two worktrees can both publish a second revision. Their UUID directories can coexist. If merging leaves several tips, show the branches and allow intact reads and explicit comparisons. Pause ordinary recording, publication and any ambiguous previous or next action. Never choose a winner from timestamps or directory order.
+
+Propose an explicit reconciliation through the same prepare and record path. First settle the live prose and assets. Prepare against **all** current tips and review the result against each parent. Append one named capture with those parents, the merged draft, an explanation of what survived from each branch, a default comparison parent and an explicit reading order. List each ancestor ID once, parents before children, followed by the new capture. Keep earlier orders available in their own entries. A normal child extends its parent’s order.
+
+For example, both B and C follow A. A reviewer can order the timeline A, B, C, D and choose B as the comparison base for the merged D. Link both parents in D. Mark B and C as siblings when stepping between them. Preserve A → B and A → C links. A later E can now follow D normally. Retry reconciliation with the same checks as an ordinary capture, including detection of a newly arrived tip.
+
+#### Verify published history
+
+Validate ancestry, IDs, reading order, comparison parents, path safety, inventory coverage and digests. Reject cycles, dangling references, duplicate IDs and unresolved forks for publication. Allow ordinary differences between today's draft and archived versions.
+
+Digests alone cannot detect a rewrite that also updates the inventory. Compare prior entries byte for byte with the last published tree and the PR base. In CI fetch those trees explicitly. Reject removals and rewrites, including changed inventories. Check successive available PR revisions as well as the net diff. Treat missing required evidence as unknown. Explicitly establish the first baseline on adoption. This detects regressions relative to known history, without claiming protection against a rewritten repository.
 
 ### 4. Make time and comparison explicit
 
 Extend the Mac API with ordered revision summaries, immutable reads and comparisons between explicit endpoints. Resolve inventories, changed assets and source locations on the Mac. Send the app labeled blocks and stable IDs for both sides. Keep recording and validation available to the CLI with the API stopped. In the shared app, use the [native toolbar](README.md#native-navigation-and-liquid-glass) for revision navigation. Keep the same selection when actions move into overflow or the sidebar collapses.
 
-Default to **Latest draft**. List named revisions in order with explanations. Provide previous, next, a picker, a direct route back to latest and a changes toggle. Label the two endpoints and direction. Default comparison to the preceding version, offer any earlier base and allow the draft as the newer endpoint. Disable impossible moves at the ends. Label a draft identical to the last named version. Pin one draft read for a comparison and announce later edits.
+Default to **Latest draft**. List named revisions in reading order with explanations. Provide previous, next, a picker, a direct route back to latest and a changes toggle. Label the two endpoints and direction. Default comparison to the recorded parent, using the chosen parent for a reconciliation and the sole latest tip for a draft. Offer any earlier base and allow the draft as the newer endpoint. Disable impossible moves at the ends. Label a draft identical to the last named version. Pin one draft read for a comparison and announce later edits.
 
 Have the agent use the shared app-link generator in [chat](README.md#open-the-change-from-chat). Pin the new named revision and comparison base when available. For a first revision open the clean page. For unpublished draft-only work link the live draft and warn on later content drift using the digest. For a published named revision, point the source fallback to the captured page identified by its inventory, even if the live page has moved. Git publication and naming are separate events.
 
@@ -78,15 +102,22 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | R-12 | Follow an agent’s comparison link after recording v3 and a draft link after changing the passage. | The comparison still opens the requested v1 → v2 page. The live view identifies drift. A missing endpoint is explicit. |
 | R-04 | Step backward and forward, compare nonadjacent endpoints, toggle clean reading, reload a link and return to a changing draft. Repeat with keyboard and narrow layout. | Correct names, reasons, markers, figures and absent-page explanations. Navigation leaves HEAD, index and live files untouched. Retain matched captures. |
 | R-21 | In v1 flag a paragraph and a figure. Move one, remove the other, revise the reason in v2 and change only the focus list in the draft. Compare each pair after a squash. | The v1 question and image still open. Both sides label their own marks. Removed and unchanged targets survive filtering. The draft-only change is visible and no view toggle alters history. |
-| R-03, R-04 | Interrupt staging, retry after a lost acknowledgement, race two captures, omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry and fork a parent. | No duplicate success, partial version, guessed ordering or substitution. An actionable error identifies each fault. Intact views remain usable. |
+| R-03 | Change only a supplement, then only declared chart data. Include an eligible unpublished page and an unrelated private neighbor. Omit a required archived copy from the staged tree. | Each included change updates the digest. The neighbor stays out. Publication fails until a clean clone can reconstruct the captured inputs. |
+| R-03 | Interrupt before installation, edit the same path and retry. Separately advance only the parent. Lose an acknowledgement after installation and retry after both have advanced. | Both stale new requests fail. The already installed request returns the same success. Changing its explanation or expected input fails. Racing captures cannot both advance one tip under the same lock. |
+| R-03, R-04 | Publish siblings in two worktrees. Merge, reconcile, retry, append another revision and squash. Open both original comparisons in the same authorized selection. Rebuild from the fresh clone without any prior private state. | The fork blocks publication until reconciled. Both entries survive byte for byte. Order, ancestry, chosen comparison and both original captures remain recoverable. |
+| R-03, R-04 | Omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry or omit a sibling from the reconciliation order. | An actionable error identifies each fault. Intact views remain usable. |
 
 Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Keep unadopted series readable and validator fixtures outside `Plans/`.
 
-Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](../../.github/workflows/ci.yml) budget before choosing its placement. Use a separate required lightweight job if it cannot fit. If classification owns the check, repeat it with the necessary history in required fallback lint so classification failure cannot hide an invalid revision. Exercise rewritten history on documentation-only and mixed diffs. Both must fail a required check. A valid plan-only change still skips full builds.
+Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](../../.github/workflows/ci.yml) budget. Prefer classification if it fits. Repeat validation with the necessary history in required fallback lint so classification failure cannot hide an invalid revision.
+
+If a separate required job is necessary, update the [job catalog](../../Tools/ci-validation-jobs.json), [Actions evidence matcher](../../Tools/ci_actions_evidence.py) and [merge validation](../../Tools/ci_merge_validation.py) together. The matcher currently requires the exact job set and uniform worker results. Track the new always-required success separately from workers that skip documentation. Require it on the matching run and attempt. A missing, skipped or failed validation cannot justify reuse on main.
+
+Extend the [CI guards](../../Tools/AGENTS.md#ci-selection). Rewritten history must fail a required check on documentation-only and mixed diffs. Exercise a valid documentation PR and its matching squash onto main. Both retain the full-build shortcut. Test failed, missing and stale evidence as well as mixed changes that require full builds.
 
 ## Recovery
 
-After interruption inspect the destination with `check` before retrying. Quarantine incomplete staging and keep the last valid revision intact. Recover damaged tracked bytes from a known good copy. Preserve both sides of a conflicting merge until ordering and references are reconciled. Publish a correction as a new revision. Never rewrite a reviewed version to match the draft.
+After interruption inspect the destination with `check` before retrying the original request. If the request file is gone, inspect installed entries and confirm the outcome before preparing anything new. Quarantine incomplete staging and keep the last valid revision intact. Recover damaged tracked bytes from a known good copy. [Reconcile divergent revisions](#reconcile-divergent-revisions) before publishing a merge. Publish corrections as new revisions. Never rewrite a reviewed version to match the draft.
 
 ## Progress and evidence
 
@@ -101,6 +132,8 @@ December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. 
 December 6, 2026 · Q-17 and Q-18 move comparison reads into the API and revision controls into the shared native toolbar. Check rapid navigation and stale responses on both layouts.
 
 December 6, 2026 · Q-22 adds incremental discovery of complete revisions and recovery without disturbing pinned comparisons.
+
+December 6, 2026 · Following the owner’s review, bind explanations to the prepared inputs, keep both histories after a fork and verify the documentation shortcut on main.
 
 ## Resume point
 

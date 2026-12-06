@@ -16,7 +16,8 @@
 - [Where should the phone pick up?](SYNC.md#continue-on-another-device) Try switching devices with an unfinished reply while another Mac window stays on a different file.
 - [Whose turn is it?](04e-inbox.md#whose-turn-is-it) Check whether the home screen distinguishes a batch you still need to request from work an agent has accepted. Try a review with both a reply and a pending question.
 - [What should come back after a push?](04d-incremental-review.md#what-comes-back-into-view) Try the Monday example. Check what happens to an unread test, a skipped snapshot and a change you already reviewed.
-- [What belongs on each side of the API?](01-reader.md#serve-one-series-through-the-api) Check the split between Git and document work on the Mac mini and native presentation on each device.
+- [Which plans can I browse?](01-reader.md#serve-the-plan-library) Start the service once, add a second plan and open it from chat. Check what a restricted device can discover.
+- [What happens if two branches each name a revision?](02-history.md#reconcile-divergent-revisions) Check that both explanations and both links survive reconciliation.
 - [How should the controls adapt?](#native-navigation-and-liquid-glass) Check that the same tasks fit a Mac window and a compact phone without custom navigation bars.
 - [What should stay visible?](#read-just-the-focus-areas) Check whether the collapsed view gives you enough context to judge a decision and find discussion outside the highlights.
 - [When should a focus mark follow a passage?](01-reader.md#place-a-focus-area) Would you want a broader highlight when a quote changes or a figure appears twice? The proposal keeps the question visible without guessing.
@@ -28,6 +29,8 @@
 - [Where should a rule take effect?](04b-diff-rules.md#which-rules-apply) Check the nested exception and whether a PR should use its base branch’s settings until a proposed change is accepted.
 
 ## Start at the inbox
+
+Run `./mr-review serve` once from the checkout. From [01](01-reader.md#serve-the-plan-library), browse all authorized plans in that checkout. A newly created plan appears without restarting the service. The library becomes **All reviews** when [04e](04e-inbox.md) adds the activity inbox, more worktrees and PRs across repositories.
 
 Open Mr Review on either device. The **Inbox** is home in v1. See which replies need a decision, what is ready to read, where the agent is still working and what you set aside. Choose a reason to go straight to the conversation, batch or remaining change. **All reviews** includes quiet plans and PRs. A chat link still opens its exact destination.
 
@@ -154,7 +157,14 @@ An illustrative message after the download fix might look like this.
 >
 > The guide now stays available if the download fails. Your question is still open.
 
-Use one app destination on both platforms. For example, `mrreview://review/v1/r7/p2?revision=002&from=001&thread=t7` identifies a page, comparison and thread. Here `r7` abbreviates a review ID bound to the paired service. Opening a link grants no access and performs no review action. Label drafts and detect drift. A link to v2 stays on v2 after v3 arrives.
+Use the same links on both platforms. The first component tells the app what to open.
+
+| Example | Destination |
+| --- | --- |
+| `mrreview://plan/r7/p2?revision=002&from=001&thread=t7` | Page `p2` of plan review `r7`, comparing revisions `001` and `002` at thread `t7`. The IDs are abbreviated. Revision IDs remain stable when reading order changes. |
+| `mrreview://pr/kyleve/Stuff/665` | GitHub PR #665 in this repository, using the current authorized pairing. A pinned comparison or private destination also carries a service-bound review ID such as `review=r7` and the exact target. |
+
+A plan can predate its PR and appear in several PRs. Give it its own destination. Check the service binding before resolving local IDs. Opening a link grants no access and performs no review action. Label drafts and detect drift. If no binding exists yet, give the source link and setup instructions. Never switch checkouts or widen access to make a link work.
 
 [01](01-reader.md) registers the scheme, opens pages and adds the chat rule. [02](02-history.md) adds named comparisons and [04](04-review.md) links replies. Always include an ordinary source link, pinned in Git for published content or clearly labeled as a local file for unpublished work. If chat suppresses custom schemes, include a copyable address for **Paste review link**. The source fallback may lack interactive context. Never substitute an older published copy for an unpublished change. The API address stays in connection settings. See [cross-device link checks](07-ios.md#open-a-review-from-chat).
 
@@ -222,7 +232,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
-| 1 | [Build the API and native reader](01-reader.md) · ready | Open a plan in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
+| 1 | [Build the API and native reader](01-reader.md) · ready | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
 | 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
@@ -273,7 +283,7 @@ The owner runs the agent on an always-on Mac mini and already has Tailscale on e
 
 The Mac service controls app access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
-Start with one selected series in 01. [04e](04e-inbox.md) brings explicitly selected reviews together under the same service identity. [05](05-tailscale.md) exposes only the subset authorized for the paired device. See [Q-08](#later-decisions). [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+Start with one checkout in 01. Discover its plan library once for both clients. Apply device grants before listing, counting or opening anything. [04e](04e-inbox.md) adds more selected worktrees under the same service identity. [05](05-tailscale.md) extends access to the phone over Tailscale. [06](06-api.md) rehearses an update and [07](07-ios.md) verifies delivery. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
 ## Mac service structure
 
@@ -297,7 +307,7 @@ This choice fits the always-on Mac mini. Plan on replacing SwiftData and Mac-spe
 
 ## What goes into Git
 
-The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git viewer to read a revision. Open one thread file to see its whole conversation. Guidance has its own readable history, including its author and any source message. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
+The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. The short numbers in paths stand for unique IDs. Capture against the exact draft and parent used to prepare the explanation. If two branches publish siblings, [record their reconciliation](02-history.md#reconcile-divergent-revisions) and keep both originals. Open the change log directory in a regular Git viewer to read a revision. Open one thread file to see its whole conversation. Guidance has its own readable history, including its author and any source message. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
 
 ```text
 README.md                      Current overview and link to review/versions/
@@ -377,7 +387,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | ID | Observable result | Stories | Owner |
 | --- | --- | --- | --- |
 | R-01 | The skill chooses and verifies useful visuals. Existing and new Markdown, diagrams and figures remain understandable in the native app and Git. | 01, 03 | [01](01-reader.md) |
-| R-02 | One local command exposes the selected checkout through a safe loopback API. Opening older plans needs no migration. Keep a clear boundary for possible hosting. | 01, 03 | [01](01-reader.md) |
+| R-02 | One local command serves the selected checkout’s plan library through a safe loopback API. Discover new plans automatically and list only authorized reviews. Opening older plans needs no migration. Keep a clear boundary for possible hosting. | 01, 03 | [01](01-reader.md) |
 | R-03 | A named revision preserves the whole series as read, including figures. Its Git-readable log explains each change and links its source. A live draft remains distinct. | 03 | [02](02-history.md) |
 | R-04 | Navigate in both directions, view clean pages or compare revisions including the draft. Show changes to text, structure and visuals even after squash. | 01, 03 | [02](02-history.md) |
 | R-05 | Select text or a figure, converse inline, find all threads, reattach, resolve and reopen. Ambiguous, old and detached discussions remain accessible. | 02, 04 | [03](03-discussion.md) |
@@ -387,7 +397,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout from another device, restrict access to the owner and retain standalone local operation. | 05 | [05](05-tailscale.md) |
 | R-10 | The app uses an authenticated, versioned API from the first local read. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05](05-tailscale.md), [07](07-ios.md) |
-| R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat). Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
+| R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | Read a pinned PR comparison with its actual base, head, changed files, old and new lines, and explicit gaps. | 07 | [04a](04a-pr-reader.md) |
 | R-14 | Embed the same plan review for associated series. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
 | R-15 | Let reviewers collapse by file name or path and by changed content. Use committed regex rules with temporary per-PR overrides. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
@@ -596,6 +606,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-30 · Closed, December 6, 2026.** The owner asked to draw on the repository’s proven architecture for the Mac mini process. Apply that direction to R-02 and R-23. The [service structure](#mac-service-structure), library names, supervisor integration and logging choice are proposals to verify in 01.
 
+### Final reader and history review
+
+**Q-31 · Closed, December 6, 2026.** The owner accepted the readiness findings and the three PR changes. [Start with a library](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group the product](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [distinguish plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). Apply one input map to reading and recording. Test Git helpers, stale explanations, divergent captures and CI evidence. This updates Q-08 and the proposed handoff format.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -620,11 +634,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Stage the shared app tooling.** Share preview and test examples from the first screen. Extend debug inspection as local state grows. Keep credits current from the first build so the About screen can wait.
 - **2026-12-06 · Design the Mac process.** App requests and agent commands need the same decisions even when the listener is stopped. Added shared Mac operations, startup and shutdown ownership, scoped change notifications and checks for competing processes.
 - **2026-12-06 · Group the product.** Keep the app, libraries and Mac tools together under `MrReview/` with a thin public launcher at the root.
+- **2026-12-06 · Apply the readiness review.** Start the service once per checkout so new plans can be opened from chat. Give plans and PRs distinct routes. Bind explanations to reviewed bytes and preserve both sides of a history fork.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Mapped the Mac process to existing service, storage and diagnostics patterns. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-30](#mac-service-guidance) · [Later decisions](#later-decisions)
+- **Stage** · Applied the phase 01 and 02 review. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-31](#final-reader-and-history-review) · [Later decisions](#later-decisions)
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review

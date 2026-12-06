@@ -10,7 +10,7 @@ Open a PR and see what changed, what the author intended and what is still being
 
 ## Start at the pull request
 
-Extend the Mac API to resolve a PR, pin both trees and provide the complete file inventory, focused ranges, diff content and plan associations. Keep Git and GitHub access on the service. Extend app links to address a pinned PR comparison, file, side and range. Carry the optional thread in 04c. Recheck access and reveal the exact target on open. Use [native split navigation and toolbars](README.md#native-navigation-and-liquid-glass) in the shared app. Preserve the selection when the sidebar collapses.
+Extend the Mac API to resolve a PR, pin both trees and provide the complete file inventory, focused ranges, diff content and plan associations. Keep Git and GitHub access on the service. Use the [PR route](README.md#open-the-change-from-chat) for repository and number. For a pinned comparison include the service-bound review ID, exact endpoints, file, side and range. Carry the optional thread in 04c. Recheck access and reveal the exact target on open. Use [native split navigation and toolbars](README.md#native-navigation-and-liquid-glass) in the shared app. Preserve the selection when the sidebar collapses.
 
 In Mr Review, open a PR link or select a known PR on the Mac. Show repository, number, title, base, head, last refresh and a link to GitHub. Provide a changed-file navigator, readable old and new lines with context and a complete comparison. Reserve original coordinates for the discussion markers in 04c. Keep selections and any unfinished input scoped to this PR when moving between files, plans or another PR.
 

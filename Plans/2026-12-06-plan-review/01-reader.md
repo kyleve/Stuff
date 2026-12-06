@@ -4,7 +4,7 @@
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
-Start the service on the Mac mini, open the agent’s link in Mr Review and inspect a highlighted decision beside its diagram. Resize the window, switch pages and return to the same passage. The same app should already work with a compact layout in the iOS simulator. Real off-LAN access comes in [05](05-tailscale.md).
+Start the service once on the Mac mini and browse the checkout’s plans. Open the agent’s link in Mr Review and inspect a highlighted decision beside its diagram. Resize the window, switch pages and return to the same passage. The same app should already work with a compact layout in the iOS simulator. Real off-LAN access comes in [05](05-tailscale.md).
 
 ## Contract
 
@@ -40,7 +40,7 @@ Parse actual Markdown blocks. Read entries only from the selected version’s pl
 | --- | --- |
 | A heading on this or another plan page | Its heading and content up to, but excluding, the next heading of equal or higher level or the end of the page. Keep tables, code and diagrams intact. |
 | A section with a nested quoted excerpt, as above | Narrow to the one paragraph containing that literal excerpt in rendered text, ignoring formatting and collapsing whitespace. Exclude the focus list itself. |
-| A tracked figure linked by its relative path | The unique embedded occurrence with its caption or text alternative. For repeated use, link the containing section instead. |
+| An included figure linked by its relative path | The unique embedded occurrence with its caption or text alternative. For repeated use, link the containing section instead. |
 | Prose alone, a broken or unsafe link, repeated text or any ambiguous match | Keep the question, source and reason it could not be placed in the list. Never widen a failed excerpt to the entire section or guess a replacement. |
 
 ### 2. Establish one app target and a separate Mac service
@@ -65,7 +65,7 @@ Keep dependencies pointing from UI to Core. The app wires their public entry poi
 2. Build a typed launch plan with LifecycleKit. Open or migrate the protected device store through its isolated owner, restore local pairing and cache state, and construct the session with its services. Return the session to the ready destination. [LifecycleKit](../../Shared/LifecycleKit/README.md)
 3. Start the runner once with `.undetermined`. Until a scene becomes active, run only background-safe steps. On genuine aggregate activation, call `enterForeground()` even if the session is already ready. Recheck activity and session identity after suspension. Each scene supplies its own presentation visibility. [LifecycleKit contracts](../../Shared/LifecycleKit/AGENTS.md)
 4. Render the runner’s progress, applicable gates, terminal failure and ready session through LifecycleKitUI’s `LifecycleContainer`. Let a first launch reach pairing. A temporarily unreachable Mac is a recoverable session state. Allow permitted cached reading and label freshness while reconnecting. A failed required launch step shows the failure and recovery instructions for relaunch. [LifecycleKitUI](../../Shared/LifecycleKitUI/README.md)
-5. Retain an incoming link through startup and pairing. Verify its service, scope and target before revealing content in that scene. Open the reader in 01 and the inbox by default from 04e. Coalesce refresh work for windows on the same authorized scope. Closing one window must preserve another window’s work and durable sends.
+5. Retain an incoming link through startup and pairing. Verify its service, scope and target before revealing content in that scene. Without a destination, open the plan library in 01 and the inbox from 04e. Coalesce refresh work for windows on the same authorized scope. Closing one window must preserve another window’s work and durable sends.
 6. When retiring a session, protect inaccessible content immediately, stop and drain its work, and reject late results before publishing a replacement. Use LifecycleKit teardown for session replacement. Follow the existing access and pending-work rules. [Sync recovery](SYNC.md#catch-up-without-a-gap)
 
 Keep review-specific UI decisions in the UI module. For example, Core reports which version is cached and why a refresh failed. The scene model decides which passage to display and the view presents the offline status. From 03, the durable queue owns a submitted operation even after its composer disappears.
@@ -97,7 +97,7 @@ Register Mr Review’s own `attribution-sources.json` with [the root command](..
 
 Follow the [Where examples](README.md#what-carries-over-to-the-mac-service). Keep the trusted executable under `MrReview/Tools` thin. Parse the command, select its runtime, build dependencies once and translate the outcome into output and exit status. The foreground `serve` command and later LaunchAgent use the same runtime.
 
-In `MrReviewServiceCore`, assemble a small `Sendable` group of services with production and isolated test factories. Start with reading a selected series, checking access and tracking changes. Inject checkout and Git access, the store, credentials, time and trusted tools where used. Supply each operation with its verified caller and exact review selection. For example, a series reader takes an authorized selection and returns immutable blocks and a digest. It has no access to pairing secrets or publication credentials. Two concurrent requests can then read different series without switching a global selection. Add GitHub and agent delivery with their phases.
+In `MrReviewServiceCore`, assemble a small `Sendable` group of services with production and isolated test factories. Start with listing plans, reading a chosen series, checking access and tracking changes. Inject checkout and Git access, the store, credentials, time and trusted tools where used. Supply each operation with its verified caller and exact review selection. For example, a series reader takes an authorized selection and returns immutable blocks and a digest. It has no access to pairing secrets or publication credentials. Two concurrent requests can then read different series without switching a global selection. Add GitHub and agent delivery with their phases.
 
 | Entry | What it can do |
 | --- | --- |
@@ -139,27 +139,42 @@ Preserve [documentation-only CI](../../Tools/README.md#documentation-only-ci) fo
 For a trusted checkout, run the proposed entry point from its root.
 
 ```sh
-./mr-review serve Plans/2026-11-21-installer-snapshot-fixture
+./mr-review serve
 ```
 
-Use a thin launcher for the Swift command with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `MrReview/Tools`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Show the selected checkout, series, connection steps, app link and stop instructions only in an interactive local session or on explicit authenticated local request. Keep unattended stdout and stderr safe for logging. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
+Serving registers the current checkout. No plan path is required. Use a thin launcher with early help and [repository discovery](../../Tools/repository.rb). Apply the [root command contract](../../Tools/AGENTS.md) to the wrapper and its implementation under `MrReview/Tools`. Show checkout, connection and stop details only in an interactive local session or on explicit authenticated local request. Keep unattended output safe for logging. Document setup, launch, reconnect, port conflicts and Ctrl-C beside the product. Link the instructions from [Tools](../../Tools/README.md) and Plans. Closing the app leaves the service running.
+
+For untrusted input, launch from a separate trusted installation and identify the absolute data checkout on the Mac. Resolve tools, configuration and dependencies from the trusted side. Never build or run commands from the input tree. A trusted Git binary alone is insufficient. Even `git status` can invoke a configured filesystem monitor. Establish the trust boundary **before repository discovery**. For untrusted Git metadata, use inert file and object reads or refuse the operation. Document permitted reads and how they exclude executable configuration, inherited overrides, helpers, hooks, filters, external diffs and text conversion. Apply this rule to refresh, CLI validation, [02’s history check](02-history.md#acceptance-and-verification) and supervised runs.
 
 Bind only to loopback. Require authentication for every review read, including assets. Propose a device credential issued after explicit local pairing. Verify service identity out of band on the Mac before exchanging secrets, use a protected connection and retain credentials in the Keychain. Support revocation and re-pairing. Keep addresses and credentials outside tracked files, links and logs. Reject unexpected hosts, cross-origin requests and arbitrary filesystem or command input. Verify the peer again on reconnect, including when a port is reused. Test the minimum app transport and network permissions without a global security exception. Reserve Tailscale and remote enrollment for 05.
 
 ### 4. Define the shared data and navigation
 
-#### Serve one series through the API
+#### Serve the plan library
 
-Build a read-only, versioned JSON REST interface with bounded asset responses. Use opaque IDs for reviews, pages and assets. Bind each review ID to a stable service identity, for example by including a service key fingerprint in that opaque ID. Check it against the pairing before resolving the rest. A re-paired app must reject a previous service’s link even when both use the same local page IDs. The Mac maps them to one explicitly selected checkout, branch and series. Persist that association across restarts. Fail visibly on retirement, replacement or a branch switch. Never guess a new target from the old path.
+Discover each direct `Plans/YYYY-MM-DD-topic/` directory with a regular `README.md` in the registered checkout. Include existing and new unpublished plans. Do not recursively discover archives or scan other worktrees. On pairing let the owner grant the whole library, including future plans, or narrow access to specific series. Filter before exposing titles, counts, diagnostics, changes and links. Recheck every read. [04e](04e-inbox.md) adds worktrees, PRs and the activity inbox.
+
+Build a read-only JSON REST interface with bounded responses. Give each review an opaque ID bound to the service identity and registration, for example with a service key fingerprint and a persistent registration ID. Map it to the exact checkout, branch and series. Scope page and asset IDs to that review. Preserve identities across ordinary restarts and edits. On retirement, replacement, uncertain continuity or branch switch, fail visibly and require explicit selection. Never redirect an old link by matching a path.
 
 | Read | Minimum response |
 | --- | --- |
-| Review | Protocol version, capabilities, authorized series identity, ordered pages and a digest for this draft |
+| Library | Authorized reviews with stable IDs, titles, availability and a cursor for additions, changes and removals |
+| Review | Protocol version, authorized series identity, ordered pages and a digest for this draft |
 | Page at a digest | Ordered native content blocks, inline formatting, source locations, section and figure IDs, accessible text, safe links and focus placements with reasons |
 | Asset at the same digest | Declared type, size, verified bytes or a bounded preview, and source or fallback information |
 | Refresh | Identify changed input or an unavailable selection. Reject mixed reads across drafts and offer reload. |
 
 Parse once on the Mac. Keep original bytes alongside the series-relative document map so [02](02-history.md) can supply captured inputs. Preserve enough source ranges for later selection and thread placement. The app receives content data and stable identities. It owns layout, navigation and transient interaction state. Keep the server independent of window sizes and platform styling. The CLI uses the same underlying operations directly, including later validation and writes when the listener is stopped. Add authenticated operations alongside each later phase. [06](06-api.md) tests compatibility across releases.
+
+#### Define the series inputs
+
+Use one deterministic map for navigation, focus, links, refresh, draft comparison and [02’s capture](02-history.md#2-capture-a-series-without-depending-on-branch-history). Show its contents and errors in the local command so the author can check what will be shared and recorded.
+
+1. Begin with the overview and top-level numbered Markdown pages, including suffixes such as `04a-`. Show the overview first, then numbered pages in overview order and any remaining ones by filename.
+2. Follow actual Markdown links to supplementary pages in this series, transitively and once per logical path. Append supplements in first encounter order. For example, [SYNC.md](SYNC.md) participates even though it has no number. Include embedded local figures.
+3. For extra inputs such as chart data, support a Markdown list of relative links under `## Review inputs` on an included page. Bound file types and sizes. Explain the convention in the templates. Ordinary references to other files remain links. Never infer inputs by copying a folder.
+4. Apply the following exclusions during discovery and before following each link. Read working bytes, including unpublished pages and figures matching these rules. Exclude ignored untracked files, hidden paths, review records and archives, caches and unrelated siblings. A declaration cannot override those exclusions. Treat missing, ambiguous or unsafe required inputs as visible errors. Preserve usable pages and block an incomplete capture.
+5. Hash the sorted inventory of normalized logical paths, kinds and raw byte digests with unambiguous framing. Reject path collisions. Keep the map and bytes from the same read together. Recheck membership and contents before publishing a digest. Retry or report stale on change.
 
 Constrain reads to selected pages and referenced local assets. Reject traversal, encoded escapes, symlinks, special files and replacements that escape the allowed root. Never expose a static directory. Display references outside the series as source links when safe. Do not fetch remote embeds. Treat all content as untrusted. Render raw HTML inertly. Permit only reviewed link types and require deliberate navigation.
 
@@ -169,7 +184,7 @@ Convert Mermaid and complex SVG on the Mac with a pinned, isolated offline rende
 
 Implement the read path of the [sync design](SYNC.md#catch-up-without-a-gap) now. Two local clients must see out-of-band edits without a manual reload. Keep a pinned view stable and indicate when a newer version is available. Leave mutations and the durable send queue to 03 when the first comments arrive.
 
-1. On the Mac, persist a bounded history in SwiftData outside the checkout. For this single series, compare complete page and asset inventories by identity and digest. Include removals. Check for changes at startup, on filesystem activity and periodically. Reconcile against disk after interruption. Invalidate history if the service cannot establish continuity.
+1. On the Mac, persist a bounded history in SwiftData outside the checkout. Track library membership and compare each series inventory by identity and digest. Include removals and grant changes. Check for changes at startup, on filesystem activity and periodically. Reconcile against disk after interruption. Invalidate history if the service cannot establish continuity.
 2. Serve an initial inventory with its matching cursor, then bounded pages of changes since a cursor. Label removals, next position, whether more pages remain and when to start fresh. Return exact versions or an explicit stale result. Never issue a cursor newer than the represented inventory.
 3. Authenticate the WebSocket with the same service and grants as REST. Notify after a change is fetchable. Bound message size and reconnect with backoff. Close revoked sessions. Treat incoming signals solely as reasons to pull. Never accept commands or document mutations on that channel.
 4. Persist a protected SwiftData app cache scoped to the pairing and selection, excluded from cloud backup. Stage each page with its cursor atomically. Keep the previous view until the inventory is coherent. Restart from a fresh snapshot if a required version disappears during paging. Limit retained bytes. Show missing or evicted content explicitly. Reopen cached pages after a cold launch offline with a last-sync label. Discard inaccessible data on detected revocation. Preserve the last consistent view on transient failure.
@@ -177,13 +192,22 @@ Implement the read path of the [sync design](SYNC.md#catch-up-without-a-gap) now
 
 #### Open the same destination from chat
 
-Register `mrreview` on the shared target now. Handle incoming URLs in the receiving scene and accept pasted links through the same parser. Allow only known route versions, IDs and parameters. Never take a host, credential, command or file path from the link. Preserve the requested destination across authentication. Reject an unknown pairing or unavailable target. Cancel stale loads and protect unsent state when another link arrives. Test the [shared example](07-ios.md#open-a-review-from-chat) progressively as comparisons and threads become available. Explain unsupported destinations on older builds.
+Register `mrreview` on the shared target now. Handle incoming URLs in the receiving scene and paste through the same parser. Use explicit plan and PR routes with no version segment.
 
-Implement the [chat handoff](README.md#open-the-change-from-chat) in the Plans contract and route all planning operations through it, including delegation. Generate and check a destination for each changed page. Include section and expected draft digest when applicable. Provide a copyable form plus an ordinary pinned Git link or clearly labeled local file fallback. If the app is missing or the API is stopped, include installation or restart instructions. Never publish merely to obtain a URL. Keep auth and the service port out of the destination.
+- `mrreview://plan/r7/p2` names page `p2` within a service-bound review, abbreviated `r7`. A plan needs no PR. Add parameters only as their features arrive. For example, `mrreview://plan/r7/p2?revision=002&from=001&thread=t7` selects a named comparison and thread. The example shortens stable IDs. Use full revision IDs in real links.
+- From PR review, `mrreview://pr/kyleve/Stuff/665` names a GitHub PR under the current authorized pairing. Require a matching service-bound `review=r7` for private context or a pinned comparison. Include the precise comparison and location when relevant.
+
+Accept only known routes, IDs and parameters. Never take a server address, credential, command or filesystem path from the link. Preserve the pending destination across authentication. Verify pairing, binding and access before resolving the target. Explain unsupported or unavailable destinations. Cancel stale loads and protect unsent state when another link arrives. Exercise the [shared example](07-ios.md#open-a-review-from-chat) progressively.
+
+Implement the [chat handoff](README.md#open-the-change-from-chat) in the Plans contract and route all planning operations through it, including delegation. For each changed page supply a pinned Git source link or a labeled originating-Mac file link for unpublished work. When the trusted command can verify the registration and target, lead with a copyable app link including section and expected draft digest where applicable. A stopped service can retain valid registrations. Include installation or restart instructions as needed.
+
+Before first registration, after a reset invalidates a binding or when the checkout or target is unknown, send the source link alone. Explain how to start `./mr-review serve` in the intended checkout and pair or register it to obtain an app link. Never invent an ID, silently switch an active checkout, expand a grant or publish merely to make a link.
 
 ### 5. Present the review
 
 #### Build the native reader
+
+Start at the authorized plan library. Show a readable title and enough identity to distinguish similar plans. Open the latest draft and keep a route back to the list. Distinguish an empty library, offline cached results and a partial refresh. A broken series must leave other plans usable. Restore the active reader when returning to the foreground.
 
 Follow [the native navigation design](README.md#native-navigation-and-liquid-glass), [UI conventions](../../.agents/skills/building-ui/SKILL.md) and [glass guidance](../../.agents/skills/building-ui/references/glass.md). Use SwiftUI split and stack navigation, standard toolbar placements and native buttons, pickers and menus. Attach actions to the active scene so changing windows cannot target another review. Let the system provide Liquid Glass, scrolling behavior, title treatment and overflow on each destination. Keep native window controls, back gestures and keyboard commands. Avoid custom bar backgrounds, simulated transparency and glass on reading content. Use UIKit where needed for selectable attributed text. Verify a selection can map back to source through line wrapping and formatting before committing to a text component. Finish exact comment selection in 03.
 
@@ -218,11 +242,14 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | Covers | Procedure | Evidence required |
 | --- | --- | --- |
 | R-01 | Use the revised skill on a disposable failure scenario. Inspect its diagram in Git and in the reader. Change the failure outcome and repeat. | Source, drawing, fallback and prose agree twice. A simple text-only decision remains concise. |
-| R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect in a narrow phone layout and a wide Catalyst window. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
+| R-01, R-02 | Start the service once. Browse to the [installer trial](../2026-11-21-installer-snapshot-fixture/README.md) and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect in a narrow phone layout and a wide Catalyst window. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
+| R-02 | Add an unpublished series during a session. Open it beside another plan. Use a narrower grant in a second client. Retire and replace a series at the same path. | Authorized lists and removals refresh without restarting. No hidden title, count, asset or hint leaks. The old link fails safely. |
+| R-02, R-21 | In a copy of the selection study, list `selections.json` as chart data. Change only that file, then only the linked `RESULTS.md`. Add an unrelated private neighbor, a cycle and a missing figure. | Both included edits change the digest and refresh the reader. Ignore the private neighbor. Visit each page once. Report missing input. Carry the fixture into 02. |
 | R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing or revoked credentials, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. Run the trusted wrapper on a second fixture checkout containing a decoy executable. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
+| R-02, X-05 | Give a disposable data checkout a marker-writing Git monitor, diff driver and filter. Exercise discovery, reads, refresh and CLI checks. Include a control that proves the marker fixture works. | The trusted service performs only inert reads or reports refusal. No marker appears on the reviewed paths. Repeat for capture in 02 and supervision in 05. |
 | R-28 | Open the same series in two clients. Edit Markdown and replace a figure externally. Delete a page while the service is stopped. Drop the final hint, disable the socket and restart each process. | Observe a normal live refresh, offline reopening and automatic REST catch-up. Compare each resulting inventory with a fresh read. No lost removal, mixed content or forced navigation. |
-| R-28 | Insert an edit between snapshot and subscription and another during pagination. Duplicate a hint. Separate text and figure changes across pages, interrupt installation, remove an intermediate version, expire history and replay an old response after revocation. | Checkpoint and cache agree after every restart. The reset recovers every authorized item. No revoked data returns. Test failed authentication for both transports. |
-| R-12 | Rehearse creation, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh app launch. Test a different service on the old port, re-pairing with colliding local IDs, an absent app, scheme suppression and paste. | Each changed plan is reachable, the link label identifies its destination and no secret appears. The coordinator returns the links even after failure. |
+| R-28 | Insert an edit between snapshot and subscription and another during pagination. Duplicate a hint. Separate text and figure changes across pages, interrupt installation, remove an intermediate version, expire history and replay an old response after revocation. | Checkpoint and cache agree after every restart. The fresh snapshot recovers every authorized item. No revoked data returns. Test failed authentication for both transports. |
+| R-12 | Rehearse creation before registration and while serving another checkout, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh app launch. Test a different service on the old port, re-pairing with colliding local IDs, an absent app, scheme suppression and paste. | Source links always work on their stated host. App links appear only for verified registrations. No secret appears. The coordinator returns the links even after failure. |
 | R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both app layouts. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
 | R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
@@ -277,9 +304,12 @@ December 6, 2026 · [Q-29](README.md#shared-tooling-guidance) uses the first rea
 
 December 6, 2026 · [Q-30](README.md#mac-service-guidance) proposes a shared Mac service library. Verify native logging support, startup failure and exclusive ownership in the first end-to-end read.
 
+December 6, 2026 · The owner approved the review findings. [Serve the checkout](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group product sources](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [separate plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). Exercise the Git boundary and carry the input map into 02.
+
 ## Progress and evidence
 
 - [ ] Update author guidance and verify CI selection.
+- [ ] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
 - [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
 - [ ] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.

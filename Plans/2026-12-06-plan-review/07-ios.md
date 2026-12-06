@@ -10,15 +10,18 @@ This delivers [US-06](README.md#user-stories) and [R-11, R-12 and R-18–22](REA
 
 ## Open a review from chat
 
-Complete the [handoff](README.md#open-the-change-from-chat) on both platforms. Test the scheme registered in 01 through the actual installed app and chat client. For example, this illustrative destination selects the comparison and thread from the overview.
+Complete the [handoff](README.md#open-the-change-from-chat) on both platforms. Test the scheme registered in 01 through the actual installed app and chat client. These illustrative links open a plan comparison with a thread and a GitHub pull request respectively.
 
 ```text
-mrreview://review/v1/r7/p2?revision=002&from=001&thread=t7
+mrreview://plan/r7/p2?revision=002&from=001&thread=t7
+mrreview://pr/kyleve/Stuff/665
 ```
 
-Here `review` names an app route. The abbreviated example uses `r7` for a service-bound review ID. Verify it against the pairing before resolving the remaining IDs through the configured, authenticated service. Treat [custom scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) input as untrusted. Other apps can claim a scheme. Exclude secrets, private text, filesystem paths and arbitrary server addresses. Opening a link can only navigate. Restore its destination after pairing or reconnection, verify the expected digest for a draft and explain unavailable targets.
+The plan route works before any PR exists. Here `r7` abbreviates a service-bound review ID and `p2` identifies a page. The PR route names a GitHub repository and number. Resolve it only within the paired service’s authorized reviews. For a pinned comparison or private PR context include a service binding such as `?review=r7` alongside the exact target. Reject a binding from a different service, even for the same repository and PR.
 
-When chat suppresses the scheme, use **Paste review link** in Mr Review with the same validation. Keep the commit-pinned Git link for published material or the labeled originating-Mac file fallback for unpublished work. Include the `./mr-review` restart instructions. An unavailable private file cannot be opened from an unpaired phone. Never publish to make a link work.
+Treat [custom scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) input as untrusted. Other apps can claim a scheme. Exclude secrets, private text, filesystem paths and arbitrary server addresses. Opening a link can only navigate. Restore its destination after pairing or reconnection, verify the expected digest for a draft and explain unavailable targets.
+
+When chat suppresses the scheme, use **Paste review link** in Mr Review with the same validation. Keep the commit-pinned Git link for published material or the labeled originating-Mac file fallback for unpublished work. Include `./mr-review serve` startup instructions. Before registration, give the source fallback and setup steps. After reset, explain an unavailable binding and let the owner reopen the review from the library. An unavailable private file cannot be opened from an unpaired phone. Never publish to make a link work.
 
 Test cold launch, an active scene with unsent text, two rapid taps, malformed input, an absent app and a retired checkout. Verify the actual destination and fallback in each environment. A late load must never replace the current selection.
 
