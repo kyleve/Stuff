@@ -87,12 +87,35 @@ struct Listener: Sendable {
                 else { throw Access.invalid }
                 return try await Self.json(library.changes(token: token, since: query.first?.value))
             }
-            guard path.count >= 4, path.prefix(3) == ["", "api", "reviews"], query.count == 1,
-                  query.first?.name == "digest",
-                  let digest = query.first?.value else { throw Access.invalid }
+            guard path.count >= 4,
+                  path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }
+            if path.count == 5, path[4] == "history" {
+                var fields: [String: String] = [:]
+                for item in query {
+                    guard ["digest", "after"].contains(item.name), fields[item.name] == nil,
+                          let value = item.value, !value.isEmpty else { throw Access.invalid }
+                    fields[item.name] = value
+                }
+                let page = try await library.history(
+                    id: path[3],
+                    token: token,
+                    digest: fields["digest"],
+                    after: fields["after"],
+                )
+                var response = Self.reply(page.bytes, type: "application/json", status: .ok)
+                response.headers[HTTPField.Name("X-Mr-Review-Next")!] = page.next
+                return response
+            }
+            let revisions = query.filter { $0.name == "revision" }
+            let digests = query.filter { $0.name == "digest" }
+            guard digests.count == 1, let digest = digests.first?.value, !digest.isEmpty,
+                  revisions.count <= 1, query.count == revisions.count + digests.count,
+                  revisions.allSatisfy({ !($0.value ?? "").isEmpty }) else { throw Access.invalid }
+            let revision = revisions.first?.value
             if path.count == 4 {
                 return try await Self.json(library.content(
                     id: path[3],
+                    revision: revision,
                     digest: digest,
                     token: token,
                 ))
@@ -101,6 +124,7 @@ struct Listener: Sendable {
             let asset = try await library.asset(
                 id: path[3],
                 assetID: path[5],
+                revision: revision,
                 digest: digest,
                 token: token,
             )
@@ -113,6 +137,7 @@ struct Listener: Sendable {
     func application(identity: Identity, logger: Logging.Logger) throws -> some Service {
         let router = Router()
         router.get("/api/sync") { request, _ in await respond(request) }
+        router.get("/api/reviews/:id/history") { request, _ in await respond(request) }
         router.get("/api/reviews/:id") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/assets/:asset") { request, _ in await respond(request) }
         // A rejected WebSocket upgrade is closed by the transport with HTTP 400.

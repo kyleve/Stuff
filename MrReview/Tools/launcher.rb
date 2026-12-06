@@ -13,10 +13,20 @@ module MrReviewLauncher
     revoke ID                        Revoke a device grant
     list                             Print the plan inventory as JSON
     read SERIES                      Print a plan and its input inventory as JSON
-    link Plans/SERIES/PAGE.md [--section ANCHOR]
+    prepare Plans/SERIES --out FILE [--reconcile]
+                                     Compare exact inputs and save a private request
+    record Plans/SERIES --request FILE --name TITLE --author NAME [--order IDS --base ID]
+                                     Read reasons from stdin and install the prepared revision
+    history Plans/SERIES             List validated revisions, including forks
+    check Plans/SERIES               Check the archive and require a single timeline
+    source Plans/SERIES/PATH --revision ID
+                                     Print the captured file's repository-relative path
+    link Plans/SERIES/PAGE.md [--section ANCHOR] [--revision ID] [--from ID]
                                      Print a verified Mr Review destination
     reset --confirm                  Erase identity, grants, links and cursors while stopped
 
+    FILE must be absolute in a private directory outside the checkout (mktemp -d).
+    Use full IDs, comma separated for --order. See the guide for reconciliation.
     SERIES is the plan directory name. Run serve before pairing. Paste the
     pairing code into the trusted app. Treat it as a password. Never post it.
     Stop with Ctrl-C. See MrReview/Tools/README.md for installation and recovery.
@@ -54,13 +64,28 @@ module MrReviewLauncher
       rest.empty?
     when 'read', 'revoke'
       rest.length == 1 && !rest.first.empty?
+    when 'history', 'check'
+      rest.length == 1
+    when 'source'
+      rest.length == 3 && rest[1] == '--revision'
+    when 'prepare'
+      [3, 4].include?(rest.length) && rest[1] == '--out' && (rest.length == 3 || rest.last == '--reconcile')
+    when 'record'
+      options?(rest, %w[--request --name --author --order --base], %w[--request --name --author])
     when 'link'
-      [1, 3].include?(rest.length) && (rest.length == 1 || rest[1] == '--section')
+      options?(rest, %w[--section --revision --from], [])
     when 'reset'
       rest == ['--confirm']
     else
       false
     end
+  end
+
+  def self.options?(args, allowed, required)
+    return false unless args.length.odd?
+
+    keys = args.drop(1).each_slice(2).map(&:first)
+    keys.uniq == keys && (keys - allowed).empty? && (required - keys).empty?
   end
 
   def self.usage

@@ -88,12 +88,24 @@ actor Library {
                 Registration(identity: listing.identity, id: UUID().uuidString)
             }
             registrations[series] = registration
+            let history: ValidatedHistory?
+            do {
+                history = try documents.reviewHistory(series: series)
+            } catch {
+                // If even the directory is unreadable keep the draft available.
+                history = nil
+            }
+            guard try documents.seriesIdentity(series: series) == listing.identity
+            else { throw Access.stale }
             inventory.append(ReviewSummary(
                 id: registration.id,
                 title: listing.content?.pages.first?.title ?? series,
                 series: series,
                 digest: listing.content?.digest ?? "",
                 issue: listing.content == nil ? "Plan unavailable" : listing.content?.issues.first,
+                historyDigest: history?.digest,
+                historyIssue: history == nil ?
+                    "History unavailable. Run mr-review check on this series." : history?.issue,
             ).inventoryEntry)
         }
         next.registrations = registrations
@@ -158,20 +170,53 @@ actor Library {
         return series
     }
 
-    private func read(id: String, digest: String, token: String) throws -> SeriesSnapshot {
+    func history(id: String, token: String, digest: String?, after: String?) throws -> HistoryPage {
         let series = try selected(id, token: token)
-        let snapshot = try documents.read(series: series)
+        guard after == nil || digest != nil else { throw Access.invalid }
+        let history = try documents.reviewHistory(series: series)
+        if let digest, history.digest != digest {
+            throw Access.stale
+        }
+        _ = try selected(id, token: token)
+        return try HistoryPage(history.revisions, after: after)
+    }
+
+    private func snapshot(series: String, revision: String?) throws -> SeriesSnapshot {
+        guard let revision else { return try documents.read(series: series) }
+        do { return try documents.read(series: series, revision: revision) }
+        catch { throw Access.missing }
+    }
+
+    private func read(
+        id: String,
+        revision: String?,
+        digest: String,
+        token: String,
+    ) throws -> SeriesSnapshot {
+        let series = try selected(id, token: token)
+        let snapshot = try snapshot(series: series, revision: revision)
         _ = try selected(id, token: token)
         guard snapshot.content.digest == digest else { throw Access.stale }
         return snapshot
     }
 
-    func content(id: String, digest: String, token: String) throws -> ReviewContent {
-        try read(id: id, digest: digest, token: token).content
+    func content(
+        id: String,
+        revision: String?,
+        digest: String,
+        token: String,
+    ) throws -> ReviewContent {
+        try read(id: id, revision: revision, digest: digest, token: token).content
     }
 
-    func asset(id: String, assetID: String, digest: String, token: String) async throws -> Asset {
-        let snapshot = try read(id: id, digest: digest, token: token)
+    func asset(
+        id: String,
+        assetID: String,
+        revision: String?,
+        digest: String,
+        token: String,
+    ) async throws -> Asset {
+        let snapshot = try read(id: id, revision: revision, digest: digest, token: token)
         guard let metadata = snapshot.content.assets.first(where: { $0.id == assetID }),
               let data = snapshot.assets[assetID],
               data.count <= 16 * 1024 * 1024 else { throw Access.missing }
@@ -181,7 +226,7 @@ actor Library {
                 return Asset(bytes: data, mediaType: metadata.mediaType)
             case "text/vnd.mermaid", "image/svg+xml":
                 let bytes = try await FigureRenderer.png(data, mediaType: metadata.mediaType)
-                _ = try read(id: id, digest: digest, token: token)
+                _ = try read(id: id, revision: revision, digest: digest, token: token)
                 return Asset(bytes: bytes, mediaType: "image/png")
             default:
                 throw Access.unsupported
@@ -252,22 +297,31 @@ actor Library {
                     subscription.continuation.finish()
                 }
                 return Data("Grant revoked.".utf8)
-            case let .link(path, section):
+            case let .link(path, section, revision, from):
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false)
                 guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
                 let series = String(parts[1])
                 guard let registration = state.registrations[series] else { throw Access.missing }
-                let content = try documents.read(series: series).content
+                if let from, from == revision {
+                    throw Access.invalid
+                }
+                let previous = try from.map { try snapshot(series: series, revision: $0).content }
+                let content = try snapshot(series: series, revision: revision).content
+                let logicalPath = parts.dropFirst(2).joined(separator: "/")
+                // A deletion has a page only on the earlier side of a comparison.
+                let target = content.pages.first { $0.path == logicalPath }
+                    ?? previous?.pages.first { $0.path == logicalPath }
                 guard try documents.seriesIdentity(series: series) == registration.identity,
-                      let page = content.pages
-                          .first(where: { $0.path == parts.dropFirst(2).joined(separator: "/") }),
+                      let page = target,
                       section == nil || page.blocks.contains(where: { $0.anchor == section })
                 else { throw Access.missing }
                 let link = ReviewDestination(
                     reviewID: registration.id,
                     pageID: page.id,
                     section: section,
-                    digest: content.digest,
+                    digest: revision == nil ? content.digest : nil,
+                    revision: revision,
+                    from: from,
                 )
                 guard ReviewDestination(url: link.url) == link else { throw Access.invalid }
                 return Data(link.url.absoluteString.utf8)

@@ -20,6 +20,12 @@ private enum LiveTransport {
             let data = FileHandle.standardInput.readDataToEndOfFile()
             let pairing = try ReviewPairing.parse(String(decoding: data, as: UTF8.self))
             guard CommandLine.arguments.count == 2 else { throw Failure.pairing }
+            if let url = URL(string: CommandLine.arguments[1]),
+               let destination = ReviewDestination(url: url)
+            {
+                try await openIntactLink(destination, pairing: pairing)
+                return
+            }
             let draft = URL(filePath: CommandLine.arguments[1])
             try await withThrowingTaskGroup(of: Void.self) { group in
                 group.addTask { try await verify(pairing: pairing, draft: draft) }
@@ -38,20 +44,62 @@ private enum LiveTransport {
         }
     }
 
+    /// Start a separate client process with no cached timeline. A damaged
+    /// later capture must not strand a previously shared, intact destination.
+    private static func openIntactLink(
+        _ link: ReviewDestination,
+        pairing: ReviewPairing,
+    ) async throws {
+        let client = PairedTransport(pairing)
+        let inventory = try await client.changes(since: nil)
+        guard let review = inventory.reviews.first(where: { $0.id == link.reviewID }),
+              review.historyIssue != nil,
+              let digest = review.historyDigest else { throw Failure.inventory }
+        let history = try await client.history(reviewID: review.id, digest: digest)
+        guard history.count == 1, let entry = history.first,
+              entry.id == link.revision else { throw Failure.inventory }
+        let content = try await client.content(
+            reviewID: review.id,
+            digest: entry.digest,
+            revision: entry.id,
+        )
+        guard content.pages.contains(where: { $0.id == link.pageID }),
+              let image = content.assets.first
+        else {
+            throw Failure.staleRead
+        }
+        let bytes = try await client.image(
+            reviewID: review.id,
+            digest: entry.digest,
+            assetID: image.id,
+            revision: entry.id,
+        )
+        guard bytes.starts(with: [137, 80, 78, 71]) else { throw Failure.asset }
+    }
+
     private static func verify(pairing: ReviewPairing, draft: URL) async throws {
         let client = PairedTransport(pairing)
         let inventory = try await client.changes(since: nil)
         guard inventory.reviews.count == 1, let review = inventory.reviews.first else {
             throw Failure.inventory
         }
-        let content = try await client.content(reviewID: review.id, digest: review.digest)
+        let content = try await client.content(
+            reviewID: review.id,
+            digest: review.digest,
+            revision: nil,
+        )
         guard let asset = content.assets.first else { throw Failure.asset }
         let image = try await client.image(
             reviewID: review.id,
             digest: review.digest,
             assetID: asset.id,
+            revision: nil,
         )
         guard image.starts(with: [137, 80, 78, 71]) else { throw Failure.asset }
+
+        guard let digest = review.historyDigest else { throw Failure.inventory }
+        let history = try await client.history(reviewID: review.id, digest: digest)
+        guard let first = history.first else { throw Failure.inventory }
 
         let wrong = PairedTransport(ReviewPairing(
             endpoint: pairing.endpoint,
@@ -79,8 +127,21 @@ private enum LiveTransport {
         guard !updates.reset, let edited = updates.reviews.first, edited.id == review.id,
               edited.digest != review.digest else { throw Failure.inventory }
         do {
-            _ = try await client.content(reviewID: review.id, digest: review.digest)
+            _ = try await client.content(reviewID: review.id, digest: review.digest, revision: nil)
             throw Failure.staleRead
         } catch ReviewClientError.changed {}
+        let pinned = try await client.content(
+            reviewID: review.id,
+            digest: first.digest,
+            revision: first.id,
+        )
+        guard pinned == content else { throw Failure.staleRead }
+        let saved = try await client.image(
+            reviewID: review.id,
+            digest: first.digest,
+            assetID: asset.id,
+            revision: first.id,
+        )
+        guard saved.starts(with: [137, 80, 78, 71]) else { throw Failure.asset }
     }
 }

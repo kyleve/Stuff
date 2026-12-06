@@ -26,6 +26,8 @@ extension ReviewSummary {
             series: series,
             digest: digest,
             issue: issue.map(preview),
+            historyDigest: historyDigest,
+            historyIssue: historyIssue.map(preview),
         )
     }
 }

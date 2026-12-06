@@ -147,3 +147,27 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
     #expect(try JSONEncoder().encode(page).count < 24 * 1024 * 1024)
     #expect(try JSONEncoder().encode(grant).count < 1024 * 1024)
 }
+
+@Test func historyPagesPreserveWholeExplanationsAndAccountForEscaping() throws {
+    let entries = ["first", "second"].map {
+        ReviewRevision(
+            id: $0,
+            title: $0,
+            author: "Author",
+            explanation: String(repeating: "\n", count: 300),
+            digest: "value",
+            created: Date(timeIntervalSinceReferenceDate: 0),
+            parents: [],
+            base: nil,
+            order: [],
+        )
+    }
+    let first = try HistoryPage(entries, after: nil, byteLimit: 1024)
+    #expect(first.next == "first")
+    let second = try HistoryPage(entries, after: first.next, byteLimit: 1024)
+    #expect(second.next == nil)
+    let decoder = JSONDecoder()
+    #expect(try decoder.decode([ReviewRevision].self, from: first.bytes) == [entries[0]])
+    #expect(try decoder.decode([ReviewRevision].self, from: second.bytes) == [entries[1]])
+    #expect(throws: Access.stale) { try HistoryPage(entries, after: "unknown") }
+}

@@ -19,6 +19,7 @@ final class LibraryCheckpoint {
 
 @Model
 final class CachedRead {
+    var revisionID: String?
     var scope: String
     var reviewID: String
     var digest: String
@@ -33,6 +34,25 @@ final class CachedRead {
         saved = .now
         byteCount = content.count
         self.content = content
+    }
+}
+
+@Model
+final class CachedHistory {
+    var scope: String
+    var reviewID: String
+    var digest: String
+    var saved: Date
+    var byteCount: Int
+    @Attribute(.externalStorage) var bytes: Data
+
+    init(scope: String, reviewID: String, digest: String, bytes: Data) {
+        self.scope = scope
+        self.reviewID = reviewID
+        self.digest = digest
+        saved = .now
+        byteCount = bytes.count
+        self.bytes = bytes
     }
 }
 
@@ -63,6 +83,7 @@ public enum ReviewStorage {
             LibraryCheckpoint.self,
             CachedRead.self,
             CachedImage.self,
+            CachedHistory.self,
         ]
     }
 
@@ -80,7 +101,15 @@ public enum ReviewStorage {
     public static func makeContainer() throws -> ModelContainer {
         var root = directory
         let manager = FileManager.default
-        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        // Catalyst can run outside an app sandbox. Protect the parent of the
+        // store, its SQLite sidecars and externally stored bodies together.
+        let permissions: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+        try manager.createDirectory(
+            at: root,
+            withIntermediateDirectories: true,
+            attributes: permissions,
+        )
+        try manager.setAttributes(permissions, ofItemAtPath: root.path)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
@@ -180,6 +209,11 @@ actor DeviceStore {
                 checked: checked,
                 summaries: data,
             ))
+            for history in try modelContext.fetch(FetchDescriptor<CachedHistory>())
+                where history.scope != scope || !permitted.contains(history.reviewID)
+            {
+                modelContext.delete(history)
+            }
             for read in try modelContext.fetch(FetchDescriptor<CachedRead>())
                 where read.scope != scope || !permitted.contains(read.reviewID)
             {
@@ -195,6 +229,11 @@ actor DeviceStore {
 
     func clear() throws {
         try transaction {
+            for history in try modelContext
+                .fetch(FetchDescriptor<CachedHistory>())
+            {
+                modelContext.delete(history)
+            }
             for row in try modelContext
                 .fetch(FetchDescriptor<CachedRead>())
             {
@@ -213,19 +252,67 @@ actor DeviceStore {
         }
     }
 
-    func content(scope: String, review: String, digest: String?) throws -> ReviewContent? {
+    func history(scope: String, review: String, digest: String) throws -> [ReviewRevision]? {
+        let request = FetchDescriptor<CachedHistory>(predicate: #Predicate {
+            $0.scope == scope && $0.reviewID == review && $0.digest == digest
+        })
+        guard let row = try modelContext.fetch(request).first else { return nil }
+        do {
+            return try JSONDecoder().decode([ReviewRevision].self, from: row.bytes)
+        } catch is DecodingError {
+            // Refetch an unreadable cache entry from the paired service.
+            return nil
+        }
+    }
+
+    func saveHistory(
+        _ revisions: [ReviewRevision],
+        scope: String,
+        review: String,
+        digest: String,
+    ) throws {
+        try checkAccess(scope: scope, review: review)
+        let bytes = try JSONEncoder().encode(revisions)
+        try transaction {
+            for row in try modelContext.fetch(FetchDescriptor<CachedHistory>(predicate: #Predicate {
+                $0.scope == scope && $0.reviewID == review
+            })) {
+                modelContext.delete(row)
+            }
+            modelContext.insert(CachedHistory(
+                scope: scope,
+                reviewID: review,
+                digest: digest,
+                bytes: bytes,
+            ))
+            try trim()
+        }
+    }
+
+    func content(
+        scope: String,
+        review: String,
+        digest: String?,
+        revision: String? = nil,
+    ) throws -> ReviewContent? {
         let rows = try modelContext.fetch(FetchDescriptor<CachedRead>(
             predicate: #Predicate { $0.scope == scope && $0.reviewID == review },
             sortBy: [SortDescriptor(\.saved, order: .reverse)],
         ))
-        guard let row = rows.first(where: { digest == nil || $0.digest == digest })
+        guard let row = rows
+            .first(where: { $0.revisionID == revision && (digest == nil || $0.digest == digest) })
         else { return nil }
         let value = try JSONDecoder().decode(ReviewContent.self, from: row.content)
         guard value.digest == row.digest else { throw ReviewClientError.invalidResponse }
         return value
     }
 
-    func save(_ content: ReviewContent, scope: String, review: String) throws {
+    func save(
+        _ content: ReviewContent,
+        scope: String,
+        review: String,
+        revision: String? = nil,
+    ) throws {
         try checkAccess(scope: scope, review: review)
         let bytes = try JSONEncoder().encode(content)
         try transaction {
@@ -234,15 +321,17 @@ actor DeviceStore {
                 predicate: #Predicate {
                     $0.scope == scope && $0.reviewID == review && $0.digest == digest
                 },
-            )) {
+            )) where old.revisionID == revision {
                 modelContext.delete(old)
             }
-            modelContext.insert(CachedRead(
+            let row = CachedRead(
                 scope: scope,
                 reviewID: review,
                 digest: digest,
                 content: bytes,
-            ))
+            )
+            row.revisionID = revision
+            modelContext.insert(row)
             try trim()
         }
     }
@@ -285,6 +374,16 @@ actor DeviceStore {
 
     private func trim() throws {
         var remaining = Self.byteLimit
+        for row in try modelContext.fetch(FetchDescriptor<CachedHistory>(sortBy: [SortDescriptor(
+            \.saved,
+            order: .reverse,
+        )])) {
+            if row.byteCount > remaining {
+                modelContext.delete(row)
+            } else {
+                remaining -= row.byteCount
+            }
+        }
         for row in try modelContext.fetch(FetchDescriptor<CachedRead>(sortBy: [SortDescriptor(
             \.saved,
             order: .reverse,

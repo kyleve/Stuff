@@ -254,26 +254,76 @@ public final class ReviewSession {
         }
     }
 
-    public func read(_ reviewID: String, allowOlderCopy: Bool) async throws -> ReviewContent {
+    public func history(_ reviewID: String) async throws -> [ReviewRevision] {
+        guard let grant,
+              let review = reviews.first(where: { $0.id == reviewID })
+        else { throw ReviewClientError.unavailable }
+        guard let digest = review.historyDigest else { return [] }
+        let epoch = generation
+        do {
+            let revisions: [ReviewRevision]
+            if let cached = try await store.history(
+                scope: grant.scope,
+                review: reviewID,
+                digest: digest,
+            ) {
+                revisions = cached
+            } else {
+                revisions = try await grant.transport.history(reviewID: reviewID, digest: digest)
+                try check(epoch, reviewID)
+                try await store.saveHistory(
+                    revisions,
+                    scope: grant.scope,
+                    review: reviewID,
+                    digest: digest,
+                )
+            }
+            try check(epoch, reviewID)
+            guard reviews.first(where: { $0.id == reviewID })?.historyDigest == digest
+            else { throw ReviewClientError.changed }
+            return revisions
+        } catch {
+            try check(epoch, reviewID)
+            await handle(error)
+            throw error
+        }
+    }
+
+    public func read(
+        _ reviewID: String,
+        allowOlderCopy: Bool,
+        revision: ReviewRevision? = nil,
+    ) async throws -> ReviewContent {
         guard let grant,
               let review = reviews.first(where: { $0.id == reviewID })
         else { throw ReviewClientError.unavailable }
         let epoch = generation
+        let digest = revision?.digest ?? review.digest
         // An exact digest is already the requested immutable input. Reopening
         // a second section of this plan must work while the service is down.
         if let exact = try await store.content(
             scope: grant.scope,
             review: reviewID,
-            digest: review.digest,
+            digest: digest,
+            revision: revision?.id,
         ) {
             try check(epoch, reviewID)
             return exact
         }
         try check(epoch, reviewID)
         do {
-            let value = try await grant.transport.content(reviewID: reviewID, digest: review.digest)
+            let value = try await grant.transport.content(
+                reviewID: reviewID,
+                digest: digest,
+                revision: revision?.id,
+            )
             try check(epoch, reviewID)
-            try await store.save(value, scope: grant.scope, review: reviewID)
+            try await store.save(
+                value,
+                scope: grant.scope,
+                review: reviewID,
+                revision: revision?.id,
+            )
             try check(epoch, reviewID)
             return value
         } catch {
@@ -283,7 +333,7 @@ public final class ReviewSession {
             }
             await handle(error)
             try check(epoch, reviewID)
-            if allowOlderCopy, error is URLError,
+            if revision == nil, allowOlderCopy, error is URLError,
                let saved = try await store.content(
                    scope: grant.scope,
                    review: reviewID,
@@ -297,7 +347,12 @@ public final class ReviewSession {
         }
     }
 
-    public func image(reviewID: String, digest: String, assetID: String) async throws -> Data {
+    public func image(
+        reviewID: String,
+        digest: String,
+        assetID: String,
+        revision: String? = nil,
+    ) async throws -> Data {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
         try check(epoch, reviewID)
@@ -315,6 +370,7 @@ public final class ReviewSession {
                 reviewID: reviewID,
                 digest: digest,
                 assetID: assetID,
+                revision: revision,
             )
             try check(epoch, reviewID)
             try await store.saveImage(

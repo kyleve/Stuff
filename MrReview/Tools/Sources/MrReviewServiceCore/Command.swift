@@ -71,9 +71,19 @@ public enum HostCommand {
                     )
                 command = .pair(args.count == 3 ? args[2] : nil)
             case "link":
-                guard args.count == 2 || (args.count == 4 && args[2] == "--section")
-                else { throw Access.invalid }
-                command = .link(args[1], args.count == 4 ? args[3] : nil)
+                guard args.count >= 2 else { throw Access.invalid }
+                let options = try Options(
+                    args.dropFirst(2),
+                    allowed: ["--section", "--revision", "--from"],
+                )
+                command = .link(
+                    args[1],
+                    section: options["--section"],
+                    revision: options["--revision"],
+                    from: options["--from"],
+                )
+            case "prepare", "record", "check", "history", "source":
+                return try CheckoutCommand.run(args, checkout: installation.checkout)
             default: throw Access.invalid
         }
 

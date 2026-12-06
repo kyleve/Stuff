@@ -49,8 +49,9 @@ class CommandTest
     File.write(other, "# Restricted fixture\n")
   end
 
-  def command(*args, success: true)
-    output, error, status = Open3.capture3(@env, COMMAND, @checkout, *args)
+  def command(*args, success: true, input: "", wrapper: false)
+    executable = wrapper ? [WRAPPER, '--checkout', @checkout] : [COMMAND, @checkout]
+    output, error, status = Open3.capture3(@env, *executable, *args, stdin_data: input, chdir: @checkout)
     check(status.success? == success, "Unexpected #{args.first} status #{status.exitstatus}: #{error}")
     output.strip
   end
@@ -127,6 +128,52 @@ class CommandTest
     check(header&.bytes == [129, 7] && connection.read(7) == 'refresh', 'Expected a content-free change hint')
   end
 
+  def prepare(name)
+    request = File.join(File.dirname(@checkout), "#{name}.json")
+    plan = JSON.parse(command('prepare', "Plans/#{PLAN}", '--out', request, wrapper: name == 'initial'))
+    check(File.stat(request).mode & 0o077 == 0, 'Request is not private')
+    check(plan == JSON.parse(File.read(request)), 'Prepared request differs from review')
+    request
+  end
+
+  def record(request, explanation: 'README.md shows the decision.', success: true, wrapper: false)
+    output = command('record', "Plans/#{PLAN}", '--request', request, '--author', 'Reviewer',
+                     '--name', 'Decision', input: explanation, success: success, wrapper: wrapper)
+    JSON.parse(output) if success
+  end
+
+  def named(path, other, sync, first, figure)
+    check(request("#{path}/history").empty?, 'Legacy plan has invented history')
+    request("/api/reviews/#{other['id']}/history", status: 403)
+    command('prepare', "Plans/#{PLAN}", '--out', File.join(@checkout, 'unsafe.json'), success: false)
+    prepared = prepare('initial')
+    @stale_parent = prepare('same-parent')
+    @revision = record(prepared, wrapper: true)
+    record(@stale_parent, success: false)
+    record(prepared, explanation: 'README.md changed for another reason.', success: false)
+    @retry = prepared
+    history = request("#{path}/history")
+    check(history == [@revision], 'Installed revision disagrees with history')
+    check(history.first['id'] == JSON.parse(File.read(prepared))['id'], 'Lost request identity')
+    check(JSON.parse(command('check', "Plans/#{PLAN}")) == history, 'Validation disagrees with API')
+    source = command('source', "Plans/#{PLAN}/README.md", '--revision', @revision['id'])
+    check(File.binread(File.join(@checkout, source)) == File.binread(@draft), 'Captured source differs')
+    changed = request("/api/sync?since=#{sync['cursor']}")
+    check(changed.dig('reviews', 0, 'historyDigest') && changed.dig('reviews', 0, 'digest') == first['digest'],
+          'New history with unchanged draft was missed')
+    history_digest = changed.dig('reviews', 0, 'historyDigest')
+    request("#{path}/history?digest=stale", status: 409)
+    request("#{path}/history?after=#{@revision['id']}", status: 400)
+    remaining = request("#{path}/history?digest=#{history_digest}&after=#{@revision['id']}")
+    check(remaining.empty?, 'Unexpected continuation')
+    request("#{path}?revision=&digest=#{first['digest']}", status: 400)
+    request("#{path}?revision=unknown&digest=#{first['digest']}", status: 404)
+    request("#{path}?revision=#{@revision['id']}&digest=wrong", status: 409)
+    @historical = "?revision=#{@revision['id']}&digest=#{first['digest']}"
+    @historical_asset = "#{path}/assets/#{figure}#{@historical}"
+    @drifting = prepare('drifting')
+  end
+
   def native_transport(pair)
     # Keep SwiftPM's standalone host graph independent of app-only targets.
     # Compile the real URLSession client with the exact same wire package.
@@ -150,12 +197,75 @@ class CommandTest
     system('swift', 'build', '--package-path', package, exception: true)
     original = File.binread(@draft)
     begin
-      binary = File.join(package, '.build', 'debug', 'Probe')
-      _, failure, result = Open3.capture3(binary, @draft, stdin_data: JSON.generate(pair))
+      @probe = File.join(package, '.build', 'debug', 'Probe')
+      _, failure, result = Open3.capture3(@probe, @draft, stdin_data: JSON.generate(pair))
       check(result.success?, failure)
     ensure
       File.binwrite(@draft, original)
     end
+  end
+
+  def damage_and_repair(path, pair, second)
+    first_id = @revision.fetch('id')
+    page = "Plans/#{PLAN}/README.md"
+    intact = command('link', page, '--revision', first_id)
+    old = request('/api/sync')
+    later = File.join(@checkout, command('source', page, '--revision', second.fetch('id')))
+    original = File.binread(later)
+    begin
+      File.binwrite(later, 'corrupted later input')
+      command('check', "Plans/#{PLAN}", success: false)
+      command('link', page, '--revision', second['id'], success: false)
+      check(command('link', page, '--revision', first_id) == intact, 'Intact destination lost')
+      source = command('source', page, '--revision', first_id)
+      check(File.binread(File.join(@checkout, source)).include?('mermaid'), 'Lost immutable fallback')
+      delta = request("/api/sync?since=#{old['cursor']}")
+      partial = delta.fetch('reviews').first
+      check(partial['historyIssue'] && partial['historyDigest'], 'Missing partial history warning or digest')
+      check(request("#{path}/history?digest=#{partial['historyDigest']}") == [@revision], 'Unverified capture advertised')
+      request("#{path}/history?digest=#{old.dig('reviews', 0, 'historyDigest')}", status: 409)
+      _, failure, status = Open3.capture3(@probe, intact, stdin_data: JSON.generate(pair))
+      check(status.success?, failure)
+    ensure
+      File.binwrite(later, original)
+    end
+    repaired = request("/api/sync?since=#{delta['cursor']}")
+    check(repaired['reviews'] == old['reviews'], 'Repair did not restore complete history')
+  end
+
+  def sibling_links(left, right)
+    [[left, right], [right, left]].each do |from, target|
+      link = command('link', "Plans/#{PLAN}/README.md", '--revision', target, '--from', from)
+      check(link.include?("revision=#{target}") && link.include?("from=#{from}"), 'Lost explicit sibling comparison')
+    end
+  end
+
+  def reconcile(path, second)
+    # Simulate merging two separately recorded successors of the first entry.
+    versions = File.join(File.dirname(@draft), 'review', 'versions')
+    saved = Dir.glob(File.join(versions, "#{second['id']}-*")).fetch(0)
+    parked = File.join(File.dirname(@checkout), 'parked')
+    File.rename(saved, parked)
+    data = File.join(File.dirname(@draft), 'evidence.json')
+    File.write(data, '{"value":1}')
+    File.write(@draft, "# Alternate\n\n## Review inputs\n\n- [Measurements](evidence.json)\n")
+    third = record(prepare('sibling'), explanation: 'README.md links evidence.json to explain the alternate decision.')
+    File.rename(parked, saved)
+    command('check', "Plans/#{PLAN}", success: false)
+    sibling_links(second['id'], third['id'])
+    File.write(@draft, "# Revised\n")
+    request_file = File.join(File.dirname(@checkout), 'reconcile.json')
+    command('prepare', "Plans/#{PLAN}", '--out', request_file, '--reconcile')
+    order = [@revision['id'], second['id'], third['id']]
+    merge = JSON.parse(command('record', "Plans/#{PLAN}", '--request', request_file, '--author', 'Reviewer',
+                               '--name', 'Reconciled', '--order', order.join(','), '--base', second['id'],
+                               input: 'README.md keeps the revised decision and removes the alternate evidence.json.'))
+    check(merge['order'] == order + [merge['id']], 'Wrong reconciliation order')
+    evidence = merge.fetch('changes').find { |change| change['path'] == 'evidence.json' }
+    check(evidence['parent'] == third['id'] && evidence['before'] == Digest::SHA256.file(data).hexdigest && !evidence['after'],
+          'History omitted a removed supplemental input or attributed it to the wrong parent')
+    check(request("#{path}/history") == [@revision, second, third, merge], 'Reconciled history mismatch')
+    sibling_links(second['id'], third['id'])
   end
 
   def run
@@ -187,7 +297,6 @@ class CommandTest
     pair = JSON.parse(command('pair', '--plan', PLAN))
     @pin, @token = pair.values_at('fingerprint', 'token')
     check(pair.fetch('endpoint') == "https://127.0.0.1:#{@port}", 'Incorrect endpoint')
-    native_transport(pair)
     inventory = JSON.parse(command('list'))
     check(inventory.length == 2, 'Expected two plans')
     first, other = inventory
@@ -213,6 +322,9 @@ class CommandTest
     asset = "#{path}/assets/#{figure}#{query}"
     request(asset, status: 401, token: nil)
     check(request(asset).start_with?("\x89PNG".b), 'Diagram was not rendered')
+    named(path, other, sync, first, figure)
+    native_transport(pair)
+    request('/api/sync')
     a = request('/api/events', status: 101, upgrade: true)
     b = request('/api/events', status: 101, upgrade: true)
     hint(a)
@@ -224,12 +336,24 @@ class CommandTest
     check(!delta['reset'] && delta.dig('reviews', 0, 'id') == first['id'], 'Lost continuity')
     request(path + query, status: 409)
     request(asset, status: 409)
+    check(request(path + @historical) == content, 'Historical read fell through to draft')
+    check(content.dig('assets', 0, 'source').include?('flowchart'), 'Captured diagram lacks source')
+    check(request(@historical_asset).start_with?("\x89PNG".b), 'Lost captured figure')
     a.close
     stop('INT')
     b.close
     check(command('status').start_with?('stopped'), 'Stopped registration unreadable')
+    record(@drifting, success: false)
+    second = record(prepare('second'), explanation: 'README.md retires the diagram.')
+    check(record(@retry) == @revision, 'Retry after later changes lost its original receipt')
+    link = command('link', "Plans/#{PLAN}/README.md", '--revision', second['id'], '--from', @revision['id'])
+    check(link.include?("revision=#{second['id']}") && link.include?("from=#{@revision['id']}"), 'Invalid comparison link')
     start
-    check(request("/api/sync?since=#{delta['cursor']}")['reviews'] == [], 'Restart lost cursor')
+    catchup = request("/api/sync?since=#{delta['cursor']}")
+    check(!catchup['reset'] && catchup['reviews'].length == 1, 'Restart missed stopped capture')
+    check(request("#{path}/history") == [@revision, second], 'Timeline changed after restart')
+    damage_and_repair(path, pair, second)
+    reconcile(path, second)
     stream = request('/api/events', status: 101, upgrade: true)
     hint(stream)
     command('revoke', JSON.parse(command('grants')).first.fetch('id'))

@@ -5,8 +5,10 @@ import Security
 
 protocol ReviewTransport: Sendable {
     func changes(since cursor: String?) async throws -> ReviewChanges
-    func content(reviewID: String, digest: String) async throws -> ReviewContent
-    func image(reviewID: String, digest: String, assetID: String) async throws -> Data
+    func content(reviewID: String, digest: String, revision: String?) async throws -> ReviewContent
+    func image(reviewID: String, digest: String, assetID: String, revision: String?) async throws
+        -> Data
+    func history(reviewID: String, digest: String) async throws -> [ReviewRevision]
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
 }
 
@@ -104,7 +106,10 @@ final class PairedTransport: ReviewTransport {
         return request
     }
 
-    private func get(_ path: [String], query: [URLQueryItem]) async throws -> Data {
+    private func get(
+        _ path: [String],
+        query: [URLQueryItem],
+    ) async throws -> (data: Data, next: String?) {
         let (bytes, response) = try await session.bytes(for: request(
             path,
             query: query,
@@ -132,29 +137,76 @@ final class PairedTransport: ReviewTransport {
             let failure = try JSONDecoder().decode(ReviewFailure.self, from: data)
             throw ReviewClientError.differentBuild(failure.build)
         }
-        return data
+        return (data, http.value(forHTTPHeaderField: "X-Mr-Review-Next"))
+    }
+
+    func history(reviewID: String, digest: String) async throws -> [ReviewRevision] {
+        var revisions: [ReviewRevision] = []
+        var seen = Set<String>()
+        var after: String?
+        var bytes = 0
+        repeat {
+            var query = [URLQueryItem(name: "digest", value: digest)]
+            if let after {
+                query.append(.init(name: "after", value: after))
+            }
+            let page = try await get(["reviews", reviewID, "history"], query: query)
+            bytes += page.data.count
+            guard bytes <= 128 * 1024 * 1024 else { throw ReviewClientError.invalidResponse }
+            let values = try JSONDecoder().decode([ReviewRevision].self, from: page.data)
+            for value in values {
+                guard seen.insert(value.id).inserted
+                else { throw ReviewClientError.invalidResponse }
+                revisions.append(value)
+            }
+            after = page.next
+            if let after, after != values.last?.id {
+                throw ReviewClientError.invalidResponse
+            }
+        } while after != nil
+        return revisions
+    }
+
+    private func selector(_ digest: String, _ revision: String?) -> [URLQueryItem] {
+        var items = [URLQueryItem(name: "digest", value: digest)]
+        if let revision {
+            items.append(.init(name: "revision", value: revision))
+        }
+        return items
     }
 
     func changes(since cursor: String?) async throws -> ReviewChanges {
         let query = cursor.map { [URLQueryItem(name: "since", value: $0)] } ?? []
-        return try await JSONDecoder().decode(ReviewChanges.self, from: get(["sync"], query: query))
+        return try await JSONDecoder().decode(
+            ReviewChanges.self,
+            from: get(["sync"], query: query).data,
+        )
     }
 
-    func content(reviewID: String, digest: String) async throws -> ReviewContent {
+    func content(
+        reviewID: String,
+        digest: String,
+        revision: String?,
+    ) async throws -> ReviewContent {
         let data = try await get(
             ["reviews", reviewID],
-            query: [.init(name: "digest", value: digest)],
-        )
+            query: selector(digest, revision),
+        ).data
         let content = try JSONDecoder().decode(ReviewContent.self, from: data)
         guard content.digest == digest else { throw ReviewClientError.changed }
         return content
     }
 
-    func image(reviewID: String, digest: String, assetID: String) async throws -> Data {
+    func image(
+        reviewID: String,
+        digest: String,
+        assetID: String,
+        revision: String?,
+    ) async throws -> Data {
         try await get(
             ["reviews", reviewID, "assets", assetID],
-            query: [.init(name: "digest", value: digest)],
-        )
+            query: selector(digest, revision),
+        ).data
     }
 
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws {

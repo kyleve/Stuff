@@ -64,3 +64,35 @@ mise exec -- node --test MrReview/Tools/Render/render.test.mjs
 ```
 
 The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and destructive reset of only its temporary installation. It also builds a disposable native client from the app’s actual pairing and transport sources. This checks URLSession certificate pinning, HTTPS content and image reads, live WebSocket refresh and stale digest rejection without an app signing dependency.
+
+## Name a review revision
+
+These commands work with the listener running, stopped or never registered. Use the same trusted installation and checkout throughout. Keep the private request until publication is verified. A typical capture starts like this.
+
+```sh
+series=Plans/YYYY-MM-DD-topic
+private_dir=$(mktemp -d)
+./mr-review prepare "$series" --out "$private_dir/request.json"
+```
+
+Read the comparison and check each changed input. The command prints a unified diff on stderr and the prepared request on stdout. Numbered directories beside the request retain exact before and after bytes under an inert `.source` suffix. These include unpublished content. Inspect images with a safe viewer. Treat active markup as source. Each directory corresponds to the numbered entry in the comparison. The first capture compares against an empty series.
+
+Write a UTF-8 explanation in `$private_dir/reasons.md`. Mention every changed logical path and explain why each material edit matters. Several paths can share a reason. Include figures and supplemental data. Replace the example title and author.
+
+```sh
+./mr-review record "$series" --request "$private_dir/request.json" \
+  --name "Safer updates" --author "Reviewer" < "$private_dir/reasons.md"
+./mr-review check "$series"
+./mr-review history "$series"
+```
+
+`record` installs one immutable entry under the series’ `review/versions` directory. It never stages, commits or pushes. Verify that publication includes all referenced bytes, including previously untracked files. `check` validates the local timeline with the portable validator. Follow the [publication checks](../Portable/README.md) to verify the actual Git tree.
+
+- On interruption retry the **same** request, arguments and explanation. An installed operation returns its original receipt even when the draft has moved on.
+- If a new capture went stale, prepare again in a fresh directory and revisit the reasons. Preserve the old request while investigating an uncertain result.
+- After divergent captures, inspect all branches with `history`. Settle the live draft, append `--reconcile` to `prepare`, then review against every tip. Append `--order ID,ID,... --base ID` to `record`. List every prior ID exactly once with parents before children. Select one current tip as the comparison base. Keep earlier entries intact.
+- For an immutable app destination append `--revision ID` to `link`. Add `--from ID` to compare a named baseline with that revision or the live draft. Supply full IDs. Use `source Plans/SERIES/PAGE.md --revision ID` to locate the exact archived source for a Git fallback. Unchanged inputs can belong to an earlier entry.
+
+The library advertises a separate history digest. Fetch the timeline from `GET /api/reviews/id/history?digest=historyDigest`. When the response includes `X-Mr-Review-Next`, pass that ID as `after` and keep the same digest. On a conflict refresh the inventory and start over. Each page keeps complete explanations. Add `revision=ID` alongside the expected digest on review and asset requests to read captured inputs. The host never substitutes a live file for a missing archived one.
+
+History catch-up includes the logical paths and before and after hashes of changed inputs against each parent. Fetch the selected revision and its assets when opening a comparison. A history warning means the app can show only independently verified entries. Open an intact revision by its explicit ID. Repair the archive and run `check` before relying on a complete timeline. A repaired archive is rediscovered on refresh.

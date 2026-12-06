@@ -11,7 +11,7 @@ enum LocalCommand: Codable, Sendable {
     case pair(String?)
     case grants
     case revoke(String)
-    case link(String, String?)
+    case link(String, section: String?, revision: String?, from: String?)
 }
 
 private struct Envelope: Codable {

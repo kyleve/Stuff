@@ -65,7 +65,11 @@ private actor Script: ReviewTransport {
         offline = true
     }
 
-    func content(reviewID: String, digest: String) async throws -> ReviewContent {
+    func content(
+        reviewID: String,
+        digest: String,
+        revision _: String?,
+    ) async throws -> ReviewContent {
         if offline {
             throw URLError(.notConnectedToInternet)
         }
@@ -81,8 +85,19 @@ private actor Script: ReviewTransport {
         reviewID _: String,
         digest: String,
         assetID _: String,
+        revision _: String?,
     ) async throws -> Data {
         Data(digest.utf8)
+    }
+
+    private var revisions: [ReviewRevision] = []
+    func publish(_ revisions: [ReviewRevision]) {
+        self.revisions = revisions
+    }
+
+    func history(reviewID _: String, digest _: String) async throws -> [ReviewRevision] {
+        guard !offline else { throw URLError(.notConnectedToInternet) }
+        return revisions
     }
 
     func observe(_: @escaping @Sendable () async -> Void) async throws {
@@ -224,6 +239,53 @@ struct SessionRecoveryTests {
             #expect(session.reviews.isEmpty)
             #expect(try await store.load(scope: scope).cursor == "1")
             #expect(try await store.content(scope: scope, review: first.id, digest: nil) == nil)
+        }
+    }
+
+    @Test func savedVersionsRemainDistinctFromDraftFallbackAndHistoryIsScoped() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await session.pair(record())
+            let scope = try #require(vault.load()?.scope)
+            let named = ReviewRevision(
+                id: "v1",
+                title: "First",
+                author: "Author",
+                explanation: "Reason",
+                digest: "old",
+                created: .distantPast,
+                parents: [],
+                base: nil,
+                order: ["v1"],
+                changes: [.init(path: "README.md", parent: nil, before: nil, after: "one")],
+            )
+            let updated = ReviewSummary(
+                id: first.id,
+                title: first.title,
+                series: first.series,
+                digest: first.digest,
+                historyDigest: "h1",
+                historyIssue: "A later capture is damaged.",
+            )
+            await script.publish([named])
+            await script.enqueue(.init(reviews: [updated], removed: [], cursor: "2", reset: false))
+            await session.refresh()
+            #expect(session.reviews == [updated])
+            #expect(try await session.history(first.id) == [named])
+            #expect(try await store
+                .history(scope: scope, review: first.id, digest: "h1") == [named])
+            #expect(try await store.history(scope: scope, review: first.id, digest: "h2") == nil)
+            let archived = try await session.read(first.id, allowOlderCopy: false, revision: named)
+            await script.takeOffline()
+            #expect(try await session.history(first.id) == [named])
+            #expect(try await session
+                .read(first.id, allowOlderCopy: false, revision: named) == archived)
+            await #expect(throws: URLError.self) { try await session.read(
+                first.id,
+                allowOlderCopy: true,
+            ) }
+            try await session.disconnect()
+            #expect(try await store.history(scope: scope, review: first.id, digest: "h1") == nil)
         }
     }
 
