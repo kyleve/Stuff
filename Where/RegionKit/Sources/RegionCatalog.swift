@@ -47,6 +47,7 @@ public struct RegionCatalog: Sendable {
         public let name: String
         public let isLoggable: Bool
         fileprivate let localizationKey: String?
+        private let aliases: [String]?
         let geometry: Geometry?
 
         public var localizedName: String {
@@ -58,6 +59,13 @@ public struct RegionCatalog: Sendable {
                     .localizedString(forRegionCode: id.rawValue.uppercased()) ?? name
             }
             return name
+        }
+
+        func matchesName(_ query: String) -> Bool {
+            localizedName.localizedStandardContains(query)
+                || name.localizedStandardContains(query)
+                || (kind == .country && id.rawValue == query.lowercased())
+                || (aliases ?? []).contains { $0.localizedStandardContains(query) }
         }
 
         public var region: Region? {

@@ -87,12 +87,20 @@ class RegionGenerator
       raise ArgumentError, "Missing #{purpose} regions" unless by_id.keys.sort == seen.keys.sort
     end
     states, provinces = by_id.values.partition { |feature| feature.fetch("properties").fetch("parentID") == "united-states" }
-    generate(states + [country("canada", "Canada")] + provinces + [country("united-states", "United States")] + european_countries)
+    features = states + [country("canada", "Canada")] + provinces + [country("united-states", "United States")] + european_countries
+    generate(features, aliases: JSON.parse(File.read(File.join(__dir__, "aliases.json"))))
   end
 
-  def generate(features)
+  def generate(features, aliases: {})
     manifest = features.map { |feature| manifest_entry(feature) }
     validate_hierarchy(manifest)
+    by_id = manifest.to_h { |entry| [entry.fetch("id"), entry] }
+    aliases.each_pair do |id, names|
+      unless names.is_a?(Array) && names.all? { |name| name.is_a?(String) && !name.strip.empty? }
+        raise ArgumentError, "Invalid search aliases for #{id}"
+      end
+      by_id.fetch(id)["aliases"] = names
+    end
 
     FileUtils.mkdir_p(@resources)
     Dir.mktmpdir(".region-generator-", @resources) do |staging|

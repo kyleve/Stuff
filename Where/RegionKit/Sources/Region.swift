@@ -72,19 +72,12 @@ extension Region {
         RegionCatalog.shared.localizedName(for: self)
     }
 
-    /// Match the displayed name and common ways to ask for the United Kingdom.
+    /// Search by displayed name, catalog name, country code or alias.
     public func matchesName(_ query: String) -> Bool {
-        if localizedName.localizedStandardContains(query) {
-            return true
+        guard let node = RegionCatalog.shared.node(for: self) else {
+            return localizedName.localizedStandardContains(query)
         }
-        guard RegionCatalog.shared.node(for: self)?.kind == .country else { return false }
-        if rawValue == query.lowercased() {
-            return true
-        }
-        guard rawValue == "gb" else { return false }
-        return ["UK", "U.K.", "Great Britain", "United Kingdom"].contains {
-            $0.localizedStandardContains(query)
-        }
+        return node.matchesName(query)
     }
 
     /// Stable `region://regions/<id>` identity, built with ``RegionURL``, for

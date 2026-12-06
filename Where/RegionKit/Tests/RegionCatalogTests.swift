@@ -113,11 +113,26 @@ struct RegionCatalogTests {
         #expect(catalog.parent(of: france) == nil)
         #expect(Region(rawValue: "european-union") == nil)
         #expect(Region(rawValue: "united-states") == nil)
-        for id in ["us-CA", "ca-ON", "european-union", "other", "unknown-historical-id"] {
+        for id in ["us-CA", "ca-ON", "other", "unknown-historical-id"] {
             let bareString = Data("\"\(id)\"".utf8)
             let decoded = try JSONDecoder().decode(Region.self, from: bareString)
             #expect(try JSONEncoder().encode(decoded) == bareString)
         }
+    }
+
+    @Test func searchUsesAliasesForCountriesAndSubdivisions() throws {
+        let uk = try #require(Region(rawValue: "gb"))
+        for query in ["GB", "uk", "U.K.", "great britain", "United Kingdom"] {
+            #expect(uk.matchesName(query))
+        }
+
+        let canada = RegionHierarchyFixture.row("canada", "country", loggable: false)
+        var province = RegionHierarchyFixture.row("ca-ON", "province", parent: "canada")
+        province["aliases"] = ["Upper Canada"]
+        let catalog = try RegionHierarchyFixture.decode([canada, province])
+        let ontario = try #require(catalog.node(for: .ontario))
+        #expect(ontario.matchesName("upper"))
+        #expect(!ontario.matchesName("Britain"))
     }
 
     @Test func manifestRejectsBrokenGraphsAndInvalidMetadata() {

@@ -131,6 +131,8 @@ The ordered array has one entry per geographic node.
 
 ### Per-region geometry
 
+Add alternate search names to [aliases.json](Tools/aliases.json) by stable region ID and rerun the generator. It copies aliases into the bundled manifest alongside the name. Pickers and Shortcuts also match the displayed name, the English name and exact country codes.
+
 Each North American file holds a 2D MultiPolygon in [Tiny Well-Known Binary](https://github.com/TWKB/Specification/blob/master/twkb.md). Its integer deltas preserve all seven decimal places of the normalized GeoJSON, including every island and interior ring. Tracking files serve GPS attribution, distance and confidence. Display files serve artwork, projected dots and map overlays. A fix north of Port Jefferson in Long Island Sound can count toward New York while falling outside its displayed shoreline. A Toronto fix matches Ontario when the user tracks it. Otherwise the tracked attributor returns `.other`, and a full-catalog lookup can still identify Ontario.
 
 ### Regenerating
