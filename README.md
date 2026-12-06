@@ -2,6 +2,8 @@
 
 Random apps and stuff.
 
+[Mr Review](MrReview/README.md) opens this checkout’s plans in a native iOS and Mac Catalyst reader.
+
 ## Requirements
 
 - Xcode 27.2 (major.minor version pinned in `.xcode-version`; a full Xcode.app, not the Command Line Tools)

@@ -1,5 +1,9 @@
 # Stuff Tools
 
+## Mr Review
+
+Use [Mr Review](../MrReview/README.md) to browse the checkout’s plans. The root `./mr-review` launcher delegates to `MrReview/Tools`. Run `./mr-review --help` for commands.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to

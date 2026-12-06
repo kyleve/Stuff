@@ -1,0 +1,39 @@
+# Mr Review
+
+Read plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. It serves the authorized library over authenticated loopback HTTPS and sends refresh hints over a WebSocket. Closing the app leaves the service running.
+
+## Try a local review
+
+Use the repository’s [development setup](../README.md) on a Mac. In the trusted installation, prepare the renderer and generate the workspace.
+
+```sh
+mise exec -- npm ci
+mise exec -- npx --no-install playwright install chromium
+./ide --no-open
+./mr-review serve
+```
+
+Run the **MrReview** scheme on Mac Catalyst or an iPhone simulator. In another terminal issue a pairing credential for the intended scope.
+
+```sh
+./mr-review pair --plan 2026-12-06-plan-review
+```
+
+Paste the result directly into the app. Treat it like a password. It includes the service certificate fingerprint. Without `--plan`, the grant covers the entire library, including future plans and unpublished edits. Use `./mr-review grants` and `./mr-review revoke ID` to remove access. Use Ctrl-C in the serving terminal to stop. Restart in the same checkout to reconnect.
+
+Open a plan in the library or use `./mr-review link Plans/2026-12-06-plan-review/README.md`. A link can navigate within the paired library. It cannot grant access. See [planning conventions](../Plans/README.md#illustrate-a-decision) for drawings, focus questions and supplemental inputs.
+
+For data you do not trust, use the command **from a separate trusted installation** with `--checkout /absolute/path` before the subcommand. Never run a wrapper, dependency installer or build from the data checkout. Local files can contain private material. Inspect the selection before granting access.
+
+## Update and recover
+
+Install the matching set of app and service builds. Keep the build ID in [the shared API](API/README.md) in sync. On mismatch, update and reconnect. Ordinary interruptions and expired sync cursors do not require a private reset.
+
+For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke a grant on the Mac. Revoke the old grant there.
+
+## Implementation
+
+- [API](API/README.md) contains the shared wire values and navigation parser.
+- [Portable](Portable/README.md) owns series discovery, document mapping and focus placement.
+- [Tools](Tools/README.md) owns the local service and command. The renderer uses the trusted checkout’s pinned Node modules and Playwright Chromium offline. Run `node --test MrReview/Tools/Render/render.test.mjs` after changing it. Diagrams that need scripts, configuration directives or external resources may require reading the source instead.
+- The app target assembles MrReviewCore and MrReviewUI. Generate it from the root workspace. The [execution plan](../Plans/2026-12-06-plan-review/README.md) distinguishes the current reader from later discussion, PR review and private network access.
