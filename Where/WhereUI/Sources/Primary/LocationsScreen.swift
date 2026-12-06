@@ -69,8 +69,6 @@ struct LocationsStateView: View {
                     planningAction: planningAction,
                     openElsewhere: openElsewhere,
                 )
-                EuropeanBoundaryCredit(regions: LocationsBackgroundArtwork
-                    .regions(in: report.ranking))
             }
             .padding()
             .whereContentRoot()

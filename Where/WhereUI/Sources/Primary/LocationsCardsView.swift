@@ -85,8 +85,6 @@ struct LocationsCardsView: View {
                 .scrollTargetLayout()
 
                 LocationsEstimatePanel(report: report, planningAction: planningAction)
-                EuropeanBoundaryCredit(regions: LocationsBackgroundArtwork
-                    .regions(in: report.ranking))
             }
             .padding()
             .whereContentRoot()

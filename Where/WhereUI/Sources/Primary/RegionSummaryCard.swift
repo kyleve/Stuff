@@ -405,7 +405,6 @@ struct RegionArtworkPaths {
                             year: 2026,
                         )
                     }
-                    EuropeanBoundaryCredit(regions: islands)
                 }
                 .padding()
                 .background(.background)

@@ -36,7 +36,6 @@ struct RegionAppearanceEditor<SectionStyle: ViewModifier>: WhereScreen {
     var content: some View {
         VStack(spacing: stylesheet.spacing.xLarge) {
             RegionAppearanceCardPreview(region: region, appearance: appearance, tilt: tilt)
-            EuropeanBoundaryCredit(regions: [region])
 
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeColor),

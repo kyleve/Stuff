@@ -39,7 +39,6 @@ struct RegionWelcomeCard: View {
             }
 
             RegionWelcomeHeading(regionName: presentation.region.localizedName)
-            EuropeanBoundaryCredit(regions: [presentation.region])
 
             if planStayAction != nil {
                 RegionWelcomePlanButton(tint: regionStyle.tint, planStay: planStay)

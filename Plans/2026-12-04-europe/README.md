@@ -62,7 +62,7 @@ Copying Canada literally would make Germany a grouping row and remove the desire
 ## Limits
 
 - **X-01**. No subdivisions, continent totals, EU rollup, additional countries or changes to US/Canadian eligibility. No automatic enrollment or increase to the primary limit.
-- **X-02**. No EU history migration, guessed replacement country or frozen GPS totals. The owner confirmed a single phone with no EU history. Hypothetical explicit EU records will be unsupported. Surface incompatible archives before destructive restore.
+- **X-02**. No EU history migration, guessed replacement country or frozen GPS totals. The owner confirmed a single phone with no EU history. There is no special handling for a saved EU selection, history, shortcut or archive. The normal reader version checks still apply.
 - **X-03**. Keep offline lookup. Avoid online reverse geocoding, new per-country Swift cases, handwritten outlines and weaker accuracy checks. Preserve raw samples and existing override precedence.
 
 ## What changes in the current design
@@ -118,7 +118,7 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 
 ## Plan review and delivery
 
-Reviewed both plans against main at `2c50209b3` on December 4, 2026. Traced the stories, dependencies, contracts, acceptance cases and exclusions. The review identified the picker allowlist, stale Spotlight entries and the distinction between no saved choices and an EU-only row. Plan 02 now covers all three. Checked the metadata arithmetic and relative links.
+Reviewed both plans against main at `2c50209b3` on December 4, 2026. Traced the stories, dependencies, contracts, acceptance cases and exclusions. The review identified the picker allowlist, stale Spotlight entries and the distinction between no saved choices and an EU-only row. The December 5 review dropped the two stale EU cases from scope. Checked the metadata arithmetic and relative links.
 
 The December 4 follow-up review checked changes since `e43bc51e1` against the same source tree, Overture schema and license references. Both plans now allow one shape to serve both roles and require evidence for public distribution before adoption. The original comparison and country scope still apply.
 

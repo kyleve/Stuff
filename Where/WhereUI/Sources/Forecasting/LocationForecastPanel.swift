@@ -29,7 +29,6 @@ struct LocationForecastPanel: View {
                 homeRegion: homeRegion,
                 planningAction: planningAction,
             )
-            EuropeanBoundaryCredit(regions: microprintRegions)
         }
         .padding(style.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
