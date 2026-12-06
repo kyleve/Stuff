@@ -1,4 +1,4 @@
-# 07 — Review plans in an iOS app
+# 07 — Review plans and PRs in an iOS app
 
 - **Status** outline
 - **Depends on** [06 — Shared review API](06-api.md)
@@ -6,7 +6,7 @@
 
 On the train, open the offline guide plan on your iPhone. Jump to the agent's reply, compare the two diagrams and read why the failure path changed. Resolve the thread or ask a follow-up without losing your place. Back at the Mac, the same conversation is waiting in the checkout.
 
-This delivers [US-06](README.md#user-stories), [R-11 and iOS opening for R-12](README.md#requirements). Preserve the review and publication rules in R-03–10 and [X-01–04](README.md#not-required-and-explicitly-avoided). A native iPhone client is the proposed first target. Decide the device scope and installation route in [Q-09](README.md#later-decisions).
+This delivers [US-06](README.md#user-stories), [R-11, iOS opening for R-12 and combined review for R-18](README.md#requirements). Preserve the review and publication rules in R-03–10 and [X-01–06](README.md#not-required-and-explicitly-avoided). A native iPhone client is the proposed first target. Decide the device scope and installation route in [Q-09](README.md#later-decisions).
 
 ## Open a review from chat
 
@@ -33,7 +33,15 @@ On cold launch, navigate after initialization. In a running scene, preserve unse
 4. Refresh on return. Follow a reply to the exact change, reply, reattach, resolve or reopen. Distinguish what is saved on the Mac from what has reached Git. Clearly mark stale views.
 5. Lose connectivity during submission or background the app. Retain the unsent text and target, reconcile the original operation on return and ask for a new placement if necessary. Never apply a late result to a different open review.
 
-If the app retains private pages or unsent text, scope them to the owner and checkout and exclude them from cloud backup and sync. Decide how long they survive interruption. On sign-out or detected revocation, clear protected caches and prevent replay under a new session. Warn about unsent text before voluntary sign-out. Test revocation on reconnect and document what remains accessible while offline.
+If the app retains private pages or unsent text, scope them to the owner and the relevant checkout or PR comparison and exclude them from cloud backup and sync. Decide how long they survive interruption. On sign-out or detected revocation, clear protected caches and prevent replay under a new session. Warn about unsent text before voluntary sign-out. Test revocation on reconnect and document what remains accessible while offline.
+
+## Review the PR on the phone
+
+Open a PR at the same head as the browser. Move between the diff and its plans without losing position or typed text. Inspect the full comparison, preview personal rules, override one for this PR and expand a folded edit with touch or VoiceOver. Opening a code link uses the same scene routing and reveals the original side. Standalone plan links keep their current meaning.
+
+Use different actions and confirmation text for local plan comments and GitHub feedback. Preview the exact account, target and text before explicitly submitting code feedback through the Mac. On interruption show what is still private, confirmed or uncertain. Reconcile before offering retry. Never place GitHub credentials on the device.
+
+Demonstrate the [mixed lockfile example](04b-diff-rules.md) on the phone and browser with the same settings. Verify matching visible changes and discussion targets, including a reply on a removed line. Use controlled submission fixtures and the authorized delivery check from [04c](04c-code-discussion.md). Repeat with a changed PR head while the app is backgrounded and with a code-only PR that has no plan checkout.
 
 ## Design choices to test
 
@@ -43,7 +51,7 @@ The app is a client of 06. Keep named revisions, placement decisions and complet
 
 ## Resume point
 
-December 6, 2026 · The owner requested a later app outline. Use the experience of reviewing on mobile Safari in 05 to settle [Q-09](README.md#later-decisions) before finalizing 06. Once the independent client passes 06, expand this outline with the chosen target, installation, rendering, accessibility, interruption and recovery checks.
+December 6, 2026 · The owner requested a later app outline. The later PR extension adds code review to the same client. Use the experience of reviewing on mobile Safari in 05 to settle [Q-09](README.md#later-decisions) before finalizing 06. Once the independent client passes 06, expand this outline with the chosen target, installation, rendering, accessibility, interruption and recovery checks.
 
 Demonstrate the trip on an installed phone off the home network, using the same review in Safari and the agent checkout. Include an interrupted post, branch retirement, an expired session and owner resolution. Capture the comparison at normal and enlarged text sizes. Inspect the Git diff for one correctly placed conversation. Record simulator, snapshot and physical-device evidence separately. Implementation has not started.
 

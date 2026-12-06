@@ -1,12 +1,12 @@
 # 05 — Review from another device over Tailscale
 
 - **Status** outline
-- **Depends on** [04 — Batch review and completion](04-review.md)
+- **Depends on** [04c — Submit code comments](04c-code-discussion.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
 Open a bookmarked HTTPS address on your phone away from home. The diagram includes the edit the agent just made on the Mac mini, even before a commit. Ask a question, close Safari and find the same open thread on the Mac. The screen should say **Saved on Mac mini** so you know where the comment lives.
 
-This delivers [US-05](README.md#user-stories) and [R-09 and private links for R-12](README.md#requirements). Carry forward R-05–08 and [X-01–04](README.md#not-required-and-explicitly-avoided). The Mac mini is always on and the owner's devices already use Tailscale. The local workflow must still work with Tailscale turned off.
+This delivers [US-05](README.md#user-stories) and [R-09, private links for R-12 and combined review for R-18](README.md#requirements). Carry forward R-05–08 and [X-01–06](README.md#not-required-and-explicitly-avoided). The Mac mini is always on and the owner's devices already use Tailscale. The local workflow must still work with Tailscale turned off.
 
 ## Make one private address dependable
 
@@ -14,9 +14,13 @@ Extend the reader from 01 with an opt-in service on the Mac mini. Keep the liste
 
 An always-on computer can still restart or lose a worktree. Give the owner a stable bookmark and a way to inspect, start, stop and disable this service independently of the agent session. At refinement, examine [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) and choose how to supervise the reader and reserve its destination. A surviving proxy must never expose a different process that inherits the port. Preserve unrelated Serve routes. Document when login or manual recovery is necessary after a reboot.
 
-Pin each open review to an explicitly selected checkout and branch. Show the branch, plan and revision before accepting a comment. A missing or replaced checkout should make an old link unavailable. Reusing the same folder name must never redirect a pending reply to another draft. Decide how many reviews to expose under [Q-08](README.md#later-decisions).
+Pin each live plan review to an explicitly selected checkout and branch. Show the branch, plan and revision before accepting a local plan comment. A missing or replaced checkout should make an old link unavailable. Reusing the same folder name must never redirect a pending reply to another draft. Decide how many reviews to expose under [Q-08](README.md#later-decisions).
 
 Have the reader produce the private HTTPS form of each [chat link](README.md#open-the-change-from-chat) from the configured origin. Verify that the destination belongs to this exposed review. Use it in the owner’s private chat when available. Keep the local fallback for an unexposed review. Never enable sharing to produce a link. After authentication, restore the requested page, revision and thread.
+
+## Carry PR review over the same connection
+
+Only expose PRs the owner selected on the Mac. A code-only PR needs no plan checkout. Grant access to the pinned PR content separately from access to any unpublished plan draft, local discussion or associated PR. Discovering an association grants no additional access. Without a separately exposed worktree, offer the permitted committed material and keep local plan actions unavailable. Show the pinned comparison, its plans, the owner’s effective rules and separate local and GitHub discussions. Protect source blobs and discussion endpoints with the same checks as the pages. Keep `gh` and credentials on the Mac. Require the authenticated owner’s explicit submit action for the exact GitHub payload. No remote command runner or generic GitHub proxy.
 
 ## Keep owner actions private
 
@@ -31,9 +35,10 @@ Exclude public Funnel, a LAN listener, remote shell access, arbitrary checkout s
 ## What would demonstrate success
 
 - With Tailscale enabled on a real phone away from the home LAN, follow the actual agent link from chat through sign-in, read the changed draft, post on its diagram and see the exact file change on the Mac. Obtain an agent reply in the usual requested batch. Resolve from the phone and verify the same completion check and pending Git publication.
+- On a mixed PR, open the plan, return to a folded code range and reveal it. Save a plan comment and prepare a code reply. Verify the first lands locally and only explicit submission sends the second to GitHub. Repeat with a code-only PR and no plan checkout. Deny access to another PR in the same repository and to an associated but unexposed live draft, including its figures, metadata and threads.
 - Interrupt the network after the write. Recover the reply once and show an honest pending state until confirmed. Exercise a service restart, missing worktree, changed branch and reused port.
 - Verify denial from an unauthorized identity, a direct request with forged identity, a revoked session and outside the tailnet. Confirm that disabling remote access leaves local review usable and other Serve configuration intact. Record physical reachability separately from simulated failures.
 
 ## Resume point
 
-December 6, 2026 · The owner chose Tailscale and confirmed the agent already runs on an always-on Mac mini. After 04 demonstrates the local loop, inspect the actual session, server lifetime and checkout handoff. Resolve Q-07 and Q-08, document private setup and removal, and expand this outline with the checks above. No deployment has started.
+December 6, 2026 · The owner chose Tailscale and confirmed the agent already runs on an always-on Mac mini. After 04c demonstrates both local workflows, inspect the actual session, server lifetime and checkout handoff. Resolve Q-07 and Q-08, document private setup and removal, and expand this outline with the checks above. No deployment has started.

@@ -40,6 +40,8 @@ Put the rule in [Plans/AGENTS.md](../AGENTS.md), the procedure in [planning](../
 
 **Freshness.** Compare the full local thread set, pending disk changes, reviewed content and linked PR head with the inputs being signed off. Check both sources again immediately before sign-off and completion. Serialize the final local check with cooperating writes, reject changed inputs and validate the actual staged result. Record identities and check time without hashing a record into itself. Recheck publication and report any drift. GitHub can change independently, so make the evidence explicitly time-bound. CI can verify tracked transitions and reject a completion with open or inconsistent records. It cannot attest to another machine’s unsaved work or replace the agent’s live GitHub check. An offline page may show local counts and last checks, never unconditional clearance.
 
+When [04a](04a-pr-reader.md#which-prs-count-toward-plan-sign-off) introduces PR associations, apply this check to every associated review. Keep this phase usable with the existing links before that UI exists.
+
 **Later changes.** A reopened thread or changed proposal invalidates current clearance. Preserve historical delivery evidence. Investigate incorrect completion claims and reopen affected plans under [the existing contract](../AGENTS.md#structure-and-ownership). Link new scope to follow-up work. Never erase a thread, silently treat a deleted open file as resolution or let an archived plan evade review. Check event continuity against the prior tracked tree. Keep legacy completed plans intact.
 
 ## Refinement and proof

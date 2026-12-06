@@ -1,6 +1,8 @@
-# Review plans locally
+# Review plans and pull requests
 
-[Implementation sequence](#execution-order) · [Chat links](#open-the-change-from-chat) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Implementation sequence](#execution-order) · [PR review](#review-a-pull-request) · [Chat links](#open-the-change-from-chat) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+
+Start with a plan or a pull request. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 Imagine reading a plan for offline city guides. The diagram shows a successful download. You highlight a sentence and ask what happens if the train goes through a tunnel. Later, you ask the agent to review your comments. It changes the plan, draws the failure path and replies where you asked. You can go back to the original, see exactly what changed and decide whether the answer is good enough.
 
@@ -30,6 +32,20 @@ The review title opens the changed page with the comparison and relevant thread 
 
 [01](01-reader.md) introduces the chat rule with a local reader or direct file fallback. [02](02-history.md) adds named comparisons and [04](04-review.md) adds thread context. With [05](05-tailscale.md), prefer the verified private HTTPS address in the owner's chat. [06](06-api.md) preserves that destination across clients. [07](07-ios.md#open-a-review-from-chat) registers the app scheme and adds the app link where supported. Links locate a review. Opening one grants no permission and performs no review action.
 
+## Review a pull request
+
+Start from the PR once one exists. Open **Files changed** to read the patch or **Plans** to see the proposal, diagrams, revisions and conversations that explain it. Return to the same line without losing a draft comment. A PR can have several plans or none. A plan can start before its first PR and outlive it. Keep direct plan links working in all three cases.
+
+Consider [PR #539](https://github.com/kyleve/Stuff/pull/539). You want to understand two dependency upgrades before looking at the refreshed accessibility images. Open the plan to read the trial results. Then fold the image files and the lockfile hashes for this pass. Both version changes should stay visible even though each sits directly beside a changed hash.
+
+Pick **Only this PR** for a one-off rule, or save a reusable pattern and override it when a later review needs the details. Expand a fold to inspect it. A thread link reveals the exact lines even if a rule normally folds them.
+
+The composer tells you where your words will go. **Comment on plan** saves to the existing Git-backed conversation for a requested agent pass. **Comment on GitHub** prepares code feedback for your explicit submission. A PR that changes a plan can offer both. Closing one conversation never closes the other.
+
+![Illustrative review of the same landed diff. Two rules fold 99 snapshot files and six lockfile lines, leaving both upgrades visible.](pr-review.svg)
+
+*Illustrative UI, measured counts.* Both panels use the [landed change](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c) and the same scale. They summarize pairs of changed lines and omit unchanged context. The [two example rules and reproduction commands](04b-diff-rules.md#what-the-two-example-rules-do) show how to repeat the comparison. A changed hash can point to different code and a snapshot can reveal a regression. **Show everything** restores the complete comparison.
+
 ## Execution order
 
 | Order | Deliverable | What you can try |
@@ -38,27 +54,34 @@ The review title opens the changed page with the comparison and relevant thread 
 | 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Leave, resume and resolve a durable thread, including one whose passage disappeared. |
 | 4 | [Review a batch and check completion](04-review.md) · outline | Get replies through the skill and verify that an open thread prevents sign-off. |
-| 5 | [Review over Tailscale](05-tailscale.md) · outline | Open the Mac mini’s live review in Safari away from home. |
+| 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch and inspect the plans at that revision. |
+| 4b | [Fold changes by path or content](04b-diff-rules.md) · outline | Preview a rule, inspect its matches and reveal any edit. |
+| 4c | [Submit code comments](04c-code-discussion.md) · outline | Open threads at original lines and submit selected feedback to GitHub. |
+| 5 | [Review over Tailscale](05-tailscale.md) · outline | Review a plan or PR on the Mac mini from Safari away from home. |
 | 6 | [Share the review API](06-api.md) · outline | Read and reply from a second client with the same permissions and retry behavior. |
-| 7 | [Review in an iOS app](07-ios.md) · outline | Compare revisions and resolve a thread from the phone. |
+| 7 | [Review in an iOS app](07-ios.md) · outline | Compare plans, filter a PR and respond from the phone. |
 
 ### Planning horizon
 
 Detail 01 and 02 first. Both have independent reader outcomes. A version needs a reliable set of pages and figures, and a comment needs a reliable way back to its original context. Revisit 02 after seeing the reader's actual document boundaries. Refine 03 and 04 together once comparisons work. Ship the review workflow to users with both parts in place. Until then label any comment UI experimental and keep the existing review process.
 
-Keep 05–07 as outlines. Try the actual review loop on a phone in 05 before deciding which parts need native controls. Use those findings to stabilize the existing browser API in 06. The original four phases stay usable on a Mac without Tailscale or an app.
+The owner chose web PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
+
+Keep 05–07 as outlines. Try the actual review loop on a phone in 05 before deciding which parts need native controls. Use those findings to stabilize the existing browser API in 06. All work through 04c stays usable on a Mac without Tailscale or an app.
 
 ## Review from the Mac mini
 
-The owner runs the agent on an always-on Mac mini and already has Tailscale on every device. With private access enabled, the phone can reach the same uncommitted draft the agent is editing. A comment saved from the train lands in the designated worktree and immediately counts toward the open total. If the connection drops, the phone must verify the save before claiming success.
+The owner runs the agent on an always-on Mac mini and already has Tailscale on every device. With private access enabled, the phone can reach the same uncommitted draft the agent is editing. A plan comment saved from the train lands in the designated worktree and immediately counts toward the open total. If the connection drops, the phone must verify the save before claiming success.
 
 ![Proposed private access. Safari and the iOS app reach one reader on the Mac mini through Tailscale Serve. The agent uses the same checkout and publishes to GitHub on request.](private-review.svg)
+
+The diagram follows **plan comments**. For code feedback, the Mac also talks to GitHub directly after explicit submission. Private code drafts and personal fold rules stay outside the Git tree.
 
 The [private browser](05-tailscale.md) is useful on its own. The [API](06-api.md) gives an independently updated [app](07-ios.md) stable ways to address the same revision, selection and thread. A convenient next design to evaluate is one bookmark listing reviews from several explicitly selected worktrees. [Q-08](#later-decisions) keeps that choice open.
 
 ## What goes into Git
 
-The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git browser to read a revision. Open one thread file to see its whole conversation. A fresh checkout needs no local database.
+The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git browser to read a revision. Open one thread file to see its whole conversation. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
 
 ```text
 README.md                      Current overview and link to review/versions/
@@ -105,6 +128,8 @@ That diff still describes an **open** thread. A later owner resolution adds a da
 | US-04 | As the owner I want control over resolution and confidence that a stale or missing review cannot pass. |
 | US-05 | As the owner away from my desk I want to review the live draft on my Mac mini from my existing devices. |
 | US-06 | As a mobile reviewer I want to move between the browser and an app without losing my place, duplicating a reply or changing which checkout I am reviewing. |
+| US-07 | As a reviewer I want the PR and its plans together so I can compare the proposed behavior with the patch and follow each conversation. |
+| US-08 | As a reviewer I want to set repetitive changes aside temporarily and recover them with their original context. |
 
 ## Requirements
 
@@ -122,15 +147,23 @@ That diff still describes an **open** thread. A later owner resolution adds a da
 | R-10 | Browser and mobile clients share an authenticated, versioned interface. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [07](07-ios.md) |
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat). Preserve the target across publication, private browsing and the registered iOS URL scheme. Provide a usable fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
+| R-13 | Read a pinned PR comparison with its actual base, head, changed files, old and new lines, and explicit gaps. | 07 | [04a](04a-pr-reader.md) |
+| R-14 | Embed the same plan review for associated series. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
+| R-15 | Let reviewers collapse by file name or path and by changed content. Use personal reusable regex rules with per-PR overrides. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
+| R-16 | Distinguish folded, unavailable and reviewed changes. Preserve discussion reachability and original coordinates. Reevaluate on refresh. | 07, 08 | [04b](04b-diff-rules.md) |
+| R-17 | Read and reply to GitHub threads in context, including outdated ones. Submit code feedback explicitly through the tool. Preserve local plan discussion. | 07, 08 | [04c](04c-code-discussion.md) |
+| R-18 | Bring the combined PR and plan review to private browsing, the shared API and iOS. Use the same rules, anchors, draft ownership and explicit GitHub submission. | 05–08 | [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 
 ## Not required and explicitly avoided
 
 | ID | Boundary | Reason |
 | --- | --- | --- |
-| X-01 | Keep 01–04 local. From 05 allow optional private access via Tailscale Serve. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
-| X-02 | No browser prose editor, automatic agent run, commit or push on comment, or GitHub thread synchronization. | The owner chose an explicit batch and separate reviews. |
+| X-01 | Keep 01–04c local. From 05 allow optional private access via Tailscale Serve. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
+| X-02 | No browser prose editor. A comment cannot start an agent, commit, push or automatically mirror a conversation between the plan and GitHub. | The owner chose an explicit batch and separate reviews. |
 | X-03 | Avoid executing plan code, storing discussion only in browser state, or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
-| X-04 | No separate cloud copy of pending review, mobile Git credentials or remote agent execution. | The Mac mini already holds the working files and runs the requested batches. |
+| X-04 | No separate cloud copy of unpublished local drafts, mobile Git credentials or remote agent execution. | The Mac mini already holds the working files and runs the requested batches. |
+| X-05 | No executing PR code or letting a display rule change Git, submit a review, suppress sign-off blockers or narrow required agent review. | Reading preferences provide no evidence about correctness. |
+| X-06 | No Mobius dependency, automatic importance ranking, approval, request-changes submission or merge controls required in this extension. | The selected work covers personal rules and explicit code comments. |
 
 ## Research and evidence
 
@@ -148,9 +181,17 @@ The [prototype launcher](../../Tools/README.md#browser-prototypes) runs a chosen
 
 Reuse the reader’s document map, stable relative IDs and conditional writes across clients. Keep checkout paths, hostnames and credentials in local configuration. The Mac remains the authority for unpublished files. A public deployment would also need to coordinate drafts and permissions across machines. That problem falls outside the selected private deployment.
 
+### Where the PR diff comes from
+
+[GitHub compares from the merge base](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-comparing-branches-in-pull-requests). Its [changed-files endpoint](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files) caps results at 3,000 files. The repository’s [change counter](../../Tools/pr_change_counts.py) already resolves both tips, uses a three-dot diff, recognizes renames and accounts for LFS snapshot pointers. Its totals alone cannot locate a comment. Preserve original paths, sides and lines before applying any display rule.
+
+The [code review skill](../../.agents/skills/code-review/SKILL.md) requires complete diff review or disclosure of unreviewed scope. The [GitHub feedback procedure](../../.agents/skills/planning/references/github-review.md) already reads paginated and outdated discussions. Filters must leave both inputs intact. An unavailable file, a folded file and a reviewed file mean different things.
+
+The earlier [Mobius plan and prototype](https://github.com/kyleve/Stuff/blob/8a186698b27f15035204f3976df3e1f0247c2d14/Plans/2026-11-14-mobius/README.md) distinguish folding a group, deliberately skipping it and reviewing it. That distinction helps here. [PR #497](https://github.com/kyleve/Stuff/pull/497) and [PR #500](https://github.com/kyleve/Stuff/pull/500) closed without merging. Their simulated reviews are design evidence only. Per Q-13 this work is independent of [STU-329](https://linear.app/kve/issue/STU-329) and [STU-330](https://linear.app/kve/issue/STU-330). It borrows grouping and recoverable reading context. Their window model, iCloud sync and skip tracking are outside the selected scope.
+
 ### Ordering and recovery
 
-No existing repository TLA+ specification covers plan review. Start with one cooperating writer at a time per series, short operations and explicit stale-input checks. Keep every acknowledged reply exactly once across retries. Tie clearance to the inputs actually checked. Test pauses at the write, retry and final check in [03](03-discussion.md) and [04](04-review.md). A remote GitHub change can still arrive after a check. Record the checked head and time. Reassess [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if independent writers or asynchronous publication make ordering a design choice.
+No existing repository TLA+ specification covers plan review. Start with one cooperating writer at a time per series, short operations and explicit stale-input checks. Keep every acknowledged reply exactly once across retries. Tie clearance to the inputs actually checked. Test pauses at the write, retry and final check in [03](03-discussion.md) and [04](04-review.md). Apply the same care to explicit [GitHub submissions](04c-code-discussion.md) from two devices. A remote GitHub change can still arrive after a check. Record the checked head and time. Reassess [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if independent writers or asynchronous publication make ordering a design choice.
 
 ## Questions and resolutions
 
@@ -169,24 +210,37 @@ The owner subsequently selected Tailscale and requested later outlines for remot
 
 ### Later decisions
 
-All three questions were deferred on December 6, 2026 because their answers depend on the local workflow. They leave 01–04 unblocked. Resolve them at the indicated refinement points before declaring the affected work ready.
+The following three questions were deferred on December 6, 2026 because their answers depend on the local workflow. They leave local work through 04c unblocked. Resolve them at the indicated refinement points before declaring the affected work ready.
 
 | ID | Status and decision | Evidence, impact and next action |
 | --- | --- | --- |
-| Q-07 | Deferred · How will the owner authorize and revoke a browser or app session? | Blocks [05](05-tailscale.md) and clients. After 04, inspect the local session, Serve configuration and device identities. Choose and test a revocable owner check. |
-| Q-08 | Deferred · Should the private address open one selected review or a list across worktrees? | Blocks the routing choice in [05](05-tailscale.md) and discovery in [06](06-api.md). After 04, check simultaneous review use with the owner and test retirement of a checkout. |
+| Q-07 | Deferred · How will the owner authorize and revoke a browser or app session? | Blocks [05](05-tailscale.md) and clients. After 04c, inspect the local session, Serve configuration and device identities. Choose and test a revocable owner check. |
+| Q-08 | Deferred · Should the private address open one selected review or a list across worktrees? | Blocks the routing choice in [05](05-tailscale.md) and discovery in [06](06-api.md). After 04c, check simultaneous review use with the owner and test retirement of a checkout. |
 | Q-09 | Deferred · Which devices, reading interactions and install route should the first app cover? | Blocks finalizing [06](06-api.md) and refining [07](07-ios.md). After mobile Safari use in 05, confirm priorities and private installation with the owner. Start evaluation on iPhone. |
+
+### PR review decisions
+
+The owner answered these questions on December 6, 2026. We incorporated the answers in the linked outlines and checked their agreement with the earlier decisions. All five are closed. GitHub submission here is a future user action in the tool. This planning request authorizes no submission of code feedback.
+
+| ID | Owner decision | Integration |
+| --- | --- | --- |
+| Q-10 | GitHub owns code threads. Submit explicitly from the tool. Keep the local plan discussion workflow. | [04c](04c-code-discussion.md), R-17. A comment on rendered plan content and one on its raw PR diff have different destinations. |
+| Q-11 | Fold individual matching edits inside a hunk. Leave nearby unrelated changes visible. | [04b](04b-diff-rules.md), R-15. The lockfile case tests this boundary. |
+| Q-12 | Use personal reusable rules with optional per-PR overrides. | [04b](04b-diff-rules.md), R-15–16. Preview effects and allow explicit reveals. |
+| Q-13 | Borrow useful ideas from Mobius. Keep this tool independent. | [04a](04a-pr-reader.md) and [04b](04b-diff-rules.md). No dependency on the prototype or adoption of its entire scope. |
+| Q-14 | Add web PR review after 04 so private access and the app serve both workflows. | [Execution order](#execution-order), R-18. Keep existing filenames and insert 04a–04c. |
 
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
 - **2026-12-06 · Private review from other devices.** The owner already has an always-on Mac mini and Tailscale. Added 05–07 so the browser can reach the original checkout first, then a stable API can support an installed client. Revised X-01 and added X-04 to keep the public network and a second writable store out of scope. The phase split and iPhone-first design are proposals.
 - **2026-12-06 · Open the change from chat.** The owner requested a link whenever an agent changes a plan and iOS registration to open that review. Added R-12 across handoff, navigation and app delivery. The owner explicitly chose to keep both changes in this plan for later implementation. The example scheme and link labels are proposals.
+- **2026-12-06 · Review code alongside the plan.** Added the PR view, reversible diff rules and discussion outlines. The example uses real changes from #539 to show why a whole-file rule alone can lose useful detail. Integrated the five owner decisions above. The later Tailscale, API and iOS outlines now cover both workflows. The original plan discussion and completion rules remain in force.
 
 ## Planning checkpoint
 
-- **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks implementation and links here. The issue stays open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for the December 6 request to link each changed plan in chat and open the review in the iOS app. Both changes await future implementation. Revisit [Q-07–09](#later-decisions) when the local workflow exists.
+- **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. Both stay open.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for combined PR and plan review. The [five decisions](#pr-review-decisions) are integrated. Revisit [Q-07–09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -198,5 +252,9 @@ Independent review found that a clean clone can miss local comments and that edi
 For the December 6 extension from `a212b0872`, we checked the new stories, requirements, exclusions and dependencies against 01–04. Independent review led to explicit checks for certificate disclosure, isolation from other services and retention of private phone data. We inspected the new diagram and checked links across the expanded series. The planning horizon is unchanged. Phases 03–07 remain outlines.
 
 For the December 6 chat-link revision from `82842e890`, we traced R-12 from the first local handoff through app routing. Independent review identified short-lived local links and stale drafts. We added restart recovery, source fallbacks and a draft digest that survives pairing. The two illustrative URLs select the same page, comparison and thread. Actual chat handling, app registration and device behavior remain untested. Phases 01 and 02 remain ready in sequence.
+
+For the December 6 PR extension from `43db57c9d`, we traced R-13–18 through the three new local outlines and the later clients. Independent review identified three gaps. Sign-off must account for every associated review. Submission must detect a changed base even when the head stays fixed. Private PR access must work without a plan checkout and must never expose an unpublished draft by association. Added all three cases to verification.
+
+We reproduced the #539 counts and version changes from Git, inspected the matched illustration and checked links and dependencies across all ten phases. Only 01 and 02 are ready in sequence. The example establishes the input and expected result. It does not demonstrate working filters, GitHub submission or mobile behavior.
 
 Repository sources establish the current constraints. Package selection, browser behavior, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.
