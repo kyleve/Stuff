@@ -1,6 +1,6 @@
 # Mr Review
 
-[Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
@@ -14,7 +14,8 @@
 
   > Give each request one current handler.
 
-- [Which rule wins in a diff?](04b-diff-rules.md#when-focus-meets-a-personal-rule) Check what happens when a reviewer normally folds the very change the author wants them to inspect.
+- [Which rule wins in a diff?](04b-diff-rules.md#when-focus-meets-criticality) Check how focus, a compact preview and an open thread interact without moving any changes.
+- [Where should a rule take effect?](04b-diff-rules.md#which-rules-apply) Check the nested exception and whether a PR should use its base branch’s settings until a proposed change is accepted.
 
 ## The plan reader
 
@@ -56,7 +57,7 @@ Start with the complete document and labeled highlights. Turn on **Focus only** 
 | --- | --- |
 | Plan or embedded plan | The author or planning agent writes optional Markdown entries in the overview or numbered pages. [01](01-reader.md#place-a-focus-area) defines placement. [02](02-history.md) preserves the list with each revision. |
 | PR diff | Read the existing **Review focus** section in the PR description. [04a](04a-pr-reader.md) maps explicit references to the patch. Notes that cannot be placed stay readable in the list. |
-| Diff with personal rules | [04b](04b-diff-rules.md#when-focus-meets-a-personal-rule) keeps marked changes visible even inside a normally folded range. Leaving the view preserves personal rules. |
+| Diff with criticality rules | [04b](04b-diff-rules.md#when-focus-meets-criticality) reveals focused changes even inside a compact or folded range. Leaving the view preserves shared settings and temporary overrides. |
 
 Keep focus marks visually distinct from discussion highlights and additions or deletions. A request for attention carries no new approval or resolution state. Opening it, folding its surroundings or omitting a focus list never changes what counts toward sign-off. Unplaced notes stay visible even in **Focus only**. If nothing can be placed, keep the complete view available by default and explain why there is nothing to isolate.
 
@@ -94,15 +95,38 @@ Use one app destination on both platforms. For example, `mrreview://review/v1/r7
 
 Start from the PR once one exists. Open **Files changed** to read the patch or **Plans** to see the proposal, diagrams, revisions and conversations that explain it. Return to the same line without losing a draft comment. A PR can have several plans or none. A plan can start before its first PR and outlive it. Keep direct plan links working in all three cases.
 
-Consider [PR #539](https://github.com/kyleve/Stuff/pull/539). You want to understand two dependency upgrades before looking at the refreshed accessibility images. Open the plan to read the trial results. Then fold the image files and the lockfile hashes for this pass. Both version changes should stay visible even though each sits directly beside a changed hash.
-
-Pick **Only this PR** for a one-off rule, or save a reusable pattern and override it when a later review needs the details. Expand a fold to inspect it. A thread link reveals the exact lines even if a rule normally folds them.
+Consider [PR #539](https://github.com/kyleve/Stuff/pull/539). You want to understand two dependency upgrades before looking at the refreshed accessibility images. Open the plan to read the trial results. The example rules fold image files and lockfile hashes, highlight one upgrade and offer a compact view of the manifest. Both version changes stay visible even though each sits directly beside a changed hash.
 
 The composer tells you where your words will go. **Comment on plan** opens the Git-backed conversation with both choices above. On a code line, **Ask now** starts a private conversation outside Git. You can copy a selected passage into a private review draft, edit it, then explicitly submit it to GitHub. **Comment on GitHub** also lets you draft feedback directly. A PR that changes a plan can offer both. Closing one conversation never closes the other.
 
-![Mr Review illustration of the same landed diff. Two rules fold 99 snapshot files and six lockfile lines, leaving both upgrades visible.](pr-review.svg)
+## Review criticality
 
-*Illustrative UI, measured counts.* Both panels use the [landed change](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c) and the same scale. They summarize pairs of changed lines and omit unchanged context. The [two example rules and reproduction commands](04b-diff-rules.md#what-the-two-example-rules-do) show how to repeat the comparison. A changed hash can point to different code and a snapshot can reveal a regression. **Show everything** restores the complete comparison.
+Keep the original diff order. Change how much of each edit the reviewer sees at first. A rule can cover a directory, a file or matching lines within a hunk.
+
+| Level | Initial view |
+| --- | --- |
+| **Critical** | Highlight the change in place and label it. |
+| **Regular** | Keep the ordinary diff. This is the default. |
+| **Skim** | Show the changes in a compact preview with less surrounding context. |
+| **Unimportant** | Collapse the change into an expandable row. |
+
+![Illustrative rules on the same landed diff. The critical upgrade stays in place, the regular upgrade looks unchanged, the manifest has a compact preview and snapshots and hashes fold.](pr-review.svg)
+
+*Illustrative UI, measured counts.* Both panels use the [landed change](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c) and the same scale. They summarize pairs of changed lines and omit unchanged context. The [example settings](04b-diff-rules.md#repository-defaults) and [reproduction commands](04b-diff-rules.md#reproduce-the-example) show how to repeat the comparison. A changed hash can point to different code and a snapshot can reveal a regression. **Show everything** restores the complete comparison.
+
+### Where settings live
+
+Commit reusable review settings under `.mrreview`. Start with repository defaults and let directories override them for their own subtrees. The [proposed TOML format](04b-diff-rules.md#which-rules-apply) makes exceptions readable in an ordinary diff. For example, the root might fold accessibility snapshots while one team is inspecting changes to how Where draws its labels.
+
+| Source, in order | Example effect |
+| --- | --- |
+| `.mrreview/review.toml` | Mark accessibility snapshots unimportant across the repository. |
+| `Where/WhereUI/SnapshotTests/.mrreview/review.toml` | Highlight matching Where images as critical. InstallerKit keeps the root behavior. |
+| **Only this PR** on the Mac | Temporarily skim those Where images in one review. Reset to restore the directory rule. |
+
+Use **Why this rule?** to see the winning source and what it overrode. Keep temporary overrides on the Mac and commit every reusable rule. The proposed default reads committed settings from the pinned base branch so a PR cannot silently fold its own changes. Show changes to the configuration itself and let the reviewer preview their effect.
+
+Criticality is a reusable reading preference. [Review focus](#read-just-the-focus-areas) is a question about this particular change. Show both. Focus and thread navigation can reveal a target regardless of its level. Neither feature changes agent coverage, records approval or adds a sign-off requirement. The configuration controls presentation only. Manage credentials, pairing, agent permissions and publication authority separately from repository settings.
 
 ## Execution order
 
@@ -113,7 +137,7 @@ The composer tells you where your words will go. **Comment on plan** opens the G
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Leave, resume and resolve a durable thread, including one whose passage disappeared. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, queue a follow-up edit and check sign-off separately. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
-| 4b | [Fold changes by path or content](04b-diff-rules.md) · outline | Preview a rule, inspect its matches and reveal any edit. |
+| 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
 | 5 | [Pair an iPhone over Tailscale](05-tailscale.md) · outline | Use a development build away from home against the same private API. |
 | 6 | [Handle independent upgrades](06-api.md) · outline | Recover interrupted work and explain incompatible app and service versions. |
@@ -149,7 +173,7 @@ The owner runs the agent on an always-on Mac mini and already has Tailscale on e
 
 ![One Mac mini API. The Mac Catalyst app uses loopback and the paired iPhone reaches it privately through Tailscale. Git and the agent stay on the Mac.](private-review.svg)
 
-The API owns access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, drafts and personal fold rules outside Git. Only explicit submission sends code feedback to GitHub.
+The API owns access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent code drafts and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
 Start with one selected series. [05](05-tailscale.md) adds private access to selected reviews. [Q-08](#later-decisions) leaves discovery across multiple worktrees open. [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
@@ -220,6 +244,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-09 | As a reviewer I want an answer while reading, then the choice to turn it into a change request without interrupting the rest of my review. |
 | US-10 | As a reviewer I want the author’s review questions beside the relevant plan passages and code changes so I can read those first and restore context as needed. |
 | US-11 | As a reviewer I want the same app on my Mac and phone, with familiar navigation and controls that adapt to each device. |
+| US-12 | As a reviewer I want shared defaults and narrower exceptions to show where to look closely, what to skim and what can wait, without rearranging the diff. |
 
 ## Requirements
 
@@ -239,16 +264,17 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat). Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | Read a pinned PR comparison with its actual base, head, changed files, old and new lines, and explicit gaps. | 07 | [04a](04a-pr-reader.md) |
 | R-14 | Embed the same plan review for associated series. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
-| R-15 | Let reviewers collapse by file name or path and by changed content. Use personal reusable regex rules with per-PR overrides. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
+| R-15 | Let reviewers collapse by file name or path and by changed content. Use committed regex rules with temporary per-PR overrides. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
 | R-16 | Distinguish folded, unavailable and reviewed changes. Preserve discussion reachability and original coordinates. Reevaluate on refresh. | 07, 08 | [04b](04b-diff-rules.md) |
 | R-17 | Read and reply to GitHub threads in context, including outdated ones. Submit code feedback explicitly through Mr Review. Preserve local plan discussion. | 07, 08 | [04c](04c-code-discussion.md) |
 | R-18 | Bring the combined PR and plan review to a paired device over the same API. Use the same rules, anchors, draft ownership and explicit GitHub submission. | 05–08 | [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-19 | Choose immediate discussion or a batch per message. Keep answers and later requests together. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
-| R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve personal rules and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-23 | Use one iOS app target with Mac Catalyst and one Mac-hosted API. Start both in 01. Share operations with the CLI and keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-24 | Use native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
+| R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 
 ## Not required and explicitly avoided
 
@@ -259,7 +285,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | X-03 | Avoid executing plan code, storing discussion only in app state, or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
 | X-04 | No separate cloud store for unpublished drafts, mobile Git credentials or general remote command access. | The Mac owns the checkout. A paired device can request a scoped reply. |
 | X-05 | No executing PR code or letting a display rule change Git, submit a review, suppress sign-off blockers or narrow required agent review. | Reading preferences provide no evidence about correctness. |
-| X-06 | No Mobius dependency, automatic importance ranking, approval, request-changes submission or merge controls required in this extension. | The selected work covers personal rules and explicit code comments. |
+| X-06 | No Mobius dependency, automatic importance ranking, approval, request-changes submission or merge controls required in this extension. | Explicit rules determine presentation. No model ranking or sorting is needed. |
 | X-07 | No web review UI, hosted pages, embedded website or parallel desktop UI. The API serves review data and bounded assets. | The owner wants one native client to build, test and maintain. |
 
 ## Research and evidence
@@ -329,7 +355,7 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 | --- | --- | --- |
 | Q-10 | GitHub owns code threads. Submit explicitly from Mr Review. Keep the local plan discussion workflow. | [04c](04c-code-discussion.md), R-17. A comment on rendered plan content and one on its raw PR diff have different destinations. |
 | Q-11 | Fold individual matching edits inside a hunk. Leave nearby unrelated changes visible. | [04b](04b-diff-rules.md), R-15. The lockfile case tests this boundary. |
-| Q-12 | Use personal reusable rules with optional per-PR overrides. | [04b](04b-diff-rules.md), R-15–16. Preview effects and allow explicit reveals. |
+| Q-12 | Originally chose personal reusable rules. Q-19 moves all reusable rules into Git and retains temporary PR overrides. | [04b](04b-diff-rules.md), R-15–16. Preview effects and allow explicit reveals. |
 | Q-13 | Borrow useful ideas from Mobius. Keep this tool independent. | [04a](04a-pr-reader.md) and [04b](04b-diff-rules.md). No dependency on the prototype or adoption of its entire scope. |
 | Q-14 | Add PR review after 04 so later private access covers both workflows. Q-17 moves the UI into the shared app. | [Execution order](#execution-order), R-18. Keep existing filenames and insert 04a–04c. |
 
@@ -339,7 +365,7 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 
 ### Focus decision
 
-**Q-16 · Closed, December 6, 2026.** The owner requested highlights for existing PR focus areas, the same authoring opportunity in plans and a way to collapse the rest of a plan. [R-21 and R-22](#requirements) cover both. The linked bullet format, highlight styling, priority over personal folds and offering **Focus only** on code too are proposed design choices. See the [matched example](#read-just-the-focus-areas) and [review findings](#plan-review).
+**Q-16 · Closed, December 6, 2026.** The owner requested highlights for existing PR focus areas, the same authoring opportunity in plans and a way to collapse the rest of a plan. [R-21 and R-22](#requirements) cover both. The linked bullet format, highlight styling, priority over configured folds and offering **Focus only** on code too are proposed design choices. See the [matched example](#read-just-the-focus-areas) and [review findings](#plan-review).
 
 ### Platform and controls
 
@@ -347,6 +373,10 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 - **Q-18 · Closed, December 6, 2026.** The owner requires native iOS Liquid Glass controls for navigation, toolbars and chrome. [R-24](#requirements) applies from the first screen through [delivery](07-ios.md). The [layout examples](#native-navigation-and-liquid-glass) are proposals within that requirement.
 
 Both decisions are integrated in the [execution order](#execution-order) and [reviewed below](#plan-review). Earlier entries describing a browser rollout are historical.
+
+### Configuration decision
+
+**Q-19 · Closed, December 6, 2026.** The owner requested root and nested `.mrreview` settings, committed reusable rules and temporary local PR overrides. The owner kept original order and then restored the fourth level, **Skim**, for compact previews. This revises Q-12. The four [presentation levels](#review-criticality) leave sign-off and agent review unchanged. R-15, R-22 and R-25 cover the result. TOML, matching precedence and the pinned base policy are proposals in [04b](04b-diff-rules.md). See the [review findings](#plan-review).
 
 ## Change log
 
@@ -359,11 +389,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Highlight review focus.** Added real review questions above, a matched illustration and guidance for authoring, mapping and testing highlights. Start plan focus in 01 so readers can use it before discussion exists. Preserve it in 02, carry it into PR review and keep collapsed content reachable on every client. The change gives reviewers a starting point while retaining complete review and sign-off checks.
 - **2026-12-06 · One app and API.** Moved the API, app target and scheme registration into 01 to remove the separate web UI. Reworked 05–07 around pairing, compatibility and delivery. Replaced the browser fallback with a source link and a paste action. Kept the plan files, discussion rules, PR features and Tailscale boundary.
 - **2026-12-06 · Native Liquid Glass.** Added the owner’s control requirement across platforms. The sketches describe content, highlights and workflows. Validate navigation, materials and accessibility in the actual app.
+- **2026-12-06 · Share review settings and preserve diff order.** Moved reusable rules into inherited repository configuration. Replaced the earlier private rule library with temporary PR overrides. Added four levels, a matched illustration and a nested example so reviewers can see how much context each rule keeps. This changes the review design in 04b. The example policies are illustrative and install no defaults in Stuff.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. Both stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [one native app and API](#platform-and-controls), including [Liquid Glass](#native-navigation-and-liquid-glass). Revisit [Q-07–09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [inherited settings and four review levels](#review-criticality). See [Q-19](#configuration-decision). Revisit [Q-07–09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -389,5 +420,7 @@ For the December 6 discussion revision from `782749450`, we traced Q-15 and R-19
 For the December 6 focus revision from `296117ab7`, we traced US-10 and R-21–22 through authoring, version capture, discussion, PR review and both remote clients. We checked the four focus entries in this overview, inspected the matched illustration and compared the proposed placement rules with three existing PR descriptions. Independent review clarified that only the selected version supplies plan entries and that a verified line outside a hunk needs context or an explanation. Added both cases to the checks. We rechecked 01 and 02 for execution in sequence. Both remain ready. Parsing, accessibility and fold behavior still need working reader tests.
 
 For the December 6 platform revision from `2f7e619cf`, we traced Q-17–18 and R-23–24 through every phase and replaced the deployment diagram. Checked the target plan against RegionViewer, the repository test split and native UI guidance. Independent review identified two risks. A link could select the wrong review after pairing with another service. A checkout could supply its own executable. Phase 01 now binds links to the paired service and separates trusted tools from untrusted inputs, with checks for both. We reviewed 01 and 02 again for execution. They remain ready in sequence. Later outlines depend on actual app, API and device evidence. Earlier browser tests and the paired browser URL example no longer apply.
+
+For the December 6 configuration revision from `897111b54`, we traced Q-19 and R-25 through PR loading, presentation, discussion and both clients. We parsed the example TOML and applied it to the landed #539 diff. The root example leaves five files expanded, one compact and 99 folded. The nested exception highlights 88 of those 99 without moving them. Independent review clarified mixed replacements and stale overrides. The design now chooses one presentation for a pair and rejects results from before an override reset even when Git revisions are unchanged. The examples and illustration establish expected results. Prove the actual parser, API and app behavior in 04b and later phases. The first two phases remain ready in sequence.
 
 Repository sources establish the current constraints. Package selection, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

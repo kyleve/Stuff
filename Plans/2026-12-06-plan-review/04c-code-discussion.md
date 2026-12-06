@@ -12,7 +12,9 @@ A question on a removed line is still useful after the author rewrites the funct
 
 Load relevant GitHub review threads, replies, summaries and PR conversation using the [existing feedback procedure](../../.agents/skills/planning/references/github-review.md). Keep links to their originals. Distinguish resolved, outdated and unreadable. Show incomplete retrieval and the last successful refresh. Never silently convert a partial result into zero discussions.
 
-Use the original comparison, commit, path, side, source line range and quoted context. Display row numbers change when a rule folds a block. They cannot anchor a comment. A file-level comment also needs a home when no line is available. Retain the original context if a force push makes the current match ambiguous. Reveal linked targets without disabling a saved rule for every PR.
+Use the original comparison, commit, path, side, source line range and quoted context. Display row numbers change when a rule folds a block. They cannot anchor a comment. A file-level comment also needs a home when no line is available. Retain the original context if a force push makes the current match ambiguous. Opening a thread reveals its target without modifying the repository rules or a temporary PR override.
+
+Test a thread hidden by reduced context in **Skim**, then by an **Unimportant** fold. Verify the discussion count and expand to the exact original lines, including during a preview of proposed settings. A change of importance cannot hide a sign-off blocker, narrow required review, authorize submission or resolve a thread.
 
 Keep local plan threads in the files from 03. Show separate source counts and actions in the shared view. A GitHub thread on a plan file stays on GitHub. If submitted feedback changes the plan, link that GitHub discussion when revising the plan through 04. Preserve owner resolution and the separate checks for relevant feedback. Reviewing code alone cannot complete a plan. A clear plan cannot approve a PR.
 

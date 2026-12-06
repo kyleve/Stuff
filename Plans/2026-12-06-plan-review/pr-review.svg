@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="786" viewBox="0 0 1240 786" role="img" aria-labelledby="title desc">
-  <title id="title">Mr Review shows the same pull request with two rules off and on</title>
-  <desc id="desc">Illustrative reader using the landed changes in PR 539. A path rule folds 99 of 105 files. In Package.resolved a content rule folds three hash changes. Both dependency upgrades remain visible. The plan opens beside the diff.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1100" viewBox="0 0 1240 1100" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review shows the same pull request with four illustrative rules off and on</title>
+  <desc id="desc">Matched views of the landed changes in PR 539. Two illustrative rules mark 99 of 105 files and six hash lines unimportant and fold them. A third marks the 0.12.0 to 0.13.1 version change critical and highlights it in place. The 1.19.3 to 1.19.7 change stays regular in its original position. Skim shows both Package.swift version changes with less context. Five files remain expanded, one compact and 99 folded.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #193542 }
     .label { font-size:14px; letter-spacing:1.1px; font-weight:bold; fill:#516573 }
@@ -10,9 +10,10 @@
     .code { font: 16px Menlo,monospace }
     .minus { fill:#942e39 }
     .plus { fill:#126143 }
-    .fold { fill:#76550f; font-size:16px; font-weight:bold }
+    .fold { fill:#415665; font-size:16px; font-weight:bold }
+    .critical { fill:#005b78; font-weight:bold }
   </style>
-  <rect width="1240" height="786" rx="14" fill="#eff3f6"/>
+  <rect width="1240" height="1100" rx="14" fill="#eff3f6"/>
   <path d="M14 0H1226Q1240 0 1240 14V78H0V14Q0 0 14 0" fill="#173443"/>
   <text x="30" y="47" style="fill:white;font-size:21px;font-weight:bold">Mr Review</text>
   <text x="160" y="47" style="fill:#a9bdc6;font-size:21px">/</text>
@@ -25,14 +26,14 @@
   <text x="365" y="114" class="small">Related plan</text>
   <text x="475" y="114" class="link">Snapshot dependencies and settling  ›</text>
   <text x="1208" y="114" text-anchor="end" class="small">Landed diff  ·  e19c63f77</text>
-  <text x="30" y="178" class="label">ALL CHANGES</text>
-  <text x="635" y="178" class="label">TWO RULES APPLIED</text>
+  <text x="30" y="178" class="label">RULES OFF</text>
+  <text x="635" y="178" class="label">FOUR ILLUSTRATIVE RULES APPLIED</text>
   <text x="1208" y="178" text-anchor="end" class="link">Show everything</text>
   <g transform="translate(30 196)">
-    <rect width="575" height="510" rx="10" fill="white" stroke="#c7d3dc"/>
+    <rect width="575" height="740" rx="10" fill="white" stroke="#c7d3dc"/>
     <text x="22" y="36" class="bold">105 files expanded</text>
     <rect x="16" y="54" width="543" height="48" rx="5" fill="#eef2f5"/>
-    <text x="30" y="84">⌄   Accessibility snapshots   ·   99 files</text>
+    <text x="30" y="84">Across the PR, all 99 accessibility snapshots are expanded.</text>
     <text x="22" y="145" class="bold">Package.resolved</text>
     <text x="553" y="145" text-anchor="end" class="small">10 changed lines visible</text>
     <path d="M0 162H575" stroke="#d1dce3"/>
@@ -46,30 +47,60 @@
     <text x="22" y="425" class="code">revision      1bc16f4… → 1488390…</text>
     <rect x="16" y="438" width="543" height="39" rx="4" fill="#f2f6f8"/>
     <text x="22" y="464" class="code">version       <tspan class="minus">− 1.19.3</tspan>    <tspan class="plus">+ 1.19.7</tspan></text>
+    <path d="M0 498H575 M0 551H575" stroke="#d1dce3"/>
+    <text x="22" y="532" class="bold">Package.swift</text>
+    <text x="553" y="532" text-anchor="end" class="small">Lines 44–45 with context</text>
+    <text x="22" y="579" class="code">// Snapshot-testing engine + accessibility parser. …</text>
+    <text x="22" y="602" class="code">// … never a shipping app.</text>
+    <text x="22" y="629" class="code minus">− …/swift-snapshot-testing", from: "1.18.0"),</text>
+    <text x="22" y="652" class="code minus">− …/AccessibilitySnapshot", from: "0.12.0"),</text>
+    <text x="22" y="675" class="code plus">+ …/swift-snapshot-testing", from: "1.19.7"),</text>
+    <text x="22" y="698" class="code plus">+ …/AccessibilitySnapshot", from: "0.13.1"),</text>
+    <text x="22" y="722" class="code">  …/SFSafeSymbols", from: "7.0.0"),</text>
   </g>
   <g transform="translate(635 196)">
-    <rect width="575" height="510" rx="10" fill="white" stroke="#c7d3dc"/>
-    <text x="22" y="36" class="bold">6 files expanded</text>
-    <text x="553" y="36" text-anchor="end" class="link">Edit rules</text>
-    <rect x="16" y="54" width="543" height="48" rx="5" fill="#fff0ce"/>
-    <text x="30" y="84" class="fold">›   99 files folded   ·   Accessibility snapshot paths</text>
+    <rect width="575" height="740" rx="10" fill="white" stroke="#c7d3dc"/>
+    <text x="22" y="36" class="bold">5 expanded   ·   1 compact   ·   99 folded</text>
+    <text x="553" y="36" text-anchor="end" class="link">Override for PR</text>
+    <rect x="16" y="54" width="543" height="48" rx="5" fill="#ebf0f3"/>
+    <text x="30" y="84" class="fold">Across the PR, all 99 accessibility snapshots are folded.</text>
     <text x="22" y="145" class="bold">Package.resolved</text>
     <text x="553" y="145" text-anchor="end" class="small">4 visible   ·   6 folded</text>
     <path d="M0 162H575" stroke="#d1dce3"/>
     <text x="22" y="192" class="small">File header</text>
-    <rect x="16" y="202" width="543" height="32" rx="4" fill="#fff0ce"/>
-    <text x="30" y="224" class="fold">›   2 lines folded   ·   Lockfile hashes</text>
+    <rect x="16" y="202" width="543" height="32" rx="4" fill="#ebf0f3"/>
+    <text x="30" y="224" class="fold">›  2 lines folded   ·   Lockfile hashes</text>
     <text x="22" y="267" class="bold">AccessibilitySnapshot</text>
-    <rect x="16" y="278" width="543" height="32" rx="4" fill="#fff0ce"/>
-    <text x="30" y="300" class="fold">›   2 lines folded   ·   Lockfile hashes</text>
-    <rect x="16" y="313" width="543" height="39" rx="4" fill="#f2f6f8"/>
+    <rect x="16" y="278" width="543" height="32" rx="4" fill="#ebf0f3"/>
+    <text x="30" y="300" class="fold">›  2 lines folded   ·   Lockfile hashes</text>
+    <rect x="16" y="313" width="543" height="39" rx="4" fill="#d9f4fc" stroke="#077594" stroke-width="1.5"/>
+    <path d="M16 317V348" stroke="#077594" stroke-width="4"/>
+    <rect x="426" y="319" width="122" height="27" rx="5" fill="#005b78"/>
+    <text x="487" y="339" text-anchor="middle" style="font:bold 16px Arial,sans-serif;fill:white">!   Critical</text>
     <text x="22" y="339" class="code">version       <tspan class="minus">− 0.12.0</tspan>    <tspan class="plus">+ 0.13.1</tspan></text>
     <text x="22" y="392" class="bold">swift-snapshot-testing</text>
-    <rect x="16" y="403" width="543" height="32" rx="4" fill="#fff0ce"/>
-    <text x="30" y="425" class="fold">›   2 lines folded   ·   Lockfile hashes</text>
+    <rect x="16" y="403" width="543" height="32" rx="4" fill="#ebf0f3"/>
+    <text x="30" y="425" class="fold">›  2 lines folded   ·   Lockfile hashes</text>
     <rect x="16" y="438" width="543" height="39" rx="4" fill="#f2f6f8"/>
     <text x="22" y="464" class="code">version       <tspan class="minus">− 1.19.3</tspan>    <tspan class="plus">+ 1.19.7</tspan></text>
+    <path d="M0 498H575 M0 551H575" stroke="#d1dce3"/>
+    <text x="22" y="532" class="bold">Package.swift</text>
+    <text x="553" y="532" text-anchor="end" class="small">Skim   ·   2 added, 2 removed</text>
+    <text x="22" y="584" class="code">44  swift-snapshot-testing</text>
+    <text x="355" y="584" class="code"><tspan class="minus">1.18.0</tspan> → <tspan class="plus">1.19.7</tspan></text>
+    <text x="22" y="614" class="code">45  AccessibilitySnapshot</text>
+    <text x="355" y="614" class="code"><tspan class="minus">0.12.0</tspan> → <tspan class="plus">0.13.1</tspan></text>
+    <text x="22" y="653" class="link">Show full diff with context</text>
   </g>
-  <text x="30" y="741" class="small">Measured from the merged change. Both excerpts group old and new values, shorten hashes and omit other files at the same scale.</text>
-  <text x="30" y="766" class="small">The amber rows can be reopened. Folding a snapshot or a hash says nothing about whether it is safe to accept.</text>
+  <text x="30" y="979" class="critical">Critical</text>
+  <text x="30" y="1006">Flag pre-1.0 lockfile versions.</text>
+  <text x="326" y="979" class="bold">Regular</text>
+  <text x="326" y="1006">Keep the default view.</text>
+  <text x="602" y="979" class="bold">Skim</text>
+  <text x="602" y="1006">Preview Package.swift.</text>
+  <text x="893" y="979" class="bold">Unimportant</text>
+  <text x="893" y="1006">Fold snapshots and hash edits.</text>
+  <path d="M30 1026H1210" stroke="#c7d3dc"/>
+  <text x="30" y="1054" class="small">Both excerpts use the landed diff at the same scale and in the same order. Hashes, source lines and context are shortened to fit.</text>
+  <text x="30" y="1080" class="small">The four illustrative rules live in .mrreview/review.toml. A temporary override applies only to this PR. Changing the view leaves review status intact.</text>
 </svg>

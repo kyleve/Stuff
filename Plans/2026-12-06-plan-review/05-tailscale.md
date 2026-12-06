@@ -22,6 +22,7 @@ Recheck authorization on reads, writes, retries and queued work. A direct loopba
 
 - Expose only selected reviews. Pin live plans to the designated checkout, branch and series. A retired checkout, even at a reused path, cannot receive a pending reply.
 - A pinned PR can open without a plan checkout. Authorize its committed content separately from live drafts, local discussions and associated PRs. Check every asset, link, result and metadata read. Discovering a relationship grants no access.
+- Use the Mac’s [active review settings](04b-diff-rules.md#which-rules-apply) on both devices. Keep temporary overrides on the Mac, scoped to that PR. Neither committed settings nor previewing a proposal can grant access or change the permissions of the worker or paired device.
 - Keep Git, `gh`, credentials and the reply worker on the Mac. Let the owner disable remote questions. **Add to batch** stays the default. **Ask now** permits one scoped reply. Keep plan replies open in Git-backed files and code answers in private draft storage. Use the copyable batch handoff unless a separately authorized planning connection is available. Only the owner resolves plan threads. Require a separate preview and explicit submission for GitHub feedback.
 
 ## Refinement and proof
@@ -30,6 +31,7 @@ After 04c, inspect the local service and checkout handoff. Resolve [Q-07 and Q-0
 
 - Off the home LAN, pair the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the Mac. Resolve it on the phone and check the same unpublished file and completion result.
 - On a mixed PR, test a plan question and a private code question. Disconnect after acceptance and restart the service. Recover one reply per request. Prove that copying an excerpt keeps it private. Test explicit submission under [04c’s delivery rules](04c-code-discussion.md). Repeat code review with no plan checkout.
+- Verify the same base revision, nested rule and temporary override on the phone and Mac. Expand a **Skim** preview on the phone and verify the original lines match the Mac. Preview a proposed rule that tries to collapse its own file. Verify that the settings change stays visible. Check that the default review stays intact and no extra repository data becomes accessible.
 - Deny an unauthorized device, a replayed pairing, a forged identity, a revoked session during work, another PR and an unexposed live plan. Exercise changed branches, retired checkouts, port reuse and loss of Tailscale. Disable remote access and confirm local operation and unrelated routes survive.
 
 ## Resume point

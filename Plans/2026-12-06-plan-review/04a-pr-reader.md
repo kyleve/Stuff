@@ -16,6 +16,8 @@ In Mr Review, open a PR link or select a known PR on the Mac. Show repository, n
 
 Use GitHub metadata through `gh` and the actual Git objects for the selected comparison. Pin the base tip, merge base and head. For a stack, compare against the PR's actual parent. Surface a moved base, force push or newer head and offer refresh. Never silently substitute the current branch, dirty files or a fresh base for the selected pair. Preserve the older target and warn if its objects are gone.
 
+Retain the base tip separately for [R-25](README.md#requirements). The merge base supplies the old side of the patch. The pinned base tip supplies the default review settings for [04b](04b-diff-rules.md#which-rules-apply), including on a stack. Test a base-only advance that changes the settings while the patch stays identical.
+
 Follow the [repository evidence](README.md#where-the-pr-diff-comes-from) for paths and coverage. Represent additions, removals, copies, renames, mode changes, binary files and submodules. Keep large or missing content discoverable with an explicit reason and a route to inspect it. A snapshot pointer is insufficient evidence for an image comparison. When both images are available, compare them at matched scale.
 
 Treat PR objects as untrusted data. Load by verified repository, revision and path without switching checkouts, executing code, following repository symlinks or running external diff drivers. Restrict exposed repositories and PRs explicitly before adding private network access. Never let a URL become a shell command or arbitrary filesystem read.
@@ -36,7 +38,7 @@ This is illustrative wording against the landed comparison. At implementation, u
 
 Label these reasons with the PR body source and refresh time. Recheck on a body edit even at an unchanged head, and on either comparison endpoint changing. Distinguish an unavailable body from an absent section. When viewing an older comparison, identify the body actually available. Never present today's body as historical evidence. Embedded plans use the section, paragraph and figure targets recorded in their selected Markdown revision. Show both sources distinctly when a PR reason points into a plan.
 
-Start on the full diff with placed targets highlighted and reasons one action away. Label focus separately from discussion and additions or deletions, even when all three mark a line. Offer the same **Focus only** toggle as the plan reader. Keep file headings, reasons and both sides of a replacement together in diff order. Show reversible folds with counts elsewhere. Leave unplaced reasons, missing content and all thread navigation accessible. With no placed targets keep the full view available and explain why there is nothing to isolate. [04b](04b-diff-rules.md#when-focus-meets-a-personal-rule) combines this with personal folds.
+Highlight placed targets in the ordinary diff with reasons one action away. Label focus separately from discussion, importance and additions or deletions. Offer the same **Focus only** toggle as the plan reader. Keep file headings, reasons and both sides of a replacement together in diff order. Show reversible folds with counts elsewhere. Leave unplaced reasons, missing content and all thread navigation accessible. If nothing is placed, explain why there is nothing to isolate. In [04b](04b-diff-rules.md#when-focus-meets-criticality), show focused targets with the necessary context even inside a **Skim** preview or **Unimportant** fold. Explicit reveals always win.
 
 ## Embed the existing plan reader
 

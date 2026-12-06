@@ -19,8 +19,12 @@ Document supported combinations and how a client discovers available operations.
 | Destination | Round-trip old [app links](07-ios.md#open-a-review-from-chat), including the expected draft digest, after upgrade and pairing. Never redirect missing content to another checkout, revision or server. |
 | Native reading | Return consistent page, figure, reason and comparison data with stable text and figure targets. Resolve the same selection across layouts, including a detached thread. |
 | PR review | Pin repository, PR, comparison, path, side and range. Preserve the complete inventory, original coordinates and separate permission for unpublished plans. Test a code-only PR. |
-| Focus and folds | Keep plan reasons tied to their revision. Refresh a changed PR body even at the same head. Evaluate personal rules on the Mac. Return placements, unplaced reasons and counts independently of presentation. Test [explicit reveals](04b-diff-rules.md#when-focus-meets-a-personal-rule). |
+| Focus and folds | Keep plan reasons tied to their revision. Refresh a changed PR body even at the same head. Return placements, unplaced reasons, counts and all thread targets. Preserve [explicit reveals and focused ranges](04b-diff-rules.md#when-focus-meets-criticality) when applying importance. |
 | Status | Report local saves, commits and verified publication separately. Keep the agent's live checks for sign-off. A disconnected client can show dated evidence. |
+
+For [R-25](README.md#requirements), evaluate path and content regex rules once on the Mac. Identify the pinned base tip, applicable root and nested `.mrreview/review.toml` files, winning rule and any temporary PR override. Return each effective level, reason and diagnostic in original diff order. Include the override revision in the response identity and advance it even on reset. Label an explicit head preview with its own source. Keep it separate from active results, including cached responses.
+
+A temporary override can survive app restarts on the Mac for the open PR. Revalidate on refresh and clear it on reset or PR closure. Test both devices after a reset, including a late response from before reset at identical Git revisions. Exercise a changed base with the same head and merge base, a late preview and an older app that cannot interpret **Skim**. Keep affected changes visible on uncertainty. For a supported compact preview, preserve original coordinates and access to omitted context in the same comparison. Review settings can never authorize requests.
 
 ## Recover work without repeating it
 
