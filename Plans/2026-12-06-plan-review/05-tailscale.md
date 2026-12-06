@@ -1,7 +1,7 @@
 # 05 — Pair an iPhone with the Mac mini over Tailscale
 
 - **Status** outline
-- **Depends on** [04d — Incremental review](04d-incremental-review.md)
+- **Depends on** [04e — Review inbox](04e-inbox.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
 Open the agent’s `mrreview://` link on the train. Read the same unpublished diagram that is open in Mr Review on the Mac mini. Ask a question, close the app and find the reply on either device. **Saved on Mac mini** means the comment reached the designated working tree. It can already block sign-off before publication.
@@ -27,9 +27,10 @@ Recheck authorization on reads, writes, retries and queued work. A direct loopba
 
 ## Refinement and proof
 
-After 04d, inspect the local service and checkout handoff. Resolve [Q-07 and Q-08](README.md#later-decisions) for pairing, revocation and discovery. Confirm development signing and installation on an available physical iPhone before relying on it. Use the trial to inform the remaining device and distribution choices in Q-09. Expand this outline with safe setup, teardown and recovery instructions.
+After 04e, inspect the local service and checkout handoff. Resolve [Q-07](README.md#later-decisions) for pairing and revocation. Test the discovery scope chosen in Q-08. Confirm development signing and installation on an available physical iPhone before relying on it. Use the trial to inform the remaining device and distribution choices in Q-09. Expand this outline with safe setup, teardown and recovery instructions.
 
 - Off the home LAN, pair the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the Mac. Resolve it on the phone and check the same unpublished file and completion result.
+- Open the [v1 inbox](04e-inbox.md) away from home. Read a reply and snooze another on the phone. Verify both on the Mac. Disconnect, receive new activity on the Mac and reconnect. Check refresh time, unread counts and reminder recovery. Limit the phone to one PR, then retire it. Check the list, badges, cached alerts and old links for leaks.
 - Exercise [R-26](04d-incremental-review.md). Stop midway on the Mac. Resume on the phone, skip a snapshot and mark one hunk. Change both items and reconnect. On the Mac, verify both return with the right comparisons. While the phone has access only to the PR, check that it cannot see a private draft used for comparison on the Mac, even through a count or excerpt. Repeat after revocation.
 - On a mixed PR, test a plan question and a private code question. Disconnect after acceptance and restart the service. Recover one reply per request. Prove that copying an excerpt keeps it private. Test explicit submission under [04c’s delivery rules](04c-code-discussion.md). Repeat code review with no plan checkout.
 - Verify the same base revision, nested rule and temporary override on the phone and Mac. Expand a **Skim** preview on the phone and verify the original lines match the Mac. Preview a proposed rule that tries to collapse its own file. Verify that the settings change stays visible. Check that the default review stays intact and no extra repository data becomes accessible.
@@ -37,4 +38,4 @@ After 04d, inspect the local service and checkout handoff. Resolve [Q-07 and Q-0
 
 ## Resume point
 
-The owner chose one app, an always-on Mac mini and optional Tailscale access. Resume after 04d. Record device, network, signing and interruption evidence separately from simulated checks. No service has been exposed.
+The owner chose one app, an always-on Mac mini and optional Tailscale access. Resume after 04e. Record device, network, signing and interruption evidence separately from simulated checks. No service has been exposed.

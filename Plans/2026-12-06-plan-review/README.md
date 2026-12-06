@@ -1,11 +1,12 @@
 # Mr Review
 
-[Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
+- [Whose turn is it?](04e-inbox.md#whose-turn-is-it) Check whether the home screen distinguishes a batch you still need to request from work an agent has accepted. Try a review with both a reply and a pending question.
 - [What should come back after a push?](04d-incremental-review.md#what-comes-back-into-view) Try the Monday example. Check what happens to an unread test, a skipped snapshot and a change you already reviewed.
 - [What belongs on each side of the API?](01-reader.md#serve-one-series-through-the-api) Check the split between Git and document work on the Mac mini and native presentation on each device.
 - [How should the controls adapt?](#native-navigation-and-liquid-glass) Check that the same tasks fit a Mac window and a compact phone without custom navigation bars.
@@ -17,6 +18,14 @@
 
 - [Which rule wins in a diff?](04b-diff-rules.md#when-focus-meets-criticality) Check how focus, a compact preview and an open thread interact without moving any changes.
 - [Where should a rule take effect?](04b-diff-rules.md#which-rules-apply) Check the nested exception and whether a PR should use its base branch’s settings until a proposed change is accepted.
+
+## Start at the inbox
+
+Open Mr Review on either device. The **Inbox** is home in v1. See which replies need a decision, what is ready to read, where the agent is still working and what you set aside. Choose a reason to go straight to the conversation, batch or remaining change. **All reviews** includes quiet plans and PRs. A chat link still opens its exact destination.
+
+![Illustrative inbox and selected reply. The owner can decide what to do with the answer, request a different batch, resume a PR or come back to a reminder.](inbox.svg)
+
+In this example you have read the answer about the interrupted download. It stays under **Waiting on me** because you still have a decision to make. Reading, snoozing and resolving have separate effects. [The inbox plan](04e-inbox.md) explains how both devices share reminders and unread state, what alerts can tell you and which reviews each device may see.
 
 ## The plan reader
 
@@ -32,6 +41,7 @@ Use the system’s [Liquid Glass controls](https://developer.apple.com/documenta
 
 | Task | Wide Mac window or iPad | Compact iPhone |
 | --- | --- | --- |
+| Start at the inbox | Keep the list in the sidebar beside the selected destination | Open the list at the root and return to the same row with Back |
 | Choose a review, file or plan | Native split navigation with a collapsible sidebar | Push the selection on the navigation stack with standard back navigation |
 | Change revision, compare or isolate focus | System toolbar with a revision picker, comparison and focus actions, keyboard equivalents and overflow | Keep frequent actions in native toolbar placements and put secondary choices in a menu |
 | Read or reply to a thread | Show the discussion alongside the selected content using an inspector where it fits | Present the same thread in a system sheet or push it. Return to the original passage |
@@ -137,9 +147,9 @@ Mark a plan section, file or hunk **Reviewed** or **Skipped**. Leave the rest un
 
 [Incremental review](04d-incremental-review.md) keeps the full comparison available. A folded item stays unseen until you act. A skipped item comes back if it changes. Open discussions still count even on unchanged material. Personal progress has no effect on sign-off.
 
-The [roadmap](ROADMAP.md) preserves seven ideas for later, including inspecting fixes from replies and following a requirement into code. Only incremental review joins the delivery sequence in this revision.
-
 ## Execution order
+
+The [roadmap](ROADMAP.md) preserves six ideas beyond v1, including inspecting fixes from replies and following a requirement into code.
 
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
@@ -151,6 +161,7 @@ The [roadmap](ROADMAP.md) preserves seven ideas for later, including inspecting 
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
 | 4d | [Resume an incremental review](04d-incremental-review.md) · outline | Return to changed and unread material with a separate baseline for each item. |
+| 4e | [Start at the review inbox](04e-inbox.md) · outline | Open the v1 home screen, find what needs you across plans and PRs, and snooze a reminder. |
 | 5 | [Pair an iPhone over Tailscale](05-tailscale.md) · outline | Use a development build away from home against the same private API. |
 | 6 | [Handle independent upgrades](06-api.md) · outline | Recover interrupted work and explain incompatible app and service versions. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
@@ -159,9 +170,9 @@ The [roadmap](ROADMAP.md) preserves seven ideas for later, including inspecting 
 
 Detail 01 and 02 first. Both have independent reader outcomes. A version needs a reliable set of pages and figures, and a comment needs a reliable way back to its original context. Revisit 02 after seeing the reader's actual document boundaries. Refine 03 and 04 together once comparisons work. Ship the review workflow to users with both parts in place. Until then label any comment UI experimental and keep the existing review process.
 
-The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
+The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
-Keep 05–07 as outlines. Add each operation to the API and shared app when its feature arrives. The Mac can use everything through 04d over loopback without Tailscale. Exercise the compact layout from the start. Private device access, upgrade testing and distribution can wait until the local workflow works.
+Keep 05–07 as outlines. Add each operation to the API and shared app when its feature arrives. The Mac can use everything through 04e over loopback without Tailscale. Exercise the compact layout from the start. Private device access, upgrade testing and distribution can wait until the local workflow works.
 
 ## Product name and identifiers
 
@@ -187,7 +198,7 @@ The owner runs the agent on an always-on Mac mini and already has Tailscale on e
 
 The API owns access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent code drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
-Start with one selected series. [05](05-tailscale.md) adds private access to selected reviews. [Q-08](#later-decisions) leaves discovery across multiple worktrees open. [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+Start with one selected series in 01. [04e](04e-inbox.md) brings explicitly selected reviews together under the same service identity. [05](05-tailscale.md) exposes only the subset authorized for the paired device. See [Q-08](#later-decisions). [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
 ## What goes into Git
 
@@ -258,6 +269,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-11 | As a reviewer I want the same app on my Mac and phone, with familiar navigation and controls that adapt to each device. |
 | US-12 | As a reviewer I want shared defaults and narrower exceptions to show where to look closely, what to skim and what can wait, without rearranging the diff. |
 | US-13 | As a returning reviewer I want to pick up on either device, inspect what changed since I reviewed each item and still find anything I skipped or never read. |
+| US-14 | As a reviewer I want one home screen across plans and PRs so I can tell whose turn it is, act in context or set a reminder and continue on either device. |
 
 ## Requirements
 
@@ -289,12 +301,13 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-24 | Use native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-26 | Mark, skip or reset sections, files and hunks. Resume on either device. Preserve unchanged marks across unrelated edits and rebases. Compare each changed item against its own last review, surface changed skips and show unseen work in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
+| R-27 | Make the inbox home in v1. Show what needs me, what is ready to review, what awaits the agent and what I snoozed. Open exact targets. Share unread state and reminders across devices. Offer native notifications. Respect access, report stale sources and keep progress and sign-off independent. | 05, 06, 11, 13, 14 | [04e](04e-inbox.md), [05](05-tailscale.md)–[07](07-ios.md) |
 
 ## Not required and explicitly avoided
 
 | ID | Boundary | Reason |
 | --- | --- | --- |
-| X-01 | Keep 01–04d local. From 05 allow optional private access via Tailscale Serve. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
+| X-01 | Keep 01–04e local. From 05 allow optional private access via Tailscale Serve. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
 | X-02 | No in-app plan editor, **Apply now**, automatic publication or mirroring to GitHub. Only an explicit question can request an immediate answer. | The owner wants to discuss while reading and collect edits for a deliberate pass. |
 | X-03 | Avoid executing plan code, storing discussion only in app state, or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
 | X-04 | No separate cloud store for unpublished drafts, mobile Git credentials or general remote command access. | The Mac owns the checkout. A paired device can request a scoped reply. |
@@ -355,12 +368,12 @@ The owner subsequently selected Tailscale for private remote access. Q-17 brings
 
 ### Later decisions
 
-The following three questions were deferred on December 6, 2026 because their answers depend on the local workflow. They leave local work through 04d unblocked. Resolve them at the indicated refinement points before declaring the affected work ready.
+These questions were initially deferred on December 6, 2026. The v1 inbox settles the discovery direction in Q-08. Pairing and distribution still need evidence from the local workflow. Neither blocks work through 04e.
 
 | ID | Status and decision | Evidence, impact and next action |
 | --- | --- | --- |
-| Q-07 | Deferred · How will the owner pair and revoke a remote app installation? | Blocks [05](05-tailscale.md) and clients. After 04d, inspect the local session, Serve configuration and device identities. Choose and test a revocable owner check. |
-| Q-08 | Deferred · Should the paired app offer one selected review or discovery across exposed worktrees? | Blocks the routing choice in [05](05-tailscale.md) and discovery in [06](06-api.md). After 04d, check simultaneous review use with the owner and test retirement of a checkout. |
+| Q-07 | Deferred · How will the owner pair and revoke a remote app installation? | Blocks [05](05-tailscale.md) and clients. After 04e, inspect the local session, Serve configuration and device identities. Choose and test a revocable owner check. |
+| Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, limited to each device’s grants. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test enforcement in [05](05-tailscale.md) and compatibility in [06](06-api.md). |
 | Q-09 | Deferred · Which device layouts and private install and update routes need release coverage? | Blocks finalizing [07](07-ios.md). Verify a development install for the iPhone trial in 05. Use the trial to settle the remaining distribution and device matrix with the owner. The shared target and native controls are decided. |
 
 ### PR review decisions
@@ -398,6 +411,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-20 · Closed, December 6, 2026.** After comparing review and planning tools, the owner selected incremental review for this plan and requested a separate [roadmap](ROADMAP.md) for the other seven ideas. [R-26](#requirements) covers explicit marks, skips, comparisons, resume and continuity across devices. Adding [04d](04d-incremental-review.md) before private pairing and keeping personal progress on the Mac outside Git are proposals. The existing Git record of plan discussion and the owner’s resolution rule stay intact.
 
+### Inbox decision
+
+**Q-21 · Closed, December 6, 2026.** The owner moved the review inbox from the roadmap into v1 as the home screen. [R-27](#requirements) applies to both plan and PR review. We interpret this as one list across reviews the owner explicitly makes available to each device, settling Q-08. The proposed [04e](04e-inbox.md) uses Mac-held personal state, native reminders and alerts when a device learns of new activity. Immediate delivery to a closed app is outside this proposal. Validate refresh and delivery limits in the phone trial.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -411,11 +428,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Native Liquid Glass.** Added the owner’s control requirement across platforms. The sketches describe content, highlights and workflows. Validate navigation, materials and accessibility in the actual app.
 - **2026-12-06 · Share review settings and preserve diff order.** Moved reusable rules into inherited repository configuration. Replaced the earlier private rule library with temporary PR overrides. Added four levels, a matched illustration and a nested example so reviewers can see how much context each rule keeps. This changes the review design in 04b. The example policies are illustrative and install no defaults in Stuff.
 - **2026-12-06 · Resume a review.** A single comparison since the last visit can hide work the reviewer never reached. Added 04d to remember progress per item, carried it through pairing, upgrades and delivery, and separated the other ideas into the roadmap to keep this release bounded.
+- **2026-12-06 · Make the inbox home in v1.** The owner needs a starting point across reviews. Moved the inbox from the roadmap into 04e after progress tracking, clarified discovery and added cross-device checks. Six possibilities remain outside the release.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. Both stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [incremental review](04d-incremental-review.md). See [Q-20](#incremental-review-decision) and the separate [roadmap](ROADMAP.md). Revisit [Q-07–09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for the [v1 inbox](04e-inbox.md). See [Q-21](#inbox-decision) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -445,5 +463,7 @@ For the December 6 platform revision from `2f7e619cf`, we traced Q-17–18 and R
 For the December 6 configuration revision from `897111b54`, we traced Q-19 and R-25 through PR loading, presentation, discussion and both clients. We parsed the example TOML and applied it to the landed #539 diff. The root example leaves five files expanded, one compact and 99 folded. The nested exception highlights 88 of those 99 without moving them. Independent review clarified mixed replacements and stale overrides. The design now chooses one presentation for a pair and rejects results from before an override reset even when Git revisions are unchanged. The examples and illustration establish expected results. Prove the actual parser, API and app behavior in 04b and later phases. The first two phases remain ready in sequence.
 
 For the December 6 incremental review revision from `cb78260c3`, we traced the Monday example through plan sections, mixed hunks and paired devices. Independent review found that comparing heads alone can miss a changed base and that a withdrawn edit needs a way to leave the remaining list. Added both cases and checked the privacy boundary for a phone that can see a PR but cannot read a prior draft. Verified the links, dependency order and separation of the seven roadmap ideas. Inspected the rendered illustration. Matching, storage, interruption recovery and cross-device behavior still need implementation evidence. The first two phases remain ready in sequence.
+
+For the December 6 inbox revision from `1859964ae`, we checked the home screen against the request, batch, discussion and progress states. Independent review identified a late read racing an edit to the same GitHub comment and a linked PR hidden from discovery. Added both cases. Checked links, the twelve-phase sequence and the six remaining roadmap ideas. Inspected the rendered inbox illustration. The initial reader still serves one series. Phases 01 and 02 remain ready in sequence. Cross-device freshness, privacy and actual notification delivery need runtime evidence.
 
 Repository sources establish the current constraints. Package selection, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

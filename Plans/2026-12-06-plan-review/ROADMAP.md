@@ -1,6 +1,6 @@
 # Mr Review roadmap
 
-On December 6, 2026 the owner selected [incremental review](04d-incremental-review.md) from eight ideas for improving repeat reviews. The other seven are collected here so we can revisit them after using Mr Review. They add no dependencies, deadlines or sign-off conditions to the [current plan](README.md#execution-order). The related work lives in [STU-368 for plans](https://linear.app/kve/issue/STU-368) and [STU-369 for PRs](https://linear.app/kve/issue/STU-369). Use [Linear](../../BACKLOG.md) to select and track any future work.
+On December 6, 2026 the owner selected [incremental review](04d-incremental-review.md) and then moved the [review inbox and home screen](04e-inbox.md) into v1. These six other ideas remain available to revisit after using Mr Review. They add no dependencies, deadlines or sign-off conditions to the [current plan](README.md#execution-order). The related work lives in [STU-368 for plans](https://linear.app/kve/issue/STU-368) and [STU-369 for PRs](https://linear.app/kve/issue/STU-369). Use [Linear](../../BACKLOG.md) to select and track any future work.
 
 ## Verify a fix from the conversation
 
@@ -24,12 +24,6 @@ The [PR reader](04a-pr-reader.md) already pairs images at the same scale. The [c
 - Flag an unusual difference on a folded row, such as **Only AX5 changed**. Reserve that claim for cases where the other variants could be checked. Keep the reviewer's folding preference and original file order.
 
 [GitHub image comparisons](https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files) and [Chromatic's Diff Inspector](https://docs.chromatic.com/docs/diff-inspector/) illustrate ways to inspect small differences.
-
-## See whose turn it is
-
-An inbox could bring together accessible plans and PRs on the app's home screen. Separate **Waiting on me** from **Waiting on the agent**, with space for new reviews and snoozed items. Open an answer, changed file or pending decision at the point that needs attention.
-
-Carry unread state, reminders and snoozes between devices alongside review progress. Offer native notifications. Reading or snoozing a message would leave the underlying discussion open. [Linear's inbox](https://linear.app/docs/inbox) and [Graphite's PR navigation](https://graphite.com/docs/review-pull-requests) are useful references.
 
 ## Make decisions inside a plan
 
