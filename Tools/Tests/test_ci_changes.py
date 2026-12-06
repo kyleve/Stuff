@@ -39,6 +39,30 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
 
+    def test_plan_attachments_qualify_alongside_other_documentation(self):
+        self.repo.write("README.md", "See the plan.\n")
+        self.repo.write("Plans/review/reader.svg", "<svg/>\n")
+        self.repo.write("Plans/review/Resources/results.json", "{}\n")
+        self.repo.commit()
+        self.assertTrue(self.decision().skip_validation)
+
+    def test_plan_exception_is_scoped_to_the_top_level_directory(self):
+        for path in (
+            "App/Plans/reader.svg",
+            "PlansArchive/reader.svg",
+            "App/reader.svg",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(ci_changes.documentation_path(path))
+
+    def test_moving_a_build_input_into_plans_runs_ci(self):
+        self.repo.write("App/Resources/reader.svg", "<svg/>\n")
+        base = self.repo.commit()
+        (self.repo.root / "Plans").mkdir()
+        self.repo.git("mv", "App/Resources/reader.svg", "Plans/reader.svg")
+        self.repo.commit()
+        self.assertFalse(self.decision(base=base).skip_validation)
+
     def test_mixed_changes_run_ci(self):
         self.repo.write("README.md", "Revised docs\n")
         self.repo.write("app.py", "changed = True\n")
