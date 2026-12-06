@@ -172,7 +172,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 ![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](model-trace.svg)
 
-[08](08-visualizations.md) introduces a shared visualization format, a framework rendered inside an embedded web view and the first built-in viewer. [09](09-custom-visualizations.md) adds custom bundles in a separate isolated instance. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
+[08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) bundles D3 and Dagre in the app. Start with the TLA+ viewer and extract reusable ways to compare graphs, step through a trace and inspect variables. [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) makes those helpers and the underlying libraries available to authors in an isolated web view. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
 
 ## Execution order
 
@@ -339,9 +339,9 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-28 | Start versioned REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-29 | Keep pending writes through disconnection and restart. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
 | R-30 | Share progress and private unsent drafts. Offer Continue reviewing with the originating device, time, exact comparison, position, filters and expansions. Preserve concurrent edits and independent active windows. | 06, 13–15 | [03](03-discussion.md), [04c](04c-code-discussion.md)–[04e](04e-inbox.md), [07](07-ios.md) |
-| R-31 | After v1, select built-in file and folder viewers through inherited settings. Share a versioned visualization format and embedded framework. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
+| R-31 | After v1, select built-in file and folder viewers through inherited settings. Share a versioned format and build reusable views with bundled D3 and Dagre. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
 | R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
-| R-33 | After v1, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Preserve exact historical assets and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
+| R-33 | After v1, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Offer the shared libraries, documented helpers and examples. Preserve exact historical inputs and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
 | R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
 
 ## Not required and explicitly avoided
@@ -487,6 +487,8 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-24 · Closed, December 6, 2026.** The owner also selected arbitrary bundled HTML and JavaScript, embedded inline in plan Markdown or a PR description and optionally attached to diff files or folders. Use a visualization framework in a web view. This narrows X-03, X-05 and X-07 after v1 while preserving the native app decision. [09](09-custom-visualizations.md) owns R-33–34. Its placement after 08, manifest, activation controls and live authorization proposal await implementation evidence. Isolation is an acceptance condition.
 
+**Q-25 · Closed, December 6, 2026.** The owner endorsed D3 for custom drawing and Dagre for automatic graph layout. Keep Mermaid for ordinary diagrams. Add Observable Plot only if a chart warrants it. Derive reusable helpers from the first viewer in [08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) and teach authors through a skill and examples in [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr). The sample calls are illustrative. This affects R-31 and R-33 after v1.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -503,11 +505,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Make the inbox home in v1.** The owner needs a starting point across reviews. Moved the inbox from the roadmap into 04e after progress tracking, clarified discovery and added cross-device checks. Six possibilities remain outside the release.
 - **2026-12-06 · Keep both apps in sync.** Switching devices should preserve the exact review and unfinished work. Start incremental REST recovery and socket hints in 01. Add queued writes, draft sharing and explicit handoff alongside the features they serve. Keep private access in 05 and defer APNs.
 - **2026-12-06 · Explain a change visually after v1.** A folder can hold the evidence needed to read a single changed file. Added built-in views, a measured TLA+ example and a separate path for authors to bundle interactive explanations. Kept the v1 boundary and native review shell.
+- **2026-12-06 · Reuse the protocol viewer’s drawing tools.** Selected local libraries so authors can share interactions without copying dependencies into each diff. Pin the release used by a figure so an app update cannot silently change an older review.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [built-in](08-visualizations.md) and [custom](09-custom-visualizations.md) visualizations after v1. See [Q-23–24](#visualization-decisions) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with the [shared library](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) and [author examples](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) after v1. See [Q-23–25](#visualization-decisions) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -544,4 +547,6 @@ For the December 6 sync revision from `1417cb14b`, we checked the shared design 
 
 For the December 6 visualization revision from `ffc3d62ab`, we checked the post-v1 dependencies, updated exclusions and kept the first two phases ready in sequence. Independent review identified unchanged manifests, stale author data and hostile fallback text as gaps. Added discovery on both sides, explicit limits on data access and inert preview checks. Compared the diagrams with pinned sources and the six-case run, parsed the example settings and manifest, and checked the links and dependency order. The first checker invocation completed despite an unrelated Ruby setup warning. Repeating it with the same pinned Java executable via `TLA_JAVA` reproduced all six outcomes and the illustrated trace without that warning. We did not exercise the proposed app, evidence importer or isolation. Phase 09 needs actual containment evidence on each platform.
 
-Repository sources establish the current constraints. Package selection, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.
+For the December 6 library revision from `42484c270`, we traced a protocol selection into a custom simulation, checked links and dependencies and reviewed historical playback. Added checks for a missing or mismatched library and kept live authorization separate from local asset loading. Both phases remain outlines. The helper interface, packaging and isolation still need implementation evidence.
+
+Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

@@ -2,7 +2,7 @@
 
 - **Status** outline
 - **Depends on** [07 — Deliver v1](07-ios.md)
-- **Shared context** [Visualizations after v1](README.md#visualizations-after-v1), [Q-23](README.md#visualization-decisions) and [STU-370](https://linear.app/kve/issue/STU-370)
+- **Shared context** [Visualizations after v1](README.md#visualizations-after-v1), [Q-23 and Q-25](README.md#visualization-decisions) and [STU-370](https://linear.app/kve/issue/STU-370)
 
 You open a PR that rewrites a concurrency model. Most of the lines have changed. Did an operation split into two steps? Can another process now run between them? Did the author remove a check, or just express it differently?
 
@@ -63,6 +63,16 @@ Render the visualization region in an embedded WebKit view with framework assets
 
 Use the [existing sync path](SYNC.md) for manifests and assets. Key caches by authorized scope, both input sets, viewer and settings versions and evidence digests. A changed supporting file or newly imported run invalidates the view even at an unchanged visible hunk. Discard stale responses. Honor revocation and show which cached version is available offline. Preserve the source diff when the viewer is missing, crashes or cannot decode a newer format.
 
+## Build the shared library from the protocol viewer
+
+Bundle [D3](https://d3js.org/what-is-d3) for drawing and interaction and [Dagre](https://github.com/dagrejs/dagre) for directed graph layout. D3 lets us draw a protocol map and a trace with the same selection and styling. Dagre saves each author from positioning steps and routing arrows by hand. Keep [Mermaid in the reader](01-reader.md) for ordinary Markdown diagrams. Consider [Observable Plot](https://observablehq.com/plot/what-is-plot) when a real chart needs a simpler author interface.
+
+Start with the permission comparison above. If each side lays out its graph independently, a moved box can look like a changed step. Compute one layout across both sides, sharing positions only for matched steps. Keep those positions when switching sides or advancing through a trace. Mark additions, removals and uncertain matches in words and symbols. Selecting a step highlights its transition, shows the changed values and offers the verified source locations. A missing mapping leaves the trace readable.
+
+Extract the pieces that prove useful into a small versioned Mr Review library. Start with graph drawing, comparison labels, step selection and variable changes. Share typography, colors, motion preferences and selection IDs. Keep TLA+ parsing, evidence checks and native actions outside these helpers. [Authors](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) can then reuse a trace interaction for a different kind of event.
+
+Ship pinned library assets and license notices with the app. Record the exact versions and asset digests in a release inventory. Include its identity in render caches. Use [local D3 assets](https://d3js.org/getting-started) and test with external networking disabled. Run `./attribution` and commit the report when adding dependencies.
+
 ## Keep ordinary review actions working
 
 - Toggle **Source** and **Visualization** without losing the current item, folds, reading position or draft. Reveal a focus target or thread in its exact source. A visual selection can offer **Ask now** or **Comment on GitHub** through the native composer only after mapping to a valid target. For multiple candidates let the reviewer choose. For unchanged or unmappable context offer a labeled source link or file discussion where supported. Never attach to an approximate line.
@@ -96,6 +106,7 @@ After 07, use the actual native diff, rules and API to choose the smallest commo
 
 - Reproduce #263 on both platforms. Change only a case, remove a property, split a step and rename a folder in disposable fixtures. Exercise raw TLA+, PlusCal, overlapping rules, one-sided data and unsupported syntax. Confirm expected changes are visible and all source coordinates survive a round trip.
 - Import matching, stale, truncated and deliberately wrong evidence. Reproduce both named violations and all four bounded passes. Verify the final changed values against the logs. Exercise a loop, a missing state, large inputs, an untrusted dependency and a generated location with no source map.
+- Switch sides in the #263 comparison at a fixed viewport size. Check that matched nodes stay put and source links identify the correct side. Separately step through the eight-state example and check that highlights and variable changes follow the selection wherever a mapping exists. Repeat from an authorized cache without fetching scripts.
 - Use a tiny second test reader, such as a JSON key comparison, to prove discovery, transport, fallback and source selection are reusable without adding a second product viewer. Test older clients, offline use, revoked access, focus, folds, draft preservation, handoff and VoiceOver. Verify opening a view makes no review writes.
 
 ## Resume point

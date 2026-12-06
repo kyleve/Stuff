@@ -2,7 +2,7 @@
 
 - **Status** outline
 - **Depends on** [08 — File and folder views](08-visualizations.md)
-- **Shared context** [Visualizations after v1](README.md#visualizations-after-v1) and [Q-24](README.md#visualization-decisions)
+- **Shared context** [Visualizations after v1](README.md#visualizations-after-v1) and [Q-24–25](README.md#visualization-decisions)
 - **Tracking** [STU-371](https://linear.app/kve/issue/STU-371)
 
 The download plan says an interrupted update leaves the old guide available. The author adds a slider. Drag it to interrupt the simulated download at any point and see which copy the traveler can open. The same explanation appears in the PR beside the downloader. A reviewer can question a step, inspect its source and return to the diff.
@@ -58,9 +58,26 @@ Keep the [built-in rules](08-visualizations.md#select-viewers-in-the-repository)
 
 Placement grants no data access. In the example, the simulation reads bundled `cases.json`. Label this author data. If it depicts a particular comparison, have the author record the two input identities and show any mismatch. To visualize the actual diff, allow a separate, optional list of exact inputs with side, path and bounded range. The Mac resolves them against the displayed trees. Show the list before activation and provide only those authorized, versioned values. A folder target grants no recursive reads. If a required input is missing or changes, withhold that run and explain why.
 
-Give the framework a small, documented author interface. For example, the host can provide a versioned theme, available size, reduced-motion preference and a table of declared local resources. A bundled chart library or a hand-written canvas can render those inputs. Offer reusable comparison, step and source-selection helpers through the same package. A bundle can ignore them and use ordinary HTML controls. Never expose live API access. Pin helper versions with the bundle so old figures remain reproducible.
+## Reuse a view in a plan or PR
 
-During implementation extend [planning author guidance](../../.agents/skills/planning/references/develop-plan.md) and [PR writing](../../.agents/skills/github-workflow/references/pr-writing.md). Teach authors to provide a readable explanation of the inputs, interactions, outcomes and limitations. Label simulations and illustrative data. Keep dependencies small, inspectable and attributable. Provide validation that can run without executing the bundle.
+Offer the [libraries shipped in 08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) inside the isolated instance. Authors can use the Mr Review helpers, call D3 and Dagre directly, or bring their own local code. Supply the theme, available size, reduced-motion preference, declared resources and permitted source IDs. Sharing drawing code grants no access to the built-in viewer or the live API.
+
+For example, the download simulation can reuse the protocol viewer’s graph and step selection. Dragging the slider selects a simulated interruption. Highlight the last completed operation and show which guide is readable. The following sketch illustrates the proposed author interface. Settle names against the working viewer.
+
+```js
+const graph = review.graph({ nodes, edges })
+review.timeline({
+  steps: interruptions,
+  onStep(step) {
+    graph.highlight(step.transition)
+    review.inspect({ readableGuide: step.guide })
+  }
+})
+```
+
+These calls draw inside the figure. The native app owns any request to open source or start a discussion. For figures using shared libraries, declare the exact release in the manifest. Capture its inventory digest with the figure and include it in comparisons and activation identity. Resolve only matching, still-supported assets installed with the app. If unavailable, show the readable alternative and explain why. Never silently substitute a new library or download code. Local packaging leaves the live authorization rule below intact.
+
+During implementation, document the versioned interface in a shared authoring skill. Link it from [planning](../../.agents/skills/planning/references/develop-plan.md) and [PR writing](../../.agents/skills/github-workflow/references/pr-writing.md). Include a small gallery with copyable source, manifests and readable fallbacks. Show the interruption example and a custom D3 drawing. Explain inputs, interactions, outcomes and limitations. Label simulations and illustrative data. Keep dependencies inspectable and attributable. Validate manifests and assets without executing author code.
 
 ## Preserve exactly what was reviewed
 
@@ -73,7 +90,7 @@ During implementation extend [planning author guidance](../../.agents/skills/pla
 
 Treat the author, manifest, HTML and all transitive assets as untrusted. Start with a native preview, visible **Custom visualization** label, source inspection and explicit **Run this version**. Keep the origin, Stop and fallback controls outside the content. Only the isolated app viewer runs author code. Keep it inert in the Mac API process, during indexing, in CI validation and in an ordinary Markdown renderer.
 
-1. Display the title as text and parse the fallback with the bounded native Markdown reader. Disable scripts, recursive embeds and remote loads even before activation. Resolve a bounded allowlist on the Mac. Reject path escapes, ambiguous encodings, links, special files, undeclared inputs, unsupported versions and excessive sizes. Give the viewer only verified bundle bytes and explicitly declared, authorized data. Never expose the checkout, device filesystem, API address, tokens, drafts or ambient review context.
+1. Display the title as text and parse the fallback with the bounded native Markdown reader. Disable scripts, recursive embeds and remote loads even before activation. Resolve a bounded allowlist on the Mac. Reject path escapes, ambiguous encodings, links, special files, undeclared inputs, unsupported versions and excessive sizes. Give the viewer only verified bundle bytes, the declared app library release if requested, and explicitly authorized inputs. Never expose the checkout, device filesystem, API address, tokens, drafts or ambient review context.
 2. Investigate a fresh disposable WebKit view per activation, isolated from trusted viewers and other bundles. Use an ephemeral store and a private resource loader scoped to this exact bundle. Enforce denial of external and loopback traffic, arbitrary navigation, nested browsing, downloads, persistent or shared storage, device permissions, clipboard and app URL handlers. Test actual enforcement below author control. Test a host-controlled sandbox, a restrictive resource policy and platform network restrictions together. Apple documents [nonpersistent data stores](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent%28%29) and [content worlds](https://developer.apple.com/documentation/webkit/wkcontentworld). Neither establishes this boundary on its own. Keep untrusted visuals visibly framed. Never let them cover trusted controls or request credentials.
 3. Offer no general native bridge. Prefer native links beside the figure. If the framework accepts a source selection, allow only a bounded opaque ID already mapped by the host. Check the live instance, sender, shape, rate, authorization and pinned target. Require an explicit native action to navigate. Ignore forged, stale and unknown messages.
 4. Bound load, memory and interaction costs. Keep Stop responsive. Tear down the instance, handlers, pending loads and transient state on stop, timeout, crash, context change or loss of access. Never auto-restart. Preserve the parent review, selection and draft.
@@ -86,6 +103,7 @@ After 08, reuse its actual format, placement and source navigation. Before marki
 
 - Attempt external requests through scripts, styles, images, forms, redirects, sockets and frames. Try encoded traversal, local files, custom schemes, shared cookies, persistent workers, forged commands, resource exhaustion and a late callback after revocation. Check both denied access and recovery of the surrounding UI.
 - Verify all three placements, hostile fallback Markdown, changes to only a script or target, stale input approval, two versions with the same path, one missing asset, a changed PR description and a squash followed by a clean clone. Reopen on the other device. Confirm no activation on discovery or navigation and no change to coverage or discussion ownership.
+- Recreate a gallery figure from the skill. Exercise helpers, direct library calls and plain JavaScript with only the host app able to reach the authorized Mac. Change just the library release and verify a visible revision and fresh activation. Reopen the original on a device missing that release and check the fallback. Try a forged inventory digest.
 - Try touch, keyboard, VoiceOver, larger text, dark appearance and Reduce Motion. Confirm that a reviewer who never runs code can reach the same explanation, source diff and review actions. Keep the [native Liquid Glass controls](README.md#native-navigation-and-liquid-glass) usable throughout.
 
 ## Resume point
