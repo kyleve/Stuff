@@ -171,10 +171,14 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = self.github["jobs"]
         for name in ("changes", "format"):
             steps = jobs[name]["steps"]
-            checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+            checkout = next(
+                s for s in steps if s.get("uses", "").startswith("actions/checkout@")
+            )
             self.assertEqual(checkout["with"]["fetch-depth"], 0)
             self.assertFalse(checkout["with"]["persist-credentials"])
-            check = next(s for s in steps if "Tools.ci_review_history" in s.get("run", ""))
+            check = next(
+                s for s in steps if "Tools.ci_review_history" in s.get("run", "")
+            )
             self.assertNotIn("if", check)
             self.assertNotIn("continue-on-error", check)
             self.assertEqual(check["env"]["REVIEW_FETCH_TOKEN"], "${{ github.token }}")
