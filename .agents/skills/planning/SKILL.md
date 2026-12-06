@@ -9,6 +9,8 @@ Read the root [AGENTS.md](../../../AGENTS.md) and [Plans contract](../../../Plan
 The contract owns file structure, statuses, questions, planning horizons, and readiness requirements.
 Use [BACKLOG.md](../../../BACKLOG.md) for Linear ownership and closure. Repository plan files are the durable record; an in-session task list is a view of them.
 
+For every operation that changes plan files, follow [Sharing a plan change](../../../Plans/AGENTS.md#sharing-a-plan-change), including delegated work and interrupted handoffs. Return the changed page links in chat.
+
 ## Select the operation
 
 Use the request and existing authorization to select creation, revision, execution, or resumption.

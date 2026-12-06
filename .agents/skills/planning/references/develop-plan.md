@@ -80,6 +80,8 @@ Write concrete steps for the current horizon: affected paths, interfaces, observ
 Keep shared definitions in the overview and link to them where needed. Adapt the template layout so a reviewer can follow the explanation before looking up IDs, evidence or execution details.
 Replace template instructions with concrete content or explicit questions.
 
+Use the [reviewable design contract](../../../../Plans/AGENTS.md#reviewable-design) while drafting. Walk the reader through a real decision with a diagram, measured comparison or worked example where useful. Put review questions at the decisions that merit attention. Check the [example](../../../../Plans/README.md#illustrate-a-decision) for placement and inputs.
+
 ## Review the plan
 
 Review the whole series for scope and dependency consistency, and the current horizon for executable detail.
@@ -91,7 +93,7 @@ Check later outlines against the [rolling-wave contract](../../../../Plans/AGENT
 - For ordering risks, revisit [protocol verification](#assess-protocol-verification). Check that the plan covers affected models and carries design assumptions into implementation checks.
 - Would a simpler implementation that fulfills the story fail an acceptance check? Write the criterion around the observable outcome. Require a specific representation when a consumer or explicit contract depends on it, such as a released backup format. Put checks specific to the chosen design in its implementation verification.
 - Verify that the proposed checks distinguish success from failure and cover material constraints. Experiment acceptance measures evidence, not whether the hypothesis succeeds.
-- For each Mermaid diagram, check syntax and render it when possible. Record any rendering limit. Swift pseudocode is not compilation evidence.
+- Follow each focus link and verify any excerpt against the exact passage. Inspect drawings and Mermaid at narrow and wide sizes. Compare labels, paths, source data and fallback prose with the decision and acceptance checks. Report anything you could not render or verify. Swift pseudocode is not compilation evidence.
 - Read as an executor without prior chat context. Find missing prerequisites or decisions; distinguish deliberate later uncertainty from questions that block earlier work.
 
 Correct supported findings and repeat affected comparisons. Return new questions to the caller instead of starting a nested question loop.

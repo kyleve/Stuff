@@ -82,6 +82,14 @@ Keep closed questions and their IDs. If new evidence invalidates a resolution, r
 Deferral does not remove a blocker. An `answered` blocking question remains blocking until its resolution is integrated.
 Question closure does not authorize resolution of its GitHub review thread.
 
+## Sharing a plan change
+
+Every agent that changes a plan returns a link to each changed page in its handoff. This includes progress edits, interrupted work and delegated changes. The coordinator includes these links in chat. Group them by series and lead with the decision or passage that most needs attention.
+
+- Run `./mr-review link Plans/SERIES/PAGE.md` for a verified app destination. Add `--section ANCHOR` when useful. Keep its exact target and draft digest. Give a copyable URL if chat suppresses the scheme. Mr Review accepts pasted links.
+- Always include an ordinary link. For published bytes use a commit-pinned GitHub link to the actual page. For unpublished bytes label the absolute local file link as available on the originating Mac. Never publish, start sharing a checkout or grant access just to produce a link.
+- If the app, registration or target is unavailable, use the source fallback and explain what is missing. Point to [setup](../MrReview/README.md) or `./mr-review serve` in the intended trusted checkout. Never invent a destination, send credentials or silently point at an older version.
+
 ## Reviewable design
 
 Start with the problem and what someone should experience when the change works.
@@ -91,7 +99,13 @@ If the old import finishes late, the new account could appear to have synced. Th
 
 Give each paragraph one idea. Use headings that name the decision or the question a reviewer is likely to ask.
 Introduce unfamiliar terms in context. Briefly repeat a premise when it lets someone read a numbered plan on its own.
-Keep checkpoints and execution records compact. Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
+Keep checkpoints and execution records compact. For each consequential choice, ask what the reader needs to see. A flow can reveal a missing failure path. A sequence can show who owns a write. Plot measured data with units and provenance. For comparisons keep the same example, framing and scale. Label illustrative examples, state the takeaway in prose and make the plan readable in Git. Text alone is fine for a simple choice.
+
+Use repository-native Mermaid fences or tracked relative figures with descriptive alternative text. Keep assets under the series, usually in `illustrations/`. Link supplementary Markdown from a page. Declare extra chart inputs explicitly. Keep private scratch material outside the series. See the [worked example](README.md#illustrate-a-decision).
+
+Under `## Review focus`, lead each bullet with a relative link to the affected heading or unique embedded figure. Ask a concrete question and explain why it matters. A nested quote can narrow a heading to a unique excerpt. Refresh targets, reasons and supporting evidence when the design changes. Omit the section when there is nothing specific to inspect. Focus never limits the full review.
+
+Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
 
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.

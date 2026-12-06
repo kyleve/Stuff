@@ -38,6 +38,33 @@ Plans can illustrate an ownership decision, sequence, or data flow with a Mermai
 Plans also state unnecessary capabilities and explicitly avoided approaches to constrain implementation scope.
 Planning alone does not start implementation.
 
+## Illustrate a decision
+
+Suppose a download replaces an offline guide. A reviewer wants to know whether a failed update can destroy the last good copy. Show both outcomes and put the review question beside the decision. This illustrative page works in Git and Mr Review.
+
+````markdown
+## Review focus
+
+- [Replacement](#replace-the-guide) Can the traveler still open the old guide after a failed check?
+
+  > Keep the old guide until the replacement passes verification.
+
+## Replace the guide
+
+Keep the old guide until the replacement passes verification.
+
+```mermaid
+flowchart LR
+    A[Download to temporary storage] --> B{Verified?}
+    B -->|Yes| C[Replace saved guide]
+    B -->|No| D[Discard download and keep guide]
+```
+````
+
+Use a relative image such as `![The failed check keeps the old guide](illustrations/failure.svg)` when a drawing conveys more. Give the source and units for measurements. For a chart backed by a local file, add a `## Review inputs` section with a bullet such as `- [Measurements](illustrations/timings.csv)`. This includes the file in the review. Ordinary references outside the series stay links.
+
+From a trusted checkout, run `./mr-review serve` to browse its plans in the [native reader](../MrReview/README.md). It discovers overviews, numbered pages, linked supplementary pages, embedded figures and declared inputs, including unpublished changes. Check what you are sharing with `./mr-review read SERIES`. **Focus only** keeps marked material and its reasons visible. Return to the whole page for context. A missing or ambiguous target stays in the question list.
+
 ## Rolling-wave planning
 
 The planning horizon usually covers the next one or two deliverables in detail.
