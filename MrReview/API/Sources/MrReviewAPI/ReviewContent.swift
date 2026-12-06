@@ -1,0 +1,202 @@
+import Foundation
+
+/// Stamp one coordinated set of app and host artifacts. This stays independent of the checkout
+/// being read.
+public enum ReviewBuild {
+    public static let id = "mr-review-0001"
+}
+
+public enum BlockKind: String, Codable, Sendable {
+    case heading
+    case paragraph
+    case code
+    case diagram
+    case figure
+    case table
+    case list
+    case quote
+    case rule
+    case raw
+}
+
+public struct ReviewDocument: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let path: String
+    public let title: String
+    public let blocks: [ReviewBlock]
+
+    public init(
+        id: String,
+        path: String,
+        title: String,
+        blocks: [ReviewBlock],
+    ) {
+        self.id = id
+        self.path = path
+        self.title = title
+        self.blocks = blocks
+    }
+}
+
+public struct ReviewBlock: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let kind: BlockKind
+    public let source: String
+    public let line: Int
+    public let endLine: Int
+    public let level: Int
+    public let language: String?
+    public let assetID: String?
+    public let anchor: String?
+    public let text: String?
+
+    public init(
+        id: String,
+        kind: BlockKind,
+        source: String,
+        line: Int,
+        endLine: Int,
+        level: Int = 0,
+        language: String? = nil,
+        assetID: String? = nil,
+        anchor: String? = nil,
+        text: String? = nil,
+    ) {
+        self.id = id
+        self.kind = kind
+        self.source = source
+        self.line = line
+        self.endLine = endLine
+        self.level = level
+        self.language = language
+        self.assetID = assetID
+        self.anchor = anchor
+        self.text = text
+    }
+}
+
+public struct ReviewFocus: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let reason: String
+    public let pageID: String?
+    public let blockIDs: [String]
+    public let excerpt: String?
+    public let issue: String?
+
+    public init(
+        id: String,
+        reason: String,
+        pageID: String?,
+        blockIDs: [String],
+        excerpt: String? = nil,
+        issue: String? = nil,
+    ) {
+        self.id = id
+        self.reason = reason
+        self.pageID = pageID
+        self.blockIDs = blockIDs
+        self.excerpt = excerpt
+        self.issue = issue
+    }
+}
+
+public struct ReviewContent: Codable, Hashable, Sendable {
+    public let digest: String
+    public let pages: [ReviewDocument]
+    public let focus: [ReviewFocus]
+    public let assets: [ReviewAsset]
+    public let issues: [String]
+
+    public init(
+        digest: String,
+        pages: [ReviewDocument],
+        focus: [ReviewFocus],
+        assets: [ReviewAsset],
+        issues: [String] = [],
+    ) {
+        self.digest = digest
+        self.pages = pages
+        self.focus = focus
+        self.assets = assets
+        self.issues = issues
+    }
+}
+
+public struct ReviewAsset: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let path: String
+    public let digest: String
+    public let mediaType: String
+    public let byteCount: Int
+
+    public init(
+        id: String,
+        path: String,
+        digest: String,
+        mediaType: String,
+        byteCount: Int,
+    ) {
+        self.id = id
+        self.path = path
+        self.digest = digest
+        self.mediaType = mediaType
+        self.byteCount = byteCount
+    }
+}
+
+public struct ReviewChanges: Codable, Hashable, Sendable {
+    public let reviews: [ReviewSummary]
+    public let removed: [String]
+    public let cursor: String
+    public let reset: Bool
+    public let more: Bool
+
+    public init(
+        reviews: [ReviewSummary],
+        removed: [String],
+        cursor: String,
+        reset: Bool,
+        more: Bool = false,
+    ) {
+        self.reviews = reviews
+        self.removed = removed
+        self.cursor = cursor
+        self.reset = reset
+        self.more = more
+    }
+}
+
+public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let title: String
+    public let series: String
+    public let digest: String
+    public let issue: String?
+
+    public init(
+        id: String,
+        title: String,
+        series: String,
+        digest: String,
+        issue: String? = nil,
+    ) {
+        self.id = id
+        self.title = title
+        self.series = series
+        self.digest = digest
+        self.issue = issue
+    }
+}
+
+public struct ReviewFailure: Codable, Hashable, Sendable {
+    public let message: String
+    public let build: String
+
+    public init(
+        message: String,
+        build: String = ReviewBuild.id,
+    ) {
+        self.message = message
+        self.build = build
+    }
+}
