@@ -1,68 +1,48 @@
-# 07 — Review plans and PRs in Mr Review for iOS
+# 07 — Deliver Mr Review on iOS and Mac Catalyst
 
 - **Status** outline
-- **Depends on** [06 — Shared review API](06-api.md)
+- **Depends on** [06 — Independent upgrades](06-api.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
-On the train, open the offline guide plan on your iPhone. Jump to the agent's reply, compare the two diagrams and read why the failure path changed. Resolve the thread or ask a follow-up without losing your place. Back at the Mac, the same conversation is waiting in the checkout.
+Start a review on the Mac with a keyboard and a wide window. Continue on the phone, enlarge a diagram and reply. Back at the desk, find the same conversation beside the same change. Finish the one native app introduced in 01 and exercised on a phone in 05. Adapt controls to each input method while retaining the same review and authorization rules.
 
-This delivers [US-06](README.md#user-stories), [R-11, iOS opening for R-12 and combined review for R-18](README.md#requirements). Preserve the review and publication rules in R-03–10 and [X-01–06](README.md#not-required-and-explicitly-avoided). A native iPhone client is the proposed first target. Decide the device scope and installation route in [Q-09](README.md#later-decisions).
+This delivers [US-06](README.md#user-stories) and [R-11, R-12 and R-18–22](README.md#requirements). Preserve the earlier features and [scope boundaries](README.md#not-required-and-explicitly-avoided). Git, publication, review decisions and agent work remain on the Mac hosting the API.
 
 ## Open a review from chat
 
-Tap **Open in Mr Review** in the agent’s message. Register `mrreview` as the [custom URL scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) on the app target and route incoming links through the receiving [SwiftUI scene](https://developer.apple.com/documentation/swiftui/view/onopenurl%28perform%3A%29). Use the [same destination](06-api.md) as the linked browser review. These example URLs describe one selection in the illustrated review. Replace the example HTTPS host with the configured private origin.
+Complete the [handoff](README.md#open-the-change-from-chat) on both platforms. Test the scheme registered in 01 through the actual installed app and chat client. For example, this illustrative destination selects the comparison and thread from the overview.
 
 ```text
 mrreview://review/v1/r7/p2?revision=002&from=001&thread=t7
-https://mrreview.example/review/v1/r7/p2?revision=002&from=001&thread=t7
 ```
 
-In the app link, `review` is a fixed route name. Map it to the browser’s `/review/` path on the configured server. Keep the remaining path and query intact.
+Here `review` names an app route. The abbreviated example uses `r7` for a service-bound review ID. Verify it against the pairing before resolving the remaining IDs through the configured, authenticated service. Treat [custom scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) input as untrusted. Other apps can claim a scheme. Exclude secrets, private text, filesystem paths and arbitrary server addresses. Opening a link can only navigate. Restore its destination after pairing or reconnection, verify the expected digest for a draft and explain unavailable targets.
 
-Teach the agent’s link generator to offer the app link beside the working browser link in supported chats. Also put **Open in Mr Review** on the private review page. That gives a route from chat clients that suppress custom schemes. Keep reading in the browser possible without an installed app.
+When chat suppresses the scheme, use **Paste review link** in Mr Review with the same validation. Keep the commit-pinned Git link for published material or the labeled originating-Mac file fallback for unpublished work. Include the `./mr-review` restart instructions. An unavailable private file cannot be opened from an unpaired phone. Never publish to make a link work.
 
-An ordinary HTTPS Universal Link would be convenient. [Apple’s associated domains documentation](https://developer.apple.com/documentation/xcode/supporting-associated-domains) and [TN3155](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links) describe the usual Apple CDN fetch and alternate development arrangements. A private Tailscale origin is unreachable to the normal fetch. Keep the registered scheme independently usable. Only promise direct HTTPS app opening if verified for the intended installation and chat client. Keep the service private.
+Test cold launch, an active scene with unsent text, two rapid taps, malformed input, an absent app and a retired checkout. Verify the actual destination and fallback in each environment. A late load must never replace the current selection.
 
-Treat inbound links as untrusted navigation requests. Other apps can claim a custom scheme. Include no secret, filesystem path, arbitrary server address or comment body. Validate the route and resolve it only against the configured, authenticated Mac. Require pairing if needed and resume the exact destination afterwards. Never post, resolve or run anything by opening a link.
+On both platforms, also follow a `mrreview://` link into a code-only PR. Pin the comparison and original path, side, line range and optional thread. Fold the range, push a newer head and open the old link. Reveal the precise original target or explain why it is unavailable. Preserve drafts and check authorization independently of any associated plan.
 
-On cold launch, navigate after initialization. In a running scene, preserve unsent text and prevent an earlier load from replacing the newly selected review. On disconnection, offer reconnect and retry. For an invalid or retired destination explain what failed and let the owner choose another review.
+## Finish the native experience
 
-## The first useful trip through the app
+Carry [R-23 and R-24](README.md#requirements) through delivery. Use the native navigation, toolbars and Liquid Glass chrome introduced in 01. Let system controls adapt to the platform and window size. Keep dense review text and diff marks legible as they scroll beneath the controls. The sketches explain content and behavior. They do not prescribe custom bars or materials.
 
-1. Connect to the configured Mac mini over Tailscale and establish a revocable owner session. Explain whether the service is unreachable, authorization expired or the API needs a newer app. Keep credentials in device-protected storage.
-2. Open an exposed review and resume a page or thread. Show the branch and whether the reader is following the draft or a named revision. Step through history, toggle changes and inspect a figure at a readable scale.
-3. Select a passage or figure. Default each plan message to **Add to batch**. To get one answer in the thread, choose **Ask now** for that message. Return to the open list, including detached discussions. Keep the requested-batch handoff for edits and publication.
-4. Refresh on return. Follow a reply to the exact change, reply, reattach, resolve or reopen. Distinguish what is saved on the Mac from what has reached Git. Clearly mark stale views.
-5. Lose connectivity during submission or background the app. Retain the unsent text and target, reconcile the original operation on return and ask for a new placement if necessary. Never apply a late result to a different open review.
+- Preserve reading position, selection and unsent text while resizing, navigating between plans and diffs, switching revisions and returning from background. Support keyboard and pointer use on Mac, touch on iOS and VoiceOver on both. Test long native documents, zoomable figures, tables, code and source fallbacks.
+- With [review focus](README.md#read-just-the-focus-areas) highlighted, identify reasons, unplaced notes, additions and threads independently of color. Exercise **Focus only** at enlarged text sizes. Hear folded counts, follow a hidden discussion, then restore the full view. Verify both sides of [the lockfile example](04b-diff-rules.md), including a personal rule and a PR override.
+- Show where each message will live. Keep **Add to batch** as the plan default. Rejoin interrupted **Ask now** requests. Reach detached threads, reattach, resolve and reopen. Show pending batch work and publication evidence separately. A private code answer stays private through **Copy to draft**. Keep attribution and review the account, target and exact text before explicit submission.
+- Preserve unsent text and target through recoverable interruptions. Protect credentials on each device. Scope retained private data to the owner, service and checkout or PR. Exclude it from cloud backup and sync. Warn before voluntary sign-out, clear protected caches on sign-out or detected revocation and prevent replay under another session. Document offline limits.
 
-If the app retains private pages or unsent text, scope them to the owner and the relevant checkout or PR comparison and exclude them from cloud backup and sync. Decide how long they survive interruption. On sign-out or detected revocation, clear protected caches and prevent replay under a new session. Warn about unsent text before voluntary sign-out. Test revocation on reconnect and document what remains accessible while offline.
+Follow [UI conventions](../../.agents/skills/building-ui/SKILL.md) and [Liquid Glass guidance](../../.agents/skills/building-ui/references/glass.md). Exercise each transition twice on supported runtimes. Check toolbar overflow, edge taps, keyboard focus, VoiceOver order, Reduce Motion and Reduce Transparency. Inspect settled captures with real chrome and verify navigation and return paths live.
 
-## Review the PR on the phone
+Rehearse a changed PR head while backgrounded, a reply on a removed line, a code-only PR and cancellation before submission. Confirm the resulting Git diff, drafts and delivery status. Use [04c’s authorization rules](04c-code-discussion.md) for any actual post.
 
-Open a PR at the same head as the browser. Move between the diff and its plans without losing position or typed text. Inspect the full comparison, preview personal rules, override one for this PR and expand a folded edit with touch or VoiceOver. Opening a code link uses the same scene routing and reveals the original side. Standalone plan links keep their current meaning.
+## Verify installation and updates
 
-In both views start with [review focus](README.md#read-just-the-focus-areas) highlighted. Give reasons, unplaced references and threads distinct accessible labels. Test **Focus only** with enlarged text and VoiceOver. Read a reason, hear the folded counts, follow a hidden thread and restore the full view. Match browser placement and precedence after a PR body edit and a plan version switch.
+Keep the [single target](README.md#product-name-and-identifiers) in [Apps/Project.swift](../../Apps/Project.swift). The proposal uses `MrReview` and base bundle ID `com.stuff.mrreview`. Check the generated identifiers, signing, entitlements, API connectivity and scheme registration on each installed product. [RegionViewer](../../Where/RegionViewer/README.md#running-it) demonstrates opting into Catalyst per target and documents an SDK mismatch that can break launch. Launch on the intended Mac even when compilation succeeds.
 
-Use different actions and confirmation text for local plan comments and GitHub feedback. Preview the exact account, target and text before explicitly submitting code feedback through the Mac. On interruption show what is still private, confirmed or uncertain. Reconcile before offering retry. Never place GitHub credentials on the device.
-
-For [R-19 and R-20](README.md#requirements), show where each answer will live before asking. Rejoin the Mac’s request after backgrounding or losing connectivity. Show unavailable or revoked access without silently changing the action. A plan answer remains open for the owner to resolve. A private code answer stays out of the plan. Offer text selection and **Copy to draft** with attribution, followed by a separate submission preview. There is no immediate edit action.
-
-Demonstrate the [mixed lockfile example](04b-diff-rules.md) on the phone and browser with the same settings. Verify matching visible changes and discussion targets, including a reply on a removed line. Use controlled submission fixtures and the authorized delivery check from [04c](04c-code-discussion.md). Repeat with a changed PR head while the app is backgrounded and with a code-only PR that has no plan checkout.
-
-Interrupt an immediate question in each discussion type. Reopen the app and verify one answer in the same place as the browser. Copy a private excerpt, cancel submission and confirm the attributed draft survives without a GitHub post. Verify that tapping a link never requests an answer.
-
-## Design choices to test
-
-Use **Mr Review** as the display name. The [proposed identifiers](README.md#product-name-and-identifiers) are `MrReview` for the target and build scheme and `com.stuff.mrreview` for the bundle. Verify signing and scheme registration during implementation.
-
-Use the existing [app project](../../Apps/Project.swift) and [target and distribution guidance](../../.agents/references/targets.md) when choosing a target, tests and a private device install. Follow [UI conventions](../../.agents/skills/building-ui/SKILL.md). A SwiftUI shell can own navigation and discussion. Compare native document rendering with reusing the isolated web renderer for diagrams, diffs and selection. Judge both with the same long plan, overlapping highlights, Dynamic Type and VoiceOver. Keep untrusted page content isolated from native credentials and privileged actions.
-
-The app is a client of 06. Keep named revisions, placement decisions and completion checks on the Mac. The first trip needs no push service, separate mobile database of record, background offline publishing, public store release or Git credentials.
+Use [target and distribution guidance](../../.agents/references/targets.md) to select private installation and update steps. Verify any existing installer against this product and destination before promising support. Keep a working local Mac installation independent of Tailscale. Document clean install, upgrade, reconnection, recovery and removal. No public store release is required.
 
 ## Resume point
 
-December 6, 2026 · The owner requested a later app outline. The later PR extension adds code review to the same client. Use the experience of reviewing on mobile Safari in 05 to settle [Q-09](README.md#later-decisions) before finalizing 06. Once the independent client passes 06, expand this outline with the chosen target, installation, rendering, accessibility, interruption and recovery checks.
-
-Demonstrate the trip on an installed phone off the home network, using the same review in Safari and the agent checkout. Include an interrupted post, branch retirement, an expired session and owner resolution. Capture the comparison at normal and enlarged text sizes. Inspect the Git diff for one correctly placed conversation. Record simulator, snapshot and physical-device evidence separately. Implementation has not started.
-
-For the December 6 chat-link addition, check the installed name and tap the actual **Open in Mr Review** link with the app closed, already viewing another review and absent. Check that both supported entry paths land on the same comparison and thread, including after authentication. Record whether the chat client permits a direct scheme tap or needs the browser action. Change a linked draft before pairing and check that both clients flag the change. Test malformed links, rapid successive taps and unavailable Tailscale. Verify that opening alone leaves Git and thread state untouched.
+Use the physical trial from 05 to settle remaining [Q-09](README.md#later-decisions) choices about devices and distribution with the owner. After 06, expand with actual compatibility limits, signing steps and platform acceptance cases. Regenerate through `./ide --no-open` and select tests and snapshots through [running-tests](../../.agents/skills/running-tests/SKILL.md). Record native Mac launch, simulator results, matched captures, accessibility checks and off-LAN physical-device evidence separately. No app has been delivered by this plan.

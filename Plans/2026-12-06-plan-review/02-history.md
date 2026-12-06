@@ -46,9 +46,11 @@ Keep the log inside the new directory so recording has one installation point. F
 
 ### 4. Make time and comparison explicit
 
+Extend the Mac API with ordered revision summaries, immutable reads and comparisons between explicit endpoints. Resolve inventories, changed assets and source locations on the Mac. Send the app labeled blocks and stable IDs for both sides. Keep recording and validation available to the CLI with the API stopped. In the shared app, use the [native toolbar](README.md#native-navigation-and-liquid-glass) for revision navigation. Keep the same selection when actions move into overflow or the sidebar collapses.
+
 Default to **Latest draft**. List named revisions in order with explanations. Provide previous, next, a picker, a direct route back to latest and a changes toggle. Label the two endpoints and direction. Default comparison to the preceding version, offer any earlier base and allow the draft as the newer endpoint. Disable impossible moves at the ends. Label a draft identical to the last named version. Pin one draft read for a comparison and announce later edits.
 
-Have the agent use the reader’s link generator in [chat](README.md#open-the-change-from-chat). Pin the new named revision and comparison base when available. For a first revision open the clean page. For unpublished draft-only work link the live draft and warn on later content drift using the digest. For a published named revision, point the source fallback to the captured page identified by its inventory, even if the live page has moved. Git publication and naming are separate events.
+Have the agent use the shared app-link generator in [chat](README.md#open-the-change-from-chat). Pin the new named revision and comparison base when available. For a first revision open the clean page. For unpublished draft-only work link the live draft and warn on later content drift using the digest. For a published named revision, point the source fallback to the captured page identified by its inventory, even if the live page has moved. Git publication and naming are separate events.
 
 Preserve document, section and selection of endpoints in navigation and reloadable links using relative identities. If a page is absent, show when it was added or removed and a path back. Show added and removed passages with words and marks as well as color. Link each change to its explanation where available. Offer source comparison for tables, code and ambiguous moves. Compare diagrams and images at matched scale with labels, captions and source changes, including asset-only edits at unchanged paths. Stack the same views on narrow screens. Never substitute current bytes for missing historical content.
 
@@ -60,7 +62,7 @@ Resolve each endpoint against its own captured pages and assets. In a comparison
 
 ## Acceptance and verification
 
-From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-verification), including guidance sync, direct tests, public command tests and browser runs. Add the following reproducible scenarios to the workspace tests. Use disposable repositories.
+From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-verification), including guidance sync, direct tests, public command tests, API fixtures and native app checks on Catalyst and the iOS simulator. Add the following reproducible scenarios. Use disposable repositories.
 
 | Covers | Exercise | Required observation |
 | --- | --- | --- |
@@ -86,6 +88,8 @@ After interruption inspect the destination with `check` before retrying. Quarant
 No execution yet. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
 
 December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. Use the proposed archive of whole pages so the questions and the text they reference travel together.
+
+December 6, 2026 · Q-17 and Q-18 move comparison reads into the API and revision controls into the shared native toolbar. Check rapid navigation and stale responses on both layouts.
 
 ## Resume point
 

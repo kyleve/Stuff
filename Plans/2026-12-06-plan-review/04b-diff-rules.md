@@ -12,7 +12,7 @@ A file path can tell you that a change is a snapshot reference. It cannot tell y
 
 [Q-11 and Q-12](README.md#pr-review-decisions) settle the granularity and ownership. In Mr Review, let the reviewer name, create, edit, enable and remove personal regex rules. Start with the complete diff when no rules are enabled. Offer **Fold similar changes** from a file or selection as a shortcut to a prefilled, editable pattern. Show exactly what it would affect before applying it. Escape literal selections by default. No model needs to decide which code matters.
 
-Offer **Only this PR** and **Reuse this rule**. A PR override can add a rule, turn off a reusable rule or keep specific content expanded. Show which scope supplied the result. Resetting the rules for one PR removes its overrides without deleting reusable preferences. Keep personal settings on the Mac, outside the reviewed branch, and make the same effective rules available to the browser and app. Never let a PR author ship a rule that silently hides their own changes.
+Offer **Only this PR** and **Reuse this rule**. A PR override can add a rule, turn off a reusable rule or keep specific content expanded. Show which scope supplied the result. Resetting the rules for one PR removes its overrides without deleting reusable preferences. Keep personal settings on the Mac, outside the reviewed branch, and evaluate them once in the Mac service. Return the effective rules, matched ranges and reasons through the API. Use a native toolbar menu for view choices and a sheet for editing rules. Keep explicit reveals local to the reading window. Never let a PR author ship a rule that silently hides their own changes.
 
 ## What the two example rules do
 

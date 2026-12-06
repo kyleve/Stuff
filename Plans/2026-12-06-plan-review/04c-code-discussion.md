@@ -22,6 +22,8 @@ In the rendered plan, **Comment on plan** uses the existing Git-backed thread wo
 
 Keep unsent code comments private on the Mac, outside the working tree, scoped to the owner, repository, PR, comparison and target. Recover drafts after interruption. Show a pending count even when their files are folded. Distinguish a local draft, a GitHub pending review and a submitted comment. GitHub owns delivered code threads. Refresh their status there.
 
+Add scoped API operations for private drafts, questions, GitHub thread reads and explicit submission. Use the [shared native controls](README.md#native-navigation-and-liquid-glass) for navigation, thread presentation and the submission preview. Keep a private reply draft intact if the owner changes windows or dismisses the preview.
+
 ## Ask about code in private
 
 On the version change in [04b](04b-diff-rules.md), ask “Did the snapshot library change how it draws accessibility labels?” Choose **Ask now** for this message. Show the answer beside the selected change and label it private. The owner can follow up without preparing a GitHub comment.

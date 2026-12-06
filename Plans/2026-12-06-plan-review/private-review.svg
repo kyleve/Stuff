@@ -1,51 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="516" viewBox="0 0 1100 516" role="img" aria-labelledby="title desc">
-  <title id="title">Mr Review on the Mac mini and your devices</title>
-  <desc id="desc">Safari and Mr Review for iOS reach the Mac through Tailscale Serve. The reader and API share the agent's working files. A comment saves there immediately. The agent publishes to GitHub only when asked.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="612" viewBox="0 0 1200 612" role="img" aria-labelledby="title desc">
+  <title id="title">One Mr Review app and one API on the Mac mini</title>
+  <desc id="desc">The Mac Catalyst app connects over loopback from phase 01. For private access away from the Mac, the same app on iPhone reaches Tailscale Serve over HTTPS. Serve forwards to the same local API. Both devices read and write the same plan files as the local agent. The agent pushes them to GitHub on request. This sketch shows plan review only.</desc>
   <style>
-    text { font: 18px Arial, sans-serif; fill: #193542 }
-    .label { font-size:14px; font-weight:bold; letter-spacing:1.5px; fill:#496270 }
-    .name { font-size:21px; font-weight:bold }
-    .small { font-size:16px; fill:#435d6b }
-    .wire { fill:none; stroke:#476777; stroke-width:2 }
-    .tip { fill:#476777 }
+    text { font: 20px Arial, sans-serif; fill: #193542 }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.4px; fill: #496270 }
+    .name { font-size: 23px; font-weight: bold }
+    .small { font-size: 18px; fill: #435d6b }
+    .wire { fill: none; stroke: #476777; stroke-width: 2 }
+    .tip { fill: #476777 }
   </style>
-  <rect width="1100" height="516" rx="14" fill="#f5f8fa"/>
-  <text x="32" y="45" style="font-size:26px;font-weight:bold">One checkout, wherever you review</text>
-  <text x="32" y="76" class="small">Proposed access after phase 4. Both clients see the same unpublished comments.</text>
-  <rect x="380" y="104" width="686" height="280" rx="15" fill="#e6eff6" stroke="#b6cbd8"/>
-  <text x="409" y="139" class="label">ALWAYS-ON MAC MINI</text>
-  <text x="33" y="139" class="label">YOUR DEVICES</text>
-  <rect x="32" y="157" width="196" height="80" rx="10" fill="white" stroke="#bccdd6"/>
-  <rect x="32" y="270" width="196" height="80" rx="10" fill="white" stroke="#bccdd6"/>
-  <text x="53" y="189" class="name">Safari</text>
-  <text x="53" y="215" class="small">Private review · 05</text>
-  <text x="53" y="302" class="name">Mr Review</text>
-  <text x="53" y="328" class="small">iOS app · 07</text>
-  <path class="wire" d="M228 197H259V310H228 M259 249H407"/>
-  <path class="tip" d="M407 249l-10-6v12z"/>
-  <text x="279" y="214" class="small">Private</text>
-  <text x="279" y="235" class="small">HTTPS</text>
-  <rect x="408" y="199" width="166" height="100" rx="10" fill="white" stroke="#a8c0d0"/>
-  <text x="491" y="238" text-anchor="middle" class="name">Tailscale</text>
-  <text x="491" y="265" text-anchor="middle">Serve</text>
-  <path class="wire" d="M574 249H629"/>
-  <path class="tip" d="M629 249l-10-6v12z"/>
-  <rect x="630" y="199" width="188" height="100" rx="10" fill="white" stroke="#a8c0d0"/>
-  <text x="724" y="238" text-anchor="middle" class="name">Mr Review</text>
-  <text x="724" y="265" text-anchor="middle" class="small">Web and API · 06</text>
-  <path class="wire" d="M818 249H865"/>
-  <path class="tip" d="M865 249l-10-6v12z"/>
-  <rect x="866" y="158" width="172" height="116" rx="10" fill="#d3f0e4" stroke="#76b59c"/>
-  <text x="952" y="191" text-anchor="middle" class="name">Worktree</text>
-  <text x="952" y="219" text-anchor="middle" class="small">Draft, revisions</text>
-  <text x="952" y="243" text-anchor="middle" class="small">and threads</text>
-  <path class="wire" d="M952 274V309 M952 359V421"/>
-  <path class="tip" d="M952 421l-6-10h12z"/>
-  <rect x="866" y="309" width="172" height="50" rx="9" fill="white" stroke="#a8c0d0"/>
-  <text x="952" y="341" text-anchor="middle" class="name">Local agent</text>
-  <text x="32" y="428" class="name">A plan comment saves on the Mac immediately.</text>
-  <text x="32" y="458">It can block sign-off before it appears on GitHub.</text>
-  <text x="923" y="405" text-anchor="end" class="small">Push on request</text>
-  <rect x="866" y="422" width="172" height="56" rx="9" fill="#173443"/>
-  <text x="952" y="457" text-anchor="middle" class="name" style="fill:white">GitHub</text>
+  <rect width="1200" height="612" rx="14" fill="#f5f8fa"/>
+  <text x="32" y="47" style="font-size:28px;font-weight:bold">One app, one checkout, two ways to connect</text>
+  <text x="32" y="82">Phase 01 pairs Mr Review on Mac Catalyst with a local API. Private access from iPhone comes later.</text>
+
+  <rect x="315" y="113" width="851" height="334" rx="15" fill="#e6eff6" stroke="#b6cbd8"/>
+  <text x="342" y="152" class="label">ALWAYS-ON MAC MINI</text>
+
+  <rect x="342" y="180" width="202" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="443" y="216" text-anchor="middle" class="name">Mr Review</text>
+  <text x="443" y="244" text-anchor="middle">Mac Catalyst</text>
+  <path class="wire" d="M544 224H683"/>
+  <path class="tip" d="M683 224l-10-6v12z"/>
+  <text x="613" y="207" text-anchor="middle" class="small">Loopback</text>
+
+  <text x="32" y="282" class="label">AWAY FROM THE MAC</text>
+  <rect x="32" y="314" width="150" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="107" y="350" text-anchor="middle" class="name">Mr Review</text>
+  <text x="107" y="378" text-anchor="middle">iPhone</text>
+  <path class="wire" d="M182 358H341"/>
+  <path class="tip" d="M341 358l-10-6v12z"/>
+  <text x="262" y="316" text-anchor="middle" class="small">Private</text>
+  <text x="262" y="340" text-anchor="middle" class="small">HTTPS</text>
+  <rect x="342" y="314" width="202" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="443" y="350" text-anchor="middle" class="name">Tailscale Serve</text>
+  <text x="443" y="378" text-anchor="middle" class="small">Optional proxy</text>
+  <path class="wire" d="M544 358H765V280"/>
+  <path class="tip" d="M765 280l-6 10h12z"/>
+  <text x="613" y="340" text-anchor="middle" class="small">Loopback</text>
+
+  <rect x="684" y="169" width="162" height="110" rx="10" fill="#173443"/>
+  <text x="765" y="215" text-anchor="middle" class="name" style="fill:white">Mr Review</text>
+  <text x="765" y="245" text-anchor="middle" style="fill:white">Local API</text>
+  <path class="wire" d="M846 224H918"/>
+  <path class="tip" d="M918 224l-10-6v12z"/>
+  <rect x="919" y="169" width="218" height="110" rx="10" fill="#d3f0e4" stroke="#76b59c"/>
+  <text x="1028" y="203" text-anchor="middle" class="name">Worktree</text>
+  <text x="1028" y="232" text-anchor="middle" class="small">Draft, revisions</text>
+  <text x="1028" y="256" text-anchor="middle" class="small">and plan threads</text>
+
+  <path class="wire" d="M1028 279V335 M1028 402V519"/>
+  <path class="tip" d="M1028 519l-6-10h12z"/>
+  <rect x="919" y="335" width="218" height="67" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="1028" y="377" text-anchor="middle" class="name">Local agent</text>
+  <text x="1005" y="487" text-anchor="end" class="small">Push on request</text>
+  <rect x="919" y="520" width="218" height="61" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="1028" y="559" text-anchor="middle" class="name">GitHub</text>
+
+  <text x="32" y="494" class="label">PROPOSED PLAN REVIEW</text>
+  <text x="32" y="532" class="name">A saved plan comment reaches the Mac immediately.</text>
+  <text x="32" y="565">Both devices see it before publication. Code review submissions follow a separate path.</text>
 </svg>

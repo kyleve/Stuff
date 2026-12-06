@@ -1,14 +1,14 @@
-# 01 — Read a visual plan locally with Mr Review
+# 01 — Read plans through the Mac API in Mr Review
 
 - **Status** ready
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
-A reviewer should be able to spot a missing failure path in a diagram, follow the requirement to a numbered plan and return to the same paragraph. An author should know which question the figure helps answer. This first delivery covers the live pages and authoring guidance. History and discussion follow separately.
+Start the service on the Mac mini, open the agent’s link in Mr Review and inspect a highlighted decision beside its diagram. Resize the window, switch pages and return to the same passage. The same app should already work with a compact layout in the iOS simulator. Real off-LAN access comes in [05](05-tailscale.md).
 
 ## Contract
 
-[US-01, US-03 and US-10](README.md#user-stories) need [R-01, R-02, the first part of R-12 and plan placement for R-21](README.md#requirements). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). Keep the reader read-only here. No migration, embedded application code, hosting or changes to prototype commands. The proposed commands below are implementation targets.
+[US-01, US-03, US-10 and US-11](README.md#user-stories) need [R-01, R-02, R-21, R-23, R-24 and the first parts of R-10 and R-12](README.md#requirements). Respect [the exclusions](README.md#not-required-and-explicitly-avoided). Ship one read-only native reader, a local data API and the planning guidance. Existing series open without migration. History, comments and code review follow in order. Keep CLI and implementation names below provisional until tested against the current project.
 
 ## Steps
 
@@ -43,35 +43,60 @@ Parse actual Markdown blocks. Read entries only from the selected version’s pl
 | A tracked figure linked by its relative path | The unique embedded occurrence with its caption or text alternative. For repeated use, link the containing section instead. |
 | Prose alone, a broken or unsafe link, repeated text or any ambiguous match | Keep the question, source and reason it could not be placed in the list. Never widen a failed excerpt to the entire section or guess a replacement. |
 
-### 2. Make room for a new Markdown consumer before serving it
+### 2. Establish one app target and a separate Mac service
 
-[Tools/AGENTS.md](../../Tools/AGENTS.md#ci-selection) requires rendered inputs to leave the documentation shortcut. In [ci_changes.py](../../Tools/ci_changes.py) classify the repository's Plans tree as input. Test Markdown edits, moves into and out of it, mixed changes and unaffected documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Preserve the common decision for both providers. This deliberately costs full CI on plan changes under current policy. Record that cost when reviewing the first PR.
+Use [RegionViewer](../../Apps/Project.swift) as the per-target destination example. Add one `MrReview` iOS app targeting iPhone, iPad and Mac Catalyst. Keep global destinations unchanged. Verify the generated scheme, effective identifiers, signing, local network policy and sandbox permissions on the intended builds. Keep local development installation independent of distribution. Update the “only Catalyst target” descriptions in the manifest and RegionViewer’s [README](../../Where/RegionViewer/README.md) and [guidance](../../Where/RegionViewer/AGENTS.md) when adding the second target.
 
-Add the trusted `stuff-mr-review` workspace at `Tools/MrReview` to the root npm setup. Follow the [product naming](README.md#product-name-and-identifiers) in page headers, browser titles, command help and chat links. Extend explicit web, CSS and TypeScript file lists in the root scripts and configs. Pin direct dependencies for Markdown, sanitization, Mermaid and bundling in the existing lockfile after checking compatibility with [.mise.toml](../../.mise.toml). Use the existing browser test dependencies. Follow [build guidance](../../.agents/references/build-system.md#attribution) for package and tool changes. Run `./attribution` and commit any report change. Keep caches and built pages ignored.
+Propose Swift for the Mac service so the app can share value types and fixtures. Keep app composition in the target. Declare reusable libraries in [Package.swift](../../Package.swift). Separate transport values from native UI and Mac-only checkout operations. Keep server dependencies out of the app. Follow [Swift conventions](../../.agents/references/swift-conventions.md), [target ownership](../../.agents/references/targets.md) and [module documentation](../../.agents/references/repository-docs.md). Start with a test that reads one heading and one diagram through the real API on Catalyst and an iOS simulator before expanding the renderer.
 
-### 3. Serve one series as data
+Use a maintained HTTP implementation and a Markdown parser that exposes block locations. Check platform support, offline operation, source fidelity and licensing on the fixtures before choosing dependencies. Pin them, document the choice, follow [build guidance](../../.agents/references/build-system.md#attribution) and run `./attribution` for any new package or tool. Keep generated caches outside Git.
 
-Run the proposed entry point from the repository root.
+Follow [CI selection](../../Tools/AGENTS.md#ci-selection). Before consuming plan Markdown as rendered input, classify Plans in [ci_changes.py](../../Tools/ci_changes.py). Test Markdown edits, moves across that boundary, mixed changes and unrelated documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Record the cost of full CI on plan changes under current policy. Keep both providers consistent.
+
+### 3. Start the service and pair locally
+
+For a trusted checkout, run the proposed entry point from its root.
 
 ```sh
 ./mr-review serve Plans/2026-11-21-installer-snapshot-fixture
 ```
 
-Use a thin root wrapper with help available before setup, [repository root discovery](../../Tools/repository.rb) and a foreground Node HTTP process using the pinned runtime. Print the verified loopback URL, checkout, selected series and stop instructions. Document startup, missing dependencies, port errors and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. Include a restart command that survives the session.
+Use a thin wrapper with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `Tools/MrReview`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Print the selected checkout, series, connection steps, app link and stop instructions. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
 
-Implement the [chat handoff](README.md#open-the-change-from-chat) in the Plans contract and route all planning operations through it, including delegated work. Have the reader generate and verify a direct URL for the changed page and section. Keep authentication separate from the link. Never paste a bootstrap secret in chat. Label a loopback link as local to the Mac.
+Bind only to loopback. Require authentication for every review read, including assets. Propose a device credential issued after explicit local pairing. Verify service identity out of band on the Mac before exchanging secrets, use a protected connection and retain credentials in the Keychain. Support revocation and re-pairing. Keep addresses and credentials outside tracked files, links and logs. Reject unexpected hosts, cross-origin requests and arbitrary filesystem or command input. Verify the peer again on reconnect, including when a port is reused. Test the minimum app transport and network permissions without a global security exception. Reserve Tailscale and remote enrollment for 05.
 
-A foreground server can stop or change ports before the reviewer taps. Pair each temporary link with the source at the published commit or the local file for unpublished edits. Use that source as the primary link when the reader is unavailable. Say which copy it opens. Provide a restart command that reopens the same destination through local authentication, even in a fresh browser. Never link stale remote content as the new change. Include the normal PR link separately. Generating a link must never trigger publication or remote access.
+### 4. Define the shared data and navigation
 
-Build the trusted client from the workspace. Do not run Astro, MDX, plugins or build scripts from a series. Do not add a LAN flag. Bind only to loopback on an available port. Restrict Host and cross-origin access, frame embedding and caching of private responses. Establish a fresh local session from the launch link, exchange any bootstrap secret without logging or forwarding it, and require the session for document data. Recheck origins and require an anti-forgery token before any later write.
+#### Serve one series through the API
 
-Separate loading from display. Read the overview, numbered pages and supported relative figure inputs into a map keyed by series-relative paths, with source bytes and content digests. Give the renderer this map so [02](02-history.md) can supply historical bytes. Scope asset access to explicitly referenced local inputs. Reject traversal, encoded escapes, symlink components and special files, including during replacement. Bound read sizes. Never serve the checkout as a static directory. Show source paths for links outside the series, with an explicit repository link when available. Do not fetch remote embeds.
+Build a read-only, versioned JSON interface with bounded asset responses. Use opaque IDs for reviews, pages and assets. Bind each review ID to a stable service identity, for example by including a service key fingerprint in that opaque ID. Check it against the pairing before resolving the rest. A re-paired app must reject a previous service’s link even when both use the same local page IDs. The Mac maps them to one explicitly selected checkout, branch and series. Persist that association across restarts. Fail visibly on retirement, replacement or a branch switch. Never guess a new target from the old path.
 
-### 4. Keep the document readable when a figure fails
+| Read | Minimum response |
+| --- | --- |
+| Review | Protocol version, capabilities, authorized series identity, ordered pages and a digest for this draft |
+| Page at a digest | Ordered native content blocks, inline formatting, source locations, section and figure IDs, accessible text, safe links and focus placements with reasons |
+| Asset at the same digest | Declared type, size, verified bytes or a bounded preview, and source or fallback information |
+| Refresh | Identify changed input or an unavailable selection. Reject mixed reads across drafts and offer reload. |
 
-Render headings with deep links, tables, task lists, code, relative navigation, captions and accessible zoom. Keep the overview's order and links authoritative. Offer an outline and a reliable route back. Preserve location and focus on refresh. Detect changed files while the reader is open and offer to reload the live view. Missing files, invalid diagrams and unsupported formats get an explanation and safe source or alt text. Leave the rest usable.
+Parse once on the Mac. Keep original bytes alongside the series-relative document map so [02](02-history.md) can supply captured inputs. Preserve enough source ranges for later selection and thread placement. The app receives content data and stable identities. It owns layout, navigation and transient interaction state. Keep the server independent of window sizes and platform styling. The CLI uses the same underlying operations directly, including later validation and writes when the listener is stopped. Add authenticated operations alongside each later phase. [06](06-api.md) tests compatibility across releases.
 
-Escape raw HTML. Allow only safe link targets and sanitized output. Bundle the renderer and fonts or use system fonts offline. Isolate Mermaid and any SVG rendering from the reader origin, scripts, navigation and network access. Ignore author-supplied configuration that weakens these restrictions. Constrain oversized diagrams and show source on render failure. Give a keyboard path to each figure and a text equivalent. Keep stable page, section and figure identities available to callers. Defer exact selection mapping to 03.
+Constrain reads to selected pages and referenced local assets. Reject traversal, encoded escapes, symlinks, special files and replacements that escape the allowed root. Never expose a static directory. Display references outside the series as source links when safe. Do not fetch remote embeds. Treat all content as untrusted. Render raw HTML inertly. Permit only reviewed link types and require deliberate navigation.
+
+Convert Mermaid and complex SVG on the Mac with a pinned, isolated offline renderer. Return safe zoomable previews with captions, original source and text equivalents. Bound input, dimensions, time and memory. Block scripts from documents, external resources and configuration that weakens isolation. Test rendering a real diagram and rejection of an unsafe one. On failure report the reason beside the source and continue. Do not ship a second page renderer or load the plan in a web view.
+
+#### Open the same destination from chat
+
+Register `mrreview` on the shared target now. Handle incoming URLs in the receiving scene and accept pasted links through the same parser. Allow only known route versions, IDs and parameters. Never take a host, credential, command or file path from the link. Preserve the requested destination across authentication. Reject an unknown pairing or unavailable target. Cancel stale loads and protect unsent state when another link arrives. Test the [shared example](07-ios.md#open-a-review-from-chat) progressively as comparisons and threads become available. Explain unsupported destinations on older builds.
+
+Implement the [chat handoff](README.md#open-the-change-from-chat) in the Plans contract and route all planning operations through it, including delegation. Generate and check a destination for each changed page. Include section and expected draft digest when applicable. Provide a copyable form plus an ordinary pinned Git link or clearly labeled local file fallback. If the app is missing or the API is stopped, include installation or restart instructions. Never publish merely to obtain a URL. Keep auth and the service port out of the destination.
+
+### 5. Present the review
+
+#### Build the native reader
+
+Follow [the native navigation design](README.md#native-navigation-and-liquid-glass), [UI conventions](../../.agents/skills/building-ui/SKILL.md) and [glass guidance](../../.agents/skills/building-ui/references/glass.md). Use SwiftUI split and stack navigation, standard toolbar placements and native buttons, pickers and menus. Attach actions to the active scene so changing windows cannot target another review. Let the system provide Liquid Glass, scrolling behavior, title treatment and overflow on each destination. Keep native window controls, back gestures and keyboard commands. Avoid custom bar backgrounds, simulated transparency and glass on reading content. Use UIKit where needed for selectable attributed text. Verify a selection can map back to source through line wrapping and formatting before committing to a text component. Finish exact comment selection in 03.
+
+Render headings, tables, tasks, code, captions and zoomable figures. Honor overview order and relative links. Keep location and selection when returning, resizing or reloading. Offer refresh when the digest changes. Explain missing files and unsupported blocks in place. Use semantic text sizes and accessible labels. Test full and compact presentations with the same data and production navigation.
 
 #### Read the marked passages together
 
@@ -79,9 +104,9 @@ Collect entries across the series, preserving source page and order. Offer the l
 
 **Focus only** collapses everything outside the union of placed targets. Keep the list accessible without rendering its prose twice. Retain page titles, ancestor headings and paths back. Show an expandable gap with counts for each omitted run and a summary for pages with no targets. Reveal one gap without leaving the mode. Following a search hit or deep link reveals its destination even inside a gap. Restore the full view near the same passage without moving keyboard focus unexpectedly. If there are no placed targets anywhere, show the complete plan and explain any unplaced notes. Recompute after a draft reload and expose newly missing targets. Toggling or expanding never writes a file.
 
-### 5. Verify the public path
+### 6. Wire checks into the repository
 
-Use temporary fixture series in direct tests and through the command. Add workspace `check`, `test:unit` and `test:browser` scripts. Follow the [Flyover browser matrix](../../Shared/Flyover/Web/playwright.config.ts) for Chromium and WebKit. Include keyboard, touch and accessibility checks. Wire browser tests and failure artifacts into [web CI](../../.github/workflows/ci.yml), which currently runs only Flyover's browser script. Keep browser tests on the Node entry point to respect the [Node-only job guard](../../Tools/Tests/test_ci_workflows.py). Exercise the public wrapper in retained tool tests. Keep tool tests offline.
+Use temporary series for service and public command tests. Exercise real loopback pairing and requests, including offline operation with external networking disabled. Add direct tests for document mapping, link validation, digest consistency and access limits. Include these Mac host checks in CI and document their exact invocation. Register native tests and snapshots through [target guidance](../../.agents/references/targets.md). Check selection and shared schemes. Add Catalyst compilation to a macOS job and verify actual launch separately. Capture both layouts with real toolbars and controlled fixtures.
 
 ## Acceptance and verification
 
@@ -90,32 +115,32 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | Covers | Procedure | Evidence required |
 | --- | --- | --- |
 | R-01 | Use the revised skill on a disposable failure scenario. Inspect its diagram in Git and in the reader. Change the failure outcome and repeat. | Source, drawing, fallback and prose agree twice. A simple text-only decision remains concise. |
-| R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect at 390 and 1280 px. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
-| R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing session, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
-| R-12 | Rehearse creation, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh browser. | Each changed plan is reachable, the link label identifies its destination and no secret appears. The coordinator returns the links even after failure. |
-| R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both browser widths. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
+| R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect in a narrow phone layout and a wide Catalyst window. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
+| R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing or revoked credentials, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. Run the trusted wrapper on a second fixture checkout containing a decoy executable. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
+| R-12 | Rehearse creation, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh app launch. Test a different service on the old port, re-pairing with colliding local IDs, an absent app, scheme suppression and paste. | Each changed plan is reachable, the link label identifies its destination and no secret appears. The coordinator returns the links even after failure. |
+| R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both app layouts. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
-| Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Guards exercise the new files, browser runs execute, guidance and attribution agree. |
+| R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
+| R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
+| Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Host and app checks execute, Catalyst launches on the intended Mac, guidance and attribution agree. |
 
 ```sh
 ./sync-agents
 ./sync-agents --check
-mise exec -- npm ci
+./ide --no-open
+mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview -destination 'generic/platform=macOS,variant=Mac Catalyst'
+./test
+./test --snapshots
+./swiftformat --lint
 python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
-mise exec -- npm run lint
-mise exec -- npm run test:lint
-mise exec -- npm run check
-mise exec -- npm run test:unit --workspace Tools/MrReview
-mise exec -- npx playwright install --only-shell chromium webkit
-mise exec -- npm run test:browser --workspace Tools/MrReview
 ./attribution --check
 ```
 
-Run the [retained Ruby tests](../../Tools/README.md#testing) if adding a Ruby wrapper and `./shellcheck` for shell changes. Check the lockfile and report diff. The shared npm manifests are [installer fixture inputs](../../Tools/test_selection.py). Run `./test ToolsSnapshotTests --review` on macOS for changes affecting that renderer. Confirm help and startup from a fresh install. Check that the command identifies Mr Review and the browser title distinguishes the open plan.
+Use the generated app scheme and [running-tests](../../.agents/skills/running-tests/SKILL.md) for the actual test scopes. Verify selected bundles, run omitted new suites explicitly and exercise the public wrapper and new host tests. Include [Ruby checks](../../Tools/README.md#testing) if using a Ruby wrapper and `./shellcheck` for shell changes. Follow [distribution guidance](../../.agents/references/targets.md) for any linkage or signing changes. Record SDK, running OS, signing and actual Catalyst launch alongside simulator results. A successful generic build alone misses the [known launch risk](../../Where/RegionViewer/README.md#build-it-with-an-sdk-that-matches-your-macos).
 
 ## Recovery
 
-Stop only the foreground process you started. Rebuild the trusted client from the locked install after interruption. Leave corrupt or unsupported input intact, name the affected path and continue with readable pages. Check the working tree for accidental generated files before publication. Markdown remains usable throughout rollout.
+Stop only the service you started. A restart may change its address. Reconnect through trusted settings and verify identity before retrying. Revoke lost credentials. Preserve the requested destination when possible and offer the labeled source when unavailable. Leave corrupt or unsupported input intact. Check for accidental generated files before publication. Markdown stays usable without the app.
 
 ## Decisions and revisions
 
@@ -125,14 +150,17 @@ December 6, 2026 · R-12 extends the initial handoff to every plan change. Local
 
 December 6, 2026 · [Q-16](README.md#focus-decision) adds linked review questions and reversible folding here. Block placement suffices before exact text selection and live thread counts arrive in 03.
 
+December 6, 2026 · [Q-17 and Q-18](README.md#platform-and-controls) replace the planned web workspace with a Mac API, one app target and native Liquid Glass chrome. Earlier browser build and test instructions are superseded. Verify actual app launches, link handling and API access before advancing.
+
 ## Progress and evidence
 
 - [ ] Update guidance and CI selection.
-- [ ] Implement and document local reading, focus placement and reversible folding.
+- [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
+- [ ] Implement native reading, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
 
 No execution evidence or implementation PR yet.
 
 ## Resume point
 
-Await authorization. Recheck current guidance, tooling pins and CI paths, then start with the authoring example. Revisit 02 using the actual set of supported inputs.
+Await authorization. Recheck current guidance, tooling pins and CI paths, then prove the smallest end-to-end read alongside the authoring example. Revisit 02 using the actual set of supported inputs.
