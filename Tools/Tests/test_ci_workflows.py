@@ -167,6 +167,22 @@ class CIWorkflowTests(unittest.TestCase):
             "${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}",
         )
 
+    def test_review_history_runs_before_docs_skip_and_in_required_fallback(self):
+        jobs = self.github["jobs"]
+        for name in ("changes", "format"):
+            steps = jobs[name]["steps"]
+            checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+            self.assertEqual(checkout["with"]["fetch-depth"], 0)
+            self.assertFalse(checkout["with"]["persist-credentials"])
+            check = next(s for s in steps if "Tools.ci_review_history" in s.get("run", ""))
+            self.assertNotIn("if", check)
+            self.assertNotIn("continue-on-error", check)
+            self.assertEqual(check["env"]["REVIEW_FETCH_TOKEN"], "${{ github.token }}")
+            if name == "changes":
+                self.assertIn("--linux", check["run"])
+                self.assertIn("--test", check["run"])
+        self.assertIn("needs.changes.result != 'success'", jobs["format"]["if"])
+
     def test_reader_runs_native_packages_renderer_command_and_catalyst_on_mac(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
         commands = "\n".join(step.get("run", "") for step in steps if "if" not in step)

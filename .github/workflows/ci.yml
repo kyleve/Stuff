@@ -26,7 +26,7 @@ jobs:
     name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -65,6 +65,16 @@ jobs:
         run: |
           test "${{ github.event_name }}" = pull_request
           test "${{ steps.classify.outputs.skip_validation }}" = false
+      # Plan-only PRs skip the Apple builds. Protect previous review entries
+      # before allowing that shortcut, including the previous synchronize head.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+          FULL_CHECK: ${{ steps.classify.outputs.skip_validation != 'true' }}
+        run: |
+          args=(--linux)
+          if [[ "$FULL_CHECK" == true ]]; then args+=(--test); fi
+          python3 -m Tools.ci_review_history "${args[@]}"
       - uses: jdx/mise-action@v3
         with:
           install_args: ruby
@@ -79,9 +89,18 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Lint & Formatting
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A failed classifier sends the run here. Unknown evidence must fail
+      # required lint too, even when ordinary formatting is clean.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+        run: python3 -m Tools.ci_review_history
       - uses: jdx/mise-action@v3
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
