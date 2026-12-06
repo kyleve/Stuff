@@ -1,0 +1,33 @@
+# 06 — Give the browser and app one review API
+
+- **Status** outline
+- **Depends on** [05 — Private browser access](05-tailscale.md)
+- **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
+
+Suppose the phone posts a comment and loses its connection before receiving the response. The browser already shows the question. When the phone retries, it should learn that the original comment was saved. It must never create a second question or attach it to a different plan.
+
+This delivers [US-05 and US-06](README.md#user-stories) through [R-10](README.md#requirements). Preserve R-03–09 and [X-01–04](README.md#not-required-and-explicitly-avoided). The proposed interface is versioned JSON over the same private HTTPS origin.
+
+## Stabilize what the browser already does
+
+By this point the reader can already load pages and save discussion. Document and test those operations for a separately installed client that may lag behind the server. Reuse the same parsing, anchor matching, authorization, validation and file writes as the browser and local agent. Keep the CLI usable with the server stopped. Avoid a second implementation of review policy.
+
+| A client needs to | Contract to prove |
+| --- | --- |
+| Find or reopen a review | Return only explicitly exposed reviews. Use opaque identities bound to the checkout, branch and plan. Let a link select the same page, comparison or thread on either device. |
+| Read the draft or a named revision | Supply revision identity, content digest, change explanations, safe figure access and a consistent comparison. Never mix a new figure into an old page. |
+| Discuss a passage | Provide canonical text and figure targets that both clients can address, including detached threads. Preserve the original selection across rendering differences. |
+| Reply, reattach, resolve or reopen | Authenticate the actor on the Mac. Require an expected target and state plus an operation ID. Return the prior result on an identical retry. Reject changed payloads, stale decisions and wrong destinations without losing typed text. |
+| Refresh and assess status | Expose changes and removals since a known state or offer a full refresh. Separate saved, committed and published evidence. Distinguish open, unknown and last checked. Keep the agent's separate live GitHub check. |
+
+A phone may read cached content while disconnected. It cannot certify completion or claim that a pending write has reached the Mac. Make incompatible versions, lost authorization and unavailable reviews distinguishable so clients can recover without guessing. Never accept arbitrary paths, Git operations, actor labels or commands from a client.
+
+## Evidence needed for refinement
+
+After 05, trace a browser session against the actual private route. Use [Q-07–09](README.md#later-decisions) to settle credentials, discovery and the minimum mobile reading experience before freezing the contract. Decide how long links and retries survive a server upgrade. Preserve the single-writer guarantees in [03](03-discussion.md) and revisit protocol verification if a new queue or writer changes the ordering.
+
+During implementation, drive the same disposable series from the browser and an independent HTTP client. Compare revision bytes, anchor placement, thread state and the resulting Git diff. Exercise overlapping resolves and replies, an interrupted acknowledgement across restart, revocation and an older client. Verify that the agent sees each accepted event once and that stale clients cannot clear a newer discussion.
+
+## Resume point
+
+December 6, 2026 · A separate contract check lets the web workflow settle before an installed client depends on it. Once private browser review works, expand this file with actual request and response examples, compatibility rules and repeatable contract tests. No API changes have been made.
