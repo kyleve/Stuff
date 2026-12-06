@@ -1,0 +1,102 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewServiceCore
+import Testing
+
+private func summary(_ id: Int, digest: String) -> ReviewSummary {
+    ReviewSummary(id: String(id), title: "Example", series: "series", digest: digest)
+}
+
+@Test func paginatedInventoryThenMixedDelta() throws {
+    var grant = DeviceGrant(id: "a", tokenHash: "hash", reviewID: nil)
+    let original = (0 ..< 100).map { summary($0, digest: "first") }
+    grant.observe(original)
+    let first = try grant.changes(since: nil)
+    #expect(first.reset && first.more)
+    let second = try grant.changes(since: first.cursor)
+    #expect(!second.reset && !second.more)
+    #expect(first.reviews + second.reviews == original)
+    grant.observe([summary(0, digest: "changed")])
+    let delta = try grant.changes(since: second.cursor)
+    let rest = try grant.changes(since: delta.cursor)
+    #expect(!delta.reset && delta.more)
+    #expect(delta.reviews == [summary(0, digest: "changed")])
+    #expect(Set(delta.removed + rest.removed) == Set(original.dropFirst().map(\.id)))
+    #expect(!rest.more && !rest.reset)
+    #expect(try grant.changes(since: rest.cursor).reviews.isEmpty)
+    #expect(try grant.changes(since: first.cursor).reset)
+}
+
+@Test func grantsHideUnrelatedActivityAndExpireOldCursors() throws {
+    var grant = DeviceGrant(id: "a", tokenHash: "hash", reviewID: "1")
+    grant.observe([summary(1, digest: "same")])
+    let initial = try grant.changes(since: nil)
+    grant.observe([summary(1, digest: "same"), summary(2, digest: "private")])
+    let unchanged = try grant.changes(since: initial.cursor)
+    #expect(unchanged.cursor == initial.cursor)
+    #expect(unchanged.reviews.isEmpty && unchanged.removed.isEmpty)
+    for version in 1 ... 20 {
+        grant.observe([summary(1, digest: String(version))])
+    }
+    #expect(try grant.changes(since: initial.cursor).reset)
+    #expect(try grant.changes(since: "foreign").reset)
+    #expect(try grant.changes(since: ".invalid.-1").reset)
+}
+
+@Test func privateStoreReopensAndRejectsAnotherCheckout() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appending(path: "checkpoint.store")
+    var expected = LibraryState(checkout: "A", port: 9876)
+    var grant = DeviceGrant(id: "device", tokenHash: "digest", reviewID: nil)
+    grant.observe([summary(10, digest: "value")])
+    expected.grants.append(grant)
+    do {
+        let store = try Checkpoints(url: url, checkout: "A", initialPort: 9876)
+        try store.save(expected)
+    }
+    let reopened = try Checkpoints(url: url, checkout: "A", initialPort: nil)
+    #expect(reopened.current == expected)
+    #expect(throws: HostProblem.self) {
+        try Checkpoints(url: url, checkout: "B", initialPort: 9876)
+    }
+}
+
+#if DEBUG
+    import MrReviewServiceStorage
+
+    @Test func inspectorFixtureOpensWithTheProductionStoreAndSurvivesReopen() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "fixture.store")
+        _ = try ServiceFixture.seed(url: url)
+        _ = try ServiceFixture.seed(url: url)
+        let reopened = try Checkpoints(url: url, checkout: "fixture", initialPort: nil)
+        #expect(reopened.current.registrations["example"]?.id == "demo")
+        #expect(reopened.current.grants.isEmpty)
+    }
+#endif
+
+@Test func rasterTypeAndDecodedDimensionsAreBounded() throws {
+    let pixel =
+        try #require(
+            Data(
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+            ),
+        )
+    let wide =
+        try #require(
+            Data(
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAnEAAAAABCAAAAACYC5RYAAAAPUlEQVR4nO3BMQEAAADCoPVP7WcKoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgBucQQABWrqT0gAAAABJRU5ErkJggg==",
+            ),
+        )
+    try Raster.validate(pixel, mediaType: "image/png")
+    #expect(throws: Access.unsupported) { try Raster.validate(pixel, mediaType: "image/jpeg") }
+    #expect(throws: Access.unsupported) { try Raster.validate(wide, mediaType: "image/png") }
+    #expect(throws: Access.unsupported) { try Raster.validate(
+        Data("<svg/>".utf8),
+        mediaType: "image/png",
+    ) }
+}
