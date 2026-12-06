@@ -17,6 +17,32 @@ public struct SeriesListing: Sendable {
     public let issue: String?
 }
 
+/// Swift String equality treats canonical Unicode spellings as equal. On
+/// Linux the other spelling may be an ignored file outside the Git inventory.
+extension Set<String> {
+    fileprivate func listsExactly(_ path: String) -> Bool {
+        guard let index = firstIndex(of: path) else { return false }
+        return self[index].utf8.elementsEqual(path.utf8)
+    }
+
+    fileprivate func samePaths(as other: Self) -> Bool {
+        count == other.count && allSatisfy(other.listsExactly)
+    }
+}
+
+extension [String: Set<String>] {
+    fileprivate func files(in series: String) -> Value? {
+        guard let index = index(forKey: series),
+              self[index].key.utf8.elementsEqual(series.utf8) else { return nil }
+        return self[index].value
+    }
+
+    fileprivate func samePaths(as other: Self) -> Bool {
+        count == other
+            .count && allSatisfy { other.files(in: $0.key)?.samePaths(as: $0.value) == true }
+    }
+}
+
 private struct PreviousRead: Sendable {
     let paths: Set<String>
     let identity: String
@@ -108,7 +134,8 @@ public struct PlanLibrary: Sendable {
             let identity = try Identity.key([checkoutIdentity, name, root.identity()])
             do {
                 let current: PreviousRead
-                if let entry = previous[name], entry.paths == paths, entry.identity == identity,
+                if let entry = previous[name], entry.paths.samePaths(as: paths),
+                   entry.identity == identity,
                    entry.reusable(root)
                 {
                     current = entry
@@ -138,7 +165,7 @@ public struct PlanLibrary: Sendable {
                 )
             }
         }
-        guard try livePaths() == before
+        guard try livePaths().samePaths(as: before)
         else { throw DocumentError.invalid("Library changed during scan. Refresh.") }
         cache.recent.withLock { $0 = next }
         return result
@@ -146,13 +173,13 @@ public struct PlanLibrary: Sendable {
 
     public func read(series: String) throws -> SeriesSnapshot {
         let root = try directory(series: series)
-        let paths = try livePaths()[series] ?? []
+        let paths = try livePaths().files(in: series) ?? []
         let snapshot = try SeriesMap.read(paths: paths) { path, limit in
             try root.read(path, limit: limit)
         }
         // The map and all included bytes must still agree. If a missing input
         // becomes available, a later refresh can replace the explicit error.
-        guard try livePaths()[series] == paths,
+        guard try livePaths().files(in: series)?.samePaths(as: paths) == true,
               try directory(series: series).identity() == root.identity()
         else {
             throw DocumentError.invalid("Series changed during read. Refresh and try again.")
@@ -179,7 +206,7 @@ enum SeriesMap {
         var inputs: [String: Data] = [:]
         var total = 0
         func take(_ path: String, limit: Int) throws -> Data {
-            guard paths.contains(path)
+            guard paths.listsExactly(path)
             else { throw DocumentError.invalid("Missing input: \(path)") }
             if let existing = inputs[path] {
                 return existing

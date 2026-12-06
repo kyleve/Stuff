@@ -122,3 +122,28 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
     let reopened = try Checkpoints(url: url, checkout: "fixture", initialPort: nil)
     #expect(reopened.current == original)
 }
+
+@Test func oversizedHeadingsAndDiagnosticsCannotBlockLibrarySync() throws {
+    let heading = String(repeating: "🗺", count: 510_000)
+    let combining = "a" + String(repeating: "\u{301}", count: 1_000_000)
+    let summaries = (0 ..< 64).map {
+        ReviewSummary(
+            id: String($0),
+            title: heading,
+            series: "series",
+            digest: "draft",
+            issue: combining,
+        ).inventoryEntry
+    }
+    var grant = DeviceGrant(id: "device", tokenHash: "hash", reviewID: nil)
+    grant.observe(summaries)
+    let page = try grant.changes(since: nil)
+    #expect(page.reviews.count == 64)
+    #expect(page.reviews
+        .allSatisfy {
+            $0.title.utf8.count <= 2048 && $0.title.hasSuffix("…") && !$0.title.contains("�")
+        })
+    #expect(page.reviews.allSatisfy { ($0.issue?.utf8.count ?? .max) <= 2048 })
+    #expect(try JSONEncoder().encode(page).count < 24 * 1024 * 1024)
+    #expect(try JSONEncoder().encode(grant).count < 1024 * 1024)
+}

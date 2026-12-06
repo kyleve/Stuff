@@ -123,6 +123,11 @@ struct Checkout: Sendable {
             }
             let parts = path.split(separator: "/", maxSplits: 2).map(String.init)
             guard parts.count == 3, parts[0] == "Plans", Self.isSeries(parts[1]) else { continue }
+            if let index = bySeries.index(forKey: parts[1]),
+               !bySeries[index].key.utf8.elementsEqual(parts[1].utf8)
+            {
+                throw DocumentError.invalid("Two series names normalize to the same name.")
+            }
             let entry = bySeries[parts[1], default: []].insert(parts[2])
             guard entry.memberAfterInsert.utf8.elementsEqual(parts[2].utf8) else {
                 throw DocumentError.invalid("Two source paths normalize to the same name.")

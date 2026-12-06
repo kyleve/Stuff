@@ -108,7 +108,9 @@ struct MarkdownPage {
                                 origin: path,
                                 line: item.range?.lowerBound.line ?? start,
                                 target: link?.destination.flatMap { Reference($0, from: path) },
-                                reason: lead?.plainText ?? original,
+                                // Keep a malformed item readable without copying the
+                                // entire list into every unresolved question.
+                                reason: lead?.plainText ?? item.format(),
                                 excerpts: excerpts,
                             ))
                         }

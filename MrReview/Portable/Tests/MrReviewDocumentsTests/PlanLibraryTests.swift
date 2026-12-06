@@ -215,3 +215,27 @@ import Testing
         #expect(listings["2026-12-07-other"]?.content != nil)
     }
 }
+
+@Test func malformedFocusKeepsOnlyItsOwnSource() throws {
+    try withCheckout { fixture in
+        try fixture.write(
+            "README.md",
+            "# Plan\n\n## Review focus\n\n- > First question\n- > Other question\n",
+        )
+        let notes = try fixture.read().content.focus
+        #expect(notes.count == 2)
+        #expect(notes[0].reason.contains("First question"))
+        #expect(!notes[0].reason.contains("Other question"))
+        #expect(notes.allSatisfy { $0.issue != nil })
+    }
+}
+
+@Test func canonicallyEquivalentIgnoredPathIsNeverOpened() throws {
+    let listed = "caf\u{00e9}.md"
+    let snapshot = try SeriesMap.read(paths: ["README.md", listed]) { path, _ in
+        #expect(path == "README.md")
+        return Data("[Other](cafe%CC%81.md)".utf8)
+    }
+    #expect(snapshot.inputs.count == 1)
+    #expect(!snapshot.content.issues.isEmpty)
+}

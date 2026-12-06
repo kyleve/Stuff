@@ -225,8 +225,14 @@ class CommandTest
     hint(stream)
     added = File.join(@checkout, 'Plans', '2026-01-03-unpublished')
     FileUtils.mkdir_p(added)
-    File.write(File.join(added, 'README.md'), "# Other private work\n")
-    check(request('/api/sync', token: broad)['reviews'].length == 3, 'New plan missed')
+    long_title = 'Other private work ' * 500
+    File.write(File.join(added, 'README.md'), "# #{long_title}\n")
+    published = request('/api/sync', token: broad)['reviews']
+    check(published.length == 3, 'New plan missed')
+    preview = published.find { |review| review['series'] == File.basename(added) }
+    check(preview['title'].bytesize <= 2048 && preview['title'].end_with?('…'), 'Unbounded inventory title')
+    full = request("/api/reviews/#{preview['id']}?digest=#{preview['digest']}", token: broad)
+    check(full.dig('pages', 0, 'title') == long_title.strip, 'Preview truncated the document')
     check(request('/api/sync', token: narrow) == old, 'Hidden edit advanced the restricted cursor')
     check(IO.select([stream], nil, nil, 0.2).nil?, 'Hidden edit generated a restricted hint')
     stream.close

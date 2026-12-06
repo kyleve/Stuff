@@ -94,7 +94,7 @@ actor Library {
                 series: series,
                 digest: listing.content?.digest ?? "",
                 issue: listing.content == nil ? "Plan unavailable" : listing.content?.issues.first,
-            ))
+            ).inventoryEntry)
         }
         next.registrations = registrations
         for index in next.grants.indices {

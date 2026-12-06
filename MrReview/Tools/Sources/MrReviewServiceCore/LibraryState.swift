@@ -3,6 +3,33 @@ import MrReviewAPI
 import MrReviewServiceStorage
 import SwiftData
 
+extension ReviewSummary {
+    /// A heading or diagnostic can span a whole page. Cap display text before
+    /// retaining it in every grant's history. Even six-byte JSON escapes then
+    /// fit comfortably in a 64-entry sync page. Full text stays in the review.
+    var inventoryEntry: ReviewSummary {
+        func preview(_ value: String) -> String {
+            let limit = 2048
+            guard value.utf8.count > limit else { return value }
+            let suffix = "…"
+            var bytes = value.utf8.prefix(limit - suffix.utf8.count)
+            // A grapheme can itself be arbitrarily large. Stop at a complete
+            // UTF-8 scalar even when a combining sequence crosses the limit.
+            while value.utf8[bytes.endIndex] & 0xC0 == 0x80 {
+                bytes.removeLast()
+            }
+            return String(decoding: bytes, as: UTF8.self) + suffix
+        }
+        return ReviewSummary(
+            id: id,
+            title: preview(title),
+            series: series,
+            digest: digest,
+            issue: issue.map(preview),
+        )
+    }
+}
+
 struct Registration: Codable, Equatable {
     let identity: String
     let id: String
