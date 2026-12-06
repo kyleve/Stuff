@@ -54,6 +54,8 @@ class Decision:
 
 
 def documentation_path(path):
+    if path.startswith("Plans/"):
+        return True
     path = PurePosixPath(path)
     return path.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
         part.lower() in INPUT_DIRECTORIES for part in path.parts[:-1]
@@ -79,8 +81,8 @@ def diff_inputs(raw_diff):
             or not fields[index + 1]
         ):
             raise ValueError("Unexpected Git diff record")
-        # Executables, symlinks, submodules, and type changes need CI even when
-        # their names end in Markdown. Deletions retain the old mode.
+        # Check both modes even on documentation paths. A deletion or mode
+        # change can remove an executable, symlink, or submodule.
         modes = (metadata[0][1:], metadata[1])
         if any(mode not in (b"000000", b"100644") for mode in modes):
             docs_only = False
