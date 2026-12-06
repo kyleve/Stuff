@@ -84,6 +84,8 @@ Preserve document, section and selection of endpoints in navigation and reloadab
 
 Extend [incremental sync](SYNC.md) to named history. Advertise a new revision only after its complete entry validates. Include the revision inventory and changed asset references in catch-up. Keep live draft identity separate. An archived comparison stays pinned while a new version arrives. A local cache can be evicted without losing Git history.
 
+Apply [the pre-release build and reset rules](06-api.md). Require matching builds. After a deliberate private reset, rebuild the timeline from the checkout. An invalidated service binding may require reauthorization and fresh links. Preserve the original revision IDs and Git sources through a reset. Never redirect a retired link to a different checkout.
+
 ### 5. Preserve the author’s review questions
 
 The [focus list](01-reader.md#place-a-focus-area) is part of the versioned Markdown. Include a changed question or target in the normal capture and explanation, even when the underlying decision is unchanged. A reader changing the view creates no revision. Never backfill an older revision from the latest list.
@@ -104,7 +106,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | R-21 | In v1 flag a paragraph and a figure. Move one, remove the other, revise the reason in v2 and change only the focus list in the draft. Compare each pair after a squash. | The v1 question and image still open. Both sides label their own marks. Removed and unchanged targets survive filtering. The draft-only change is visible and no view toggle alters history. |
 | R-03 | Change only a supplement, then only declared chart data. Include an eligible unpublished page and an unrelated private neighbor. Omit a required archived copy from the staged tree. | Each included change updates the digest. The neighbor stays out. Publication fails until a clean clone can reconstruct the captured inputs. |
 | R-03 | Interrupt before installation, edit the same path and retry. Separately advance only the parent. Lose an acknowledgement after installation and retry after both have advanced. | Both stale new requests fail. The already installed request returns the same success. Changing its explanation or expected input fails. Racing captures cannot both advance one tip under the same lock. |
-| R-03, R-04 | Publish siblings in two worktrees. Merge, reconcile, retry, append another revision and squash. Open both original comparisons in the same authorized selection. Rebuild from the fresh clone without any prior private state. | The fork blocks publication until reconciled. Both entries survive byte for byte. Order, ancestry, chosen comparison and both original captures remain recoverable. |
+| R-03, R-04 | Publish siblings in two worktrees. Merge, reconcile, retry, append another revision and squash. Open both original comparisons in the same authorized selection. Rebuild from the fresh clone after resetting private state. | The fork blocks publication until reconciled. Both entries survive byte for byte. Order, ancestry, chosen comparison and both original captures remain recoverable. |
 | R-03, R-04 | Omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry or omit a sibling from the reconciliation order. | An actionable error identifies each fault. Intact views remain usable. |
 
 Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Keep unadopted series readable and validator fixtures outside `Plans/`.
@@ -133,7 +135,7 @@ December 6, 2026 · Q-17 and Q-18 move comparison reads into the API and revisio
 
 December 6, 2026 · Q-22 adds incremental discovery of complete revisions and recovery without disturbing pinned comparisons.
 
-December 6, 2026 · Following the owner’s review, bind explanations to the prepared inputs, keep both histories after a fork and verify the documentation shortcut on main.
+December 6, 2026 · Following the owner’s review, bind explanations to the prepared inputs, keep both histories after a fork and verify the documentation shortcut on main. Private pre-release data can reset independently of the Git record. The request format and reconciliation procedure are implementation proposals.
 
 ## Resume point
 

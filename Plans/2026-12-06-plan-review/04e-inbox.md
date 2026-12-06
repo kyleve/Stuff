@@ -63,7 +63,7 @@ After 04d, inspect actual plan, worker, GitHub and progress records. Choose the 
 1. Reproduce the illustration with a standalone plan, a shared plan linked twice and a code-only PR. Include a new reply on an otherwise fully reviewed item. Move a request through queued, failed, retried and answered states. Open every destination, including a detached thread and a folded hunk. Check counts and return navigation.
 2. Race a read and a snooze against a new reply and an edit to an existing GitHub comment. Both updates must remain unread. Advance the clock, restart and replay a save. Verify the new reply survives, expired work returns once if still relevant and a snoozed open thread still blocks sign-off. Compare Git files and GitHub state before and after inbox actions.
 3. Interrupt GitHub pagination, retire a checkout and reuse its path. Withhold a linked PR with an open thread from the phone. Verify the Mac still blocks sign-off without disclosing the private thread. Check partial, stale and empty states. Open an old notification. Test denied permission, duplicate refreshes and a reminder cancelled elsewhere.
-4. Carry these cases through [pairing](05-tailscale.md), [upgrades](06-api.md) and [delivery](07-ios.md). Prove that counts and destinations agree across equally authorized devices and reveal nothing about excluded reviews.
+4. Carry these cases through [pairing](05-tailscale.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md). Prove that counts and destinations agree across equally authorized devices and reveal nothing about excluded reviews.
 
 ## Resume point
 

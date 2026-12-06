@@ -1,6 +1,6 @@
 # Mr Review
 
-[App structure](#app-structure) · [Mac service structure](#mac-service-structure) · [Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[App structure](#app-structure) · [Mac service structure](#mac-service-structure) · [Pre-release updates](#pre-release-updates) · [Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
@@ -17,6 +17,7 @@
 - [Whose turn is it?](04e-inbox.md#whose-turn-is-it) Check whether the home screen distinguishes a batch you still need to request from work an agent has accepted. Try a review with both a reply and a pending question.
 - [What should come back after a push?](04d-incremental-review.md#what-comes-back-into-view) Try the Monday example. Check what happens to an unread test, a skipped snapshot and a change you already reviewed.
 - [Which plans can I browse?](01-reader.md#serve-the-plan-library) Start the service once, add a second plan and open it from chat. Check what a restricted device can discover.
+- [Which data can I lose on update?](#pre-release-updates) Follow an unsent reply and a saved comment through a build mismatch, then a deliberate reset.
 - [What happens if two branches each name a revision?](02-history.md#reconcile-divergent-revisions) Check that both explanations and both links survive reconciliation.
 - [How should the controls adapt?](#native-navigation-and-liquid-glass) Check that the same tasks fit a Mac window and a compact phone without custom navigation bars.
 - [What should stay visible?](#read-just-the-focus-areas) Check whether the collapsed view gives you enough context to judge a decision and find discussion outside the highlights.
@@ -242,7 +243,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | 4d | [Resume an incremental review](04d-incremental-review.md) · outline | Return to changed and unread material with a separate baseline for each item. |
 | 4e | [Start at the review inbox](04e-inbox.md) · outline | Find what needs you, snooze a reminder or continue from another session. |
 | 5 | [Pair an iPhone over Tailscale](05-tailscale.md) · outline | Use a development build away from home against the same private API. |
-| 6 | [Handle independent upgrades](06-api.md) · outline | Recover interrupted work and explain incompatible app and service versions. |
+| 6 | [Match builds and reset private state](06-api.md) · outline | Rehearse a coordinated update on the owner’s devices, including a reset for a breaking change. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
 | 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · outline · after v1 | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
@@ -253,7 +254,7 @@ Detail 01 and 02 first. Both have independent reader outcomes. A version needs a
 
 The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
-Keep 05–07 as outlines. Add each operation to the API and shared app when its feature arrives. The Mac can use everything through 04e over loopback without Tailscale. Exercise the compact layout from the start. Private device access, upgrade testing and distribution can wait until the local workflow works.
+Keep 05–07 as outlines. Add each operation to the API and shared app when its feature arrives. The Mac can use everything through 04e over loopback without Tailscale. Exercise the compact layout from the start. Private device access, the coordinated update rehearsal and distribution can wait until the local workflow works.
 
 After 07, refine 08 against the shipped review surfaces. Use its real format and trust boundaries to refine 09. Prove isolation before enabling arbitrary author code. Keep both follow-ups independent of the initial reader and delivery checks.
 
@@ -297,13 +298,25 @@ Reuse Where’s way of assembling focused services, injecting test dependencies 
 
 ## Swift and SwiftData
 
-Use Swift for the Mac service, agent CLI and shared app. Start with Hummingbird for REST and WebSocket updates. Share review rules and versioned value types. Keep the network server, checkout access and process execution on the Mac. [Phase 01](01-reader.md#use-swift-for-the-service-and-cli) establishes those boundaries.
+Use Swift for the Mac service, agent CLI and shared app. Start with Hummingbird for REST and WebSocket updates. Share review rules and wire values in each matching build. Keep the network server, checkout access and process execution on the Mac. [Phase 01](01-reader.md#use-swift-for-the-service-and-cli) establishes those boundaries.
 
 Use **SwiftData** for private persistence on the Mac and in each app installation. This lets us reuse the repository’s [Inspector](../../Shared/Inspector/README.md) and established store and test patterns. Save threads in the checkout immediately and publish them through Git on request. A draft waiting on the phone belongs to that installation until delivered. The [storage design](SYNC.md#what-swiftdata-stores) explains how the two writes survive a crash.
 
 ![Proposed Mr Review storage. Each app has a local SwiftData store and talks to the Mac service. The Mac keeps private state in SwiftData, plan review in Git and submitted code review on GitHub.](illustrations/persistence.svg)
 
 This choice fits the always-on Mac mini. Plan on replacing SwiftData and Mac-specific services if we later target a Linux host. Keep those dependencies behind the operations used by the service so a different host could preserve the API and Git format. No second host or database backend is planned.
+
+## Pre-release updates
+
+For now one person updates the Mac mini, desktop and iPhone together. Require the **same Mr Review build** from the first connection. On mismatch, show both build IDs and which component to update. Stop before exchanging review data or replaying work. A mismatch alone changes no stored data.
+
+| Situation | What to expect |
+| --- | --- |
+| A connection drops, an app quits or the service crashes | Recover drafts, queued sends and receipts under the [ordinary sync rules](SYNC.md). |
+| A breaking change needs fresh storage | Allow an explicit reset of the affected private stores. Warn that drafts, unsent comments, pending submissions, receipts, progress and pairing can be lost. Start fresh and pair again where needed. |
+| A review was saved to the checkout or submitted to GitHub | Keep the checkout, including uncommitted work, and all remote records intact. Rebuild from those sources. Verify uncertain outcomes before deliberately resubmitting anything. |
+
+Skip mixed-build operation and private store migrations. [Phase 06](06-api.md) tests this on the owner’s devices. Revisit compatibility before distributing more broadly.
 
 ## What goes into Git
 
@@ -395,7 +408,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-07 | On request the skill handles a batch, updates affected plans and history, answers pending batch items and commits and pushes the reviewed files. | 02, 03 | [04](04-review.md) |
 | R-08 | Only the owner resolves local plan threads. Check local and GitHub review before sign-off and completion. Preserve independent authorized work and existing acceptance rules. | 04 | [03](03-discussion.md), [04](04-review.md) |
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout from another device, restrict access to the owner and retain standalone local operation. | 05 | [05](05-tailscale.md) |
-| R-10 | The app uses an authenticated, versioned API from the first local read. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
+| R-10 | Authenticate the API and require matching builds from the first read. Explain mismatches. Permit an explicit [private reset](#pre-release-updates) for breaking changes. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05](05-tailscale.md), [07](07-ios.md) |
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | Read a pinned PR comparison with its actual base, head, changed files, old and new lines, and explicit gaps. | 07 | [04a](04a-pr-reader.md) |
@@ -413,8 +426,8 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-26 | Mark, skip or reset sections, files and hunks. Resume on either device. Preserve unchanged marks across unrelated edits and rebases. Compare each changed item against its own last review, surface changed skips and show unseen work in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 | R-27 | Make the inbox home in v1. Show what needs me, what is ready to review, what awaits the agent and what I snoozed. Open exact targets. Share unread state and reminders across devices. Offer native notifications. Respect access, report stale sources and keep progress and sign-off independent. | 05, 06, 11, 13, 14 | [04e](04e-inbox.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-28 | Start versioned REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-29 | Keep pending writes through disconnection and restart. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
+| R-28 | Start REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-29 | Keep pending writes through disconnection and ordinary restart. Warn before discarding them during a pre-release reset. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
 | R-30 | Share progress and private unsent drafts. Offer Continue reviewing with the originating device, time, exact comparison, position, filters and expansions. Preserve concurrent edits and independent active windows. | 06, 13–15 | [03](03-discussion.md), [04c](04c-code-discussion.md)–[04e](04e-inbox.md), [07](07-ios.md) |
 | R-31 | After v1, select built-in file and folder viewers through inherited settings. Share a versioned format and build reusable views with bundled D3 and Dagre. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
 | R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
@@ -532,7 +545,7 @@ These questions were initially deferred on December 6, 2026. The v1 inbox settle
 | ID | Status and decision | Evidence, impact and next action |
 | --- | --- | --- |
 | Q-07 | Deferred · How will the owner pair and revoke a remote app installation? | Blocks [05](05-tailscale.md) and clients. After 04e, inspect the local session, Serve configuration and device identities. Choose and test a revocable owner check. |
-| Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, limited to each device’s grants. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test enforcement in [05](05-tailscale.md) and compatibility in [06](06-api.md). |
+| Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, limited to each device’s grants. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test enforcement in [05](05-tailscale.md) and fresh pairing after reset in [06](06-api.md). |
 | Q-09 | Deferred · Which device layouts and private install and update routes need release coverage? | Blocks finalizing [07](07-ios.md). Verify a development install for the iPhone trial in 05. Use the trial to settle the remaining distribution and device matrix with the owner. The shared target and native controls are decided. |
 
 ### PR review decisions
@@ -592,7 +605,7 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 ### Service and persistence decision
 
-**Q-27 · Closed, December 6, 2026.** The owner endorsed the Swift stack and chose SwiftData to reuse repository tooling. This settles the language and local persistence under R-23 and R-28–30. [01](01-reader.md#use-swift-for-the-service-and-cli) starts with Hummingbird. Confirm package versions, deployment support and exact schema boundaries during implementation. [05](05-tailscale.md) adds service supervision. [06](06-api.md) verifies migrations independently of API compatibility.
+**Q-27 · Closed, December 6, 2026.** The owner endorsed the Swift stack and chose SwiftData to reuse repository tooling. This settles the language and local persistence under R-23 and R-28–30. [01](01-reader.md#use-swift-for-the-service-and-cli) starts with Hummingbird. Confirm package versions, deployment support and exact schema boundaries during implementation. [05](05-tailscale.md) adds service supervision. [Q-32](#pre-release-scope) simplifies updates for personal use.
 
 ### App structure decision
 
@@ -609,6 +622,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 ### Final reader and history review
 
 **Q-31 · Closed, December 6, 2026.** The owner accepted the readiness findings and the three PR changes. [Start with a library](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group the product](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [distinguish plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). Apply one input map to reading and recording. Test Git helpers, stale explanations, divergent captures and CI evidence. This updates Q-08 and the proposed handoff format.
+
+### Pre-release scope
+
+**Q-32 · Closed, December 6, 2026.** The owner accepts exact build matching and loss of private state on breaking changes for personal installations. The [pre-release policy](#pre-release-updates) supersedes the earlier migration and independent upgrade proposals. Explicit local reset with a loss warning is the proposed interaction. Keep ordinary offline recovery and durable review records.
 
 ## Change log
 
@@ -635,11 +652,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Design the Mac process.** App requests and agent commands need the same decisions even when the listener is stopped. Added shared Mac operations, startup and shutdown ownership, scoped change notifications and checks for competing processes.
 - **2026-12-06 · Group the product.** Keep the app, libraries and Mac tools together under `MrReview/` with a thin public launcher at the root.
 - **2026-12-06 · Apply the readiness review.** Start the service once per checkout so new plans can be opened from chat. Give plans and PRs distinct routes. Bind explanations to reviewed bytes and preserve both sides of a history fork.
+- **2026-12-06 · Simplify pre-release updates.** With only the owner’s devices to update, require matching builds. Replace migration work with a short mismatch and reset rehearsal. Preserve the records people can read in Git and GitHub.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Applied the phase 01 and 02 review. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-31](#final-reader-and-history-review) · [Later decisions](#later-decisions)
+- **Stage** · Applied the phase 01 and 02 review and narrowed pre-release updates to matching builds. Revisit Q-07 and Q-09 when the local workflow exists. [PR #665](https://github.com/kyleve/Stuff/pull/665) · [Q-31](#final-reader-and-history-review) · [Q-32](#pre-release-scope) · [Later decisions](#later-decisions)
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -687,5 +705,9 @@ For the December 6 app structure revision from `f91a834f3`, we traced Where’s 
 For the December 6 tooling revision from `00b5837a6`, we traced Where’s launch selection and About screen to the shared modules. Independent review caught an inspection copy that could survive a crash. Added cleanup before either runtime starts and a revocation check. Checked snapshot target boundaries, Inspector deletion paths, attribution ownership, links and phase order. Phases 01 and 02 remain ready in sequence. Verify the bundled notices, captures and debug launches in the app during implementation.
 
 For the December 6 Mac service revision from `cddbbbd41`, we traced service construction, startup, shutdown, storage and notifications against Where and the shared packages. Independent review caught a private checkout path that supervised startup could print into logs. Restricted detailed output to local operator use and added a capture check in 05. Added a restart test for a helper that outlives the process and could retain a lock. Reviewed the diagram, links, CLI paths and phase dependencies. The first two phases remain ready in sequence. Native package compatibility, process ownership, failure recovery and log privacy need executable checks.
+
+On December 6 at 22:44 UTC we checked [PR #665](https://github.com/kyleve/Stuff/pull/665) at `c1cd39204` and matched all three comments to their original passages. The owner accepted the review findings. Rechecked 01 and 02 against the later outlines. Both remain ready in sequence. Test discovery and handoff together, including a newly created plan, a restricted device and an unregistered checkout.
+
+Two local probes informed the revised checks. Git invoked a configured filesystem monitor during a status read in a disposable checkout. The CI evidence matcher rejected a simulated passing history job alongside skipped workers. Added both cases, stale capture retries and reconciliation after a fork. Independent review also identified an offline phone reset after the Mac accepted a send. Phase 06 now checks the original outcome and retires the old grant. Verified links, focus placement, examples and dependencies. Build matching, destructive reset, archive recovery and revised CI behavior still need implementation evidence.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

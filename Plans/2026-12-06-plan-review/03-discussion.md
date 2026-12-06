@@ -60,7 +60,7 @@ When offline, distinguish a draft from a deliberate queued comment and show that
 
 Extend the [DEBUG Inspector runtime](01-reader.md#persist-the-first-read) when the device starts holding irreplaceable work. A developer should be able to queue a comment offline, relaunch into Inspector and tell which draft, target and operation are waiting, even if regular startup is failing.
 
-Inspector supports deletion. For a store containing drafts or sends, show a protected, disposable local copy of the relevant records with its capture time. Build it from a consistent local read without starting sync. Keep it in a separate directory. Omit credentials and unnecessary message text. Keep the originals outside all configured file, defaults and recovery paths. Check pending erase requests from older builds before migrating the store. Report unavailable data if a safe copy cannot be made.
+Inspector supports deletion. For a store containing drafts or sends, show a protected, disposable local copy of the relevant records with its capture time. Build it from a consistent local read without starting sync. Keep it in a separate directory. Omit credentials and unnecessary message text. Keep the originals outside all configured file, defaults and recovery paths. Check pending erase requests from older builds before opening or deliberately resetting the store. Report unavailable data if a safe copy cannot be made.
 
 Apply the [device access rules](SYNC.md#catch-up-without-a-gap) to inspection. Limit the copy to the permitted pairing and scope. Exclude it from sync and backup. Delete it after use or on detected revocation. A crash can bypass cleanup, so discard stale copies before launching either runtime.
 

@@ -6,7 +6,7 @@
 
 On the train, choose **Continue reviewing** to reopen the diagram you were reading on the Mac. Post a question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree and counts toward sign-off. Once connected, find the reply on either device.
 
-This is the first private device trial for [US-05](README.md#user-stories), covering [R-09, R-10, R-12 and R-18](README.md#requirements). Install a development build of the same iOS target used by Mac Catalyst in 01. Both installations render natively. Extend the existing API to a paired device and retain all [scope boundaries](README.md#not-required-and-explicitly-avoided). Local Catalyst review must keep working with Tailscale disabled.
+This is the first private device trial for [US-05](README.md#user-stories), covering [R-09, R-10, R-12 and R-18](README.md#requirements). Install the iOS build matching the Mac mini service and Mac Catalyst app. Carry the [exact build check](06-api.md#require-the-same-build) from 01 through the private connection. Both installations render natively. Extend the existing API to a paired device and retain all [scope boundaries](README.md#not-required-and-explicitly-avoided). Local Catalyst review must keep working with Tailscale disabled.
 
 ## Offer one private connection
 
@@ -20,7 +20,7 @@ Recheck authorization on reads, writes, retries and queued work. A direct loopba
 
 ## Run the same service under launchd
 
-Reuse [01’s Mac runtime](01-reader.md#start-and-stop-the-mac-process) and command with explicit configuration. The job owns process restart. The Swift service owns readiness, requests and shutdown. A running job can still be waiting on the Keychain or recovering its store. Show those states in local status. Limit repeated restarts on persistent failure and give the operator a recovery step.
+Reuse [01’s Mac runtime](01-reader.md#start-and-stop-the-mac-process) and command from the trusted installation. Run `./mr-review serve` with the designated checkout and other authorized worktrees configured explicitly. Keep the tools in `MrReview/Tools`. The job owns process restart. The Swift service owns readiness, requests and shutdown. A running job can still be waiting on the Keychain or recovering its store. Show those states in local status. Limit repeated restarts on persistent failure and give the operator a recovery step.
 
 Add opt-in `launchd` supervision for the Swift executable. Start with a per-user LaunchAgent on the Mac mini. Document login requirements, trusted executable and checkout paths, Keychain availability, setup, status, graceful stop, restart and removal alongside `./mr-review`. Keep foreground operation available. Exercise logout, reboot and a crash during a save. Suspend automatic restart for direct CLI access that needs [exclusive store ownership](SYNC.md#what-swiftdata-stores). Check [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) independently. Prevent a surviving proxy from exposing another process that reuses a port. Preserve unrelated routes. Document any login or recovery steps. Exclude public Funnel and a LAN listener.
 

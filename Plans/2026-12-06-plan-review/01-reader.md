@@ -62,7 +62,7 @@ Keep dependencies pointing from UI to Core. The app wires their public entry poi
 #### Start the app with LifecycleKit
 
 1. Select the runtime once per process. The regular runtime owns the process model and one `LifecycleRunner` for the client session. Inject both into each window. Keep visibility, navigation, selection and pending links in the receiving scene. [Where entry point](../../Where/Where/Sources/WhereApp.swift) · [Regular runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift)
-2. Build a typed launch plan with LifecycleKit. Open or migrate the protected device store through its isolated owner, restore local pairing and cache state, and construct the session with its services. Return the session to the ready destination. [LifecycleKit](../../Shared/LifecycleKit/README.md)
+2. Build a typed launch plan with LifecycleKit. Check the local format and open the protected device store through its isolated owner, restore local pairing and cache state, and construct the session with its services. Return the session to the ready destination. [LifecycleKit](../../Shared/LifecycleKit/README.md)
 3. Start the runner once with `.undetermined`. Until a scene becomes active, run only background-safe steps. On genuine aggregate activation, call `enterForeground()` even if the session is already ready. Recheck activity and session identity after suspension. Each scene supplies its own presentation visibility. [LifecycleKit contracts](../../Shared/LifecycleKit/AGENTS.md)
 4. Render the runner’s progress, applicable gates, terminal failure and ready session through LifecycleKitUI’s `LifecycleContainer`. Let a first launch reach pairing. A temporarily unreachable Mac is a recoverable session state. Allow permitted cached reading and label freshness while reconnecting. A failed required launch step shows the failure and recovery instructions for relaunch. [LifecycleKitUI](../../Shared/LifecycleKitUI/README.md)
 5. Retain an incoming link through startup and pairing. Verify its service, scope and target before revealing content in that scene. Without a destination, open the plan library in 01 and the inbox from 04e. Coalesce refresh work for windows on the same authorized scope. Closing one window must preserve another window’s work and durable sends.
@@ -82,7 +82,7 @@ Start with one heading and one diagram. Read both through the real service, stop
 | Part | Responsibility |
 | --- | --- |
 | Portable review rules | Share document identities, validation and review rules as Swift values. Let Core and the Mac tools consume them. Build the Git validator independently of SwiftData and app frameworks for lightweight CI. |
-| MrReviewAPI | Share versioned `Codable`, `Sendable` request and response values, errors, stable IDs and compatibility fixtures. Keep persistence models private. |
+| MrReviewAPI | Share `Codable`, `Sendable` request and response values, errors, stable IDs and the exact build check. Keep persistence models private. |
 | MrReviewServiceCore | Share Mac operations and their dependencies across local commands and the server. Import the portable rules. Keep HTTP, process startup and client presentation outside this library. |
 | MrReviewServer | Adapt authenticated [Hummingbird](https://github.com/hummingbird-project/hummingbird) requests and [WebSocket upgrades](https://github.com/hummingbird-project/hummingbird-websocket) to scoped operations. Translate results into API values. |
 | MrReviewCLI | Keep `./mr-review` as the public entry point. Share Mac operations for reading the checkout, validating and later recording changes. The CLI must work when the app and listener are stopped. |
@@ -111,7 +111,7 @@ Keep validation, access decisions, expected versions and recovery in the operati
 
 Use typed Swift steps. For example, opening the store requires proof of exclusive ownership. Only a recovered set of services can start serving requests. Follow Where’s explicit ordering and terminal [shutdown contract](../../Where/WhereCore/Sources/WhereShutdownable.swift). Use one [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) service group to handle signals and supervise the listener, observation and later workers. Keep signal handling active through startup. Run blocking work away from the coordinator.
 
-1. Validate trusted configuration and selection. Acquire private store ownership before opening or migrating it. Load service identity and grants. Allow a fresh installation to pair locally.
+1. Validate trusted configuration and the checkout. Acquire private store ownership before checking its format and opening it. Load service identity and grants. Allow a fresh installation to pair locally.
 2. Build the services, recover outstanding operations as they are introduced and reconcile selected sources. Cover edits during startup with observation and a rescan. Keep uncertain deliveries pending reconciliation. An unavailable optional source can report stale data without disabling local reading.
 3. Admit requests and report ready only after required recovery, access checks and listener binding succeed. Give the local operator the failed step and remedy on error. Unwind partial setup in reverse order, preserve durable data and exit unsuccessfully. Never report readiness just because the process exists.
 4. On interrupt, termination or a required task failure, stop admission and new dispatch. Close subscriptions, cancel and await owned tasks and child processes, and finish or leave recoverable writes. Bound the drain. Keep exclusive ownership until all store users finish or the process exits. Repeated stop requests are safe. Return to the caller. Supervised restart belongs to [05](05-tailscale.md#run-the-same-service-under-launchd).
@@ -126,7 +126,11 @@ Allow only fixed operation and stage names, timings, counts and safe outcomes. S
 
 #### Persist the first read
 
-Implement the read-only portion of [the SwiftData design](SYNC.md#what-swiftdata-stores). Persist the service’s selection, change history and continuity information. Give each app its own protected cache and cursor. Define versioned schemas and shared container factories for production, isolated tests and inspection. Introduce later records with their owning phases.
+Implement the read-only portion of [the SwiftData design](SYNC.md#what-swiftdata-stores). Persist the service’s checkout, review identities, grants, change history and continuity information. Give each app its own protected cache and scoped cursors. Identify the private store format and share container factories across production, isolated tests and inspection. Introduce later records with their owning phases.
+
+Apply the [exact build check](06-api.md#require-the-same-build) from the first pairing. Require the same build ID across the app, service and commands that use private state. Check before accepting regular requests, socket upgrades and forwarded commands, including after reconnect. A direct private command checks exclusive ownership, the registered build and the local format before use. Checkout-only operations remain independent of a running host. Reject mismatches, show what to install and suspend replay. An unavailable service or mismatched build never triggers erasure.
+
+These personal pre-release installations can use [an explicit reset](06-api.md#reset-private-state) for breaking private formats. Warn what will be lost, including any unsent work once writes exist. Stop work using that store and acquire exclusive access before clearing it. Discard affected pairings, cursors and pending operations. Reestablish trust and rescan from scratch. A reset must leave the checkout, Git history and GitHub records intact. No migration or mixed-build support is required. Ordinary interruption still requires recovery.
 
 Follow Where’s [runtime selection](../../Where/Where/Sources/AppDelegate.swift) and [Inspector runtime](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift). In DEBUG, offer **Inspect on next launch** and a way back on the next restart. Make the choice reachable from launch failure as well as the running app. Use `InspectorModeController` before constructing either runtime. Finish pending recovery erasures first. If cleanup fails, stay in Inspector. Boot directly to `InspectorView` without opening the regular session, pairing or starting sync. This must work even when normal startup fails.
 
@@ -159,12 +163,12 @@ Build a read-only JSON REST interface with bounded responses. Give each review a
 | Read | Minimum response |
 | --- | --- |
 | Library | Authorized reviews with stable IDs, titles, availability and a cursor for additions, changes and removals |
-| Review | Protocol version, authorized series identity, ordered pages and a digest for this draft |
+| Review | Matching build ID, authorized series identity, ordered pages and a digest for this draft |
 | Page at a digest | Ordered native content blocks, inline formatting, source locations, section and figure IDs, accessible text, safe links and focus placements with reasons |
 | Asset at the same digest | Declared type, size, verified bytes or a bounded preview, and source or fallback information |
 | Refresh | Identify changed input or an unavailable selection. Reject mixed reads across drafts and offer reload. |
 
-Parse once on the Mac. Keep original bytes alongside the series-relative document map so [02](02-history.md) can supply captured inputs. Preserve enough source ranges for later selection and thread placement. The app receives content data and stable identities. It owns layout, navigation and transient interaction state. Keep the server independent of window sizes and platform styling. The CLI uses the same underlying operations directly, including later validation and writes when the listener is stopped. Add authenticated operations alongside each later phase. [06](06-api.md) tests compatibility across releases.
+Parse once on the Mac. Keep original bytes alongside the series-relative document map so [02](02-history.md) can supply captured inputs. Preserve enough source ranges for later selection and thread placement. The app receives content data and stable identities. It owns layout, navigation and transient interaction state. Keep the server independent of window sizes and platform styling. The CLI uses the same underlying operations directly, including later validation and writes when the listener is stopped. Add authenticated operations alongside each later phase. [06](06-api.md) exercises the build check and reset on installed devices.
 
 #### Define the series inputs
 
@@ -188,7 +192,7 @@ Implement the read path of the [sync design](SYNC.md#catch-up-without-a-gap) now
 2. Serve an initial inventory with its matching cursor, then bounded pages of changes since a cursor. Label removals, next position, whether more pages remain and when to start fresh. Return exact versions or an explicit stale result. Never issue a cursor newer than the represented inventory.
 3. Authenticate the WebSocket with the same service and grants as REST. Notify after a change is fetchable. Bound message size and reconnect with backoff. Close revoked sessions. Treat incoming signals solely as reasons to pull. Never accept commands or document mutations on that channel.
 4. Persist a protected SwiftData app cache scoped to the pairing and selection, excluded from cloud backup. Stage each page with its cursor atomically. Keep the previous view until the inventory is coherent. Restart from a fresh snapshot if a required version disappears during paging. Limit retained bytes. Show missing or evicted content explicitly. Reopen cached pages after a cold launch offline with a last-sync label. Discard inaccessible data on detected revocation. Preserve the last consistent view on transient failure.
-5. Serialize pulls. Catch up after subscribing, on wake and reconnect, on request and periodically while active. Repeat if another hint arrived during a pull. On reset replace the inventory from an authorized snapshot. Reject late results after selection or pairing changes. Keep pinned views labeled and restore reading position when adopting newer content.
+5. Serialize pulls. Catch up after subscribing, on wake and reconnect, on request and periodically while active. Repeat if another hint arrived during a pull. On cursor expiry replace the inventory from an authorized snapshot. Reject late results after selection or pairing changes. Keep pinned views labeled and restore reading position when adopting newer content.
 
 #### Open the same destination from chat
 
@@ -253,6 +257,7 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both app layouts. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
 | R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
+| R-10, R-23 | Try a mismatched app, forwarded CLI and socket reconnect. Cancel a private format reset, then confirm it in a disposable installation. | Mismatch explains how to align builds. Rejected attempts and cancellation leave data intact. Reset invalidates affected trust and cursors, preserves checkout bytes and permits a fresh start. Repeat with pending work in 03. |
 | R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
 | R-23 | Cold-open a link before pairing. Finish local setup offline before the first activation, then interrupt foreground promotion. Open two real Catalyst windows on different passages. Close one during refresh. Exercise required-step failure and Inspector separately. | One regular session owns the store and sync work. Startup and failure are visible. The original window opens its pending link once. The other retains its own destination. Inspector shows the saved read on iOS and Catalyst. A regular relaunch reopens the cache. A late result from a retired session cannot replace the new view. |
 | R-24 | Mount the real Broadway root through the module boundary. Change traits and a theme override in place. Compare a focus mark in the reader, a presented surface and a UIKit host. | Each follows its own root, including at accessibility sizes. A nondefault value reaches the rendered component. This catches a second linked copy of Broadway silently falling back to defaults. Selection survives. Review light and dark snapshots and exercise native controls on both platforms. |
@@ -282,7 +287,7 @@ Exercise the Mac executable from a terminal without an app lifecycle. Test a fai
 
 ## Recovery
 
-Stop only the service you started. A restart may change its address. Reconnect through trusted settings and verify identity before retrying. Revoke lost credentials. Preserve the requested destination when possible and offer the labeled source when unavailable. Leave corrupt or unsupported input and stores intact. Follow [store recovery](SYNC.md#what-swiftdata-stores) before attempting a reset. Check for accidental generated files before publication. Markdown stays usable without the app.
+Stop only the service you started. A restart may change its address. Reconnect through trusted settings and verify identity before retrying. Revoke lost credentials. Preserve the requested destination when possible and offer the labeled source when unavailable. Leave corrupt inputs intact. Follow [store recovery](SYNC.md#what-swiftdata-stores) on ordinary failures. Use the explicit private reset only after accepting the loss. Check for accidental generated files before publication. Markdown stays usable without the app.
 
 ## Decisions and revisions
 
@@ -304,13 +309,13 @@ December 6, 2026 · [Q-29](README.md#shared-tooling-guidance) uses the first rea
 
 December 6, 2026 · [Q-30](README.md#mac-service-guidance) proposes a shared Mac service library. Verify native logging support, startup failure and exclusive ownership in the first end-to-end read.
 
-December 6, 2026 · The owner approved the review findings. [Serve the checkout](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group product sources](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [separate plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). Exercise the Git boundary and carry the input map into 02.
+December 6, 2026 · The owner approved the review findings. [Serve the checkout](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660), [group product sources](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018) and [separate plan and PR links](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456). The personal pre-release requires matching builds and allows deliberate private resets. Exercise the Git boundary and carry the input map into 02.
 
 ## Progress and evidence
 
 - [ ] Update author guidance and verify CI selection.
 - [ ] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
-- [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
+- [ ] Prove the shared target, matching builds, reset, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
 - [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
 - [ ] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
 - [ ] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.

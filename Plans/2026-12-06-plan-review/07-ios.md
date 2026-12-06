@@ -1,7 +1,7 @@
 # 07 — Deliver Mr Review on iOS and Mac Catalyst
 
 - **Status** outline
-- **Depends on** [06 — Independent upgrades](06-api.md)
+- **Depends on** [06 — Match builds and reset private state](06-api.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
 Start a review on the Mac with a keyboard and a wide window. Continue on the phone, enlarge a diagram and reply. Back at the desk, find the same conversation beside the same change. Finish the one native app introduced in 01 and exercised on a phone in 05. Adapt controls to each input method while retaining the same review and authorization rules.
@@ -64,8 +64,8 @@ Check the actual bundled resource in an [app-hosted test](../../Where/Where/Test
 
 Keep the [single target](README.md#product-name-and-identifiers) in [Apps/Project.swift](../../Apps/Project.swift). The proposal uses `MrReview` and base bundle ID `com.stuff.mrreview`. Check the generated identifiers, signing, entitlements, API connectivity and scheme registration on each installed product. [RegionViewer](../../Where/RegionViewer/README.md#running-it) demonstrates opting into Catalyst per target and documents an SDK mismatch that can break launch. Launch on the intended Mac even when compilation succeeds.
 
-Use [target and distribution guidance](../../.agents/references/targets.md) to select private installation and update steps. Verify any existing installer against this product and destination before promising support. Keep a working local Mac installation independent of Tailscale. Document clean install, upgrade, reconnection, recovery and removal. No public store release is required.
+Use [target and distribution guidance](../../.agents/references/targets.md) to select private installation and update steps. Verify any existing installer against this product and destination before promising support. Keep a working local Mac installation independent of Tailscale. Document how to install matching builds, identify a mismatch and reconnect. Rehearse [reset and re-pairing](06-api.md#reset-private-state) for a breaking store change. Include removal steps. No public store release is required.
 
 ## Resume point
 
-Use the physical trial from 05 to settle remaining [Q-09](README.md#later-decisions) choices about devices and distribution with the owner. After 06, expand with actual compatibility limits, signing steps and platform acceptance cases. Regenerate through `./ide --no-open` and select tests and snapshots through [running-tests](../../.agents/skills/running-tests/SKILL.md). Record native Mac launch, simulator results, matched captures, accessibility checks and off-LAN physical-device evidence separately. No app has been delivered by this plan.
+Use the physical trial from 05 to settle remaining [Q-09](README.md#later-decisions) choices about devices and distribution with the owner. After 06, expand with the tested update procedure, signing steps and platform acceptance cases. Regenerate through `./ide --no-open` and select tests and snapshots through [running-tests](../../.agents/skills/running-tests/SKILL.md). Record native Mac launch, simulator results, matched captures, accessibility checks and off-LAN physical-device evidence separately. No app has been delivered by this plan.

@@ -107,7 +107,7 @@ After 07, use the actual native diff, rules and API to choose the smallest commo
 - Reproduce #263 on both platforms. Change only a case, remove a property, split a step and rename a folder in disposable fixtures. Exercise raw TLA+, PlusCal, overlapping rules, one-sided data and unsupported syntax. Confirm expected changes are visible and all source coordinates survive a round trip.
 - Import matching, stale, truncated and deliberately wrong evidence. Reproduce both named violations and all four bounded passes. Verify the final changed values against the logs. Exercise a loop, a missing state, large inputs, an untrusted dependency and a generated location with no source map.
 - Switch sides in the #263 comparison at a fixed viewport size. Check that matched nodes stay put and source links identify the correct side. Separately step through the eight-state example and check that highlights and variable changes follow the selection wherever a mapping exists. Repeat from an authorized cache without fetching scripts.
-- Use a tiny second test reader, such as a JSON key comparison, to prove discovery, transport, fallback and source selection are reusable without adding a second product viewer. Test older clients, offline use, revoked access, focus, folds, draft preservation, handoff and VoiceOver. Verify opening a view makes no review writes.
+- Use a tiny second test reader, such as a JSON key comparison, to prove discovery, transport, fallback and source selection are reusable without adding a second product viewer. Test an unavailable viewer in a matching build, offline use, revoked access, focus, folds, draft preservation, handoff and VoiceOver. Verify opening a view makes no review writes.
 
 ## Resume point
 
