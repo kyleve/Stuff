@@ -2,6 +2,14 @@ import Foundation
 import MrReviewAPI
 import Synchronization
 
+/// Only independently verified entries are visible. With an issue, callers
+/// can open explicit IDs but cannot infer that any entry is the latest.
+public struct ValidatedHistory: Sendable {
+    public let revisions: [ReviewRevision]
+    public let digest: String?
+    public let issue: String?
+}
+
 final class HistoryCache: Sendable {
     let verified = Mutex<[String: ArchiveProof]>([:])
 }
@@ -17,15 +25,26 @@ extension PlanLibrary {
     }
 
     public func historyDigest(series: String) throws -> String? {
+        let history = try reviewHistory(series: series)
+        if let issue = history.issue {
+            throw DocumentError.invalid(issue)
+        }
+        return history.digest
+    }
+
+    public func reviewHistory(series: String) throws -> ValidatedHistory {
         let archive = try Archive(series: directory(series: series), name: series)
         if let previous = historyCache.verified.withLock({ $0[series] }),
-           try archive.matches(previous)
+           archive.matches(previous)
         {
-            return previous.digest
+            return previous.history
         }
-        let proof = try archive.proof()
+        let history = try archive.reviewHistory()
+        // A damaged sibling can be repaired without changing the surviving
+        // entries. Always rediscover it on the next poll.
+        let proof = try archive.proof(for: history)
         historyCache.verified.withLock { $0[series] = proof }
-        return proof?.digest
+        return history
     }
 
     public func read(series: String, revision: String) throws -> SeriesSnapshot {

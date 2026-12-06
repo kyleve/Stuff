@@ -140,6 +140,7 @@ extension Fixture {
             let order = [a.id, c.id, b.id]
             let d = try left.publish("D", request: request, order: order, base: b.id)
             #expect(d.order == order + [d.id])
+            #expect(d.changes == request.changes)
             let e = try left.publish("E")
             #expect(e.order == d.order + [e.id])
             #expect(try left.publish("D", request: request, order: order, base: b.id) == d)
@@ -249,5 +250,69 @@ extension Fixture {
         #expect(throws: DocumentError.self) { try library.historyDigest(series: fixture.name) }
         try FileManager.default.removeItem(at: extra)
         #expect(try library.historyDigest(series: fixture.name) == digest)
+    }
+}
+
+@Test func exposesOnlyVerifiedAncestorsWhenLaterCopiesBreakAndDiscoversRepairs() throws {
+    try withCheckout { fixture in
+        let library = try PlanLibrary(root: fixture.root)
+        let name = fixture.name
+        let first = try fixture.publish("Start")
+        let firstOnly = try library.reviewHistory(series: name)
+        #expect(first.changes.map(\.path) == ["README.md"])
+        #expect(first.changes.first?.parent == nil)
+        try fixture.write("README.md", "# Next")
+        let request = try library.prepare(series: name)
+        let second = try fixture.publish("Update", request: request)
+        #expect(second.changes == request.changes)
+        let third = try fixture.publish("Further review")
+        let valid = try library.reviewHistory(series: name)
+        #expect(valid.issue == nil)
+        #expect(valid.revisions == [first, second, third])
+        let copy = fixture.folder(second).appendingPathComponent("files/README.md.source")
+        let bytes = try Data(contentsOf: copy)
+        try FileManager.default.removeItem(at: copy)
+        let damaged = try library.reviewHistory(series: name)
+        #expect(damaged.issue != nil)
+        #expect(damaged.revisions == [first])
+        #expect(damaged.digest != nil && damaged.digest != firstOnly.digest && damaged
+            .digest != valid.digest)
+        #expect(throws: DocumentError.self) { try library.history(series: name) }
+        #expect(throws: DocumentError.self) { try library.check(series: name) }
+        try bytes.write(to: copy)
+        let repaired = try library.reviewHistory(series: name)
+        #expect(repaired.issue == nil)
+        #expect(repaired.digest == valid.digest)
+        try FileManager.default.removeItem(at: fixture.folder(first))
+        let unavailable = try library.reviewHistory(series: name)
+        #expect(unavailable.revisions.isEmpty)
+        #expect(unavailable.digest == nil && unavailable.issue != nil)
+    }
+}
+
+@Test func limitsExpandedChangesAcrossManyParents() throws {
+    let inputs = (0 ..< 400).map { StoredInput(
+        path: "chart-\($0).csv",
+        owner: "current",
+        digest: String(repeating: "a", count: 64),
+    ) }
+    let parents = (0 ..< 50).map { index in
+        RevisionEntry(
+            format: 1,
+            series: "fixture",
+            id: "parent-\(index)",
+            title: "Review",
+            author: "Owner",
+            created: .distantPast,
+            digest: "",
+            parents: [],
+            base: nil,
+            order: [],
+            inputs: [],
+            logDigest: "",
+        )
+    }
+    #expect(throws: DocumentError.self) {
+        try RevisionEntry.changes(parents: parents, inputs: inputs)
     }
 }

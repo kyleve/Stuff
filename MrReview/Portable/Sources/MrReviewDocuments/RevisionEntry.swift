@@ -1,12 +1,7 @@
 import Foundation
 import MrReviewAPI
 
-public struct RevisionChange: Codable, Hashable, Sendable {
-    public let path: String
-    public let parent: String?
-    public let before: String?
-    public let after: String?
-}
+public typealias RevisionChange = ReviewInputChange
 
 /// Serialize this privately before drafting the explanation. Reuse exactly the
 /// same request after an interruption. The machine registration stays out of Git.
@@ -102,8 +97,9 @@ struct RevisionEntry: Codable {
         inputs: [StoredInput],
         parents: [RevisionEntry],
         names: [String: String],
+        changes: [RevisionChange],
     ) throws -> String {
-        let changed = Set(changes(parents: parents, inputs: inputs).map(\.path))
+        let changed = Set(changes.map(\.path))
         guard !changed.isEmpty else { return "" }
         let safeURL = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/-._~"))
         var lines = ["", "", "## Changed sources", ""]
@@ -130,6 +126,7 @@ struct RevisionEntry: Codable {
         log: Data,
         names: [String: String],
         entries: [RevisionEntry],
+        changes: [RevisionChange],
     ) throws -> ReviewRevision {
         let header = try Self.header(
             id: id,
@@ -140,7 +137,12 @@ struct RevisionEntry: Codable {
             base: base,
             names: names,
         )
-        let footer = try Self.sources(inputs: inputs, parents: entries, names: names)
+        let footer = try Self.sources(
+            inputs: inputs,
+            parents: entries,
+            names: names,
+            changes: changes,
+        )
         let body = log.dropFirst(header.utf8.count)
         guard Identity.digest(log) == logDigest, log.starts(with: header.utf8),
               body.suffix(footer.utf8.count).elementsEqual(footer.utf8),
@@ -156,27 +158,43 @@ struct RevisionEntry: Codable {
             parents: parents,
             base: base,
             order: order,
+            changes: changes,
         )
     }
 
-    static func changes(parents: [RevisionEntry], inputs: [StoredInput]) -> [RevisionChange] {
+    static func changes(
+        parents: [RevisionEntry],
+        inputs: [StoredInput],
+    ) throws -> [RevisionChange] {
         let current = Dictionary(uniqueKeysWithValues: inputs.map { ($0.path, $0.digest) })
         let bases: [RevisionEntry?] = parents.isEmpty ? [nil] : parents
-        return bases.flatMap { parent -> [RevisionChange] in
+        // A merge can repeat the same large set of paths against many tips.
+        // Bound the expanded summary while deriving it from the inventories.
+        var remaining = metadataLimit - 2
+        var result: [RevisionChange] = []
+        let encoder = JSONEncoder()
+        for parent in bases {
             let old = Dictionary(uniqueKeysWithValues: (parent?.inputs ?? []).map { (
                 $0.path,
                 $0.digest,
             ) })
-            return Set(old.keys).union(current.keys).sorted().compactMap { path in
-                guard old[path] != current[path] else { return nil }
-                return RevisionChange(
+            for path in Set(old.keys).union(current.keys).sorted()
+                where old[path] != current[path]
+            {
+                let change = RevisionChange(
                     path: path,
                     parent: parent?.id,
                     before: old[path],
                     after: current[path],
                 )
+                remaining -= try encoder.encode(change).count + 1
+                guard remaining >= 0
+                else { throw DocumentError.invalid("Expanded parent comparisons exceed 2 MiB.")
+                }
+                result.append(change)
             }
         }
+        return result
     }
 
     static func requireReasons(_ explanation: String, changes: [RevisionChange]) throws {

@@ -242,3 +242,34 @@ import Testing
     #expect(snapshot.inputs.count == 1)
     #expect(!snapshot.content.issues.isEmpty)
 }
+
+@Test func boundsOptionalSourceAcrossEscapedAssetsWithoutLosingInputs() throws {
+    try withCheckout { fixture in
+        try fixture.write("README.md", """
+        # Chart
+
+        ## Review inputs
+
+        - [One](one.csv)
+        - [Two](two.csv)
+        - [Quoted](quoted.csv)
+        - [More quotes](more.csv)
+        - [Small](small.txt)
+        """)
+        let large = String(repeating: "1", count: 13 * 1024 * 1024)
+        try fixture.write("one.csv", large)
+        try fixture.write("two.csv", large)
+        let quoted = String(repeating: "\"", count: 1_100_000)
+        try fixture.write("quoted.csv", quoted)
+        try fixture.write("more.csv", quoted)
+        try fixture.write("small.txt", "Still fits")
+        let snapshot = try fixture.read()
+        #expect(snapshot.inputs.count == 6)
+        #expect(snapshot.content.issues.isEmpty)
+        #expect(snapshot.content.assets.compactMap { $0.source == nil ? nil : $0.path } == [
+            "quoted.csv",
+            "small.txt",
+        ])
+        #expect(try JSONEncoder().encode(snapshot.content).count < 4 * 1024 * 1024)
+    }
+}

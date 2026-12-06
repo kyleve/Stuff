@@ -182,6 +182,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
     public let digest: String
     public let issue: String?
     public let historyDigest: String?
+    public let historyIssue: String?
 
     public init(
         id: String,
@@ -190,6 +191,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
         digest: String,
         issue: String? = nil,
         historyDigest: String? = nil,
+        historyIssue: String? = nil,
     ) {
         self.id = id
         self.title = title
@@ -197,6 +199,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
         self.digest = digest
         self.issue = issue
         self.historyDigest = historyDigest
+        self.historyIssue = historyIssue
     }
 }
 

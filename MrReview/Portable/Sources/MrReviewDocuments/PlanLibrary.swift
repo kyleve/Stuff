@@ -232,6 +232,19 @@ enum SeriesMap {
         var descriptors: [ReviewAsset] = []
         var embedded: Set<String> = []
 
+        // Source is optional on the wire. Count JSON escaping too, since a
+        // small quoted CSV can expand far beyond its original byte count.
+        // The full bytes always stay in the input map and named archive.
+        var sourceBudget = 4 * 1024 * 1024
+        func inlineSource(_ data: Data) -> String? {
+            guard data.count <= sourceBudget, let text = String(data: data, encoding: .utf8),
+                  let encoded = try? JSONEncoder().encode(text) else { return nil }
+            let size = encoded.count + ",\"source\":".utf8.count
+            guard size <= sourceBudget else { return nil }
+            sourceBudget -= size
+            return text
+        }
+
         func addAsset(path: String, data: Data, type: String) {
             let id = Reference.assetID(path)
             assets[id] = data
@@ -242,7 +255,7 @@ enum SeriesMap {
                 digest: Identity.digest(data),
                 mediaType: type,
                 byteCount: data.count,
-                source: textual ? String(data: data, encoding: .utf8) : nil,
+                source: textual ? inlineSource(data) : nil,
             ))
         }
         var cursor = 0

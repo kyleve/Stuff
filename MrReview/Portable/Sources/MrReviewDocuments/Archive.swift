@@ -8,6 +8,7 @@ final class Archive {
     private let versions: FileTree?
     private var staged: (id: String, directory: FileTree)?
     private var duplicates: Set<String> = []
+    private var rejected: Set<String> = []
     private var metadataRemaining = 64 * 1024 * 1024
     private(set) var names: [String: String] = [:]
     private(set) var entries: [String: RevisionEntry] = [:]
@@ -70,6 +71,27 @@ final class Archive {
         for id in names.keys.sorted() where entries[id] == nil {
             _ = try read(id)
         }
+        return try ordered(requireSingleTip: requireSingleTip)
+    }
+
+    func reviewHistory() throws -> ValidatedHistory {
+        var issue: String?
+        for id in names.keys.sorted() where entries[id] == nil {
+            do { _ = try read(id) }
+            catch {
+                issue = "Some named revisions could not be verified. Run mr-review check before relying on the timeline."
+            }
+        }
+        let verified = try ordered(requireSingleTip: false)
+        let fields = checksums.values.sorted() + (issue == nil ? [] : ["incomplete"])
+        return ValidatedHistory(
+            revisions: verified,
+            digest: verified.isEmpty ? nil : Identity.key(fields),
+            issue: issue,
+        )
+    }
+
+    private func ordered(requireSingleTip: Bool) throws -> [ReviewRevision] {
         if let only = tips.first, tips.count == 1 {
             return try entry(only).order.map(revision)
         }
@@ -104,6 +126,7 @@ final class Archive {
                     }
                 } else if id == target || entries[id] == nil {
                     guard RevisionEntry.validID(id), !duplicates.contains(id),
+                          !rejected.contains(id),
                           visiting.insert(id).inserted
                     else {
                         throw DocumentError.invalid("Invalid, duplicate or cyclic revision.")
@@ -115,6 +138,9 @@ final class Archive {
                     }
                 }
             } catch {
+                // Every unfinished descendant depends on this failed input.
+                // Do not retry the same damaged ancestry for each sibling.
+                rejected.formUnion(visiting)
                 throw DocumentError.invalid("\(names[id] ?? id): \(error.localizedDescription)")
             }
         }
@@ -143,7 +169,7 @@ final class Archive {
     private func accountForMetadata(_ count: Int) throws {
         metadataRemaining -= count
         guard metadataRemaining >= 0
-        else { throw DocumentError.invalid("Revision logs and inventories exceed 64 MiB.") }
+        else { throw DocumentError.invalid("Revision metadata exceeds 64 MiB.") }
     }
 
     private func verify(_ pending: Pending) throws -> SeriesSnapshot {
@@ -175,11 +201,10 @@ final class Archive {
         try directory.requireFiles(owned)
         let log = try directory.read(RevisionEntry.log, limit: RevisionEntry.metadataLimit)
         try accountForMetadata(log.count)
-        let summary = try item.revision(log: log, names: names, entries: parents)
-        try RevisionEntry.requireReasons(
-            summary.explanation,
-            changes: RevisionEntry.changes(parents: parents, inputs: item.inputs),
-        )
+        let changes = try RevisionEntry.changes(parents: parents, inputs: item.inputs)
+        try accountForMetadata(JSONEncoder().encode(changes).count)
+        let summary = try item.revision(log: log, names: names, entries: parents, changes: changes)
+        try RevisionEntry.requireReasons(summary.explanation, changes: changes)
         let byPath = Dictionary(uniqueKeysWithValues: item.inputs.map { ($0.path, $0) })
         let snapshot = try SeriesMap.read(paths: paths) { path, limit in
             guard let input = byPath[path]
@@ -243,14 +268,13 @@ extension SeriesSnapshot {
 /// Repeated service polls can skip parsing only after proving the exact
 /// validated file set still exists and every byte still matches.
 struct ArchiveProof: Sendable {
-    let digest: String
+    let history: ValidatedHistory
     let files: [String: [String: String]]
 }
 
 extension Archive {
-    func proof() throws -> ArchiveProof? {
-        _ = try loadAll(requireSingleTip: false)
-        guard !entries.isEmpty else { return nil }
+    func proof(for history: ValidatedHistory) throws -> ArchiveProof? {
+        guard history.issue == nil, !entries.isEmpty else { return nil }
         var files: [String: [String: String]] = [:]
         for (id, item) in entries {
             guard let name = names[id], let checksum = checksums[id] else {
@@ -262,10 +286,19 @@ extension Archive {
             }
             files[name] = expected
         }
-        return ArchiveProof(digest: Identity.key(checksums.values.sorted()), files: files)
+        return ArchiveProof(history: history, files: files)
     }
 
-    func matches(_ proof: ArchiveProof) throws -> Bool {
+    func matches(_ proof: ArchiveProof) -> Bool {
+        do { return try sameFiles(as: proof) }
+        catch {
+            // Revalidate from scratch so missing bytes appear as damaged
+            // history while other verified entries remain readable.
+            return false
+        }
+    }
+
+    private func sameFiles(as proof: ArchiveProof) throws -> Bool {
         guard duplicates.isEmpty, Set(names.values) == Set(proof.files.keys),
               let versions else { return false }
         for (name, expected) in proof.files {

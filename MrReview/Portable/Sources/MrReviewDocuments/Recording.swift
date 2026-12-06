@@ -42,12 +42,8 @@ extension PlanLibrary {
             let item = try archive.entry(request.id)
             let existing = try archive.revision(request.id)
             let choices = try archive.choices(parents: item.parents, order: order, base: base)
-            let changes = try RevisionEntry.changes(
-                parents: item.parents.map(archive.entry),
-                inputs: item.inputs,
-            )
             guard item.parents == request.parents, item.digest == request.digest,
-                  request.changes == changes,
+                  request.changes == existing.changes,
                   item.title.utf8.elementsEqual(title.utf8),
                   item.author.utf8.elementsEqual(author.utf8),
                   existing.explanation.utf8.elementsEqual(explanation.utf8),
@@ -90,6 +86,7 @@ extension PlanLibrary {
             inputs: inputs,
             parents: request.parents.map(archive.entry),
             names: names,
+            changes: request.changes,
         )
         let log = Data((header + explanation + footer).utf8)
         let item = RevisionEntry(
