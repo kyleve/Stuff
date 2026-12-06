@@ -1,0 +1,43 @@
+# 03 — Keep the conversation attached
+
+- **Status** outline
+- **Depends on** [02 — History](02-history.md)
+- **Shared context** [Reader sketch](README.md) and [sample Git diff](README.md#what-goes-into-git)
+
+A reviewer selects a sentence, posts a question and closes the laptop. When they return, the agent may have replaced the entire paragraph. The question still belongs to the original words. Losing the highlight must never make the review look finished.
+
+This step gives [US-02, US-03 and US-04](README.md#user-stories) the conversation and owner controls in [R-05, R-06 and R-08](README.md#requirements). [04](04-review.md) connects them to requested batches and completion. Preserve [X-01 through X-03](README.md#not-required-and-explicitly-avoided) and [Q-01 through Q-06](README.md#questions-and-resolutions).
+
+## What the reviewer can do
+
+- Select text across inline formatting or choose a whole figure, table or section. Offer an accessible comment action without requiring a mouse selection. Show highlights and margin conversations with two-way focus. On narrow screens open a focused thread and return to the passage.
+- Reply, inspect the original, reattach, resolve or reopen. Distinguish people and agents. Keep resolved discussions searchable by browsing the full list. Filter by open, resolved or needing placement. Count across the series, including hidden pages and old versions.
+- Show the **current conversation** alongside any version, with each message's revision context labeled. Historical prose stays immutable. Selecting deleted text in a comparison targets the older side. Never imply a later reply existed in an earlier revision.
+- Confirm a save only after durable file replacement. Distinguish “Saving”, “Saved locally” and failure with retry that preserves typed text. Explain that review files will travel with the branch. Show commit and publication evidence only when known. Surface pending local changes even after the last resolution. Provide the exact batch request to copy, including the originating checkout, branch and series. Keep the local path out of tracked content. Pin an open session to that checkout and branch. On a switch, stop writes, retain unsent text and ask the owner to reopen the right branch.
+
+## What survives an edit
+
+Propose one Markdown file per stable thread ID under `review/threads/`. Put original page, heading context, exact quote with surrounding text or figure identity, and source revision at the top. For an unrecorded draft retain its digest and enough original excerpt or figure bytes to inspect the target later. A digest alone cannot recover a deleted figure. Avoid turning comments into named revisions.
+
+Append attributed, dated events with stable IDs for messages, placement changes, resolution and reopening. Preserve multiline text and code without letting message content masquerade as metadata. Derive current state from validated events. Initial state is open. An agent reply never clears it. Require owner reopening before further discussion of a resolved thread. Keep the original target after reattachment.
+
+| What happened | What the reader should do |
+| --- | --- |
+| Text moved intact | Restore the highlight only on a unique contextual match. Verify the quote even if an offset matches. |
+| Text repeats, a figure changed or the page vanished | Show the original in “Needs placement”. Offer an explicit new target. Keep the same state and ID. |
+| Two threads overlap | Let the reviewer reach each one without hiding either. |
+| A message or state cannot be parsed | Identify the file, preserve its bytes and report review as unknown until repaired. |
+
+Use the same local operations for the page and agent command. Reserve resolution for an explicit owner action. On a single-user checkout attribution is a workflow convention. Someone with filesystem access can edit Git files. Keep the server limited to known discussion actions, with the session, origin, request size and path controls in [01](01-reader.md). No arbitrary file writes, shell commands or credential access.
+
+## Evidence needed for refinement
+
+After 02, use the real reader's text mapping, figure identities and version layout to choose the anchor encoding and safe Markdown event grammar. Verify selection across emphasis, links, Unicode and repeated text in both browser engines. Check how to retain a deleted draft figure and distinguish it from a later one. These engineering choices do not change the owner decisions.
+
+Exercise a browser and agent writing to the same thread. Serialize under the series lock, re-read expected state and use operation IDs for retries. Reject stale actions with reload and draft recovery. Test interrupted replacement, lost acknowledgement, another tab resolving during reply, direct file edits between reads and invalid merge markers. Never acknowledge a lost message or discard a conflicting file. State the limits of uncoordinated editors. Reassess ordering with [the shared invariants](README.md#ordering-and-recovery).
+
+Demonstrate posting, restarting offline, moving and deleting a target, reattaching, replying, owner resolution and reopening. Inspect Git after each step. No browser action invokes the agent, commits or pushes. Use the saved fixture for [04](04-review.md). Keep the experimental UI clearly labeled until the completion check works.
+
+## Resume point
+
+December 6, 2026 · The owner selected immediate local persistence and explicit resolution. Execution has not started. After 02, expand this file and 04 together with the observed selection and write tests, command contract, recovery steps and acceptance matrix.

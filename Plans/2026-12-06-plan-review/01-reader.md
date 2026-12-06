@@ -1,0 +1,98 @@
+# 01 — Read a visual plan locally
+
+- **Status** ready
+- **Depends on** None
+- **Shared context** [Overview and reader sketch](README.md)
+
+A reviewer should be able to spot a missing failure path in a diagram, follow the requirement to a numbered plan and return to the same paragraph. An author should know which question the figure helps answer. This first delivery covers the live pages and authoring guidance. History and discussion follow separately.
+
+## Contract
+
+[US-01 and US-03](README.md#user-stories) need [R-01 and R-02](README.md#requirements). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). Keep the reader read-only here. No migration, embedded application code, hosting or changes to prototype commands. The proposed commands below are implementation targets.
+
+## Steps
+
+### 1. Give the skill a visual editing pass
+
+Update [develop-plan](../../.agents/skills/planning/references/develop-plan.md), [revise-plan](../../.agents/skills/planning/references/revise-plan.md) and the relevant prompts in [assets](../../.agents/skills/planning/assets/). Put durable authoring expectations in [Plans/AGENTS.md](../AGENTS.md). Keep invocation routes in [the skill](../../.agents/skills/planning/SKILL.md). Follow [guidance ownership](../../.agents/AGENTS.md) and [maintenance](../../.agents/references/agent-maintenance.md).
+
+Ask what a reader needs to judge at each consequential decision. Draw the missing branch in a flow, show ownership over time in a sequence, plot actual measurements with units and source data, or put comparable screens side by side. Match example, crop, axes and scale, and mark the change. Prefer simple text when it answers the question completely. Avoid diagram quotas.
+
+Use fenced Mermaid and relative, tracked figures with descriptive text. Distinguish proposals, observed behavior and illustrative data. State the takeaway, assumptions and omitted cases in prose. For a measured chart keep a small table or link the underlying data. Verify diagrams against requirements and inspect rendered output at narrow and wide sizes. On revision, update the visual, explanation and evidence together. Report any unrendered figure. Include a worked example in [Plans usage](../README.md).
+
+### 2. Make room for a new Markdown consumer before serving it
+
+[Tools/AGENTS.md](../../Tools/AGENTS.md#ci-selection) requires rendered inputs to leave the documentation shortcut. In [ci_changes.py](../../Tools/ci_changes.py) classify the repository's Plans tree as input. Test Markdown edits, moves into and out of it, mixed changes and unaffected documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Preserve the common decision for both providers. This deliberately costs full CI on plan changes under current policy. Record that cost when reviewing the first PR.
+
+Add a trusted `Tools/PlanReview` workspace to the root npm setup. Extend explicit web, CSS and TypeScript file lists in the root scripts and configs. Pin direct dependencies for Markdown, sanitization, Mermaid and bundling in the existing lockfile after checking compatibility with [.mise.toml](../../.mise.toml). Use the existing browser test dependencies. Follow [build guidance](../../.agents/references/build-system.md#attribution) for package and tool changes. Run `./attribution` and commit any report change. Keep caches and built pages ignored.
+
+### 3. Serve one series as data
+
+Run the proposed entry point from the repository root.
+
+```sh
+./plan-review serve Plans/2026-11-21-installer-snapshot-fixture
+```
+
+Use a thin root wrapper with help available before setup, [repository root discovery](../../Tools/repository.rb) and a foreground Node HTTP process using the pinned runtime. Print the verified loopback URL, checkout, selected series and stop instructions. Document startup, missing dependencies, port errors and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. On a planning handoff offer the working local link when the server is running and a restart command that survives the session.
+
+Build the trusted client from the workspace. Do not run Astro, MDX, plugins or build scripts from a series. Do not add a LAN flag. Bind only to loopback on an available port. Restrict Host and cross-origin access, frame embedding and caching of private responses. Establish a fresh local session from the launch link, exchange any bootstrap secret without logging or forwarding it, and require the session for document data. Recheck origins and require an anti-forgery token before any later write.
+
+Separate loading from display. Read the overview, numbered pages and supported relative figure inputs into a map keyed by series-relative paths, with source bytes and content digests. Give the renderer this map so [02](02-history.md) can supply historical bytes. Scope asset access to explicitly referenced local inputs. Reject traversal, encoded escapes, symlink components and special files, including during replacement. Bound read sizes. Never serve the checkout as a static directory. Show source paths for links outside the series, with an explicit repository link when available. Do not fetch remote embeds.
+
+### 4. Keep the document readable when a figure fails
+
+Render headings with deep links, tables, task lists, code, relative navigation, captions and accessible zoom. Keep the overview's order and links authoritative. Offer an outline and a reliable route back. Preserve location and focus on refresh. Detect changed files while the reader is open and offer to reload the live view. Missing files, invalid diagrams and unsupported formats get an explanation and safe source or alt text. Leave the rest usable.
+
+Escape raw HTML. Allow only safe link targets and sanitized output. Bundle the renderer and fonts or use system fonts offline. Isolate Mermaid and any SVG rendering from the reader origin, scripts, navigation and network access. Ignore author-supplied configuration that weakens these restrictions. Constrain oversized diagrams and show source on render failure. Give a keyboard path to each figure and a text equivalent. Keep stable page, section and figure identities available to callers. Defer exact selection mapping to 03.
+
+### 5. Verify the public path
+
+Use temporary fixture series in direct tests and through the command. Add workspace `check`, `test:unit` and `test:browser` scripts. Follow the [Flyover browser matrix](../../Shared/Flyover/Web/playwright.config.ts) for Chromium and WebKit. Include keyboard, touch and accessibility checks. Wire browser tests and failure artifacts into [web CI](../../.github/workflows/ci.yml), which currently runs only Flyover's browser script. Keep browser tests on the Node entry point to respect the [Node-only job guard](../../Tools/Tests/test_ci_workflows.py). Exercise the public wrapper in retained tool tests. Keep tool tests offline.
+
+## Acceptance and verification
+
+Run from the root after implementation. Record exact counts, revisions, captures and gaps.
+
+| Covers | Procedure | Evidence required |
+| --- | --- | --- |
+| R-01 | Use the revised skill on a disposable failure scenario. Inspect its diagram in Git and in the reader. Change the failure outcome and repeat. | Source, drawing, fallback and prose agree twice. A simple text-only decision remains concise. |
+| R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect at 390 and 1280 px. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
+| R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing session, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
+| Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Guards exercise the new files, browser runs execute, guidance and attribution agree. |
+
+```sh
+./sync-agents
+./sync-agents --check
+mise exec -- npm ci
+python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
+mise exec -- npm run lint
+mise exec -- npm run test:lint
+mise exec -- npm run check
+mise exec -- npm run test:unit --workspace Tools/PlanReview
+mise exec -- npx playwright install --only-shell chromium webkit
+mise exec -- npm run test:browser --workspace Tools/PlanReview
+./attribution --check
+```
+
+Run the [retained Ruby tests](../../Tools/README.md#testing) if adding a Ruby wrapper and `./shellcheck` for shell changes. Check the lockfile and report diff. The shared npm manifests are [installer fixture inputs](../../Tools/test_selection.py). Run `./test ToolsSnapshotTests --review` on macOS for changes affecting that renderer. Confirm help and startup from a fresh install.
+
+## Recovery
+
+Stop only the foreground process you started. Rebuild the trusted client from the locked install after interruption. Leave corrupt or unsupported input intact, name the affected path and continue with readable pages. Check the working tree for accidental generated files before publication. Markdown remains usable throughout rollout.
+
+## Decisions and revisions
+
+December 6, 2026 · The request prioritizes richer plans. Start at the authoring prompts and test existing material before depending on a new format. The dedicated command keeps arbitrary plan content outside the trusted build.
+
+## Progress and evidence
+
+- [ ] Update guidance and CI selection.
+- [ ] Implement and document local reading.
+- [ ] Record checks, review the diff and publish.
+
+No execution evidence or implementation PR yet.
+
+## Resume point
+
+Await authorization. Recheck current guidance, tooling pins and CI paths, then start with the authoring example. Revisit 02 using the actual set of supported inputs.

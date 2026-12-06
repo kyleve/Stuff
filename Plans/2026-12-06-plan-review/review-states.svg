@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="408" viewBox="0 0 1100 408" role="img" aria-labelledby="title desc">
+  <title id="title">One discussion across two requested publication passes</title>
+  <desc id="desc">The owner posts a local question. The agent publishes v2 and a reply, leaving the thread open. The owner resolves it locally. The next requested push shares the resolution without creating v3. A separate GitHub check is still needed.</desc>
+  <style>
+    text { font: 18px Arial,sans-serif; fill: #18303c }
+    .heading { font-weight:bold }
+    .small { font-size:16px; fill:#516875 }
+    .open { fill:#754e00; font-weight:bold }
+    .closed { fill:#105b47; font-weight:bold }
+  </style>
+  <rect width="1100" height="408" rx="14" fill="#f5f8fa"/>
+  <text x="32" y="43" style="font-size:24px;font-weight:bold">When does the resolution reach another checkout?</text>
+  <text x="32" y="73" class="small">Illustrative sequence for the offline guide review. Read from left to right.</text>
+  <path d="M277 109H979l-9-6m9 6-9 6" fill="none" stroke="#687f8b" stroke-width="2"/>
+  <g fill="#165aaf" stroke="#f5f8fa" stroke-width="4">
+    <circle cx="277" cy="109" r="9"/><circle cx="507" cy="109" r="9"/>
+    <circle cx="737" cy="109" r="9"/><circle cx="967" cy="109" r="9"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="277" y="146" class="heading">You comment</text>
+    <text x="507" y="146" class="heading">Agent pushes v2</text>
+    <text x="737" y="146" class="heading">You resolve</text>
+    <text x="967" y="146" class="heading">Agent pushes again</text>
+    <text x="277" y="173" class="small">Saved on disk</text>
+    <text x="507" y="173" class="small">Requested batch</text>
+    <text x="737" y="173" class="small">Saved on disk</text>
+    <text x="967" y="173" class="small">Requested publication</text>
+  </g>
+  <text x="32" y="229" class="heading">Local files</text>
+  <text x="32" y="292" class="heading">Pushed files</text>
+  <rect x="167" y="197" width="450" height="49" rx="6" fill="#ffedbf"/>
+  <rect x="627" y="197" width="450" height="49" rx="6" fill="#d7f2e7"/>
+  <rect x="167" y="260" width="220" height="49" rx="6" fill="#e6ebef"/>
+  <rect x="397" y="260" width="450" height="49" rx="6" fill="#ffedbf"/>
+  <rect x="857" y="260" width="220" height="49" rx="6" fill="#d7f2e7"/>
+  <g text-anchor="middle">
+    <text x="277" y="229" class="open">v1 · Open</text>
+    <text x="507" y="229" class="open">v2 · Answered, open</text>
+    <text x="737" y="229" class="closed">v2 · Resolved</text>
+    <text x="967" y="229" class="closed">v2 · Resolved</text>
+    <text x="277" y="292">v1 · No thread yet</text>
+    <text x="507" y="292" class="open">v2 · Answered, open</text>
+    <text x="737" y="292" class="open">v2 · Answered, open</text>
+    <text x="967" y="292" class="closed">v2 · Resolved</text>
+  </g>
+  <text x="32" y="353">The last push shares your decision. The plan stays at v2 because only the discussion changed.</text>
+  <text x="32" y="381">Before sign-off, the agent also checks the linked GitHub review for outstanding feedback.</text>
+</svg>
