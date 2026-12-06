@@ -236,9 +236,9 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
 | 1 | [Build the API and native reader](01-reader.md) · complete | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
-| 2 | [Name and compare revisions](02-history.md) · executing | Recover the old figure after a squash merge and see why it changed. |
-| 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
-| 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
+| 2 | [Name and compare revisions](02-history.md) · complete | Recover the old figure after a squash merge and see why it changed. |
+| 3 | [Discuss a passage or figure](03-discussion.md) · ready | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
+| 4 | [Ask now, review a batch and check completion](04-review.md) · ready | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
@@ -252,7 +252,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 ### Planning horizon
 
-Detail 01 and 02 first. Both have independent reader outcomes. A version needs a reliable set of pages and figures, and a comment needs a reliable way back to its original context. Prove REST catch-up and live hints with two local clients in 01. Revisit 02 after seeing the reader’s actual document boundaries and cache behavior. Refine 03 and 04 together once comparisons work. Ship the review workflow to users with both parts in place. Until then label any comment UI experimental and keep the existing review process.
+The next pair is 03 and 04. The reader can already reopen a named passage, compare both sides and identify a figure by its bytes. Use those exact inputs to test the first thread in 03. Then test 04 with a real saved event, an interrupted send and a changed PR head. Keep the existing review process until both parts work. Implementation beyond 02 needs a new request.
 
 The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
@@ -655,13 +655,14 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Group the product.** Keep the app, libraries and Mac tools together under `MrReview/` with a thin public launcher at the root.
 - **2026-12-06 · Apply the readiness review.** Start the service once per checkout so new plans can be opened from chat. Give plans and PRs distinct routes. Bind explanations to reviewed bytes and preserve both sides of a history fork.
 - **2026-12-06 · Simplify pre-release updates.** With only the owner’s devices to update, require matching builds. Replace migration work with a short mismatch and reset rehearsal. Preserve the records people can read in Git and GitHub.
+- **2026-12-06 · Read and compare real reviews.** Recorded what worked in the signed reader and what a second capture costs. Refined 03 and 04 around a failure the history work makes concrete. A write can succeed even if the caller never receives the answer. Both the next device and an agent working with the service stopped need to recover the same decision.
 
 ## Planning checkpoint
 
-- **Operation** · Execute phases 01 and 02, authorized December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Published [01 in #667](https://github.com/kyleve/Stuff/pull/667) above [the planning PR](https://github.com/kyleve/Stuff/pull/665). The three earlier comments are answered and left for the owner. See [reader evidence and limits](01-reader.md#progress-and-evidence).
-- **Ownership** · In the same worktree, the documents agent owns portable input and history, the host agent owns the service and CLI, and the client agent owns the app. The coordinating agent owns contracts, rendering, guidance, CI, integration, review and publication. Each returns changes and checks to the coordinator.
-- **Next** · Executing 02 on `codex/mr-review-history` above the published reader. Use the same verified inputs for named history. Revisit 03 and 04 after comparisons work. Later phases remain outside execution scope.
+- **Operation** · Finished the December 6, 2026 request to execute 01 and 02. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Delivered [01 in #667](https://github.com/kyleve/Stuff/pull/667) and [02 in #669](https://github.com/kyleve/Stuff/pull/669) above [the planning PR](https://github.com/kyleve/Stuff/pull/665). See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence). The three earlier GitHub threads are answered and remain open for the owner. Publication leaves sign-off and merge with the owner.
+- **Ownership** · The documents, host and client agents returned their work in the shared checkout. The coordinating agent integrated the portable reader, service and app, checked both layers and owns publication and handoff.
+- **Next** · Await owner review. [03](03-discussion.md) and [04](04-review.md) are ready in sequence. No discussion, agent dispatch or PR review implementation was requested. Start with a placement fixture when authorized and recheck 04 against the resulting event contract.
 
 ## Plan review
 
@@ -713,4 +714,6 @@ On December 6 at 22:44 UTC we checked [PR #665](https://github.com/kyleve/Stuff/
 
 Two local probes informed the revised checks. Git invoked a configured filesystem monitor during a status read in a disposable checkout. The CI evidence matcher rejected a simulated passing history job alongside skipped workers. Added both cases, stale capture retries and reconciliation after a fork. Independent review also identified an offline phone reset after the Mac accepted a send. Phase 06 now checks the original outcome and retires the old grant. Verified links, focus placement, examples and dependencies. Build matching, destructive reset, archive recovery and revised CI behavior still need implementation evidence.
 
-Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. Execution evidence belongs in the numbered plans below their acceptance criteria.
+On December 6 we reviewed the next two plans against the implemented checkout command, conditional reads, archive verification and app cache. Independent review found two points where a successful write can look like a different operation. In 03, recover a displaced file before accepting the installed event. In 04, verify the exact successor after a clearance commit changes the head. We also traced missing draft figures and changed guidance through recovery. Both plans include failure fixtures. Reassess modeling if multiple stores or workers can accept the same operation.
+
+The drawings and example diff are illustrative. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence) for measured results and limits.

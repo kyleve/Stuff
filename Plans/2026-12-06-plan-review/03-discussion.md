@@ -1,12 +1,17 @@
 # 03 — Keep the conversation attached
 
-- **Status** outline
+- **Status** ready
 - **Depends on** [02 — History](02-history.md)
 - **Shared context** [Mr Review sketch](README.md) and [sample Git diff](README.md#what-goes-into-git)
 
 A reviewer selects a sentence, posts a question and closes the laptop. When they return, the agent may have replaced the entire paragraph. The question still belongs to the original words. Losing the highlight must never make the review look finished.
 
 This step gives [US-02–04 and US-09](README.md#user-stories) the conversation and owner controls in [R-05, R-06, R-08 and R-19](README.md#requirements). [04](04-review.md) connects them to immediate replies, requested batches and completion under [Q-15](README.md#immediate-discussion-decision). Preserve [X-01 through X-03](README.md#not-required-and-explicitly-avoided) and [Q-01 through Q-06](README.md#questions-and-resolutions).
+
+## Review focus
+
+- [Saving from two devices](#what-commits-a-send) Can either device recover the same accepted event after the Mac loses its private receipt?
+- [Anchors](#what-survives-an-edit) When placement becomes ambiguous, can the reviewer still see what they selected?
 
 ## What the reviewer can do
 
@@ -31,7 +36,7 @@ When a note calls for a plan edit, offer **Include in next edit pass**. Preview 
 
 ### Keep a readable history
 
-Propose one file per stable ID under `review/guidance/`. Reuse the [thread anchors](#what-survives-an-edit), attributed events, writer lock, stale checks, durable save and offline queue. Two shortened file excerpts show independent notes an agent can leave during planning.
+Use one Markdown file per stable ID under `review/guidance/`. Reuse the [thread anchors](#what-survives-an-edit), attributed events, writer lock, stale checks, durable save and offline queue. Two shortened file excerpts show independent notes an agent can leave during planning.
 
 ```markdown
 ## g3 · Hint · Phase 08
@@ -48,13 +53,45 @@ Acceptance in phase 08 should exercise a cached graph with networking disabled.
 
 Append edits, reattachments, adoption, withdrawal and supersession with actor, time, prior event, reason and replacement link where applicable. Preserve the original wording. The owner can edit, withdraw, reattach or supersede any note. Keep an adopted version effective until the owner explicitly replaces or withdraws it. Agents can maintain their own advice, propose changes to other notes and append evidence. Preserve owner decisions when an agent revises its advice. A changed proposal needs fresh acceptance. Show conflicts and lost anchors explicitly. Keep the old scope visible until reconciled.
 
-Keep note events outside plan prose and the named content inventory. From 03 onward record the current guidance event references and digests alongside each new revision. Distinguish guidance then from guidance now. For earlier revisions with no record, say so. Compare note changes separately even at unchanged prose. Editing advice alone needs no named revision. Changing acceptance text follows [02](02-history.md).
+Keep note events outside plan prose and the named content inventory. Extend [prepare and record](../../MrReview/Portable/Sources/MrReviewDocuments/Recording.swift) to bind the expected guidance event heads and digests. Recheck them under the same series lock. Store these references in the new revision inventory and validate their original event prefixes on replay and export. Extend [Git export](../../Tools/ci_review_history.py) to include referenced guidance and evidence. Continue decoding existing format 1 entries unchanged. Distinguish guidance then from guidance now. For earlier revisions with no record, say so. Compare note changes separately even at unchanged prose. Editing advice alone needs no named revision. Changing acceptance text follows [02](02-history.md).
+
+Extend [archive verification](../../MrReview/Portable/Sources/MrReviewDocuments/Archive.swift) before reusing a cached result. Check each referenced prefix and evidence file even when `review/versions/` is unchanged. Test a valid later append, then rewrite or remove the captured prefix. The append preserves the old revision. Damage invalidates the affected history and blocks clearance.
+
+## What commits a send?
+
+Today [the service](../../MrReview/Tools/README.md#service-internals) owns grants and a private SwiftData checkpoint. The [checkout command](../../MrReview/Tools/Sources/MrReviewServiceCore/CheckoutCommand.swift) works even with the listener stopped. Both must see the same answer after a crash. Make a validated event in the working tree the durable result. The following implementation is proposed.
+
+1. Build the codec and conditional append in [Portable](../../MrReview/Portable/README.md). Use one `review/threads/<uuid>.md` per thread and the same event grammar for guidance. Give each event a readable heading, fenced versioned JSON metadata and a quoted Markdown body. Prefix **every** body line, preserve final newlines and verify byte lengths, digests, prior event and legal transitions. Test pasted fences, fake headings, duplicates and partial writes.
+2. Add local `discussion` and `guidance` list and apply commands. Accept bounded typed requests with text on stdin. Return IDs and current versions. Share them with authenticated reads and conditional POSTs under the existing review route. Extend pairing with explicit owner write access. Keep existing read grants read-only. Recheck grant, registration and build before returning data or writing after suspension.
+3. Under the [series lock](../../MrReview/Portable/Sources/MrReviewDocuments/ArchiveFiles.swift), finish interrupted replacements as described below, then recover a matching operation or shared send. Bind it to the verified actor, target, action and exact input. Reject ID reuse with different data. For a new event verify current placement and preconditions. Require the exact observed head for decisions. Allow independent replies only within the same still-open lifetime. Return a conflict with current authorized state for stale input.
+4. Stage the validated replacement outside discovery on the same filesystem. Use descriptor-relative access and exclusive creation or an atomic exchange retaining the displaced file. Before exchanging, durably record the target, expected prefix, replacement digest and displaced file location in the worktree’s Git administration directory. Keep this recovery record across private resets. Git and other editors ignore the lock.
+5. Reconcile the private receipt and publish a separate discussion and guidance digest through grant-scoped REST catch-up. Persist the checkpoint before hints. Rescan after restart or a stopped-service write. Extend the link generator and scene resolver for thread and note IDs. Verify access even for a detached target.
+
+A new event can pass validation even if the exchange displaced an unexpected edit. Under the lock, reconcile any attempt before reads, retries, dispatch or clearance can trust that event. Verify both files against the record. Clear it only after establishing the outcome durably. On mismatch preserve both histories and report an unresolved conflict. Test a direct edit followed by a crash immediately after exchange. Repeat recovery through the CLI with the service stopped and after a private reset. Neither path may acknowledge the unverified event.
 
 ## Save a draft or queue a send
 
-Extend the [SwiftData stores](SYNC.md#what-swiftdata-stores) with pending sends and receipts. Interrupt a save between the file write and the receipt. Verify a retry recovers the original event. Introduce the [persistent operation queue](SYNC.md#when-a-save-is-interrupted) and shared private composer drafts for R-29 and R-30. Autosave unfinished text locally and sync it privately through the Mac. A draft stays outside Git and the open count until explicitly sent and durably recorded. Keep exact targets and both versions of conflicting drafts.
+Extend [DeviceStore](../../MrReview/MrReviewCore/Sources/DeviceStore.swift) and the [service checkpoint](../../MrReview/Tools/Sources/MrReviewServiceCore/LibraryState.swift) for the [persistent queue](SYNC.md#when-a-save-is-interrupted) under R-28–30. Keep shared private drafts and pending sends outside cache eviction and Git. Autosave, sync privately and preserve both sides of conflicting edits. A draft or an offline send leaves the open count unchanged. Before a voluntary reset, expose pending work and let the owner preserve it or explicitly discard it. Apply the existing revocation rules.
 
-When offline, distinguish a draft from a deliberate queued comment and show that neither has reached the checkout. Save pending operations across relaunch. On reconnect preserve both independent comments on a still-open target, recover an acknowledged event by ID and pause an unsafe replay for review. Check newer discussion before resolving. Test a lost acknowledgement, a changed target, a resolved thread and an interrupted cache reset with pending sends. Race two devices sending the same shared draft version. Reconcile under the writer lock using the shared send identity, including after a crash between the file write and private receipt. Verify one durable event per accepted send and no implicit publication.
+Assign each shared draft version an opaque send identity before either device posts. Keep private text and machine details out of the tracked identifier. Two devices can have distinct retry IDs for the same send. Both should recover the same saved event, as in this illustrative interruption.
+
+```mermaid
+sequenceDiagram
+    participant A as First device
+    participant M as Mac service
+    participant F as Thread file
+    participant B as Second device
+    A->>M: Send shared draft v3
+    M->>F: Install event E with the send identity
+    Note over M: Restart before saving the receipt
+    B->>M: Send the same v3
+    M->>F: Verify E and its input
+    M-->>B: Return E
+    A->>M: Retry original operation
+    M-->>A: Return E
+```
+
+Test both orders and an independent draft containing identical words. Preserve intent across relaunch. On reconnect check access, recover outcomes and replay only compatible actions. Show both versions and pause when a target, resolution or decision changed. Nothing here publishes.
 
 ## Inspect a pending send
 
@@ -76,7 +113,11 @@ Show pending batch items separately from open threads and unpublished changes. A
 
 ## What survives an edit
 
-Propose one Markdown file per stable thread ID under `review/threads/`. Put original page, heading context, exact quote with surrounding text or figure identity, and source revision at the top. For an unrecorded draft retain its digest and enough original excerpt or figure bytes to inspect the target later. A digest alone cannot recover a deleted figure. Avoid turning comments into named revisions.
+Extend [ProseMapping](../../MrReview/MrReviewUI/Sources/SelectableProse.swift) on the selected comparison side. Convert verified UTF-16 runs to ordered UTF-8 spans within the returned Markdown block. Record logical page, heading context, block source digest, exact quote and neighbors. Check against that endpoint on the Mac. Offer a whole block when a transformed selection cannot round-trip. Row IDs depend on position and cannot establish identity after an edit.
+
+Show the original target at the top of the thread. Pin a named revision or the exact draft digest. For an unpublished draft retain the original excerpt. For a figure retain its logical identity, caption and byte digest. Install any otherwise unrecoverable bytes first under `review/evidence/<digest>.source` with exclusive creation. Validate before referencing, preview through the existing isolated renderer and publish referenced copies with the event. After interruption inspect unreferenced copies separately. Posting a comment never creates a named revision.
+
+An uncached figure from a changed draft can return HTTP 409. Use only bytes verified against the original selection. When those bytes are unavailable, retain the pending message and offer an explicit new target. Test this with a replacement at the same path and check that the new figure never appears as the original.
 
 Append attributed, dated events with stable IDs for messages, placement changes, resolution and reopening. Preserve multiline text and code without letting message content masquerade as metadata. Derive current state from validated events. Initial state is open. An agent reply never clears it. Require owner reopening before further discussion of a resolved thread. Keep the original target after reattachment.
 
@@ -87,11 +128,13 @@ Append attributed, dated events with stable IDs for messages, placement changes,
 | Two threads overlap | Let the reviewer reach each one without hiding either. |
 | A message or state cannot be parsed | Identify the file, preserve its bytes and report review as unknown until repaired. |
 
-Add authenticated discussion reads and conditional mutations to the Mac API. Bind each operation ID to the paired actor, exact target, input and expected state. Share validation and persistence with the local agent command. Derive ownership on the Mac. A client cannot assert an agent identity. Reserve resolution for an explicit owner action. On a single-user checkout attribution is a workflow convention. Someone with filesystem access can edit Git files. Keep the server limited to known discussion actions, with the pairing, session, request size and path controls in [01](01-reader.md). No arbitrary file writes, shell commands or credential access.
+Derive ownership on the Mac. A client cannot assert an agent identity. Reserve resolution for an explicit owner action. On a single-user checkout attribution is a workflow convention. Someone with filesystem access can edit Git files. Keep the server limited to known discussion actions, with the pairing, session, request size and path controls in [01](01-reader.md). No arbitrary file writes, shell commands or credential access.
 
-## Evidence needed for refinement
+## Implementation and verification
 
-After 02, use the real reader's text mapping, figure identities and version layout to choose the anchor encoding and safe Markdown event grammar. Verify selection across emphasis, links, Unicode and repeated text in the Catalyst app and iOS simulator. Map native selection ranges to the same versioned source positions, including grapheme clusters and wrapped lines. Follow the [native navigation contract](README.md#native-navigation-and-liquid-glass) for inspectors, sheets, menus and dismissal. Preserve unsent text and selection when switching layouts. Check how to retain a deleted draft figure and distinguish it from a later one. These engineering choices do not change the owner decisions.
+Start with a disposable two-revision comparison. Save a selected passage through the checkout command and reopen it via the service before adding queued writes. Then wire the native composer, shared drafts, guidance decisions and protected inspection. Check the proposed authority wording against [Q-26](README.md#questions-and-resolutions) and the [decision table](04-review.md#who-can-make-a-decision) before enabling adoption.
+
+Verify selection across emphasis, links, Unicode and repeated text in the Catalyst app and iOS simulator. Map native selection ranges to the same versioned source positions, including grapheme clusters and wrapped lines. Follow the [native navigation contract](README.md#native-navigation-and-liquid-glass) for inspectors, sheets, menus and dismissal. Preserve unsent text and selection when switching layouts. Check how to retain a deleted draft figure and distinguish it from a later one. These engineering choices do not change the owner decisions.
 
 Exercise the app and agent writing to the same thread. Serialize under the series lock, re-read expected state and use operation IDs for retries. Reject stale actions with reload and draft recovery. Test interrupted replacement, lost acknowledgement, another window resolving during reply, direct file edits between reads and invalid merge markers. Never acknowledge a lost message or discard a conflicting file. State the limits of uncoordinated editors. Reassess ordering with [the shared invariants](README.md#ordering-and-recovery).
 
@@ -101,6 +144,14 @@ Demonstrate posting, restarting offline, moving and deleting a target, reattachi
 
 Rehearse an agent adding a hint without a thread and a reviewer promoting a reply to a requirement. Lose the acknowledgement, retry, then resolve the conversation. Verify one linked note, unchanged thread counts from promotion and visible authors after a fresh clone. Edit scope on a second device while acceptance is queued. Reject the stale action. Move, duplicate and delete the passage, reattach, withdraw and supersede notes. Recover the original history after a squash. Check a guidance-only diff in Git and hand the fixture to 04.
 
-## Resume point
+Repeat the [reader checks](01-reader.md#acceptance-and-verification), [service tests](../../MrReview/Tools/README.md#verification) and independent exported-tree validation. Include permission denial, interrupted reset and revoked device replay. Retain matched compact and wide captures, sample Git diffs, operation IDs and recovery results. Update commands, storage docs and templates. Review and publish before handing off.
 
-December 6, 2026 · Q-15 adds per-message intent. Q-26 adds guidance from reviewers and agents. Execution has not started. After 02, expand this file and 04 together with the observed selection and write tests, command contract, recovery steps and acceptance matrix.
+## Progress and resume point
+
+December 6, 2026 · Q-15 adds per-message intent. Q-26 adds guidance from reviewers and agents. Refinement against the 01 reader and 02 recorder makes the tracked event decisive because private receipts can lag it. No implementation or model run yet.
+
+**Ordering assessment.** No existing model covers this path. One serialized append and the interruption above settle the receipt choice. Inject pauses around each durable write and race revocation, adoption and replay. If a second store can independently accept a send, revisit [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) before choosing that design. Check two clients, one crash and divergent receipts against the one-event guarantee.
+
+December 6, 2026 · Readiness review added recovery before trusting exchanged files, verification of captured guidance after later edits and a fallback for unavailable draft figures.
+
+After 02 acceptance, a current plan review and execution authorization, start with the comparison fixture. Missing exact selection blocks that placement only. Keep delivery of immediate replies and sign-off in 04.
