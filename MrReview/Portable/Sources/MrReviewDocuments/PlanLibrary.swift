@@ -263,10 +263,22 @@ enum SeriesMap {
         }
         fields += ["issues"] + issues
         let available = Set(assets.keys)
+        // A short list can name the same large section repeatedly. Bound the
+        // expanded references before retaining or encoding the entire result.
+        guard requests.count <= 512
+        else { throw DocumentError.invalid("Too many review focus entries.") }
+        var remainingTargets = 65536
+        let focus = try requests.map { request in
+            let placement = request.place(in: pages, available: available)
+            remainingTargets -= placement.blockIDs.count
+            guard remainingTargets >= 0
+            else { throw DocumentError.invalid("Review focus covers too many blocks.") }
+            return placement
+        }
         let content = ReviewContent(
             digest: Identity.key(fields),
             pages: pages,
-            focus: requests.map { $0.place(in: pages, available: available) },
+            focus: focus,
             assets: descriptors,
             issues: issues,
         )

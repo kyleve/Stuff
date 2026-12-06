@@ -199,3 +199,19 @@ import Testing
         #expect(rows["2026-12-07-bad"]?.issue != nil)
     }
 }
+
+@Test func boundsRepeatedFocusExpansionWithoutDisablingOtherPlans() throws {
+    try withCheckout { fixture in
+        // 256 short questions would expand to more than 65,536 block IDs.
+        let questions = String(repeating: "- [Check](#scope)\n", count: 256)
+        let paragraphs = String(repeating: "Text.\n\n", count: 256)
+        try fixture.write(
+            "README.md",
+            "# Overview\n\n## Review focus\n\n" + questions + "\n## Scope\n\n" + paragraphs,
+        )
+        try fixture.write("../2026-12-07-other/README.md", "# Other")
+        let listings = try PlanLibrary(root: fixture.root).scan()
+        #expect(listings[fixture.name]?.issue?.contains("too many blocks") == true)
+        #expect(listings["2026-12-07-other"]?.content != nil)
+    }
+}
