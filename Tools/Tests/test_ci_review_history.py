@@ -26,10 +26,27 @@ class ReviewHistoryTests(unittest.TestCase):
         self.repo.write(f"{FIRST}/README.md", "Initial scope")
         self.repo.write(SOURCE, "Archived bytes")
         self.first = self.repo.commit()
+        self.timeline([self.page([])])
+
+    @staticmethod
+    def page(heads, more=False):
+        items = {
+            "nodes": [{"beforeCommit": {"oid": h}} for h in heads],
+            "pageInfo": {"hasNextPage": more},
+        }
+        return {"data": {"repository": {"pullRequest": {"timelineItems": items}}}}
+
+    def timeline(self, pages):
+        self.executable(
+            "gh",
+            f"import sys\nassert '--paginate' in sys.argv\nprint({json.dumps(pages)!r})",
+        )
 
     def pr(self, head, **fields):
         return {
             "action": "opened",
+            "repository": {"full_name": "fixture/example"},
+            "number": 7,
             "pull_request": {"base": {"sha": self.repo.base}, "head": {"sha": head}},
             **fields,
         }
@@ -58,6 +75,22 @@ class ReviewHistoryTests(unittest.TestCase):
         path.parent.mkdir(exist_ok=True)
         path.write_text("#!/usr/bin/env python3\n" + source)
         path.chmod(0o755)
+
+    def test_reopened_pr_cannot_forget_a_previous_force_pushed_archive(self):
+        self.repo.git("switch", "main")
+        self.repo.write("later.md", "Ordinary edit after the replacement")
+        head = self.repo.commit()
+        self.timeline([self.page([], more=True), self.page([self.first])])
+        result = self.run_command(payload=self.pr(head, action="reopened"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("removed or rewritten", result.stderr)
+
+    def test_missing_or_incomplete_timeline_fails_closed(self):
+        for pages in ([], [self.page([], more=True)], [{"errors": ["denied"]}]):
+            self.timeline(pages)
+            result = self.run_command()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Cannot verify", result.stderr)
 
     def test_first_baseline_without_history_needs_no_build(self):
         self.repo.git("switch", "main")

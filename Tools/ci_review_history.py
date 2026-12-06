@@ -101,7 +101,57 @@ def require_preserved(old, new, child):
             )
 
 
-def verify_lineage(root, event, payload, token=None):
+def replaced_heads(payload, token):
+    # The event's "before" forgets an abandoned head after one more push.
+    # Ask for every prior force push, including on reopen and rerun.
+    owner, name = payload["repository"]["full_name"].split("/")
+    query = """query($owner:String!, $name:String!, $number:Int!, $endCursor:String) {
+      repository(owner:$owner, name:$name) {
+        pullRequest(number:$number) {
+          timelineItems(first:100, after:$endCursor, itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT]) {
+            nodes { ... on HeadRefForcePushedEvent { beforeCommit { oid } } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }
+    }"""
+    pages = json.loads(
+        subprocess.check_output(
+            [
+                "gh",
+                "api",
+                "graphql",
+                "--paginate",
+                "--slurp",
+                "-f",
+                "query=" + query,
+                "-f",
+                "owner=" + owner,
+                "-f",
+                "name=" + name,
+                "-F",
+                f"number={payload['number']}",
+            ],
+            env={**os.environ, "GH_TOKEN": token or ""},
+        )
+    )
+    if not pages:
+        raise ValueError("Missing PR force-push evidence")
+    heads = set()
+    for index, page in enumerate(pages):
+        if page.get("errors"):
+            raise ValueError("Incomplete PR timeline")
+        items = page["data"]["repository"]["pullRequest"]["timelineItems"]
+        if items["pageInfo"]["hasNextPage"] is not (index + 1 < len(pages)):
+            raise ValueError("Incomplete PR timeline pagination")
+        for node in items["nodes"]:
+            if not node or not node.get("beforeCommit"):
+                raise ValueError("Unavailable previous PR head")
+            heads.add(node["beforeCommit"]["oid"])
+    return heads
+
+
+def verify_lineage(root, event, payload, token=None, replaced=()):
     if git(root, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError("Review history requires a full checkout")
     current = git(root, "rev-parse", "HEAD").decode().strip()
@@ -116,6 +166,10 @@ def verify_lineage(root, event, payload, token=None):
         for parent in (base, head):
             git(root, "merge-base", "--is-ancestor", parent, current)
             edges.add((parent, current))
+        for sha in replaced:
+            previous = commit(root, sha, token)
+            edges.add((previous, head))
+            tips.add(previous)
         if payload.get("action") == "synchronize" or payload.get("before"):
             previous = commit(root, payload.get("before"), token)
             edges.add((previous, head))
@@ -210,12 +264,10 @@ def main():
         old, new = inventory(root, "HEAD")[0], inventory(root, tree)[0]
         require_preserved(old, new, "the staged tree")
     else:
-        tree = verify_lineage(
-            root,
-            os.environ["GITHUB_EVENT_NAME"],
-            json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()),
-            token,
-        )
+        event = os.environ["GITHUB_EVENT_NAME"]
+        payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        replaced = replaced_heads(payload, token) if event == "pull_request" else ()
+        tree = verify_lineage(root, event, payload, token, replaced)
     with tempfile.TemporaryDirectory() as folder:
         archive = Path(folder)
         if not export(root, tree, archive) and not args.test:

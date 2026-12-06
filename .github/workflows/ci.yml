@@ -85,6 +85,9 @@ jobs:
         run: mise exec ruby -- ./sync-agents --check
 
   format:
+    permissions:
+      contents: read
+      pull-requests: read
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Lint & Formatting
