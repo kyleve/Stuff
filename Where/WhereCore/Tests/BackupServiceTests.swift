@@ -621,23 +621,6 @@ struct BackupServiceTests {
         #expect(result.archive.manualDays.first?.audit == manualDays.first?.audit)
     }
 
-    @Test func retiredSelectionsAreIgnoredButExplicitHistoryFailsPreflight() throws {
-        let data = try BackupService.makeEncoder().encode(Self.archive())
-        var manifest = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        manifest["trackedRegions"] = ["european-union", "fr"]
-        let cleaned = try BackupService
-            .decodeManifest(JSONSerialization.data(withJSONObject: manifest))
-        #expect(cleaned.trackedRegions == [.france])
-        var day = try #require(JSONSerialization.jsonObject(with:
-            BackupService.makeEncoder().encode(Self.manualDayFixtures()[0])) as? [String: Any])
-        day["regions"] = ["european-union"]
-        manifest["manualDays"] = [day]
-        do {
-            _ = try BackupService.decodeManifest(JSONSerialization.data(withJSONObject: manifest))
-            Issue.record("Expected rejection before import")
-        } catch BackupService.BackupError.retiredRegion {}
-    }
-
     @Test func manifestRoundTripsThroughJSON() throws {
         let archive = try BackupArchive(
             exportedAt: Self.exportDate,

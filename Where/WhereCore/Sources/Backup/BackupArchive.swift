@@ -27,7 +27,7 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// device on GPS fixes and the editing device on correction and reset revisions.
     /// v10 stores current nicknames and hardware identifiers on device profiles.
     /// v11 retains the author of each saved action.
-    /// v12 admits country IDs even in manual-only history and retires the EU choice.
+    /// v12 admits country IDs even in manual-only history.
     /// There is no in-app decode fallback for an older archive — it is reshaped out of band by
     /// `Tools/upgrade-backup.rb`, matching the module's no-migration-on-read rule (see
     /// `AGENTS.md`).
@@ -44,12 +44,12 @@ public struct BackupArchive: Codable, Sendable, Hashable {
     /// The user's tracked regions at export time (region ids only), so a restore
     /// carries the region selection. Retained alongside ``primaryRegions`` as the
     /// bare-id list `upgrade-backup.rb` and the import summary count read.
-    public internal(set) var trackedRegions: [Region]
+    public let trackedRegions: [Region]
     /// The user's primary regions at export time, each with its picked
     /// ``RegionAppearance`` (color / emoji / icon) and pick order, so a restore
     /// brings back the *look*, not just the region set. Import restores from
     /// this; `trackedRegions` is the derived id list.
-    public internal(set) var primaryRegions: [PrimaryRegion]
+    public let primaryRegions: [PrimaryRegion]
     /// Installation profiles with their hardware identifiers and latest nicknames.
     public let recordingDeviceProfiles: [RecordingDeviceProfile]
     /// Irreversible installation-removal tombstones.

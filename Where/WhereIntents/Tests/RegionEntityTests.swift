@@ -10,15 +10,8 @@ import WhereCore
 struct RegionEntityTests {
     @Test func staleShortcutCannotWriteOther() {
         var entity = RegionEntity(.other)
-        entity.id = "european-union"
+        entity.id = "unknown"
         #expect(throws: (any Error).self) { try entity.resolvedRegion() }
-    }
-
-    @Test func mixedRetiredShortcutFailsAsAWhole() async {
-        let query = RegionEntityQuery()
-        await #expect(throws: (any Error).self) {
-            try await query.entities(for: ["us-CA", "european-union"])
-        }
     }
 
     @Test func roundTripsEveryRegion() {

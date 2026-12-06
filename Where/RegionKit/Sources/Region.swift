@@ -97,10 +97,6 @@ extension Region {
     /// no geometry and is not a catalog entry.
     public static let other = Region(unchecked: "other")
 
-    /// Removed from the catalog. Readers can discard a stale picker row, but
-    /// must never reinterpret this identifier as a country or as Other.
-    public static let retiredUnionID = "european-union"
-
     /// Frequently used regions in app defaults and previews.
     public static let california = Region(unchecked: "us-CA")
     public static let newYork = Region(unchecked: "us-NY")

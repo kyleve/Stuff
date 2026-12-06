@@ -23,7 +23,7 @@ feature [`Where/AGENTS.md`](../AGENTS.md). This file is the human-facing tour.
 Append each incompatible version to the version history with its user-facing reason from the WhereCore string catalog. The last entry sets `current`.
 Version 2 admits Canadian province and territory IDs in existing region fields. A
 version-1 reader can discard an unfamiliar ID when it reads a stored manual day.
-Version 6 admits individual European country IDs and retires the EU selection. Update every installation before using new IDs. An offline older installation cannot observe a newly published floor until it reconnects.
+Version 6 admits individual European country IDs. Update every installation before using new IDs. An offline older installation cannot observe a newly published floor until it reconnects.
 The private CloudKit control record lives outside SwiftData's zone. Conditional saves only advance its version.
 Only a locally enabled installation with Always location permission can advance the version. A known removed installation cannot advance it.
 Other devices wait for their recording device when the shared version is older. Any device can use an equal version.

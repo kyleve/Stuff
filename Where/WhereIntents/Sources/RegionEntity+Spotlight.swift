@@ -23,8 +23,7 @@ public enum RegionSpotlightIndexer {
             let entities = try await RegionEntity.tracked(from: intentServices.current())
             let index = CSSearchableIndex.default()
             // Upserting tracked entities leaves older entries, including Canada, in Spotlight.
-            let retired = RegionCatalog.shared.nodes.filter { !$0.isLoggable }
-                .map(\.id.rawValue) + [Region.retiredUnionID]
+            let retired = RegionCatalog.shared.nodes.filter { !$0.isLoggable }.map(\.id.rawValue)
             try await index.deleteAppEntities(identifiedBy: retired, ofType: RegionEntity.self)
             try await index.indexAppEntities(entities)
             logger.spotlightIndexed(regionCount: .restricted(.count, entities.count))

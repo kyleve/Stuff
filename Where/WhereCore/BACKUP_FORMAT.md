@@ -25,7 +25,7 @@ Current imports require the current schema, including its required collections.
 | 9 | Requires a capture installation on every GPS observation and an author on every sample-attribution revision. | [Version 9 contents](#version-9-contents) |
 | 10 | Moves the current nickname and raw model identifier onto each device profile. | [Version 10 contents](#version-10-contents) |
 | 11 | Identifies the device behind each retained manual entry, evidence item, assertion, dismissal, forecast revision and primary region. | [Version 11 contents](#version-11-contents) |
-| 12 | Admits European country IDs and retires the EU selection. | [Version 12 contents](#version-12-contents) |
+| 12 | Admits European country IDs. | [Version 12 contents](#version-12-contents) |
 
 The device feature also used prototype versions 4–7 before its merge.
 Those versions described recording assignments, registration epochs, causal parents, and merge barriers.
@@ -242,5 +242,3 @@ An archived choice retains its original author even when it overlaps a default.
 ## Version 12 contents
 
 The field layout is unchanged. Even a manual-only day can contain a country such as `fr` that an older reader would drop. Export always writes version 12. Upgrade older archives externally.
-
-The upgrader removes retired EU picker rows. It preserves the order, appearance and authors of surviving choices. An empty selection leaves the normal California and New York defaults implicit. Coordinates remain available for ordinary recomputation. Both upgrade and import stop on explicit EU history in manual days, evidence, corrections, stays or Home. Keep the original archive. There is no automatic mapping from the former outline to one country.

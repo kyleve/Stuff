@@ -48,12 +48,6 @@ class UpgradeAndVerify
     validate_paths!
     source_manifest = read_manifest(@input)
     source_version = integer_format_version(source_manifest, "source")
-    # Compare every surviving choice, including order, appearance and author.
-    # Only the retired picker entries may disappear. The upgrader still receives
-    # the untouched archive and must reject any explicit EU history.
-    retired = %w[european-union europeanUnion]
-    source_manifest["trackedRegions"]&.delete_if { |id| retired.include?(id) }
-    source_manifest["primaryRegions"]&.delete_if { |row| retired.include?(row["region"]) }
     expected_counts = expected_counts(source_manifest)
 
     Dir.mktmpdir("where-backup-upgrade") do |work_directory|

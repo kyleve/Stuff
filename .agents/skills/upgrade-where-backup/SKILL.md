@@ -23,7 +23,7 @@ A v10 archive containing only manual entries may require the original profile to
 [v11 action fields](../../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents).
 Keep mapping files with the original backup for repeat upgrades. The driver:
 
-1. Records expected counts, excluding only retired EU picker rows. Explicit EU history stops conversion. See [v12](../../../Where/WhereCore/BACKUP_FORMAT.md#version-12-contents).
+1. Reads the source manifest and records the counts that migration must preserve.
 2. Creates a temporary input ZIP when necessary.
 3. Runs the repository's pinned Ruby and `Where/Tools/upgrade-backup.rb`.
 4. Checks ZIP integrity, the current manifest version, required tables, original records, and each profile’s migrated nickname and model.

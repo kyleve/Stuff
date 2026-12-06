@@ -100,17 +100,6 @@
         }
       }
     },
-    "backup.error.retiredRegion" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This backup contains European Union history. Where cannot assign those entries to individual countries. The original backup is unchanged."
-          }
-        }
-      }
-    },
     "backup.error.unsupportedFormatVersion" : {
       "extractionState" : "manual",
       "localizations" : {

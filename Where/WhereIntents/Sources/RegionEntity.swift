@@ -34,7 +34,7 @@ public struct RegionEntity: AppEntity, Identifiable, Sendable {
         return value
     }
 
-    fileprivate struct UnavailableRegion: LocalizedError {
+    private struct UnavailableRegion: LocalizedError {
         var errorDescription: String? {
             IntentStrings.chooseRegions()
         }
@@ -73,11 +73,7 @@ public struct RegionEntityQuery: EntityStringQuery {
     public init() {}
 
     public func entities(for identifiers: [RegionEntity.ID]) async throws -> [RegionEntity] {
-        // Dropping one entry would silently change a saved multi-region trip.
-        if identifiers.contains(Region.retiredUnionID) {
-            throw RegionEntity.UnavailableRegion()
-        }
-        return identifiers.compactMap { identifier in
+        identifiers.compactMap { identifier in
             Region(rawValue: identifier).map(RegionEntity.init)
         }
     }

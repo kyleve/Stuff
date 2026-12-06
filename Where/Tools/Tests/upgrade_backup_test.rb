@@ -424,28 +424,6 @@ class UpgradeBackupTest < Minitest::Test
     end
   end
 
-  def test_v11_retires_only_selections_and_rejects_explicit_eu_history
-    choice = { "region" => "ca-ON", "changedByDeviceID" => PHONE, "order" => 2 }
-    archive = modern_manifest(11).merge(
-      "trackedRegions" => %w[european-union ca-ON],
-      "primaryRegions" => [{ "region" => "european-union" }, choice]
-    )
-    upgraded = upgrade_manifest(archive)
-    assert_equal 12, upgraded.fetch("formatVersion")
-    assert_equal [choice], upgraded.fetch("primaryRegions")
-    assert_equal ["ca-ON"], upgraded.fetch("trackedRegions")
-    {
-      "manualDays" => { "regions" => ["european-union"] },
-      "evidence" => { "region" => "europeanUnion" },
-      "sampleAttributionRevisions" => { "replacementRegions" => ["european-union"] },
-      "homeRegionRecords" => { "region" => "european-union" },
-      "plannedStayRecords" => { "value" => { "region" => "european-union" } },
-    }.each do |table, row|
-      _, error = capture_io { assert_raises(SystemExit) { upgrade_manifest(modern_manifest(11).merge(table => [row])) } }
-      assert_includes error, "European Union history"
-    end
-  end
-
   def test_duplicate_sample_identity_matches_swift_persistence_including_evidence_links
     gps = gps_sample.merge("recordingDeviceID" => PHONE)
     evidence = lambda do |id, kind|

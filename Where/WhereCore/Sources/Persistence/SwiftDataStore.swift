@@ -2211,7 +2211,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             belongingTo: generationID,
         )
         let ids: [String] = try context.fetch(descriptor).compactMap { record in
-            record.regionID == Region.retiredUnionID ? nil : record.regionID
+            record.regionID
         }
         // No rows means the user hasn't chosen yet — fall back to the default
         // set (applied identically in every process). Once any row exists, the
@@ -2296,7 +2296,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         let descriptor = GenerationScopedFetch.trackedRegions(
             belongingTo: generationID,
         )
-        let rows = try context.fetch(descriptor).filter { $0.regionID != Region.retiredUnionID }
+        let rows = try context.fetch(descriptor)
         // No rows means the user hasn't chosen yet — mirror `trackedRegions()`'s
         // default fallback so the picker/customization UI opens on the
         // out-of-the-box set rather than empty.

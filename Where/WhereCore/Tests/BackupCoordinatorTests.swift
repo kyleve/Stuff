@@ -1014,38 +1014,6 @@ struct BackupCoordinatorTests {
         #expect(recorder.fractions == expected)
     }
 
-    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
-    func retiredHistoryFailsBeforeChangingDestination(_ strategy: BackupCoordinator
-        .ImportStrategy) async throws
-    {
-        let retired = try JSONDecoder().decode(Region.self, from: Data(#""european-union""#.utf8))
-        let day = CalendarDay(year: 2026, month: 11, day: 1)
-        let author = WhereCoreTestSupport.authorID
-        let original = DayPresence(day: day, regions: [.ontario], changedByDeviceID: author)
-        let url = try BackupService().makeArchiveFile(
-            samples: [],
-            evidence: [],
-            manualDays: [DayPresence(day: day, regions: [retired], changedByDeviceID: author)],
-            recordingDeviceProfiles: [],
-            recordingDeviceRemovals: [],
-            plannedStayRecords: [],
-            homeRegionRecords: [],
-            sampleAttributionRevisions: [],
-            blobs: [:],
-        )
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let destination = try Self.makeHarness()
-        try await destination.store.perform { try await destination.store.setManualDay(original) }
-        do {
-            _ = try await destination.coordinator.importAndAcknowledgeBackup(
-                from: url,
-                strategy: strategy,
-            )
-            Issue.record("Unexpectedly imported retired history")
-        } catch BackupService.BackupError.retiredRegion {}
-        #expect(try await destination.store.allManualDays() == [original])
-    }
-
     @Test func emptyImportReportsRecordCompletion() async throws {
         let url = try BackupService().makeArchiveFile(
             samples: [],

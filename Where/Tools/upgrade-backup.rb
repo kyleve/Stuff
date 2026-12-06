@@ -9,7 +9,7 @@
 # v8 admits Canadian subdivisions. v9 requires GPS capture and correction author device IDs.
 # v10 stores the latest nickname and raw model on each profile.
 # v11 records the author of each retained action.
-# v12 adds individual European countries and retires the EU selection.
+# v12 adds individual European countries.
 
 require "json"
 require "tmpdir"
@@ -28,7 +28,6 @@ LEGACY_PLANNED_STAY_ID = "9D6B2F5A-2C8E-4B91-9D43-E7F41A0916C0"
 REGION_MAP = {
   "california" => "us-CA",
   "newYork" => "us-NY",
-  "europeanUnion" => "european-union",
   "canada" => "canada",
   "other" => "other",
 }.freeze
@@ -464,19 +463,6 @@ def upgrade_device_names!(manifest, mapping, source_profile)
   end
 end
 
-def retire_eu_selection!(manifest)
-  retired = %w[european-union europeanUnion]
-  history = manifest.fetch("manualDays").flat_map { |row| Array(row["regions"]) } +
-            manifest.fetch("sampleAttributionRevisions").flat_map { |row| Array(row["replacementRegions"]) } +
-            manifest.fetch("evidence").map { |row| row["region"] } +
-            manifest.fetch("homeRegionRecords").map { |row| row["region"] } +
-            manifest.fetch("plannedStayRecords").map { |row| row.dig("value", "region") }
-  die "European Union history cannot be assigned to individual countries" if history.intersect?(retired)
-
-  manifest["trackedRegions"] = manifest.fetch("trackedRegions") - retired
-  manifest["primaryRegions"] = manifest.fetch("primaryRegions").reject { |row| retired.include?(row["region"]) }
-end
-
 def upgrade_manifest(manifest, source_profile: nil, device_models: {})
   source_version = source_format_version(manifest)
   manifest = manifest.except("recordingDevices", "recordingDeviceCheckIns", "recordingPolicyChanges")
@@ -491,7 +477,6 @@ def upgrade_manifest(manifest, source_profile: nil, device_models: {})
   if (source_version < 10 || manifest.key?("recordingDeviceMetadataChanges")) && !manifest["recordingDeviceMetadataChanges"].is_a?(Array)
     die "manifest is missing array recordingDeviceMetadataChanges"
   end
-  retire_eu_selection!(manifest)
   upgrade_device_roles!(manifest, source_version, source_profile)
   validate_duplicate_samples!(manifest.fetch("samples"))
   validate_revisions!(manifest.fetch("sampleAttributionRevisions"))
