@@ -1,0 +1,275 @@
+import Foundation
+import MrReviewAPI
+import Synchronization
+
+public struct SeriesSnapshot: Sendable {
+    public let content: ReviewContent
+    /// Includes the inner source of Mermaid blocks. Consumers must render untrusted
+    /// diagrams in isolation and validate or convert image bytes before display.
+    public let assets: [String: Data]
+    /// Original working bytes, including only the series map. Keep this behind the API.
+    public let inputs: [String: Data]
+}
+
+public struct SeriesListing: Sendable {
+    public let identity: String
+    public let content: ReviewContent?
+    public let issue: String?
+}
+
+private struct PreviousRead: Sendable {
+    let paths: Set<String>
+    let identity: String
+    let snapshot: SeriesSnapshot
+
+    func reusable(_ root: FileTree) -> Bool {
+        do { return try matches(root) }
+        catch {
+            // Rebuild on a read failure so a removed or unsafe attachment becomes
+            // an explicit issue while the remaining pages stay available.
+            return false
+        }
+    }
+
+    func matches(_ root: FileTree) throws -> Bool {
+        for (path, bytes) in snapshot.inputs {
+            guard try root.read(path, limit: SeriesMap.maxFile) == bytes else { return false }
+        }
+        return true
+    }
+}
+
+public struct PlanLibrary: Sendable {
+    private final class Cache: Sendable {
+        let recent = Mutex<[String: PreviousRead]>([:])
+    }
+
+    private let cache = Cache()
+    let checkout: Checkout
+    public var checkoutIdentity: String {
+        checkout.identity
+    }
+
+    public init(root: URL) throws {
+        checkout = try Checkout(root: root)
+    }
+
+    private func livePaths() throws -> [String: Set<String>] {
+        let listed = try checkout.paths()
+        guard try checkout.directory.exists("Plans", directory: true) else { return [:] }
+        let plans = try checkout.directory.directory("Plans")
+        var live: [String: Set<String>] = [:]
+        for (series, paths) in listed {
+            guard try plans.exists(series, directory: true) else { continue }
+            let folder = try plans.directory(series)
+            live[series] = try paths.filter { path in
+                if path == "README.md" || Reference.isNumbered(path) {
+                    return try folder.exists(path, directory: false)
+                }
+                return true
+            }
+        }
+        try checkout.verify()
+        return live
+    }
+
+    public func discover() throws -> [String] {
+        let paths = try livePaths()
+        return try paths.keys.sorted().filter { name in
+            guard paths[name]?.contains("README.md") == true else { return false }
+            // A symlinked series cannot be entered. Git only lists the symlink
+            // itself for an untracked directory, so still check tracked replacements.
+            return try checkout.directory.isRegular("Plans/\(name)/README.md")
+        }
+    }
+
+    func directory(series: String) throws -> FileTree {
+        guard Checkout.isSeries(series) else { throw DocumentError.invalid("Invalid series name.") }
+        try checkout.verify()
+        return try checkout.directory.directory("Plans/\(series)")
+    }
+
+    public func seriesIdentity(series: String) throws -> String {
+        try Identity.key([checkoutIdentity, series, directory(series: series).identity()])
+    }
+
+    /// Poll a whole checkout with two Git inventories. Reuse a parsed page map only
+    /// after checking the original bytes, including same-size and same-mtime edits.
+    public func scan() throws -> [String: SeriesListing] {
+        let before = try livePaths()
+        let previous = cache.recent.withLock { $0 }
+        var next: [String: PreviousRead] = [:]
+        var result: [String: SeriesListing] = [:]
+        var budget = 64 * 1024 * 1024
+        for name in before.keys.sorted() {
+            guard let paths = before[name], paths.contains("README.md") else { continue }
+            let root = try directory(series: name)
+            guard try root.isRegular("README.md") else { continue }
+            let identity = try Identity.key([checkoutIdentity, name, root.identity()])
+            do {
+                let current: PreviousRead
+                if let entry = previous[name], entry.paths == paths, entry.identity == identity,
+                   entry.reusable(root)
+                {
+                    current = entry
+                } else {
+                    let snapshot = try SeriesMap.read(paths: paths) { try root.read($0, limit: $1) }
+                    current = PreviousRead(paths: paths, identity: identity, snapshot: snapshot)
+                    guard try current.matches(root)
+                    else { throw DocumentError.invalid("Source changed during scan.") }
+                }
+                guard try seriesIdentity(series: name) == identity
+                else { throw DocumentError.invalid("Series replaced during scan.") }
+                result[name] = .init(
+                    identity: identity,
+                    content: current.snapshot.content,
+                    issue: nil,
+                )
+                let size = current.snapshot.inputs.values.reduce(0) { $0 + $1.count }
+                if size <= budget, current.snapshot.content.issues.isEmpty {
+                    next[name] = current
+                    budget -= size
+                }
+            } catch {
+                result[name] = .init(
+                    identity: identity,
+                    content: nil,
+                    issue: error.localizedDescription,
+                )
+            }
+        }
+        guard try livePaths() == before
+        else { throw DocumentError.invalid("Library changed during scan. Refresh.") }
+        cache.recent.withLock { $0 = next }
+        return result
+    }
+
+    public func read(series: String) throws -> SeriesSnapshot {
+        let root = try directory(series: series)
+        let paths = try livePaths()[series] ?? []
+        let snapshot = try SeriesMap.read(paths: paths) { path, limit in
+            try root.read(path, limit: limit)
+        }
+        // The map and all included bytes must still agree. If a missing input
+        // becomes available, a later refresh can replace the explicit error.
+        guard try livePaths()[series] == paths,
+              try directory(series: series).identity() == root.identity()
+        else {
+            throw DocumentError.invalid("Series changed during read. Refresh and try again.")
+        }
+        for (path, bytes) in snapshot.inputs {
+            guard try root.read(path, limit: bytes.count) == bytes else {
+                throw DocumentError.invalid("Series changed during read. Refresh and try again.")
+            }
+        }
+        return snapshot
+    }
+}
+
+enum SeriesMap {
+    static let maxFile = 16 * 1024 * 1024
+    static let maxSeries = 64 * 1024 * 1024
+    static let maxPage = 2 * 1024 * 1024
+    static let maxInputs = 512
+
+    static func read(
+        paths: Set<String>,
+        load: (String, Int) throws -> Data,
+    ) throws -> SeriesSnapshot {
+        var inputs: [String: Data] = [:]
+        var total = 0
+        func take(_ path: String, limit: Int) throws -> Data {
+            guard paths.contains(path)
+            else { throw DocumentError.invalid("Missing input: \(path)") }
+            if let existing = inputs[path] {
+                return existing
+            }
+            guard inputs.count < maxInputs
+            else { throw DocumentError.invalid("Too many series inputs.") }
+            let data = try load(path, min(limit, maxSeries - total))
+            total += data.count
+            guard data.count <= limit,
+                  total <= maxSeries else { throw DocumentError.invalid("Series exceeds limit.") }
+            inputs[path] = data
+            return data
+        }
+
+        let overview = "README.md"
+        var queue = [overview]
+        var scheduled: Set<String> = [overview]
+        var pages: [ReviewDocument] = []
+        var requests: [FocusRequest] = []
+        var issues: [String] = []
+        var assets: [String: Data] = [:]
+        var descriptors: [ReviewAsset] = []
+        var embedded: Set<String> = []
+
+        func addAsset(path: String, data: Data, type: String) {
+            let id = Reference.assetID(path)
+            assets[id] = data
+            descriptors.append(.init(
+                id: id,
+                path: path,
+                digest: Identity.digest(data),
+                mediaType: type,
+                byteCount: data.count,
+            ))
+        }
+        var cursor = 0
+        while cursor < queue.count {
+            let path = queue[cursor]
+            cursor += 1
+            let parsed: MarkdownPage
+            do {
+                parsed = try MarkdownPage(path: path, bytes: take(path, limit: maxPage))
+            } catch {
+                guard path != overview else { throw error }
+                issues.append("Unavailable page: \(path)")
+                continue
+            }
+            pages.append(parsed.document)
+            requests.append(contentsOf: parsed.requests)
+            issues.append(contentsOf: parsed.issues)
+            let numbered = path == overview ? parsed.links.filter(Reference.isNumbered) + paths
+                .filter(Reference.isNumbered).sorted() : []
+            for candidate in numbered + parsed.links where scheduled.insert(candidate).inserted {
+                guard scheduled.count <= maxInputs
+                else { throw DocumentError.invalid("Too many linked pages.") }
+                queue.append(candidate)
+            }
+            for key in parsed.diagrams.keys.sorted() {
+                if let data = parsed.diagrams[key] {
+                    addAsset(
+                        path: key,
+                        data: data,
+                        type: "text/vnd.mermaid",
+                    )
+                }
+            }
+            for file in parsed.files where embedded.insert(file).inserted {
+                guard let type = Reference.mediaType(file) else { continue }
+                do { try addAsset(path: file, data: take(file, limit: maxFile), type: type) }
+                catch { issues.append("Unavailable figure or data: \(file)") }
+            }
+        }
+        var fields = ["mr-review-map-1"]
+        for path in inputs.keys.sorted() {
+            guard let data = inputs[path] else { continue }
+            fields += [
+                path.precomposedStringWithCanonicalMapping,
+                Reference.mediaType(path) ?? "text/markdown",
+                Identity.digest(data),
+            ]
+        }
+        fields += ["issues"] + issues
+        let available = Set(assets.keys)
+        let content = ReviewContent(
+            digest: Identity.key(fields),
+            pages: pages,
+            focus: requests.map { $0.place(in: pages, available: available) },
+            assets: descriptors,
+            issues: issues,
+        )
+        return SeriesSnapshot(content: content, assets: assets, inputs: inputs)
+    }
+}

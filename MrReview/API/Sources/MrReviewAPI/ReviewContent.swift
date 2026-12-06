@@ -81,6 +81,8 @@ public struct ReviewFocus: Codable, Hashable, Sendable, Identifiable {
     public let pageID: String?
     public let blockIDs: [String]
     public let excerpt: String?
+    public let sourcePageID: String?
+    public let sourceLine: Int?
     public let issue: String?
 
     public init(
@@ -90,6 +92,8 @@ public struct ReviewFocus: Codable, Hashable, Sendable, Identifiable {
         blockIDs: [String],
         excerpt: String? = nil,
         issue: String? = nil,
+        sourcePageID: String? = nil,
+        sourceLine: Int? = nil,
     ) {
         self.id = id
         self.reason = reason
@@ -97,6 +101,8 @@ public struct ReviewFocus: Codable, Hashable, Sendable, Identifiable {
         self.blockIDs = blockIDs
         self.excerpt = excerpt
         self.issue = issue
+        self.sourcePageID = sourcePageID
+        self.sourceLine = sourceLine
     }
 }
 
