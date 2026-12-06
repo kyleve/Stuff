@@ -255,14 +255,15 @@ Use **Mr Review** on iOS and macOS, in command help and in agent handoffs. The o
 | --- | --- |
 | App display name | Mr Review |
 | Repository command | `./mr-review` |
-| Mac API and command implementation | `Tools/MrReview` |
+| App sources and resources | `MrReview/App` |
+| Mac host and command implementation | `MrReview/Tools` |
+| Product libraries | Siblings under `MrReview/`, including `MrReviewCore`, `MrReviewUI`, `MrReviewServiceCore` and shared API values |
 | Shared app target and scheme | `MrReview` |
-| Client libraries | `MrReviewCore` and `MrReviewUI` |
 | Base bundle identifier | `com.stuff.mrreview` |
 | App URL scheme | `mrreview://` |
 | Chat action | **Open in Mr Review** |
 
-Verify effective identifiers and signing for each built destination. Keep the existing plan paths, Git records and `$planning` skill name.
+Keep the root command as a thin launcher. The existing package, app and test manifests still own their respective targets. Verify effective identifiers and signing for each built destination. Keep the existing plan paths, Git records and `$planning` skill name.
 
 ## Review from the Mac mini
 
@@ -618,6 +619,7 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Follow Where’s app structure.** Assigned startup to LifecycleKit, client services to Core and presentation to UI. Added Broadway styling, window ownership and checks for offline launch, trait changes and native controls on both platforms.
 - **2026-12-06 · Stage the shared app tooling.** Share preview and test examples from the first screen. Extend debug inspection as local state grows. Keep credits current from the first build so the About screen can wait.
 - **2026-12-06 · Design the Mac process.** App requests and agent commands need the same decisions even when the listener is stopped. Added shared Mac operations, startup and shutdown ownership, scoped change notifications and checks for competing processes.
+- **2026-12-06 · Group the product.** Keep the app, libraries and Mac tools together under `MrReview/` with a thin public launcher at the root.
 
 ## Planning checkpoint
 
