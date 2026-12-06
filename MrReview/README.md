@@ -13,7 +13,7 @@ mise exec -- npx --no-install playwright install chromium
 ./mr-review serve
 ```
 
-Run the **MrReview** scheme on Mac Catalyst or an iPhone simulator. In another terminal issue a pairing credential for the intended scope.
+Follow [app setup](App/README.md) for a Mac development profile and Keychain signing. Run the **MrReview** scheme on Mac Catalyst or an iPhone simulator. In another terminal issue a pairing credential for the intended scope.
 
 ```sh
 ./mr-review pair --plan 2026-12-06-plan-review
@@ -24,6 +24,12 @@ Paste the result directly into the app. Treat it like a password. It includes th
 Open a plan in the library or use `./mr-review link Plans/2026-12-06-plan-review/README.md`. A link can navigate within the paired library. It cannot grant access. See [planning conventions](../Plans/README.md#illustrate-a-decision) for drawings, focus questions and supplemental inputs.
 
 For data you do not trust, use the command **from a separate trusted installation** with `--checkout /absolute/path` before the subcommand. Never run a wrapper, dependency installer or build from the data checkout. Local files can contain private material. Inspect the selection before granting access.
+
+## Read a previous review
+
+Follow [the capture guide](../Plans/README.md#name-a-review-revision) to name a proposal. Open its timeline in the app, read the reason and compare any earlier version. The Mac resolves each requested version and its figures independently. The app aligns the two pinned sets of blocks by source and asset digest. An edit between unchanged passages stays together when a more precise pairing would be a guess. Large rewrites retain the full changed middle. You can always return to the draft.
+
+For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision ID --from BASE`. Omit the base for clean reading. A fresh checkout needs its own registration and pairing. The original Git entry and immutable IDs survive.
 
 ## Update and recover
 

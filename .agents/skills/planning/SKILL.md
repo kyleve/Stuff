@@ -11,6 +11,8 @@ Use [BACKLOG.md](../../../BACKLOG.md) for Linear ownership and closure. Reposito
 
 For every operation that changes plan files, follow [Sharing a plan change](../../../Plans/AGENTS.md#sharing-a-plan-change), including delegated work and interrupted handoffs. Return the changed page links in chat.
 
+Before a proposal handoff or publication, follow [Naming a review revision](../../../Plans/AGENTS.md#naming-a-review-revision). On resume check for a prepared or installed revision and reconcile the live draft before retrying. Keep the private request outside Git.
+
 ## Select the operation
 
 Use the request and existing authorization to select creation, revision, execution, or resumption.

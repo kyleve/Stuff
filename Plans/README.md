@@ -15,6 +15,30 @@ Plans/
 The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, revision, execution, and resumption.
 The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
+## Name a review revision
+
+A named revision captures the whole series at a review decision. Continue editing the live files. In Mr Review choose **Latest Draft** or a named entry, step backward or forward, and open the explanation for either endpoint. Compare against the recorded parent or choose a different earlier entry. Focus mode keeps questions from both sides. A renamed page can appear as a removal and an addition.
+
+Add `[Review history](review/versions/)` to the overview before preparing the first entry. From a trusted installation on the Mac, use the following commands. Neither the listener nor pairing is required.
+
+```sh
+series=Plans/YYYY-MM-DD-topic
+work=$(mktemp -d)
+./mr-review prepare "$series" --out "$work/request.json"
+# Inspect the comparison. Write Markdown reasons to "$work/reasons.md".
+./mr-review record "$series" --request "$work/request.json" \
+  --name "Keep the saved draft" --author "Codex" < "$work/reasons.md"
+./mr-review check "$series"
+# Stage the intended live edits and complete new revision, then check the index.
+python3 -m Tools.ci_review_history --staged
+```
+
+Use the actual author. Mention each changed logical path exactly, including removed files. For example, “A failed retry used to erase the draft. Following Q-04, `01-save.md` keeps the old copy through verification and `illustrations/retry.svg` shows the failure branch.” Check the explanation against the changes. The command checks path coverage. Only a reader can judge the reasons.
+
+Keep the private request and exact explanation for retries. If the acknowledgement was lost, retry with identical arguments. An already installed matching request returns the original revision. If the draft or parent changed before installation, inspect a fresh comparison. Keep competing revisions intact. See the [command guide](../MrReview/Tools/README.md) for reconciliation.
+
+Each immutable directory holds a human-readable log and a complete inventory. Changed source copies can fold in GitHub. Unchanged files reuse earlier bytes. A squash retains the content and reasons. Use `./mr-review history "$series"` for the full IDs and `./mr-review source "$series/README.md" --revision ID` for the actual captured file. See [sharing a plan change](AGENTS.md#sharing-a-plan-change) for pinned links.
+
 ## Start a plan
 
 Ask the agent to use `$planning` and describe the desired outcome.

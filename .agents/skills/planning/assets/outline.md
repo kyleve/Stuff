@@ -14,6 +14,8 @@
 
 <!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
 
+<!-- At a proposal handoff include changes to this page in the series revision and link the captured source. -->
+
 ## Review focus
 
 <!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->

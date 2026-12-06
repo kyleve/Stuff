@@ -2,6 +2,8 @@
 
 <!-- Copy to Plans/YYYY-MM-DD-topic/README.md. Replace placeholders and remove instructions. -->
 
+<!-- Before first capture add [Review history](review/versions/). Keep draft reasons here and in the affected pages. Use the named revision procedure in Plans/README.md at review handoff. -->
+
 ## Outcome and scope
 
 [Describe the situation that prompted the work. Walk the reader through what will change and why the proposed approach fits. Explain the scope in terms of that outcome.]

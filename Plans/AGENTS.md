@@ -82,12 +82,22 @@ Keep closed questions and their IDs. If new evidence invalidates a resolution, r
 Deferral does not remove a blocker. An `answered` blocking question remains blocking until its resolution is integrated.
 Question closure does not authorize resolution of its GitHub review thread.
 
+## Naming a review revision
+
+Use [named revisions](README.md#name-a-review-revision) when presenting a first proposal or a changed proposal for review. Older series can start today. Never manufacture earlier entries. Work in the live files, keep dated reasons at their owners and leave intermediate edits and execution bookkeeping visible as draft changes. Comments or guidance alone do not create a revision.
+
+- Link the overview to `review/versions/` before the first capture. Treat everything below that directory as immutable evidence. Exclude copies from live plan discovery, instruction lookup and recursive edits.
+- Prepare the comparison, inspect all changed paths and hunks including figures, and explain each change since the named parent. Include the reason, location and request, decision, thread or evidence. Cover changes unrelated to the original request too. Group files with a shared reason. Describe the initial scope on first capture.
+- Record once, validate the series and inspect the staged tree before publication. Naming and publishing are separate. On resume inspect existing IDs, draft drift and any pending request before creating another. If tools are unavailable, label the handoff as a draft and record the outstanding capture. Preserve source access.
+- Never amend a recorded directory. Append corrections. Preserve both sides of a fork and use explicit reconciliation before publication.
+
 ## Sharing a plan change
 
 Every agent that changes a plan returns a link to each changed page in its handoff. This includes progress edits, interrupted work and delegated changes. The coordinator includes these links in chat. Group them by series and lead with the decision or passage that most needs attention.
 
 - Run `./mr-review link Plans/SERIES/PAGE.md` for a verified app destination. Add `--section ANCHOR` when useful. Keep its exact target and draft digest. Give a copyable URL if chat suppresses the scheme. Mr Review accepts pasted links.
-- Always include an ordinary link. For published bytes use a commit-pinned GitHub link to the actual page. For unpublished bytes label the absolute local file link as available on the originating Mac. Never publish, start sharing a checkout or grant access just to produce a link.
+- For a named review pass `--revision ID` and the recorded comparison parent as `--from BASE` when present. The first revision opens clean. For a draft state that later edits may change the destination.
+- Always include an ordinary link. For named reviews resolve the actual captured path with `./mr-review source Plans/SERIES/PAGE.md --revision ID`. Reused files may live in an earlier directory. For published bytes use a commit-pinned GitHub link to the actual page. For unpublished bytes label the absolute local file link as available on the originating Mac. Never publish, start sharing a checkout or grant access just to produce a link.
 - If the app, registration or target is unavailable, use the source fallback and explain what is missing. Point to [setup](../MrReview/README.md) or `./mr-review serve` in the intended trusted checkout. Never invent a destination, send credentials or silently point at an older version.
 
 ## Reviewable design
