@@ -1,11 +1,12 @@
 # Mr Review
 
-[Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
+- [Who can leave instructions?](04-review.md#use-guidance-during-work) Follow a reviewer’s requirement and an agent’s hint into a fresh implementation session. Check when an agent suggestion becomes binding.
 - [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
 - [What should a custom figure be allowed to do?](09-custom-visualizations.md#prove-isolation-before-enabling-run) Check the proposed boundary between an author’s JavaScript and the native review controls.
 - [What if the train loses signal during a save?](SYNC.md#when-a-save-is-interrupted) Check when a comment counts, what can retry safely and which actions still need confirmation.
@@ -68,7 +69,25 @@ Keep plan text, figures, code and discussion legible on ordinary content surface
 2. **Comment.** Select words or a figure. Choose **Ask now** for an answer while reading or **Add to batch** to collect feedback for later. Both save to the same local thread. You can close the app once the save is confirmed.
 3. **Request a batch.** For example, “Use $planning to review the local comments on this series.” The agent reads the discussion, asks about conflicts, revises the Markdown, explains each change, names the revision and replies in the same threads. It checks and publishes the requested batch. A discussion-only answer needs no artificial plan revision.
 4. **Return.** Follow a reply to the revision it discusses. Step backward or forward, compare any two versions or return to the draft. A rewritten passage may need your help to reconnect it. It stays in the open list.
-5. **Decide.** Reply again, resolve or reopen. Only you close local plan threads. Independent authorized work can continue. Sign-off and completion wait for all discussion to clear, including a separate check of relevant GitHub feedback. Implementation still needs authorization and delivery evidence.
+5. **Decide.** Reply again, resolve or reopen. Only you close local plan threads. Independent authorized work can continue. Sign-off and completion wait for all discussion to clear, including a separate check of relevant GitHub feedback. Check that binding guidance appears in acceptance. Implementation still needs authorization and delivery evidence.
+
+## Carry guidance into implementation
+
+A reviewer resolves “Can this work offline?” after agreeing to bundle D3 and Dagre. Weeks later, a different agent starts the viewer. It should see that decision and a pointer left by the planning agent without reading every closed thread.
+
+![Illustrative Mr Review guidance. After Kyle resolves the thread, the next agent sees the phase 08 requirement to bundle D3 and Dagre locally beside a planning agent’s tip for testing offline.](guidance.svg)
+
+Use **Add guidance** on the plan, a phase, a section, selected text or a figure. Both reviewers and agents can leave notes proactively. Use focus areas to direct attention during review, threads for a conversation and guidance for something worth carrying into later work. They can share a target.
+
+| Kind | Example | What the next agent does |
+| --- | --- | --- |
+| Hint | “Look at the existing RegionViewer target for Catalyst setup.” | Consider the lead. No reply or receipt is needed. |
+| Preference | “Prefer SVG so labels remain selectable.” | Follow it where practical. Explain a departure alongside the relevant decision. |
+| Requirement | “Bundle D3 and Dagre locally.” | Include it in acceptance and show evidence at delivery. Ask before deviating. |
+
+In v1, [03](03-discussion.md#leave-guidance) stores attributed notes and lets either author promote a thread message. Resolving that thread leaves the note in force. [04](04-review.md#use-guidance-during-work) collects relevant guidance when planning, delegating or resuming. A recurring note can prompt an explicit proposal to change a repository convention.
+
+The proposed default gives agents discretion to add hints and preferences immediately and to point out existing requirements with their sources. When an agent recommends a new requirement, it stays visibly proposed until the owner adopts it. No note starts work, requests a reply or changes who can resolve a thread.
 
 ## Read just the focus areas
 
@@ -182,8 +201,8 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | --- | --- | --- |
 | 1 | [Build the API and native reader](01-reader.md) · ready | Open a plan in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
 | 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
-| 3 | [Discuss a passage or figure](03-discussion.md) · outline | Share a private draft, queue a comment offline and recover a durable thread even if its passage disappears. |
-| 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, queue a follow-up edit and check sign-off separately. |
+| 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
+| 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
@@ -233,7 +252,7 @@ Start with one selected series in 01. [04e](04e-inbox.md) brings explicitly sele
 
 ## What goes into Git
 
-The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git viewer to read a revision. Open one thread file to see its whole conversation. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
+The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git viewer to read a revision. Open one thread file to see its whole conversation. Guidance has its own readable history, including its author and any source message. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
 
 ```text
 README.md                      Current overview and link to review/versions/
@@ -246,6 +265,8 @@ review/
       files/02-downloads.md    Only new or changed source bytes are copied
   threads/
     t7.md                      Original target, messages and resolution history
+  guidance/
+    g3.md                      Scope, author, advice, decisions and evidence links
 ```
 
 Here is the substance of a review diff. The exact thread grammar belongs to [03](03-discussion.md). The revision inventory is omitted.
@@ -304,6 +325,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-15 | As a reviewer moving between devices I want changes to arrive promptly, interruptions to preserve my work and control over when to resume the other device’s location. |
 | US-16 | As a code reviewer I want to understand a protocol and how it changed across related files, then inspect the source or an actual counterexample. |
 | US-17 | As an author I want to illustrate one decision interactively in a plan or PR and place the same explanation beside the relevant changes. |
+| US-18 | As a reviewer or agent I want to leave guidance where it matters so the next agent sees useful leads, respects decisions and can explain what it did even after discussion ends. |
 
 ## Requirements
 
@@ -343,6 +365,8 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
 | R-33 | After v1, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Offer the shared libraries, documented helpers and examples. Preserve exact historical inputs and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
 | R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
+| R-35 | Let reviewers and agents create attributed hints, preferences and requirements at a chosen scope. Preserve origin, changes and placement in Git across resolution, revisions and devices. | 02, 03, 15, 18 | [03](03-discussion.md#leave-guidance) |
+| R-36 | Collect applicable guidance on every handoff. Distinguish suggestions from decisions, explain deviations, check acceptance against current requirements and offer deliberate promotion to repository guidance. | 04, 18 | [04](04-review.md#use-guidance-during-work) |
 
 ## Not required and explicitly avoided
 
@@ -411,7 +435,7 @@ The [checker](../../Tools/tla_check.py) keeps its generated module, summary and 
 
 A lost final socket hint can leave a client stale forever if it waits only for another hint. A crash after saving a cursor but before saving its page can skip an update permanently. These two direct counterexamples settle the initial design. Poll periodically and commit each page with its cursor. Exercise both orderings in 01. The Mac remains the sole authority for accepted writes. Reassess modeling at 03 if independent queues or the eventual storage boundaries leave duplicate delivery, revocation or recovery uncertain.
 
-No existing repository TLA+ specification covers plan review. Start with one cooperating writer at a time per series, short operations and explicit stale-input checks. Keep every acknowledged reply exactly once across retries. Tie clearance to the inputs actually checked. Test pauses at the write, retry and final check in [03](03-discussion.md) and [04](04-review.md). Apply the same care to explicit [GitHub submissions](04c-code-discussion.md) from two devices. A remote GitHub change can still arrive after a check. Record the checked head and time. The proposed reply worker reads context and prepares its answer outside the lock. Its only write goes through the same conditional append as every other participant. During 04 refinement, test cancellation, recovery and late delivery at that boundary. Reassess [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if the chosen runner needs competing writers or a separate queue whose ordering cannot be settled by these tests.
+No existing repository TLA+ specification covers plan review. Start with one cooperating writer at a time per series, short operations and explicit stale-input checks. Keep every acknowledged reply or guidance action exactly once across retries. Bind adoption to the exact proposal and scope the owner saw. Tie clearance to the inputs actually checked. Test pauses at the write, retry and final check in [03](03-discussion.md) and [04](04-review.md). Apply the same care to explicit [GitHub submissions](04c-code-discussion.md) from two devices. A remote GitHub change can still arrive after a check. Record the checked head and time. The proposed reply worker reads context and prepares its answer outside the lock. Its only write goes through the same conditional append as every other participant. During 04 refinement, test cancellation, recovery and late delivery at that boundary. Reassess [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if the chosen runner needs competing writers or a separate queue whose ordering cannot be settled by these tests.
 
 ## Questions and resolutions
 
@@ -489,6 +513,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-25 · Closed, December 6, 2026.** The owner endorsed D3 for custom drawing and Dagre for automatic graph layout. Keep Mermaid for ordinary diagrams. Add Observable Plot only if a chart warrants it. Derive reusable helpers from the first viewer in [08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) and teach authors through a skill and examples in [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr). The sample calls are illustrative. This affects R-31 and R-33 after v1.
 
+### Guidance decision
+
+**Q-26 · Closed, December 6, 2026.** The owner accepted [scoped guidance](#carry-guidance-into-implementation) for v1 and explicitly included agent authors. R-35–36 cover both. The distinction between citing an existing rule and proposing a new requirement is a design default. Check the wording and authority controls in 03–04 before implementation. No change to execution authorization or owner resolution.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -506,11 +534,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Keep both apps in sync.** Switching devices should preserve the exact review and unfinished work. Start incremental REST recovery and socket hints in 01. Add queued writes, draft sharing and explicit handoff alongside the features they serve. Keep private access in 05 and defer APNs.
 - **2026-12-06 · Explain a change visually after v1.** A folder can hold the evidence needed to read a single changed file. Added built-in views, a measured TLA+ example and a separate path for authors to bundle interactive explanations. Kept the v1 boundary and native review shell.
 - **2026-12-06 · Reuse the protocol viewer’s drawing tools.** Selected local libraries so authors can share interactions without copying dependencies into each diff. Pin the release used by a figure so an app update cannot silently change an older review.
+- **2026-12-06 · Keep instructions after discussion closes.** Added reviewer and agent guidance to 03–04 and carried it through handoff and completion. A later agent can distinguish a useful lead from an agreed constraint and see where each came from. Aligned 01–04 with [the merged CI policy](https://github.com/kyleve/Stuff/pull/666) so checking review records can stay lightweight on documentation changes.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with the [shared library](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) and [author examples](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) after v1. See [Q-23–25](#visualization-decisions) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with [reviewer and agent guidance](#carry-guidance-into-implementation) in v1. See [Q-26](#guidance-decision), [post-v1 visualizations](#visualizations-after-v1) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -548,5 +577,7 @@ For the December 6 sync revision from `1417cb14b`, we checked the shared design 
 For the December 6 visualization revision from `ffc3d62ab`, we checked the post-v1 dependencies, updated exclusions and kept the first two phases ready in sequence. Independent review identified unchanged manifests, stale author data and hostile fallback text as gaps. Added discovery on both sides, explicit limits on data access and inert preview checks. Compared the diagrams with pinned sources and the six-case run, parsed the example settings and manifest, and checked the links and dependency order. The first checker invocation completed despite an unrelated Ruby setup warning. Repeating it with the same pinned Java executable via `TLA_JAVA` reproduced all six outcomes and the illustrated trace without that warning. We did not exercise the proposed app, evidence importer or isolation. Phase 09 needs actual containment evidence on each platform.
 
 For the December 6 library revision from `42484c270`, we traced a protocol selection into a custom simulation, checked links and dependencies and reviewed historical playback. Added checks for a missing or mismatched library and kept live authorization separate from local asset loading. Both phases remain outlines. The helper interface, packaging and isolation still need implementation evidence.
+
+For the December 6 guidance revision from `5155cce6d`, we followed both authors through saving a note, resolving the source thread, offline handoff and acceptance. Independent review found that a note could need an edit without a thread and a cited rule could change outside the plan. Added a direct edit request and checks for changed sources, withdrawals and independent obligations. Checked links, focus targets, dependency order and the rendered illustration. The first two phases remain ready in sequence. Authorship, stale decisions and delivery evidence need working tests in 03–04.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

@@ -23,6 +23,8 @@ Show the repository, review title, reason, source and relevant counts. Keep **Al
 
 A review can have several reasons at once. If a reply needs me while another request is running, show both. Count each distinct item once even if the same plan appears in two PRs. Group related activity without hiding its destinations. Keep a GitHub thread, a private code question and a Git-backed plan thread distinct. Use verified source state. A copied batch request has unknown delivery until confirmed. Show that uncertainty and the next check. Never infer that an agent is running from a saved comment.
 
+Show [guidance](README.md#carry-guidance-into-implementation) changes separately from thread counts. Put a proposed requirement awaiting approval or a conflict needing a decision in **Waiting on me**. Open the exact note, even if its source thread is resolved. A hint needs no acknowledgement. Reading or snoozing a proposal cannot accept it.
+
 ## Open the right thing
 
 Use native split navigation on wide screens and push from the inbox on compact screens. Make it easy to return to the same row with scroll position and drafts intact. Keep inbox grouping out of document and diff order. Use the [shared controls](README.md#native-navigation-and-liquid-glass) and label counts and actions for VoiceOver.

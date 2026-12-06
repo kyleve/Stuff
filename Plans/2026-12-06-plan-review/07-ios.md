@@ -30,6 +30,8 @@ Verify [R-28–30](README.md#requirements) through the [sync design](SYNC.md). I
 
 Read cached content offline, including after terminating the app. Identify missing assets, stale results and operations awaiting the Mac. Restore connectivity with the socket unavailable and verify REST catch-up. Compare concurrent draft edits and recover both texts. Confirm that syncing a draft alone cannot post a message. Check that background return and reconnect also restore live updates without a manual refresh.
 
+Exercise [R-35 and R-36](README.md#carry-guidance-into-implementation). Promote a comment to guidance on the phone, resolve the thread and reopen the note on the Mac. Remove its passage and return to the phone. Reach the original context with VoiceOver and reattach the note. Check that both devices distinguish the author, scope and current decision even when the thread stays closed.
+
 ## Finish the native experience
 
 Carry [R-23 and R-24](README.md#requirements) through delivery. Use the native navigation, toolbars and Liquid Glass chrome introduced in 01. Let system controls adapt to the platform and window size. Keep dense review text and diff marks legible as they scroll beneath the controls. The sketches explain content and behavior. They do not prescribe custom bars or materials.

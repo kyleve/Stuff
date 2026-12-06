@@ -18,7 +18,7 @@ Extend [Plans usage](../README.md), [its contract](../AGENTS.md) and the [planni
 
 During edits keep dated reasons beside the decisions they affect, using the existing revision records. When presenting the first proposal or a changed proposal for review, the agent names the coherent result. Collect every change since the last named revision, including changes unrelated to comments. Explain what changed, why, where and the source (request, thread, question or evidence). Group related edits with one reason. Link detailed decisions instead of copying whole discussions. The first entry explains the starting scope. Expose unrecorded differences as draft changes. Never infer intent from a textual diff.
 
-Update [creation](../../.agents/skills/planning/references/develop-plan.md), [revision](../../.agents/skills/planning/references/revise-plan.md) and resume/publication instructions. Before handoff compare the entry against the actual changed paths and hunks, figures included. Require coverage for each changed path and human-readable reasons. The skill checks meaning. Mr Review can reject missing entries. Keep execution bookkeeping visible as draft changes until the next handoff. Thread-only events have their own record and leave version navigation alone.
+Update [creation](../../.agents/skills/planning/references/develop-plan.md), [revision](../../.agents/skills/planning/references/revise-plan.md) and resume/publication instructions. Before handoff compare the entry against the actual changed paths and hunks, figures included. Require coverage for each changed path and human-readable reasons. The skill checks meaning. Mr Review can reject missing entries. Keep execution bookkeeping visible as draft changes until the next handoff. Thread and guidance events in [03](03-discussion.md#leave-guidance) have their own history. Changes to those records alone leave version navigation alone.
 
 ### 2. Capture a series without depending on branch history
 
@@ -30,7 +30,7 @@ request_id=$(uuidgen)
 ./mr-review check Plans/YYYY-MM-DD-topic
 ```
 
-Use one stable revision ID independent of display name and commit SHA. Record parent ID, order, title, UTC date, author, per-change explanations and source links in the entry. Keep a small versioned inventory mapping every logical page and local figure to an immutable stored path and byte digest. Limit capture to the reader's declared inputs. Include underlying local chart data used to render a figure. Ordinary external references stay links. Exclude discussion, the archive itself, caches and unrelated files. Resolve historical relative links against the logical paths.
+Use one stable revision ID independent of display name and commit SHA. Record parent ID, order, title, UTC date, author, per-change explanations and source links in the entry. Keep a small versioned inventory mapping every logical page and local figure to an immutable stored path and byte digest. Limit capture to the reader's declared inputs. Include underlying local chart data used to render a figure. Ordinary external references stay links. Exclude discussion, guidance files, the archive itself, caches and unrelated files. Allow 03 to reference the guidance in force at capture separately. Resolve historical relative links against the logical paths.
 
 Copy changed inputs verbatim under the new directory. Reuse prior immutable bytes for identical inputs. A missing path in the new complete inventory means removal. Show renames as removal and addition when identity is uncertain. Use a single consistent renderer for both sides and expose sources. Promise the historical content, with no guarantee of pixel-identical rendering after a renderer update.
 
@@ -76,7 +76,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | R-21 | In v1 flag a paragraph and a figure. Move one, remove the other, revise the reason in v2 and change only the focus list in the draft. Compare each pair after a squash. | The v1 question and image still open. Both sides label their own marks. Removed and unchanged targets survive filtering. The draft-only change is visible and no view toggle alters history. |
 | R-03, R-04 | Interrupt staging, retry after a lost acknowledgement, race two captures, omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry and fork a parent. | No duplicate success, partial version, guessed ordering or substitution. An actionable error identifies each fault. Intact views remain usable. |
 
-Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Verify `check` runs on captured plan changes in CI alongside the retained tests. Keep unadopted series readable.
+Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Add a lightweight history check for captured changes that runs even on the documentation path. Verify a rewritten revision fails it while a valid plan-only edit still skips full builds. Keep fixtures for the validator outside `Plans/`. Keep unadopted series readable.
 
 ## Recovery
 

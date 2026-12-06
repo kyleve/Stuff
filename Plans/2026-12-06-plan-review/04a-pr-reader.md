@@ -47,7 +47,7 @@ Highlight placed targets in the ordinary diff with reasons one action away. Labe
 | PR contents | What opens |
 | --- | --- |
 | No associated plan | A normal diff. No empty plan workflow to complete. |
-| One or more changed series | Discover the owning series from both sides of the complete path list before filtering. Group changed pages, assets, history and threads under their overview. List each series once. |
+| One or more changed series | Discover the owning series from both sides of the complete path list before filtering. Group changed pages, assets, history, guidance and threads under their overview. List each series once. |
 | Relevant plan lives elsewhere in the repository | Allow an explicit association. Label its source and revision. Never guess by date or title. |
 | Moved, deleted or incomplete plan | Offer the original side when available. Identify missing context. Do not silently display a similarly named plan. |
 
@@ -56,6 +56,8 @@ A **Plans** view opens the same reader, comparison controls and discussion ident
 Offer **Live draft** separately when the designated checkout exists. Label the source of the current conversation even beside historical content. A local comment on the PR version retains its original target and goes through the same checked writer and completion gate as standalone review. If the checkout is absent or mismatched, keep the immutable content readable and explain why local actions are unavailable. Never manufacture a second conversation to make a view writable.
 
 Carry [R-19](README.md#requirements) into that same plan composer. Default each message to **Add to batch**. **Ask now** requests one contextual answer in the plan thread, including when the question concerns a historical figure. Keep it open for the owner. Edits and publication wait for a separate request. Questions on raw code follow [04c](04c-code-discussion.md#ask-about-code-in-private).
+
+For [guidance](03-discussion.md#leave-guidance), distinguish notes in the pinned tree from the current checkout’s notes. Verify that a PR touching only a note still opens its plan. A proposed change to a requirement in the diff cannot replace the owner’s decision. Require separate access for live guidance and any linked private context.
 
 ## Which PRs count toward plan sign-off?
 

@@ -51,7 +51,7 @@ Propose Swift for the Mac service so the app can share value types and fixtures.
 
 Use a maintained HTTP implementation with authenticated WebSocket support and a Markdown parser that exposes block locations. Check platform support, offline operation, source fidelity and licensing on the fixtures before choosing dependencies. Pin them, document the choice, follow [build guidance](../../.agents/references/build-system.md#attribution) and run `./attribution` for any new package or tool. Keep generated caches outside Git.
 
-Follow [CI selection](../../Tools/AGENTS.md#ci-selection). Before consuming plan Markdown as rendered input, classify Plans in [ci_changes.py](../../Tools/ci_changes.py). Test Markdown edits, moves across that boundary, mixed changes and unrelated documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Record the cost of full CI on plan changes under current policy. Keep both providers consistent.
+Preserve [documentation-only CI](../../Tools/README.md#documentation-only-ci) for plans, including figures and later guidance. The app reads a selected checkout at runtime. Keep build resources and test fixtures outside `Plans/`. Follow [CI selection](../../Tools/AGENTS.md#ci-selection) for actual build inputs. Verify a plan-only diff still skips full validation and a mixed change containing reader code selects it. Keep both providers consistent.
 
 ### 3. Start the service and pair locally
 
@@ -134,7 +134,7 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
 | R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
 | R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
-| Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Host and app checks execute, Catalyst launches on the intended Mac, guidance and attribution agree. |
+| Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Reader changes exercise host and app checks. Plan-only changes retain the documentation shortcut. Catalyst launches on the intended Mac. Guidance and attribution agree. |
 
 ```sh
 ./sync-agents
@@ -168,7 +168,7 @@ December 6, 2026 · [Q-22](README.md#sync-decision) moves the complete read and 
 
 ## Progress and evidence
 
-- [ ] Update guidance and CI selection.
+- [ ] Update author guidance and verify CI selection.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
 - [ ] Prove paired live refresh, persistent offline reads, cursor recovery and REST fallback.
 - [ ] Implement native reading, Liquid Glass navigation, app links, focus placement and reversible folding.

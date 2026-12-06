@@ -15,7 +15,7 @@ Both apps initiate their own authenticated connections. Catalyst can use loopbac
 | REST | Fetch a consistent starting view, catch up from a saved position, read exact content, submit an action and check its outcome. |
 | WebSocket | Tell each connected, authorized client that something may have changed. Coalesce bursts. A hint carries no review content and cannot confirm a save or advance a cursor. |
 | Device storage | Persist a bounded private cache, its last applied cursor, drafts and pending operations. Show what is cached, stale, missing or still only on this device. |
-| Mac storage | Keep a durable, bounded history of observed changes, operation outcomes and shared personal state outside Git. Git still holds plan files and discussion. GitHub owns submitted code conversations. |
+| Mac storage | Keep a durable, bounded history of observed changes, operation outcomes and shared personal state outside Git. Git holds plans, guidance and discussion. GitHub owns submitted code conversations. |
 
 Record app and worker changes after their source accepts them. Also detect edits made outside the API. Watch selected files and Git refs, reconcile on startup and periodically rescan for missed changes. Include agent edits, new commits, CLI writes while the service was stopped and changed figures at an unchanged path. Refresh selected PR metadata and discussions on the Mac, including edits without a push. Respect GitHub throttling and expose last successful checks. A live socket says nothing about upstream freshness.
 
@@ -41,19 +41,20 @@ Two devices can submit the same shared draft with different operation IDs. Seria
 | Pending work | What happens on reconnect |
 | --- | --- |
 | Independent comments | Keep both when the original thread and target remain valid. Preserve the exact original revision. If placement, closure or authorship is uncertain, retain the text for inspection. |
+| [Guidance](03-discussion.md#leave-guidance) | Sync note changes even at an unchanged plan revision. Recheck actor, scope, target and expected note or source message version. A lost receipt must never duplicate a promoted note. If an agent revises a proposal while the phone is offline, pause the queued acceptance and show both versions for a fresh owner decision. |
 | Two edits to an unsent draft | Keep both versions and offer comparison and a choice. A send or deletion on one device must not silently discard or resend another device’s edits. Syncing draft text never posts it. |
 | Reviewed, skipped, read or snoozed | Apply only to the material or event version actually seen. Preserve newer activity and changed items. Reconcile conflicting choices visibly. |
 | Resolution | Recheck the latest thread state. If discussion changed, show it and require a fresh decision. Only the owner can resolve local plan threads. |
 | Ask now or a requested batch | Keep unsent intent visible. Distinguish queued locally from accepted by a worker. Recheck scope and request identity. Require a fresh preview if the input changed. |
 | Publish or submit to GitHub | Prepare privately offline. Require explicit online confirmation against current targets. If delivery was interrupted, reconcile actual receipts under [04c](04c-code-discussion.md) before another attempt. Reconnection alone never publishes. |
 
-Only discussion durably accepted on the Mac can enter its [sign-off check](04-review.md#when-can-the-agent-declare-success). A disconnected phone can hold work the Mac cannot see. Show that limitation, flag pending sends locally and never claim clearance from a cache. A later accepted comment invalidates current clearance and requires the normal recheck, including investigation of an earlier completion claim if necessary.
+Use discussion and guidance durably recorded on the Mac for its [sign-off check](04-review.md#when-can-the-agent-declare-success). A disconnected phone can hold work the Mac cannot see. Show that limitation, flag pending sends locally and never claim clearance from a cache. A later comment or changed requirement needs a fresh check. Revisit affected evidence under [04](04-review.md#use-guidance-during-work), including earlier completion claims if necessary.
 
 ## Continue on another device
 
 Offer **Continue reviewing** on [Home](04e-inbox.md) with the source device, last confirmed activity, review name and progress. Open the last synced context on request. A Mac window and phone can remain on different passages indefinitely. A direct chat link wins over the suggestion.
 
-- Save a separate recent position per device or window. Include the plan or PR, pinned revision and comparison, section or file, side, hunk, thread and a nearby reading anchor. Carry filters and expanded regions when they still apply. Restore by content across screen sizes. Explain missing context and offer a verified fallback.
+- Save a separate recent position per device or window. Include the plan or PR, pinned revision and comparison, section or file, side, hunk, thread or guidance note and a nearby reading anchor. Carry filters and expanded regions when they still apply. Restore by content across screen sizes. Explain missing context and offer a verified fallback.
 - Update after meaningful navigation or a pause in reading. Keep progress marks independent. A delayed background save must not displace a newer position. Share confirmed activity and label the last sync. Offline-only text and positions cannot appear elsewhere until delivered.
 - Sync private unsent plan and code drafts through the Mac, including their destinations and versions. Keep them outside Git and GitHub until the appropriate send. Distinguish a shared draft from a locally edited copy. Preserve both on conflict. Keep cursor selection, keyboard focus and active scrolling local.
 - Update badges, conversations, progress and temporary rule changes promptly. Keep the active comparison pinned. Offer the newer version without jumping, collapsing a passage under the reader, replacing typed text or moving the other device.

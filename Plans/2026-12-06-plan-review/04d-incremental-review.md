@@ -26,6 +26,8 @@ Offer **Resume review** at the last reliable location with a jump to the next ou
 
 Keep [focus and criticality](04b-diff-rules.md#when-focus-meets-criticality) independent. A changed folded snapshot can stay folded with a visible **Changed since skip** row. Count remaining items outside **Focus only**. **Show everything** restores context at the same location. Keep all threads discoverable, including detached ones. Keep the full review available to the agent. No progress action approves, resolves, publishes, changes required agent coverage or adds a [sign-off condition](04-review.md#when-can-the-agent-declare-success).
 
+Try changing only a [requirement](README.md#carry-guidance-into-implementation) on a folded, reviewed passage. Surface the guidance change separately and reveal its target on demand. Keep the mark on unchanged prose. The note’s own Git diff still follows ordinary patch rules. Reading it cannot accept a proposal or satisfy a requirement.
+
 ## Compare what the reviewer actually saw
 
 Use the [plan inventory](02-history.md) and [pinned PR comparison](04a-pr-reader.md). Each explicit mark refers to the exact material on screen. Two hunks in one file can have different baselines. A later file edit must preserve an unaffected hunk. A newly added hunk must never inherit an older file mark.
