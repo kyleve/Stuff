@@ -138,7 +138,7 @@ The owner answered both rounds on 2026-12-06. All six answers were integrated an
 ## Planning checkpoint
 
 - **Operation** · Create a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks implementation and links here. The issue stays open.
-- **Stage** · Plan reviewed against `7264ab46a` and prepared for publication.
+- **Stage** · Published for review in [PR #665](https://github.com/kyleve/Stuff/pull/665). The [review record](#plan-review) covers all four deliverables.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
