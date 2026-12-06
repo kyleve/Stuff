@@ -142,6 +142,10 @@ def package_targets(manifest_path, root: ROOT)
   path = File.expand_path(manifest_path, root)
   fail_with("swiftPackageManager: no manifest at #{manifest_path}") unless File.exist?(path)
   text = File.read(path)
+  # A local product has no remote pin. Its owning manifest is a separate
+  # attribution source, so unresolved external products still fail below.
+  local = text.scan(/^\s*\.package\(\s*path:\s*"([^"]+)"\s*\)/)
+              .flatten.map { |directory| File.basename(directory).downcase }
   declarations = text.to_enum(:scan, TARGET_DECLARATION).map { Regexp.last_match }
   fail_with("swiftPackageManager: no targets found in #{manifest_path}") if declarations.empty?
 
@@ -153,7 +157,7 @@ def package_targets(manifest_path, root: ROOT)
       {
         "kind" => declaration[1],
         "targets" => body.scan(TARGET_DEPENDENCY).flatten,
-        "packages" => body.scan(PRODUCT_DEPENDENCY).flatten.map(&:downcase),
+        "packages" => body.scan(PRODUCT_DEPENDENCY).flatten.map(&:downcase) - local,
       },
     ]
   end

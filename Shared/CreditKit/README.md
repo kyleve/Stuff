@@ -89,6 +89,10 @@ A macro target stops shipping reachability because its implementation runs on th
 Packages that the macro links remain credited as development tools.
 A snapshot-testing engine linked by a test-support target is credited (the repo depends on it) but must not be described as being in the binary.
 `shippedFrom` is the only part set by hand.
+
+For a local `.package(path: "../SharedAPI")` dependency, the product has no remote pin.
+List each local manifest with external dependencies as its own source alongside its lockfile.
+Use an empty `shippedFrom` when the entire package runs as a development tool outside the app.
 Adding a dependency cannot quietly land under the wrong kind.
 
 `developmentTools` entries may carry an optional `version` for display.

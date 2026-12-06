@@ -12,11 +12,16 @@ class GenerateAttributionTest < Minitest::Test
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Package.swift"), <<~SWIFT)
         let package = Package(
+          dependencies: [
+            .package(path: "../SharedAPI"),
+            // .package(path: "../Runtime-Package")
+          ],
           targets: [
             .target(
               name: "App",
               dependencies: [
                 .target(name: "Feature"),
+                .product(name: "Wire", package: "SharedAPI"),
                 .product(
                   name: "Runtime",
                   package: "Runtime-Package"
