@@ -2,6 +2,8 @@
 
 On December 6, 2026 the owner selected [incremental review](04d-incremental-review.md) and then moved the [review inbox and home screen](04e-inbox.md) into v1. Six other review ideas remain here. The [v1 sync decision](README.md#sync-decision) also leaves remote push notifications for later. They add no dependencies, deadlines or sign-off conditions to the [current plan](README.md#execution-order). The related work lives in [STU-368 for plans](https://linear.app/kve/issue/STU-368) and [STU-369 for PRs](https://linear.app/kve/issue/STU-369). Use [Linear](../../BACKLOG.md) to select and track any future work.
 
+Two visualization projects are already in the [post-v1 sequence](README.md#visualizations-after-v1). [08](08-visualizations.md) covers built-in views of files and folders, starting with TLA+ and PlusCal. [09](09-custom-visualizations.md) lets authors attach their own HTML and JavaScript. The richer screenshot tools below could reuse that framework and remain a separate idea.
+
 ## Notify a closed app
 
 After trying private sync on real devices, measure how often an important reply waits until the next foreground refresh. If the delay matters, consider having the Mac mini send an opaque alert through Apple Push Notification service (APNs). Fetch private details over the existing authenticated connection. This would keep the review API private.

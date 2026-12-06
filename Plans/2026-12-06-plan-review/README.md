@@ -1,11 +1,13 @@
 # Mr Review
 
-[Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
+- [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
+- [What should a custom figure be allowed to do?](09-custom-visualizations.md#prove-isolation-before-enabling-run) Check the proposed boundary between an author’s JavaScript and the native review controls.
 - [What if the train loses signal during a save?](SYNC.md#when-a-save-is-interrupted) Check when a comment counts, what can retry safely and which actions still need confirmation.
 - [Where should the phone pick up?](SYNC.md#continue-on-another-device) Try switching devices with an unfinished reply while another Mac window stays on a different file.
 - [Whose turn is it?](04e-inbox.md#whose-turn-is-it) Check whether the home screen distinguishes a batch you still need to request from work an agent has accepted. Try a review with both a reply and a pending question.
@@ -159,9 +161,22 @@ Mark a plan section, file or hunk **Reviewed** or **Skipped**. Leave the rest un
 
 [Incremental review](04d-incremental-review.md) keeps the full comparison available. A folded item stays unseen until you act. A skipped item comes back if it changes. Open discussions still count even on unchanged material. Personal progress has no effect on sign-off.
 
+## Visualizations after v1
+
+A reviewer can learn more from watching two commands finish in the wrong order than from reading hundreds of changed lines. Keep the raw diff one action away and offer a second way to read the same change.
+
+| What I want to understand | How the view gets there |
+| --- | --- |
+| A recurring file type or a folder whose files belong together | Select a built-in viewer with inherited `.mrreview` settings. The first one explains TLA+ and PlusCal protocols, compares changes and steps through available counterexamples. |
+| An explanation specific to this proposal | Bundle HTML, JavaScript and assets with an ordinary readable fallback. Link the figure inline in plan Markdown or the PR body. Optionally offer it beside selected files and folders. |
+
+![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](model-trace.svg)
+
+[08](08-visualizations.md) introduces a shared visualization format, a framework rendered inside an embedded web view and the first built-in viewer. [09](09-custom-visualizations.md) adds custom bundles in a separate isolated instance. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
+
 ## Execution order
 
-The [roadmap](ROADMAP.md) preserves six review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
+**V1 ends at 07.** Phases 08 and 09 are selected follow-ups. Neither is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
 
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
@@ -177,6 +192,8 @@ The [roadmap](ROADMAP.md) preserves six review ideas and remote push notificatio
 | 5 | [Pair an iPhone over Tailscale](05-tailscale.md) · outline | Use a development build away from home against the same private API. |
 | 6 | [Handle independent upgrades](06-api.md) · outline | Recover interrupted work and explain incompatible app and service versions. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
+| 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
+| 9 | [Embed custom visualizations](09-custom-visualizations.md) · outline · after v1 | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
 ### Planning horizon
 
@@ -185,6 +202,8 @@ Detail 01 and 02 first. Both have independent reader outcomes. A version needs a
 The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
 Keep 05–07 as outlines. Add each operation to the API and shared app when its feature arrives. The Mac can use everything through 04e over loopback without Tailscale. Exercise the compact layout from the start. Private device access, upgrade testing and distribution can wait until the local workflow works.
+
+After 07, refine 08 against the shipped review surfaces. Use its real format and trust boundaries to refine 09. Prove isolation before enabling arbitrary author code. Keep both follow-ups independent of the initial reader and delivery checks.
 
 ## Product name and identifiers
 
@@ -283,6 +302,8 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-13 | As a returning reviewer I want to pick up on either device, inspect what changed since I reviewed each item and still find anything I skipped or never read. |
 | US-14 | As a reviewer I want one home screen across plans and PRs so I can tell whose turn it is, act in context or set a reminder and continue on either device. |
 | US-15 | As a reviewer moving between devices I want changes to arrive promptly, interruptions to preserve my work and control over when to resume the other device’s location. |
+| US-16 | As a code reviewer I want to understand a protocol and how it changed across related files, then inspect the source or an actual counterexample. |
+| US-17 | As an author I want to illustrate one decision interactively in a plan or PR and place the same explanation beside the relevant changes. |
 
 ## Requirements
 
@@ -318,6 +339,10 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-28 | Start versioned REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-29 | Keep pending writes through disconnection and restart. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
 | R-30 | Share progress and private unsent drafts. Offer Continue reviewing with the originating device, time, exact comparison, position, filters and expansions. Preserve concurrent edits and independent active windows. | 06, 13–15 | [03](03-discussion.md), [04c](04c-code-discussion.md)–[04e](04e-inbox.md), [07](07-ios.md) |
+| R-31 | After v1, select built-in file and folder viewers through inherited settings. Share a versioned visualization format and embedded framework. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
+| R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
+| R-33 | After v1, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Preserve exact historical assets and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
+| R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
 
 ## Not required and explicitly avoided
 
@@ -325,11 +350,11 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | --- | --- | --- |
 | X-01 | Keep 01–04e local. From 05 allow optional private access via Tailscale Serve. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
 | X-02 | No in-app plan editor, **Apply now**, automatic publication or mirroring to GitHub. Only an explicit question can request an immediate answer. | The owner wants to discuss while reading and collect edits for a deliberate pass. |
-| X-03 | Avoid executing plan code, storing discussion only in app state, or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
+| X-03 | Keep plan code inert except for explicitly activated, isolated figures under R-34 after v1. Avoid storing discussion only in app state or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
 | X-04 | No separate cloud store for unpublished drafts, mobile Git credentials or general remote command access. | The Mac owns the checkout. A paired device can request a scoped reply. |
-| X-05 | No executing PR code or letting a display rule change Git, submit a review, suppress sign-off blockers or narrow required agent review. | Reading preferences provide no evidence about correctness. |
+| X-05 | Never run repository commands from review. Keep PR code inert apart from the same narrow R-34 exception. Display rules cannot change Git, submit, suppress blockers or narrow required review. | Reading preferences provide no evidence about correctness. |
 | X-06 | No Mobius dependency, automatic importance ranking, approval, request-changes submission or merge controls required in this extension. | Explicit rules determine presentation. No model ranking or sorting is needed. |
-| X-07 | No web review UI, hosted pages, embedded website or parallel desktop UI. The API serves review data and bounded assets. | The owner wants one native client to build, test and maintain. |
+| X-07 | Keep review native. No web review site or parallel desktop app. After v1 allow embedded web views solely for visualization regions under R-31–34. | The owner wants one native client to build, test and maintain. |
 
 ## Research and evidence
 
@@ -362,6 +387,25 @@ The [code review skill](../../.agents/skills/code-review/SKILL.md) requires comp
 The earlier [Mobius plan and prototype](https://github.com/kyleve/Stuff/blob/8a186698b27f15035204f3976df3e1f0247c2d14/Plans/2026-11-14-mobius/README.md) distinguish folding a group, deliberately skipping it and reviewing it. That distinction helps here. [PR #497](https://github.com/kyleve/Stuff/pull/497) and [PR #500](https://github.com/kyleve/Stuff/pull/500) closed without merging. Their simulated reviews are design evidence only. Per Q-13 this work is independent of [STU-329](https://linear.app/kve/issue/STU-329) and [STU-330](https://linear.app/kve/issue/STU-330). It borrows grouping and recoverable reading context. Their window model and iCloud sync remain outside the selected scope. Q-20 adds explicit skips here.
 
 [Reviewable](https://docs.reviewable.io/files) tracks review by file and revision. [GitLab](https://docs.gitlab.com/user/project/merge_requests/changes/) can hide files unchanged since review. Extend the idea to sections and hunks. Two parts of one file can need different comparisons if the reviewer stopped halfway through.
+
+### Evidence for the first viewer
+
+At `ffc3d62ab` the [specification folders](../../Where/Specifications/README.md) contain 12 PlusCal manifests with 86 cases. **54 expect failure** and 32 expect a pass. A single red or green verdict would mislead the reviewer. Show the named expectation, actual observation and whether the run supports the intended claim.
+
+For [#263](https://github.com/kyleve/Stuff/pull/263), we compared `4a3b56bee` with `3f22b9e02`. In TrackingReconciliation only the module and manifest changed. The [migration report](https://github.com/kyleve/Stuff/blob/3f22b9e022e53678fb06e8b6d49039cf1c4cd27f/Where/Specifications/README.md#L68-L81) records the same six outcomes despite different counts in two early exits. For example, the broken case generated 33 states before and 35 after. Its older folder README still quotes 33. Keep author reports distinct from a run matched to exact inputs. Neither counts nor matching outcomes establish equivalence.
+
+On December 6, 2026 we ran `./tla-check TrackingReconciliation` at `ffc3d62ab`. The module, manifest and six configurations match the migration head byte for byte. The command used the repository’s pinned tools release 1.7.4 (TLC banner 2.19), PlusCal 1.11 and Temurin 21.0.8. The [source and case bounds](../../Where/Specifications/TrackingReconciliation/README.md) limit these findings to the model. This run did not test Swift, rerun the historical base or demonstrate viewer behavior.
+
+| Case | Observation | Generated / distinct / depth |
+| --- | --- | --- |
+| broken | Expected violation of `CorrectAtQuiescence`, illustrated above | 35 / 26 / 8 |
+| stale-reachability | Expected violation of `StalePermissionNotObserved` witnesses the rejection branch | 6 / 6 / 4 |
+| current | Passed within bounds | 22 / 16 / 8 |
+| current-denied | Passed within bounds | 22 / 16 / 8 |
+| current-repeated | Passed within bounds | 96 / 56 / 12 |
+| current-reversed | Passed within bounds | 17 / 12 / 8 |
+
+The [checker](../../Tools/tla_check.py) keeps its generated module, summary and logs in ignored run storage. The illustration uses selected values from the actual difference trace. Reproduce it with the command above. [08](08-visualizations.md#step-through-a-counterexample) describes the missing provenance and translation mapping needed for automatic display.
 
 ### Ordering and recovery
 
@@ -437,6 +481,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-22 · Closed, December 6, 2026.** The owner accepted REST plus live WebSocket updates from 01, persistent local caches, offline queues, cross-device progress and drafts, explicit handoff and restart recovery for v1. [R-28 through R-30](#requirements) share the [sync design](SYNC.md). Apple Push Notification service (APNs) moves to the roadmap. The exact cursor format, storage, refresh cadence and conflict controls are implementation proposals. Existing publication and resolution decisions stand.
 
+### Visualization decisions
+
+**Q-23 · Closed, December 6, 2026.** The owner selected built-in viewers through `.mrreview`, a common format for future types and TLA+ and PlusCal first. Explain how a protocol works and what changed. Step through counterexamples when available. Deliver [08](08-visualizations.md) after v1 under R-31–32. The exact TOML, parser coverage and evidence export are proposals.
+
+**Q-24 · Closed, December 6, 2026.** The owner also selected arbitrary bundled HTML and JavaScript, embedded inline in plan Markdown or a PR description and optionally attached to diff files or folders. Use a visualization framework in a web view. This narrows X-03, X-05 and X-07 after v1 while preserving the native app decision. [09](09-custom-visualizations.md) owns R-33–34. Its placement after 08, manifest, activation controls and live authorization proposal await implementation evidence. Isolation is an acceptance condition.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -452,11 +502,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Resume a review.** A single comparison since the last visit can hide work the reviewer never reached. Added 04d to remember progress per item, carried it through pairing, upgrades and delivery, and separated the other ideas into the roadmap to keep this release bounded.
 - **2026-12-06 · Make the inbox home in v1.** The owner needs a starting point across reviews. Moved the inbox from the roadmap into 04e after progress tracking, clarified discovery and added cross-device checks. Six possibilities remain outside the release.
 - **2026-12-06 · Keep both apps in sync.** Switching devices should preserve the exact review and unfinished work. Start incremental REST recovery and socket hints in 01. Add queued writes, draft sharing and explicit handoff alongside the features they serve. Keep private access in 05 and defer APNs.
+- **2026-12-06 · Explain a change visually after v1.** A folder can hold the evidence needed to read a single changed file. Added built-in views, a measured TLA+ example and a separate path for authors to bundle interactive explanations. Kept the v1 boundary and native review shell.
 
 ## Planning checkpoint
 
-- **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. Both stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [v1 sync and handoff](SYNC.md). See [Q-22](#sync-decision) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
+- **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for [built-in](08-visualizations.md) and [custom](09-custom-visualizations.md) visualizations after v1. See [Q-23–24](#visualization-decisions) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -490,5 +541,7 @@ For the December 6 incremental review revision from `cb78260c3`, we traced the M
 For the December 6 inbox revision from `1859964ae`, we checked the home screen against the request, batch, discussion and progress states. Independent review identified a late read racing an edit to the same GitHub comment and a linked PR hidden from discovery. Added both cases. Checked links, the twelve-phase sequence and the six remaining roadmap ideas. Inspected the rendered inbox illustration. The initial reader still serves one series. Phases 01 and 02 remain ready in sequence. Cross-device freshness, privacy and actual notification delivery need runtime evidence.
 
 For the December 6 sync revision from `1417cb14b`, we checked the shared design against every phase and re-reviewed 01 and 02 for execution. Independent review found that two devices could send one draft under different operation IDs and that a figure version could disappear between pages of a refresh. Added checks for both. Verified the revised links, dependency order, requirement coverage and rendered diagrams. Phases 01 and 02 remain ready in sequence. The recovery examples describe intended behavior. No transport, persistence or handoff has been exercised in an app.
+
+For the December 6 visualization revision from `ffc3d62ab`, we checked the post-v1 dependencies, updated exclusions and kept the first two phases ready in sequence. Independent review identified unchanged manifests, stale author data and hostile fallback text as gaps. Added discovery on both sides, explicit limits on data access and inert preview checks. Compared the diagrams with pinned sources and the six-case run, parsed the example settings and manifest, and checked the links and dependency order. The first checker invocation completed despite an unrelated Ruby setup warning. Repeating it with the same pinned Java executable via `TLA_JAVA` reproduced all six outcomes and the illustrated trace without that warning. We did not exercise the proposed app, evidence importer or isolation. Phase 09 needs actual containment evidence on each platform.
 
 Repository sources establish the current constraints. Package selection, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.
