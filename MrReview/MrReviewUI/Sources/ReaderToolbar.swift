@@ -6,6 +6,8 @@ struct ReaderToolbar: ToolbarContent {
     @Bindable var reader: ReaderState
     @Environment(\.reviewStyle) private var style
 
+    @Environment(\.horizontalSizeClass) private var width
+
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
             if reader.canReturn {
@@ -44,7 +46,9 @@ struct ReaderToolbar: ToolbarContent {
                 Button("Focus Areas", systemSymbol: .scope) { reader.showingFocus = true }
                     .keyboardShortcut("j", modifiers: [.command, .shift])
             }
-            if !reader.placed.isEmpty {
+        }
+        if reader.placed.count > 1 {
+            ToolbarItemGroup(placement: width == .compact ? .bottomBar : .primaryAction) {
                 Button("Previous Focus Area", systemSymbol: .chevronUp) { step(-1) }
                     .keyboardShortcut(.upArrow, modifiers: [.option, .command])
                 Button("Next Focus Area", systemSymbol: .chevronDown) { step(1) }

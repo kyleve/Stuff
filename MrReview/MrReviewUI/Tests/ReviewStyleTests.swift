@@ -30,7 +30,7 @@ struct ReviewStyleTests {
             ReaderView(reader: reader) { _ in Data() }
         }.reviewRoot())
         try show(host) { _ in
-            func visible(_ view: UIView) -> Bool {
+            @MainActor func visible(_ view: UIView) -> Bool {
                 if let text = view as? UITextView, text.text == blocks[74].source,
                    let window = view.window, window.bounds.intersects(view.convert(
                        view.bounds,

@@ -130,6 +130,7 @@ final class ReaderState {
     }
 
     var message: String?
+    var supplement: ReviewAsset?
     var showingFocus = false
     var selectedMark: String?
     private(set) var focusOnly = false
@@ -269,6 +270,9 @@ final class ReaderState {
         }
         let path = components.joined(separator: "/")
         if let asset = content.assets.first(where: { $0.path == path }) {
+            if asset.source != nil {
+                supplement = asset; return
+            }
             message = "This file is included in the review. Open \(asset.path) in the plan’s Git directory to read the original."
             return
         }
@@ -282,6 +286,10 @@ final class ReaderState {
     }
 
     func restore(_ previous: ReaderState) {
+        if content.digest == previous.content.digest {
+            show(previous.position, remembering: false)
+            return
+        }
         guard let page = content.pages.first(where: { $0.id == previous.page.id }) else {
             message = "The previous page is missing from this draft."
             return

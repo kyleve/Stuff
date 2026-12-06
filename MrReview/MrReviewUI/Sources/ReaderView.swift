@@ -36,6 +36,14 @@ struct ReaderView: View {
         .navigationTitle(reader.page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ReaderToolbar(reader: reader) }
+        .sheet(item: $reader.supplement) { asset in
+            NavigationStack {
+                ScrollView { CodeBlock(text: asset.source ?? "").padding(style.reader.inset) }
+                    .navigationTitle(asset.path)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Done") { reader.supplement = nil } }
+            }
+        }
         .sheet(isPresented: $reader.showingFocus) { FocusList(reader: reader) }
         .alert(
             "Passage unavailable",

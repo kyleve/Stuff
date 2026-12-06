@@ -18,10 +18,10 @@ final class ReviewNavigation {
     var settings = false
 
     func open(_ url: URL) {
-        guard let target = ReviewDestination(url: url), target.revision == nil, target.from == nil,
+        guard let target = ReviewDestination(url: url),
               target.thread == nil
         else {
-            message = "This build can open plan pages and sections. Check the review link."
+            message = "This build can open plan pages, sections and version comparisons. Check the review link."
             return
         }
         request = Request(target: target)
@@ -85,6 +85,9 @@ struct LibraryWindow: View {
                             if let issue = review.issue {
                                 Label(issue, systemSymbol: .exclamationmarkTriangle).font(.caption)
                             }
+                            if let issue = review.historyIssue {
+                                Label(issue, systemSymbol: .exclamationmarkTriangle).font(.caption)
+                            }
                         }
                     }
                 }
@@ -120,7 +123,7 @@ struct LibraryWindow: View {
                         )
                     }
                 } else {
-                    ContentUnavailableView("Choose a plan", systemSymbol: .doc)
+                    ContentUnavailableView("Choose a plan", systemSymbol: .document)
                 }
             }
         }

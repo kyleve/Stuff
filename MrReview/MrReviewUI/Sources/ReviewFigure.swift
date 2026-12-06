@@ -6,6 +6,8 @@ import SwiftUI
 struct ReviewFigure: View {
     let block: ReviewBlock
     let load: FigureLoader
+    var canvas: CGSize?
+    var reportSize: ((CGSize) -> Void)?
     @Environment(\.reviewStyle) private var style
     @State private var image: UIImage?
     @State private var failure: String?
@@ -23,8 +25,27 @@ struct ReviewFigure: View {
         VStack(alignment: .leading) {
             if let image {
                 Button { zoom = true } label: {
-                    Image(uiImage: image).resizable().scaledToFit()
+                    if let canvas, canvas.width > 0, canvas.height > 0 {
+                        // Both sides use the same canvas. A smaller replacement
+                        // should still look smaller when the columns stack.
+                        GeometryReader { area in
+                            let scale = min(
+                                area.size.width / canvas.width,
+                                area.size.height / canvas.height,
+                            )
+                            Image(uiImage: image).resizable()
+                                .frame(
+                                    width: image.size.width * scale,
+                                    height: image.size.height * scale,
+                                )
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .aspectRatio(canvas.width / canvas.height, contentMode: .fit)
                         .frame(maxHeight: style.reader.maxFigureHeight)
+                    } else {
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .frame(maxHeight: style.reader.maxFigureHeight)
+                    }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Enlarge \(caption)")
@@ -53,6 +74,7 @@ struct ReviewFigure: View {
                 try Task.checkCancellation()
                 guard let value = UIImage(data: bytes)
                 else { throw ReviewClientError.invalidResponse }
+                reportSize?(value.size)
                 image = value
             } catch {
                 if !Task.isCancelled {
