@@ -129,7 +129,7 @@ public struct RegionDataSource: Sendable, Hashable {
     public var databaseURL: URL? {
         guard product == .overture else { return nil }
         return URL(
-            string: "https://github.com/kyleve/Stuff/tree/3a27bc7b4e334e7719c2db0c75c53f583d9f28f8/Where/RegionKit/Tools/source/europe",
+            string: "https://github.com/kyleve/Stuff/tree/e510e98a19644eb7e6ae52a7e32f824ec4d98955/Where/RegionKit/Tools/source/europe",
         )
     }
 
