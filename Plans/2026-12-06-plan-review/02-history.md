@@ -42,6 +42,8 @@ Serialize cooperating mutations per checkout and series. Read the input map, val
 
 Store the request ID with the entry. Look it up under the lock before allocating a revision. Return the existing ID and captured digest for the same title and explanation, even if the draft advanced. Flag any newer draft separately. Reject conflicting reuse. The check detects broken ancestry, duplicate order, missing or unsafe paths, malformed entries and digest mismatch. Validate the whole referenced set before success. Surface divergent histories after branch merges and require explicit reconciliation preserving IDs and links. Never silently pick by timestamp. Digests alone cannot detect a rewrite that also updates the inventory. At publication compare prior entries byte for byte with the last published tree and the PR base. In CI fetch the comparison tree explicitly and reject removals or rewrites of previously recorded history, including changes to the inventory itself. Check successive available PR revisions as well as the net diff. Treat missing required evidence as unknown. For initial adoption explicitly establish the first baseline. This detects regressions relative to known history, without claiming protection against a rewritten repository.
 
+Exercise `record` while the API is running and again with it stopped. Follow [the checkout and store ownership rules](SYNC.md#what-swiftdata-stores). Confirm the app observes the new revision and a paired client cannot invoke the agent command.
+
 Keep the log inside the new directory so recording has one installation point. Follow [Tools mutation rules](../../Tools/AGENTS.md#mutations) and use its FileTransaction if a later design stages replacements across multiple paths.
 
 ### 4. Make time and comparison explicit
@@ -76,7 +78,9 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | R-21 | In v1 flag a paragraph and a figure. Move one, remove the other, revise the reason in v2 and change only the focus list in the draft. Compare each pair after a squash. | The v1 question and image still open. Both sides label their own marks. Removed and unchanged targets survive filtering. The draft-only change is visible and no view toggle alters history. |
 | R-03, R-04 | Interrupt staging, retry after a lost acknowledgement, race two captures, omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry and fork a parent. | No duplicate success, partial version, guessed ordering or substitution. An actionable error identifies each fault. Intact views remain usable. |
 
-Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Add a lightweight history check for captured changes that runs even on the documentation path. Verify a rewritten revision fails it while a valid plan-only edit still skips full builds. Keep fixtures for the validator outside `Plans/`. Keep unadopted series readable.
+Inspect the new log and Git diff without running the reader. Ask whether a maintainer can find each reason and original source. Keep unadopted series readable and validator fixtures outside `Plans/`.
+
+Run the same Swift validation rules in the CLI and a lightweight history check. Build the validator separately from the Apple app graph with a pinned Linux toolchain. Measure a cold run against the [classification job](../../.github/workflows/ci.yml) budget before choosing its placement. Use a separate required lightweight job if it cannot fit. If classification owns the check, repeat it with the necessary history in required fallback lint so classification failure cannot hide an invalid revision. Exercise rewritten history on documentation-only and mixed diffs. Both must fail a required check. A valid plan-only change still skips full builds.
 
 ## Recovery
 

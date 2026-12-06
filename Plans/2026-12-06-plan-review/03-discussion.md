@@ -52,7 +52,7 @@ Keep note events outside plan prose and the named content inventory. From 03 onw
 
 ## Save a draft or queue a send
 
-Introduce the [persistent operation queue](SYNC.md#when-a-save-is-interrupted) and shared private composer drafts for R-29 and R-30. Autosave unfinished text locally and sync it privately through the Mac. A draft stays outside Git and the open count until explicitly sent and durably recorded. Keep exact targets and both versions of conflicting drafts.
+Extend the [SwiftData stores](SYNC.md#what-swiftdata-stores) with pending sends and receipts. Interrupt a save between the file write and the receipt. Verify a retry recovers the original event. Introduce the [persistent operation queue](SYNC.md#when-a-save-is-interrupted) and shared private composer drafts for R-29 and R-30. Autosave unfinished text locally and sync it privately through the Mac. A draft stays outside Git and the open count until explicitly sent and durably recorded. Keep exact targets and both versions of conflicting drafts.
 
 When offline, distinguish a draft from a deliberate queued comment and show that neither has reached the checkout. Save pending operations across relaunch. On reconnect preserve both independent comments on a still-open target, recover an acknowledged event by ID and pause an unsafe replay for review. Check newer discussion before resolving. Test a lost acknowledgement, a changed target, a resolved thread and an interrupted cache reset with pending sends. Race two devices sending the same shared draft version. Reconcile under the writer lock using the shared send identity, including after a crash between the file write and private receipt. Verify one durable event per accepted send and no implicit publication.
 

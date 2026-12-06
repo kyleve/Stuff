@@ -1,11 +1,12 @@
 # Mr Review
 
-[Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Swift and SwiftData](#swift-and-swiftdata) · [Guidance](#carry-guidance-into-implementation) · [Visualizations after v1](#visualizations-after-v1) · [Sync and handoff](#continue-on-another-device) · [Inbox](#start-at-the-inbox) · [Incremental review](#return-to-a-review) · [Roadmap](ROADMAP.md) · [Review focus](#review-focus) · [Implementation sequence](#execution-order) · [Ask now or batch](#ask-now-or-add-to-batch) · [PR review](#review-a-pull-request) · [Criticality](#review-criticality) · [Chat links](#open-the-change-from-chat) · [Naming](#product-name-and-identifiers) · [Native app](#native-navigation-and-liquid-glass) · [Mac mini API](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
 ## Review focus
 
+- [Where does a save become durable?](SYNC.md#what-swiftdata-stores) Follow an offline comment from the phone to the Mac. Check what survives if the service stops after writing the thread but before recording the receipt.
 - [Who can leave instructions?](04-review.md#use-guidance-during-work) Follow a reviewer’s requirement and an agent’s hint into a fresh implementation session. Check when an agent suggestion becomes binding.
 - [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
 - [What should a custom figure be allowed to do?](09-custom-visualizations.md#prove-isolation-before-enabling-run) Check the proposed boundary between an author’s JavaScript and the native review controls.
@@ -250,6 +251,16 @@ The API owns access to the designated worktree. The CLI and service share parsin
 
 Start with one selected series in 01. [04e](04e-inbox.md) brings explicitly selected reviews together under the same service identity. [05](05-tailscale.md) exposes only the subset authorized for the paired device. See [Q-08](#later-decisions). [06](06-api.md) tests older and newer installations together. [07](07-ios.md) verifies delivery on both platforms. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
+## Swift and SwiftData
+
+Use Swift for the Mac service, agent CLI and shared app. Start with Hummingbird for REST and WebSocket updates. Share review rules and versioned value types. Keep the network server, checkout access and process execution on the Mac. [Phase 01](01-reader.md#use-swift-for-the-service-and-cli) establishes those boundaries.
+
+Use **SwiftData** for private persistence on the Mac and in each app installation. This lets us reuse the repository’s [Inspector](../../Shared/Inspector/README.md) and established store and test patterns. Save threads in the checkout immediately and publish them through Git on request. A draft waiting on the phone belongs to that installation until delivered. The [storage design](SYNC.md#what-swiftdata-stores) explains how the two writes survive a crash.
+
+![Proposed Mr Review storage. Each app has a local SwiftData store and talks to the Mac service. The Mac keeps private state in SwiftData, plan review in Git and submitted code review on GitHub.](persistence.svg)
+
+This choice fits the always-on Mac mini. Plan on replacing SwiftData and Mac-specific services if we later target a Linux host. Keep those dependencies behind the operations used by the service so a different host could preserve the API and Git format. No second host or database backend is planned.
+
 ## What goes into Git
 
 The current overview and numbered files stay where people already edit them. The proposed additions below are **illustrative**. Open the change log directory in a regular Git viewer to read a revision. Open one thread file to see its whole conversation. Guidance has its own readable history, including its author and any source message. A fresh checkout needs no local database to recover published plan reviews. GitHub retains submitted code threads.
@@ -353,7 +364,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
-| R-23 | Use one iOS app target with Mac Catalyst and one Mac-hosted API. Start both in 01. Share operations with the CLI and keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both service and app in 01. Share operations and wire values. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-24 | Use native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Keep only temporary PR overrides local. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-26 | Mark, skip or reset sections, files and hunks. Resume on either device. Preserve unchanged marks across unrelated edits and rebases. Compare each changed item against its own last review, surface changed skips and show unseen work in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
@@ -431,6 +442,10 @@ On December 6, 2026 we ran `./tla-check TrackingReconciliation` at `ffc3d62ab`. 
 
 The [checker](../../Tools/tla_check.py) keeps its generated module, summary and logs in ignored run storage. The illustration uses selected values from the actual difference trace. Reproduce it with the command above. [08](08-visualizations.md#step-through-a-counterexample) describes the missing provenance and translation mapping needed for automatic display.
 
+### What we can reuse for persistence
+
+[Inspector](../../Shared/Inspector/README.md) already browses explicitly registered SwiftData schemas. [Where](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift) runs it in a separate debug mode. [PeriscopeStore](../../Shared/Periscope/PeriscopeCore/Sources/Store/PeriscopeStore.swift) exposes a container factory and tests schema parity. These are concrete reuse points for [01](01-reader.md#persist-the-first-read). Inspector has destructive controls and UI dependencies. Keep it out of the headless service and exercise the schemas on disposable data. The service and Catalyst build still need their own compatibility checks.
+
 ### Ordering and recovery
 
 A lost final socket hint can leave a client stale forever if it waits only for another hint. A crash after saving a cursor but before saving its page can skip an update permanently. These two direct counterexamples settle the initial design. Poll periodically and commit each page with its cursor. Exercise both orderings in 01. The Mac remains the sole authority for accepted writes. Reassess modeling at 03 if independent queues or the eventual storage boundaries leave duplicate delivery, revocation or recovery uncertain.
@@ -484,7 +499,7 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 
 ### Platform and controls
 
-- **Q-17 · Closed, December 6, 2026.** The owner replaced the web reader with an API and one iOS app running on macOS via Mac Catalyst. R-23 and X-07 supersede the previous delivery design. Keep Q-14’s ordering. The proposed Swift service, local pairing details and rollout split are implementation choices.
+- **Q-17 · Closed, December 6, 2026.** The owner replaced the web reader with an API and one iOS app running on macOS via Mac Catalyst. R-23 and X-07 supersede the previous delivery design. Keep Q-14’s ordering. Q-27 subsequently selects Swift and SwiftData. Local pairing details and the rollout split remain implementation choices.
 - **Q-18 · Closed, December 6, 2026.** The owner requires native iOS Liquid Glass controls for navigation, toolbars and chrome. [R-24](#requirements) applies from the first screen through [delivery](07-ios.md). The [layout examples](#native-navigation-and-liquid-glass) are proposals within that requirement.
 
 Both decisions are integrated in the [execution order](#execution-order) and [reviewed below](#plan-review). Earlier entries describing a browser rollout are historical.
@@ -517,6 +532,10 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-26 · Closed, December 6, 2026.** The owner accepted [scoped guidance](#carry-guidance-into-implementation) for v1 and explicitly included agent authors. R-35–36 cover both. The distinction between citing an existing rule and proposing a new requirement is a design default. Check the wording and authority controls in 03–04 before implementation. No change to execution authorization or owner resolution.
 
+### Service and persistence decision
+
+**Q-27 · Closed, December 6, 2026.** The owner endorsed the Swift stack and chose SwiftData to reuse repository tooling. This settles the language and local persistence under R-23 and R-28–30. [01](01-reader.md#use-swift-for-the-service-and-cli) starts with Hummingbird. Confirm package versions, deployment support and exact schema boundaries during implementation. [05](05-tailscale.md) adds service supervision. [06](06-api.md) verifies migrations independently of API compatibility.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -535,11 +554,12 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Explain a change visually after v1.** A folder can hold the evidence needed to read a single changed file. Added built-in views, a measured TLA+ example and a separate path for authors to bundle interactive explanations. Kept the v1 boundary and native review shell.
 - **2026-12-06 · Reuse the protocol viewer’s drawing tools.** Selected local libraries so authors can share interactions without copying dependencies into each diff. Pin the release used by a figure so an app update cannot silently change an older review.
 - **2026-12-06 · Keep instructions after discussion closes.** Added reviewer and agent guidance to 03–04 and carried it through handoff and completion. A later agent can distinguish a useful lead from an agreed constraint and see where each came from. Aligned 01–04 with [the merged CI policy](https://github.com/kyleve/Stuff/pull/666) so checking review records can stay lightweight on documentation changes.
+- **2026-12-06 · Share Swift code and reuse SwiftData tooling.** Chose Swift for the service and CLI. Mapped private state to separate SwiftData stores and documented how to inspect them, recover interrupted saves and upgrade devices independently. Git and GitHub retain their review records.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with [reviewer and agent guidance](#carry-guidance-into-implementation) in v1. See [Q-26](#guidance-decision), [post-v1 visualizations](#visualizations-after-v1) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) with the [Swift service and SwiftData decision](#service-and-persistence-decision). See [storage and recovery](SYNC.md#what-swiftdata-stores) and the separate [roadmap](ROADMAP.md). Revisit [Q-07 and Q-09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -579,5 +599,7 @@ For the December 6 visualization revision from `ffc3d62ab`, we checked the post-
 For the December 6 library revision from `42484c270`, we traced a protocol selection into a custom simulation, checked links and dependencies and reviewed historical playback. Added checks for a missing or mismatched library and kept live authorization separate from local asset loading. Both phases remain outlines. The helper interface, packaging and isolation still need implementation evidence.
 
 For the December 6 guidance revision from `5155cce6d`, we followed both authors through saving a note, resolving the source thread, offline handoff and acceptance. Independent review found that a note could need an edit without a thread and a cited rule could change outside the plan. Added a direct edit request and checks for changed sources, withdrawals and independent obligations. Checked links, focus targets, dependency order and the rendered illustration. The first two phases remain ready in sequence. Authorship, stale decisions and delivery evidence need working tests in 03–04.
+
+For the December 6 Swift revision from `a7a1931c1`, we checked R-23 and R-28–30 against the package graph, Inspector, Periscope and the existing sync rules. Independent review identified two gaps. Recording a revision must work while the service owns its private store. A failed lightweight history check must reach a required CI result. Added both cases, checked links and dependencies and inspected the new storage illustration. Revisited 01 and 02 for execution in sequence. Both remain ready. No package resolution, store migration, process locking or platform build was attempted for this planning change.
 
 Repository sources establish the current constraints. Exact package versions, native rendering, signing, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

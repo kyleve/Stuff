@@ -21,6 +21,31 @@ Record app and worker changes after their source accepts them. Also detect edits
 
 A crash can separate a file write from recording the change. Reconcile durable source identities before reporting catch-up or retrying. Make new history available before sending hints. A periodic comparison must repair a missed hint or a missing history entry. If continuity cannot be established, require a fresh snapshot.
 
+## What SwiftData stores
+
+If the phone loses its connection while sending a comment, three records can disagree. The phone has a queued send. The working tree may already contain the comment, even before a commit. The Mac may still owe the phone a receipt. Keep the same operation ID across all three so a restart can reconcile them.
+
+Use separate local [SwiftData containers](https://developer.apple.com/documentation/swiftdata/modelcontainer) on the service and in each app installation, including Catalyst on the same Mac. Disable CloudKit for these stores. REST and WebSocket hints remain the only device sync path. Keep pairing secrets and tokens in the Keychain.
+
+| Owner | Durable state |
+| --- | --- |
+| Mac service | Selected checkout identities, grants, bounded changes and cursor generation. Add operation receipts, shared drafts, private review progress, inbox state and handoff positions as their phases arrive. Keep these outside the checkout. |
+| Each app | Authorized cached content, last consistent inventory and cursor per service and scope. Preserve private drafts and queued operations across cache refresh, eviction and relaunch. |
+| Git checkout | Plan prose, figures, revision history, guidance and thread events. A note or comment counts as saved on the Mac only after its file write succeeds. |
+| GitHub | Submitted code discussions and review outcomes. A local receipt records what was confirmed there. |
+
+**Store access.** Use an isolated Swift store owner such as a [model actor](https://developer.apple.com/documentation/swiftdata/modelactor). Keep contexts and model objects inside it. Return immutable values and domain IDs. No SwiftData object identifiers belong in Git, links or the wire format. Explicitly save before acknowledging durability. On failure roll back or discard the context and preserve the pending operation. Recheck preconditions after suspended work.
+
+**One owner for the Mac store.** While the service runs, the CLI sends operations that need private state through authenticated local commands. Keep agent privileges unavailable to paired app clients. With the service stopped, the CLI can open that store after acquiring exclusive ownership. Service startup must acquire the same process lock. An actor alone cannot coordinate two processes. Report contention and let the caller retry.
+
+**Checkout access.** A command such as recording a revision needs only the checkout. Keep it usable with the service running or stopped. Reuse the series lock, validation and stale checks in both processes. When an operation needs both locks, establish store ownership before taking the series lock. Never wait on the service while holding the series lock. Rescan after external edits and on startup.
+
+**Recovery.** Save a page’s records and cursor together. For separately cached large assets, stage and verify immutable bytes before committing references. Recover or refetch missing assets without presenting a mixed view. A SwiftData save cannot atomically replace a thread file or submit a GitHub review. For the comment above, persist the intent, write the attributed event once, then save the receipt and change before notifying clients. If interrupted, inspect the authoritative event by ID and reconcile any pending intent before retrying. For ambiguous GitHub writes use the [submission recovery rules](04c-code-discussion.md). Never infer failure from an absent receipt.
+
+**Upgrades.** Version the Mac and app schemas independently of the JSON API. Keep migration fixtures outside `Plans/`. Exercise [schema migration](https://developer.apple.com/documentation/swiftdata/schemamigrationplan) on disk. Distinguish replaceable indexes and downloaded bytes from unsent drafts, pending operations, authorization and evidence. Preserve an unreadable store and report recovery steps. Never erase private work on launch failure. Only rebuild known disposable data, invalidate affected cursors and recheck access before serving it. The revocation rules below still apply.
+
+**Repository reuse.** Follow [PeriscopeStore](../../Shared/Periscope/PeriscopeCore/Sources/Store/PeriscopeStore.swift) and [its tests](../../Shared/Periscope/PeriscopeCore/Tests/PeriscopeStoreTests.swift) for local configuration, one schema definition per store, isolated access and test containers. Give Mr Review its own models and storage roots. Use the same model definitions in the [DEBUG Inspector fixtures](01-reader.md#persist-the-first-read). Keep SwiftData behind these operations so the CLI and clients share rules without sharing live database files.
+
 ## Catch up without a gap
 
 1. **Start.** Fetch an authorized inventory and a cursor for that exact snapshot. A cursor is an opaque bookmark in the service's change history. Bind it to the service, access scope and history generation. A named plan revision or Git SHA alone cannot describe replies, reminders or progress.
@@ -64,5 +89,7 @@ Offer **Continue reviewing** on [Home](04e-inbox.md) with the source device, las
 Start with [read-only recovery](01-reader.md#keep-the-local-reader-current). Add mutation tests as each operation arrives. Run the same interruption with hints enabled, blocked, duplicated and lost. After connectivity returns and edits stop, compare each authorized projection with a fresh REST read. Verify the original Git history, drafts, receipts and absence of duplicate side effects separately.
 
 Use two devices in both directions. Interrupt a page, expire its cursor, restart the service after a durable save but before acknowledgement, and change access during recovery. Try a direct filesystem edit while stopped and a GitHub reply at the same head. Open a draft on the other device, edit both copies offline and reconnect in reverse order. Also send the same shared version from both devices while losing the first acknowledgement. Expect one post. Repeat with independent identical comments and expect two. Keep unsent text through a full refresh. Verify the reader stays put until handoff is chosen.
+
+On disk, interrupt an app save before and after committing a page and cursor, fail the Mac receipt save after writing the comment and relaunch both processes. Check the old or new complete page, one thread event and one recovered outcome. Race CLI ownership with service startup. Verify a second store writer cannot enter, interrupted ownership is recoverable and a direct checkout write appears on reconnect. Compare in-memory tests with on-disk reopen results.
 
 The [phone trial](05-tailscale.md), [upgrade checks](06-api.md) and [delivery](07-ios.md) cover the complete workflow. Native reminders and alerts on observed activity remain in v1. [APNs](ROADMAP.md#notify-a-closed-app) can be evaluated later. Correctness never depends on receiving an alert or keeping a background connection alive.

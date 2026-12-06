@@ -47,9 +47,32 @@ Parse actual Markdown blocks. Read entries only from the selected version’s pl
 
 Use [RegionViewer](../../Apps/Project.swift) as the per-target destination example. Add one `MrReview` iOS app targeting iPhone, iPad and Mac Catalyst. Keep global destinations unchanged. Verify the generated scheme, effective identifiers, signing, local network policy and sandbox permissions on the intended builds. Keep local development installation independent of distribution. Update the “only Catalyst target” descriptions in the manifest and RegionViewer’s [README](../../Where/RegionViewer/README.md) and [guidance](../../Where/RegionViewer/AGENTS.md) when adding the second target.
 
-Propose Swift for the Mac service so the app can share value types and fixtures. Keep app composition in the target. Declare reusable libraries in [Package.swift](../../Package.swift). Separate transport values from native UI and Mac-only checkout operations. Keep server dependencies out of the app. Follow [Swift conventions](../../.agents/references/swift-conventions.md), [target ownership](../../.agents/references/targets.md) and [module documentation](../../.agents/references/repository-docs.md). Start with a test that reads one heading and one diagram through the real API on Catalyst and an iOS simulator before expanding the renderer.
+#### Use Swift for the service and CLI
 
-Use a maintained HTTP implementation with authenticated WebSocket support and a Markdown parser that exposes block locations. Check platform support, offline operation, source fidelity and licensing on the fixtures before choosing dependencies. Pin them, document the choice, follow [build guidance](../../.agents/references/build-system.md#attribution) and run `./attribution` for any new package or tool. Keep generated caches outside Git.
+| Implementation guidance | Source and scope |
+| --- | --- |
+| **Requirement** · Use Swift for the Mac service and CLI. Use SwiftData for private persistence on the Mac and each client. | Owner decision [Q-27](README.md#service-and-persistence-decision), starting here and continuing through delivery. |
+| **Hint** · Share the schema definition with Inspector. Test it against the models the actual store opens. | Agent suggestion based on [Periscope’s schema test](../../Shared/Periscope/PeriscopeCore/Tests/PeriscopeStoreTests.swift). |
+
+Start with one heading and one diagram. Read both through the real service, stop it and reopen the cached page on Catalyst and the iOS simulator. Verify this path before expanding the renderer. The following names describe proposed boundaries. Keep the number of targets small.
+
+| Part | Responsibility |
+| --- | --- |
+| MrReviewCore | Share document identities, validation and review rules as Swift values. Keep the check for Git records usable in lightweight CI without Apple storage or UI dependencies. |
+| MrReviewAPI | Share versioned `Codable`, `Sendable` request and response values, errors, stable IDs and compatibility fixtures. Keep persistence models private. |
+| MrReviewServer | Run [Hummingbird](https://github.com/hummingbird-project/hummingbird) with authenticated [WebSocket upgrades](https://github.com/hummingbird-project/hummingbird-websocket). Use [Swift Service Lifecycle](https://github.com/swift-server/swift-service-lifecycle) to coordinate the listener, observation, cancellation and orderly shutdown. |
+| MrReviewCLI | Keep `./mr-review` as the public entry point. Share Mac operations for reading the checkout, validating and later recording changes. The CLI must work when the app and listener are stopped. |
+| MrReview app | Compose the native UI, API client and device store. Keep server packages, Git access and process execution out of the app. |
+
+Keep blocking filesystem work off request event loops and the UI. Use [Swift Subprocess](https://github.com/swiftlang/swift-subprocess) for Mac commands as needed, including Git and later `gh`. Pass validated arguments to trusted executables, bound output and time, handle cancellation and drain output streams. Continue using established renderers and tools where appropriate. A service shutdown must leave a recoverable operation or a clear failure.
+
+Declare reusable libraries in [Package.swift](../../Package.swift). Keep the portable validation sources buildable independently for [the history check](02-history.md#acceptance-and-verification). Follow [Swift conventions](../../.agents/references/swift-conventions.md), [target ownership](../../.agents/references/targets.md) and [module documentation](../../.agents/references/repository-docs.md). Verify the Mac executable and the generated app graph independently. Select a Markdown parser with block locations. Check deployment support, offline operation, source fidelity and licensing on fixtures. Pin package versions, follow [build guidance](../../.agents/references/build-system.md#attribution), run `./attribution` and commit the report when adding dependencies.
+
+#### Persist the first read
+
+Implement the read-only portion of [the SwiftData design](SYNC.md#what-swiftdata-stores). Persist the service’s selection, change history and continuity information. Give each app its own protected cache and cursor. Define versioned schemas and shared container factories for production, isolated tests and inspection. Introduce later records with their owning phases.
+
+Reuse [Inspector](../../Shared/Inspector/README.md) in a separate DEBUG launch mode with explicit model lists, roots and container factories. Follow [Where’s wiring](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift) and the [Inspector contract](../../Shared/Inspector/AGENTS.md). Verify the iOS and Catalyst builds. Inspector can erase data. Demonstrate browsing against disposable local fixtures for each schema, including the service schema. Keep the live service store, credentials and sole copies of pending work out of that surface. Never link Inspector into the headless executable or expose it over the review API.
 
 Preserve [documentation-only CI](../../Tools/README.md#documentation-only-ci) for plans, including figures and later guidance. The app reads a selected checkout at runtime. Keep build resources and test fixtures outside `Plans/`. Follow [CI selection](../../Tools/AGENTS.md#ci-selection) for actual build inputs. Verify a plan-only diff still skips full validation and a mixed change containing reader code selects it. Keep both providers consistent.
 
@@ -61,7 +84,7 @@ For a trusted checkout, run the proposed entry point from its root.
 ./mr-review serve Plans/2026-11-21-installer-snapshot-fixture
 ```
 
-Use a thin wrapper with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `Tools/MrReview`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Print the selected checkout, series, connection steps, app link and stop instructions. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
+Use a thin launcher for the Swift command with early help and [repository discovery](../../Tools/repository.rb). Keep the foreground host and command policy under `Tools/MrReview`. For untrusted input, launch the wrapper and built host from a separate trusted installation. Pass the absolute series path on the Mac, verify the separately identified data checkout and restrict access to that selection. Resolve tools and dependencies from the trusted installation. Never build or run commands from the input tree. Print the selected checkout, series, connection steps, app link and stop instructions. Document clean build, install, start, reconnect, port conflicts and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. The service must survive the app closing. The app must explain how to reconnect if the service stops.
 
 Bind only to loopback. Require authentication for every review read, including assets. Propose a device credential issued after explicit local pairing. Verify service identity out of band on the Mac before exchanging secrets, use a protected connection and retain credentials in the Keychain. Support revocation and re-pairing. Keep addresses and credentials outside tracked files, links and logs. Reject unexpected hosts, cross-origin requests and arbitrary filesystem or command input. Verify the peer again on reconnect, including when a port is reused. Test the minimum app transport and network permissions without a global security exception. Reserve Tailscale and remote enrollment for 05.
 
@@ -88,10 +111,10 @@ Convert Mermaid and complex SVG on the Mac with a pinned, isolated offline rende
 
 Implement the read path of the [sync design](SYNC.md#catch-up-without-a-gap) now. Two local clients must see out-of-band edits without a manual reload. Keep a pinned view stable and indicate when a newer version is available. Leave mutations and the durable send queue to 03 when the first comments arrive.
 
-1. On the Mac, persist a bounded history outside the checkout. For this single series, compare complete page and asset inventories by identity and digest. Include removals. Check for changes at startup, on filesystem activity and periodically. Reconcile against disk after interruption. Invalidate history if the service cannot establish continuity.
+1. On the Mac, persist a bounded history in SwiftData outside the checkout. For this single series, compare complete page and asset inventories by identity and digest. Include removals. Check for changes at startup, on filesystem activity and periodically. Reconcile against disk after interruption. Invalidate history if the service cannot establish continuity.
 2. Serve an initial inventory with its matching cursor, then bounded pages of changes since a cursor. Label removals, next position, whether more pages remain and when to start fresh. Return exact versions or an explicit stale result. Never issue a cursor newer than the represented inventory.
 3. Authenticate the WebSocket with the same service and grants as REST. Notify after a change is fetchable. Bound message size and reconnect with backoff. Close revoked sessions. Treat incoming signals solely as reasons to pull. Never accept commands or document mutations on that channel.
-4. Persist a protected app cache scoped to the pairing and selection, excluded from cloud backup. Stage each page with its cursor atomically. Keep the previous view until the inventory is coherent. Restart from a fresh snapshot if a required version disappears during paging. Limit retained bytes. Show missing or evicted content explicitly. Reopen cached pages after a cold launch offline with a last-sync label. Discard inaccessible data on detected revocation. Preserve the last consistent view on transient failure.
+4. Persist a protected SwiftData app cache scoped to the pairing and selection, excluded from cloud backup. Stage each page with its cursor atomically. Keep the previous view until the inventory is coherent. Restart from a fresh snapshot if a required version disappears during paging. Limit retained bytes. Show missing or evicted content explicitly. Reopen cached pages after a cold launch offline with a last-sync label. Discard inaccessible data on detected revocation. Preserve the last consistent view on transient failure.
 5. Serialize pulls. Catch up after subscribing, on wake and reconnect, on request and periodically while active. Repeat if another hint arrived during a pull. On reset replace the inventory from an authorized snapshot. Reject late results after selection or pairing changes. Keep pinned views labeled and restore reading position when adopting newer content.
 
 #### Open the same destination from chat
@@ -150,9 +173,11 @@ python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
 
 Use the generated app scheme and [running-tests](../../.agents/skills/running-tests/SKILL.md) for the actual test scopes. Verify selected bundles, run omitted new suites explicitly and exercise the public wrapper and new host tests. Include [Ruby checks](../../Tools/README.md#testing) if using a Ruby wrapper and `./shellcheck` for shell changes. Follow [distribution guidance](../../.agents/references/targets.md) for any linkage or signing changes. Record SDK, running OS, signing and actual Catalyst launch alongside simulator results. A successful generic build alone misses the [known launch risk](../../Where/RegionViewer/README.md#build-it-with-an-sdk-that-matches-your-macos).
 
+Exercise the Mac executable from a terminal without an app lifecycle. Test a failed save, restart during a refresh, graceful termination with a socket open and CLI access while the server is stopped. Use real temporary on-disk stores for reopen and recovery. Inspect the same fixture through the DEBUG tool, compare schema membership and confirm that release builds expose no inspection action. Record actual package versions, test commands and platform results. Run `./test InspectorTests` for the reused inspection path. Run the new Mac host and app suites separately for their own behavior.
+
 ## Recovery
 
-Stop only the service you started. A restart may change its address. Reconnect through trusted settings and verify identity before retrying. Revoke lost credentials. Preserve the requested destination when possible and offer the labeled source when unavailable. Leave corrupt or unsupported input intact. Check for accidental generated files before publication. Markdown stays usable without the app.
+Stop only the service you started. A restart may change its address. Reconnect through trusted settings and verify identity before retrying. Revoke lost credentials. Preserve the requested destination when possible and offer the labeled source when unavailable. Leave corrupt or unsupported input and stores intact. Follow [store recovery](SYNC.md#what-swiftdata-stores) before attempting a reset. Check for accidental generated files before publication. Markdown stays usable without the app.
 
 ## Decisions and revisions
 
@@ -166,11 +191,13 @@ December 6, 2026 · [Q-17 and Q-18](README.md#platform-and-controls) replace the
 
 December 6, 2026 · [Q-22](README.md#sync-decision) moves the complete read and recovery path here so later operations share it from the start. Run with loopback only. Physical handoff remains in 05.
 
+December 6, 2026 · [Q-27](README.md#service-and-persistence-decision) selects Swift and SwiftData. Verify the headless service, local store recovery and reuse of Inspector in the first working reader.
+
 ## Progress and evidence
 
 - [ ] Update author guidance and verify CI selection.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
-- [ ] Prove paired live refresh, persistent offline reads, cursor recovery and REST fallback.
+- [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
 - [ ] Implement native reading, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
 

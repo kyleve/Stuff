@@ -46,6 +46,10 @@ Compare recovery with a fresh authorized read. Drop, repeat and reorder hints wh
 - Preserve owner-only resolution and separate authorization for batch publication. Preview the exact items and scope, keep the copy handoff and prevent duplicate delivery if a planning connection exists.
 - Keep private code questions, **Copy to draft** and explicit GitHub submission separate. Check the selected excerpt and expected draft version. Preserve attribution. Return per-item outcomes and confirmed permalinks. Reconcile uncertain remote effects under [04c](04c-code-discussion.md).
 
+## Upgrade SwiftData independently
+
+Follow the [storage boundaries](SYNC.md#what-swiftdata-stores). A wire-compatible client can still have a store that needs migration. Upgrade a populated Mac store and each app store separately. Retain prior on-disk fixtures with pending sends, private drafts, receipts, grants and cursors where applicable. Verify identity, authorization, recovery and duplicate suppression after reopening. Test interrupted migration, unsupported newer schemas and a failed open. Require a visible recovery path that protects unsent work. Recheck schema parity with the DEBUG Inspector fixtures.
+
 ## Refinement and proof
 
 After 05, use real request and recovery traces to choose compatibility windows, migration steps and versioned fixtures. Include the local and paired transports. Revisit [ordering risks](README.md#ordering-and-recovery) if upgrades introduce competing writers or new queues.
