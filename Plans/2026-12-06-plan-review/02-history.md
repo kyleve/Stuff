@@ -1,6 +1,6 @@
 # 02 — Name a revision and explain the difference
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [01 — Reader](01-reader.md)
 - **Shared context** [Overview and sample diff](README.md#what-goes-into-git)
 
@@ -127,7 +127,7 @@ After interruption inspect the destination with `check` before retrying the orig
 - [ ] Exercise comparison, historical focus, squash recovery and failure cases.
 - [ ] Review real diff size and readability, record evidence and publish.
 
-No execution yet. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
+December 6, 2026 · Started on `codex/mr-review-history` after checking [the published reader](https://github.com/kyleve/Stuff/pull/667). The input map covers linked supplements, embedded figures and declared data. Store their original bytes. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
 
 December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. Use the proposed archive of whole pages so the questions and the text they reference travel together.
 

@@ -234,7 +234,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | Order | Deliverable | What you can try |
 | --- | --- | --- |
 | 1 | [Build the API and native reader](01-reader.md) · complete | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
-| 2 | [Name and compare revisions](02-history.md) · ready | Recover the old figure after a squash merge and see why it changed. |
+| 2 | [Name and compare revisions](02-history.md) · executing | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
@@ -659,7 +659,7 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **Operation** · Execute phases 01 and 02, authorized December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
 - **Stage** · Published [01 in #667](https://github.com/kyleve/Stuff/pull/667) above [the planning PR](https://github.com/kyleve/Stuff/pull/665). The three earlier comments are answered and left for the owner. See [reader evidence and limits](01-reader.md#progress-and-evidence).
 - **Ownership** · In the same worktree, the documents agent owns portable input and history, the host agent owns the service and CLI, and the client agent owns the app. The coordinating agent owns contracts, rendering, guidance, CI, integration, review and publication. Each returns changes and checks to the coordinator.
-- **Next** · Use the same verified inputs for named history in 02. Revisit 03 and 04 after comparisons work. Later phases remain outside execution scope.
+- **Next** · Executing 02 on `codex/mr-review-history` above the published reader. Use the same verified inputs for named history. Revisit 03 and 04 after comparisons work. Later phases remain outside execution scope.
 
 ## Plan review
 
