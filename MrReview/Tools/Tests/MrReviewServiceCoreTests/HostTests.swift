@@ -100,3 +100,25 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
         mediaType: "image/png",
     ) }
 }
+
+@Test func rejectedSaveCannotPublishAGrantOrAdvanceItsCursor() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appending(path: "recovery.store")
+    let original = LibraryState(checkout: "fixture", port: 0)
+    do {
+        _ = try Checkpoints(url: url, checkout: "fixture", initialPort: 8787)
+        let store = try Checkpoints(url: url, checkout: "fixture", initialPort: nil) { _ in
+            throw Access.unavailable
+        }
+        var change = original
+        var grant = DeviceGrant(id: "device", tokenHash: "digest", reviewID: nil)
+        grant.observe([summary(1, digest: "updated")])
+        change.grants = [grant]
+        #expect(throws: Access.unavailable) { try store.save(change) }
+        #expect(store.current == original)
+    }
+    let reopened = try Checkpoints(url: url, checkout: "fixture", initialPort: nil)
+    #expect(reopened.current == original)
+}

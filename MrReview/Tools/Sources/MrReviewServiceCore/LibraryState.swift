@@ -85,9 +85,16 @@ enum Access: Error {
 final class Checkpoints {
     private let context: ModelContext
     private let checkpoint: ServiceCheckpoint
+    private let persist: (ModelContext) throws -> Void
     private(set) var current: LibraryState
 
-    init(url: URL, checkout: String, initialPort: Int?) throws {
+    init(
+        url: URL,
+        checkout: String,
+        initialPort: Int?,
+        persist: @escaping (ModelContext) throws -> Void = { try $0.save() },
+    ) throws {
+        self.persist = persist
         let container = try ServiceStorage.makeContainer(url: url)
         context = ModelContext(container)
         context.autosaveEnabled = false
@@ -112,7 +119,7 @@ final class Checkpoints {
                 grantCount: 0,
             )
             context.insert(checkpoint)
-            try context.save()
+            try persist(context)
         }
     }
 
@@ -122,7 +129,7 @@ final class Checkpoints {
         checkpoint.registrationCount = state.registrations.count
         checkpoint.grantCount = state.grants.count
         do {
-            try context.save()
+            try persist(context)
             current = state
         } catch {
             context.rollback()

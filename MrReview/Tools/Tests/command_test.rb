@@ -25,7 +25,7 @@ class CommandTest
 
   def initialize(directory)
     @checkout = File.join(directory, 'data checkout é')
-    @log = File.join(directory, 'service.log')
+    @logs = []
     alias_path = File.join(directory, 'alias')
     File.symlink(directory, alias_path)
     @env = { 'MR_REVIEW_HOME' => File.join(alias_path, 'private') }
@@ -56,6 +56,8 @@ class CommandTest
   end
 
   def start
+    @log = File.join(File.dirname(@checkout), "service-#{@logs.length}.log")
+    @logs << @log
     @pid = Process.spawn(@env, COMMAND, @checkout, 'serve', '--port', @port.to_s, out: @log, err: [:child, :out])
     Timeout.timeout(30) do
       until File.read(@log).include?('is ready')
@@ -206,6 +208,28 @@ class CommandTest
     narrow = JSON.parse(command('pair', '--plan', PLAN)).fetch('token')
     broad = JSON.parse(command('pair')).fetch('token')
     old = request('/api/sync', token: narrow)
+    # Simulate power loss. The old socket can remain, but the kernel lock
+    # and durable checkpoint must allow exactly one replacement owner.
+    Process.kill('KILL', @pid)
+    Process.wait(@pid)
+    @pid = nil
+    stamp = File.join(home, 'registration', 'build')
+    original_build = File.binread(stamp)
+    File.write(stamp, 'other-build')
+    command('status', success: false)
+    command('reset', success: false)
+    File.binwrite(stamp, original_build)
+    start
+    check(request('/api/sync', token: narrow) == old, 'Interrupted owner lost durable authorization')
+    stream = request('/api/events', status: 101, upgrade: true, token: narrow)
+    hint(stream)
+    added = File.join(@checkout, 'Plans', '2026-01-03-unpublished')
+    FileUtils.mkdir_p(added)
+    File.write(File.join(added, 'README.md'), "# Other private work\n")
+    check(request('/api/sync', token: broad)['reviews'].length == 3, 'New plan missed')
+    check(request('/api/sync', token: narrow) == old, 'Hidden edit advanced the restricted cursor')
+    check(IO.select([stream], nil, nil, 0.2).nil?, 'Hidden edit generated a restricted hint')
+    stream.close
     directory = File.dirname(@draft)
     File.rename(directory, File.join(@checkout, 'retired'))
     FileUtils.mkdir_p(directory)
@@ -217,7 +241,9 @@ class CommandTest
     stop
     command('reset', success: false)
     check(JSON.parse(command('read', PLAN)).dig('content', 'pages', 0, 'title') == 'Revised', 'Stopped read failed')
-    check([@token, PLAN, 'Private fixture', @checkout].none? { |value| File.read(@log).include?(value) }, 'Private log output')
+    @logs.each do |log|
+      check([@token, PLAN, 'Private fixture', @checkout].none? { |value| File.read(log).include?(value) }, 'Private log output')
+    end
     command('reset', '--confirm')
     check(File.read(@draft) == "# Revised\n", 'Reset damaged the checkout')
     start
