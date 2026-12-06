@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="408" viewBox="0 0 1100 408" role="img" aria-labelledby="title desc">
-  <title id="title">One discussion across two requested publication passes</title>
+  <title id="title">One Mr Review discussion across two requested publication passes</title>
   <desc id="desc">The owner posts a local question. The agent publishes v2 and a reply, leaving the thread open. The owner resolves it locally. The next requested push shares the resolution without creating v3. A separate GitHub check is still needed.</desc>
   <style>
     text { font: 18px Arial,sans-serif; fill: #18303c }
@@ -10,7 +10,7 @@
   </style>
   <rect width="1100" height="408" rx="14" fill="#f5f8fa"/>
   <text x="32" y="43" style="font-size:24px;font-weight:bold">When does the resolution reach another checkout?</text>
-  <text x="32" y="73" class="small">Illustrative sequence for the offline guide review. Read from left to right.</text>
+  <text x="32" y="73" class="small">Illustrative plan discussion in Mr Review. Read from left to right.</text>
   <path d="M277 109H979l-9-6m9 6-9 6" fill="none" stroke="#687f8b" stroke-width="2"/>
   <g fill="#165aaf" stroke="#f5f8fa" stroke-width="4">
     <circle cx="277" cy="109" r="9"/><circle cx="507" cy="109" r="9"/>

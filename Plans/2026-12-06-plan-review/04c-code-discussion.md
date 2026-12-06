@@ -4,7 +4,7 @@
 - **Depends on** [04b — Diff rules](04b-diff-rules.md)
 - **Shared context** [PR review](README.md#review-a-pull-request)
 
-A question on a removed line is still useful after the author rewrites the function. Write a reply, check which PR will receive it and submit it from the reader. Later, open it from the discussion list, reveal the original side even inside a folded range and return to your reading position. Show when the current code differs. A plan discussion stays a plan discussion when opened from a PR.
+A question on a removed line is still useful after the author rewrites the function. Write a reply, check which PR will receive it and submit it from Mr Review. Later, open it from the discussion list, reveal the original side even inside a folded range and return to your reading position. Show when the current code differs. A plan discussion stays a plan discussion when opened from a PR.
 
 [US-07 and US-08](README.md#user-stories) need [R-17](README.md#requirements). Carry forward the [scope boundaries](README.md#not-required-and-explicitly-avoided). Keep GitHub, local review and any unsubmitted draft clearly labeled.
 
@@ -29,7 +29,7 @@ Keep unsent code comments private on the Mac, outside the working tree, scoped t
 3. Run only the authorized GitHub operation on the Mac through a narrow, authenticated interface using `gh`. Bind submission to the displayed account, repository, PR, base ref and tip, merge base, head, targets and exact draft contents. A retarget can change the patch even with an identical head. Recheck access and anchors against the actual GitHub diff. Require renewed review on drift. A changed or unsupported location keeps its draft. Never guess a nearby line. Keep credentials, command execution and arbitrary API forwarding out of the client.
 4. Show confirmed GitHub links and retain any failed or uncertain items. Refresh both endpoints after submission. If the comparison changed during delivery, report the actual destination and any outdated or uncertain status. Reconcile remote IDs and results before any retry. When delivery is ambiguous, show what to check and withhold automatic replay. Serialize competing submissions for the same drafts across devices.
 
-[GitHub review comments](https://docs.github.com/en/rest/pulls/comments) use original line and side information. [Review submission](https://docs.github.com/en/rest/pulls/reviews) distinguishes pending from submitted reviews. Check the current API and existing pending-review behavior during refinement. The tool must preserve the owner's own words. Agent-authored GitHub work continues through [github-workflow](../../.agents/skills/github-workflow/SKILL.md), including authorization, attribution, reply and explicit resolution rules. No new automatic resolution follows from a reply.
+[GitHub review comments](https://docs.github.com/en/rest/pulls/comments) use original line and side information. [Review submission](https://docs.github.com/en/rest/pulls/reviews) distinguishes pending from submitted reviews. Check the current API and existing pending-review behavior during refinement. Mr Review must preserve the owner's own words. Agent-authored GitHub work continues through [github-workflow](../../.agents/skills/github-workflow/SKILL.md), including authorization, attribution, reply and explicit resolution rules. No new automatic resolution follows from a reply.
 
 ## Refinement and proof
 
@@ -39,4 +39,4 @@ Exercise an old-side comment, a multiline range crossing a fold, a code-only PR,
 
 ## Resume point
 
-December 6, 2026 · The owner selected GitHub review threads with explicit submission from the tool. Expand after 04b. No live review action is authorized by this planning request.
+December 6, 2026 · The owner selected GitHub review threads with explicit submission from Mr Review. Expand after 04b. No live review action is authorized by this planning request.

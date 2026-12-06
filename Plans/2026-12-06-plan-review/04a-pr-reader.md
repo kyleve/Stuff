@@ -6,11 +6,11 @@
 
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
 
-[US-07](README.md#user-stories) needs [R-13 and R-14](README.md#requirements). Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Build on the local reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.
+[US-07](README.md#user-stories) needs [R-13 and R-14](README.md#requirements). Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Extend the local Mr Review reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.
 
 ## Start at the pull request
 
-Accept a PR link or select a known PR on the Mac. Show repository, number, title, base, head, last refresh and a link to GitHub. Provide a changed-file navigator, readable old and new lines with context and a complete comparison. Reserve original coordinates for the discussion markers in 04c. Keep selections and any unfinished input scoped to this PR when moving between files, plans or another PR.
+In Mr Review, open a PR link or select a known PR on the Mac. Show repository, number, title, base, head, last refresh and a link to GitHub. Provide a changed-file navigator, readable old and new lines with context and a complete comparison. Reserve original coordinates for the discussion markers in 04c. Keep selections and any unfinished input scoped to this PR when moving between files, plans or another PR.
 
 Use GitHub metadata through `gh` and the actual Git objects for the selected comparison. Pin the base tip, merge base and head. For a stack, compare against the PR's actual parent. Surface a moved base, force push or newer head and offer refresh. Never silently substitute the current branch, dirty files or a fresh base for the selected pair. Preserve the older target and warn if its objects are gone.
 

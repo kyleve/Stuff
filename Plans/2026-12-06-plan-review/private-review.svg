@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="516" viewBox="0 0 1100 516" role="img" aria-labelledby="title desc">
-  <title id="title">One review on the Mac mini, available on your devices</title>
-  <desc id="desc">Safari and a proposed iOS app reach the Mac through Tailscale Serve. The reader and API share the agent's working files. A comment saves there immediately. The agent publishes to GitHub only when asked.</desc>
+  <title id="title">Mr Review on the Mac mini and your devices</title>
+  <desc id="desc">Safari and Mr Review for iOS reach the Mac through Tailscale Serve. The reader and API share the agent's working files. A comment saves there immediately. The agent publishes to GitHub only when asked.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #193542 }
     .label { font-size:14px; font-weight:bold; letter-spacing:1.5px; fill:#496270 }
@@ -19,8 +19,8 @@
   <rect x="32" y="270" width="196" height="80" rx="10" fill="white" stroke="#bccdd6"/>
   <text x="53" y="189" class="name">Safari</text>
   <text x="53" y="215" class="small">Private review · 05</text>
-  <text x="53" y="302" class="name">iOS app</text>
-  <text x="53" y="328" class="small">Native client · 07</text>
+  <text x="53" y="302" class="name">Mr Review</text>
+  <text x="53" y="328" class="small">iOS app · 07</text>
   <path class="wire" d="M228 197H259V310H228 M259 249H407"/>
   <path class="tip" d="M407 249l-10-6v12z"/>
   <text x="279" y="214" class="small">Private</text>
@@ -31,8 +31,8 @@
   <path class="wire" d="M574 249H629"/>
   <path class="tip" d="M629 249l-10-6v12z"/>
   <rect x="630" y="199" width="188" height="100" rx="10" fill="white" stroke="#a8c0d0"/>
-  <text x="724" y="238" text-anchor="middle" class="name">Local reader</text>
-  <text x="724" y="265" text-anchor="middle" class="small">Shared API · 06</text>
+  <text x="724" y="238" text-anchor="middle" class="name">Mr Review</text>
+  <text x="724" y="265" text-anchor="middle" class="small">Web and API · 06</text>
   <path class="wire" d="M818 249H865"/>
   <path class="tip" d="M865 249l-10-6v12z"/>
   <rect x="866" y="158" width="172" height="116" rx="10" fill="#d3f0e4" stroke="#76b59c"/>
@@ -43,7 +43,7 @@
   <path class="tip" d="M952 421l-6-10h12z"/>
   <rect x="866" y="309" width="172" height="50" rx="9" fill="white" stroke="#a8c0d0"/>
   <text x="952" y="341" text-anchor="middle" class="name">Local agent</text>
-  <text x="32" y="428" class="name">A phone comment saves on the Mac immediately.</text>
+  <text x="32" y="428" class="name">A plan comment saves on the Mac immediately.</text>
   <text x="32" y="458">It can block sign-off before it appears on GitHub.</text>
   <text x="923" y="405" text-anchor="end" class="small">Push on request</text>
   <rect x="866" y="422" width="172" height="56" rx="9" fill="#173443"/>

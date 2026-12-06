@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="786" viewBox="0 0 1240 786" role="img" aria-labelledby="title desc">
-  <title id="title">The same pull request with two review rules off and on</title>
+  <title id="title">Mr Review shows the same pull request with two rules off and on</title>
   <desc id="desc">Illustrative reader using the landed changes in PR 539. A path rule folds 99 of 105 files. In Package.resolved a content rule folds three hash changes. Both dependency upgrades remain visible. The plan opens beside the diff.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #193542 }
@@ -14,7 +14,9 @@
   </style>
   <rect width="1240" height="786" rx="14" fill="#eff3f6"/>
   <path d="M14 0H1226Q1240 0 1240 14V78H0V14Q0 0 14 0" fill="#173443"/>
-  <text x="30" y="47" style="fill:white;font-size:24px;font-weight:bold">#539   Update testing libraries and accessibility annotations</text>
+  <text x="30" y="47" style="fill:white;font-size:21px;font-weight:bold">Mr Review</text>
+  <text x="160" y="47" style="fill:#a9bdc6;font-size:21px">/</text>
+  <text x="190" y="47" style="fill:white;font-size:21px">#539   Update testing libraries and accessibility annotations</text>
   <text x="1209" y="46" text-anchor="end" class="label" style="fill:#c7d7e0">ILLUSTRATIVE REVIEW</text>
   <rect y="78" width="1240" height="58" fill="white"/>
   <text x="30" y="114" class="link">Files changed   105</text>

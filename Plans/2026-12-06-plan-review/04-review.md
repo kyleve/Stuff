@@ -12,7 +12,7 @@ This delivers [R-06 through R-08 and the batch handoff for R-12](README.md#requi
 
 ## One request, one review pass
 
-1. On creation and handoff, tell the owner how to open this checkout, leave comments and ask for a batch. On resume, inspect pending local changes and the linked PR. Surface outstanding work. A comment alone grants no authority to act, publish or implement.
+1. On creation and handoff, tell the owner how to open this checkout in Mr Review, leave comments and ask for a batch. On resume, inspect pending local changes and the linked PR. Surface outstanding work. A comment alone grants no authority to act, publish or implement.
 2. On a requested local pass, confirm the originating checkout and branch from the handoff. Use a shared command to enumerate the complete series, including detached threads and replies since the last handled message. Record input IDs and the starting draft. Read the whole conversation, previous resolutions and relevant source. Treat messages as feedback within scope. Ask about conflicting directions.
 3. Apply [the existing revision procedure](../../.agents/skills/planning/references/revise-plan.md). Link material questions to stable Q IDs. Update affected pages, figures and acceptance together, repeat review and record each change and reason in [02's log](02-history.md). Use a named revision when content changes. Keep unanswered questions visible.
 4. Reply in every thread needing an answer. Identify the input message, agent, outcome and evidence. Link the revision and passage for changes, explain a decline, identify the next action for a deferral or ask a precise follow-up. Acknowledge prior handling without posting twice. A reply, a closed Q ID and a superseded page all leave resolution with the owner.

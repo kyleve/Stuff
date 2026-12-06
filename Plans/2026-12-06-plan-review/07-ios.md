@@ -1,4 +1,4 @@
-# 07 — Review plans and PRs in an iOS app
+# 07 — Review plans and PRs in Mr Review for iOS
 
 - **Status** outline
 - **Depends on** [06 — Shared review API](06-api.md)
@@ -10,14 +10,16 @@ This delivers [US-06](README.md#user-stories), [R-11, iOS opening for R-12 and c
 
 ## Open a review from chat
 
-Tap **Open in app** in the agent’s message. Register a [custom URL scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) on the app target and route incoming links through the receiving [SwiftUI scene](https://developer.apple.com/documentation/swiftui/view/onopenurl%28perform%3A%29). Use the [same destination](06-api.md) as the linked browser review. These example URLs describe one selection in the illustrated review. The scheme spelling is provisional.
+Tap **Open in Mr Review** in the agent’s message. Register `mrreview` as the [custom URL scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) on the app target and route incoming links through the receiving [SwiftUI scene](https://developer.apple.com/documentation/swiftui/view/onopenurl%28perform%3A%29). Use the [same destination](06-api.md) as the linked browser review. These example URLs describe one selection in the illustrated review. Replace the example HTTPS host with the configured private origin.
 
 ```text
-stuffplans://review/v1/r7/p2?revision=002&from=001&thread=t7
-https://reader.example/review/v1/r7/p2?revision=002&from=001&thread=t7
+mrreview://review/v1/r7/p2?revision=002&from=001&thread=t7
+https://mrreview.example/review/v1/r7/p2?revision=002&from=001&thread=t7
 ```
 
-Teach the agent’s link generator to offer the app link beside the working browser link in supported chats. Also put **Open in app** on the private review page. That gives a route from chat clients that suppress custom schemes. Keep reading in the browser possible without an installed app.
+In the app link, `review` is a fixed route name. Map it to the browser’s `/review/` path on the configured server. Keep the remaining path and query intact.
+
+Teach the agent’s link generator to offer the app link beside the working browser link in supported chats. Also put **Open in Mr Review** on the private review page. That gives a route from chat clients that suppress custom schemes. Keep reading in the browser possible without an installed app.
 
 An ordinary HTTPS Universal Link would be convenient. [Apple’s associated domains documentation](https://developer.apple.com/documentation/xcode/supporting-associated-domains) and [TN3155](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links) describe the usual Apple CDN fetch and alternate development arrangements. A private Tailscale origin is unreachable to the normal fetch. Keep the registered scheme independently usable. Only promise direct HTTPS app opening if verified for the intended installation and chat client. Keep the service private.
 
@@ -45,6 +47,8 @@ Demonstrate the [mixed lockfile example](04b-diff-rules.md) on the phone and bro
 
 ## Design choices to test
 
+Use **Mr Review** as the display name. The [proposed identifiers](README.md#product-name-and-identifiers) are `MrReview` for the target and build scheme and `com.stuff.mrreview` for the bundle. Verify signing and scheme registration during implementation.
+
 Use the existing [app project](../../Apps/Project.swift) and [target and distribution guidance](../../.agents/references/targets.md) when choosing a target, tests and a private device install. Follow [UI conventions](../../.agents/skills/building-ui/SKILL.md). A SwiftUI shell can own navigation and discussion. Compare native document rendering with reusing the isolated web renderer for diagrams, diffs and selection. Judge both with the same long plan, overlapping highlights, Dynamic Type and VoiceOver. Keep untrusted page content isolated from native credentials and privileged actions.
 
 The app is a client of 06. Keep named revisions, placement decisions and completion checks on the Mac. The first trip needs no push service, separate mobile database of record, background offline publishing, public store release or Git credentials.
@@ -55,4 +59,4 @@ December 6, 2026 · The owner requested a later app outline. The later PR extens
 
 Demonstrate the trip on an installed phone off the home network, using the same review in Safari and the agent checkout. Include an interrupted post, branch retirement, an expired session and owner resolution. Capture the comparison at normal and enlarged text sizes. Inspect the Git diff for one correctly placed conversation. Record simulator, snapshot and physical-device evidence separately. Implementation has not started.
 
-For the December 6 chat-link addition, tap the actual agent message with the app closed, already viewing another review and absent. Check that both supported entry paths land on the same comparison and thread, including after authentication. Record whether the chat client permits a direct scheme tap or needs the browser action. Change a linked draft before pairing and check that both clients flag the change. Test malformed links, rapid successive taps and unavailable Tailscale. Verify that opening alone leaves Git and thread state untouched.
+For the December 6 chat-link addition, check the installed name and tap the actual **Open in Mr Review** link with the app closed, already viewing another review and absent. Check that both supported entry paths land on the same comparison and thread, including after authentication. Record whether the chat client permits a direct scheme tap or needs the browser action. Change a linked draft before pairing and check that both clients flag the change. Test malformed links, rapid successive taps and unavailable Tailscale. Verify that opening alone leaves Git and thread state untouched.

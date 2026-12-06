@@ -10,13 +10,13 @@ This delivers [US-05](README.md#user-stories) and [R-09, private links for R-12 
 
 ## Make one private address dependable
 
-Extend the reader from 01 with an opt-in service on the Mac mini. Keep the listener on loopback. Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) to proxy a private HTTPS address to it. Keep the existing reader, checkout, thread files, writer and agent workflow. This phase should be useful in a mobile browser before a native app exists.
+Offer Mr Review as an opt-in service on the Mac mini. Keep the listener on loopback. Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) to proxy a private HTTPS address to it. Keep the existing reader, checkout, thread files, writer and agent workflow. This phase should be useful in a mobile browser before a native app exists.
 
 An always-on computer can still restart or lose a worktree. Give the owner a stable bookmark and a way to inspect, start, stop and disable this service independently of the agent session. At refinement, examine [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) and choose how to supervise the reader and reserve its destination. A surviving proxy must never expose a different process that inherits the port. Preserve unrelated Serve routes. Document when login or manual recovery is necessary after a reboot.
 
 Pin each live plan review to an explicitly selected checkout and branch. Show the branch, plan and revision before accepting a local plan comment. A missing or replaced checkout should make an old link unavailable. Reusing the same folder name must never redirect a pending reply to another draft. Decide how many reviews to expose under [Q-08](README.md#later-decisions).
 
-Have the reader produce the private HTTPS form of each [chat link](README.md#open-the-change-from-chat) from the configured origin. Verify that the destination belongs to this exposed review. Use it in the owner’s private chat when available. Keep the local fallback for an unexposed review. Never enable sharing to produce a link. After authentication, restore the requested page, revision and thread.
+Have Mr Review produce the private HTTPS form of each [chat link](README.md#open-the-change-from-chat) from the configured origin. Verify that the destination belongs to this exposed review. Use it in the owner’s private chat when available. Keep the local fallback for an unexposed review. Never enable sharing to produce a link. After authentication, restore the requested page, revision and thread.
 
 ## Carry PR review over the same connection
 

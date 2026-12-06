@@ -18,16 +18,16 @@ Extend [Plans usage](../README.md), [its contract](../AGENTS.md) and the [planni
 
 During edits keep dated reasons beside the decisions they affect, using the existing revision records. When presenting the first proposal or a changed proposal for review, the agent names the coherent result. Collect every change since the last named revision, including changes unrelated to comments. Explain what changed, why, where and the source (request, thread, question or evidence). Group related edits with one reason. Link detailed decisions instead of copying whole discussions. The first entry explains the starting scope. Expose unrecorded differences as draft changes. Never infer intent from a textual diff.
 
-Update [creation](../../.agents/skills/planning/references/develop-plan.md), [revision](../../.agents/skills/planning/references/revise-plan.md) and resume/publication instructions. Before handoff compare the entry against the actual changed paths and hunks, figures included. Require coverage for each changed path and human-readable reasons. The skill checks meaning. The tool can reject missing entries. Keep execution bookkeeping visible as draft changes until the next handoff. Thread-only events have their own record and leave version navigation alone.
+Update [creation](../../.agents/skills/planning/references/develop-plan.md), [revision](../../.agents/skills/planning/references/revise-plan.md) and resume/publication instructions. Before handoff compare the entry against the actual changed paths and hunks, figures included. Require coverage for each changed path and human-readable reasons. The skill checks meaning. Mr Review can reject missing entries. Keep execution bookkeeping visible as draft changes until the next handoff. Thread-only events have their own record and leave version navigation alone.
 
 ### 2. Capture a series without depending on branch history
 
-Extend the same command and importable modules. Run the proposed commands from the root. Replace the example series path and supply a prepared Markdown explanation on standard input. Generate a unique operation ID once and reuse it on retries.
+Extend the Mr Review command and its importable modules. Run the proposed commands from the root. Replace the example series path and supply a prepared Markdown explanation on standard input. Generate a unique operation ID once and reuse it on retries.
 
 ```sh
 request_id=$(uuidgen)
-./plan-review record Plans/YYYY-MM-DD-topic --request "$request_id" --name "Safer updates" < /path/to/reasons.md
-./plan-review check Plans/YYYY-MM-DD-topic
+./mr-review record Plans/YYYY-MM-DD-topic --request "$request_id" --name "Safer updates" < /path/to/reasons.md
+./mr-review check Plans/YYYY-MM-DD-topic
 ```
 
 Use one stable revision ID independent of display name and commit SHA. Record parent ID, order, title, UTC date, author, per-change explanations and source links in the entry. Keep a small versioned inventory mapping every logical page and local figure to an immutable stored path and byte digest. Limit capture to the reader's declared inputs. Include underlying local chart data used to render a figure. Ordinary external references stay links. Exclude discussion, the archive itself, caches and unrelated files. Resolve historical relative links against the logical paths.

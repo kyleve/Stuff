@@ -2,7 +2,7 @@
 
 - **Status** outline
 - **Depends on** [02 — History](02-history.md)
-- **Shared context** [Reader sketch](README.md) and [sample Git diff](README.md#what-goes-into-git)
+- **Shared context** [Mr Review sketch](README.md) and [sample Git diff](README.md#what-goes-into-git)
 
 A reviewer selects a sentence, posts a question and closes the laptop. When they return, the agent may have replaced the entire paragraph. The question still belongs to the original words. Losing the highlight must never make the review look finished.
 
@@ -21,7 +21,7 @@ Propose one Markdown file per stable thread ID under `review/threads/`. Put orig
 
 Append attributed, dated events with stable IDs for messages, placement changes, resolution and reopening. Preserve multiline text and code without letting message content masquerade as metadata. Derive current state from validated events. Initial state is open. An agent reply never clears it. Require owner reopening before further discussion of a resolved thread. Keep the original target after reattachment.
 
-| What happened | What the reader should do |
+| What happened | What Mr Review should do |
 | --- | --- |
 | Text moved intact | Restore the highlight only on a unique contextual match. Verify the quote even if an offset matches. |
 | Text repeats, a figure changed or the page vanished | Show the original in “Needs placement”. Offer an explicit new target. Keep the same state and ID. |

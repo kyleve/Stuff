@@ -1,4 +1,4 @@
-# 01 — Read a visual plan locally
+# 01 — Read a visual plan locally with Mr Review
 
 - **Status** ready
 - **Depends on** None
@@ -24,14 +24,14 @@ Use fenced Mermaid and relative, tracked figures with descriptive text. Distingu
 
 [Tools/AGENTS.md](../../Tools/AGENTS.md#ci-selection) requires rendered inputs to leave the documentation shortcut. In [ci_changes.py](../../Tools/ci_changes.py) classify the repository's Plans tree as input. Test Markdown edits, moves into and out of it, mixed changes and unaffected documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Preserve the common decision for both providers. This deliberately costs full CI on plan changes under current policy. Record that cost when reviewing the first PR.
 
-Add a trusted `Tools/PlanReview` workspace to the root npm setup. Extend explicit web, CSS and TypeScript file lists in the root scripts and configs. Pin direct dependencies for Markdown, sanitization, Mermaid and bundling in the existing lockfile after checking compatibility with [.mise.toml](../../.mise.toml). Use the existing browser test dependencies. Follow [build guidance](../../.agents/references/build-system.md#attribution) for package and tool changes. Run `./attribution` and commit any report change. Keep caches and built pages ignored.
+Add the trusted `stuff-mr-review` workspace at `Tools/MrReview` to the root npm setup. Follow the [product naming](README.md#product-name-and-identifiers) in page headers, browser titles, command help and chat links. Extend explicit web, CSS and TypeScript file lists in the root scripts and configs. Pin direct dependencies for Markdown, sanitization, Mermaid and bundling in the existing lockfile after checking compatibility with [.mise.toml](../../.mise.toml). Use the existing browser test dependencies. Follow [build guidance](../../.agents/references/build-system.md#attribution) for package and tool changes. Run `./attribution` and commit any report change. Keep caches and built pages ignored.
 
 ### 3. Serve one series as data
 
 Run the proposed entry point from the repository root.
 
 ```sh
-./plan-review serve Plans/2026-11-21-installer-snapshot-fixture
+./mr-review serve Plans/2026-11-21-installer-snapshot-fixture
 ```
 
 Use a thin root wrapper with help available before setup, [repository root discovery](../../Tools/repository.rb) and a foreground Node HTTP process using the pinned runtime. Print the verified loopback URL, checkout, selected series and stop instructions. Document startup, missing dependencies, port errors and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. Include a restart command that survives the session.
@@ -74,13 +74,13 @@ python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
 mise exec -- npm run lint
 mise exec -- npm run test:lint
 mise exec -- npm run check
-mise exec -- npm run test:unit --workspace Tools/PlanReview
+mise exec -- npm run test:unit --workspace Tools/MrReview
 mise exec -- npx playwright install --only-shell chromium webkit
-mise exec -- npm run test:browser --workspace Tools/PlanReview
+mise exec -- npm run test:browser --workspace Tools/MrReview
 ./attribution --check
 ```
 
-Run the [retained Ruby tests](../../Tools/README.md#testing) if adding a Ruby wrapper and `./shellcheck` for shell changes. Check the lockfile and report diff. The shared npm manifests are [installer fixture inputs](../../Tools/test_selection.py). Run `./test ToolsSnapshotTests --review` on macOS for changes affecting that renderer. Confirm help and startup from a fresh install.
+Run the [retained Ruby tests](../../Tools/README.md#testing) if adding a Ruby wrapper and `./shellcheck` for shell changes. Check the lockfile and report diff. The shared npm manifests are [installer fixture inputs](../../Tools/test_selection.py). Run `./test ToolsSnapshotTests --review` on macOS for changes affecting that renderer. Confirm help and startup from a fresh install. Check that the command identifies Mr Review and the browser title distinguishes the open plan.
 
 ## Recovery
 

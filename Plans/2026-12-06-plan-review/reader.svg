@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-labelledby="title desc">
-  <title id="title">Comparing two revisions of an illustrative offline guide plan</title>
+  <title id="title">Mr Review compares two revisions of an illustrative offline guide plan</title>
   <desc id="desc">A reviewer asks what happens if a download fails. Revision two keeps the saved guide until a replacement passes verification. The agent links the revision. One thread still needs the owner to resolve it.</desc>
   <style>
     text { font-family: Arial, sans-serif; font-size: 18px; fill: #192f39 }
@@ -15,9 +15,9 @@
   <rect width="1200" height="72" fill="#162e3b"/>
   <g fill="#fff">
     <path d="M34 23h23v26H34z M40 30h11 M40 36h11 M40 42h7" fill="none" stroke="white" stroke-width="2"/>
-    <text x="76" y="43" style="fill:white" class="bold">Plans</text>
-    <text x="140" y="43" style="fill:#a9bdc6">/</text>
-    <text x="167" y="43" style="fill:white">Offline city guides</text>
+    <text x="76" y="43" style="fill:white" class="bold">Mr Review</text>
+    <text x="188" y="43" style="fill:#a9bdc6">/</text>
+    <text x="215" y="43" style="fill:white">Offline city guides</text>
     <text x="1158" y="42" text-anchor="end" style="fill:#c2d5df" class="label">ILLUSTRATIVE REVIEW</text>
   </g>
   <rect y="72" width="1200" height="75" fill="white"/>

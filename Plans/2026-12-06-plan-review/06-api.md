@@ -1,4 +1,4 @@
-# 06 — Give the browser and app one review API
+# 06 — Share the Mr Review API between the browser and app
 
 - **Status** outline
 - **Depends on** [05 — Private browser access](05-tailscale.md)
@@ -20,7 +20,7 @@ By this point the reader can already load pages and save discussion. Document an
 | Reply, reattach, resolve or reopen | Authenticate the actor on the Mac. Require an expected target and state plus an operation ID. Return the prior result on an identical retry. Reject changed payloads, stale decisions and wrong destinations without losing typed text. |
 | Refresh and assess status | Expose changes and removals since a known state or offer a full refresh. Separate saved, committed and published evidence. Distinguish open, unknown and last checked. Keep the agent's separate live GitHub check. |
 
-Define one versioned review destination for the [chat links](README.md#open-the-change-from-chat). Include an opaque review ID, page, draft or named revision, and optional comparison base, anchor and thread. For a draft carry the expected content digest through both URL forms and authentication so each client can flag later edits. Use that same destination in the private web URL and app scheme. Keep the host and credentials in client configuration. Round-trip fixtures through link generation, browser navigation and a second decoder. Check encoding, unknown versions, deleted targets and older links after an upgrade. An unavailable target must never silently open another checkout or revision.
+Define one versioned review destination for the [chat links](README.md#open-the-change-from-chat). Include an opaque review ID, page, draft or named revision, and optional comparison base, anchor and thread. For a draft carry the expected content digest through both URL forms and authentication so each client can flag later edits. Use that same destination in the private web URL and the [`mrreview://` app link](07-ios.md#open-a-review-from-chat). Keep the host and credentials in client configuration. Round-trip fixtures through link generation, browser navigation and a second decoder. Check encoding, unknown versions, deleted targets and older links after an upgrade. An unavailable target must never silently open another checkout or revision.
 
 For PR destinations include the repository, PR, comparison identity and original path, side and range where applicable. Scope code drafts to that identity even without a plan. Require separate permission before crossing into unpublished plan content. Resolve identity on the Mac and check exposure before returning any source. Serve the complete inventory, fold explanations and original coordinates from 04a–04b. Evaluate the owner’s rules once on the Mac so two regex engines cannot disagree. Scope overrides by repository and PR. A direct code link temporarily expands its target.
 
