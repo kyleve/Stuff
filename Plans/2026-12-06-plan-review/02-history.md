@@ -8,7 +8,7 @@ A reviewer who last read “First draft” should be able to return after a squa
 
 ## Contract
 
-[US-01, US-03 and US-10](README.md#user-stories) need [R-03, R-04, named links for R-12 and historical focus for R-21](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
+[US-01, US-03, US-10 and US-15](README.md#user-stories) need [R-03, R-04, named links for R-12, historical focus for R-21 and sync for R-28](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
 
 ## Steps
 
@@ -54,6 +54,8 @@ Have the agent use the shared app-link generator in [chat](README.md#open-the-ch
 
 Preserve document, section and selection of endpoints in navigation and reloadable links using relative identities. If a page is absent, show when it was added or removed and a path back. Show added and removed passages with words and marks as well as color. Link each change to its explanation where available. Offer source comparison for tables, code and ambiguous moves. Compare diagrams and images at matched scale with labels, captions and source changes, including asset-only edits at unchanged paths. Stack the same views on narrow screens. Never substitute current bytes for missing historical content.
 
+Extend [incremental sync](SYNC.md) to named history. Advertise a new revision only after its complete entry validates. Include the revision inventory and changed asset references in catch-up. Keep live draft identity separate. An archived comparison stays pinned while a new version arrives. A local cache can be evicted without losing Git history.
+
 ### 5. Preserve the author’s review questions
 
 The [focus list](01-reader.md#place-a-focus-area) is part of the versioned Markdown. Include a changed question or target in the normal capture and explanation, even when the underlying decision is unchanged. A reader changing the view creates no revision. Never backfill an older revision from the latest list.
@@ -66,6 +68,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 
 | Covers | Exercise | Required observation |
 | --- | --- | --- |
+| R-28 | Disconnect at v1, record v2 through the CLI with the listener stopped and edit the draft. Restart, catch up, then repeat with expired history. | Both clients discover v2 once, preserve the pinned v1 comparison and distinguish the newer draft. An uncached historical figure offline shows its actual availability. |
 | R-03 | Begin with a legacy series, record two named revisions across several edits, then modify the draft. Change one figure in place, delete a page and leave another unchanged. | Two explanations cover every change. Git shows ordinary prose. No copy of the unchanged page is added in v2. Record diff size. |
 | R-03, X-03 | Squash into a fresh branch and clone only that tip without local object sharing. Remove access to the source. Run `check` and serve the clone offline. | Both versions reconstruct exactly from tracked bytes. The old figure and deleted page open. |
 | R-12 | Follow an agent’s comparison link after recording v3 and a draft link after changing the passage. | The comparison still opens the requested v1 → v2 page. The live view identifies drift. A missing endpoint is explicit. |
@@ -90,6 +93,8 @@ No execution yet. The December 6 design uses a series-wide capture because an ov
 December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. Use the proposed archive of whole pages so the questions and the text they reference travel together.
 
 December 6, 2026 · Q-17 and Q-18 move comparison reads into the API and revision controls into the shared native toolbar. Check rapid navigation and stale responses on both layouts.
+
+December 6, 2026 · Q-22 adds incremental discovery of complete revisions and recovery without disturbing pinned comparisons.
 
 ## Resume point
 

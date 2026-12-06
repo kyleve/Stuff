@@ -105,6 +105,8 @@ Offer **Set criticality** on a file or selection. Prefill an escaped pattern, sh
 - **Only this PR** saves a temporary override on the Mac. It can survive an app restart during that review. Clear it on reset or when the PR closes. Never promote it to a reusable private profile. Opening a fold in one window changes only that view.
 - **Repository rule** prepares a reviewable edit to the chosen root or nested file. Support adding, changing and removing rules while preserving unrelated settings. Show the exact path and proposed diff. Hand it to the ordinary authorized Git workflow for a commit. Without a writable checkout, offer a copyable patch. Distinguish proposed, committed and active settings. A preview or a local override never publishes anything.
 
+Propagate temporary overrides and resets through [sync](SYNC.md). Recompute both views even when Git tips are unchanged. Preserve the active reading anchor and explicit reveals. Test a stale offline override racing a reset. Require a fresh choice on conflict.
+
 ## When focus meets criticality
 
 Keep criticality and [author focus](README.md#read-just-the-focus-areas) separate. A focused edit inside a skim preview or an unimportant range opens with its question and the needed context. Its underlying classification stays the same. Reveal only the necessary range and context. A critical change can also have a focus question. Show both reasons.

@@ -4,13 +4,15 @@
 - **Depends on** [04e — Review inbox](04e-inbox.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
-Open the agent’s `mrreview://` link on the train. Read the same unpublished diagram that is open in Mr Review on the Mac mini. Ask a question, close the app and find the reply on either device. **Saved on Mac mini** means the comment reached the designated working tree. It can already block sign-off before publication.
+On the train, choose **Continue reviewing** to reopen the diagram you were reading on the Mac. Post a question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree and counts toward sign-off. Once connected, find the reply on either device.
 
 This is the first private device trial for [US-05](README.md#user-stories), covering [R-09, R-10, R-12 and R-18](README.md#requirements). Install a development build of the same iOS target used by Mac Catalyst in 01. Both installations render natively. Extend the existing API to a paired device and retain all [scope boundaries](README.md#not-required-and-explicitly-avoided). Local Catalyst review must keep working with Tailscale disabled.
 
 ## Offer one private connection
 
 Keep the API listener on loopback. Opt in on the Mac mini to [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) forwarding private HTTPS to that listener. Keep the endpoint in trusted app configuration. An app link identifies a destination within the paired service. It cannot select a server, enable sharing or supply credentials.
+
+Extend the [sync design](SYNC.md) to the paired connection for [R-28–30](README.md#requirements). Both clients initiate connections to the same Mac service. Verify authenticated REST and the secure WebSocket upgrade through Serve on the actual tailnet. Block the upgrade in a test and prove REST polling and writes still work. Neither app needs a webhook.
 
 Plan service setup, status, restart and removal alongside `./mr-review`. The owner's always-on Mac can reboot or outlive an agent session. Inspect [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) before choosing supervision. Prevent a surviving proxy from exposing another process that reuses a port. Preserve unrelated routes. Document any login or recovery steps. Exclude public Funnel and a LAN listener.
 
@@ -22,6 +24,7 @@ Recheck authorization on reads, writes, retries and queued work. A direct loopba
 
 - Expose only selected reviews. Pin live plans to the designated checkout, branch and series. A retired checkout, even at a reused path, cannot receive a pending reply.
 - A pinned PR can open without a plan checkout. Authorize its committed content separately from live drafts, local discussions and associated PRs. Check every asset, link, result and metadata read. Discovering a relationship grants no access.
+- Apply the same grants to socket hints, changes since a cursor, unsent drafts and handoff details. Test narrowing access during a live subscription and during offline use. Stop disallowed updates on the Mac immediately. Explain that a disconnected phone can retain cached material until it learns of revocation. On detection, clear revoked data and prevent pending operations from reaching a replacement session.
 - Use the Mac’s [active review settings](04b-diff-rules.md#which-rules-apply) on both devices. Keep temporary overrides on the Mac, scoped to that PR. Neither committed settings nor previewing a proposal can grant access or change the permissions of the worker or paired device.
 - Keep Git, `gh`, credentials and the reply worker on the Mac. Let the owner disable remote questions. **Add to batch** stays the default. **Ask now** permits one scoped reply. Keep plan replies open in Git-backed files and code answers in private draft storage. Use the copyable batch handoff unless a separately authorized planning connection is available. Only the owner resolves plan threads. Require a separate preview and explicit submission for GitHub feedback.
 
@@ -30,6 +33,8 @@ Recheck authorization on reads, writes, retries and queued work. A direct loopba
 After 04e, inspect the local service and checkout handoff. Resolve [Q-07](README.md#later-decisions) for pairing and revocation. Test the discovery scope chosen in Q-08. Confirm development signing and installation on an available physical iPhone before relying on it. Use the trial to inform the remaining device and distribution choices in Q-09. Expand this outline with safe setup, teardown and recovery instructions.
 
 - Off the home LAN, pair the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the Mac. Resolve it on the phone and check the same unpublished file and completion result.
+- Keep both apps open. Edit Markdown outside the app, push a commit and change GitHub feedback. Measure source discovery and device refresh separately. Confirm both clients converge without manual reload. Repeat during a Wi-Fi to cellular switch, with the phone asleep and with a missed hint.
+- Queue an **Add to batch** comment offline, relaunch, reconnect and drop the save acknowledgement. Verify one durable comment, its status on both devices and no implicit dispatch or publication. Switch devices with a partly written reply using **Continue reviewing**. Verify both versions survive a conflicting offline edit.
 - Open the [v1 inbox](04e-inbox.md) away from home. Read a reply and snooze another on the phone. Verify both on the Mac. Disconnect, receive new activity on the Mac and reconnect. Check refresh time, unread counts and reminder recovery. Limit the phone to one PR, then retire it. Check the list, badges, cached alerts and old links for leaks.
 - Exercise [R-26](04d-incremental-review.md). Stop midway on the Mac. Resume on the phone, skip a snapshot and mark one hunk. Change both items and reconnect. On the Mac, verify both return with the right comparisons. While the phone has access only to the PR, check that it cannot see a private draft used for comparison on the Mac, even through a count or excerpt. Repeat after revocation.
 - On a mixed PR, test a plan question and a private code question. Disconnect after acceptance and restart the service. Recover one reply per request. Prove that copying an excerpt keeps it private. Test explicit submission under [04c’s delivery rules](04c-code-discussion.md). Repeat code review with no plan checkout.

@@ -1,0 +1,67 @@
+# Move a review between devices
+
+Start a reply on your Mac. Pick up your phone, tap **Continue reviewing** and finish the same draft on the train. If the connection drops when you send it, the phone keeps your words and checks whether the Mac saved them. You should see exactly one comment when you return to your desk.
+
+This is the shared v1 design for [R-28 through R-30](README.md#requirements). The [numbered phases](README.md#execution-order) own delivery. Endpoint names, storage choices and the example values below are proposals.
+
+![Illustrative interruption. The phone sends a comment, loses the acknowledgement, then uses REST to catch up from its saved cursor and confirm the original save. A socket hint lets the desktop fetch the same comment.](sync.svg)
+
+## One API on the Mac mini
+
+Both apps initiate their own authenticated connections. Catalyst can use loopback. The phone reaches the same service privately over Tailscale from [05](05-tailscale.md). Neither app needs an inbound webhook. A foreground client can use Apple's [WebSocket task](https://developer.apple.com/documentation/foundation/urlsessionwebsockettask). All app reads and writes use the versioned REST API.
+
+| Path | Responsibility |
+| --- | --- |
+| REST | Fetch a consistent starting view, catch up from a saved position, read exact content, submit an action and check its outcome. |
+| WebSocket | Tell each connected, authorized client that something may have changed. Coalesce bursts. A hint carries no review content and cannot confirm a save or advance a cursor. |
+| Device storage | Persist a bounded private cache, its last applied cursor, drafts and pending operations. Show what is cached, stale, missing or still only on this device. |
+| Mac storage | Keep a durable, bounded history of observed changes, operation outcomes and shared personal state outside Git. Git still holds plan files and discussion. GitHub owns submitted code conversations. |
+
+Record app and worker changes after their source accepts them. Also detect edits made outside the API. Watch selected files and Git refs, reconcile on startup and periodically rescan for missed changes. Include agent edits, new commits, CLI writes while the service was stopped and changed figures at an unchanged path. Refresh selected PR metadata and discussions on the Mac, including edits without a push. Respect GitHub throttling and expose last successful checks. A live socket says nothing about upstream freshness.
+
+A crash can separate a file write from recording the change. Reconcile durable source identities before reporting catch-up or retrying. Make new history available before sending hints. A periodic comparison must repair a missed hint or a missing history entry. If continuity cannot be established, require a fresh snapshot.
+
+## Catch up without a gap
+
+1. **Start.** Fetch an authorized inventory and a cursor for that exact snapshot. A cursor is an opaque bookmark in the service's change history. Bind it to the service, access scope and history generation. A named plan revision or Git SHA alone cannot describe replies, reminders or progress.
+2. **Listen and pull.** Establish the socket and pull immediately after subscribing, even if no hint arrives. For example, `GET /api/v1/sync?since=142` might return changed references, removals and the next cursor. Fetch needed content by version. Bound pages to a consistent end point. Catch changes arriving during the pull on the next pass.
+3. **Apply safely.** Serialize refreshes per scope. If signalled during a pull, run again. Commit each page and its cursor together in local storage. Stage related pages until the new inventory is coherent. Keep the last consistent view visible. If required bytes disappear during paging, restart from a fresh snapshot. Keep explicit placeholders for uncached assets. Never mix versions or advance past missing required records. Ignore late responses from a superseded request, pairing or access grant. Reapplying a page is harmless.
+4. **Recover.** Pull on launch, foreground return, manual refresh, reconnect and periodically while active, even with a quiet socket. Retry with bounded backoff. REST alone must converge. After sleep, resume at the last applied cursor. On expiry, reset or a gap, replace the authorized cache from a fresh snapshot, preserving pending work separately for reconciliation.
+
+Apply access checks to sockets, hints, history pages, removals and outcomes. Avoid leaking activity from excluded reviews through counts, timing of broadcasts or visible global sequence numbers. On a grant change, invalidate the affected stream and cache, then rebuild the allowed view. Protect local data and exclude it from cloud backup. Revocation cannot erase a disconnected device immediately. On detection, stop replay, dismiss private content and clear revoked data under the [device policy](07-ios.md). Warn about pending work before voluntary removal. Never transfer it into another pairing.
+
+## When a save is interrupted
+
+Persist the exact intent before the first send. Keep a stable operation ID, destination, source version, dependencies and delivery state. Distinguish **On this device**, **Sending**, **Saved on Mac mini** and **Needs attention**. Publication and GitHub delivery have their own receipts. Let the reviewer inspect outstanding work and withdraw an unsent action. An uncertain send needs reconciliation before cancellation or replacement.
+
+On reconnect, verify pairing, refresh and reconcile outcomes before retrying eligible work. Preserve order within dependent actions, such as a new thread and its first reply. Allow unrelated saves to progress. The Mac checks access and the original preconditions. For an identical retry return the recorded outcome even if the first save moved the version. Reject reuse with different input. If a receipt expired, verify the source or ask the reviewer to reconcile. Never issue a fresh ID just because the response was lost.
+
+Two devices can submit the same shared draft with different operation IDs. Serialize that decision on the Mac and associate the send with its draft identity, version, destination and action. If already sent, show the original outcome. If still uncertain, reconcile before permitting another send. Two independent drafts can contain the same words, so matching text alone must never suppress a comment.
+
+| Pending work | What happens on reconnect |
+| --- | --- |
+| Independent comments | Keep both when the original thread and target remain valid. Preserve the exact original revision. If placement, closure or authorship is uncertain, retain the text for inspection. |
+| Two edits to an unsent draft | Keep both versions and offer comparison and a choice. A send or deletion on one device must not silently discard or resend another device’s edits. Syncing draft text never posts it. |
+| Reviewed, skipped, read or snoozed | Apply only to the material or event version actually seen. Preserve newer activity and changed items. Reconcile conflicting choices visibly. |
+| Resolution | Recheck the latest thread state. If discussion changed, show it and require a fresh decision. Only the owner can resolve local plan threads. |
+| Ask now or a requested batch | Keep unsent intent visible. Distinguish queued locally from accepted by a worker. Recheck scope and request identity. Require a fresh preview if the input changed. |
+| Publish or submit to GitHub | Prepare privately offline. Require explicit online confirmation against current targets. If delivery was interrupted, reconcile actual receipts under [04c](04c-code-discussion.md) before another attempt. Reconnection alone never publishes. |
+
+Only discussion durably accepted on the Mac can enter its [sign-off check](04-review.md#when-can-the-agent-declare-success). A disconnected phone can hold work the Mac cannot see. Show that limitation, flag pending sends locally and never claim clearance from a cache. A later accepted comment invalidates current clearance and requires the normal recheck, including investigation of an earlier completion claim if necessary.
+
+## Continue on another device
+
+Offer **Continue reviewing** on [Home](04e-inbox.md) with the source device, last confirmed activity, review name and progress. Open the last synced context on request. A Mac window and phone can remain on different passages indefinitely. A direct chat link wins over the suggestion.
+
+- Save a separate recent position per device or window. Include the plan or PR, pinned revision and comparison, section or file, side, hunk, thread and a nearby reading anchor. Carry filters and expanded regions when they still apply. Restore by content across screen sizes. Explain missing context and offer a verified fallback.
+- Update after meaningful navigation or a pause in reading. Keep progress marks independent. A delayed background save must not displace a newer position. Share confirmed activity and label the last sync. Offline-only text and positions cannot appear elsewhere until delivered.
+- Sync private unsent plan and code drafts through the Mac, including their destinations and versions. Keep them outside Git and GitHub until the appropriate send. Distinguish a shared draft from a locally edited copy. Preserve both on conflict. Keep cursor selection, keyboard focus and active scrolling local.
+- Update badges, conversations, progress and temporary rule changes promptly. Keep the active comparison pinned. Offer the newer version without jumping, collapsing a passage under the reader, replacing typed text or moving the other device.
+
+## What to prove
+
+Start with [read-only recovery](01-reader.md#keep-the-local-reader-current). Add mutation tests as each operation arrives. Run the same interruption with hints enabled, blocked, duplicated and lost. After connectivity returns and edits stop, compare each authorized projection with a fresh REST read. Verify the original Git history, drafts, receipts and absence of duplicate side effects separately.
+
+Use two devices in both directions. Interrupt a page, expire its cursor, restart the service after a durable save but before acknowledgement, and change access during recovery. Try a direct filesystem edit while stopped and a GitHub reply at the same head. Open a draft on the other device, edit both copies offline and reconnect in reverse order. Also send the same shared version from both devices while losing the first acknowledgement. Expect one post. Repeat with independent identical comments and expect two. Keep unsent text through a full refresh. Verify the reader stays put until handoff is chosen.
+
+The [phone trial](05-tailscale.md), [upgrade checks](06-api.md) and [delivery](07-ios.md) cover the complete workflow. Native reminders and alerts on observed activity remain in v1. [APNs](ROADMAP.md#notify-a-closed-app) can be evaluated later. Correctness never depends on receiving an alert or keeping a background connection alive.

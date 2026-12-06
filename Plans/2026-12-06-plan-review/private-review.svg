@@ -57,6 +57,6 @@
   <text x="1028" y="559" text-anchor="middle" class="name">GitHub</text>
 
   <text x="32" y="494" class="label">PROPOSED PLAN REVIEW</text>
-  <text x="32" y="532" class="name">A saved plan comment reaches the Mac immediately.</text>
-  <text x="32" y="565">Both devices see it before publication. Code review submissions follow a separate path.</text>
+  <text x="32" y="532" class="name">Offline comments wait for the Mac to confirm the save.</text>
+  <text x="32" y="565">Both devices can read them before publication. Code review has a separate submission step.</text>
 </svg>

@@ -17,6 +17,12 @@ This step gives [US-02–04 and US-09](README.md#user-stories) the conversation 
 
 For [R-21](README.md#requirements), draw thread and focus marks independently, including when both cover the same text. Give each a label and separate keyboard action. A focus question becomes a discussion only when someone deliberately comments. Keep open counts and detached threads in reach across the full series. Show the relevant thread count on each collapsed gap or page. Following a thread temporarily reveals its exact passage and keeps any reply draft. Restore the prior view on return.
 
+## Save a draft or queue a send
+
+Introduce the [persistent operation queue](SYNC.md#when-a-save-is-interrupted) and shared private composer drafts for R-29 and R-30. Autosave unfinished text locally and sync it privately through the Mac. A draft stays outside Git and the open count until explicitly sent and durably recorded. Keep exact targets and both versions of conflicting drafts.
+
+When offline, distinguish a draft from a deliberate queued comment and show that neither has reached the checkout. Save pending operations across relaunch. On reconnect preserve both independent comments on a still-open target, recover an acknowledged event by ID and pause an unsafe replay for review. Check newer discussion before resolving. Test a lost acknowledgement, a changed target, a resolved thread and an interrupted cache reset with pending sends. Race two devices sending the same shared draft version. Reconcile under the writer lock using the shared send identity, including after a crash between the file write and private receipt. Verify one durable event per accepted send and no implicit publication.
+
 ## One conversation, two actions
 
 Use the [same composer](README.md#ask-now-or-add-to-batch) for an initial message and every follow-up. Make **Add to batch** the default, including for keyboard submission. Explain that plan discussion can be published later. **Ask now** requests a reply to this message alone. Keep it unavailable until [04](04-review.md#answer-one-question) can deliver it. Neither action changes the plan text.

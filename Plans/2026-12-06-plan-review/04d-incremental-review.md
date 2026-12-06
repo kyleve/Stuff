@@ -37,6 +37,8 @@ Use the [plan inventory](02-history.md) and [pinned PR comparison](04a-pr-reader
 
 A mark from a stale window can describe only the revision it displayed. Check the expected item and prior mark on save, reconcile retries and reject conflicting updates visibly. A navigation update must never write a review mark. An explicit deep link takes precedence over automatic resume. Recheck access to retained material before returning even a title, count or excerpt.
 
+Implement [explicit handoff](SYNC.md#continue-on-another-device) alongside progress. Share per-window locations, pinned endpoints, filters, expansions and confirmed private drafts through the Mac. Offer a choice to continue from another session. Test two windows on different hunks, a late position update and a conflicting draft. Neither window should move until the reviewer chooses a destination. Surface this choice on Home in 04e.
+
 ## Refinement and proof
 
 After 04c, inspect real section boundaries, hunk identities, draft lifetimes and storage costs. Use those results to choose the matching and retention details. Refine the controls with a mixed review before extending the API to a phone.

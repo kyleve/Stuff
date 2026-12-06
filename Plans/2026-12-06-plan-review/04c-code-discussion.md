@@ -26,6 +26,8 @@ Keep unsent code comments private on the Mac, outside the working tree, scoped t
 
 Add scoped API operations for private drafts, questions, GitHub thread reads and explicit submission. Use the [shared native controls](README.md#native-navigation-and-liquid-glass) for navigation, thread presentation and the submission preview. Keep a private reply draft intact if the owner changes windows or dismisses the preview.
 
+Extend [private draft sync](SYNC.md#when-a-save-is-interrupted) to code. The Mac owns confirmed drafts. A device can hold protected unsynced edits. Test editing the same draft on both devices, a send racing an offline edit and a GitHub reply arriving outside the app. Preserve conflicting text and its visibility. Require explicit online submission. Reconcile a lost response before retrying.
+
 ## Ask about code in private
 
 On the version change in [04b](04b-diff-rules.md), ask “Did the snapshot library change how it draws accessibility labels?” Choose **Ask now** for this message. Show the answer beside the selected change and label it private. The owner can follow up without preparing a GitHub comment.

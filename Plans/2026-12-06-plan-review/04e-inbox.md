@@ -27,6 +27,8 @@ A review can have several reasons at once. If a reply needs me while another req
 
 Use native split navigation on wide screens and push from the inbox on compact screens. Make it easy to return to the same row with scroll position and drafts intact. Keep inbox grouping out of document and diff order. Use the [shared controls](README.md#native-navigation-and-liquid-glass) and label counts and actions for VoiceOver.
 
+Offer [Continue reviewing](SYNC.md#continue-on-another-device) on Home. Show the source device, time, review, location and progress. Restore the selected context and confirmed private draft on demand. Include a visible route to pending local sends and conflicts, even when the shared list is empty. A new synced location must never take over an active window.
+
 An ordinary fresh launch opens the inbox. Preserve an active reading session on foreground return. Explicit chat links and notification taps open their checked destination directly. Reveal a folded target. For a moved or missing target, offer verified historical context or explain what is unavailable. Preserve the route back home. Never substitute an identically named plan in another checkout.
 
 ## What changes when I read or snooze?
@@ -42,13 +44,13 @@ Extend the [single-series service](01-reader.md#serve-one-series-through-the-api
 
 Derive rows from authorized plan files, requests, private drafts, review progress and GitHub reads. Apply each device's permissions **before** grouping, counts, badges and alerts. A visible PR cannot expose a private draft by association. Never enumerate arbitrary disk paths or every accessible GitHub repository. Keep Git and GitHub authoritative for their discussions. Rebuilding the list cannot write to either.
 
-Refresh on open, on return, manually and while connected. Show the last successful refresh and individual source failures. An unavailable GitHub page cannot erase outstanding work or make a partial list look complete. Recheck access when opening any row. Clear inaccessible cached details and pending alerts on detected removal, sign-out or revocation.
+Use [REST catch-up and WebSocket hints](SYNC.md) for inbox changes. Refresh on open, on return, manually and while connected. Show the last successful refresh and individual source failures. An unavailable GitHub page cannot erase outstanding work or make a partial list look complete. Recheck access when opening any row. Clear inaccessible cached details and pending alerts on detected removal, sign-out or revocation.
 
 ## Notifications in v1
 
 Propose opt-in native alerts on each device for newly observed replies and work needing attention, plus scheduled local reminders. Coalesce repeated observations. Use generic text and an opaque destination. Check access and freshness on tap. Reconcile pending reminders after sync. A disconnected device may still fire a previously scheduled reminder, so keep even that alert free of review details.
 
-Use Apple's [permission guidance](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) and [local scheduling](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app). Keep the inbox fully usable with notifications disabled. Explain that fresh activity can wait until the next successful refresh when the app is closed or offline. This proposal needs no public relay or guarantee of immediate background delivery.
+Use Apple's [permission guidance](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) and [local scheduling](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app). Keep the inbox fully usable with notifications disabled. Explain that fresh activity can wait until the next successful refresh when the app is closed or offline. Keep local reminders in v1. [Remote push delivery](ROADMAP.md#notify-a-closed-app) is deferred.
 
 For comparison, [Linear](https://linear.app/docs/inbox) separates reminders from unread activity and [Graphite](https://graphite.com/docs/review-pull-requests) offers navigation from a PR inbox.
 

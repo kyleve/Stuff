@@ -1,6 +1,12 @@
 # Mr Review roadmap
 
-On December 6, 2026 the owner selected [incremental review](04d-incremental-review.md) and then moved the [review inbox and home screen](04e-inbox.md) into v1. These six other ideas remain available to revisit after using Mr Review. They add no dependencies, deadlines or sign-off conditions to the [current plan](README.md#execution-order). The related work lives in [STU-368 for plans](https://linear.app/kve/issue/STU-368) and [STU-369 for PRs](https://linear.app/kve/issue/STU-369). Use [Linear](../../BACKLOG.md) to select and track any future work.
+On December 6, 2026 the owner selected [incremental review](04d-incremental-review.md) and then moved the [review inbox and home screen](04e-inbox.md) into v1. Six other review ideas remain here. The [v1 sync decision](README.md#sync-decision) also leaves remote push notifications for later. They add no dependencies, deadlines or sign-off conditions to the [current plan](README.md#execution-order). The related work lives in [STU-368 for plans](https://linear.app/kve/issue/STU-368) and [STU-369 for PRs](https://linear.app/kve/issue/STU-369). Use [Linear](../../BACKLOG.md) to select and track any future work.
+
+## Notify a closed app
+
+After trying private sync on real devices, measure how often an important reply waits until the next foreground refresh. If the delay matters, consider having the Mac mini send an opaque alert through Apple Push Notification service (APNs). Fetch private details over the existing authenticated connection. This would keep the review API private.
+
+Check signing, token rotation, permission, revocation and what metadata leaves the Mac. Apple describes [background delivery as best effort](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app). Retain [REST recovery](SYNC.md) for missed alerts. V1 already includes live updates while connected, native alerts for observed changes and scheduled local reminders.
 
 ## Verify a fix from the conversation
 

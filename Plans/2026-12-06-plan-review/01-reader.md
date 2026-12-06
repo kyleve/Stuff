@@ -8,7 +8,7 @@ Start the service on the Mac mini, open the agent’s link in Mr Review and insp
 
 ## Contract
 
-[US-01, US-03, US-10 and US-11](README.md#user-stories) need [R-01, R-02, R-21, R-23, R-24 and the first parts of R-10 and R-12](README.md#requirements). Respect [the exclusions](README.md#not-required-and-explicitly-avoided). Ship one read-only native reader, a local data API and the planning guidance. Existing series open without migration. History, comments and code review follow in order. Keep CLI and implementation names below provisional until tested against the current project.
+[US-01, US-03, US-10, US-11 and US-15](README.md#user-stories) need [R-01, R-02, R-21, R-23, R-24, R-28 and the first parts of R-10 and R-12](README.md#requirements). Respect [the exclusions](README.md#not-required-and-explicitly-avoided). Ship one read-only native reader, a local data API and the planning guidance. Existing series open without migration. History, comments and code review follow in order. Keep CLI and implementation names below provisional until tested against the current project.
 
 ## Steps
 
@@ -49,7 +49,7 @@ Use [RegionViewer](../../Apps/Project.swift) as the per-target destination examp
 
 Propose Swift for the Mac service so the app can share value types and fixtures. Keep app composition in the target. Declare reusable libraries in [Package.swift](../../Package.swift). Separate transport values from native UI and Mac-only checkout operations. Keep server dependencies out of the app. Follow [Swift conventions](../../.agents/references/swift-conventions.md), [target ownership](../../.agents/references/targets.md) and [module documentation](../../.agents/references/repository-docs.md). Start with a test that reads one heading and one diagram through the real API on Catalyst and an iOS simulator before expanding the renderer.
 
-Use a maintained HTTP implementation and a Markdown parser that exposes block locations. Check platform support, offline operation, source fidelity and licensing on the fixtures before choosing dependencies. Pin them, document the choice, follow [build guidance](../../.agents/references/build-system.md#attribution) and run `./attribution` for any new package or tool. Keep generated caches outside Git.
+Use a maintained HTTP implementation with authenticated WebSocket support and a Markdown parser that exposes block locations. Check platform support, offline operation, source fidelity and licensing on the fixtures before choosing dependencies. Pin them, document the choice, follow [build guidance](../../.agents/references/build-system.md#attribution) and run `./attribution` for any new package or tool. Keep generated caches outside Git.
 
 Follow [CI selection](../../Tools/AGENTS.md#ci-selection). Before consuming plan Markdown as rendered input, classify Plans in [ci_changes.py](../../Tools/ci_changes.py). Test Markdown edits, moves across that boundary, mixed changes and unrelated documentation in [test_ci_changes.py](../../Tools/Tests/test_ci_changes.py). Record the cost of full CI on plan changes under current policy. Keep both providers consistent.
 
@@ -69,7 +69,7 @@ Bind only to loopback. Require authentication for every review read, including a
 
 #### Serve one series through the API
 
-Build a read-only, versioned JSON interface with bounded asset responses. Use opaque IDs for reviews, pages and assets. Bind each review ID to a stable service identity, for example by including a service key fingerprint in that opaque ID. Check it against the pairing before resolving the rest. A re-paired app must reject a previous service’s link even when both use the same local page IDs. The Mac maps them to one explicitly selected checkout, branch and series. Persist that association across restarts. Fail visibly on retirement, replacement or a branch switch. Never guess a new target from the old path.
+Build a read-only, versioned JSON REST interface with bounded asset responses. Use opaque IDs for reviews, pages and assets. Bind each review ID to a stable service identity, for example by including a service key fingerprint in that opaque ID. Check it against the pairing before resolving the rest. A re-paired app must reject a previous service’s link even when both use the same local page IDs. The Mac maps them to one explicitly selected checkout, branch and series. Persist that association across restarts. Fail visibly on retirement, replacement or a branch switch. Never guess a new target from the old path.
 
 | Read | Minimum response |
 | --- | --- |
@@ -83,6 +83,16 @@ Parse once on the Mac. Keep original bytes alongside the series-relative documen
 Constrain reads to selected pages and referenced local assets. Reject traversal, encoded escapes, symlinks, special files and replacements that escape the allowed root. Never expose a static directory. Display references outside the series as source links when safe. Do not fetch remote embeds. Treat all content as untrusted. Render raw HTML inertly. Permit only reviewed link types and require deliberate navigation.
 
 Convert Mermaid and complex SVG on the Mac with a pinned, isolated offline renderer. Return safe zoomable previews with captions, original source and text equivalents. Bound input, dimensions, time and memory. Block scripts from documents, external resources and configuration that weakens isolation. Test rendering a real diagram and rejection of an unsafe one. On failure report the reason beside the source and continue. Do not ship a second page renderer or load the plan in a web view.
+
+#### Keep the local reader current
+
+Implement the read path of the [sync design](SYNC.md#catch-up-without-a-gap) now. Two local clients must see out-of-band edits without a manual reload. Keep a pinned view stable and indicate when a newer version is available. Leave mutations and the durable send queue to 03 when the first comments arrive.
+
+1. On the Mac, persist a bounded history outside the checkout. For this single series, compare complete page and asset inventories by identity and digest. Include removals. Check for changes at startup, on filesystem activity and periodically. Reconcile against disk after interruption. Invalidate history if the service cannot establish continuity.
+2. Serve an initial inventory with its matching cursor, then bounded pages of changes since a cursor. Label removals, next position, whether more pages remain and when to start fresh. Return exact versions or an explicit stale result. Never issue a cursor newer than the represented inventory.
+3. Authenticate the WebSocket with the same service and grants as REST. Notify after a change is fetchable. Bound message size and reconnect with backoff. Close revoked sessions. Treat incoming signals solely as reasons to pull. Never accept commands or document mutations on that channel.
+4. Persist a protected app cache scoped to the pairing and selection, excluded from cloud backup. Stage each page with its cursor atomically. Keep the previous view until the inventory is coherent. Restart from a fresh snapshot if a required version disappears during paging. Limit retained bytes. Show missing or evicted content explicitly. Reopen cached pages after a cold launch offline with a last-sync label. Discard inaccessible data on detected revocation. Preserve the last consistent view on transient failure.
+5. Serialize pulls. Catch up after subscribing, on wake and reconnect, on request and periodically while active. Repeat if another hint arrived during a pull. On reset replace the inventory from an authorized snapshot. Reject late results after selection or pairing changes. Keep pinned views labeled and restore reading position when adopting newer content.
 
 #### Open the same destination from chat
 
@@ -117,6 +127,8 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-01 | Use the revised skill on a disposable failure scenario. Inspect its diagram in Git and in the reader. Change the failure outcome and repeat. | Source, drawing, fallback and prose agree twice. A simple text-only decision remains concise. |
 | R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect in a narrow phone layout and a wide Catalyst window. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
 | R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing or revoked credentials, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. Run the trusted wrapper on a second fixture checkout containing a decoy executable. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
+| R-28 | Open the same series in two clients. Edit Markdown and replace a figure externally. Delete a page while the service is stopped. Drop the final hint, disable the socket and restart each process. | Observe a normal live refresh, offline reopening and automatic REST catch-up. Compare each resulting inventory with a fresh read. No lost removal, mixed content or forced navigation. |
+| R-28 | Insert an edit between snapshot and subscription and another during pagination. Duplicate a hint. Separate text and figure changes across pages, interrupt installation, remove an intermediate version, expire history and replay an old response after revocation. | Checkpoint and cache agree after every restart. The reset recovers every authorized item. No revoked data returns. Test failed authentication for both transports. |
 | R-12 | Rehearse creation, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh app launch. Test a different service on the old port, re-pairing with colliding local IDs, an absent app, scheme suppression and paste. | Each changed plan is reachable, the link label identifies its destination and no secret appears. The coordinator returns the links even after failure. |
 | R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both app layouts. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
@@ -152,10 +164,13 @@ December 6, 2026 · [Q-16](README.md#focus-decision) adds linked review question
 
 December 6, 2026 · [Q-17 and Q-18](README.md#platform-and-controls) replace the planned web workspace with a Mac API, one app target and native Liquid Glass chrome. Earlier browser build and test instructions are superseded. Verify actual app launches, link handling and API access before advancing.
 
+December 6, 2026 · [Q-22](README.md#sync-decision) moves the complete read and recovery path here so later operations share it from the start. Run with loopback only. Physical handoff remains in 05.
+
 ## Progress and evidence
 
 - [ ] Update guidance and CI selection.
 - [ ] Prove the shared target, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
+- [ ] Prove paired live refresh, persistent offline reads, cursor recovery and REST fallback.
 - [ ] Implement native reading, Liquid Glass navigation, app links, focus placement and reversible folding.
 - [ ] Record checks, review the diff and publish.
 
@@ -163,4 +178,4 @@ No execution evidence or implementation PR yet.
 
 ## Resume point
 
-Await authorization. Recheck current guidance, tooling pins and CI paths, then prove the smallest end-to-end read alongside the authoring example. Revisit 02 using the actual set of supported inputs.
+Await authorization. Recheck current guidance, tooling pins and CI paths, then prove the smallest end-to-end read and interrupted catch-up alongside the authoring example. Revisit 02 using the actual set of supported inputs.

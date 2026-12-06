@@ -22,6 +22,8 @@ Follow the [repository evidence](README.md#where-the-pr-diff-comes-from) for pat
 
 Treat PR objects as untrusted data. Load by verified repository, revision and path without switching checkouts, executing code, following repository symlinks or running external diff drivers. Restrict exposed repositories and PRs explicitly before adding private network access. Never let a URL become a shell command or arbitrary filesystem read.
 
+Extend [change discovery](SYNC.md#one-api-on-the-mac-mini) to Git ref changes and refreshed GitHub state. Reconcile startup and missed events. Test a direct commit, an edited PR description with unchanged tips and a failed upstream refresh. Notify both clients of available updates without moving a pinned comparison or implying that GitHub is current.
+
 ## Highlight what the author wants checked
 
 Read the optional `## Review focus` section of the PR description, as offered by the [existing template](../../.github/PULL_REQUEST_TEMPLATE.md). Keep ordinary Markdown readable. For example, an author reviewing the landed dependency change could write this one item with two targets.

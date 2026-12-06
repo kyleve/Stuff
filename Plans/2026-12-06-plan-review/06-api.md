@@ -14,6 +14,8 @@ Keep [R-23’s](README.md#requirements) Swift host and shared Swift wire types. 
 
 Document supported combinations and how a client discovers available operations. Distinguish an incompatible service, revoked access, unreachable Mac and retired review. Allow safe supported reads when possible. Disable unsafe actions and identify what needs updating. An older client must never treat unknown discussion state as clearance.
 
+Exercise [R-28–30](README.md#requirements) against the [sync design](SYNC.md) introduced locally. Upgrade with two clients on different cursors, one offline with queued writes and one receiving WebSocket hints. Both must recover through authenticated REST even when their live connections fail.
+
 | Boundary | Evidence to require |
 | --- | --- |
 | Destination | Round-trip old [app links](07-ios.md#open-a-review-from-chat), including the expected draft digest, after upgrade and pairing. Never redirect missing content to another checkout, revision or server. |
@@ -22,6 +24,7 @@ Document supported combinations and how a client discovers available operations.
 | Focus and folds | Keep plan reasons tied to their revision. Refresh a changed PR body even at the same head. Return placements, unplaced reasons, counts and all thread targets. Preserve [explicit reveals and focused ranges](04b-diff-rules.md#when-focus-meets-criticality) when applying importance. |
 | Inbox | Keep [04e](04e-inbox.md) activity identities, per-source freshness, access limits and exact destinations across versions. A client without inbox support can still open an authorized review. It cannot reset unread state or reminders. |
 | Status | Report local saves, commits and verified publication separately. Keep the agent's live checks for sign-off. A disconnected client can show dated evidence. |
+| Handoff | Migrate private drafts and saved locations with their exact revision, target, visibility and destination. An older app that cannot restore a filter or expanded range explains the limit. It cannot erase the other device's context. |
 
 For [R-25](README.md#requirements), evaluate path and content regex rules once on the Mac. Identify the pinned base tip, applicable root and nested `.mrreview/review.toml` files, winning rule and any temporary PR override. Return each effective level, reason and diagnostic in original diff order. Include the override revision in the response identity and advance it even on reset. Label an explicit head preview with its own source. Keep it separate from active results, including cached responses.
 
@@ -33,6 +36,9 @@ Retain one authority on the Mac for validation, authorization, placement and wri
 
 Define how long results survive, including restarts and upgrades. If an outcome cannot be established, make reconciliation explicit before retry. Test storage migration and interrupted upgrades against earlier files and outstanding requests. Preserve readable Git history and document a safe recovery route if downgrade is unsupported.
 
+Compare recovery with a fresh authorized read. Drop, repeat and reorder hints while a new edit arrives during catch-up. Interrupt a cache update and restart both ends. A stored cursor may advance only with the corresponding applied data. Test an expired cursor, changed permissions and incompatible cache formats. Rebuild from an authorized snapshot, including removals. Preserve eligible unsent text and operation identities separately from replaceable cache entries. Reject late responses from prior sessions.
+
+- Upgrade after the Mac accepts one of two offline comments but before the device records success. Keep both comments exactly once. Surface stale targets for repair. Edit the same unsent draft on both devices and offer both versions. Race a resolution against a new reply and require another decision on conflict. Recovery cannot authorize publication or replace an uncertain GitHub submission with a new one.
 - Race a phone read with a new reply and replay a snooze after cancellation on the Mac. Verify the new reply stays unread and the reminder stays cancelled across upgrades. Test partial results and removal of a worktree while an older list response is in flight. Never restore retired rows from that response.
 - Preserve [incremental progress](04d-incremental-review.md) through upgrades. An older client without progress support can still read the full review. It cannot clear marks it does not understand. Replay a delayed phone mark after a Mac reset and a new push. Check that neither the reset nor the new edit is lost. Simulate expired comparison data and verify the visible fallback.
 - Distinguish a saved message from a worker accepting **Ask now**. Rejoin the original request to learn progress, failure, cancellation or the single reply. The Mac limits input and destination. Never accept client commands, arbitrary paths or actor labels.
