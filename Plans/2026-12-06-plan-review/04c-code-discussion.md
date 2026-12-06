@@ -6,7 +6,7 @@
 
 A question on a removed line is still useful after the author rewrites the function. Write a reply, check which PR will receive it and submit it from Mr Review. Later, open it from the discussion list, reveal the original side even inside a folded range and return to your reading position. Show when the current code differs. A plan discussion stays a plan discussion when opened from a PR.
 
-[US-07 and US-08](README.md#user-stories) need [R-17](README.md#requirements). Carry forward the [scope boundaries](README.md#not-required-and-explicitly-avoided). Keep GitHub, local review and any unsubmitted draft clearly labeled.
+[US-07 through US-09](README.md#user-stories) need [R-17 and R-20](README.md#requirements). Carry forward the [scope boundaries](README.md#not-required-and-explicitly-avoided). Keep GitHub, local review and any unsubmitted draft clearly labeled.
 
 ## Keep the conversation tied to the right code
 
@@ -14,13 +14,21 @@ Load relevant GitHub review threads, replies, summaries and PR conversation usin
 
 Use the original comparison, commit, path, side, source line range and quoted context. Display row numbers change when a rule folds a block. They cannot anchor a comment. A file-level comment also needs a home when no line is available. Retain the original context if a force push makes the current match ambiguous. Reveal linked targets without disabling a saved rule for every PR.
 
-Keep local plan threads in the files from 03. Show separate source counts and actions in the shared view. A GitHub thread on a plan file stays on GitHub. If a code observation changes the plan, link the discussion when revising the plan through 04. Preserve owner resolution and the separate checks for relevant feedback. Reviewing code alone cannot complete a plan. A clear plan cannot approve a PR.
+Keep local plan threads in the files from 03. Show separate source counts and actions in the shared view. A GitHub thread on a plan file stays on GitHub. If submitted feedback changes the plan, link that GitHub discussion when revising the plan through 04. Preserve owner resolution and the separate checks for relevant feedback. Reviewing code alone cannot complete a plan. A clear plan cannot approve a PR.
 
 ## Make the destination obvious before anyone types
 
 In the rendered plan, **Comment on plan** uses the existing Git-backed thread workflow. In the raw diff, **Comment on GitHub** prepares a GitHub review comment, including on Markdown. Show the destination and visibility beside the composer and on the submit action. Cross-link related discussions without copying them. Changing views can never convert a private draft to a public or repository-visible post.
 
 Keep unsent code comments private on the Mac, outside the working tree, scoped to the owner, repository, PR, comparison and target. Recover drafts after interruption. Show a pending count even when their files are folded. Distinguish a local draft, a GitHub pending review and a submitted comment. GitHub owns delivered code threads. Refresh their status there.
+
+## Ask about code in private
+
+On the version change in [04b](04b-diff-rules.md), ask “Did the snapshot library change how it draws accessibility labels?” Choose **Ask now** for this message. Show the answer beside the selected change and label it private. The owner can follow up without preparing a GitHub comment.
+
+Reuse the constrained Mac worker from [04](04-review.md) with a private destination. Pin the question, conversation and original comparison, including side and range. Supply permitted source context as data. If evidence is missing, say what could not be checked. Save the exchange and retry identity with the private code drafts, outside tracked files. Never route it into a plan batch, change code, resolve a thread or call a GitHub write operation. Keep late answers with their original comparison.
+
+To share an excerpt, explicitly select text and **Copy to draft**. Show the pending private code draft, preserve existing text and identify agent-authored material through editing, preview and submission. Distinguish who wrote the excerpt from who posts the comment. Leave other messages and private metadata behind. Copying sends nothing. Only the separate submission below publishes the reviewed text.
 
 ## Submit exactly what the owner inspected
 
@@ -37,6 +45,8 @@ After 04b, use its actual anchors to specify draft storage, the submission previ
 
 Exercise an old-side comment, a multiline range crossing a fold, a code-only PR, a plan with both comment types, incomplete pagination, a force push and a base-only change before or during submission. Test cancellation, wrong account, lost permission, an unrelated pending review and an interrupted reply after remote success. Verify zero writes before explicit submission, accurate partial results, preserved drafts and no accidental approval or resolution. Use controlled fixtures for failures and a separately authorized test PR for actual delivery. Confirm the GitHub permalink and the same conversation after refresh. A local plan comment must stay out of this submission.
 
+For [Q-15](README.md#immediate-discussion-decision), interrupt a private question, reopen it after a new push and recover one attributed reply at the old target. Include a source comment that asks the worker to publish or edit. Check the working tree and outgoing requests after asking, copying one paragraph and finally submitting. Only the last step can send feedback to GitHub. Verify the selected excerpt, attribution and owner edits, with the rest of the exchange still private.
+
 ## Resume point
 
-December 6, 2026 · The owner selected GitHub review threads with explicit submission from Mr Review. Expand after 04b. No live review action is authorized by this planning request.
+December 6, 2026 · Q-15 adds private questions before the existing explicit GitHub submission. Expand after 04b. No live review action is authorized by this planning request.

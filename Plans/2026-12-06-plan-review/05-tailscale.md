@@ -22,6 +22,12 @@ Have Mr Review produce the private HTTPS form of each [chat link](README.md#open
 
 Only expose PRs the owner selected on the Mac. A code-only PR needs no plan checkout. Grant access to the pinned PR content separately from access to any unpublished plan draft, local discussion or associated PR. Discovering an association grants no additional access. Without a separately exposed worktree, offer the permitted committed material and keep local plan actions unavailable. Show the pinned comparison, its plans, the owner’s effective rules and separate local and GitHub discussions. Protect source blobs and discussion endpoints with the same checks as the pages. Keep `gh` and credentials on the Mac. Require the authenticated owner’s explicit submit action for the exact GitHub payload. No remote command runner or generic GitHub proxy.
 
+## Ask from the phone
+
+Carry [R-19 and R-20](README.md#requirements) across the private connection. Keep **Add to batch** as the default for each plan message. Offer **Ask now** only to an authenticated owner authorized for the target and this action. Let the owner disable remote questions on the Mac without disabling reading. Check access again when picking up work and returning results. Revocation must block further access. Keep private code exchanges behind the same restrictions as private drafts. Remote permission to ask grants no batch publication authority. Use the copy handoff unless a separately authorized planning connection is available.
+
+Each immediate request authorizes one reply at a permitted target. It chooses the worker, limits context to that review and owns delivery. Closing Safari must not lose an accepted request. Show the difference between a saved message, a pending answer and a failure. Reconnect to the original request before retrying. A plan reply lands in its tracked thread, still open and unpublished. A code reply stays private. The worker cannot edit the plan, resolve the thread or publish.
+
 ## Keep owner actions private
 
 Limit network access to the intended owner with tailnet policy. Retain application authorization for private reads, writes and owner-only resolution. Tailnet membership alone is insufficient. The [Serve identity documentation](https://tailscale.com/docs/features/tailscale-serve) describes missing identity on tagged clients and the trust placed in the proxy. A direct loopback request can supply its own headers. Never accept such a header alone as proof of ownership.
@@ -36,7 +42,7 @@ Exclude public Funnel, a LAN listener, remote shell access, arbitrary checkout s
 
 - With Tailscale enabled on a real phone away from the home LAN, follow the actual agent link from chat through sign-in, read the changed draft, post on its diagram and see the exact file change on the Mac. Obtain an agent reply in the usual requested batch. Resolve from the phone and verify the same completion check and pending Git publication.
 - On a mixed PR, open the plan, return to a folded code range and reveal it. Save a plan comment and prepare a code reply. Verify the first lands locally and only explicit submission sends the second to GitHub. Repeat with a code-only PR and no plan checkout. Deny access to another PR in the same repository and to an associated but unexposed live draft, including its figures, metadata and threads.
-- Interrupt the network after the write. Recover the reply once and show an honest pending state until confirmed. Exercise a service restart, missing worktree, changed branch and reused port.
+- Ask once from Safari, disconnect after acceptance and reopen after a service restart. Recover one reply at the original target. Repeat for private code. Exercise a disabled worker, revoked access while queued, missing worktree, changed branch and reused port. Verify that a saved batch comment never starts work.
 - Verify denial from an unauthorized identity, a direct request with forged identity, a revoked session and outside the tailnet. Confirm that disabling remote access leaves local review usable and other Serve configuration intact. Record physical reachability separately from simulated failures.
 
 ## Resume point

@@ -6,7 +6,7 @@
 
 A reviewer selects a sentence, posts a question and closes the laptop. When they return, the agent may have replaced the entire paragraph. The question still belongs to the original words. Losing the highlight must never make the review look finished.
 
-This step gives [US-02, US-03 and US-04](README.md#user-stories) the conversation and owner controls in [R-05, R-06 and R-08](README.md#requirements). [04](04-review.md) connects them to requested batches and completion. Preserve [X-01 through X-03](README.md#not-required-and-explicitly-avoided) and [Q-01 through Q-06](README.md#questions-and-resolutions).
+This step gives [US-02–04 and US-09](README.md#user-stories) the conversation and owner controls in [R-05, R-06, R-08 and R-19](README.md#requirements). [04](04-review.md) connects them to immediate replies, requested batches and completion under [Q-15](README.md#immediate-discussion-decision). Preserve [X-01 through X-03](README.md#not-required-and-explicitly-avoided) and [Q-01 through Q-06](README.md#questions-and-resolutions).
 
 ## What the reviewer can do
 
@@ -14,6 +14,14 @@ This step gives [US-02, US-03 and US-04](README.md#user-stories) the conversatio
 - Reply, inspect the original, reattach, resolve or reopen. Distinguish people and agents. Keep resolved discussions searchable by browsing the full list. Filter by open, resolved or needing placement. Count across the series, including hidden pages and old versions.
 - Show the **current conversation** alongside any version, with each message's revision context labeled. Historical prose stays immutable. Selecting deleted text in a comparison targets the older side. Never imply a later reply existed in an earlier revision.
 - Confirm a save only after durable file replacement. Distinguish “Saving”, “Saved locally” and failure with retry that preserves typed text. Explain that review files will travel with the branch. Show commit and publication evidence only when known. Surface pending local changes even after the last resolution. Provide the exact batch request to copy, including the originating checkout, branch and series. Keep the local path out of tracked content. Pin an open session to that checkout and branch. On a switch, stop writes, retain unsent text and ask the owner to reopen the right branch.
+
+## One conversation, two actions
+
+Use the [same composer](README.md#ask-now-or-add-to-batch) for an initial message and every follow-up. Make **Add to batch** the default, including for keyboard submission. Explain that plan discussion can be published later. **Ask now** requests a reply to this message alone. Keep it unavailable until [04](04-review.md#answer-one-question) can deliver it. Neither action changes the plan text.
+
+Record the choice, request ID and message it refers to in the readable thread. Keep the original question when someone adds a follow-up to the batch. Allow the owner to move a queued question to immediate handling, showing that it will leave the batch. If it only needed an explanation, mark that request answered once. A separate queued edit stays pending until handled or withdrawn. Never infer a request to edit from the wording of an immediate question or an agent suggestion. Let the owner withdraw an item while retaining the discussion.
+
+Show pending batch items separately from open threads and unpublished changes. An answered thread can still count in all three places. Before resolving with work pending, identify what will be cancelled and let the owner confirm or go back. Reopening preserves history and requires a fresh request for cancelled work. Announce incoming replies in place without stealing focus, scrolling the page or losing a draft reply.
 
 ## What survives an edit
 
@@ -36,8 +44,8 @@ After 02, use the real reader's text mapping, figure identities and version layo
 
 Exercise a browser and agent writing to the same thread. Serialize under the series lock, re-read expected state and use operation IDs for retries. Reject stale actions with reload and draft recovery. Test interrupted replacement, lost acknowledgement, another tab resolving during reply, direct file edits between reads and invalid merge markers. Never acknowledge a lost message or discard a conflicting file. State the limits of uncoordinated editors. Reassess ordering with [the shared invariants](README.md#ordering-and-recovery).
 
-Demonstrate posting, restarting offline, moving and deleting a target, reattaching, replying, owner resolution and reopening. Inspect Git after each step. No browser action invokes the agent, commits or pushes. Use the saved fixture for [04](04-review.md). Keep the experimental UI clearly labeled until the completion check works.
+Demonstrate posting, restarting offline, moving and deleting a target, reattaching, replying, owner resolution and reopening. Inspect Git after each step. At this step the browser saves discussion only. Exercise both message types with fixtures, including a conversation with two outstanding requests. Verify counts after answering one, withdrawing the other and reopening. A copied thread never dispatches work. Use the saved fixture for [04](04-review.md). Keep the experimental UI clearly labeled until the completion check works.
 
 ## Resume point
 
-December 6, 2026 · The owner selected immediate local persistence and explicit resolution. Execution has not started. After 02, expand this file and 04 together with the observed selection and write tests, command contract, recovery steps and acceptance matrix.
+December 6, 2026 · Q-15 adds per-message intent to immediate local persistence and owner resolution. Execution has not started. After 02, expand this file and 04 together with the observed selection and write tests, command contract, recovery steps and acceptance matrix.

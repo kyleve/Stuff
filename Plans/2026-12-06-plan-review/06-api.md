@@ -17,6 +17,8 @@ By this point the reader can already load pages and save discussion. Document an
 | Find or reopen a review | Return only explicitly exposed reviews. Bind live plan identities to the checkout, branch and plan. A pinned PR can open independently. Let a link select the same page, comparison or thread on either device. |
 | Read the draft or a named revision | Supply revision identity, content digest, change explanations, safe figure access and a consistent comparison. Never mix a new figure into an old page. |
 | Discuss a passage | Provide canonical text and figure targets that both clients can address, including detached threads. Preserve the original selection across rendering differences. |
+| Prepare a plan batch | Preview the exact items and publication scope. Support a copyable handoff. If connected, require separate authorization and explicit confirmation to deliver the identified batch once. |
+| Request an answer | Distinguish an ordinary saved message from an explicit **Ask now** for that message. Return a durable request ID and observable progress, including failure or cancellation. Let a reconnect recover the answer without requesting it again. |
 | Reply, reattach, resolve or reopen | Authenticate the actor on the Mac. Require an expected target and state plus an operation ID. Return the prior result on an identical retry. Reject changed payloads, stale decisions and wrong destinations without losing typed text. |
 | Refresh and assess status | Expose changes and removals since a known state or offer a full refresh. Separate saved, committed and published evidence. Distinguish open, unknown and last checked. Keep the agent's separate live GitHub check. |
 
@@ -25,6 +27,10 @@ Define one versioned review destination for the [chat links](README.md#open-the-
 For PR destinations include the repository, PR, comparison identity and original path, side and range where applicable. Scope code drafts to that identity even without a plan. Require separate permission before crossing into unpublished plan content. Resolve identity on the Mac and check exposure before returning any source. Serve the complete inventory, fold explanations and original coordinates from 04a–04b. Evaluate the owner’s rules once on the Mac so two regex engines cannot disagree. Scope overrides by repository and PR. A direct code link temporarily expands its target.
 
 Distinguish saving a plan event, retaining a private code draft and submitting identified feedback to GitHub in [04c](04c-code-discussion.md). Validate the actor and expected state for each. Return individual outcomes and permalinks or an explicit unknown result. Test two clients trying to send the same draft during a refresh. No general credentials or arbitrary GitHub operations belong in this API.
+
+For [R-19 and R-20](README.md#requirements), the Mac binds a question to its authenticated owner, permitted discussion, exact input and revision. It controls what the worker can read and where it may return one answer. Clients cannot supply commands, extra context paths or a different destination. Check permission even on retries and status reads. Distinguish a saved question from acceptance by the worker. Reusing an operation ID with different input fails.
+
+Keep **Copy to draft** separate from asking and submitting. Bind the selection to the original private message and expected draft version. Preserve attribution on the Mac. Test a lost response and concurrent edits from a second device. Recover one answer and one selected excerpt without overwriting edits or sending feedback.
 
 A phone may read cached content while disconnected. It cannot certify completion or claim that a pending write has reached the Mac. Make incompatible versions, lost authorization and unavailable reviews distinguishable so clients can recover without guessing. Never accept arbitrary paths, Git operations, actor labels or commands from a client.
 

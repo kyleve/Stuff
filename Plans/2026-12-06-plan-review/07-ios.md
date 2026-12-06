@@ -31,7 +31,7 @@ On cold launch, navigate after initialization. In a running scene, preserve unse
 
 1. Connect to the configured Mac mini over Tailscale and establish a revocable owner session. Explain whether the service is unreachable, authorization expired or the API needs a newer app. Keep credentials in device-protected storage.
 2. Open an exposed review and resume a page or thread. Show the branch and whether the reader is following the draft or a named revision. Step through history, toggle changes and inspect a figure at a readable scale.
-3. Select a passage or figure, post a question and return to the open list. Include detached discussions. Offer the same requested-batch handoff as the browser. Reading feedback never starts an agent run.
+3. Select a passage or figure. Default each plan message to **Add to batch**. To get one answer in the thread, choose **Ask now** for that message. Return to the open list, including detached discussions. Keep the requested-batch handoff for edits and publication.
 4. Refresh on return. Follow a reply to the exact change, reply, reattach, resolve or reopen. Distinguish what is saved on the Mac from what has reached Git. Clearly mark stale views.
 5. Lose connectivity during submission or background the app. Retain the unsent text and target, reconcile the original operation on return and ask for a new placement if necessary. Never apply a late result to a different open review.
 
@@ -43,7 +43,11 @@ Open a PR at the same head as the browser. Move between the diff and its plans w
 
 Use different actions and confirmation text for local plan comments and GitHub feedback. Preview the exact account, target and text before explicitly submitting code feedback through the Mac. On interruption show what is still private, confirmed or uncertain. Reconcile before offering retry. Never place GitHub credentials on the device.
 
+For [R-19 and R-20](README.md#requirements), show where each answer will live before asking. Rejoin the Mac’s request after backgrounding or losing connectivity. Show unavailable or revoked access without silently changing the action. A plan answer remains open for the owner to resolve. A private code answer stays out of the plan. Offer text selection and **Copy to draft** with attribution, followed by a separate submission preview. There is no immediate edit action.
+
 Demonstrate the [mixed lockfile example](04b-diff-rules.md) on the phone and browser with the same settings. Verify matching visible changes and discussion targets, including a reply on a removed line. Use controlled submission fixtures and the authorized delivery check from [04c](04c-code-discussion.md). Repeat with a changed PR head while the app is backgrounded and with a code-only PR that has no plan checkout.
+
+Interrupt an immediate question in each discussion type. Reopen the app and verify one answer in the same place as the browser. Copy a private excerpt, cancel submission and confirm the attributed draft survives without a GitHub post. Verify that tapping a link never requests an answer.
 
 ## Design choices to test
 

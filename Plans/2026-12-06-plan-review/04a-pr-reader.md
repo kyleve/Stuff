@@ -1,7 +1,7 @@
 # 04a — Read the code and its plans in one PR
 
 - **Status** outline
-- **Depends on** [04 — Review a batch](04-review.md)
+- **Depends on** [04 — Answer questions and review batches](04-review.md)
 - **Shared context** [PR review example](README.md#review-a-pull-request)
 
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
@@ -31,11 +31,13 @@ A **Plans** view opens the same reader, comparison controls and discussion ident
 
 Offer **Live draft** separately when the designated checkout exists. Label the source of the current conversation even beside historical content. A local comment on the PR version retains its original target and goes through the same checked writer and completion gate as standalone review. If the checkout is absent or mismatched, keep the immutable content readable and explain why local actions are unavailable. Never manufacture a second conversation to make a view writable.
 
+Carry [R-19](README.md#requirements) into that same plan composer. Default each message to **Add to batch**. **Ask now** requests one contextual answer in the plan thread, including when the question concerns a historical figure. Keep it open for the owner. Edits and publication wait for a separate request. Questions on raw code follow [04c](04c-code-discussion.md#ask-about-code-in-private).
+
 ## Which PRs count toward plan sign-off?
 
 Extend [04’s check](04-review.md#when-can-the-agent-declare-success) from a linked PR to the full set associated with the series. Include existing links, changed series and explicit associations, even when the plan itself was unchanged. Keep confirmed associations discoverable in the series handoff across checkouts. Track their provenance. A navigation preference, filter, closed tab or later push that drops the plan file must never remove a review obligation. Record corrections to mistaken associations and why they no longer apply.
 
-Refresh every linked review for relevant feedback before sign-off. Record the checked set and revisions, flag inaccessible sources and show which PR still blocks. Keep unrelated code feedback distinct. A private unsent code draft is neither a submitted GitHub thread nor resolution evidence. Show outstanding drafts separately. If one raises a material plan question, use the existing question process.
+Refresh every linked review for relevant feedback before sign-off. Record the checked set and revisions, flag inaccessible sources and show which PR still blocks. Keep private code questions and drafts separate from submitted feedback and clearance evidence. Show outstanding drafts separately. Let the owner raise a material plan question in the plan without copying a private exchange automatically.
 
 ## Refinement and proof
 

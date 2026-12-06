@@ -35,6 +35,8 @@ Preview matches with examples, counts and reasons before saving. Let the reviewe
 
 Reserve visible markers and counts for discussions inside folded ranges. Exercise them with fixture targets here and live thread data in 04c. Following a thread, search result or direct link temporarily reveals its exact target. New pushes invalidate stale line matches. Recompute against the new pair and call out newly folded changes, including previously expanded files. Invalid, unsupported or expensive patterns must give a useful diagnostic and leave affected content visible. Bound matching work away from the UI and cancel stale previews. Never load executable rules from the PR.
 
+In [04c](04c-code-discussion.md#ask-about-code-in-private), use those original coordinates for private questions too. A folded hash beside a visible version may explain the upgrade. Changing a display rule must never change which code the agent was asked about or expose a private answer in a GitHub thread.
+
 ## What the counts mean
 
 Use the immutable original comparison for comments, review evidence, PR totals and plan discovery. Collapsing a change never marks it viewed, reviewed, skipped, approved or resolved. Keep unavailable data separate from deliberate folds. The agent's complete-diff review still follows [code-review](../../.agents/skills/code-review/SKILL.md). If only a subset was examined, say which subset. A clean-looking screen cannot clear the plan gate.
