@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="658" viewBox="0 0 1200 658" role="img" aria-labelledby="title desc">
+  <title id="title">Ask about storage now and save the edit for a later batch</title>
+  <desc id="desc">Illustrative Mr Review interaction. Add to batch is the default. The owner chooses Ask now to discuss a sentence about offline city guides. The agent answers in the thread. The owner queues a follow-up edit. The plan stays at version two until the owner requests a batch and only the owner can resolve the thread.</desc>
+  <style>
+    text { font: 20px Arial, sans-serif; fill: #192f39 }
+    .bold { font-weight: bold }
+    .small { font-size: 17px; fill: #526772 }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.4px; fill: #536772 }
+    .body { font: 23px Georgia, serif }
+    .blue { fill: #165aaf }
+    .white { fill: white }
+    .line { stroke: #d2dde2; fill: none }
+  </style>
+  <rect width="1200" height="658" fill="#f1f4f6"/>
+  <rect width="1200" height="72" fill="#162e3b"/>
+  <path d="M34 23h23v26H34z M40 30h11 M40 36h11 M40 42h7" fill="none" stroke="white" stroke-width="2"/>
+  <text x="76" y="43" class="white bold">Mr Review</text>
+  <text x="198" y="43" style="fill:#a9bdc6">/</text>
+  <text x="227" y="43" class="white">Offline city guides</text>
+  <text x="1158" y="42" text-anchor="end" class="label" style="fill:#c2d5df">ILLUSTRATIVE REVIEW</text>
+  <text x="34" y="116" class="label">1   /   ASK ABOUT A PASSAGE</text>
+  <text x="628" y="116" class="label">2   /   CONTINUE IN THE SAME THREAD</text>
+  <rect x="32" y="137" width="541" height="484" rx="10" fill="white" stroke="#d2dde2"/>
+  <text x="66" y="182" class="small">v2 · Safer updates</text>
+  <text x="66" y="229" style="font:bold 32px Georgia,serif">Replacing a saved guide</text>
+  <rect x="64" y="251" width="214" height="31" rx="3" fill="#ffe49a"/>
+  <path d="M64 282H278" stroke="#bb8617" stroke-width="2"/>
+  <text x="66" y="274" class="body">Keep the saved guide until the new copy</text>
+  <text x="66" y="307" class="body">passes verification.</text>
+  <rect x="66" y="341" width="472" height="95" rx="7" fill="white" stroke="#7993a3"/>
+  <text x="85" y="378">What if there isn’t enough space for</text>
+  <text x="85" y="405">both guides?</text>
+  <rect x="66" y="457" width="247" height="49" rx="7" fill="#165aaf"/>
+  <text x="189" y="488" text-anchor="middle" class="white bold">Add to batch</text>
+  <rect x="331" y="457" width="207" height="49" rx="7" fill="white" stroke="#165aaf" stroke-width="1.6"/>
+  <text x="434" y="488" text-anchor="middle" class="bold blue">Ask now</text>
+  <text x="189" y="538" text-anchor="middle" class="small">Default</text>
+  <text x="434" y="538" text-anchor="middle" class="small">Get an answer here</text>
+  <path d="M552 481H605m-10-8 10 8-10 8" fill="none" stroke="#165aaf" stroke-width="2.5"/>
+  <text x="66" y="589" class="small">Asking now leaves the plan unchanged.</text>
+  <rect x="626" y="137" width="542" height="484" rx="10" fill="white" stroke="#c79a36" stroke-width="1.5"/>
+  <text x="660" y="181" class="bold">You</text>
+  <text x="716" y="181" class="small">Asked now · v2</text>
+  <rect x="1036" y="157" width="97" height="33" rx="16" fill="#fff0cc"/>
+  <text x="1084" y="180" text-anchor="middle" class="bold" style="fill:#735115;font-size:17px">Open</text>
+  <text x="660" y="220">What if there isn’t enough space for both guides?</text>
+  <path d="M660 247H1133" class="line"/>
+  <text x="660" y="285" class="bold">Agent</text>
+  <text x="660" y="320">The plan leaves that open. I’d keep the old guide</text>
+  <text x="660" y="348">and ask the traveler to free up space before</text>
+  <text x="660" y="376">starting the update.</text>
+  <path d="M660 405H1133" class="line"/>
+  <text x="660" y="445" class="bold">You</text>
+  <text x="716" y="445" class="small">Added to batch</text>
+  <text x="660" y="482">Please add that case to the diagram and test it.</text>
+  <text x="660" y="516" class="small">The edit waits until you request the batch.</text>
+  <text x="660" y="581" class="blue bold">Reply</text>
+  <text x="961" y="581" text-anchor="end" class="small">Only you can resolve</text>
+  <rect x="980" y="551" width="153" height="45" rx="7" fill="white" stroke="#165aaf"/>
+  <text x="1056" y="580" text-anchor="middle" class="blue bold">Resolve</text>
+</svg>

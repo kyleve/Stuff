@@ -227,6 +227,8 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 [08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) bundles D3 and Dagre in the app. Start with the TLA+ viewer and extract reusable ways to compare graphs, step through a trace and inspect variables. [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) makes those helpers and the underlying libraries available to authors in an isolated web view. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
 
+[Named review history](review/versions/) records the proposals captured since the reader shipped. Earlier decisions remain in the dated log below.
+
 ## Execution order
 
 **V1 ends at 07.** Phases 08 and 09 are selected follow-ups. Neither is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
