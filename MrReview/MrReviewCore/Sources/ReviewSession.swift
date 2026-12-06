@@ -1,0 +1,352 @@
+import Foundation
+import MrReviewAPI
+import Observation
+import OSLog
+
+/// Shared by every window. Each window pins the particular document it is
+/// reading. Only a successful catch-up publishes a new library and checkpoint.
+@MainActor @Observable
+public final class ReviewSession {
+    public enum Connection {
+        case unpaired
+        case checking
+        case current
+        case interrupted(any Error)
+    }
+
+    struct Grant: Sendable {
+        let scope: String
+        let transport: any ReviewTransport
+    }
+
+    private let store: DeviceStore
+    private let vault: any PairingVault
+    private let connect: @Sendable (ReviewPairing) -> any ReviewTransport
+    private var grant: Grant?
+    private var library = Library()
+    public private(set) var connection = Connection.unpaired
+    public private(set) var generation = UUID()
+    public private(set) var changingPairing = false
+    public var paired: Bool {
+        grant != nil
+    }
+
+    public var reviews: [ReviewSummary] {
+        library.reviews
+    }
+
+    public var checked: Date? {
+        library.checked
+    }
+
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var polling: Task<Void, Never>?
+    @ObservationIgnored private var observing: Task<Void, Never>?
+    @ObservationIgnored private var pulling: Task<Void, Never>?
+    @ObservationIgnored private var needsAnotherPull = false
+    private static let log = Logger(subsystem: "com.stuff.mrreview", category: "connection")
+
+    init(
+        store: DeviceStore,
+        vault: any PairingVault,
+        connect: @escaping @Sendable (ReviewPairing) -> any ReviewTransport,
+    ) {
+        self.store = store
+        self.vault = vault
+        self.connect = connect
+    }
+
+    public static func open() async throws -> ReviewSession {
+        let store = try await openStore()
+        let session = ReviewSession(
+            store: store,
+            vault: KeychainVault(),
+            connect: { PairedTransport($0) },
+        )
+        try await session.restore()
+        return session
+    }
+
+    @concurrent private static func openStore() async throws -> DeviceStore {
+        try DeviceStore(modelContainer: ReviewStorage.makeContainer())
+    }
+
+    func restore() async throws {
+        guard let saved = try vault.load() else { return }
+        library = try await store.load(scope: saved.scope)
+        grant = Grant(scope: saved.scope, transport: connect(saved))
+        connection = .checking
+    }
+
+    public func pair(_ text: String) async throws {
+        guard !changingPairing, !paired else { throw ReviewClientError.superseded }
+        changingPairing = true
+        defer { changingPairing = false }
+        let epoch = generation
+        let pairing = try ReviewPairing.parse(text)
+        let candidate = Grant(scope: pairing.scope, transport: connect(pairing))
+        // Do not persist a credential or discard an offline copy until the TLS
+        // peer, authorization and build have all been checked.
+        let initial = try await Self.collect(Library(), from: candidate.transport)
+        guard epoch == generation else { throw ReviewClientError.superseded }
+        try vault.replace(with: pairing)
+        do {
+            try await store.save(initial, scope: candidate.scope)
+            guard epoch == generation else { throw ReviewClientError.superseded }
+        } catch {
+            try vault.replace(with: nil)
+            throw error
+        }
+        grant = candidate
+        library = initial
+        generation = UUID()
+        connection = .current
+        startIfNeeded()
+    }
+
+    public func disconnect() async throws {
+        guard !changingPairing else { throw ReviewClientError.superseded }
+        changingPairing = true
+        defer { changingPairing = false }
+        retire()
+        do { try vault.replace(with: nil) }
+        catch {
+            // Even if Keychain is locked, a revoked grant must not reopen
+            // private bytes from the previous checkpoint at cold launch.
+            try await store.clear()
+            throw error
+        }
+        try await store.clear()
+    }
+
+    public func setActive(_ value: Bool) {
+        active = value
+        if value {
+            startIfNeeded()
+        } else {
+            stopObservers()
+        }
+    }
+
+    public func shutdown() async {
+        let tasks = [polling, observing, pulling].compactMap(\.self)
+        retire()
+        for task in tasks {
+            await task.value
+        }
+    }
+
+    private func retire() {
+        generation = UUID()
+        grant = nil
+        library = Library()
+        connection = .unpaired
+        stopObservers()
+        pulling?.cancel()
+        pulling = nil
+        needsAnotherPull = false
+    }
+
+    private func stopObservers() {
+        polling?.cancel()
+        polling = nil
+        observing?.cancel()
+        observing = nil
+    }
+
+    private func startIfNeeded() {
+        guard active, let grant, polling == nil else { return }
+        let epoch = generation
+        polling = Task { [weak self] in
+            while !Task.isCancelled, self?.generation == epoch {
+                await self?.refresh()
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            }
+        }
+        observing = Task { [weak self] in
+            var delay = 1
+            while !Task.isCancelled, self?.generation == epoch {
+                do {
+                    try await grant.transport.observe { [weak self] in
+                        await self?.hint(for: epoch)
+                    }
+                } catch {
+                    if Task.isCancelled {
+                        return
+                    }
+                    Self.log.debug("Live updates unavailable. Continuing REST refresh.")
+                }
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                delay = min(30, delay * 2)
+            }
+        }
+    }
+
+    private func hint(for epoch: UUID) async {
+        guard active, generation == epoch else { return }
+        await refresh()
+    }
+
+    public func refresh() async {
+        guard let grant else { return }
+        if let pulling {
+            needsAnotherPull = true
+            await pulling.value
+            return
+        }
+        let epoch = generation
+        let task = Task {
+            defer {
+                if generation == epoch {
+                    pulling = nil
+                }
+            }
+            repeat {
+                needsAnotherPull = false
+                do {
+                    let next = try await Self.collect(library, from: grant.transport) { removals in
+                        try await self.removeAccess(removals, epoch: epoch, scope: grant.scope)
+                    }
+                    guard generation == epoch else { return }
+                    try await store.save(next, scope: grant.scope)
+                    guard generation == epoch else { return }
+                    library = next
+                    connection = .current
+                } catch {
+                    guard generation == epoch else { return }
+                    await handle(error)
+                }
+            } while generation == epoch && needsAnotherPull
+        }
+        pulling = task
+        await task.value
+    }
+
+    /// A later page can fail after an explicit removal. Hide and purge the
+    /// inaccessible rows immediately, keeping the last complete cursor so
+    /// the uncommitted additions will be replayed on the next pull.
+    private func removeAccess(_ ids: Set<String>, epoch: UUID, scope: String) async throws {
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        guard reviews.contains(where: { ids.contains($0.id) }) else { return }
+        library.reviews.removeAll { ids.contains($0.id) }
+        try await store.save(library, scope: scope)
+    }
+
+    private nonisolated static func collect(
+        _ previous: Library,
+        from transport: any ReviewTransport,
+        removing: @Sendable (Set<String>) async throws -> Void = { _ in },
+    ) async throws -> Library {
+        var next = previous
+        var visited = Set<String>()
+        while true {
+            try Task.checkCancellation()
+            let page = try await transport.changes(since: next.cursor)
+            if !page.removed.isEmpty {
+                try await removing(Set(page.removed))
+            }
+            try next.apply(page)
+            if !page.more {
+                return next
+            }
+            guard visited.insert(page.cursor).inserted,
+                  visited.count <= 4096 else { throw ReviewClientError.invalidResponse }
+        }
+    }
+
+    public func read(_ reviewID: String, allowOlderCopy: Bool) async throws -> ReviewContent {
+        guard let grant,
+              let review = reviews.first(where: { $0.id == reviewID })
+        else { throw ReviewClientError.unavailable }
+        let epoch = generation
+        // An exact digest is already the requested immutable input. Reopening
+        // a second section of this plan must work while the service is down.
+        if let exact = try await store.content(
+            scope: grant.scope,
+            review: reviewID,
+            digest: review.digest,
+        ) {
+            try check(epoch, reviewID)
+            return exact
+        }
+        try check(epoch, reviewID)
+        do {
+            let value = try await grant.transport.content(reviewID: reviewID, digest: review.digest)
+            try check(epoch, reviewID)
+            try await store.save(value, scope: grant.scope, review: reviewID)
+            try check(epoch, reviewID)
+            return value
+        } catch {
+            try check(epoch, reviewID)
+            if error is CancellationError || Task.isCancelled {
+                throw error
+            }
+            await handle(error)
+            try check(epoch, reviewID)
+            if allowOlderCopy, error is URLError,
+               let saved = try await store.content(
+                   scope: grant.scope,
+                   review: reviewID,
+                   digest: nil,
+               )
+            {
+                try check(epoch, reviewID)
+                return saved
+            }
+            throw error
+        }
+    }
+
+    public func image(reviewID: String, digest: String, assetID: String) async throws -> Data {
+        guard let grant else { throw ReviewClientError.unavailable }
+        let epoch = generation
+        try check(epoch, reviewID)
+        if let bytes = try await store.image(
+            scope: grant.scope,
+            review: reviewID,
+            digest: digest,
+            asset: assetID,
+        ) {
+            try check(epoch, reviewID)
+            return bytes
+        }
+        do {
+            let bytes = try await grant.transport.image(
+                reviewID: reviewID,
+                digest: digest,
+                assetID: assetID,
+            )
+            try check(epoch, reviewID)
+            try await store.saveImage(
+                bytes,
+                scope: grant.scope,
+                review: reviewID,
+                digest: digest,
+                asset: assetID,
+            )
+            try check(epoch, reviewID)
+            return bytes
+        } catch {
+            try check(epoch, reviewID)
+            if (error as? ReviewClientError) == .rejected {
+                await handle(error)
+            }
+            throw error
+        }
+    }
+
+    private func check(_ epoch: UUID, _ reviewID: String) throws {
+        try Task.checkCancellation()
+        guard epoch == generation,
+              reviews.contains(where: { $0.id == reviewID })
+        else { throw ReviewClientError.superseded }
+    }
+
+    private func handle(_ error: any Error) async {
+        Self.log.error("A review request failed. No private request data was logged.")
+        if (error as? ReviewClientError) == .rejected {
+            do { try await disconnect() } catch { connection = .interrupted(error); return }
+        }
+        connection = .interrupted(error)
+    }
+}

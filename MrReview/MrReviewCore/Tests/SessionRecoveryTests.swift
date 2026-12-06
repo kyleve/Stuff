@@ -1,0 +1,257 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewCore
+import Synchronization
+import Testing
+
+private final class TestVault: PairingVault {
+    private let value = Mutex<ReviewPairing?>(nil)
+    func load() -> ReviewPairing? {
+        value.withLock { $0 }
+    }
+
+    func replace(with newValue: ReviewPairing?) {
+        value.withLock { $0 = newValue }
+    }
+}
+
+private actor Script: ReviewTransport {
+    var pages: [Result<ReviewChanges, ReviewClientError>] = []
+    private(set) var cursors: [String?] = []
+    private var pause = false
+    private var suspended: CheckedContinuation<Void, Never>?
+    private var started: CheckedContinuation<Void, Never>?
+
+    func enqueue(_ page: ReviewChanges) {
+        pages.append(.success(page))
+    }
+
+    func fail(_ error: ReviewClientError) {
+        pages.append(.failure(error))
+    }
+
+    func pauseNext() {
+        pause = true
+    }
+
+    func waitUntilPaused() async {
+        if suspended != nil {
+            return
+        }
+        await withCheckedContinuation { started = $0 }
+    }
+
+    func resume() {
+        suspended?.resume(); suspended = nil
+    }
+
+    func changes(since cursor: String?) async throws -> ReviewChanges {
+        cursors.append(cursor)
+        guard !pages.isEmpty else { throw URLError(.notConnectedToInternet) }
+        let result = pages.removeFirst()
+        if pause {
+            pause = false
+            await withCheckedContinuation {
+                suspended = $0
+                started?.resume()
+                started = nil
+            }
+        }
+        return try result.get()
+    }
+
+    private var offline = false
+    func takeOffline() {
+        offline = true
+    }
+
+    func content(reviewID: String, digest: String) async throws -> ReviewContent {
+        if offline {
+            throw URLError(.notConnectedToInternet)
+        }
+        return ReviewContent(
+            digest: digest,
+            pages: [.init(id: "page", path: "README.md", title: reviewID, blocks: [])],
+            focus: [],
+            assets: [],
+        )
+    }
+
+    func image(
+        reviewID _: String,
+        digest: String,
+        assetID _: String,
+    ) async throws -> Data {
+        Data(digest.utf8)
+    }
+
+    func observe(_: @escaping @Sendable () async -> Void) async throws {
+        throw URLError(.notConnectedToInternet)
+    }
+}
+
+@MainActor
+struct SessionRecoveryTests {
+    private let first = ReviewSummary(id: "one", title: "First", series: "first", digest: "a")
+    private let second = ReviewSummary(id: "two", title: "Second", series: "second", digest: "b")
+
+    private func record() throws -> String {
+        let value = try ReviewPairing(
+            endpoint: #require(URL(string: "https://127.0.0.1:8787")),
+            fingerprint: String(repeating: "a", count: 64),
+            token: String(repeating: "b", count: 64),
+        )
+        return try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
+    }
+
+    private func withStore(_ test: (
+        URL,
+        DeviceStore,
+        TestVault,
+        Script,
+        ReviewSession
+    ) async throws -> Void) async throws {
+        let folder = URL.temporaryDirectory.appending(
+            path: UUID().uuidString,
+            directoryHint: .isDirectory,
+        )
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "reader.store")
+        let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+        let vault = TestVault()
+        let transport = Script()
+        let session = ReviewSession(store: store, vault: vault, connect: { _ in transport })
+        try await test(url, store, vault, transport, session)
+        await session.shutdown()
+    }
+
+    @Test func incompletePagesRetainCheckpointAndRestartFromLastCompleteCursor() async throws {
+        try await withStore { url, _, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await session.pair(record())
+            let content = try await session.read(first.id, allowOlderCopy: false)
+            let bytes = try await session.image(
+                reviewID: first.id,
+                digest: first.digest,
+                assetID: "image",
+            )
+            await script.enqueue(.init(
+                reviews: [second],
+                removed: [],
+                cursor: "partial",
+                reset: true,
+                more: true,
+            ))
+            await session.refresh()
+            #expect(session.reviews == [first])
+            await session.shutdown()
+
+            let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let restored = ReviewSession(store: store, vault: vault, connect: { _ in script })
+            try await restored.restore()
+            #expect(restored.reviews == [first])
+            await script.takeOffline()
+            #expect(try await restored.read(first.id, allowOlderCopy: true) == content)
+            #expect(try await restored.read(first.id, allowOlderCopy: false) == content)
+            #expect(try await restored.image(
+                reviewID: first.id,
+                digest: first.digest,
+                assetID: "image",
+            ) == bytes)
+            await script.enqueue(.init(
+                reviews: [],
+                removed: [],
+                cursor: "new",
+                reset: true,
+                more: true,
+            ))
+            await script.enqueue(.init(reviews: [second], removed: [], cursor: "2", reset: false))
+            await restored.refresh()
+            #expect(restored.reviews == [second])
+            #expect(await script.cursors == [nil, "1", "partial", "1", "new"])
+            let scope = try #require(vault.load()?.scope)
+            #expect(try await store.content(scope: scope, review: first.id, digest: nil) == nil)
+            #expect(try await store.image(
+                scope: scope,
+                review: first.id,
+                digest: first.digest,
+                asset: "image",
+            ) == nil)
+        }
+    }
+
+    @Test func overlappingHintsCoalesceAndRevocationPurgesGrant() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await session.pair(record())
+            let scope = try #require(vault.load()?.scope)
+            _ = try await session.read(first.id, allowOlderCopy: false)
+            await script.pauseNext()
+            await script.enqueue(.init(reviews: [second], removed: [], cursor: "2", reset: false))
+            await script.fail(.rejected)
+            let firstPull = Task { await session.refresh() }
+            await script.waitUntilPaused()
+            let hint = Task { await session.refresh() }
+            // Both tasks are on MainActor. Submit release behind the hint so
+            // it deterministically arrives while the first pull is suspended.
+            let release = Task { await script.resume() }
+            await release.value
+            await hint.value
+            await firstPull.value
+            #expect(await script.cursors == [nil, "1", "2"])
+            #expect(!session.paired)
+            #expect(vault.load() == nil)
+            #expect(session.reviews.isEmpty)
+            #expect(try await store.content(scope: scope, review: first.id, digest: nil) == nil)
+        }
+    }
+
+    @Test func explicitRemovalSurvivesInterruptedCatchUp() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await session.pair(record())
+            _ = try await session.read(first.id, allowOlderCopy: false)
+            await script.enqueue(.init(
+                reviews: [second],
+                removed: [first.id],
+                cursor: "partial",
+                reset: false,
+                more: true,
+            ))
+            await session.refresh()
+            let scope = try #require(vault.load()?.scope)
+            #expect(session.reviews.isEmpty)
+            #expect(try await store.load(scope: scope).cursor == "1")
+            #expect(try await store.content(scope: scope, review: first.id, digest: nil) == nil)
+        }
+    }
+
+    @Test func retiredPullCannotPublishIntoReplacementPairing() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await session.pair(record())
+            await script.pauseNext()
+            await script.enqueue(.init(reviews: [second], removed: [], cursor: "old", reset: true))
+            let old = Task { await session.refresh() }
+            await script.waitUntilPaused()
+            try await session.disconnect()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            try await session.pair(record())
+            await script.resume()
+            await old.value
+            #expect(session.reviews == [first])
+        }
+    }
+
+    @Test func wrongBuildCannotReplaceStoredTrust() async throws {
+        try await withStore { _, _, vault, script, session in
+            await script.fail(.differentBuild("older"))
+            await #expect(throws: ReviewClientError.differentBuild("older")) {
+                try await session.pair(record())
+            }
+            #expect(vault.load() == nil)
+            #expect(!session.paired)
+        }
+    }
+}

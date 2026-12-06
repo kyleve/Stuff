@@ -1,0 +1,38 @@
+{
+  "output": "MrReview/App/Resources/attribution.json",
+  "sources": [
+    {
+      "type": "swiftPackageManager",
+      "manifest": "Package.swift",
+      "resolved": "Package.resolved",
+      "shippedFrom": [
+        "MrReviewUI",
+        "MrReviewServiceStorage",
+        "Inspector",
+        "CreditKit"
+      ]
+    },
+    {
+      "type": "swiftPackageManager",
+      "manifest": "MrReview/Portable/Package.swift",
+      "resolved": "MrReview/Portable/Package.resolved",
+      "shippedFrom": []
+    },
+    {
+      "type": "swiftPackageManager",
+      "manifest": "MrReview/Tools/Package.swift",
+      "resolved": "MrReview/Tools/Package.resolved",
+      "shippedFrom": []
+    },
+    {
+      "type": "agentSkills",
+      "kind": "developmentTool",
+      "manifest": ".agents/external-skills.json"
+    },
+    {
+      "type": "developmentTools",
+      "kind": "developmentTool",
+      "manifest": ".agents/development-tools.json"
+    }
+  ]
+}

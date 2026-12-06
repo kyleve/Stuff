@@ -4,6 +4,7 @@ import ProjectDescriptionHelpers
 private func ordinaryTestScheme(name: String, tests: [TargetReference]) -> Scheme {
     let hostsAndApps = [
         appTarget("Where"),
+        appTarget("MrReview"),
         appTarget("RegionViewer"),
         sharedTarget("StuffTestHost"),
         appTarget("BroadwayCatalog"),
@@ -22,6 +23,7 @@ private let fullTests = [sharedTarget(groupedLibraryTargetName)] + ordinaryTests
     .filter { !groupedLibraryTestNames.contains($0.targetName) }
 
 private let snapshotTests = [
+    sharedTarget("MrReviewUISnapshotTests"),
     sharedTarget("WhereUISnapshotTests"),
     sharedTarget("ToolsSnapshotTests"),
     sharedTarget("InstallerKitUISnapshotTests"),

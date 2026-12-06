@@ -132,6 +132,14 @@ private func whereHostSettings(
     )
 }
 
+/// Request the app’s own group so Catalyst signing includes the application
+/// identifier required by the data protection Keychain.
+let reviewEntitlements: Entitlements = .dictionary([
+    "keychain-access-groups": .array(
+        [.string("$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)")],
+    ),
+])
+
 /// App Group shared by the Where app, its widget extension, and its share
 /// extension so every audience's processes see the same on-disk SwiftData
 /// store and widget snapshot JSON. The host injects the matching build setting
@@ -346,11 +354,55 @@ let project = Project(
             settings: whereHostSettings(.share),
         ),
         .target(
+            name: "MrReview",
+            destinations: [.iPhone, .iPad, .macCatalyst],
+            product: .app,
+            bundleId: "com.stuff.mrreview",
+            deploymentTargets: deployment,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string("Mr Review"),
+                "CFBundleURLTypes": .array([.dictionary([
+                    "CFBundleURLName": .string("com.stuff.mrreview.review"),
+                    "CFBundleURLSchemes": .array([.string("mrreview")]),
+                ])]),
+                "UILaunchScreen": .dictionary([:]),
+                "UIApplicationSupportsIndirectInputEvents": .boolean(true),
+                "UIApplicationSceneManifest": .dictionary([
+                    "UIApplicationSupportsMultipleScenes": .boolean(true),
+                    "UISceneConfigurations": .dictionary([:]),
+                ]),
+            ]),
+            sources: .paths(["//MrReview/App/Sources/**"]),
+            resources: [.glob(pattern: "//MrReview/App/Resources/attribution.json")],
+            entitlements: reviewEntitlements,
+            dependencies: [
+                .external(name: "Inspector"),
+                .external(name: "MrReviewCore"),
+                .external(name: "MrReviewServiceStorage"),
+                .external(name: "MrReviewUI"),
+            ],
+            settings: .settings(base: [
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]": "27.0",
+                "CODE_SIGN_IDENTITY[sdk=macosx*]": "Apple Development",
+                "DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER": "NO",
+            ]),
+        ),
+        .target(
+            name: "MrReviewTests",
+            destinations: destinations,
+            product: .unitTests,
+            bundleId: "com.stuff.mrreview.tests",
+            deploymentTargets: deployment,
+            sources: .paths(["//MrReview/App/Tests/**"]),
+            dependencies: [
+                .target(name: "MrReview"),
+                .external(name: "CreditKit"),
+            ],
+        ),
+        .target(
             name: "RegionViewer",
-            // The first (and only) target to opt into Mac Catalyst: a thin
-            // standalone host for the WhereUI `RegionMapView` developer tool.
-            // The shared `destinations` constant stays iPhone/iPad-only for
-            // everything else.
             destinations: [.iPhone, .iPad, .macCatalyst],
             product: .app,
             bundleId: "com.stuff.regionviewer",
@@ -426,6 +478,12 @@ let project = Project(
         ),
     ],
     schemes: whereAudienceSchemes + individualTestSchemes(in: appProject) + [
+        .scheme(
+            name: "MrReview",
+            shared: true,
+            buildAction: .buildAction(targets: ["MrReview"]),
+            runAction: .runAction(executable: "MrReview"),
+        ),
         .scheme(
             name: "RegionViewer",
             shared: true,

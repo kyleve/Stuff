@@ -1,0 +1,176 @@
+import CryptoKit
+import Foundation
+import MrReviewAPI
+import Security
+
+protocol ReviewTransport: Sendable {
+    func changes(since cursor: String?) async throws -> ReviewChanges
+    func content(reviewID: String, digest: String) async throws -> ReviewContent
+    func image(reviewID: String, digest: String, assetID: String) async throws -> Data
+    func observe(_ changed: @escaping @Sendable () async -> Void) async throws
+}
+
+private final class CertificatePin: NSObject, URLSessionTaskDelegate {
+    let digest: String
+    init(_ digest: String) {
+        self.digest = digest
+    }
+
+    func urlSession(
+        _: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (
+            URLSession.AuthChallengeDisposition,
+            URLCredential?
+        ) -> Void,
+    ) {
+        guard challenge.protectionSpace
+            .authenticationMethod == NSURLAuthenticationMethodServerTrust,
+            let trust = challenge.protectionSpace.serverTrust,
+            let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+            let leaf = chain.first,
+            SHA256.hash(data: SecCertificateCopyData(leaf) as Data).hex == digest,
+            SecTrustSetAnchorCertificates(trust, [leaf] as CFArray) == errSecSuccess,
+            SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+            SecTrustEvaluateWithError(trust, nil)
+        else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        // Use the paired leaf as this connection’s only anchor while keeping
+        // hostname, validity and server-auth checks. Never install system trust.
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
+    /// Streaming URLSession requests can bypass the session-level challenge
+    /// callback. Pin both per-task REST challenges and the WebSocket handshake.
+    func urlSession(
+        _ session: URLSession,
+        task _: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (
+            URLSession.AuthChallengeDisposition,
+            URLCredential?
+        ) -> Void,
+    ) {
+        urlSession(session, didReceive: challenge, completionHandler: completionHandler)
+    }
+
+    func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest _: URLRequest,
+    ) async -> URLRequest? {
+        nil
+    }
+}
+
+final class PairedTransport: ReviewTransport {
+    private let pairing: ReviewPairing
+    private let session: URLSession
+
+    init(_ pairing: ReviewPairing) {
+        self.pairing = pairing
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 15
+        session = URLSession(
+            configuration: configuration,
+            delegate: CertificatePin(pairing.fingerprint),
+            delegateQueue: nil,
+        )
+    }
+
+    deinit { session.invalidateAndCancel() }
+
+    private func request(
+        _ path: [String],
+        query: [URLQueryItem],
+        socket: Bool,
+    ) throws -> URLRequest {
+        guard path.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("/") }),
+              var url = URLComponents(url: pairing.endpoint, resolvingAgainstBaseURL: false)
+        else { throw ReviewClientError.invalidResponse }
+        url.scheme = socket ? "wss" : "https"
+        url.path = "/api/" + path.joined(separator: "/")
+        url.queryItems = query.isEmpty ? nil : query
+        guard let endpoint = url.url else { throw ReviewClientError.invalidResponse }
+        var request = URLRequest(url: endpoint)
+        request.setValue("Bearer " + pairing.token, forHTTPHeaderField: "Authorization")
+        request.setValue(ReviewBuild.id, forHTTPHeaderField: "X-Mr-Review-Build")
+        return request
+    }
+
+    private func get(_ path: [String], query: [URLQueryItem]) async throws -> Data {
+        let (bytes, response) = try await session.bytes(for: request(
+            path,
+            query: query,
+            socket: false,
+        ), delegate: CertificatePin(pairing.fingerprint))
+        guard let http = response as? HTTPURLResponse
+        else { throw ReviewClientError.invalidResponse }
+        switch http.statusCode {
+            case 401, 403: throw ReviewClientError.rejected
+            case 404: throw ReviewClientError.unavailable
+            case 409: throw ReviewClientError.changed
+            case 200, 426: break
+            default: throw ReviewClientError.server(http.statusCode)
+        }
+        let limit = 32 * 1024 * 1024
+        guard response.expectedContentLength <= limit
+        else { throw ReviewClientError.invalidResponse }
+        var data = Data()
+        data.reserveCapacity(max(0, Int(response.expectedContentLength)))
+        for try await byte in bytes {
+            guard data.count < limit else { throw ReviewClientError.invalidResponse }
+            data.append(byte)
+        }
+        if http.statusCode == 426 {
+            let failure = try JSONDecoder().decode(ReviewFailure.self, from: data)
+            throw ReviewClientError.differentBuild(failure.build)
+        }
+        return data
+    }
+
+    func changes(since cursor: String?) async throws -> ReviewChanges {
+        let query = cursor.map { [URLQueryItem(name: "since", value: $0)] } ?? []
+        return try await JSONDecoder().decode(ReviewChanges.self, from: get(["sync"], query: query))
+    }
+
+    func content(reviewID: String, digest: String) async throws -> ReviewContent {
+        let data = try await get(
+            ["reviews", reviewID],
+            query: [.init(name: "digest", value: digest)],
+        )
+        let content = try JSONDecoder().decode(ReviewContent.self, from: data)
+        guard content.digest == digest else { throw ReviewClientError.changed }
+        return content
+    }
+
+    func image(reviewID: String, digest: String, assetID: String) async throws -> Data {
+        try await get(
+            ["reviews", reviewID, "assets", assetID],
+            query: [.init(name: "digest", value: digest)],
+        )
+    }
+
+    func observe(_ changed: @escaping @Sendable () async -> Void) async throws {
+        let socket = try session.webSocketTask(with: request(["events"], query: [], socket: true))
+        socket.maximumMessageSize = 1024
+        socket.resume()
+        defer { socket.cancel(with: .goingAway, reason: nil) }
+        try await withTaskCancellationHandler {
+            // The host emits its first hint after registering the subscription.
+            // A transport ping can finish earlier and miss a change in that gap.
+            while !Task.isCancelled {
+                _ = try await socket.receive()
+                await changed()
+            }
+        } onCancel: {
+            socket.cancel(with: .goingAway, reason: nil)
+        }
+    }
+}

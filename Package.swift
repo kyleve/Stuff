@@ -10,6 +10,10 @@ let package = Package(
         .macOS(.v26),
     ],
     products: [
+        .library(name: "MrReviewAPI", targets: ["MrReviewAPI"]),
+        .library(name: "MrReviewCore", targets: ["MrReviewCore"]),
+        .library(name: "MrReviewServiceStorage", targets: ["MrReviewServiceStorage"]),
+        .library(name: "MrReviewUI", targets: ["MrReviewUI"]),
         .library(name: "InstallerKit", targets: ["InstallerKit"]),
         .library(name: "InstallerKitUI", targets: ["InstallerKitUI"]),
         .library(name: "CreditKit", targets: ["CreditKit"]),
@@ -49,6 +53,33 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax", exact: "603.0.2"),
     ],
     targets: [
+        .target(
+            name: "MrReviewAPI",
+            path: "MrReview/API/Sources/MrReviewAPI",
+        ),
+        .target(
+            name: "MrReviewServiceStorage",
+            path: "MrReview/Tools/Sources/MrReviewServiceStorage",
+        ),
+        .target(
+            name: "MrReviewCore",
+            dependencies: [.target(name: "MrReviewAPI")],
+            path: "MrReview/MrReviewCore/Sources",
+        ),
+        .target(
+            name: "MrReviewUI",
+            dependencies: [
+                .target(name: "MrReviewCore"),
+                .target(name: "MrReviewAPI"),
+                .target(name: "BroadwayCore"),
+                .target(name: "BroadwayUI"),
+                .target(name: "LifecycleKit"),
+                .target(name: "LifecycleKitUI"),
+                .target(name: "SnapshotKit"),
+                .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
+            ],
+            path: "MrReview/MrReviewUI/Sources",
+        ),
         .macro(
             name: "PeriscopeMacros",
             dependencies: [
