@@ -6,7 +6,7 @@
 
 Suppose the phone posts a comment and loses its connection before receiving the response. The browser already shows the question. When the phone retries, it should learn that the original comment was saved. It must never create a second question or attach it to a different plan.
 
-This delivers [US-05 and US-06](README.md#user-stories) through [R-10](README.md#requirements). Preserve R-03–09 and [X-01–04](README.md#not-required-and-explicitly-avoided). The proposed interface is versioned JSON over the same private HTTPS origin.
+This delivers [US-05 and US-06](README.md#user-stories) through [R-10 and shared link targets for R-12](README.md#requirements). Preserve R-03–09 and [X-01–04](README.md#not-required-and-explicitly-avoided). The proposed interface is versioned JSON over the same private HTTPS origin.
 
 ## Stabilize what the browser already does
 
@@ -19,6 +19,8 @@ By this point the reader can already load pages and save discussion. Document an
 | Discuss a passage | Provide canonical text and figure targets that both clients can address, including detached threads. Preserve the original selection across rendering differences. |
 | Reply, reattach, resolve or reopen | Authenticate the actor on the Mac. Require an expected target and state plus an operation ID. Return the prior result on an identical retry. Reject changed payloads, stale decisions and wrong destinations without losing typed text. |
 | Refresh and assess status | Expose changes and removals since a known state or offer a full refresh. Separate saved, committed and published evidence. Distinguish open, unknown and last checked. Keep the agent's separate live GitHub check. |
+
+Define one versioned review destination for the [chat links](README.md#open-the-change-from-chat). Include an opaque review ID, page, draft or named revision, and optional comparison base, anchor and thread. For a draft carry the expected content digest through both URL forms and authentication so each client can flag later edits. Use that same destination in the private web URL and app scheme. Keep the host and credentials in client configuration. Round-trip fixtures through link generation, browser navigation and a second decoder. Check encoding, unknown versions, deleted targets and older links after an upgrade. An unavailable target must never silently open another checkout or revision.
 
 A phone may read cached content while disconnected. It cannot certify completion or claim that a pending write has reached the Mac. Make incompatible versions, lost authorization and unavailable reviews distinguishable so clients can recover without guessing. Never accept arbitrary paths, Git operations, actor labels or commands from a client.
 

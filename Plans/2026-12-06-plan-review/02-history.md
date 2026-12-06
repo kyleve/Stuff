@@ -8,7 +8,7 @@ A reviewer who last read “First draft” should be able to return after a squa
 
 ## Contract
 
-[US-01 and US-03](README.md#user-stories) need [R-03 and R-04](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
+[US-01 and US-03](README.md#user-stories) need [R-03, R-04 and named links for R-12](README.md#requirements). The owner chose named review moments plus a live draft on December 6 ([Q-03 and Q-05](README.md#questions-and-resolutions)). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). No checkout switching, automatic version per save or fabricated history for old plans.
 
 ## Steps
 
@@ -48,6 +48,8 @@ Keep the log inside the new directory so recording has one installation point. F
 
 Default to **Latest draft**. List named revisions in order with explanations. Provide previous, next, a picker, a direct route back to latest and a changes toggle. Label the two endpoints and direction. Default comparison to the preceding version, offer any earlier base and allow the draft as the newer endpoint. Disable impossible moves at the ends. Label a draft identical to the last named version. Pin one draft read for a comparison and announce later edits.
 
+Have the agent use the reader’s link generator in [chat](README.md#open-the-change-from-chat). Pin the new named revision and comparison base when available. For a first revision open the clean page. For unpublished draft-only work link the live draft and warn on later content drift using the digest. For a published named revision, point the source fallback to the captured page identified by its inventory, even if the live page has moved. Git publication and naming are separate events.
+
 Preserve document, section and selection of endpoints in navigation and reloadable links using relative identities. If a page is absent, show when it was added or removed and a path back. Show added and removed passages with words and marks as well as color. Link each change to its explanation where available. Offer source comparison for tables, code and ambiguous moves. Compare diagrams and images at matched scale with labels, captions and source changes, including asset-only edits at unchanged paths. Stack the same views on narrow screens. Never substitute current bytes for missing historical content.
 
 ## Acceptance and verification
@@ -58,6 +60,7 @@ From the root, extend and rerun the [01 checks](01-reader.md#acceptance-and-veri
 | --- | --- | --- |
 | R-03 | Begin with a legacy series, record two named revisions across several edits, then modify the draft. Change one figure in place, delete a page and leave another unchanged. | Two explanations cover every change. Git shows ordinary prose. No copy of the unchanged page is added in v2. Record diff size. |
 | R-03, X-03 | Squash into a fresh branch and clone only that tip without local object sharing. Remove access to the source. Run `check` and serve the clone offline. | Both versions reconstruct exactly from tracked bytes. The old figure and deleted page open. |
+| R-12 | Follow an agent’s comparison link after recording v3 and a draft link after changing the passage. | The comparison still opens the requested v1 → v2 page. The live view identifies drift. A missing endpoint is explicit. |
 | R-04 | Step backward and forward, compare nonadjacent endpoints, toggle clean reading, reload a link and return to a changing draft. Repeat with keyboard and narrow layout. | Correct names, reasons, markers, figures and absent-page explanations. Navigation leaves HEAD, index and live files untouched. Retain matched captures. |
 | R-03, R-04 | Interrupt staging, retry after a lost acknowledgement, race two captures, omit a reason, corrupt an archived asset, replace it with a matching edited inventory, delete an entry and fork a parent. | No duplicate success, partial version, guessed ordering or substitution. An actionable error identifies each fault. Intact views remain usable. |
 

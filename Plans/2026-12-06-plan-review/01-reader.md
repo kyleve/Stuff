@@ -8,7 +8,7 @@ A reviewer should be able to spot a missing failure path in a diagram, follow th
 
 ## Contract
 
-[US-01 and US-03](README.md#user-stories) need [R-01 and R-02](README.md#requirements). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). Keep the reader read-only here. No migration, embedded application code, hosting or changes to prototype commands. The proposed commands below are implementation targets.
+[US-01 and US-03](README.md#user-stories) need [R-01, R-02 and the first part of R-12](README.md#requirements). Respect [X-01 through X-03](README.md#not-required-and-explicitly-avoided). Keep the reader read-only here. No migration, embedded application code, hosting or changes to prototype commands. The proposed commands below are implementation targets.
 
 ## Steps
 
@@ -34,7 +34,11 @@ Run the proposed entry point from the repository root.
 ./plan-review serve Plans/2026-11-21-installer-snapshot-fixture
 ```
 
-Use a thin root wrapper with help available before setup, [repository root discovery](../../Tools/repository.rb) and a foreground Node HTTP process using the pinned runtime. Print the verified loopback URL, checkout, selected series and stop instructions. Document startup, missing dependencies, port errors and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. On a planning handoff offer the working local link when the server is running and a restart command that survives the session.
+Use a thin root wrapper with help available before setup, [repository root discovery](../../Tools/repository.rb) and a foreground Node HTTP process using the pinned runtime. Print the verified loopback URL, checkout, selected series and stop instructions. Document startup, missing dependencies, port errors and Ctrl-C in [Tools](../../Tools/README.md) and link from Plans. Include a restart command that survives the session.
+
+Implement the [chat handoff](README.md#open-the-change-from-chat) in the Plans contract and route all planning operations through it, including delegated work. Have the reader generate and verify a direct URL for the changed page and section. Keep authentication separate from the link. Never paste a bootstrap secret in chat. Label a loopback link as local to the Mac.
+
+A foreground server can stop or change ports before the reviewer taps. Pair each temporary link with the source at the published commit or the local file for unpublished edits. Use that source as the primary link when the reader is unavailable. Say which copy it opens. Provide a restart command that reopens the same destination through local authentication, even in a fresh browser. Never link stale remote content as the new change. Include the normal PR link separately. Generating a link must never trigger publication or remote access.
 
 Build the trusted client from the workspace. Do not run Astro, MDX, plugins or build scripts from a series. Do not add a LAN flag. Bind only to loopback on an available port. Restrict Host and cross-origin access, frame embedding and caching of private responses. Establish a fresh local session from the launch link, exchange any bootstrap secret without logging or forwarding it, and require the session for document data. Recheck origins and require an anti-forgery token before any later write.
 
@@ -59,6 +63,7 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-01 | Use the revised skill on a disposable failure scenario. Inspect its diagram in Git and in the reader. Change the failure outcome and repeat. | Source, drawing, fallback and prose agree twice. A simple text-only decision remains concise. |
 | R-01, R-02 | Open the installer trial above and the [selection study](../2026-11-21-affected-test-selection/README.md). Follow links, refresh after an edit in a disposable copy and inspect at 390 and 1280 px. | Mermaid renders, navigation returns to the passage, overflow stays usable and reading leaves the original series untouched. |
 | R-02, X-01–03 | Exercise help from another directory, paths with spaces, occupied port, stop, invalid inputs, forged Host, missing session, cross-origin read, script-bearing Markdown/SVG, broken diagrams and symlink swaps. | Clear diagnostics, no leaked bytes, execution, external requests or unexpected writes. Another process survives a port conflict. |
+| R-12 | Rehearse creation, a delegated edit to two numbered files, an execution checkpoint and an interrupted unpublished revision. Follow the links with the reader running and stopped. Reuse the original message after a port change in a fresh browser. | Each changed plan is reachable, the link label identifies its destination and no secret appears. The coordinator returns the links even after failure. |
 | Integration | Run the checks below. Inspect the first CI decision for a plan-only change. | Guards exercise the new files, browser runs execute, guidance and attribution agree. |
 
 ```sh
@@ -84,6 +89,8 @@ Stop only the foreground process you started. Rebuild the trusted client from th
 ## Decisions and revisions
 
 December 6, 2026 · The request prioritizes richer plans. Start at the authoring prompts and test existing material before depending on a new format. The dedicated command keeps arbitrary plan content outside the trusted build.
+
+December 6, 2026 · R-12 extends the initial handoff to every plan change. Local links and file fallbacks work before mobile access is available.
 
 ## Progress and evidence
 

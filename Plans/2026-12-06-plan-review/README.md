@@ -1,6 +1,6 @@
 # Review plans locally
 
-[Implementation sequence](#execution-order) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
+[Implementation sequence](#execution-order) · [Chat links](#open-the-change-from-chat) · [Mac mini and mobile](#review-from-the-mac-mini) · [Sample Git diff](#what-goes-into-git) · [Owner decisions](#questions-and-resolutions) · [Checkpoint](#planning-checkpoint)
 
 Imagine reading a plan for offline city guides. The diagram shows a successful download. You highlight a sentence and ask what happens if the train goes through a tunnel. Later, you ask the agent to review your comments. It changes the plan, draws the failure path and replies where you asked. You can go back to the original, see exactly what changed and decide whether the answer is good enough.
 
@@ -15,6 +15,20 @@ Imagine reading a plan for offline city guides. The diagram shows a successful d
 3. **Request a batch.** For example, “Use $planning to review the local comments on this series.” The agent reads the discussion, asks about conflicts, revises the Markdown, explains each change, names the revision and replies in the same threads. It checks and publishes the requested batch. A discussion-only answer needs no artificial plan revision.
 4. **Return.** Follow a reply to the revision it discusses. Step backward or forward, compare any two versions or return to the draft. A rewritten passage may need your help to reconnect it. It stays in the open list.
 5. **Decide.** Reply again, resolve or reopen. Only you close local threads. Independent authorized work can continue. Sign-off and completion wait for all discussion to clear, including a separate check of relevant GitHub feedback. Implementation still needs authorization and delivery evidence.
+
+## Open the change from chat
+
+Whenever an agent changes a plan, its next update and final handoff in the originating chat include a direct link to each changed plan. This applies to creation, revision, review batches and progress recorded during execution or resume. Group edits made together. If a worker made the edit, the coordinating agent carries its links back. Include links even when a batch is partial or publication fails.
+
+An illustrative message after the download fix might look like this.
+
+> **Review Safer updates · v1 → v2** · Open in app
+>
+> The guide now stays available if the download fails. Your question is still open.
+
+The review title opens the changed page with the comparison and relevant thread selected. **Open in app** takes you to that same place. Label live drafts explicitly. An old link to v2 should still open v2 after v3 arrives. A PR link alone would leave the reader searching for the change.
+
+[01](01-reader.md) introduces the chat rule with a local reader or direct file fallback. [02](02-history.md) adds named comparisons and [04](04-review.md) adds thread context. With [05](05-tailscale.md), prefer the verified private HTTPS address in the owner's chat. [06](06-api.md) preserves that destination across clients. [07](07-ios.md#open-a-review-from-chat) registers the app scheme and adds the app link where supported. Links locate a review. Opening one grants no permission and performs no review action.
 
 ## Execution order
 
@@ -107,6 +121,7 @@ That diff still describes an **open** thread. A later owner resolution adds a da
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout from another device, restrict access to the owner and retain standalone local operation. | 05 | [05](05-tailscale.md) |
 | R-10 | Browser and mobile clients share an authenticated, versioned interface. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [07](07-ios.md) |
+| R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat). Preserve the target across publication, private browsing and the registered iOS URL scheme. Provide a usable fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
 
 ## Not required and explicitly avoided
 
@@ -166,11 +181,12 @@ All three questions were deferred on December 6, 2026 because their answers depe
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
 - **2026-12-06 · Private review from other devices.** The owner already has an always-on Mac mini and Tailscale. Added 05–07 so the browser can reach the original checkout first, then a stable API can support an installed client. Revised X-01 and added X-04 to keep the public network and a second writable store out of scope. The phase split and iPhone-first design are proposals.
+- **2026-12-06 · Open the change from chat.** The owner requested a link whenever an agent changes a plan and iOS registration to open that review. Added R-12 across handoff, navigation and app delivery. The owner explicitly chose to keep both changes in this plan for later implementation. The example scheme and link labels are proposals.
 
 ## Planning checkpoint
 
 - **Operation** · Create and revise a plan only, requested December 6, 2026. [STU-368](https://linear.app/kve/issue/STU-368) tracks implementation and links here. The issue stays open.
-- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for the December 6 request to add later outlines. The [review](#plan-review) covers all seven phases. Revisit [Q-07–09](#later-decisions) when the local workflow exists.
+- **Stage** · Revised [PR #665](https://github.com/kyleve/Stuff/pull/665) for the December 6 request to link each changed plan in chat and open the review in the iOS app. Both changes await future implementation. Revisit [Q-07–09](#later-decisions) when the local workflow exists.
 - **Next** · Await a separate execution request before starting [01](01-reader.md#resume-point). No implementation has begun.
 
 ## Plan review
@@ -180,5 +196,7 @@ In the initial December 6, 2026 review we traced the four stories, eight require
 Independent review found that a clean clone can miss local comments and that edited digests can conceal rewritten history. The plan now requires a checkout handoff and comparison with a prior tree. We also clarified retry identity, dependency installation order and the Node-only browser job.
 
 For the December 6 extension from `a212b0872`, we checked the new stories, requirements, exclusions and dependencies against 01–04. Independent review led to explicit checks for certificate disclosure, isolation from other services and retention of private phone data. We inspected the new diagram and checked links across the expanded series. The planning horizon is unchanged. Phases 03–07 remain outlines.
+
+For the December 6 chat-link revision from `82842e890`, we traced R-12 from the first local handoff through app routing. Independent review identified short-lived local links and stale drafts. We added restart recovery, source fallbacks and a draft digest that survives pairing. The two illustrative URLs select the same page, comparison and thread. Actual chat handling, app registration and device behavior remain untested. Phases 01 and 02 remain ready in sequence.
 
 Repository sources establish the current constraints. Package selection, browser behavior, diff size and recovery remain implementation checks. The drawings and example diff are illustrative. No server, planning rule or CI behavior changes in this proposal.

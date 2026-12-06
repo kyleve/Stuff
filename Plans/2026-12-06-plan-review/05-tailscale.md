@@ -6,7 +6,7 @@
 
 Open a bookmarked HTTPS address on your phone away from home. The diagram includes the edit the agent just made on the Mac mini, even before a commit. Ask a question, close Safari and find the same open thread on the Mac. The screen should say **Saved on Mac mini** so you know where the comment lives.
 
-This delivers [US-05](README.md#user-stories) and [R-09](README.md#requirements). Carry forward R-05–08 and [X-01–04](README.md#not-required-and-explicitly-avoided). The Mac mini is always on and the owner's devices already use Tailscale. The local workflow must still work with Tailscale turned off.
+This delivers [US-05](README.md#user-stories) and [R-09 and private links for R-12](README.md#requirements). Carry forward R-05–08 and [X-01–04](README.md#not-required-and-explicitly-avoided). The Mac mini is always on and the owner's devices already use Tailscale. The local workflow must still work with Tailscale turned off.
 
 ## Make one private address dependable
 
@@ -15,6 +15,8 @@ Extend the reader from 01 with an opt-in service on the Mac mini. Keep the liste
 An always-on computer can still restart or lose a worktree. Give the owner a stable bookmark and a way to inspect, start, stop and disable this service independently of the agent session. At refinement, examine [Serve's lifecycle](https://tailscale.com/docs/reference/tailscale-cli/serve) and choose how to supervise the reader and reserve its destination. A surviving proxy must never expose a different process that inherits the port. Preserve unrelated Serve routes. Document when login or manual recovery is necessary after a reboot.
 
 Pin each open review to an explicitly selected checkout and branch. Show the branch, plan and revision before accepting a comment. A missing or replaced checkout should make an old link unavailable. Reusing the same folder name must never redirect a pending reply to another draft. Decide how many reviews to expose under [Q-08](README.md#later-decisions).
+
+Have the reader produce the private HTTPS form of each [chat link](README.md#open-the-change-from-chat) from the configured origin. Verify that the destination belongs to this exposed review. Use it in the owner’s private chat when available. Keep the local fallback for an unexposed review. Never enable sharing to produce a link. After authentication, restore the requested page, revision and thread.
 
 ## Keep owner actions private
 
@@ -28,7 +30,7 @@ Exclude public Funnel, a LAN listener, remote shell access, arbitrary checkout s
 
 ## What would demonstrate success
 
-- With Tailscale enabled on a real phone away from the home LAN, read a changed draft, post on its diagram and see the exact file change on the Mac. Obtain an agent reply in the usual requested batch. Resolve from the phone and verify the same completion check and pending Git publication.
+- With Tailscale enabled on a real phone away from the home LAN, follow the actual agent link from chat through sign-in, read the changed draft, post on its diagram and see the exact file change on the Mac. Obtain an agent reply in the usual requested batch. Resolve from the phone and verify the same completion check and pending Git publication.
 - Interrupt the network after the write. Recover the reply once and show an honest pending state until confirmed. Exercise a service restart, missing worktree, changed branch and reused port.
 - Verify denial from an unauthorized identity, a direct request with forged identity, a revoked session and outside the tailnet. Confirm that disabling remote access leaves local review usable and other Serve configuration intact. Record physical reachability separately from simulated failures.
 

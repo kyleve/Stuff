@@ -6,7 +6,24 @@
 
 On the train, open the offline guide plan on your iPhone. Jump to the agent's reply, compare the two diagrams and read why the failure path changed. Resolve the thread or ask a follow-up without losing your place. Back at the Mac, the same conversation is waiting in the checkout.
 
-This delivers [US-06](README.md#user-stories) and [R-11](README.md#requirements). Preserve the review and publication rules in R-03–10 and [X-01–04](README.md#not-required-and-explicitly-avoided). A native iPhone client is the proposed first target. Decide the device scope and installation route in [Q-09](README.md#later-decisions).
+This delivers [US-06](README.md#user-stories), [R-11 and iOS opening for R-12](README.md#requirements). Preserve the review and publication rules in R-03–10 and [X-01–04](README.md#not-required-and-explicitly-avoided). A native iPhone client is the proposed first target. Decide the device scope and installation route in [Q-09](README.md#later-decisions).
+
+## Open a review from chat
+
+Tap **Open in app** in the agent’s message. Register a [custom URL scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) on the app target and route incoming links through the receiving [SwiftUI scene](https://developer.apple.com/documentation/swiftui/view/onopenurl%28perform%3A%29). Use the [same destination](06-api.md) as the linked browser review. These example URLs describe one selection in the illustrated review. The scheme spelling is provisional.
+
+```text
+stuffplans://review/v1/r7/p2?revision=002&from=001&thread=t7
+https://reader.example/review/v1/r7/p2?revision=002&from=001&thread=t7
+```
+
+Teach the agent’s link generator to offer the app link beside the working browser link in supported chats. Also put **Open in app** on the private review page. That gives a route from chat clients that suppress custom schemes. Keep reading in the browser possible without an installed app.
+
+An ordinary HTTPS Universal Link would be convenient. [Apple’s associated domains documentation](https://developer.apple.com/documentation/xcode/supporting-associated-domains) and [TN3155](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links) describe the usual Apple CDN fetch and alternate development arrangements. A private Tailscale origin is unreachable to the normal fetch. Keep the registered scheme independently usable. Only promise direct HTTPS app opening if verified for the intended installation and chat client. Keep the service private.
+
+Treat inbound links as untrusted navigation requests. Other apps can claim a custom scheme. Include no secret, filesystem path, arbitrary server address or comment body. Validate the route and resolve it only against the configured, authenticated Mac. Require pairing if needed and resume the exact destination afterwards. Never post, resolve or run anything by opening a link.
+
+On cold launch, navigate after initialization. In a running scene, preserve unsent text and prevent an earlier load from replacing the newly selected review. On disconnection, offer reconnect and retry. For an invalid or retired destination explain what failed and let the owner choose another review.
 
 ## The first useful trip through the app
 
@@ -29,3 +46,5 @@ The app is a client of 06. Keep named revisions, placement decisions and complet
 December 6, 2026 · The owner requested a later app outline. Use the experience of reviewing on mobile Safari in 05 to settle [Q-09](README.md#later-decisions) before finalizing 06. Once the independent client passes 06, expand this outline with the chosen target, installation, rendering, accessibility, interruption and recovery checks.
 
 Demonstrate the trip on an installed phone off the home network, using the same review in Safari and the agent checkout. Include an interrupted post, branch retirement, an expired session and owner resolution. Capture the comparison at normal and enlarged text sizes. Inspect the Git diff for one correctly placed conversation. Record simulator, snapshot and physical-device evidence separately. Implementation has not started.
+
+For the December 6 chat-link addition, tap the actual agent message with the app closed, already viewing another review and absent. Check that both supported entry paths land on the same comparison and thread, including after authentication. Record whether the chat client permits a direct scheme tap or needs the browser action. Change a linked draft before pairing and check that both clients flag the change. Test malformed links, rapid successive taps and unavailable Tailscale. Verify that opening alone leaves Git and thread state untouched.

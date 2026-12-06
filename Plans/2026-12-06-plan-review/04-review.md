@@ -6,7 +6,7 @@
 
 A reply can explain a change without satisfying the reviewer. A quiet local page can also hide an outstanding GitHub conversation. The planning skill needs to say what it checked, what the owner still needs to decide and which work can safely continue.
 
-This delivers [R-06 through R-08](README.md#requirements) for [US-02 through US-04](README.md#user-stories). Honor the [six owner decisions](README.md#questions-and-resolutions) and [X-01 through X-03](README.md#not-required-and-explicitly-avoided). The flow below is proposed. It changes how the existing skill reads and records feedback.
+This delivers [R-06 through R-08 and the batch handoff for R-12](README.md#requirements) for [US-02 through US-04](README.md#user-stories). Honor the [six owner decisions](README.md#questions-and-resolutions) and [X-01 through X-03](README.md#not-required-and-explicitly-avoided). The flow below is proposed. It changes how the existing skill reads and records feedback.
 
 ![Local and pushed copies diverge when you resolve a thread. A requested push shares the resolution without creating v3.](review-states.svg)
 
@@ -18,6 +18,8 @@ This delivers [R-06 through R-08](README.md#requirements) for [US-02 through US-
 4. Reply in every thread needing an answer. Identify the input message, agent, outcome and evidence. Link the revision and passage for changes, explain a decline, identify the next action for a deferral or ask a precise follow-up. Acknowledge prior handling without posting twice. A reply, a closed Q ID and a superseded page all leave resolution with the owner.
 5. Re-read before staging. Include the reviewed local comments, replies, assets, log and plan edits. Protect unrelated changes, including unrelated hunks in the same file. If separation is uncertain, report the conflict. Check the actual diff and publish through [github-workflow](../../.agents/skills/github-workflow/SKILL.md). A requested publication pass can carry just the owner's final resolutions. No empty revision is needed.
 6. Verify the pushed head and its files. Report version, commit, PR, answered threads, remaining questions and unpublished changes. Refresh once for arrivals during the pass. Leave later input visibly pending. On interruption reconcile event IDs, revision and Git state before retrying. Never call a local save published or duplicate a reply after a failed push.
+
+In the originating chat, follow the [changed-plan link rule](README.md#open-the-change-from-chat). Link the review at the changed passage and relevant thread when one prompted the edit. For a discussion-only pass, link the answered thread directly. Preserve those links on partial handoff. Verify both cases from a fresh chat handoff during the rehearsal below.
 
 Use stable revision links in tracked replies. A reply cannot contain the hash of its own future commit. Derive publication evidence from Git and the verified remote, or report it unknown. Keep GitHub feedback on its existing [separate route](../../.agents/skills/planning/references/github-review.md). Read the linked discussions for conflicts and sign-off. Reply there when authorized, following its publication order. Never automatically mirror or resolve them. Link related decisions across the two channels.
 
