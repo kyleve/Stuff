@@ -75,7 +75,7 @@ After 04c, inspect real section boundaries, hunk identities, draft lifetimes and
 1. Reproduce the illustration. Review two hunks on different revisions. Change one and insert an unseen third. Check each comparison and count, undo a mark, restart and restore the same location. Repeat with a plan section, a figure-only edit, a deleted section and a new reply inside unchanged text.
 2. Rebase without changing the patch, then move only the base so the old side changes. Try duplicate headings, split hunks, a withdrawn edit that returns after review and a missing old blob. Account for each item and check real comment coordinates from both views.
 3. Hide a pending item with focus or a rule, then reveal it. Verify that a skip remains distinguishable, an open discussion still blocks clearance and zero remaining items grants no approval. Check Git and GitHub for unintended writes.
-4. Race two local windows, lose a save acknowledgement, reset and replay an old mark. Confirm recovery never marks newer material. Carry these cases into [pairing](05-tailscale.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md).
+4. Race two local windows, lose a save acknowledgement, reset and replay an old mark. Confirm recovery never marks newer material. Carry these cases into [the phone trial](05a-phone.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md).
 
 ## Resume point
 

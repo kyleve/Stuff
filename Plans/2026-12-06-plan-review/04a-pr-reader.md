@@ -1,7 +1,7 @@
 # 04a — Read the code and its plans in one PR
 
 - **Status** outline
-- **Depends on** [04 — Answer questions and review batches](04-review.md)
+- **Depends on** [05 — Review from the laptop](05-tailscale.md), building on [04](04-review.md)
 - **Shared context** [PR review example](README.md#review-a-pull-request)
 
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
@@ -103,7 +103,7 @@ Refresh every linked review for relevant feedback before sign-off. Record the ch
 
 Check [stories 07, 10 and 19](README.md#user-stories) against [R-13, R-14, R-22 and R-37](README.md#requirements) and the [scope boundaries](README.md#not-required-and-explicitly-avoided). Try the same comparison on a phone and a wide Mac window. Include a large file, a one-line deletion, a snapshot, an unavailable file and a plan with a figure. Compare positions before and after folding, resizing and opening the embedded plan. Scrub, cancel and jump using touch, pointer, keyboard and VoiceOver. Every destination must remain reachable. No navigation action records a review decision.
 
-After 04, use the actual reader and checkout handoff to refine discovery, source selection and thread access. Exercise a code-only PR, a plan-only PR, multiple series, a deleted page and a PR with an unchanged linked plan. Switch from a pinned figure to a different dirty draft and back. A direct plan link and the embedded view must show the same saved thread. Preserve diff position through the round trip. Opening a plan from a chat link must still reach the precise review when its PR has closed.
+After the laptop trial, use the actual reader and checkout handoff to refine discovery, source selection and thread access. Exercise a code-only PR, a plan-only PR, multiple series, a deleted page and a PR with an unchanged linked plan. Switch from a pinned figure to a different dirty draft and back. A direct plan link and the embedded view must show the same saved thread. Preserve diff position through the round trip. Opening a plan from a chat link must still reach the precise review when its PR has closed.
 
 Link the same series to two PRs, leaving a relevant unresolved thread only on the second. Verify that sign-off stays blocked from either entry point, including after filtering, reopening the checkout or losing access to that PR. Exercise an unrelated thread and a private draft separately.
 
@@ -117,4 +117,4 @@ Compare the complete file inventory with Git in a disposable stacked repository.
 
 December 6, 2026 · The owner chose the [single compact map](README.md#compact-review-map-decision) for both readers. Prototype the size estimates and dense navigation when refining this outline. Keep explicit progress in 4d.
 
-December 6, 2026 · The owner suggested making plan review part of PR review and chose an independent tool after 04. Follow [Q-13 and Q-14](README.md#pr-review-decisions). This outline proposes a shared reader with both entry points. After 04, expand it around the observed revision and discussion contracts. No implementation has started.
+December 6, 2026 · The owner suggested making plan review part of PR review and chose an independent tool after 04. Follow [Q-13 and Q-14](README.md#pr-review-decisions). On December 7 the owner moved [laptop access](05-tailscale.md) ahead of PR review. Expand this outline after trying the plan workflow there. Verify PR reads and focus from the laptop with the checkout and GitHub access on the mini. No implementation has started.

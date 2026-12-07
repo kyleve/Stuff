@@ -4,7 +4,7 @@
 - **Depends on** [06 — Match builds and reset private state](06-api.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
-Start a review on the Mac with a keyboard and a wide window. Continue on the phone, enlarge a diagram and reply. Back at the desk, find the same conversation beside the same change. Finish the one native app introduced in 01 and exercised on a phone in 05. Adapt controls to each input method while retaining the same review and authorization rules.
+Start a review on the Mac with a keyboard and a wide window. Continue on the phone, enlarge a diagram and reply. Back at the desk, find the same conversation beside the same change. Finish the one native app introduced in 01 and exercised on a phone in [05a](05a-phone.md). Adapt controls to each input method while retaining the same review and authorization rules.
 
 This delivers [US-06](README.md#user-stories) and [R-11, R-12 and R-18–22](README.md#requirements). Preserve the earlier features and [scope boundaries](README.md#not-required-and-explicitly-avoided). Git, publication, review decisions and agent work remain on the Mac hosting the API.
 
@@ -21,7 +21,7 @@ The plan route works before any PR exists. Here `r7` abbreviates a service-bound
 
 Treat [custom scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app) input as untrusted. Other apps can claim a scheme. Exclude secrets, private text, filesystem paths and arbitrary server addresses. Opening a link can only navigate. Restore its destination after pairing or reconnection, verify the expected digest for a draft and explain unavailable targets.
 
-When chat suppresses the scheme, use **Paste review link** in Mr Review with the same validation. Keep the commit-pinned Git link for published material or the labeled originating-Mac file fallback for unpublished work. Include `./mr-review serve` startup instructions. Before registration, give the source fallback and setup steps. After reset, explain an unavailable binding and let the owner reopen the review from the library. An unavailable private file cannot be opened from an unpaired phone. Never publish to make a link work.
+When chat suppresses the scheme, use **Paste review link** in Mr Review with the same validation. Keep the commit-pinned Git link for published material or the labeled originating-Mac file fallback for unpublished work. Give startup instructions for the service on the mini and reconnection steps for the laptop or phone. Before registration, give the source fallback and setup steps. After reset, explain an unavailable binding and let the owner reopen the review from the library. A mini-only file path cannot open an unpublished draft on the laptop or phone. Never publish to make a link work.
 
 Test cold launch, an active scene with unsent text, two rapid taps, malformed input, an absent app and a retired checkout. Verify the actual destination and fallback in each environment. A late load must never replace the current selection.
 
@@ -68,4 +68,4 @@ Use [target and distribution guidance](../../.agents/references/targets.md) to s
 
 ## Resume point
 
-Use the physical trial from 05 to settle remaining [Q-09](README.md#later-decisions) choices about devices and distribution with the owner. After 06, expand with the tested update procedure, signing steps and platform acceptance cases. Regenerate through `./ide --no-open` and select tests and snapshots through [running-tests](../../.agents/skills/running-tests/SKILL.md). Record native Mac launch, simulator results, matched captures, accessibility checks and off-LAN physical-device evidence separately. No app has been delivered by this plan.
+Use the physical trial from 05a to settle remaining [Q-09](README.md#later-decisions) choices about devices and distribution with the owner. After 06, expand with the tested update procedure, signing steps and platform acceptance cases. Regenerate through `./ide --no-open` and select tests and snapshots through [running-tests](../../.agents/skills/running-tests/SKILL.md). Record native Mac launch, simulator results, matched captures, accessibility checks and off-LAN physical-device evidence separately. No app has been delivered by this plan.

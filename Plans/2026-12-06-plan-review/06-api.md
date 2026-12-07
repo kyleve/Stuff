@@ -1,7 +1,7 @@
 # 06 — Match builds and reset private state
 
 - **Status** outline
-- **Depends on** [05 — Private device trial](05-tailscale.md)
+- **Depends on** [05a — Physical phone trial](05a-phone.md)
 - **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
 
 The Mac mini has a new build. Opening the old phone app should tell the owner exactly what to install. During private pre-release use we can update the service, CLI, desktop and phone together. Start checking builds in 01. Use this phase to rehearse a breaking update across the installed devices for [R-10, R-12, R-18, R-21, R-26 and R-28–30](README.md#requirements).
@@ -19,7 +19,7 @@ Stamp each coordinated set of service, CLI and app artifacts with one exact Mr R
 
 ## Refinement and proof
 
-After 05, use actual build stamps and store locations to document the update and reset commands. Include the direct CLI path with the service stopped. It must recognize an incompatible store before using it.
+After 05a, use actual build stamps and store locations to document the update and reset commands. Include the direct CLI path with the service stopped. It must recognize an incompatible store before using it.
 
 Test mismatches in both directions over loopback and Tailscale, including a stale CLI. With matching builds, lose a reply acknowledgement and verify [normal recovery](SYNC.md#when-a-save-is-interrupted) after restart. Repeat with a deliberate reset while the phone is offline. Verify the saved reply survives once, the previous queue cannot replay, and old links open the exact authorized target or explain why it is unavailable. Then reset just the offline phone after a lost acknowledgement. Keep the desktop active. Retire the old phone grant, pair again and recover the accepted result without sending again. Test an interrupted reset before accepting new work.
 

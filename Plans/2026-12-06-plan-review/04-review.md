@@ -31,7 +31,7 @@ The [setup guide](../../MrReview/Tools/Codex.md) explains how to link a trusted 
 
 ## Answer one question
 
-For this phase, use **Ask now** on the local Mac. Private access from a phone comes later. The agent starts as soon as the Mac saves your request. You can close the page. No commit, batch or open chat is needed.
+For this phase, use **Ask now** on the local Mac. Use [05](05-tailscale.md) to exercise the same actions from the laptop, then [05a](05a-phone.md) for the phone. The agent starts as soon as the Mac saves your request. You can close the page. No commit, batch or open chat is needed.
 
 The reply identifies the agent, the version it read, its evidence and any uncertainty. It can suggest a change or ask you to clarify.
 
@@ -39,7 +39,7 @@ An immediate agent can only answer in the thread. Even â€œplease edit this nowâ€
 
 The Mac needs your permission to send context to a model. Before you opt in, it shows where the request goes and what it can include. A question copied in from Git might look identical to one you just asked. Opening that file must never send it anywhere.
 
-**Saved locally** tells you the comment is safe on the Mac. **Queued** tells you the Mac also accepted the request to run. You can see whether the agent is answering, has answered, failed or was cancelled, including after reconnecting. If the worker is offline, the saved message stays visible. Retry, cancel, or move an unanswered question to the batch.
+**Saved on Mac mini** means the service saved the posted comment in the checkout. A synced private draft is still unpublished and unposted. **Queued** describes the separate request for an agent reply. On the [laptop](05-tailscale.md), distinguish a send still on the device from a comment saved on the mini and from a queued agent reply. You can see whether the agent is answering, has answered, failed or was cancelled, including after reconnecting. If the worker is offline, the saved message stays visible. Retry, cancel, or move an unanswered question to the batch.
 
 ## Change who answers
 
@@ -377,4 +377,4 @@ The owner requested separate reviews of batch handoff and immediate answers. The
 
 After the split, `./test MrReviewHostTests` passed again. The simulator passed 56 Core, UI and app tests and matched 13 images. The batch slice also passed 75 review history and CI tests. We verified all six named revisions and checked 820 local links across the final plan. The signed-in exercise above used the same implementation before the split.
 
-**Resume here.** Verify a linked question and an approved batch with the owner on matching builds. Inspect what each reply shares before publishing. The original conversation may be busy and its saved history may lag. Test the actual desktop interaction, accessibility and linked clearance before acceptance. Keep the PR association in 04c as an outline.
+**Resume here.** Use the [laptop trial](05-tailscale.md) to verify a linked question and an approved batch with the owner on matching builds. Inspect what each reply shares before publishing. The original conversation may be busy and its saved history may lag. Test the actual desktop interaction, accessibility and linked clearance before acceptance. Keep the PR association in 04c as an outline.

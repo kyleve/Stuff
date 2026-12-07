@@ -6,7 +6,7 @@
 
 You left a question about interrupted downloads, collected three edits for another plan and started reading a PR. The next morning the agent has replied, the edits still need you to request a batch and the PR has changed. Open Mr Review and see where you can help without reopening every conversation.
 
-The **Inbox is the v1 home screen** for plan and PR review. Deliver [US-14 and R-27](README.md#requirements) locally here. Carry the same home to the phone in 05–07. The grouping, storage and notification choices below are proposals. Preserve the [scope boundaries](README.md#not-required-and-explicitly-avoided).
+The **Inbox is the v1 home screen** for plan and PR review. Deliver [US-14 and R-27](README.md#requirements) on the laptop and over loopback here. Carry the same home to the phone in 05a–07. The grouping, storage and notification choices below are proposals. Preserve the [scope boundaries](README.md#not-required-and-explicitly-avoided).
 
 ## Whose turn is it?
 
@@ -58,13 +58,13 @@ For comparison, [Linear](https://linear.app/docs/inbox) separates reminders from
 
 ## Refinement and proof
 
-After 04d, inspect actual plan, worker, GitHub and progress records. Choose the minimum selection, refresh and persistence operations that can explain each row. Check how manual batch handoffs report uncertain delivery. Refine with a real mixed review before private pairing.
+After 04d, inspect actual plan, worker, GitHub and progress records. Choose the minimum selection, refresh and persistence operations that can explain each row. Check how manual batch handoffs report uncertain delivery. Refine with a real mixed review on the paired laptop before the phone trial.
 
 1. Reproduce the illustration with a standalone plan, a shared plan linked twice and a code-only PR. Include a new reply on an otherwise fully reviewed item. Move a request through queued, failed, retried and answered states. Open every destination, including a detached thread and a folded hunk. Check counts and return navigation.
 2. Race a read and a snooze against a new reply and an edit to an existing GitHub comment. Both updates must remain unread. Advance the clock, restart and replay a save. Verify the new reply survives, expired work returns once if still relevant and a snoozed open thread still blocks sign-off. Compare Git files and GitHub state before and after inbox actions.
 3. Interrupt GitHub pagination, retire a checkout and reuse its path. Withhold a linked PR with an open thread from the phone. Verify the Mac still blocks sign-off without disclosing the private thread. Check partial, stale and empty states. Open an old notification. Test denied permission, duplicate refreshes and a reminder cancelled elsewhere.
-4. Carry these cases through [pairing](05-tailscale.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md). Prove that counts and destinations agree across equally authorized devices and reveal nothing about excluded reviews.
+4. Carry these cases through [the phone trial](05a-phone.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md). Prove that counts and destinations agree across equally authorized devices and reveal nothing about excluded reviews.
 
 ## Resume point
 
-The owner moved the inbox into v1 on December 6, 2026. Refine after 04d demonstrates reliable local progress. The review catalog, refresh behavior and notification delivery remain untested.
+The owner moved the inbox into v1 on December 6, 2026. Refine after 04d demonstrates reliable progress on the laptop. The review catalog, refresh behavior and notification delivery remain untested.
