@@ -107,8 +107,14 @@ In a temporary graphical login job we paired with a synthetic checkout, read a p
 
 Independent review reproduced a tool selection error when two directories both supplied gh. The generator now keeps their original search order. The regression check includes a trailing slash and rejects an executable that resolves into the separate data checkout.
 
+### Live Serve trial on the mini
+
+On December 7 the owner enabled HTTPS. We verified a trusted certificate for the mini’s private name using foreground Serve on port 443. The first request returned 502. The installed Mac App Store extension logged a permission error connecting to a socket under the home directory. We stopped before sending credentials. The owner created a private [runtime directory](../../MrReview/Tools/Tailscale.md#start-with-a-private-socket) and the same route there reached Mr Review. An anonymous read returned the expected 401 and build header.
+
+All clients in this trial ran on the mini. A probe built from the app’s actual transport paired with six digits, read a synthetic plan and received the first WebSocket hint. Two more clients exercised code replay rejection, a build mismatch and a figure comment. The second saw the update. Retrying after a service restart produced one Git event. Revoking one credential left its sibling working.
+
+We revoked the test devices, stopped the disposable service and verified the temporary route was gone. The owner’s runtime directory remains available. The existing reader stayed on its original checkout.
+
 ## Resume point
 
-The mini has MagicDNS but its current Tailscale state advertises no HTTPS capability or certificate name. The owner authorized a temporary route only if HTTPS was already enabled. No certificate was requested and no route or policy changed.
-
-After the owner chooses to enable private HTTPS, verify the App Store extension can reach the protected socket. Check the real laptop profile, first pairing, Keychain restoration, a review away from the LAN and the installed 03 and 04 scenarios above. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.
+Before sharing the real library, check owner-only access in the tailnet policy and preserve pending work from the old build. Use the [private setup guide](../../MrReview/Tools/Tailscale.md) with the runtime directory. Verify the laptop profile, first pairing, Keychain restoration, a review away from the LAN and the installed 03 and 04 scenarios above. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.

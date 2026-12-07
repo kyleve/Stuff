@@ -23,21 +23,18 @@ host=mini.example.ts.net
 
 Serve terminates HTTPS and forwards HTTP and WebSocket upgrades to a dedicated Unix socket. A service crash leaves no free TCP port for another process to claim. Keep every parent of the socket protected from replacement as long as the route exists. Only the local command channel can issue codes.
 
-Use a new directory under a protected home if your Tailscale installation can reach it. The complete socket path must fit in 103 UTF-8 bytes. Use a physical absolute path, outside the checkout, without symlinks, shared writable parents or additional access grants.
+**On the Mac App Store build, use the runtime directory below.** In our trial with Tailscale 1.104.5, HTTPS worked but the sandbox denied access to a socket under the user’s home directory. The laptop would see HTTP 502 even though the mini reported ready. The same test passed under `/private/var/run`.
 
-```sh
-dir="$HOME/.mr-review-serve"
-mkdir -m 700 "$dir"
-```
-
-The Mac App Store extension runs in a sandbox and may be unable to reach a home directory. For that edition, try the following location **instead**. macOS permits outbound socket connections under its runtime directory. Verify the actual route below. The directory can disappear on reboot. Check ownership and recreate it if missing before restarting. Only directory creation here needs administrator privileges. Run the service as yourself.
+Set `dir` in each terminal on the mini. If the directory already exists, verify you own it and its mode is 700. Only run the second line when creating a new directory. Check again after reboot because macOS can remove runtime directories. Run Mr Review and Serve as yourself.
 
 ```sh
 dir="/private/var/run/mr-review-$(id -u)"
 sudo mkdir -m 700 "$dir" && sudo chown "$(id -u):$(id -g)" "$dir"
 ```
 
-Keep this directory dedicated to the service. A normal restart can recover the socket it recorded. If the socket is busy or unrecognized, stop forwarding, verify which process owns it and choose a fresh protected directory. If it already exists, inspect it before reuse. Never change ownership of an unexpected path. Keep the account and directory stable even when the service is stopped.
+If your Tailscale installation can reach a protected home directory, another option is `dir="$HOME/.mr-review-serve"` with `mkdir -m 700 "$dir"` on first use. In either case the complete socket path must fit in 103 UTF-8 bytes. Use a physical absolute path outside the checkout, without symlinks, shared writable parents or additional access grants.
+
+Keep this directory dedicated to the service. A normal restart can recover the socket it recorded. If the socket is busy or unrecognized, stop forwarding, verify which process owns it and choose a fresh protected directory. Never change ownership of an unexpected path. Keep the account and directory stable even when the service is stopped.
 
 ```sh
 ./mr-review serve --tailscale "$host" --socket "$dir/api.sock"
@@ -53,7 +50,7 @@ In a second terminal with the same variables, start a **foreground** [Serve rout
 
 ## Prove the connection before pairing
 
-On the laptop, substitute the mini’s DNS name. This probe carries no credential.
+Run this on the mini first, then on the laptop. Substitute the mini’s DNS name on both machines. This separates forwarding problems on the mini from laptop connectivity. The first TLS handshake can take longer while Serve obtains the certificate. This probe carries no credential.
 
 ```sh
 curl -i -H 'X-Mr-Review-Build: mr-review-0006' https://mini.example.ts.net/api/sync
