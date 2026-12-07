@@ -4,10 +4,12 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-For the current review, start with [leaving a comment](03-discussion.md) and [what the agent can do next](04-review.md). One proposal deserves particular attention. When can an agent's note become a requirement? The first focus link takes you there. The next four show how the [decisions already made](#discussion-and-sign-off-decisions) play out. The remaining links cover the wider series.
+For the compact review map, start with [finding your place](04a-pr-reader.md#find-your-place) and [what changes after a push](04d-incremental-review.md#read-the-review-map). The next phases awaiting execution still cover [leaving a comment](03-discussion.md) and [what the agent can do next](04-review.md).
 
 ## Review focus
 
+- [Navigate a long review](04a-pr-reader.md#find-your-place). Can you reach a small folded change without losing your place?
+- [See what came back](04d-incremental-review.md#read-the-review-map). Can you tell where you are and which earlier changes need another look from the same strip?
 - [Who can leave instructions?](04-review.md#who-can-make-a-decision) Can the agent point out an existing obligation while leaving new requirements up to you?
 - [Attach to a paragraph](03-discussion.md#what-survives-an-edit). Can you see which words you selected if only the paragraph can be highlighted?
 - [Two devices send different versions](03-discussion.md#save-a-draft-or-queue-a-send). Can the reviewer tell which message arrived first, which was a follow-up and which edits stayed private?
@@ -212,6 +214,8 @@ Criticality is a reusable reading preference. [Review focus](#read-just-the-focu
 
 ## Return to a review
 
+You can be looking at the last file with most of the review still ahead of you. Keep **one compact map** beneath the title. [Phase 4a](04a-pr-reader.md#find-your-place) shows your position within the current file and the whole review. Drag to preview a destination and release to jump. Use the same map for plans. [Phase 4d](04d-incremental-review.md#read-the-review-map) adds your review decisions to that strip.
+
 Mark a plan section, file or hunk **Reviewed** or **Skipped**. Leave the rest unseen. When you return, pick up where you stopped or step through what remains. Each item remembers its own last review. An unrelated edit or rebase should leave your progress intact.
 
 ![Illustrative Monday and Tuesday review of the same four items. One reviewed edit and one skipped image changed. The untouched tests still need a first read.](illustrations/incremental.svg)
@@ -243,10 +247,10 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | 2 | [Name and compare revisions](02-history.md) · complete | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · ready | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · ready | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
-| 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
+| 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and navigate the diff or a plan with one compact map. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
-| 4d | [Resume an incremental review](04d-incremental-review.md) · outline | Return to changed and unread material with a separate baseline for each item. |
+| 4d | [Resume an incremental review](04d-incremental-review.md) · outline | Show mixed progress on the map and return to changed or unread material with a separate baseline for each item. |
 | 4e | [Start at the review inbox](04e-inbox.md) · outline | Find what needs you, snooze a reminder or continue from another session. |
 | 5 | [Pair an iPhone over Tailscale](05-tailscale.md) · outline | Use a development build away from home against the same private API. |
 | 6 | [Match builds and reset private state](06-api.md) · outline | Rehearse a coordinated update on the owner’s devices, including a reset for a breaking change. |
@@ -400,6 +404,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-16 | As a code reviewer I want to understand a protocol and how it changed across related files, then inspect the source or an actual counterexample. |
 | US-17 | As an author I want to illustrate one decision interactively in a plan or PR and place the same explanation beside the relevant changes. |
 | US-18 | As a reviewer or agent I want to leave guidance where it matters so the next agent sees useful leads, respects decisions and can explain what it did even after discussion ends. |
+| US-19 | As a reviewer I want to see where I am in a file and the full review, jump to another passage and spot work I still owe, even behind me. |
 
 ## Requirements
 
@@ -441,6 +446,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
 | R-35 | Let reviewers and agents create attributed hints, preferences and requirements at a chosen scope. Preserve origin, changes and placement in Git across resolution, revisions and devices. | 02, 03, 15, 18 | [03](03-discussion.md#leave-guidance) |
 | R-36 | Collect applicable guidance on every handoff. Distinguish suggestions from decisions, explain deviations, check acceptance against current requirements and offer deliberate promotion to repository guidance. | 04, 18 | [04](04-review.md#use-guidance-during-work) |
+| R-37 | One compact map shows local and overall position in a plan or PR. Size segments by content. Preview and jump across the full review through folds and filters. Layer explicit progress and changed items onto the same map. Navigation never marks work. | 13, 19 | [04a](04a-pr-reader.md#find-your-place), [04d](04d-incremental-review.md#read-the-review-map) |
 
 ## Not required and explicitly avoided
 
@@ -644,6 +650,10 @@ The owner answered these four questions in the December 6, 2026 review of phases
 | Q-35 · Closed · Can a busy agent delay a transfer? | Move the question immediately, suppress the old answer and flag work in progress. [04 handoff](04-review.md#change-who-answers) refines Q-15 and R-19. |
 | Q-36 · Closed · Does a rebase require another manual review? | Automatically repeat checks. Unchanged inputs can retain review evidence. The owner still resolves relevant threads, including answered or outdated ones. [04 sign-off](04-review.md#recheck-a-rebased-review) refines Q-02, Q-04 and R-08. |
 
+### Compact review map decision
+
+**Q-37 · Closed, December 6, 2026.** The owner chose the second of two interactive sketches because a single strip conveyed both distances in less space. Keep proportional segments, drag previews and jumps, the full map through filters, and visible changes after a push. Scrolling never marks a review. Apply the same idea to plans. [R-37](#requirements) starts with navigation in 4a and adds personal progress in 4d. The exact weighting, narrow targets and visual treatment remain design proposals for refinement. Nothing here blocks phases 3 or 4.
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -673,14 +683,25 @@ The owner answered these four questions in the December 6, 2026 review of phases
 - **2026-12-06 · Read and compare real reviews.** Recorded what worked in the signed reader and what a second capture costs. Refined 03 and 04 around a failure the history work makes concrete. A write can succeed even if the caller never receives the answer. Both the next device and an agent working with the service stopped need to recover the same decision.
 - **2026-12-06 · Keep the conversation intact.** [Q-33–36](#discussion-and-sign-off-decisions) cover four places where an edit or retry could lose a reviewer’s intent. Updated placement, shared sends, assignment and sign-off checks in 03, 04 and the sync design.
 - **2026-12-06 · Make the next two phases easier to judge.** The owner found the design hard to review even after splitting out [the planning PR for phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). Reorganized both pages around the choices a reviewer faces. Kept the implementation checks and decision references available after the walkthroughs.
+- **2026-12-06 · One compact review map.** Following [the layout choice](#compact-review-map-decision), added navigation to 4a and progress to 4d. The [before and after example](04d-incremental-review.md#read-the-review-map) keeps the reading position fixed while two earlier changes return.
 
 ## Planning checkpoint
 
-- **Operation** · The owner requested a readability review of phases 3 and 4 followed by technical review of the revised pages. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Both [review passes](#review-of-phases-3-and-4) are complete for [the revised proposal](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on [the merged planning PR](https://github.com/kyleve/Stuff/pull/665) remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
-- **Next** · Both phases are ready in sequence. Await execution authorization. Start [03](03-discussion.md) with the two-revision placement exercise. After acceptance, check [04](04-review.md) against the actual events and begin with a requested batch. Private phone access and distribution are independent.
+- **Operation** · Record the owner’s compact map choice in the 4a and 4d outlines. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Reviewed the [map outlines](#compact-map-review) separately from [phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on [the merged planning PR](https://github.com/kyleve/Stuff/pull/665) remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
+- **Next** · Phases 3 and 4 are ready in sequence. Await execution authorization. Start [03](03-discussion.md) with the two-revision placement exercise. After acceptance, check [04](04-review.md) against the actual events and begin with a requested batch. Refine the map when the PR reader enters scope.
 
 ## Plan review
+
+### Compact map review
+
+On December 6, 2026 we reviewed the additions to 4a and 4d against `37e6b11a5`. Both remain outlines.
+
+**Readability.** A fresh reader could follow the two returning changes. We defined “change” at first use and showed how to reach a folded deletion too small to tap precisely. The reader rechecked those examples and the distinction between previewing and jumping.
+
+**Technical review.** A separate reviewer checked the revised pages against focus, filtering, incremental review and handoff. We clarified that previewing preserves the saved position, nested passages count once and a withdrawn item can still need review after its segment disappears. The reviewer rechecked the proposed tests for each case.
+
+We inspected the illustration at phone and desktop widths. The weighting and interaction still need trials with real diffs, assistive controls and long plans.
 
 ### Review of phases 3 and 4
 

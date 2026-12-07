@@ -6,7 +6,28 @@
 
 You reviewed the download logic on Monday, skipped a generated snapshot and stopped before the tests. On Tuesday the author changes one retry condition and updates that snapshot. You want just the new edit to the retry logic, the changed image and the **whole** test diff. A single “since Monday” comparison would lose tests you never read.
 
-Deliver [US-13 and R-26](README.md#requirements) locally for standalone plans, embedded plans and code. The controls, matching strategy and private storage below are proposals. Keep the [scope boundaries](README.md#not-required-and-explicitly-avoided). The [roadmap](ROADMAP.md) describes separate possibilities.
+## Review focus
+
+- [Read the review map](#read-the-review-map). After a push, can you spot the two changes that need another look, even when one is folded?
+
+## Read the review map
+
+Keep the [single strip from phase 4a](04a-pr-reader.md#find-your-place). Its blue marker follows your reading position. Marks across the strip show what you have explicitly reviewed, skipped or still need to inspect. You can already have reviewed file five while reading file four. Moving backward leaves those marks alone.
+
+![Illustrative compact map before and after a refresh. The marker stays in file four. An earlier reviewed edit and a skipped snapshot return, raising the remaining count from eight to ten.](illustrations/compact-map.svg)
+
+In this example the author pushes two changes while you read `RetryPolicy.swift`. Offer to refresh the pinned comparison. Once you switch, keep your place if the same passage can be identified. Highlight both changes to your left. The snapshot may still be folded. You can jump back to it and return to the retry code.
+
+The strip answers two different questions.
+
+- **How far through the material am I?** Width follows content. The example gives the seven files 12, 18, 8, 30, 10, 16 and 6 percent of the available strip. Each change within a given file happens to be the same size here. Both versions have the same sizes so you can see just the changes in review state.
+- **How much remains?** Count individual changes (hunks or standalone items such as an image). Count sections when reading plans. Marking a whole file updates the items it covers. Never count both the file and its children. Here 7 reviewed + 1 skipped + 8 remaining becomes 6 reviewed + 0 skipped + 10 remaining. The two returning items are already in that ten.
+
+Show compact counts beside the map. Distinguish mixed states within a segment. Use shape or pattern as well as color, with named states and counts in the accessible destination list. In the scrub preview, say what changed since a review or skip. Keep new work and unavailable items identifiable too. If coverage is uncertain, say so before claiming nothing remains.
+
+**Next remaining** should find earlier gaps too. Offer to wrap at the end. Use the whole authorized review even when the current filter hides work. Reveal a hidden target on request and restore the previous view on return. Keep deliberate skips separately reachable. A change of position, a filter or a new reply alone never changes the counts of reviewed items.
+
+What if the author drops the last change in a file, or deletes an entire plan section? It may have no segment in the new map. Count a pending removal once and keep it reachable through the list and **Next remaining**. Label it as removed and show the earlier context when available. Never point to neighboring live text as a substitute.
 
 ## What comes back into view?
 
@@ -43,6 +64,12 @@ Implement [explicit handoff](SYNC.md#continue-on-another-device) alongside progr
 
 ## Refinement and proof
 
+Apply [R-26 and R-37](README.md#requirements) to [stories 13 and 19](README.md#user-stories) within the [scope boundaries](README.md#not-required-and-explicitly-avoided). Reproduce the seven-file map on both platforms.
+
+- Preview an unread hunk and cancel. Check that the reader, marker and saved handoff stayed put. Repeat and release. The destination opens and the marker follows. Neither action changes review marks.
+- Mark that hunk and undo. Refresh with the two earlier changes hidden. Check the counts, changed indicators and round trip through **Next remaining**. Repeat in an embedded plan with a changed figure under a nested heading. Check that its section returns once, even with overlapping focus marks.
+- Withdraw the only change in a file. Find the removal in the count, list and next action even though its segment disappeared. Check a rebase with identical inputs, a moved target and a missing comparison.
+
 After 04c, inspect real section boundaries, hunk identities, draft lifetimes and storage costs. Use those results to choose the matching and retention details. Refine the controls with a mixed review before extending the API to a phone.
 
 1. Reproduce the illustration. Review two hunks on different revisions. Change one and insert an unseen third. Check each comparison and count, undo a mark, restart and restore the same location. Repeat with a plan section, a figure-only edit, a deleted section and a new reply inside unchanged text.
@@ -51,5 +78,7 @@ After 04c, inspect real section boundaries, hunk identities, draft lifetimes and
 4. Race two local windows, lose a save acknowledgement, reset and replay an old mark. Confirm recovery never marks newer material. Carry these cases into [pairing](05-tailscale.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md).
 
 ## Resume point
+
+December 6, 2026 · The owner chose the [compact map](README.md#compact-review-map-decision). Add review states and jumps to the navigation introduced in 4a. Refine the visual treatment against the actual reader.
 
 The owner selected incremental review on December 6, 2026. Refine after the combined local review works. No matching, persistence or device behavior has been implemented.
