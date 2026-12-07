@@ -208,7 +208,7 @@ jobs:
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
@@ -226,10 +226,8 @@ jobs:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
-        if: hashFiles('MrReview/Tools/test.rb') != ''
         run: mise exec -- ruby MrReview/Tools/test.rb
       - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('MrReview/Tools/test.rb') != ''
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \

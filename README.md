@@ -57,16 +57,17 @@ It streams progress while tests run:
 ./test                  # just what your change affects
 ./test WhereCoreTests   # one bundle
 ./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
+./test MrReviewHostTests # the standalone packages, renderer and service
 ./test --all            # the whole unit suite
 ./test --snapshots      # the image-snapshot suite
-./test --everything     # unit, snapshot, and host macro suites
+./test --everything     # unit, snapshot, and host suites
 ```
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
 GitHub Actions runs helper checks and host regression tests alongside the CircleCI iOS build.
-The CircleCI builder uses `--skip-host-tests` because the required macOS job runs the attribution, backup-upgrader, and macro tests.
-Normal local runs keep their default host checks.
+The CircleCI builder uses `--skip-host-tests` because GitHub owns host checks.
+[Mr Review-only changes](Tools/README.md#mr-review-changes) use focused iOS schemes and one CircleCI Mac. Preview local coverage with `./test --dry-run`.
 
 For a stacked branch, run the GitHub `CI` workflow manually.
 Run CircleCI with `manual_full_gate` on the same tip.
@@ -112,7 +113,7 @@ It only reports.
 It never fails on slow numbers.
 See `./profile --help` for the remaining scope, destination, and threshold flags.
 
-CI assigns snapshot suites to isolated workers.
+Full CI assigns snapshot suites to isolated workers.
 Each worker runs its assigned suites serially on one simulator.
 Multiple snapshot simulators on one Mac contend for the same render server.
 Do not run snapshots concurrently locally.

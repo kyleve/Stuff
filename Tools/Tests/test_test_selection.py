@@ -586,22 +586,6 @@ cat package-fixture.json
         self.fixture._write_executable(self.fixture.bin / "git", "#!/bin/sh\nexit 2\n")
         self.assertEqual("full", self.preview()["mode"])
 
-    def test_full_fallback_without_the_product_keeps_existing_suites(self):
-        (self.root / "MrReview/Tools/test.rb").unlink()
-        result = self.fixture.run("test", "MrReviewHostTests")
-        self.assertEqual(1, result.returncode)
-        self.assertIn("does not include MrReviewHostTests", result.stderr)
-        self.assertEqual("", self.fixture.command_log())
-        self.assertEqual("full", self.preview()["mode"])
-        self.assertNotIn("MrReviewHostTests", self.preview()["host_tests"])
-        result = self.fixture.run("test", "--base", "base", "--no-generate")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        commands = self.fixture.command_log()
-        self.assertNotIn("MrReview/Tools/test.rb", commands)
-        self.assertIn("-scheme Stuff-iOS-FullTests", commands)
-        self.assertIn("-scheme StuffSnapshotTests", commands)
-        self.assertIn("upgrade_backup_test", commands)
-
     def test_full_fallback_executes_mr_review_host_once(self):
         self.write("unknown.swift", "unknown")
         self.write("mr-review", "launcher")

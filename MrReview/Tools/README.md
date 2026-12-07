@@ -55,7 +55,7 @@ The service disables framework request logging and records only fixed operation 
 
 ## Verification
 
-Run from the trusted repository root after renderer setup.
+After renderer setup, run `./test MrReviewHostTests` from the trusted repository root. It includes all three standalone Swift packages. To isolate a failing service check, use the corresponding command below.
 
 ```sh
 swift test --package-path MrReview/Tools --disable-automatic-resolution
@@ -63,4 +63,4 @@ mise exec -- ruby MrReview/Tools/Tests/command_test.rb
 mise exec -- node --test MrReview/Tools/Render/render.test.mjs
 ```
 
-The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and destructive reset of only its temporary installation.
+The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and destructive reset of only its temporary installation. It also builds a disposable native client from the app’s actual pairing and transport sources. This checks URLSession certificate pinning, HTTPS content and image reads, live WebSocket refresh and stale digest rejection without an app signing dependency.

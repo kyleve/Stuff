@@ -31,6 +31,10 @@ Install the matching set of app and service builds. Keep the build ID in [the sh
 
 For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke a grant on the Mac. Revoke the old grant there.
 
+## Test a change
+
+After installing the dependencies above, use `./test --dry-run` to preview the selection and `./test` to run it. On a stack, pass `--base` with the parent branch to both commands. Affected runs include the standalone Mac checks. To run those alone use `./test MrReviewHostTests`. The [CI selection guide](../Tools/README.md#mr-review-changes) explains when a PR can use the focused iOS schemes and what restores full coverage.
+
 ## Implementation
 
 - [API](API/README.md) contains the shared wire values and navigation parser.

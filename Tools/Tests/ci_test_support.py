@@ -32,7 +32,6 @@ class GitRepository:
             self.root / "Tools/ci-validation-jobs.json",
         )
         self.write(".circleci/continue.yml", "version: 2.1\n")
-        self.write("MrReview/Tools/test.rb", "# host suite\n")
         self.write("README.md", "Original documentation\n")
         self.write("app.py", "original = True\n")
         self.base = self.commit()

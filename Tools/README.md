@@ -220,11 +220,9 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 ### Mr Review changes
 
-This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
-
 If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
-- GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
+- GitHub checks guidance, lint, attribution and architecture. It runs the [Mac checks](../MrReview/Tools/test.rb) and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
@@ -382,7 +380,9 @@ It evaluates the Swift package manifest but runs no checks, project generation, 
 JSON reports preserve paths containing spaces and newlines.
 Preview supports affected selection only; explicit bundle and test filters remain execution options.
 
-Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
+For a [Mr Review change](#mr-review-changes), the affected command follows the workspace graph and also selects `MrReviewHostTests`. A standalone service change can finish without a simulator. Changes to shared API or storage sources also exercise their app consumers. Focused iOS runs use smaller schemes. Reuse builds with `--no-build` only for the same scheme. Full CI artifacts retain the aggregate schemes.
+
+Install the locked npm dependencies before running the Mr Review host suite. It installs the matching Chromium headless shell and runs the renderer, Swift packages and live command tests. Run just that suite with `./test MrReviewHostTests`. Use `--base` with the parent branch when developing on a stack. The default comparison with main includes earlier layers.
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 

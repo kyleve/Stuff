@@ -1,20 +1,37 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-private func ordinaryTestScheme(name: String, tests: [TargetReference]) -> Scheme {
-    let hostsAndApps = [
-        appTarget("Where"),
-        appTarget("MrReview"),
-        appTarget("RegionViewer"),
-        sharedTarget("StuffTestHost"),
-        appTarget("BroadwayCatalog"),
-    ]
-    return .scheme(
+private let hostsAndApps = [
+    appTarget("Where"),
+    appTarget("MrReview"),
+    appTarget("RegionViewer"),
+    sharedTarget("StuffTestHost"),
+    appTarget("BroadwayCatalog"),
+]
+
+private func ordinaryTestScheme(
+    name: String,
+    tests: [TargetReference],
+    hosts: [TargetReference] = hostsAndApps,
+) -> Scheme {
+    .scheme(
         name: name,
         shared: true,
-        buildAction: .buildAction(targets: hostsAndApps + tests),
+        buildAction: .buildAction(targets: hosts + tests),
         testAction: .targets(
             tests.map { .testableTarget(target: $0, parallelization: .disabled) },
+        ),
+    )
+}
+
+private func snapshotTestScheme(name: String, tests: [TargetReference]) -> Scheme {
+    .scheme(
+        name: name,
+        shared: true,
+        buildAction: .buildAction(targets: tests),
+        testAction: .targets(
+            tests.map { .testableTarget(target: $0) },
+            arguments: .arguments(environmentVariables: snapshotEnvironment),
         ),
     )
 }
@@ -40,14 +57,15 @@ let workspace = Workspace(
     schemes: [
         ordinaryTestScheme(name: "Stuff-iOS-Tests", tests: ordinaryTests),
         ordinaryTestScheme(name: "Stuff-iOS-FullTests", tests: fullTests),
-        .scheme(
-            name: "StuffSnapshotTests",
-            shared: true,
-            buildAction: .buildAction(targets: snapshotTests),
-            testAction: .targets(
-                snapshotTests.map { .testableTarget(target: $0) },
-                arguments: .arguments(environmentVariables: snapshotEnvironment),
-            ),
+        snapshotTestScheme(name: "StuffSnapshotTests", tests: snapshotTests),
+        ordinaryTestScheme(
+            name: "MrReview-iOS-Tests",
+            tests: ordinaryTests.filter { $0.targetName.hasPrefix("MrReview") },
+            hosts: [appTarget("MrReview"), sharedTarget("StuffTestHost")],
+        ),
+        snapshotTestScheme(
+            name: "MrReviewSnapshotTests",
+            tests: snapshotTests.filter { $0.targetName.hasPrefix("MrReview") },
         ),
     ],
 )

@@ -127,6 +127,37 @@ class CommandTest
     check(header&.bytes == [129, 7] && connection.read(7) == 'refresh', 'Expected a content-free change hint')
   end
 
+  def native_transport(pair)
+    # Keep SwiftPM's standalone host graph independent of app-only targets.
+    # Compile the real URLSession client with the exact same wire package.
+    package = File.join(File.dirname(@checkout), 'NativeTransport')
+    sources = File.join(package, 'Sources', 'Probe')
+    FileUtils.mkdir_p(sources)
+    File.symlink(File.join(ROOT, 'MrReview', 'API'), File.join(package, 'API'))
+    %w[Pairing.swift Transport.swift].each do |name|
+      FileUtils.cp(File.join(ROOT, 'MrReview', 'MrReviewCore', 'Sources', name), sources)
+    end
+    FileUtils.cp(File.join(__dir__, 'LiveTransport.swift'), sources)
+    File.write(File.join(package, 'Package.swift'), <<~SWIFT)
+      // swift-tools-version: 6.2
+      import PackageDescription
+      let package = Package(
+          name: "NativeTransport", platforms: [.macOS(.v26)],
+          dependencies: [.package(path: "API")],
+          targets: [.executableTarget(name: "Probe", dependencies: [.product(name: "MrReviewAPI", package: "API")])]
+      )
+    SWIFT
+    system('swift', 'build', '--package-path', package, exception: true)
+    original = File.binread(@draft)
+    begin
+      binary = File.join(package, '.build', 'debug', 'Probe')
+      _, failure, result = Open3.capture3(binary, @draft, stdin_data: JSON.generate(pair))
+      check(result.success?, failure)
+    ensure
+      File.binwrite(@draft, original)
+    end
+  end
+
   def run
     help, _, status = Open3.capture3({ 'PATH' => '/usr/bin:/bin' }, WRAPPER, '--help', chdir: @checkout)
     check(status.success? && help.include?('serve'), 'Early help failed')
@@ -156,6 +187,7 @@ class CommandTest
     pair = JSON.parse(command('pair', '--plan', PLAN))
     @pin, @token = pair.values_at('fingerprint', 'token')
     check(pair.fetch('endpoint') == "https://127.0.0.1:#{@port}", 'Incorrect endpoint')
+    native_transport(pair)
     inventory = JSON.parse(command('list'))
     check(inventory.length == 2, 'Expected two plans')
     first, other = inventory
@@ -265,4 +297,4 @@ class CommandTest
   end
 end
 
-Timeout.timeout(180) { Dir.mktmpdir { |directory| CommandTest.new(directory).run } }
+Timeout.timeout(300) { Dir.mktmpdir { |directory| CommandTest.new(directory).run } }
