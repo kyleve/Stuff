@@ -33,6 +33,16 @@ struct PendingRequests: View {
                         Text("Edits started")
                     }
                     if reader.canWrite {
+                        if let message = events.first(where: { $0.id == request.id }),
+                           message.isMessage
+                        {
+                            RequestAssignment(
+                                reader: reader,
+                                threadID: id,
+                                request: request,
+                                message: message.body,
+                            )
+                        }
                         Button("Withdraw request", role: .destructive) {
                             reader.submit(.cancel(
                                 recordID: id,

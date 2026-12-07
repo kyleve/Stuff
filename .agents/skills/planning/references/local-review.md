@@ -2,6 +2,10 @@
 
 Use the [checkout commands](../../../../MrReview/Tools/README.md) from a trusted installation. Identify the designated checkout and branch before acting. Check pending disk changes and the linked PRs. If a different checkout may hold unpublished work, reconcile it or obtain the owner’s confirmation of transfer. Preserve its work before switching branches or resetting private state.
 
+## Connect the originating conversation
+
+For an owner who requests [Codex integration](../../../../MrReview/Tools/Codex.md) in a trusted checkout, inspect `agent show Plans/SERIES`. Bind from the originating conversation with `agent bind Plans/SERIES --current` when authorized. Preserve an existing association unless the owner chooses to change it. Never bind a delegate or a read-only fork as the origin. Keep private IDs out of Git. Explain how to ask in a fork, submit a reviewed batch to the original and recover a busy or uncertain handoff. An ACP batch carries the same scope and verification duties as a pasted reference.
+
 ## Read first
 
 At creation and handoff, explain how to open the plan, comment and copy a batch request. On planning, revision, execution, resumption and delegation, inspect the entire series with `./mr-review clearance inputs Plans/SERIES` when it uses local review. Include detached and hidden discussions, earlier resolutions, all effective notes, proposals, uncertain placements and changes since the checkpoint. Keep private output out of Git. If unavailable, inspect the files, report the gap and withhold affected decisions.

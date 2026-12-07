@@ -139,6 +139,9 @@ public struct DiscussionVersion: Codable, Hashable, Sendable {
 
 public struct DiscussionMutation: Codable, Hashable, Sendable, Identifiable {
     public let id: String
+    public let authorizingDigest: String?
+    /// Private consent binding. Never copy the agent selection into Git events.
+    public let agentID: String?
     public let viewed: DiscussionVersion?
     public let action: DiscussionAction
 
@@ -146,8 +149,12 @@ public struct DiscussionMutation: Codable, Hashable, Sendable, Identifiable {
         id: String = UUID().uuidString.lowercased(),
         action: DiscussionAction,
         viewed: DiscussionVersion? = nil,
+        authorizingDigest: String? = nil,
+        agentID: String? = nil,
     ) {
         self.id = id
+        self.authorizingDigest = authorizingDigest
+        self.agentID = agentID
         self.viewed = viewed
         self.action = action
     }
@@ -207,6 +214,7 @@ public struct DiscussionEvent: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let actor: DiscussionActor
     public let timestamp: String
+    public let authorizingDigest: String?
     public let viewed: DiscussionVersion?
     public let action: DiscussionAction
     public let context: DiscussionContext?
@@ -218,12 +226,14 @@ public struct DiscussionEvent: Codable, Hashable, Sendable, Identifiable {
         timestamp: String,
         action: DiscussionAction,
         viewed: DiscussionVersion? = nil,
+        authorizingDigest: String? = nil,
         context: DiscussionContext? = nil,
         follows: String? = nil,
     ) {
         self.id = id
         self.actor = actor
         self.timestamp = timestamp
+        self.authorizingDigest = authorizingDigest
         self.viewed = viewed
         self.action = action
         self.context = context

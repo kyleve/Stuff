@@ -2,17 +2,20 @@ import Foundation
 import MrReviewAPI
 import MrReviewDocuments
 
-/// Both entry points share the same action gate. The portable writer checks
-/// the actor, expected events and assignment again under the series lock.
+/// Standalone local actions cannot start model work or bypass a batch
+/// handoff. The portable writer checks actor and event versions under lock.
 enum DiscussionCommand {
     static let limit = 2 * 1024 * 1024
     static let owner = DiscussionActor.owner("Owner")
 
-    static func check(_ action: DiscussionAction) throws {
+    private static func check(_ action: DiscussionAction) throws {
         switch action {
             case let .post(_, _, handler, _, _, _, _), let .transfer(_, _, _, _, handler):
                 guard handler == .batch else {
-                    throw DiscussionError.invalid("Ask Now is unavailable. Choose Add to Batch.")
+                    throw DiscussionError
+                        .invalid(
+                            "Use an authenticated owner device to request an immediate answer.",
+                        )
                 }
             case .reply, .startEdit, .evidence(_, _, _, .some):
                 throw DiscussionError

@@ -20,7 +20,11 @@ Open **Discussion and guidance** (⇧⌘D) for the current conversation beside a
 
 **Add to batch** leaves work pending until you ask an agent. The owner decides when to resolve a thread and confirms cancellation of outstanding work. Replies keep the version you were reading when you opened the composer, even if you reopen that draft on another device.
 
-In **Review batch**, choose the requests to handle or select **Publication only**. Inspect the branch, plan, discussion, guidance and covered files. Copy the request and paste it into an authorized agent chat to request review and publication. Copying leaves the request pending. If the checkout changes, inspect a fresh preview.
+**Ask now** requests one read-only Codex reply. [Connect the plan on the Mac](../Tools/Codex.md) and start the service with ACP enabled. The confirmation distinguishes a copy of the linked planning conversation from an explicitly configured fresh session. Check this before sending. Codex receives the passage and recent messages. It can inspect tracked text files, including edits saved in this checkout, and share context with its configured provider. A change to the connection requires fresh permission.
+
+The thread shows the job separately from the save receipt. You can retry a failed answer, withdraw the request or move it between the immediate worker and the batch. Check edits already underway before clearing an interruption warning.
+
+In **Review batch**, choose the requests to handle or select **Publication only**. Inspect the branch, plan, discussion, guidance and covered files. Send the approved batch to the linked Codex conversation from the Mac, or copy the request and paste it into an authorized planning chat. The app confirms copying. Check the conversation for delivery before sending the request again. If the checkout changes, inspect a fresh preview.
 
 **Sign-off and completion** shows separate results from the designated Mac checkout, with the checked scope, time, GitHub links and publication evidence. Refresh reads the latest report from the service. Run the [checkout checks](../Tools/README.md) on the Mac when a fresh check is needed. The owner still grants approval. Offline, reconnect and sync outstanding sends before relying on a result.
 

@@ -50,8 +50,11 @@ class DiscussionTransport < CommandTest
     other = JSON.parse(command('list')).find { |entry| entry['series'] == OTHER }
     request("/api/reviews/#{other['id']}/drafts", token: @phone, status: 403)
     request("/api/reviews/#{other['id']}/discussion", token: @phone, post: {}, status: 403)
+    request("#{@path}/answers", status: 403)
     request("#{@path}/clearance", status: 403)
     request("#{@path}/batch", token: @token, post: [], status: 403)
+    availability = request("#{@path}/answers", token: @phone)
+    check(!availability.fetch('available') && availability.fetch('jobs').empty?, 'Unexpected model access')
     immediate = post(@original)
     immediate[:action][:post][:handler] = 'immediate'
     request(@discussion, token: @phone, post: immediate, status: 422)

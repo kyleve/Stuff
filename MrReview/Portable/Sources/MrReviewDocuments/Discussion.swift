@@ -61,6 +61,7 @@ extension PlanLibrary {
         mutation: DiscussionMutation,
         actor: DiscussionActor,
         handler: DiscussionHandler = .batch,
+        admit: (() throws -> Void)? = nil,
         validate: ((ReviewScope) throws -> Void)? = nil,
         beforeInstall: ((ReviewScope, String, DiscussionEvent) throws -> Void)? = nil,
         authorize: () throws -> Void = {},
@@ -83,6 +84,7 @@ extension PlanLibrary {
             return receipt
         }
 
+        try admit?()
         let action = mutation.action
         var follows: String?
         var destination = action.recordID
@@ -204,6 +206,7 @@ extension PlanLibrary {
             timestamp: Date().ISO8601Format(),
             action: action,
             viewed: viewed,
+            authorizingDigest: mutation.authorizingDigest,
             context: context,
             follows: follows,
         )
@@ -301,6 +304,7 @@ extension DiscussionIndex {
               file.handlers[eventID] == handler,
               event.viewed == mutation
                   .messageVersion || (event.viewed == nil && mutation.viewed == nil),
+              event.authorizingDigest == mutation.authorizingDigest,
               try discussionJSON(event.action) == discussionJSON(mutation.action)
         else {
             throw DiscussionError

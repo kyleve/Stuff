@@ -22,18 +22,20 @@ actor Library {
     }
 
     nonisolated let diagnostics: Diagnostics
-    private let documents: PlanLibrary
-    private let store: Checkpoints
+    let documents: PlanLibrary
+    let store: Checkpoints
+    let model: (any AnswerModel)?
+    var runningAnswer: RunningAnswer?
     private let installation: Installation
     private let fingerprint: String
-    private var summaries: [ReviewSummary] = []
+    private(set) var summaries: [ReviewSummary] = []
     private var subscriptions: [UUID: Subscription] = [:]
     private var lastRefresh: Date?
     private let hosting: Bool
-    private var listening = false
+    private(set) var listening = false
     private var stale = false
     private var stopped = false
-    private var state: LibraryState {
+    var state: LibraryState {
         store.current
     }
 
@@ -42,9 +44,11 @@ actor Library {
         identity: Identity,
         initialPort: Int?,
         diagnostics: Diagnostics = .system,
+        model: (any AnswerModel)? = nil,
     ) throws {
-        self.installation = installation
         self.diagnostics = diagnostics
+        self.model = model
+        self.installation = installation
         hosting = initialPort != nil
         documents = try PlanLibrary(root: installation.checkout)
         store = try Checkpoints(
@@ -60,6 +64,7 @@ actor Library {
         next.port = port
         try store.save(next)
         listening = true
+        try refresh()
     }
 
     var isStopped: Bool {
@@ -68,6 +73,7 @@ actor Library {
 
     func shutdown() {
         stopped = true
+        runningAnswer?.task.cancel()
         for subscription in subscriptions.values {
             subscription.continuation.finish()
         }
@@ -85,7 +91,16 @@ actor Library {
         var next = proposed
         var registrations: [String: Registration] = [:]
         var inventory: [ReviewSummary] = []
-        for (series, listing) in try documents.scan().sorted(by: { $0.key < $1.key }) {
+        let listings: [String: SeriesListing]
+        do {
+            listings = try documents.scan()
+        } catch {
+            // A branch change can stop the scan before normal reconciliation.
+            // Stop any current turn as soon as its checkout becomes uncertain.
+            runningAnswer?.task.cancel()
+            throw error
+        }
+        for (series, listing) in listings.sorted(by: { $0.key < $1.key }) {
             let registration: Registration = if let old = state.registrations[series],
                                                 old.identity == listing.identity
             {
@@ -133,16 +148,36 @@ actor Library {
             ).inventoryEntry)
         }
         next.registrations = registrations
+        if listening {
+            reconcileAnswers(&next)
+        }
         try publish(next, inventory: inventory)
+        scheduleAnswer()
         lastRefresh = Date()
         stale = false
         diagnostics.record(.reconciled, started.duration(to: .now))
     }
 
-    private func publish(_ proposed: LibraryState, inventory: [ReviewSummary]) throws {
+    private func answerDigests(
+        _ state: LibraryState,
+        inventory: [ReviewSummary],
+    ) throws -> [String: String] {
+        var digests: [String: String] = [:]
+        for review in inventory {
+            let agent = state.registrations[review.series].flatMap {
+                model?.route(series: review.series, identity: $0.identity)?.publicAgent
+            }
+            digests[review.id] = try (state.answers[review.id] ?? AnswerLedger())
+                .fingerprint(agent: agent)
+        }
+        return digests
+    }
+
+    func publish(_ proposed: LibraryState, inventory: [ReviewSummary]) throws {
         var next = proposed
+        let digests = try answerDigests(proposed, inventory: inventory)
         for index in next.grants.indices {
-            next.grants[index].observe(inventory, drafts: proposed.drafts)
+            next.grants[index].observe(inventory, drafts: proposed.drafts, answers: digests)
         }
         let previous = state.grants
         try store.save(next)
@@ -225,7 +260,6 @@ actor Library {
         mutation: DiscussionMutation,
     ) throws -> DiscussionReceipt {
         let series = try writable(id, token: token)
-        try DiscussionCommand.check(mutation.action)
         var next = state
         if case let .post(_, _, _, draftID, versionID, _, _) = mutation.action {
             try next.drafts[id, default: PrivateDrafts()].apply(.remove(
@@ -233,14 +267,38 @@ actor Library {
                 versionID: versionID,
             ))
         }
+        let permission: ((ReviewScope, String, DiscussionEvent) throws -> Void)? = switch mutation
+            .action
+        {
+            case .post(_, _, .immediate, _, _, _, _), .transfer(_, _, _, _, .immediate):
+                { scope, recordID, event in
+                    try self.permit(
+                        id: id,
+                        token: token,
+                        mutation: mutation,
+                        discussion: scope.discussion,
+                        recordID: recordID,
+                        event: event,
+                    )
+                }
+            default: nil
+        }
         let receipt = try documents.apply(
             series: series,
             mutation: mutation,
             actor: DiscussionCommand.owner,
+            admit: {
+                if permission != nil, self.model == nil {
+                    throw DiscussionError
+                        .invalid("Ask Now is disabled on this Mac. Choose Add to Batch.")
+                }
+            },
+            beforeInstall: permission,
             authorize: { _ = try self.writable(id, token: token) },
         )
         // The verified checkout event remains the receipt after a crash. A
         // retry can recover it even if this checkpoint or response is lost.
+        next.answers = state.answers
         try refresh(proposed: next)
         try writable(id, token: token)
         return receipt
@@ -410,7 +468,11 @@ actor Library {
                     reviewID: id,
                     canWrite: write,
                 )
-                grant.observe(summaries, drafts: state.drafts)
+                try grant.observe(
+                    summaries,
+                    drafts: state.drafts,
+                    answers: answerDigests(state, inventory: summaries),
+                )
                 var next = state
                 next.grants.append(grant)
                 try store.save(next)
@@ -431,7 +493,15 @@ actor Library {
                 var next = state
                 guard next.grants.contains(where: { $0.id == id }) else { throw Access.missing }
                 next.grants.removeAll { $0.id == id }
-                try store.save(next)
+                for (review, ledger) in next.answers {
+                    for (assignment, permission) in ledger.permissions
+                        where permission.grantID == id && permission.active
+                    {
+                        next.answers[review]?.permissions[assignment]?.finish(.cancelled)
+                    }
+                }
+                try publish(next, inventory: summaries)
+                scheduleAnswer()
                 for subscription in subscriptions.values
                     where subscription.grantID == id
                 {

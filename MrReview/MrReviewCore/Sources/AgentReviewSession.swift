@@ -2,6 +2,14 @@ import Foundation
 import MrReviewAPI
 
 extension ReviewSession {
+    public func answers(_ reviewID: String) async throws -> ImmediateAnswers {
+        try await ownerRequest(reviewID) { try await $0.answers(reviewID: reviewID, retry: nil) }
+    }
+
+    public func retry(_ retry: ImmediateRetry, reviewID: String) async throws -> ImmediateAnswers {
+        try await ownerRequest(reviewID) { try await $0.answers(reviewID: reviewID, retry: retry) }
+    }
+
     public func previewBatch(_ reviewID: String, requestIDs: [String]) async throws -> ReviewBatch {
         try await ownerRequest(reviewID) { try await $0.previewBatch(
             reviewID: reviewID,

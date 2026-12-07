@@ -6,7 +6,13 @@ module MrReviewLauncher
   HELP = <<~HELP
     Usage: ./mr-review [--checkout ABSOLUTE_PATH] COMMAND
 
-    serve [--port PORT]              Serve all plans over HTTPS on 127.0.0.1 (default 8787)
+    agent bind Plans/SERIES (--current | --thread CODEX_UUID | --fresh)
+                                     Trust this checkout for Codex. Link a conversation or use fresh sessions
+    agent show|unbind Plans/SERIES   Inspect or remove the private connection
+    agent batch Plans/SERIES --request ID --acp ABSOLUTE_PATH
+                                     Send an approved batch to the linked conversation with workspace writes
+    serve [--port PORT] [--acp ABSOLUTE_PATH]
+                                     Serve all plans over HTTPS on 127.0.0.1 (default 8787)
     status                           Show local readiness and registration
     pair [--plan SERIES] [--write]   Pair read-only by default. --write grants owner access
     grants                           List paired grant IDs
@@ -62,6 +68,12 @@ module MrReviewLauncher
     Dir.chdir(root)
     return 1 unless system(*build, out: $stderr)
 
+    if args.include?('--acp')
+      ENV['MR_REVIEW_CODEX_WRAPPER'] = File.join(tools, 'ACP', 'review-codex')
+      ENV['MR_REVIEW_CODEX'] ||= ENV.fetch('PATH').split(File::PATH_SEPARATOR)
+                                    .select { |dir| dir.start_with?('/') }
+                                    .map { |dir| File.join(dir, 'codex') }.find { |path| File.executable?(path) }
+    end
     exec(File.join(scratch, 'debug', 'mr-review'), checkout, *args)
   end
 
@@ -69,8 +81,23 @@ module MrReviewLauncher
     command, *rest = args
     case command
     when 'serve'
-      rest.empty? || (rest.length == 2 && rest[0] == '--port' && rest[1].match?(/\A[1-9]\d{0,4}\z/) &&
-        (1024..65_535).cover?(rest[1].to_i))
+      return false unless options?(['serve', *rest], %w[--port --acp], [])
+
+      flags = rest.each_slice(2).to_h
+      port = flags['--port']
+      (!flags['--acp'] || flags['--acp'].start_with?('/')) &&
+        (!port || (port.match?(/\A[1-9]\d{0,4}\z/) && (1024..65_535).cover?(port.to_i)))
+    when 'agent'
+      case rest.first
+      when 'show', 'unbind'
+        rest.length == 2
+      when 'bind'
+        (rest.length == 3 && %w[--fresh --current].include?(rest.last)) || options?(rest.drop(1), %w[--thread], %w[--thread])
+      when 'batch'
+        options?(rest.drop(1), %w[--request --acp], %w[--request --acp])
+      else
+        false
+      end
     when 'pair'
       rest.pop if rest.last == '--write'
       rest.empty? || (rest.length == 2 && rest.first == '--plan' && !rest.last.empty?)

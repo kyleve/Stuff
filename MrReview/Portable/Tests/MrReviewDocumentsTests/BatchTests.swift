@@ -111,3 +111,53 @@ private func answer(_ id: String, viewed: DiscussionVersion) -> DiscussionMutati
             .read().content.digest)
     }
 }
+
+@Test func approvalCallbackPinsAssignmentBeforeInstallationAndIsSkippedOnReplay() throws {
+    try withCheckout { fixture in
+        let library = try PlanLibrary(root: fixture.root)
+        let operation = try DiscussionMutation(
+            action: fixture.post(fixture.target(), handler: .immediate),
+            authorizingDigest: fixture.discussion().digest,
+        )
+        let receipt = try library.apply(
+            series: fixture.name,
+            mutation: operation,
+            actor: .owner("Owner"),
+            beforeInstall: { scope, id, event in
+                #expect(scope.discussion.threads.isEmpty)
+                #expect(scope.discussion.digest == operation
+                    .authorizingDigest)
+                #expect(id == operation.id && event.id == operation.id)
+            },
+        )
+        #expect(receipt.eventID == operation.id)
+        let replay = try library.apply(
+            series: fixture.name,
+            mutation: operation,
+            actor: .owner("Owner"),
+            beforeInstall: { _, _, _ in
+                Issue.record("A recovered receipt must not grant permission again.")
+            },
+        )
+        #expect(replay.replayed)
+        #expect(throws: DiscussionError.self) {
+            try library.apply(
+                series: fixture.name,
+                mutation: .init(id: operation.id, action: operation.action),
+                actor: .owner("Owner"),
+            )
+        }
+        let id = receipt.recordID
+        let reply = try answer(id, viewed: .init(digest: fixture.read().content.digest))
+        #expect(throws: DiscussionError.self) {
+            try library.apply(
+                series: fixture.name,
+                mutation: reply,
+                actor: .agent("Immediate"),
+                handler: .immediate,
+                validate: { _ in throw DiscussionError.forbidden("Revoked before append.") },
+            )
+        }
+        #expect(try fixture.discussion().threads.first?.pending.count == 1)
+    }
+}

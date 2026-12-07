@@ -33,7 +33,7 @@ struct BatchConfirmation: View {
                 }
                 Section("What the push can share") {
                     Text(
-                        "The preview covers the whole series, including unselected discussion. The agent checks Git for the exact changes before publication.",
+                        "The preview covers the whole series, including unselected discussion and immediate replies. The agent checks Git for the exact changes before publication.",
                     )
                     DisclosureGroup("Discussion and guidance (\(preview.inputs.records.count))") {
                         ForEach(preview.inputs.records) { record in
@@ -82,7 +82,7 @@ private struct BatchDelivery: View {
             if reader.canPreviewBatch, let request = preview.request(current: reader.batchInputs) {
                 Text(request).font(.footnote).textSelection(.enabled)
                 Text(
-                    "Paste the request into your planning chat. Check the conversation before sending it again.",
+                    "Paste the request into your planning chat, or use the Mac command to send it to the linked Codex conversation. Check the conversation before sending it again.",
                 )
                 Button("Copy batch request") {
                     guard reader.canPreviewBatch,

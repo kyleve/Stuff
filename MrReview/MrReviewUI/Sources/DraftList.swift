@@ -101,14 +101,18 @@ private struct SavedVersion: View {
     let refused: DiscussionMutation
 
     var body: some View {
-        if case let .post(_, _, _, draft, version, _, _) = refused.action {
+        if case let .post(_, _, handler, draft, version, _, _) = refused.action {
             ForEach(reader.discussion?.threads ?? []) { thread in
                 ForEach(thread.events) { event in
-                    if case let .post(_, _, _, otherDraft, otherVersion, _, _) = event.action,
+                    if case let .post(_, _, saved, otherDraft, otherVersion, _, _) = event.action,
                        draft == otherDraft, version == otherVersion
                     {
                         EventText(event: event)
-                        Button("Open saved message") {
+                        let pending = thread.pending
+                            .contains { $0.id == event.id && $0.handler != handler }
+                        Button(pending && handler != saved ?
+                            "Open saved request to change who answers" : "Open saved message")
+                        {
                             reader.open(.thread(thread.id), reveal: true)
                         }
                     }

@@ -14,6 +14,35 @@
                 layoutTraits: [.phonePortrait],
             )
             SnapshotCase(
+                name: "AskPermission",
+                configurations: sheet,
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                AskConfirmation(
+                    question: "Could a retry save my comment twice?",
+                    agent: ReviewAgent(id: "linked", forksConversation: true),
+                    started: true,
+                ) {}
+                    .reviewRoot()
+            }
+            // Exercise the alternate disclosure at a larger reading size.
+            SnapshotCase(
+                name: "AskFresh",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    dynamicTypes: [.accessibility2],
+                    layoutTraits: [.phonePortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                AskConfirmation(
+                    question: "Could a retry save my comment twice?",
+                    agent: ReviewAgent(id: "fresh", forksConversation: false),
+                    started: false,
+                ) {}
+                    .reviewRoot()
+            }
+            SnapshotCase(
                 name: "BatchPublication",
                 configurations: sheet,
                 settle: .settledAtLeast(minDuration: 0.6),

@@ -62,7 +62,11 @@ struct DeviceGrant: Codable, Equatable {
         reviewID == nil || reviewID == id
     }
 
-    mutating func observe(_ summaries: [ReviewSummary], drafts: [String: PrivateDrafts] = [:]) {
+    mutating func observe(
+        _ summaries: [ReviewSummary],
+        drafts: [String: PrivateDrafts] = [:],
+        answers: [String: String] = [:],
+    ) {
         let allowed = summaries.filter { permits($0.id) }.map { summary in
             ReviewSummary(
                 id: summary.id,
@@ -78,6 +82,7 @@ struct DeviceGrant: Codable, Equatable {
                 draftsDigest: canWrite ? drafts[summary.id]?.fingerprint : nil,
                 discussionIssue: summary.discussionIssue,
                 seriesIdentity: summary.seriesIdentity,
+                answersDigest: canWrite ? answers[summary.id] : nil,
                 clearanceDigest: canWrite ? summary.clearanceDigest : nil,
             )
         }
@@ -125,6 +130,7 @@ struct LibraryState: Codable, Equatable {
     /// Retain drafts for retired registrations. Only the local operator can
     /// recover those, even if a new plan takes the same path.
     var drafts: [String: PrivateDrafts] = [:]
+    var answers: [String: AnswerLedger] = [:]
 }
 
 enum Access: Error {

@@ -1,20 +1,118 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
+import TestHostSupport
 import Testing
 
 @MainActor
 struct ReviewActivityTests {
+    @Test func loadingOrReopeningAnImportedThreadNeverAuthorizesAnAnswer() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        await reader.refreshActivity()
+        reader.open(.thread("thread"), reveal: true)
+        await reader.reload()
+        #expect(reader.canAsk)
+        #expect(fixture.immediateRetries.isEmpty && fixture.submissions.isEmpty)
+        let action = DiscussionAction.transfer(
+            threadID: "thread",
+            requestID: "request",
+            assignmentID: "previous",
+            openingID: "opening",
+            handler: .immediate,
+        )
+        let permission = try #require(reader.answerAuthorization)
+        reader.submit(action, permission: permission)
+        try await waitForAsync { !reader.sending }
+        #expect(fixture.submissions.count == 1)
+        #expect(fixture.submissions.first?.authorizingDigest == permission.discussionDigest)
+        #expect(fixture.submissions.first?.agentID == permission.agent.id)
+        #expect(fixture.submissions.first?.action == action)
+    }
+
+    @Test func lostImmediateRetryUsesOnePermissionAndRefusesChangedContext() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        await reader.refreshActivity()
+        let permission = try #require(reader.answerAuthorization)
+        let job = ImmediateAnswer(
+            threadID: "thread",
+            requestID: "request",
+            assignmentID: "assignment",
+            openingID: "opening",
+            state: .failed,
+            message: "Try again",
+        )
+        fixture.loseRetryResponse = true
+        reader.retryAnswer(job, permission: permission)
+        try await waitForAsync { !reader.activity.retrying }
+        #expect(reader.error != nil)
+        fixture.loseRetryResponse = false
+        reader.retryAnswer(job, permission: permission)
+        try await waitForAsync { !reader.activity.retrying }
+        #expect(fixture.immediateRetries.count == 2)
+        #expect(fixture.immediateRetries.first == fixture.immediateRetries.last)
+        #expect(fixture.immediateRetries.first?.agentID == permission.agent.id)
+        reader.discussion = ReviewDiscussion(digest: "changed")
+        reader.retryAnswer(job, permission: permission)
+        #expect(!reader.activity.retrying)
+        #expect(fixture.immediateRetries.count == 2)
+    }
+
+    @Test func aReboundConversationRequiresFreshConsentEvenWhenTheModeLooksIdentical() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        await reader.refreshActivity()
+        let old = try #require(reader.answerAuthorization)
+        let move = DiscussionAction.transfer(
+            threadID: "thread",
+            requestID: "question",
+            assignmentID: "batch",
+            openingID: "opening",
+            handler: .immediate,
+        )
+        let job = ImmediateAnswer(
+            threadID: "thread",
+            requestID: "question",
+            assignmentID: "assignment",
+            openingID: "opening",
+            state: .failed,
+            message: "Retry",
+        )
+        fixture.loseRetryResponse = true
+        reader.retryAnswer(job, permission: old)
+        try await waitForAsync { !reader.activity.retrying }
+
+        fixture.agent = ReviewAgent(id: "rebound", forksConversation: true)
+        await reader.refreshActivity()
+        reader.submit(move, permission: old)
+        reader.retryAnswer(job, permission: old)
+        #expect(!reader.sending && !reader.activity.retrying)
+        #expect(fixture.submissions.isEmpty && fixture.immediateRetries.count == 1)
+
+        fixture.loseRetryResponse = false
+        let current = try #require(reader.answerAuthorization)
+        reader.retryAnswer(job, permission: current)
+        try await waitForAsync { !reader.activity.retrying }
+        #expect(fixture.immediateRetries.count == 2)
+        #expect(fixture.immediateRetries.last?.agentID == "rebound")
+        #expect(fixture.immediateRetries.last?.id != fixture.immediateRetries.first?.id)
+
+        fixture.agent = nil
+        await reader.refreshActivity()
+        #expect(!reader.canAsk)
+    }
+
     @Test func changesAndDisconnectionInvalidateTheDisplayedCheck() async {
         let fixture = DiscussionFixture()
         let reader = fixture.reader()
         await reader.refreshActivity()
-        #expect(reader.hasCurrentCheck)
+        #expect(reader.hasCurrentCheck && reader.canAsk)
         reader.discussion = ReviewDiscussion(guidanceDigest: "new guidance")
         #expect(!reader.hasCurrentCheck)
         reader.discussion = fixture.value
         fixture.connection = .interrupted(URLError(.notConnectedToInternet))
-        #expect(!reader.hasCurrentCheck)
+        #expect(!reader.hasCurrentCheck && !reader.canAsk)
     }
 
     @Test func onlyGitHubReviewURLsBecomeActionsInTheReport() {
@@ -28,6 +126,31 @@ struct ReviewActivityTests {
         #expect(message.runs.compactMap { $0.link?.absoluteString } == [
             "https://github.com/example/repo/pull/11#discussion_r1",
         ])
+    }
+
+    @Test func askingPinsTheDisplayedDigestAndNeverSendsAChangedDraft() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        await reader.refreshActivity()
+        try reader.reply(to: #require(fixture.value.threads.first))
+        let editor = try #require(reader.composer)
+        let old = editor.versionID
+        editor.form.body = "Does retry keep the original?"
+        try await waitForAsync { editor.current != nil }
+        let permission = try #require(reader.answerAuthorization)
+        reader.ask(editor, version: old, permission: permission)
+        reader.ask(
+            editor,
+            version: editor.versionID,
+            permission: AnswerAuthorization(agent: permission.agent, discussionDigest: "different"),
+        )
+        #expect(!reader.sending && fixture.submissions.isEmpty)
+        reader.ask(editor, version: editor.versionID, permission: permission)
+        try await waitForAsync { !reader.sending }
+        #expect(fixture.submissions.count == 1)
+        #expect(fixture.submissions.first?.authorizingDigest == permission.discussionDigest)
+        #expect(fixture.submissions.first?.agentID == permission.agent.id)
+        #expect(fixture.submissions.first?.action == editor.action(.immediate))
     }
 
     @Test(arguments: ["checkout", "draft", "history", "discussion", "guidance"])

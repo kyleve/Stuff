@@ -13,6 +13,7 @@ protocol ReviewTransport: Sendable {
     func evidence(reviewID: String, digest: String) async throws -> Data
     func send(reviewID: String, mutation: DiscussionMutation) async throws -> DiscussionReceipt
     func drafts(reviewID: String, change: ReviewDraftChange?) async throws -> [ReviewDraft]
+    func answers(reviewID: String, retry: ImmediateRetry?) async throws -> ImmediateAnswers
     func previewBatch(reviewID: String, requestIDs: [String]) async throws -> ReviewBatch
     func clearance(reviewID: String) async throws -> ReviewClearance
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
@@ -254,6 +255,14 @@ final class PairedTransport: ReviewTransport {
             ["reviews", reviewID, "assets", assetID],
             query: selector(digest, revision),
         ).data
+    }
+
+    func answers(reviewID: String, retry: ImmediateRetry?) async throws -> ImmediateAnswers {
+        let result = try await exchange(
+            ["reviews", reviewID, "answers"],
+            body: retry.map { try JSONEncoder().encode($0) },
+        )
+        return try JSONDecoder().decode(ImmediateAnswers.self, from: result.data)
     }
 
     func previewBatch(reviewID: String, requestIDs: [String]) async throws -> ReviewBatch {

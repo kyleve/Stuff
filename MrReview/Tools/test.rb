@@ -9,4 +9,5 @@ system('swift', 'test', '--package-path', 'MrReview/API', exception: true)
 %w[Portable Tools].each do |package|
   system('swift', 'test', '--package-path', "MrReview/#{package}", '--disable-automatic-resolution', exception: true)
 end
+system('python3', '-I', 'MrReview/Tools/ACP/test.py', exception: true)
 system('ruby', 'MrReview/Tools/Tests/command_test.rb', exception: true)

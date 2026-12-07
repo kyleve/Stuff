@@ -48,6 +48,7 @@ public struct ReviewBatch: Codable, Hashable, Sendable, Identifiable {
         self.guidanceDigest = guidanceDigest
     }
 
+    /// A pasted request and an ACP turn convey exactly the same authority.
     public func handoff(series: String) -> String? {
         guard let registration, issues.isEmpty else { return nil }
         let intent = requestIDs.isEmpty

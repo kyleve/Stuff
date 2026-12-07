@@ -55,6 +55,18 @@ struct DiscussionForm: View {
                     Button("Add to batch") { send(.batch) }
                         .keyboardShortcut(.return, modifiers: .command)
                         .disabled(!ready)
+                    let version = editor.versionID
+                    AskButton(
+                        title: "Ask now",
+                        question: editor.form.body,
+                        permission: reader.answerAuthorization,
+                    ) { permission in
+                        reader.ask(editor, version: version, permission: permission)
+                    }
+                    .disabled(!ready)
+                    if !reader.canAsk {
+                        AnswerAvailability(reader: reader)
+                    }
                 } else {
                     Button(editor.form.title) { send(.batch) }.disabled(!ready)
                 }

@@ -14,6 +14,9 @@ struct ThreadDetail: View {
             ForEach(thread.events) { event in
                 EventText(event: event)
                 EventLinks(reader: reader, event: event)
+                if event.isMessage {
+                    AnswerHistory(reader: reader, threadID: thread.id, messageID: event.id)
+                }
                 if reader.canWrite, event.isMessage {
                     Button("Promote to guidance") {
                         let original = thread.events.prefix { $0.id != event.id }

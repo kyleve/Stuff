@@ -17,7 +17,7 @@ The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
 ## Discuss a plan
 
-Open the [native reader](../MrReview/README.md#leave-a-comment) in the designated checkout. Select text or a figure. Save advice as guidance or collect items for a batch. Copy the reviewed batch request into an authorized agent chat when ready. State whether to edit or only publish. A reply leaves resolution with you.
+Open the [native reader](../MrReview/README.md#leave-a-comment) in the designated checkout. Select text or a figure. Save advice as guidance, ask a question immediately when enabled, or collect items for a batch. Copy the reviewed batch request into an authorized agent chat when ready. State whether to edit or only publish. A reply leaves resolution with you.
 
 Threads, guidance, original evidence and proposed decisions live beside the plan in `review/`. Private drafts, permissions and batch references stay on the devices. Inspect the Git diff before publishing. Keep local and GitHub review separate and [check both decisions](../MrReview/Tools/Clearance.md) before sign-off or completion.
 

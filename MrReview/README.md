@@ -33,9 +33,11 @@ Select a passage or use the action on a figure. Check the quoted text and placem
 
 To leave advice without opening a thread, add guidance. Agents can propose a requirement. Only the owner can adopt it. See the [command guide](Tools/README.md) to inspect or change a discussion with the app closed.
 
-## Request a batch review
+## Get an answer or request review
 
-Review the batch preview and copy its reference to the planning agent. A copied request waits for you to deliver it. Check for unfinished edits before publishing. See the [command guide](Tools/README.md) and [how to check sign-off and completion](Tools/Clearance.md). The latter combines local evidence with a separate, read-only GitHub check.
+[Link the originating Codex conversation](Tools/Codex.md) on the Mac. **Ask now** can then investigate the checkout in a read-only copy of that conversation while you keep working. The answer goes into the selected thread. You can also explicitly configure fresh Codex sessions.
+
+For edits or publication, inspect the batch and send the approved reference to the original conversation. Paste it there or resume it through the Mac command. Copying alone leaves it pending. Check unfinished edits after moving a question. See [sign-off and completion](Tools/Clearance.md) for the separate GitHub and local checks.
 
 ## Read a previous review
 

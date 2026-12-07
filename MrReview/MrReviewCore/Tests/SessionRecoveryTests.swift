@@ -153,6 +153,14 @@ private actor Script: ReviewTransport {
         return revisions
     }
 
+    func answers(
+        reviewID _: String,
+        retry _: ImmediateRetry?,
+    ) async throws -> ImmediateAnswers {
+        throw ReviewClientError
+            .unavailable
+    }
+
     func previewBatch(
         reviewID _: String,
         requestIDs _: [String],
@@ -242,10 +250,10 @@ struct SessionRecoveryTests {
             let mutation = DiscussionMutation(action: .post(
                 anchor: .init(page: "p", blockID: "b", digest: "a"),
                 body: "First",
-                handler: .batch,
+                handler: .immediate,
                 draftID: "d",
                 versionID: "a",
-            ))
+            ), authorizingDigest: "discussion", agentID: "approved-fork")
             try await session.submit(mutation, reviewID: "one", draft: a)
             await session.refresh()
             #expect(session.outbox("one").localVersionIDs == ["a", "b"])
@@ -259,6 +267,7 @@ struct SessionRecoveryTests {
             let next = ReviewSession(store: store, vault: vault, connect: { _ in script })
             try await next.restore()
             #expect(next.outbox("one").drafts == [a, b])
+            #expect(next.outbox("one").pending.first?.agentID == "approved-fork")
             await script.enqueue(page)
             await script.enqueue(page)
             await next.refresh()

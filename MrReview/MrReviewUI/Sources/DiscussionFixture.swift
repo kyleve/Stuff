@@ -136,6 +136,23 @@
             ReviewOutbox()
         }
 
+        var available = true
+        var agent: ReviewAgent? = ReviewAgent(id: "linked", forksConversation: true)
+        var immediateRetries: [ImmediateRetry] = []
+        var loseRetryResponse = false
+
+        func answers(_: String) async throws -> ImmediateAnswers {
+            ImmediateAnswers(available: available, jobs: [], agent: agent)
+        }
+
+        func retry(_ retry: ImmediateRetry, reviewID: String) async throws -> ImmediateAnswers {
+            immediateRetries.append(retry)
+            if loseRetryResponse {
+                throw URLError(.networkConnectionLost)
+            }
+            return try await answers(reviewID)
+        }
+
         func clearance(_: String) async throws -> ReviewClearance {
             report
         }

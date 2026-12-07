@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""Resume one requested turn without starting an unrelated saved goal."""
+
+import os
+import sys
+
+executable = os.environ["MR_REVIEW_CODEX"]
+if not os.path.isabs(executable) or sys.argv[1:] != ["app-server"]:
+    sys.exit("Expected the trusted Codex app server.")
+os.execv(executable, [executable, "-c", "features.goals=false", "app-server"])

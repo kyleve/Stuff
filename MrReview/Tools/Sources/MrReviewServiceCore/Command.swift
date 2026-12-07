@@ -29,21 +29,28 @@ public enum HostCommand {
     static func execute(_ args: [String], installation: Installation) async throws -> Data? {
         let command: LocalCommand
         switch args.first {
+            case "agent": return try await AgentCommand.run(args, installation: installation)
             case "clearance": return try ClearanceCommand.run(args, installation: installation)
             case "batch": return try BatchCommand.run(args, checkout: installation.checkout)
             case "serve":
-                var port = 8787
-                if args.count != 1 {
-                    guard args.count == 3, args[1] == "--port", let value = Int(args[2]),
-                          (1024 ... 65535).contains(value) else { throw Access.invalid }
-                    port = value
-                }
+                let options = try Options(args.dropFirst(), allowed: ["--port", "--acp"])
+                guard let port = Int(options["--port"] ?? "8787"),
+                      (1024 ... 65535).contains(port) else { throw Access.invalid }
+                let agent = try options["--acp"].map { try CodexAgent(
+                    installation: installation,
+                    adapter: $0,
+                ) }
                 guard let lock = try installation.lock()
                 else {
                     throw HostProblem("A process already owns this registration. Check status.")
                 }
                 defer { withExtendedLifetime(lock) {} }
-                try await serve(installation: installation, lock: lock, port: port)
+                try await serve(
+                    installation: installation,
+                    lock: lock,
+                    port: port,
+                    agent: agent,
+                )
                 return nil
             case "export-drafts" where args.count == 1:
                 guard let lock = try installation.lock() else {
@@ -128,7 +135,12 @@ public enum HostCommand {
         return try await library.perform(command)
     }
 
-    private static func serve(installation: Installation, lock: Ownership, port: Int) async throws {
+    private static func serve(
+        installation: Installation,
+        lock: Ownership,
+        port: Int,
+        agent: CodexAgent?,
+    ) async throws {
         // Framework diagnostics may contain request paths or credentials.
         // Emit only fixed, operation-level events through the service logger.
         let logger = Logging.Logger(label: "mr-review") { _ in SwiftLogNoOpLogHandler() }
@@ -138,6 +150,7 @@ public enum HostCommand {
                 installation: installation,
                 identity: identity,
                 initialPort: port,
+                model: agent,
             )
             try await library.refresh()
             let control = try Control(path: installation.socket)

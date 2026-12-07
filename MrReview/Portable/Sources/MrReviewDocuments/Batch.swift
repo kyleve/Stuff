@@ -260,6 +260,42 @@ extension PlanLibrary {
         }
     }
 
+    /// Recheck the private preview before giving the original agent a turn.
+    /// A partial pass requires reconciliation, even if the remaining items look unchanged.
+    public func validateBatchDispatch(
+        series: String,
+        requestID: String,
+        head: String?,
+        reserve: Bool,
+    ) throws -> ReviewBatch {
+        try withReviewScope(series: series) { current in
+            let store = try BatchStore(admin: FileTree(root: checkout.git), id: requestID)
+            let report = try store.inspect(current, root: directory(series: series))
+            guard store.saved.head == head, report.batch.issues.isEmpty,
+                  report.batch.latestEvents == current.latestEvents
+            else {
+                throw DiscussionError
+                    .conflict(
+                        "The reviewed batch changed. Inspect a new preview before sending it.",
+                    )
+            }
+            // An interrupted agent may already have edited files. Keep this
+            // receipt with the request across app resets and changed bindings.
+            let marker = "acp-dispatched"
+            guard try !store.directory.exists(marker, directory: false) else {
+                throw DiscussionError
+                    .conflict(
+                        "This batch may already have been sent. Inspect Codex and the checkout before requesting another preview.",
+                    )
+            }
+            if reserve {
+                try store.directory.writeNew(marker, bytes: Data())
+                try store.directory.syncDirectory()
+            }
+            return report.batch
+        }
+    }
+
     public func applyBatch(
         series: String,
         requestID: String,

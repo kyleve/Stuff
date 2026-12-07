@@ -15,6 +15,8 @@ protocol DiscussionSession: AnyObject {
     func submit(_ mutation: DiscussionMutation, reviewID: String, draft: ReviewDraft?) async throws
     func retryPending(_ id: String, reviewID: String) async throws
     func discardPending(_ id: String, reviewID: String) async throws
+    func answers(_ reviewID: String) async throws -> ImmediateAnswers
+    func retry(_ retry: ImmediateRetry, reviewID: String) async throws -> ImmediateAnswers
     func clearance(_ reviewID: String) async throws -> ReviewClearance
     func previewBatch(_ reviewID: String, requestIDs: [String]) async throws -> ReviewBatch
     func refresh() async
@@ -326,17 +328,33 @@ final class DiscussionReader {
         pickTarget()
     }
 
-    func submit(_ action: DiscussionAction, from editor: DiscussionComposer? = nil) {
+    func submit(
+        _ action: DiscussionAction,
+        from editor: DiscussionComposer? = nil,
+        permission: AnswerAuthorization? = nil,
+    ) {
         guard canWrite, !sending, editor == nil || editor?.current != nil else { return }
+        if let permission, !accepts(permission) {
+            return
+        }
         let draft = editor?.current
         // Guided edits have no separate shared-send ID on the wire. Use the
         // immutable draft version as their operation ID across device retries.
         let mutation = if case .post = action {
-            DiscussionMutation(action: action, viewed: editor?.form.viewed)
+            DiscussionMutation(
+                action: action,
+                viewed: editor?.form.viewed,
+                authorizingDigest: permission?.discussionDigest,
+                agentID: permission?.agent.id,
+            )
         } else if let draft {
             DiscussionMutation(id: draft.versionID, action: action)
         } else {
-            DiscussionMutation(action: action)
+            DiscussionMutation(
+                action: action,
+                authorizingDigest: permission?.discussionDigest,
+                agentID: permission?.agent.id,
+            )
         }
         sending = true
         Task {

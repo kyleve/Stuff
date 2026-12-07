@@ -19,13 +19,13 @@ Use one of those commands. If another process occupies the port, leave it runnin
 
 - `read` prints the document map and input checksums. Use this local output to inspect what a grant will share.
 - Paste the **secret** output of `pair` directly into Mr Review. Clear any shared clipboard. Never paste it in chat, Git or a log. Omitting `--plan` grants every plan including unpublished and future ones. Issue one credential per device. Use `grants` and `revoke ID` to withdraw one. Revocation takes effect on the host immediately. Offline copies remain on the device until it reconnects or clears its cache.
-- Pairing is read-only by default. Run `./mr-review pair --plan SERIES --write` only for your own devices. A writer can see private drafts, publish discussion to checkout files, adopt guidance and close or reopen threads as the owner. Revoke old permissions separately.
+- Pairing is read-only by default. Run `./mr-review pair --plan SERIES --write` only for your own devices. A writer can see private drafts, publish discussion to checkout files, adopt guidance and close or reopen threads as the owner. With [Ask now](Codex.md) enabled, even a writer paired to one plan can ask about tracked text across the checkout and the linked conversation. Revoke old permissions separately.
 - Share the output of `link` with a [source fallback](../../Plans/README.md). The app resolves the opaque target only inside an authorized pairing. A stopped registration can still verify a link. An unregistered checkout, missing page or unknown anchor fails without guessing.
 - Stop with Ctrl-C. Closing the app leaves the service running. Restart in the same checkout on the same port to reconnect. After changing ports issue a new pairing and revoke the old one. A port match alone never proves server identity.
 
 ## Discuss a plan
 
-Adding a comment saves it to a readable file in the working checkout. When ready, preview a batch and send its reference to the planning agent. Posting a message alone never commits, pushes or resolves a thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
+Adding a comment saves it to a readable file in the working checkout. Ask for an immediate answer or request a batch when you are ready. Neither posting nor answering commits, pushes or resolves the thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
 
 Local commands use the same verified records with the service running or stopped. Inspect the issues as well as the entries. A partial result cannot establish that review is complete.
 
@@ -61,6 +61,14 @@ Set `request` to the private batch ID from the confirmed handoff. Run `batch sho
 Standalone `guidance apply` and `discussion apply` accept `--series-identity ID` to pin local writes. Use the batch command for assigned replies, edit starts and requested evidence. Use the [shared action definitions](../API/Sources/MrReviewAPI/Discussion.swift) for the JSON shape. Both commands read at most 2 MiB of JSON on standard input. A successful response gives the record and event IDs. After interruption retry the exact input, including its operation ID. If the assignment or target changed, inspect it before doing more work. Use `--owner` instead of `--agent NAME` only for a human owner acting locally. The account is trusted to attribute command writes honestly. A paired device cannot select its role.
 
 The verified checkout event is the durable receipt. A device may lose the response or the Mac may stop before updating its private checkpoint. Retry to recover the receipt. A changed version deliberately sent from the same draft becomes a separate follow-up. Private typing alone creates no discussion. If another editor races a write, inspect the conflicting files reported by the [portable writer](../Portable/README.md) and reconcile them before continuing.
+
+## Ask for an immediate answer
+
+Follow the [Codex and ACP guide](Codex.md) to link a conversation and enable read-only questions on a trusted checkout. Plain `serve` leaves this off. Only an authenticated owner action can request an answer or transfer a question. A copied conversation, pending batch or notification never starts a model request.
+
+Permission lives in the private SwiftData checkpoint. Before installing the event, the host binds the granting device, checkout registration, opening, assignment and exact conversation prefix through that assignment. It checks these again before dispatch and append. One model call runs at a time outside the series lock. The host retains the prepared answer privately across an interrupted append. Restart may repeat a model call. Only a matching verified reply proves delivery.
+
+Moving the assignment, resolving the thread or revoking the authorizing grant suppresses a late answer. A missing permission, unavailable agent or failed request leaves the question visible. Review it before retrying or move it to a batch. A retry names the exact assignment and displayed discussion digest. Reset discards private permissions and clearance watches. Review any still-pending work again after pairing.
 
 ## Review a batch and check a decision
 
@@ -104,6 +112,7 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | `POST /api/reviews/id/discussion` | Apply one owner action and return the verified receipt. Refresh after a conflict. Keep pending text. |
 | `GET /api/reviews/id/discussion/evidence/digest` | Preview the original figure from a verified event using the same image checks and renderer as live assets. |
 | `GET` or `POST /api/reviews/id/drafts` | Writers only. Read the remaining private versions or apply a save or removal and return those versions. |
+| `GET` or `POST /api/reviews/id/answers` | Owner only. Read availability and assignment status, or explicitly authorize a retry of one inspected question. |
 | `POST /api/reviews/id/batch` | Owner only. Save a preview for the supplied array of request IDs and return the private request reference. This does not deliver it. |
 | `GET /api/reviews/id/clearance` | Owner only. Read a dated local result. Configure GitHub checks through the trusted checkout command. |
 | `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or build mismatch. |
@@ -125,6 +134,8 @@ mise exec -- node --test MrReview/Tools/Render/render.test.mjs
 ```
 
 The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and destructive reset of only its temporary installation. It also builds a disposable native client from the app’s actual pairing and transport sources. This checks URLSession certificate pinning, HTTPS content and image reads, live WebSocket refresh, private writes and stale digest rejection without an app signing dependency.
+
+The service tests use a disposable ACP peer for protocol failures and a suspended worker for assignment races. See the [agent guide](Codex.md) for real setup.
 
 ## Name a review revision
 

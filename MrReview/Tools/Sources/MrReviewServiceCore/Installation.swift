@@ -89,6 +89,7 @@ struct Installation: Sendable {
 
     func reset(holding _: Ownership) throws {
         try ClearanceReports.reset(home: home)
+        try AgentBindings(self).reset()
         let fm = FileManager.default
         let retiring = home.appending(path: "retiring")
         if fm.fileExists(atPath: retiring.path) {
