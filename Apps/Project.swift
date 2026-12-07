@@ -354,6 +354,23 @@ let project = Project(
             settings: whereHostSettings(.share),
         ),
         .target(
+            name: "MrReviewUpdates",
+            destinations: [.mac],
+            product: .bundle,
+            bundleId: "com.stuff.mrreview.updates",
+            deploymentTargets: .macOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "NSPrincipalClass": .string("MrReviewUpdates"),
+            ]),
+            sources: .paths(["//MrReview/Tools/MacUpdates/Plugin.swift"]),
+            resources: [.glob(pattern: "//MrReview/Tools/MacUpdates/attribution.json")],
+            dependencies: [.external(name: "Sparkle")],
+            settings: .settings(base: [
+                "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @loader_path/../Frameworks",
+                "SKIP_INSTALL": "YES",
+            ]),
+        ),
+        .target(
             name: "MrReview",
             destinations: [.iPhone, .iPad, .macCatalyst],
             product: .app,
@@ -376,6 +393,7 @@ let project = Project(
             resources: [.glob(pattern: "//MrReview/App/Resources/attribution.json")],
             entitlements: reviewEntitlements,
             dependencies: [
+                .target(name: "MrReviewUpdates", condition: .when([.catalyst])),
                 .external(name: "Inspector"),
                 .external(name: "MrReviewCore"),
                 .external(name: "MrReviewServiceStorage"),

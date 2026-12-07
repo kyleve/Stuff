@@ -3,7 +3,6 @@
 import argparse
 import fcntl
 import hashlib
-import json
 import os
 import plistlib
 import shutil
@@ -13,11 +12,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from sparkle_tools import ensure_tools, sparkle_version
+
 HOME = Path.home() / "Library/Application Support/MrReviewUpdates"
-VERSION = "2.10.1"
-SDK = HOME / f"Sparkle-{VERSION}"
 APP_ID = "com.stuff.mrreview"
-PLUGIN = "MrReviewUpdates"
 NS = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
@@ -68,7 +66,7 @@ def build(team):
     return derived / "Build/Products/Debug-maccatalyst/MrReview.app"
 
 
-def embed(app, stage, number, url):
+def configure_release(app, stage, number, url, sdk):
     contents = app / "Contents"
     info = contents / "Info.plist"
     metadata = plistlib.loads(info.read_bytes())
@@ -88,7 +86,7 @@ def embed(app, stage, number, url):
     # Reuse the exact leaf certificate and Keychain groups selected by Xcode.
     run("codesign", "-d", f"--extract-certificates={stage}/cert", app)
     identity = hashlib.sha1((stage / "cert0").read_bytes()).hexdigest()
-    key = output(SDK / "bin/generate_keys", "--account", APP_ID, "-p").decode().strip()
+    key = output(sdk / "bin/generate_keys", "--account", APP_ID, "-p").decode().strip()
     require(len(key) == 44, "Missing Sparkle public key")
     metadata.update(
         CFBundleVersion=str(number),
@@ -100,65 +98,20 @@ def embed(app, stage, number, url):
     )
     info.write_bytes(plistlib.dumps(metadata))
 
-    framework = contents / "Frameworks/Sparkle.framework"
-    shutil.copytree(SDK / "Sparkle.framework", framework, symlinks=True)
-    version = framework / "Versions/B"
+    bundle = contents / "PlugIns/MrReviewUpdates.bundle"
+    framework = bundle / "Contents/Frameworks/Sparkle.framework"
+    version = framework / "Versions/Current"
     require(
         plistlib.loads((version / "Resources/Info.plist").read_bytes())[
             "CFBundleShortVersionString"
         ]
-        == VERSION,
-        "Unexpected Sparkle version",
+        == sparkle_version(),
+        "Built Sparkle framework does not match the locked release tools",
     )
-    # This unsandboxed app can use Sparkle without its optional XPC services.
+    # Tuist embeds the complete framework for ordinary builds. This unsandboxed
+    # release uses Sparkle's standalone installer and needs neither XPC service.
+    (framework / "XPCServices").unlink()
     shutil.rmtree(version / "XPCServices")
-    credits = contents / "Resources/attribution.json"
-    report = json.loads(credits.read_text())
-    report["credits"].append(
-        dict(
-            name="Sparkle",
-            kind="library",
-            version=VERSION,
-            homepageURL="https://sparkle-project.org/",
-            license=dict(
-                name="MIT and bundled notices", text=(SDK / "LICENSE").read_text()
-            ),
-        )
-    )
-    credits.write_text(json.dumps(report, indent=2) + "\n")
-
-    bundle = contents / f"PlugIns/{PLUGIN}.bundle"
-    binary = bundle / "Contents/MacOS" / PLUGIN
-    binary.parent.mkdir(parents=True)
-    (bundle / "Contents/Info.plist").write_bytes(
-        plistlib.dumps(
-            dict(
-                CFBundleIdentifier=APP_ID + ".updates",
-                CFBundleExecutable=PLUGIN,
-                CFBundlePackageType="BNDL",
-                CFBundleVersion=str(number),
-                NSPrincipalClass=PLUGIN,
-            )
-        )
-    )
-    run(
-        "xcrun",
-        "swiftc",
-        "-emit-library",
-        "-target",
-        "arm64-apple-macos27.0",
-        "-F",
-        SDK,
-        "-framework",
-        "Sparkle",
-        "-Xlinker",
-        "-rpath",
-        "-Xlinker",
-        "@executable_path/../Frameworks",
-        Path(__file__).with_name("Plugin.swift"),
-        "-o",
-        binary,
-    )
     for target in (version / "Autoupdate", version / "Updater.app", framework, bundle):
         run("codesign", "--force", "--sign", identity, "--options", "runtime", target)
     run(
@@ -177,14 +130,14 @@ def embed(app, stage, number, url):
     )
 
 
-def verify(feed):
-    run(SDK / "bin/sign_update", "--account", APP_ID, "--verify", feed)
+def verify(feed, sdk):
+    run(sdk / "bin/sign_update", "--account", APP_ID, "--verify", feed)
 
 
-def check_previous(directory, number, url):
+def check_previous(directory, number, url, sdk):
     previous = directory / "appcast.xml"
     if previous.exists():
-        verify(previous)
+        verify(previous, sdk)
         item = ET.parse(previous).find("./channel/item")
         old = int(item.findtext(NS + "version"))
         require(number > old, f"Choose a build above {old}")
@@ -201,8 +154,8 @@ def check_previous(directory, number, url):
     )
 
 
-def check_release(feed, archive, number, url):
-    verify(feed)
+def check_release(feed, archive, number, url, sdk):
+    verify(feed, sdk)
     item = ET.parse(feed).find("./channel/item")
     require(item.findtext(NS + "version") == str(number), "Wrong release number")
     enclosure = item.find("enclosure")
@@ -212,7 +165,7 @@ def check_release(feed, archive, number, url):
         "Wrong download URL or size",
     )
     run(
-        SDK / "bin/sign_update",
+        sdk / "bin/sign_update",
         "--account",
         APP_ID,
         "--verify",
@@ -233,16 +186,17 @@ def activate(directory, archive, feed):
 
 
 def publish(directory, number, url, notes, team):
+    sdk = ensure_tools()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        check_previous(directory, number, url)
+        check_previous(directory, number, url, sdk)
         with tempfile.TemporaryDirectory(dir=directory) as temp:
             stage = Path(temp)
             app = stage / "MrReview.app"
             run("ditto", build(team), app)
-            embed(app, stage, number, url)
+            configure_release(app, stage, number, url, sdk)
             # Only the newest full archive belongs in the feed. Older downloads
             # stay available for checks that started before the feed switched.
             releases = stage / "release"
@@ -251,7 +205,7 @@ def publish(directory, number, url, notes, team):
             run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive)
             archive.with_suffix(".txt").write_text(notes + "\n")
             run(
-                SDK / "bin/generate_appcast",
+                sdk / "bin/generate_appcast",
                 "--account",
                 APP_ID,
                 "--maximum-deltas",
@@ -262,7 +216,7 @@ def publish(directory, number, url, notes, team):
                 releases,
             )
             feed = releases / "appcast.xml"
-            check_release(feed, archive, number, url)
+            check_release(feed, archive, number, url, sdk)
             activate(directory, archive, feed)
             print(url + archive.name)
     finally:
@@ -280,6 +234,7 @@ def main():
     if args.build < 1 or not args.notes.strip():
         parser.error("Supply a positive build number and release notes")
     try:
+        run("./ide", "--no-open")
         publish(
             args.directory.resolve(),
             args.build,

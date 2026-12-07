@@ -5,6 +5,14 @@ import Testing
 struct MrReviewBundleTests {
     @Test func appBundleHasCreditsAndReviewScenes() throws {
         let bundle = Bundle.main
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+            #expect(bundle.url(
+                forResource: "MrReviewUpdates",
+                withExtension: "bundle",
+                subdirectory: "PlugIns",
+            ) == nil)
+            #expect(bundle.object(forInfoDictionaryKey: "SUFeedURL") == nil)
+        #endif
         let report = try AttributionManifest.load(from: bundle, resource: "attribution")
         #expect(!report.credits.isEmpty)
         let routes = try #require(bundle

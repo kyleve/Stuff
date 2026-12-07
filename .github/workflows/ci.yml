@@ -249,11 +249,14 @@ jobs:
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
         run: mise exec -- ruby MrReview/Tools/test.rb
-      - name: Build the shared Mr Review app for Mac Catalyst
+      - name: Build Mr Review for Mac Catalyst and load its updater
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-catalyst" \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+          xcrun swift MrReview/Tools/MacUpdates/VerifyPlugin.swift \
+            "$RUNNER_TEMP/mr-review-catalyst/Build/Products/Debug-maccatalyst/MrReview.app"
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'

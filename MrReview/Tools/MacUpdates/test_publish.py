@@ -34,34 +34,35 @@ class PublicationTests(unittest.TestCase):
 
     @patch.object(publish, "verify")
     def test_preserves_the_existing_channel(self, verify):
-        publish.check_previous(self.root, 5, self.url)
-        verify.assert_called_once_with(self.feed)
+        publish.check_previous(self.root, 5, self.url, self.root)
+        verify.assert_called_once_with(self.feed, self.root)
         for number, url in [
             (3, self.url),
             (4, self.url),
             (5, self.url.replace("mini", "other")),
         ]:
             with self.assertRaises(ValueError):
-                publish.check_previous(self.root, number, url)
+                publish.check_previous(self.root, number, url, self.root)
         self.feed.unlink()
         with self.assertRaises(ValueError):
-            publish.check_previous(self.root, 5, self.url)
+            publish.check_previous(self.root, 5, self.url, self.root)
 
     @patch.object(publish, "run")
     def test_checks_both_signatures_and_exact_download(self, run):
-        publish.check_release(self.feed, self.archive, 4, self.url)
+        publish.check_release(self.feed, self.archive, 4, self.url, self.root)
         self.assertEqual(
             [call.args[-1] for call in run.call_args_list], [self.feed, "test"]
         )
         self.archive.write_bytes(b"truncated")
         with self.assertRaises(ValueError):
-            publish.check_release(self.feed, self.archive, 4, self.url)
+            publish.check_release(self.feed, self.archive, 4, self.url, self.root)
 
+    @patch.object(publish, "ensure_tools", return_value=Path("unused"))
     @patch.object(publish, "build")
     @patch.object(
         publish, "verify", side_effect=subprocess.CalledProcessError(1, "sign_update")
     )
-    def test_bad_existing_signature_stops_before_build(self, verify, build):
+    def test_bad_existing_signature_stops_before_build(self, verify, build, tools):
         previous = self.feed.read_bytes()
         with self.assertRaises(subprocess.CalledProcessError):
             publish.publish(self.root, 5, self.url, "Notes", "TEAM")

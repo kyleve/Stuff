@@ -4,7 +4,7 @@ The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the
 
 ## Install updates on Mac
 
-For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. Replace an older manual build in Applications and keep its pairing. Builds made with the plain Xcode instructions below omit the updater.
+For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. Replace an older manual build in Applications and keep its pairing. Ordinary Catalyst builds compile and embed the updater. Only a published build has a trusted feed and shows the update command. iOS omits the plug-in entirely.
 
 ## Build for the laptop
 

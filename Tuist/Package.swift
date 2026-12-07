@@ -58,5 +58,8 @@ import PackageDescription
 
 let package = Package(
     name: "StuffProjectDependencies",
-    dependencies: [.package(path: "..")],
+    dependencies: [
+        .package(path: ".."),
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1"),
+    ],
 )
