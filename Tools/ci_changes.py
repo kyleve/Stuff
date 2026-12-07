@@ -4,19 +4,14 @@ import argparse
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 import os
-from pathlib import PurePosixPath
 import re
 import subprocess
 import sys
 
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
+from Tools.ci_paths import documentation_path, mr_review_path
 from Tools.repository import repository_root
 
-
-DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
-# Markdown in these directories can be rendered content or a test/build input.
-# Add new Markdown consumers here before enabling their documentation shortcut.
-INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 
 INSTALLER_PREFLIGHT_INPUTS = (
     "Project.swift",
@@ -42,6 +37,7 @@ INSTALLER_PREFLIGHT_INPUTS = (
     ".xcode-version",
     "Gemfile*",
     "Tools/ci_changes.py",
+    "Tools/ci_paths.py",
 )
 
 
@@ -51,25 +47,18 @@ class Decision:
     reason: str
     run_boundary_tests: bool = True
     run_installer_preflight: bool = True
+    mr_review_only: bool = False
 
 
-def documentation_path(path):
-    if path.startswith("Plans/"):
-        return True
-    path = PurePosixPath(path)
-    return path.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
-        part.lower() in INPUT_DIRECTORIES for part in path.parts[:-1]
-    )
-
-
-def diff_inputs(raw_diff):
+def diff_inputs(raw_diff, scope="PR"):
     """Classify documentation and targeted validation in the full raw diff."""
     if not raw_diff:
-        return False, True, True
+        return Decision(False, f"Empty {scope} diff. Running full CI.")
     fields = raw_diff.split(b"\0")
     if fields.pop() != b"" or len(fields) % 2:
         raise ValueError("Incomplete Git diff")
     docs_only = True
+    within_review = True
     boundary_tests = False
     installer_preflight = False
     for index in range(0, len(fields), 2):
@@ -84,20 +73,48 @@ def diff_inputs(raw_diff):
         # Check both modes even on documentation paths. A deletion or mode
         # change can remove an executable, symlink, or submodule.
         modes = (metadata[0][1:], metadata[1])
-        if any(mode not in (b"000000", b"100644") for mode in modes):
-            docs_only = False
         path = os.fsdecode(fields[index + 1])
         if path.startswith("Where/RegionKit/Tools/") or path in {
             ".github/workflows/ci.yml",
             ".mise.toml",
             "Tools/ci_changes.py",
+            "Tools/ci_paths.py",
         }:
             boundary_tests = True
-        if not documentation_path(path):
-            docs_only = False
         if any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS):
             installer_preflight = True
-    return docs_only, boundary_tests, installer_preflight
+        if documentation_path(path) and all(
+            mode in (b"000000", b"100644") for mode in modes
+        ):
+            continue
+        docs_only = False
+        # The launcher is executable. A symlink or submodule can reach outside
+        # the product, so neither side of such a change can narrow validation.
+        if not mr_review_path(path) or any(
+            mode not in (b"000000", b"100644", b"100755") for mode in modes
+        ):
+            within_review = False
+    if docs_only:
+        return Decision(
+            True,
+            f"The complete {scope} diff changes only documentation.",
+            run_boundary_tests=False,
+            run_installer_preflight=False,
+        )
+    if within_review:
+        return Decision(
+            False,
+            f"Only Mr Review and documentation changed in the {scope}. Running Mr Review tests.",
+            run_boundary_tests=False,
+            run_installer_preflight=False,
+            mr_review_only=True,
+        )
+    return Decision(
+        False,
+        f"The {scope} includes inputs outside the Mr Review shortcut.",
+        run_boundary_tests=boundary_tests,
+        run_installer_preflight=installer_preflight,
+    )
 
 
 def classify_diff(root, base, head, *, pull_request):
@@ -133,20 +150,20 @@ def classify_diff(root, base, head, *, pull_request):
             check=True,
             timeout=60,
         )
-        docs_only, boundary_tests, installer_preflight = diff_inputs(result.stdout)
-        if docs_only:
-            return Decision(
-                True,
-                f"The complete {scope} diff changes only documentation.",
-                run_boundary_tests=False,
-                run_installer_preflight=False,
+        decision = diff_inputs(result.stdout, scope)
+        if decision.mr_review_only:
+            # Routing lands before the app. Check the event tree because
+            # CircleCI's sparse setup checkout omits the product directory.
+            runner = subprocess.run(
+                ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
+                cwd=root,
+                capture_output=True,
+                check=True,
+                timeout=10,
             )
-        return Decision(
-            False,
-            f"The {scope} contains CI inputs or has an empty diff.",
-            run_boundary_tests=boundary_tests,
-            run_installer_preflight=installer_preflight,
-        )
+            if not runner.stdout.startswith((b"100644 blob ", b"100755 blob ")):
+                return Decision(False, "Mr Review is unavailable. Running full CI.")
+        return decision
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return Decision(
             False,
@@ -169,8 +186,8 @@ def classify_changes(
     if not force and event == "push" and branch == "main" and push_forced == "false":
         push_diff = classify_diff(root, base, head, pull_request=False)
 
-        def documentation_push(before):
-            return classify_diff(root, before, head, pull_request=False).skip_validation
+        def classify_push(before):
+            return classify_diff(root, before, head, pull_request=False)
 
         try:
             evidence = validated_merge(
@@ -179,7 +196,7 @@ def classify_changes(
                 head,
                 token,
                 before=base,
-                documentation_push=documentation_push,
+                classify_push=classify_push,
             )
         except MissingMergeEvidence as error:
             return Decision(
@@ -233,6 +250,7 @@ def main(argv=None):
     print(f"skip_validation={str(decision.skip_validation).lower()}")
     print(f"run_boundary_tests={str(decision.run_boundary_tests).lower()}")
     print(f"run_installer_preflight={str(decision.run_installer_preflight).lower()}")
+    print(f"mr_review_only={str(decision.mr_review_only).lower()}")
     return 0
 
 

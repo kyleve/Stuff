@@ -1,9 +1,10 @@
 version: 2.1
 
 parameters:
-  skip_validation:
-    type: boolean
-    default: false
+  validation_scope:
+    type: enum
+    enum: [full, skip, mr_review]
+    default: full
   flyover_export:
     type: enum
     enum: ["false", "true"]
@@ -414,6 +415,41 @@ jobs:
           path: /tmp/installer-archive/output/app.ipa
           destination: installer/app.ipa
 
+  mr-review-ios:
+    executor: m4-pro-medium
+    environment:
+      SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
+    steps:
+      - prepare_builder:
+          test_workdir: test-output-mr-review
+          require_site_dependencies: false
+      # The full gate splits these source checks across Tool Tests and the builder.
+      - run:
+          name: Check Swift imports, layout and implicit project dependencies
+          command: |
+            python3 -m unittest Tools.Tests.test_direct_imports
+            python3 -m Tools.swift_layout_lint
+            mise exec -- tuist inspect dependencies --only implicit
+      - run:
+          name: Hydrate Mr Review snapshot references
+          command: python3 .circleci/mr_review_tests.py hydrate
+      - run_with_timeout:
+          seconds: 2700
+          command: >-
+            ./test MrReviewCoreTests MrReviewUITests MrReviewTests MrReviewUISnapshotTests
+            --shared --os 27.2 --record never --review
+            --no-generate --skip-architecture --skip-host-tests
+      - export_test_results:
+          test_workdir: test-output-mr-review
+          output_directory: test-results-mr-review
+      - run:
+          name: Check Mr Review bundle and snapshot coverage
+          command: python3 .circleci/mr_review_tests.py verify test-results-mr-review/results.xml
+      - collect_diagnostics:
+          test_workdir: test-output-mr-review
+          artifact_name: mr-review-ios
+          include_snapshot_images: true
+
   build-ios-tests:
     executor: m4-pro-large
     environment:
@@ -597,18 +633,21 @@ workflows:
     jobs:
       - validation-skipped:
           name: Validation skipped
-          filters: pipeline.parameters.skip_validation
+          filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "skip"
+      - mr-review-ios:
+          name: Mr Review (iOS)
+          filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "mr_review"
       - build-ios-tests:
           name: Build iOS Tests
-          filters: not pipeline.parameters.skip_validation
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
       - test-ios:
           name: Build & Test (iOS)
-          filters: not pipeline.parameters.skip_validation
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
           requires:
             - Build iOS Tests
       - snapshot:
           name: Snapshot Tests (iOS)
-          filters: not pipeline.parameters.skip_validation
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
           requires:
             - Build iOS Tests
 

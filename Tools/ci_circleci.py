@@ -64,6 +64,11 @@ def continue_pipeline(root, environ, transport):
     if not key:
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
+    scope = "full"
+    if decision.skip_validation and not decision.mr_review_only:
+        scope = "skip"
+    elif decision.mr_review_only and not decision.skip_validation:
+        scope = "mr_review"
     transport(
         Request(
             "https://circleci.com/api/v2/pipeline/continue",
@@ -73,9 +78,8 @@ def continue_pipeline(root, environ, transport):
                 {
                     "continuation-key": key,
                     "configuration": configuration,
-                    # Only this new parameter is passed. Original API parameters
-                    # remain inherited, without conflicting with setup values.
-                    "parameters": {"skip_validation": decision.skip_validation},
+                    # Leave publication and manual parameters inherited from setup.
+                    "parameters": {"validation_scope": scope},
                 }
             ).encode(),
         )
