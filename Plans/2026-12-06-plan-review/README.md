@@ -4,15 +4,18 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
+For the current review, start with [leaving a comment](03-discussion.md) and [what the agent can do next](04-review.md). One proposal deserves particular attention. When can an agent's note become a requirement? The first focus link takes you there. The next four show how the [decisions already made](#discussion-and-sign-off-decisions) play out. The remaining links cover the wider series.
+
 ## Review focus
 
+- [Who can leave instructions?](04-review.md#who-can-make-a-decision) Can the agent point out an existing obligation while leaving new requirements up to you?
+- [Attach to a paragraph](03-discussion.md#what-survives-an-edit). Can you see which words you selected if only the paragraph can be highlighted?
 - [Two devices send different versions](03-discussion.md#save-a-draft-or-queue-a-send). Can the reviewer tell which message arrived first, which was a follow-up and which edits stayed private?
-- [Move a question during an edit](04-review.md#change-who-answers). Can you see what work paused without waiting for the previous agent?
+- [Move a question during an edit](04-review.md#change-who-answers). Can you see who can still reply and what work paused without waiting for the previous agent?
 - [Sign off after a rebase](04-review.md#recheck-a-rebased-review). What still needs the owner when all reviewed files match?
 - [How does a second window open?](01-reader.md#start-the-app-with-lifecyclekit) Trace a link that launches the app, then open another review. Check which work runs once and which state belongs to the receiving window.
 - [Who owns the Mac store?](01-reader.md#compose-the-mac-service) Follow the same operation from a paired app and the local command. Try it while the service is stopping. Check which work needs the store at all.
 - [Where does a save become durable?](SYNC.md#what-swiftdata-stores) Follow an offline comment from the phone to the Mac. Check what survives if the service stops after writing the thread but before recording the receipt.
-- [Who can leave instructions?](04-review.md#use-guidance-during-work) Follow a reviewer’s requirement and an agent’s hint into a fresh implementation session. Check when an agent suggestion becomes binding.
 - [How does the protocol change?](08-visualizations.md#read-the-whole-change) Compare both versions of the permission step. Check whether the folder view gives enough context to return to the right lines.
 - [What should a custom figure be allowed to do?](09-custom-visualizations.md#prove-isolation-before-enabling-run) Check the proposed boundary between an author’s JavaScript and the native review controls.
 - [What if the train loses signal during a save?](SYNC.md#when-a-save-is-interrupted) Check when a comment counts, what can retry safely and which actions still need confirmation.
@@ -25,10 +28,6 @@
 - [How should the controls adapt?](#native-navigation-and-liquid-glass) Check that the same tasks fit a Mac window and a compact phone without custom navigation bars.
 - [What should stay visible?](#read-just-the-focus-areas) Check whether the collapsed view gives you enough context to judge a decision and find discussion outside the highlights.
 - [When should a focus mark follow a passage?](01-reader.md#place-a-focus-area) Would you want a broader highlight when a quote changes or a figure appears twice? The proposal keeps the question visible without guessing.
-- [What if a question changes hands?](04-review.md#answer-one-question) Check the rule that prevents an immediate reply and a batch from both answering the same question.
-
-  > Give each request one current handler.
-
 - [Which rule wins in a diff?](04b-diff-rules.md#when-focus-meets-criticality) Check how focus, a compact preview and an open thread interact without moving any changes.
 - [Where should a rule take effect?](04b-diff-rules.md#which-rules-apply) Check the nested exception and whether a PR should use its base branch’s settings until a proposed change is accepted.
 
@@ -673,14 +672,27 @@ The owner answered these four questions in the December 6, 2026 review of phases
 - **2026-12-06 · Simplify pre-release updates.** With only the owner’s devices to update, require matching builds. Replace migration work with a short mismatch and reset rehearsal. Preserve the records people can read in Git and GitHub.
 - **2026-12-06 · Read and compare real reviews.** Recorded what worked in the signed reader and what a second capture costs. Refined 03 and 04 around a failure the history work makes concrete. A write can succeed even if the caller never receives the answer. Both the next device and an agent working with the service stopped need to recover the same decision.
 - **2026-12-06 · Keep the conversation intact.** [Q-33–36](#discussion-and-sign-off-decisions) cover four places where an edit or retry could lose a reviewer’s intent. Updated placement, shared sends, assignment and sign-off checks in 03, 04 and the sync design.
+- **2026-12-06 · Make the next two phases easier to judge.** The owner found the design hard to review even after splitting out [the planning PR for phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). Reorganized both pages around the choices a reviewer faces. Kept the implementation checks and decision references available after the walkthroughs.
 
 ## Planning checkpoint
 
-- **Operation** · Refine 03 and 04 from the owner’s four answers after completing 01 and 02. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Reviewed and integrated the [four decisions](#discussion-and-sign-off-decisions) against [the reader in #667](https://github.com/kyleve/Stuff/pull/667) and [history in #669](https://github.com/kyleve/Stuff/pull/669). The [planning PR](https://github.com/kyleve/Stuff/pull/665) merged. Its three answered threads remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
+- **Operation** · The owner requested a readability review of phases 3 and 4 followed by technical review of the revised pages. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Both [review passes](#review-of-phases-3-and-4) are complete for [the revised proposal](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on [the merged planning PR](https://github.com/kyleve/Stuff/pull/665) remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
 - **Next** · Both phases are ready in sequence. Await execution authorization. Start [03](03-discussion.md) with the two-revision placement exercise. After acceptance, check [04](04-review.md) against the actual events and begin with a requested batch. Private phone access and distribution are independent.
 
 ## Plan review
+
+### Review of phases 3 and 4
+
+On December 6, 2026 we applied the [two review passes](https://github.com/kyleve/Stuff/pull/674) to the rewrite of `2bd370f5c`. The implementation baseline was the [reader](https://github.com/kyleve/Stuff/pull/667) and [history](https://github.com/kyleve/Stuff/pull/669) at `9919b6806`.
+
+**Readability.** A fresh agent read the numbered pages before the overview, without our conversation. The reader could explain retries but missed which choices were settled. We highlighted the proposed rule for agent guidance, compared both placements of the same quote and followed one question through a transfer. The reader could then explain the decisions and what work pauses.
+
+**Technical review.** A different agent checked the revised design against source, requirements and adjacent phases. We tightened retry identity, checked permission before sending context to a model, and covered a comment arriving during publication. Validation must also catch an invalid completion before the first named revision. We clarified draft identity after another reading and rechecked the affected technical cases.
+
+Both phases are ready in order. This review covers the proposal. Dispatch isolation, interruption tests and delivery evidence still belong to implementation. We inspected the two figures at 360 and 960 pixels. The publication labels are small on a phone, so the text also walks through the result.
+
+### Earlier reviews
 
 Earlier entries record the design at the time. Q-17 and Q-18 supersede browser-specific verification and move API and app work into the first phase.
 

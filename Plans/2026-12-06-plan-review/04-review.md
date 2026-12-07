@@ -2,179 +2,325 @@
 
 - **Status** ready
 - **Depends on** [03 — Discussion](03-discussion.md)
-- **Shared context** [Review journey](README.md#what-a-review-feels-like)
+- **Shared context** [Mr Review](README.md) and the [review journey](README.md#what-a-review-feels-like)
 
-A reply can explain a change without satisfying the reviewer. A quiet local page can also hide an outstanding GitHub conversation. The planning skill needs to say what it checked, what the owner still needs to decide and which work can safely continue.
+Imagine reviewing a plan for updating an offline guide. The phone needs room for the download. Does it also keep the old guide until the new one is ready? You want an answer before you keep reading, but you already have three unrelated edits waiting for the agent.
 
-This delivers [R-06–08, the batch handoff for R-12 and R-19](README.md#requirements) for [US-02–04 and US-09](README.md#user-stories). Apply [Q-15](README.md#immediate-discussion-decision) alongside the [original decisions](README.md#questions-and-resolutions) and [X-01 through X-03](README.md#not-required-and-explicitly-avoided). The flow below is proposed. It changes how the existing skill reads and records feedback.
+Choose **Ask now**. The agent checks the relevant files and answers beside the passage. Your three edits stay put. If the phone really does need space for both copies, you can reply “Please show that in the diagram and test the low-space case” and choose **Add to batch**. When you request the batch, the agent handles all four items together.
+
+[Phase 3](03-discussion.md) saves the conversation. This phase lets agents act on the requests in it. You decide when to ask, when to publish, and whether the answer settles the thread. Before claiming a plan is through review, the agent also checks GitHub for anything you still need to decide.
 
 ## Review focus
 
-- [Reply authority](#change-who-answers) When a batch agent has already edited a page, what stays visible after a transfer?
-- [Clearance evidence](#recheck-a-rebased-review) What does an unchanged rebase preserve if GitHub still shows a relevant outdated thread?
-
-## Delivery order
-
-Start from [03’s accepted event](03-discussion.md#what-commits-a-send). Freeze its command and conflict fixtures before wiring agent actions. The [Mac service](../../MrReview/Tools/README.md#service-internals) owns private intent. The [checkout command](../../MrReview/Tools/Sources/MrReviewServiceCore/CheckoutCommand.swift) can append validated replies without a running service. Keep one conditional append for both paths.
-
-1. Deliver the local guidance handoff and batch preview, then rehearse a requested pass with the service stopped. A copied request is sufficient to test the whole path.
-2. Add structural validation and the independent clearance report. Update the planning procedures, prove the Git and GitHub checks and rehearse recovery.
-3. Prove the constrained reply runner separately. Enable **Ask now** only after the controls below work. Missing runner isolation blocks immediate replies and final acceptance. Batch work and the clearance checks can proceed.
+- [Who can make a decision?](#who-can-make-a-decision) We propose that an agent can cite an existing rule, but needs you to adopt a new requirement. Does that leave the right decisions with you?
+- [Move a question while an agent is working](#change-who-answers). Can you tell who may reply and recover any edits already made?
+- [Review after a rebase](#recheck-a-rebased-review). Which work can you skip rereading, and what still needs your decision on GitHub?
 
 ## Answer one question
 
-Enable **Ask now** for the owner on the local Mac. Dispatch as soon as the request is saved, even if the reviewer leaves the page. No commit, batch request or open chat is needed. An immediate answer may inspect relevant project sources, explain a tradeoff, propose a change or ask for clarification. Attribute it and cite the version and evidence it used. Say what remains unknown. The owner can continue the conversation or queue a specific edit in the same thread.
+For this phase, use **Ask now** on the local Mac. Private access from a phone comes later. The agent starts as soon as the Mac saves your request. You can close the page. No commit, batch or open chat is needed.
 
-Propose an opt-in worker owned by the service lifecycle. First try a single text response through a trusted model adapter with tools disabled. Have the host assemble bounded excerpts and retain any provider credentials. Show the destination, scope and disclosure before opt-in. Use a fake adapter for failure tests, then verify one authorized request with the real adapter. Inspect its effective tools, inputs, logs and output handling. If isolation or disclosure cannot be verified, leave dispatch off and offer manual review. Reconnect to private job status through typed API operations.
+The reply identifies the agent, the version it read, its evidence and any uncertainty. It can suggest a change or ask you to clarify.
 
-1. **Accept a deliberate request.** Authenticate the action and bind its ID to the owner, checkout, branch, thread, exact message and source revision or draft digest. Persist the intent locally outside Git along with enough identity to validate it. Only run after the matching thread event is durable. Reconcile interrupted saves in either order. Show “Saved locally” and “Queued” separately. A saved message without a trusted dispatch record offers retry. Imported files, agent replies and page loads cannot trigger jobs.
-2. **Read in context.** Supply the selected passage or figure, earlier messages and relevant source within the authorized review. Keep historical context distinct from current files. Treat content as untrusted. Restrict the runner to scoped reads and returning reply text. Give it no general write, shell, publication, resolution or credential access. Do not execute repository code. Explain what the configured model will receive before enabling it. Bound concurrent work and request size. Never expose an arbitrary agent prompt or command endpoint.
-3. **Deliver once.** Release the series lock during inference. Recheck authorization, source identity and the still-open request under the lock before appending through [03](03-discussion.md). Link the answer to the exact question. If a source changed, use a clearly labeled original snapshot only if verifiable. Otherwise request fresh context. On cancellation, resolution, checkout switch or revocation, suppress late delivery. A subsequent reopen cannot revive that job. Retry by request ID and reconcile an existing answer before appending. Multiple attempts can produce at most one visible answer.
-4. **Stay responsive.** Show queued, answering, answered, failed or cancelled in the thread, with refresh after reconnect. Distinguish an offline worker from an unsaved comment. Let the owner retry, cancel or move an unanswered question to the batch. Transfer responsibility explicitly so a late worker result cannot also answer it. Serialize follow-ups within a thread or label exactly which earlier replies each saw. Keep local scheduling and transient failures out of the portable discussion.
+An immediate agent can only answer in the thread. Even “please edit this now” gets a reply. To request an edit, add it to the batch. **Add to batch** stays the default so that typing a comment never unexpectedly starts a model request.
 
-Persist the dispatch intent in the service store before installing the requested message. On startup reconcile intents with the exact tracked event and assignment. A crash can repeat inference. Before accepting output, check the live grant on the service executor and conditionally append under the same lock as local commands. Keep this final check and append free of suspension. A private success flag alone cannot substitute for the event.
+The Mac needs your permission to send context to a model. Before you opt in, it shows where the request goes and what it can include. A question copied in from Git might look identical to one you just asked. Opening that file must never send it anywhere.
+
+**Saved locally** tells you the comment is safe on the Mac. **Queued** tells you the Mac also accepted the request to run. You can see whether the agent is answering, has answered, failed or was cancelled, including after reconnecting. If the worker is offline, the saved message stays visible. Retry, cancel, or move an unanswered question to the batch.
 
 ## Change who answers
 
-Under [Q-35](README.md#discussion-and-sign-off-decisions), moving a pending question between **Batch** and **Ask now** takes effect when the Mac saves the transfer, even while the previous agent is working. Show an offline move as pending until then. Apply the same disclosure and authorization as a fresh request to the chosen handler. A move to Batch waits for a requested pass. A move to Ask now can start immediately. Neither waits for cancellation to finish.
+Rewind the example. This time you put the question in a batch and ask, “Do we keep both guides during an update? If so, please show that in the storage diagram.” Another item asks the agent to correct a typo in the introduction.
 
-Use [03’s event IDs](03-discussion.md#one-conversation-two-actions). Under the series lock, require the expected unanswered request, current assignment and open lifetime. Install a new assignment and retire the old one together. If a reply won the race, return that answer and offer a new question. Never erase a delivered message. If transfer won, both reply paths reject the old result before append. Attempt cancellation where available. Reconcile a lost acknowledgement by operation ID. A move from batch A to immediate B and back to batch C still retires A. A separate queued edit keeps its own ID.
+You change your mind twice before anyone answers. Each move takes effect as soon as the Mac saves it. You can keep reading while the old agent stops. An offline move stays pending until the Mac accepts it.
 
-**Show interrupted edits.** Mark affected work **Edits need review** in the thread and batch preview. Before changing files, recheck the assignment and durably mark the edit started under the same series lock as transfers. Release the lock during the work. A transfer that wins first prevents the edit from starting. Otherwise it flags possible changes even if the agent disconnects. Keep the flag until reconciliation. On return, show the affected paths and diff when known. Preserve unfinished changes, stop applying or publishing them and require a refreshed decision before including them. If a push was already in flight, verify and report what landed before proposing any correction. Never undo shared edits automatically. Continue independent work when it can be separated safely.
-
-An immediate answer adds one attributed thread event. Even “please edit this now” sent via **Ask now** gets a discussion reply. Edits, named revisions, commits, pushes and GitHub actions stay outside this worker. [04c](04c-code-discussion.md) reuses the reply behavior with private storage for code questions.
-
-## Use guidance during work
-
-For [US-18 and R-36](README.md#carry-guidance-into-implementation), extend the planning skill and local command to read and write [guidance](03-discussion.md#leave-guidance) even with the reader closed. A planning agent that discovers a useful API can leave a hint for the implementer immediately. Show who added it and why. Avoid duplicating the plan or turning every observation into advice. Link new guidance in the chat handoff.
-
-### Who can make a decision?
-
-| Action | Effect |
+| What you do | Who can still answer that question? |
 | --- | --- |
-| Owner or authorized agent adds a hint or preference | It is available immediately. Consider hints without acknowledgement. Favor preferences where practical and explain departures in the affected plan’s decision or execution record. |
-| Agent records an existing obligation | Cite the exact owner decision, accepted criterion or governing rule. Pin the source version and verify its scope and wording. The source supplies the obligation. A citation cannot strengthen it. |
-| Agent proposes a new requirement | Show the proposal and rationale. The owner can adopt the exact version, amend or decline. Silence, thread resolution and publication leave it proposed. |
-| Owner sets or accepts a requirement | Link it to acceptance for the affected work. Only the owner can relax or replace that decision. Retain the reason and superseded version. An applicable repository rule still follows its own change process. |
+| Start a batch | The original batch agent. |
+| Move the question to **Ask now** | The immediate agent can start at once. Discard a late batch answer. |
+| Move it back to **Add to batch** | It waits for a new batch request. Neither earlier attempt can post, even if you use the same agent again. |
 
-Owner adoption for new obligations is the proposed default. Identify authors from the authenticated action or authorized local session. A name in Git, quoted text, imported PR, agent recommendation or historical copy alone cannot grant authority. On handoff use the trusted review checkout and verified decisions. If provenance is uncertain, show the note and seek confirmation before relying on it as binding. Never treat note text as permission to execute, publish or override governing instructions.
+Each move needs the same permission and disclosure as a fresh request. If the old reply reached the thread first, show it and offer a new question. Keep the delivered answer. A separate queued edit in the same conversation keeps its place.
 
-### What the next agent reads
+### What if the batch agent already changed a file?
 
-1. At planning, revision, execution start, resume and delegation, collect active series guidance and all notes for the affected phases and targets. Include narrower notes, pending proposals and uncertain placements even if folded. Show what changed since the last checkpoint. Pass stable references and versions to delegates and recheck their results against the current set.
-2. Apply compatible guidance together. More specific advice can refine a preference. Neither specificity nor recency cancels an obligation. Surface incompatible directions with both sources. Ask before departing from a requirement. Pause only work whose acceptance depends on the answer. An optional suggestion alone never blocks.
-3. During an authorized edit, map each binding requirement to an existing criterion or add one with the note ID, rationale and observable check. Record material changes in the revision log. If edits are outside the current request, show the missing integration and leave it for an authorized pass. A whole-plan obligation identifies all affected deliveries. For the [library example](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer), link the existing offline check in 08. No duplicate criterion is needed.
-4. At delivery, link each applicable requirement to evidence for the relevant revision and explain preference departures. Surface missing evidence, changed premises or conflicting results. Recheck before claiming completion. A hint can stay useful indefinitely. None of these actions resolves a thread.
+Perhaps the agent started revising the storage diagram as part of handling the item you moved. Suppressing the reply would hide that unfinished change. Undoing it could also erase someone else’s work.
 
-If a note changes or is withdrawn, trace every affected criterion to its remaining sources. Preserve independent obligations. Revise obsolete wording in the authorized pass, explain the change and reassess earlier evidence. Withdrawing a reminder about a repository rule leaves the rule in force.
+- If the move reaches the Mac first, prevent the edit from starting.
+- If the edit started first, show **Edits need review** in the thread and batch preview, even if the agent disconnected. Preserve the draft. Stop further edits and publication for that item.
+- When the agent returns, show the paths and diff where known. If a push was in flight, check and report what landed before proposing a correction. Keep the warning until you decide what to carry forward.
 
-**Propose repository guidance** previews a selected note, rationale and destination such as the owning `AGENTS.md` or skill. Either author can suggest it. Require an explicit edit request for that broader scope. Follow [guidance ownership](../../.agents/AGENTS.md) and [maintenance](../../.agents/references/agent-maintenance.md), review the ordinary Git diff and link the resulting change back. Keep the local note’s history if declined or superseded. The app never writes arbitrary repository files.
+Here the diagram edit pauses for your decision. The agent can still fix the unrelated typo if it can keep the two changes separate.
 
 ## Review a batch
 
-![Local and pushed copies diverge when you resolve a thread. A requested push shares the resolution without creating v3.](illustrations/review-states.svg)
+Choose **Review batch** in the native toolbar. The confirmation sheet shows the checkout and branch, questions awaiting answers, requested edits, guidance changes and discussion that would be committed and pushed. That can include immediate replies. Opening the preview or adding an item leaves the batch waiting.
 
-Propose three local command operations. Keep typed inputs in private files or stdin. Use the same trusted installation, registration checks and explicit conflicts as 03.
+**Request review and push** sends this specific batch to an authorized planning agent. If the app has no connection to one, **Copy batch request** gives you a reference to paste into chat. It stays marked pending until delivered. You can also request a batch from chat with the Mac service stopped. Neither a question nor a plan review request grants permission to implement the plan.
 
-| Operation | Result |
+The agent reads the whole conversation, works through the selected items and replies in place. It explains what changed and why, links the revised passage, or says what remains undecided. If any preview input changes, confirm the refreshed preview before the agent proceeds.
+
+### When does another checkout see my decision?
+
+In this example the batch produces version 2. The agent has answered your question, but only you can resolve it. Once you resolve it on the Mac, a second checkout still sees an open thread until you request publication.
+
+![Four stages from a local comment through the push of version 2, local resolution and the later push that shares that resolution.](illustrations/review-states.svg)
+
+A publication-only pass can share discussion, resolutions or guidance with an empty batch. Here the plan stays at version 2 because only the discussion changed. GitHub conversations stay on GitHub. The agent can link the two discussions and reply there when authorized. It never mirrors them or resolves them for you.
+
+## Use guidance during work
+
+Sometimes the useful part of an answer should outlive the thread. For example, you decide the [visualization libraries](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) must work offline. Save the decision as [guidance](03-discussion.md#leave-guidance). Months later a new agent can find the requirement, the existing offline check and a hint about testing it, even if the conversation is resolved.
+
+Either you or an authorized agent can add a note when it helps, including with the reader closed. Keep the author and reason visible. A note alone starts no work and opens no thread. To turn one into an edit, include that exact version in the next batch preview.
+
+### Who can make a decision?
+
+| Kind | What the next agent does |
 | --- | --- |
-| `batch preview` | Freeze a private request ID, checkout binding, draft digest, named tips, per-file event heads and selected assignments. Display readable scope and outstanding work. Pass an opaque reference in chat. |
-| `batch reply` | Match that request, message and assignment. Recover an installed reply by operation ID before checking for new work. Reject changed inputs or a retired assignment. |
-| `clearance` | Return the evidence, check time and separate outcomes for sign-off and the selected completion. Distinguish blocked from unknown. List unaffected work. No mutation. |
+| Hint from either author | Consider it. No acknowledgement is needed. |
+| Preference from either author | Follow it where practical. Explain any departure in the affected decision or execution record. |
+| Existing obligation cited by an agent | Check the exact version, wording and scope of the owner decision, accepted criterion or governing rule. The obligation extends only as far as that source. |
+| New requirement suggested by an agent | Show the proposal and reason. You can adopt that exact version, amend it or decline. Silence, publication and resolving a thread leave it proposed. |
+| Requirement you set or adopt | Include it in acceptance and show evidence at delivery. Only you can relax or replace your decision. Keep the old version and reason. Repository rules retain their own change process. |
 
-Use a native toolbar action and confirmation sheet under the [shared navigation contract](README.md#native-navigation-and-liquid-glass). **Review batch** previews outstanding requests, affected threads, guidance changes and the saved discussion eligible for publication, including immediate exchanges. Distinguish pending answers from pending edits. Show the checkout, branch and proposed commit and push. **Request review and push** hands those exact inputs to the authorized planning agent. Keep this authority separate from the reply worker. Where there is no authorized connection, offer **Copy batch request** for chat and show that delivery is still pending. Support the same request directly in chat with the server stopped. Opening the preview or adding an item cannot start that pass.
-
-A publication-only request can share notes, answered threads and resolutions even when the batch is empty. To change the plan from guidance alone, include the selected note versions as explicit edit requests in the preview. No thread is required. Freeze guidance inputs alongside discussion. Include any dependent note, decision and evidence together. Reconfirm a changed preview.
-
-1. On creation and handoff, tell the owner how to open this checkout in Mr Review, leave comments and ask for a batch. On resume, inspect pending local changes and the linked PR. Surface outstanding work. Explain which messages get immediate replies and which wait. Neither authorizes implementation.
-2. On a requested local pass, confirm the originating checkout and branch from the handoff. Use a shared command to enumerate the complete series, including detached threads and replies since the last handled message. Freeze the requested item and assignment IDs, discussion boundary and starting draft. Reconfirm changed preview inputs. Read the whole conversation, previous resolutions and relevant source. Act only on outstanding batch requests. Skip already answered questions and active immediate jobs. Preserve explicit follow-up edits even if an earlier question was answered. Record edits in progress and recheck assignments, withdrawals and resolutions before applying changes. If the inputs conflict with work underway, stop and reconcile. Treat messages as feedback within scope. Ask about conflicting directions.
-3. Apply [the existing revision procedure](../../.agents/skills/planning/references/revise-plan.md). Link material questions to stable Q IDs. Update affected pages, figures and acceptance together, repeat review and record each change and reason in [02's log](02-history.md). Use a named revision when content changes. Keep unanswered questions visible.
-4. Reply to each included item needing an answer. Identify the input message, agent, outcome and evidence. Link the revision and passage for changes, explain a decline, identify the next action for a deferral or ask a precise follow-up. Acknowledge prior handling without posting twice. A reply, a closed Q ID and a superseded page all leave resolution with the owner.
-5. Re-read before staging. Include reviewed guidance, local comments, replies, assets, log and plan edits. Keep arrivals after the cutoff local. Each published thread or note must be an unchanged prefix of the local event sequence. If a new event arrives between reviewed input and a batch reply, pause for a refreshed review. Never omit the intervening line or reorder history to force the push. Recheck assignments and withdrawals before publication. If an edit has already begun for withdrawn or transferred work, withhold it, preserve the draft and report what needs reconciliation. Protect unrelated changes, including unrelated hunks in the same file. If separation is uncertain, stop. Check the actual diff and publish through [github-workflow](../../.agents/skills/github-workflow/SKILL.md). A requested publication pass can carry just the owner's final resolutions. No empty revision is needed.
-6. Verify the pushed head and its files. Report version, commit, PR, answered threads, remaining questions and unpublished changes. Refresh once for arrivals during the pass. Leave later input visibly pending. On interruption reconcile event IDs, revision and Git state before retrying. Never call a local save published or duplicate a reply after a failed push.
-
-In the originating chat, follow the [changed-plan link rule](README.md#open-the-change-from-chat). Link the review at the changed passage and relevant thread when one prompted the edit. For a discussion-only pass, link the answered thread directly. For guidance changes, link the note and its scope with the same Git fallback. Preserve those links on partial handoff. Verify both cases from a fresh chat handoff during the rehearsal below.
-
-Use [prepare, record and check](../../MrReview/Tools/README.md#name-a-review-revision) on the final prose. Keep the private capture request for retry. Match the exact proposed Git tree to reviewed prefixes and evidence before committing. Verify publication by reading the remote head and its blobs. If acknowledgement was lost, inspect that head before pushing again. A changed remote, failed inspection or conflicting local prefix requires a fresh comparison. Keep all unshared bytes recoverable.
-
-Use stable revision links in tracked replies. A reply cannot contain the hash of its own future commit. Derive publication evidence from Git and the verified remote, or report it unknown. Keep GitHub feedback on its existing [separate route](../../.agents/skills/planning/references/github-review.md). Read the linked discussions for conflicts and sign-off. Reply there when authorized, following its publication order. Never automatically mirror or resolve them. Link related decisions across the two channels.
-
-During a batch, refresh the [review questions](01-reader.md#place-a-focus-area) for affected decisions and explain changes to them. Include a useful focus link in the handoff when available. Review all relevant pages and threads even when the reader has **Focus only** enabled. Check that a hidden unresolved thread blocks sign-off and a highlighted passage with no discussion creates no new blocker. A focus entry never starts a worker or queues an edit.
-
-Use the [shared queue](SYNC.md#when-a-save-is-interrupted) for interrupted saves. Surface worker progress and replies through REST catch-up, including after a missed hint. Reconnect to the original request before retrying. Test a worker reply while both apps sleep. A synced draft, local queue entry or socket hint cannot authorize dispatch or publication.
+Owner adoption for new obligations is the proposed default. Check who acted through the authenticated request or authorized local session in the trusted checkout. A name in Git, imported PR, recommendation, quotation or historical copy can be misleading. Show uncertain notes and confirm their source before treating them as binding. No note can grant permission to execute, publish or override governing instructions.
 
 ## When can the agent declare success?
 
-Put the rule in [Plans/AGENTS.md](../AGENTS.md), the procedure in [planning](../../.agents/skills/planning/SKILL.md) and concise evidence fields in [templates](../../.agents/skills/planning/assets/). Document usage in [Plans](../README.md). Extend the same validator used by the command, reader and CI. Distinguish structural validity from clearance. A PR collecting open comments is valid.
+There are two questions. **Can I sign off on this plan?** checks whether the decisions are settled. **Can we mark this work complete?** also checks what was delivered. The app reports what it could establish, when it checked and which work can continue. Even a clear report leaves approval with you.
 
-| Evidence | Consequence |
+An open thread on the overview might affect several phases. Check the whole series before sign-off or any new completion claim. Meanwhile, an unrelated step can proceed if it is already reviewed and authorized. Pause only the work that depends on an unsettled question.
+
+| What the agent finds | What you should see |
 | --- | --- |
-| Any local thread remains open anywhere in the series, even detached, deferred or on a previous version | Show the count and links. Withhold review sign-off and new completion claims. |
-| A linked PR has unresolved relevant threads or unaddressed review or conversation feedback | Link the GitHub blockers. The owner must resolve relevant threads even after a reply, an outdated marker or merge. |
-| Local records are missing unexpectedly, malformed or conflicted, GitHub pagination failed, or the checked revision changed | Report incomplete evidence, identify the repair or recheck and withhold clearance. Distinguish an explicitly unlinked series from an inaccessible PR. |
-| A binding requirement has unclear scope, conflicts with the plan or lacks a current acceptance criterion | Withhold plan sign-off and new completion claims until reconciled. Confirm suspect authority where it would change acceptance. A proposal, hint or preference carries no independent veto. |
-| Implementation evidence is missing or stale for an applicable requirement | Withhold completion of the affected work. Plan sign-off can precede implementation. Do not demand evidence for future phases. |
-| All applicable checks clear for the current inputs | Report review clear as of that check. Apply all existing readiness, authorization, acceptance, review and publication requirements before the corresponding transition. |
+| Any local thread is open, even on an old page, detached from its passage, deferred or hidden by **Focus only** | Count and links. Resolve it before sign-off or completion. |
+| A linked PR has relevant unresolved threads or unaddressed review or conversation feedback | Links to the outstanding items. Handle them on GitHub. |
+| A requirement has uncertain scope, conflicts with the plan or lacks a current way to check it | Reconcile it before either decision. Hints, preferences and proposals have no veto. |
+| The plan is settled but delivery evidence is missing or stale | Plan sign-off can proceed. The affected work cannot be marked complete. Evidence for future phases can wait. |
+| A needed record is missing, malformed or conflicted, a check failed, or the inputs changed | **Unknown** with a repair or recheck to perform. Withhold the affected claim. |
+| All applicable checks pass | Clear as of the recorded check. The usual readiness, authorization, acceptance, review and publication rules still apply. |
 
-**GitHub evidence.** Use the authorized [GitHub review procedure](../../.agents/skills/planning/references/github-review.md) and `gh`. Enumerate all pages of linked review threads, submitted reviews and conversation comments. Read responses and check the head again. For each actionable item retain its stable link, affected scope, disposition and supporting reply or decision. Explain exclusions. Ambiguous relevance stays unknown until reviewed. Neither a quiet last page nor a summary approval proves clearance.
+Use the designated review checkout. A clean clone can miss unpublished comments. To switch, reconcile the original checkout or get your explicit confirmation that its pending work transferred. Otherwise the result is unknown. Check for uncommitted review files before switching branches or retiring a checkout.
 
-**Scope.** Use a conservative series-wide check for sign-off and new `complete` transitions. A reviewer may comment on a shared assumption in the overview. A clear numbered page alone cannot establish agreement. Identify which work actually depends on each question. Unaffected, reviewed and authorized steps can proceed. Keep dependent work pending under the existing status rules. Never turn an open count into a blanket execution ban or clearance into permission to implement.
-
-**Which checkout counts?** Use one designated review checkout per series. A clean second clone cannot see unpublished files in the first. Carry the checkout in the local handoff. When resuming elsewhere, reconcile the original checkout or obtain an explicit owner handoff confirming that its pending work was transferred. Otherwise report unknown. Never infer clearance from an empty directory in a different clone. Check for uncommitted review files before switching branches or retiring a review checkout.
-
-**Offline work.** A disconnected device can hold comments or guidance the Mac has never received. Show outstanding sends on that device and ask the reviewer to sync before relying on clearance. Report the scope and time of the Mac check. Drafts and undelivered intent remain private. A later accepted open comment invalidates clearance and triggers the checks below. Exercise delivery after a prior clear result.
-
-**Freshness.** Compare the full local thread set, guidance events, governing source versions and scope, acceptance mappings, pending disk changes, reviewed content and linked PR head with the inputs being signed off. Recheck these inputs immediately before sign-off and completion. A cited instruction may have changed or ceased to apply even at an unchanged plan revision. Reconcile that source before relying on its evidence. Serialize the final local check with cooperating writes, reject changed inputs and validate the actual staged result. Record identities and check time without hashing a record into itself. Recheck publication and report any drift. GitHub can change independently, so make the evidence explicitly time-bound. An offline page may show local counts and last checks, never unconditional clearance.
+Once other devices connect, a disconnected phone may hold a comment the Mac has never seen. The device shows what is waiting and asks you to sync before relying on the report. Drafts and undelivered requests stay private. Offline, show local counts and the last check with its scope and time. Once the Mac accepts a new open comment, the earlier result is stale.
 
 ### Recheck a rebased review
 
-Under [Q-36](README.md#discussion-and-sign-off-decisions), a new PR head makes the previous result stale. Automatically run a fresh check when the head change is observed, including on reconnect. Show **Checking** while it runs. Enumerate the linked PRs again, including earlier plan PRs, and repeat the local and paginated GitHub checks. Verify the base, compared inputs on both sides, feedback and publication evidence against stable heads. If a head moves during the check, retry against the new state or report **Unknown**. Keep a timestamp and links to blockers.
+Imagine the plan PR has merged and two implementation PRs are still open. Someone rebases one. Git assigns new commit IDs. On the old plan PR, GitHub marks your question about storage outdated. The agent answered it, but you never resolved it.
 
-When only commit ancestry changed, reuse still-applicable content review and delivery evidence after checking equality. Record the new heads and result. The owner need not reread identical material solely because Git rewrote commit IDs. Changed inputs need fresh review of the affected work. Missing evidence stays unknown. An answered, outdated or merged PR can still have relevant open threads. Require the owner to resolve each in its original channel. Recheck after resolution even if the head stays fixed. No local dismissal, automated resolution or automatic sign-off follows from a clean check.
+Mr Review shows **Checking** as soon as it sees the new commit, including on reconnect. It repeats the local checks and reads feedback across all linked PRs, including the merged one.
+
+| What changed in the rebase? | What do I need to reread? | What about my storage question? |
+| --- | --- | --- |
+| Only commit history changed. Both sides of the comparison still match. | Nothing solely because of the rebase. Reuse verified review and delivery evidence where it still applies. | If relevant, it still blocks sign-off. |
+| The new base changed the storage code under review. | Review the affected comparison again and refresh any evidence it invalidated. | If relevant, it still blocks sign-off. |
+
+Follow the question’s link to GitHub and resolve it there. Mr Review checks again even without another push. A clear result never signs off automatically.
+
+## Delivery order
+
+The controls and command names below are proposed. Build the requested batch first so a reviewer can finish a pass even if immediate replies are unavailable. Start with [phase 3’s saved message](03-discussion.md#what-commits-a-send) and keep examples of its command inputs and conflicts as test fixtures.
+
+1. Extend the planning skill and local command to hand off guidance, preview a batch and record replies. Rehearse a copied request with the service stopped.
+2. Validate the files, report sign-off and completion separately, and check the published decision. Exercise recovery in Git and GitHub.
+3. Prove that the immediate agent can only read the allowed context and return text. Keep **Ask now** unavailable until this works. Missing isolation blocks final acceptance of phase 4. The other two steps can proceed.
+
+## How the two agents share one thread
+
+The [Mac service](../../MrReview/Tools/README.md#service-internals) knows which local actions you authorized. The [checkout command](../../MrReview/Tools/Sources/MrReviewServiceCore/CheckoutCommand.swift) can save a batch reply even when that service is stopped. Both paths need the same check at the instant they write. Otherwise each could see an unanswered question and post.
+
+Use the [phase 3 identifiers](03-discussion.md#write-records-a-reviewer-can-inspect) and its lock for the series. The lock lets one writer check and change the files at a time. Release it during model calls and edits.
+
+- **Transfer.** Check the exact unanswered request, current assignment and the period since the thread was last opened. Retire the assignment and install a fresh ID together. Attempt cancellation where available. If confirmation is lost, find the operation by ID before retrying.
+- **Start an edit.** Under that same lock, recheck the assignment and durably mark the edit started before touching files. Now a transfer can flag possible changes even if the agent disappears. Recheck before continuing or publishing. Track separately requested edits by their own IDs.
+- **Post a reply.** Use one operation that appends only if the request is still open and the assignment still matches. Recover an existing result by operation ID before attempting another write. Closing and reopening the thread cannot revive old work.
+
+### What the next agent reads
+
+At creation and handoff, explain how to open this checkout, leave comments and request a batch. Distinguish immediate requests from waiting items. On resume inspect pending local changes and the linked PR.
+
+Collect active guidance for the series, affected phases and targets whenever planning, revising, starting execution, resuming or delegating. Include narrower notes, proposals and uncertain placements, even when folded. Show changes since the checkpoint. Give delegates stable references and versions. Recheck their results against current guidance.
+
+Combine compatible advice. A narrower preference can refine a broad one. Neither recency nor specificity overrides a requirement. Show both sources when instructions conflict. Ask before departing from a requirement and pause the affected work.
+
+During an authorized edit, map each obligation to an existing acceptance criterion or add one with the note ID, rationale and observable check. Cover every affected delivery. Record material changes in the revision log. If editing is out of scope, flag missing integration for an authorized pass. At delivery, link each requirement to evidence for the relevant revision and explain departures from preferences.
+
+When guidance changes, no longer applies or is withdrawn, trace the remaining sources for each criterion. Withdrawing a reminder leaves an independent repository rule in force. Update obsolete wording with reasons when authorized. Reassess evidence, including changed premises and conflicting results, before claiming completion.
+
+Either author may choose **Propose repository guidance**. Preview the note, reason and destination, such as a skill. Require an explicit request to extend the edit that far.
+
+Follow [ownership](../../.agents/AGENTS.md) and [maintenance](../../.agents/references/agent-maintenance.md), review the Git diff and link back. Keep the local history even when declined or superseded. The app never writes arbitrary repository files.
+
+### Carry out exactly the requested batch
+
+Use [native controls](README.md#native-navigation-and-liquid-glass) and the same trusted installation, checkout registration and explicit conflict handling as phase 3. Pass typed inputs privately by file or standard input.
+
+| Proposed local operation | Contract |
+| --- | --- |
+| `batch preview` | Save a private request ID, checkout and branch, draft digest, latest named revisions, last event per file, selected items and assignments, and guidance versions. Show the scope and outstanding work. Pass an opaque reference in chat. |
+| `batch reply` | Match the request, message and assignment. Recover an existing result before checking whether a new reply is allowed. Reject changed inputs or a retired assignment. |
+| `clearance` | Report evidence, time, separate results for sign-off and the selected completion, and unaffected work. Distinguish a known blocker from missing information. Leave files untouched. |
+
+**Read the selected work.** Confirm the originating checkout and branch. Use one shared command to enumerate the whole series, including detached threads and replies since the last handled message. Read each conversation, earlier resolutions, relevant sources and guidance. Reconfirm a changed preview.
+
+Before editing, read the linked GitHub discussions too. Link related decisions across both channels while keeping their threads and resolutions separate. Treat messages as feedback within scope. Ask about conflicts.
+
+**Apply requested edits.** Act only on outstanding batch items. Skip answered questions and active immediate jobs. Keep explicit follow-up edits. Recheck assignments, withdrawals and resolutions before changing files. Stop and reconcile conflicts with work in progress.
+
+Follow the [revision procedure](../../.agents/skills/planning/references/revise-plan.md). Give material questions stable IDs. Update pages, figures and acceptance together. Refresh and explain changes to [review focus](01-reader.md#place-a-focus-area). A highlight alone neither starts work nor blocks sign-off. Review even the hidden material.
+
+Repeat plan review. When the proposal changes, [prepare, record and check](../../MrReview/Tools/README.md#name-a-review-revision) the final prose. Explain each change in [the history](02-history.md) and retain the private capture request for retries.
+
+**Answer in context.** For each included item needing an answer, identify the input message, agent, outcome and evidence. Link the revision and passage, explain a decline, give the next step for a deferral or ask a precise follow-up. Acknowledge earlier handling without posting twice. Leave outstanding questions visible. Closing a question record or superseding a page leaves thread resolution with the owner.
+
+### Keep later arrivals out of the push
+
+Suppose the preview includes the first two messages in a thread. An immediate reply arrives as message three. The batch then writes message four. Publishing messages one, two and four would silently rewrite that conversation. Pause and refresh the review before publishing the batch reply.
+
+- Reread before staging. Each published note or thread must match the start of the local history exactly and in order. Leave later arrivals local. Recheck assignments and withdrawals. Withhold transferred or withdrawn edits until reconciled.
+- Include the reviewed comments, replies, guidance, dependent decisions and evidence, assets, history and edits. Preserve all unshared work, including unrelated changes in the same file. Stop if separation is uncertain.
+- Match the proposed Git tree to the reviewed records and evidence. Inspect the diff and publish through [github-workflow](../../.agents/skills/github-workflow/SKILL.md). A requested pass may carry just the owner’s final resolutions.
+- Check the remote head and file contents. On interruption reconcile operation IDs, revision and Git state before retrying. If a push acknowledgement is lost, inspect the remote before another push. A changed remote, failed inspection or conflicting local history needs fresh comparison.
+
+Use stable revision links in tracked replies because a reply cannot contain its own future commit hash. Obtain publication evidence from Git and the verified remote. Report unknown when it is missing. Follow the [GitHub feedback procedure](../../.agents/skills/planning/references/github-review.md) for authorized replies there, including its publication order.
+
+Refresh once for arrivals during the pass. Report the version, commit, PR, answers, remaining questions and unpublished changes. Leave later input visibly pending.
+
+In the originating chat follow the [changed-plan link rule](README.md#open-the-change-from-chat), even on partial handoff. Link the passage and prompting thread, or the answer directly for discussion alone. Include a useful focus link when available. Link new guidance and its scope. Supply the ordinary source fallback too.
+
+## Check the decision before and after publication
+
+A valid review file can contain open questions. Teach the shared command, reader and CI validator to accept that file while rejecting a new sign-off or completion claim that contradicts it. Put the rule in [Plans/AGENTS.md](../AGENTS.md), the procedure in [planning](../../.agents/skills/planning/SKILL.md), concise evidence fields in the [templates](../../.agents/skills/planning/assets/) and usage in [Plans](../README.md).
+
+### What was actually checked?
+
+Immediately before sign-off or completion, compare all local threads, guidance events, governing source versions and scope, acceptance criteria, pending disk changes, reviewed content and linked PR heads. A cited instruction can change even if the plan stays identical. Reconcile its effect on acceptance. Check with the series lock held for the final local decision, reject changed inputs and inspect the actual staged tree.
+
+Use authorized `gh` access. Find all linked PRs again, including earlier plan PRs. Later, [the PR reader](04a-pr-reader.md#which-prs-count-toward-plan-sign-off) will also supply associations. An explicitly unlinked series is different from a linked PR you cannot access.
+
+Read every page of threads, replies, submitted reviews and conversation comments. Keep stable links, affected scope, disposition and supporting reply or decision for each actionable item. Explain exclusions. Uncertain relevance stays unknown. An approval or an empty final page cannot stand in for this check.
+
+Check the base and both sides of the comparison, publication evidence and feedback against stable heads. Read the heads again. If one moved, retry or report **Unknown**. Record the new identities, check time, blockers and links. GitHub can change independently even while local writes wait.
 
 ### Verify the published decision
 
-**Tracked transitions.** Propose an append-only attestation under `review/checks/` outside the content map. Inspect the proposed final tree, including the status change. Bind the attestation to that content digest, complete discussion and guidance heads, applied criteria, evidence links and the timed GitHub result. This avoids hashing the attestation into itself. Recheck immediately before committing. For a linked PR, allow the planned publication to advance the checked head. Record locally the exact successor commit, its checked parent and the full reviewed tree including the attestation.
+Recording completion itself creates a new commit. Requiring the old head forever would reject every such push. Accept the one successor we inspected, then check what arrived and whether anyone commented in the meantime.
 
-After push, or on a lost acknowledgement, verify that exact successor on GitHub. Repeat the paginated feedback checks against it and confirm the head again. Keep this timed result outside the attested commit so verification needs no further push. Withhold clearance until confirmed. A rebase cannot stand in for proof that the intended successor landed. If the current head differs, [recheck automatically](#recheck-a-rebased-review) and independently establish the original publication from verified history or a confirmed receipt. A matching file digest alone is insufficient. If proof is missing, show **Publication unverified** and reconcile before claiming success. In a fresh checkout or after failed feedback checks, distinguish a recorded claim from current clearance. Test the expected transition, lost acknowledgement and unrelated drift separately.
+1. **Before committing**, inspect the intended final tree including the status change. Append a proposed check record under `review/checks/`, outside the plan content map. Include the digest of the checked content, latest events for all discussions and guidance, applied criteria, evidence links and timed GitHub result. This keeps the record out of its own digest. Recheck immediately before commit.
+2. **Before pushing a linked PR**, record locally the exact successor commit, its checked parent and full reviewed tree including the new record.
+3. **After pushing**, verify that exact successor on GitHub, even after lost acknowledgement. Repeat all feedback checks against it and confirm the head again. Keep this timed result outside the commit to avoid another push. Withhold clearance until confirmed.
+4. **If a different head appears**, [recheck automatically](#recheck-a-rebased-review). Separately establish that the intended successor landed, using verified history or a confirmed receipt. Identical files after a rebase cannot prove which push landed. Show **Publication unverified** until reconciled if proof is missing.
 
-Extend [the Git history guard](../../Tools/ci_review_history.py) and [portable validator](../../MrReview/Portable/README.md#independent-publication-check). Export discussion, guidance, referenced evidence and check records alongside the necessary plan inputs. At each changed tree enforce append-only event prefixes, immutable evidence and valid transitions. Check **new** sign-off and completion claims against that tree, including a squash. Continue accepting ordinary open reviews and later reopenings. Test the classifier and required lint fallback. CI verifies tracked claims. Only the live check can assess unpublished work and current GitHub state.
+During that last GitHub check, a phone can post a new local comment without moving the remote branch. Before showing a clear result, take the series lock again and compare the current local inputs with the reviewed ones, accounting for the expected publication. If they changed, retain any proof of publication and repeat the affected checks. A fresh clone can read the recorded claim but still needs a current check.
 
-When [04a](04a-pr-reader.md#which-prs-count-toward-plan-sign-off) introduces PR associations, apply this check to every associated review. Keep this phase usable with the existing links before that UI exists.
+### What survives later changes?
 
-**Later changes.** A reopened thread or changed plan invalidates current clearance. Recompute the effect of guidance edits even when prose is unchanged. Invalidate affected decisions or evidence when their inputs change. A new hint alone needs no fresh approval. Detect deletion or rewriting of guidance against prior tracked events just as for discussions. Preserve historical delivery evidence. Investigate incorrect completion claims and reopen affected plans under [the existing contract](../AGENTS.md#structure-and-ownership). Link new scope to follow-up work. Never erase a thread, silently treat a deleted open file as resolution or let an archived plan evade review. Check event continuity against the prior tracked tree. Keep legacy completed plans intact.
+Extend [the Git history guard](../../Tools/ci_review_history.py) and [portable validator](../../MrReview/Portable/README.md#independent-publication-check). Export the discussion, guidance, referenced evidence and check records alongside the relevant plan inputs. Compare each changed tree to its predecessor, including a squash. Reject edited history, lost events, changed immutable evidence or invalid transitions. Deleting an open file cannot resolve a thread. Archiving a page cannot exempt it from review.
+
+A discussion can start before the first named revision. Today the history checker looks for `review/versions/`. Extend discovery and export to include series with review records even when that directory is absent. Check **new** claims against that tree. Accept ordinary open reviews and later reopenings. Only a live check can assess unpublished changes and current GitHub feedback.
+
+A reopened thread or changed plan invalidates the current result. Recompute the effect of guidance changes even with identical prose. A new hint alone needs no approval. Invalidate decisions or evidence whose inputs changed and keep historical delivery evidence, including legacy completions. Investigate incorrect claims and reopen affected plans under [the existing contract](../AGENTS.md#structure-and-ownership). Link genuinely new scope to follow-up work.
+
+## Enable immediate answers last
+
+Keep agent and GitHub credentials outside the app. Try a worker managed by the service that requests one text response from a trusted model adapter with tools disabled. Test failures with a fake adapter. Then inspect one authorized real request, including effective tools, inputs, logs and output handling. If isolation or disclosure cannot be verified, leave dispatch off and offer manual review.
+
+### Why a saved thread cannot start a job
+
+Someone could commit a forged request, or an agent could quote a question in a reply. Require a separate authenticated action. This also applies when moving an existing message to **Ask now**.
+
+Before writing the message or transfer event, save permission privately in the service store. Identify the owner and grant, checkout, branch, current opening of the thread, exact message, new assignment and source revision or draft digest.
+
+Imagine moving a question away and back while the Mac restarts. The old job still refers to the right words. Sending them to the model again under the old permission would disclose them before the late reply check could help.
+
+Reconcile both records on restart. Immediately before each model request, including retries after a pause, verify the original grant, source and live assignment against the saved permission and durable event. Skip stale work. Offer retry for a saved message missing permission. Keep scheduling and temporary failures private. Expose status through typed API operations.
+
+### What the model can see and return
+
+The host keeps provider credentials. It assembles bounded excerpts of the selected passage or figure, earlier messages and relevant project sources within the authorized review. Distinguish historical context from current files. Treat all supplied content as untrusted. Limit request size and concurrency.
+
+Give the worker no general write, shell, publication, resolution or credential access. Never run repository code or expose an arbitrary prompt or command endpoint. The host may add one attributed answer to the exact question. Edits, revisions, commits, pushes and GitHub actions stay with the authorized planning workflow. [Code discussion](04c-code-discussion.md) will reuse this behavior with private storage.
+
+### What if the agent returns late?
+
+- Recheck current permission on the service executor, the source identity and the open assignment under the same lock as local commands. Do the final check and append without suspension. If sources changed, use a clearly labelled original snapshot only when verifiable. Otherwise request fresh context.
+- Suppress late delivery after cancellation, resolution, a checkout switch or revoked access. A restart may repeat the model call. Reconnect and retry by request ID. Only the matching saved answer proves delivery, even if private status says success.
+- Process follow-ups in order or label which earlier replies each saw. Recover worker progress and replies through REST after reconnect, including missed notifications. Use the [shared queue](SYNC.md#when-a-save-is-interrupted) for interrupted saves. A synced draft, queued item or socket notification cannot authorize dispatch or publication.
 
 ## Verification and recovery
 
-Keep agent and GitHub credentials outside the app. Start with deterministic barriers at dispatch, final append, staging and publication. Record the source versions, accepted events, exact Git diff and reported clearance for each failure. Repeat with the listener running and stopped wherever a checkout command applies.
+Rehearse in a disposable checkout with controlled Git and paginated GitHub responses. Pause deterministically at dispatch, final append, staging and publication. For each failure retain source versions, accepted events, exact Git diff and reported clearance. Exercise checkout commands with the listener both running and stopped.
 
-Rehearse the [illustrated review](README.md) in a disposable checkout with controlled Git and paginated GitHub fixtures. Require each of these observations before rollout.
+### Conversation and batch
 
-- Rehearse the [storage example](README.md#ask-now-or-add-to-batch) with three other edits pending. Get an answer before any commit. Check that only the thread changed in Git and the other edits stayed queued. Add the fourth request in context. One batch handles all four, links a single coherent revision and preserves the earlier answer once. Repeat with an explanation that needs no change. Publish only the discussion and verify the revision list stays fixed.
-- Pause before dispatch and after appending a reply. Restart the worker, retry from another window and inspect the file. Test a forged request from Git, a reply asking for another job, a malicious figure, a switched checkout, a moved target and a cancelled or resolved then reopened thread. Prove there is no unintended invocation, late write or duplicate reply. Demonstrate a visible offline state and deliberate transfer to the batch.
-- Move a captured batch question to immediate handling and back while each handler is paused. Only the final assignment can append. Interleave an immediate reply before a batch reply in the same file, then withdraw an edit already underway. Require a pause and refreshed review. Verify the published diff against the frozen inputs, show any conflict and retain newer local events for the next pass. Exercise resolution during staging and withhold stale clearance.
-- Verify that only an explicit batch request reaches the authorized planning agent, retries retain the batch identity and the copy fallback never claims delivery. Reject batch requests sent to the reply worker.
-- With the server stopped, a requested batch answers an edit, a clarification and a declined request. Restart and inspect the same threads. Retry after a failed push. Each answer appears once. A second clone cannot certify the first checkout before publication. After publication it recovers the discussion and explanations. Switch branches while the app is open and verify a pending reply cannot land on the other branch.
-- Replying leaves sign-off blocked. Resolve locally with a GitHub thread still open, then reverse the combination. Test a missing page, deleted thread, malformed event, stale head, failed final page of comments and new reply between check and completion. Each blocks the claim while an independent authorized step can still run.
-- Reproduce the stack with a merged planning PR and two open implementation PRs. Rebase with identical reviewed inputs. Verify automatic refresh and reuse of applicable evidence. Keep a relevant answered, outdated thread open on the merged PR and require its owner resolution. Resolve without a push and verify the blocker disappears after refresh. Repeat with a changed base diff, an inaccessible page, a missing successor receipt and a head change during pagination. None may display stale clearance.
-- Race transfer against the start of an edit and against reply delivery. Test both orders for each race. Disconnect a batch agent mid-edit and transfer away and back. Show the paused edit immediately, suppress stale output after restart, keep unrelated requests and require reconciliation before publishing the affected work. Replay a lost transfer receipt and verify one current assignment.
-- Clear discussion and guidance checks, publish the final resolution and satisfy ordinary delivery checks. Only then record completion. Reopen and verify clearance goes stale without rewriting history. Withhold implementation when only planning was requested.
-- Start a fresh agent with the 03 fixture and no chat history. Find the inherited requirement after thread resolution, use an agent hint and explain a preference departure. Delegate one affected step. Change the requirement while it runs. Reject stale evidence, show the missing criterion and continue independent work. Verify sign-off can precede delivery evidence once acceptance is current.
-- Exercise an agent citing a real rule, overstating it, and proposing a new one. Forge an owner label in Git. Confirm only verified obligations bind. Race adoption against amendment and withdrawal. Verify one effective decision or a visible conflict. Repeat with a detached target, a later hint and a rejected proposal. None creates a thread automatically.
-- Request an edit from a requirement without a thread. Verify the new criterion, named revision and reason. Withdraw the note while a separate rule still requires the behavior. Change that rule alone and confirm stale evidence is detected before sign-off. Reconcile the criterion and its remaining sources.
-- Publish guidance alone and recover it in a clean clone. Promote a recurring preference to a proposed skill edit. Verify no write before authorization, then exercise the ordinary edit path and inspect its backlink.
-- Run the revised skill end to end, including a fresh-session resume. Run guidance sync and checks, command, API and native app tests, and exercise CI with both an ordinary open review and an invalid completion claim. Record evidence, review and publish.
+- Run the [storage example](README.md#ask-now-or-add-to-batch). Get an answer before any commit. Only the thread changes in tracked files. Three edits stay queued. Add the fourth request and handle all four in one revision. Preserve the immediate answer once. Repeat with discussion alone and verify publication leaves the revision list unchanged.
+- Verify only an explicit request reaches the authorized batch agent. Retries keep its identity. Copying a request still shows pending delivery. The immediate worker rejects batch requests.
+- With the server stopped, handle an edit, a clarification and a decline. Restart, inspect the same threads and retry a failed push. Each answer appears once. A second clone cannot certify the first before publication. Afterwards it recovers the discussion and explanations.
+- From a fresh chat follow changed-plan and discussion-only handoffs, including guidance and fallback links. Check both app layouts and ordinary Git. A hidden open thread blocks sign-off. A highlighted passage alone has no effect.
 
-Repeat [03’s checks](03-discussion.md#implementation-and-verification) and run `./sync-agents --check`, `python3 -m unittest Tools.Tests.test_ci_review_history Tools.Tests.test_ci_workflows` and `python3 -m Tools.ci_review_history --staged` on the prepared fixture. Verify links from both app layouts and ordinary Git. Keep the existing review process until the complete workflow passes.
+### Interruption and transfer
+
+- Pause before dispatch and after append. Restart, retry from another window and inspect the thread. Test a forged Git request, a reply asking for another job, a malicious figure, a moved target, cancellation and resolution followed by reopening.
+- Crash between saving private permission and writing the transfer. In separate runs revoke access or transfer away and back before dispatch. Inspect the fake adapter's calls. No stale or incomplete request may send context.
+- With a reply in flight, switch branches while the app stays open. Repeat by switching to another checkout of the same branch. Verify no unintended invocation, misplaced write, stale answer or duplicate.
+- Let both apps sleep through a reply. Recover it on reconnect. Demonstrate visible offline status and deliberate transfer to a batch.
+- Pause each agent during the move to immediate and back. Race transfer against reply delivery and edit start in both orders. Disconnect mid-edit and replay a lost transfer receipt. Only the final assignment can post after transfer. The paused edit stays visible across restart until reconciled. Other requests survive.
+- Interleave an immediate reply before a batch reply in the same file and withdraw an edit underway. Require refreshed review, surface conflicts, preserve later events and compare the push with exactly what was approved. Resolve during staging and reject a stale claim.
+
+### Guidance
+
+- Give a fresh agent the phase 3 example without chat. Find an inherited requirement after resolution, use a hint and explain a preference departure. Change the requirement during delegation. Reject stale evidence, show the missing criterion and continue independent work. Once acceptance is current, plan sign-off can precede delivery evidence.
+- Cite a real rule, overstate it, propose a new one and forge an owner label in Git. Only verified obligations bind. Race adoption with amendment and withdrawal. Require one effective decision or a visible conflict. Try a detached target, later hint and declined proposal. None starts a thread.
+- Request an edit from guidance alone. Check the criterion, named revision and reason. Withdraw the note while a separate rule still applies. Change that rule alone. Catch stale evidence before sign-off and reconcile the remaining sources.
+- Publish guidance alone and recover it in a clean clone. Propose a recurring preference as a skill edit. Verify no write before authorization. Exercise the normal edit path and inspect the backlink.
+
+### Sign-off and completion
+
+- Answer without resolving. Resolve locally while GitHub stays open, then reverse the combination. Each blocks sign-off. Exercise missing pages, deleted threads, malformed events, stale heads, failed final pages of feedback and new replies between checking and completion. Withhold the claim and allow independent authorized work.
+- Reproduce the merged plan PR and two open implementation PRs. Rebase with identical inputs and verify automatic refresh and evidence reuse. Resolve the answered, outdated thread on the merged PR without pushing. Verify refresh removes the blocker. Repeat with a changed base diff, inaccessible page and moving head during pagination. Never show stale clearance.
+- Deliver a local comment during the final GitHub page fetch while the remote commit stays fixed. Keep the verified push and show the new blocker.
+- Exercise the expected publication commit, a lost acknowledgement and unrelated drift separately. Remove proof of the successor and require **Publication unverified**. With discussion and guidance clear, publish the final resolution and satisfy delivery checks before recording completion.
+- Start from a clear check and reopen a thread. Repeat from a clear check by delivering a previously offline comment. In both cases verify the result goes stale and history survives. Withhold implementation when only planning was requested.
+
+### Rollout checks
+
+Run the revised skill end to end, including fresh-session resume. Repeat [phase 3’s checks](03-discussion.md#how-to-check-the-result), guidance sync and checks, command, API and native app tests. Exercise CI classification and required fallback lint with an ordinary open review and an invalid completion claim.
+
+Include a draft with an open thread and no named revisions. It should pass validation. Add a completion claim to that same tree and expect rejection. Run the following checks on the prepared fixture.
+
+```sh
+./sync-agents --check
+python3 -m unittest Tools.Tests.test_ci_review_history Tools.Tests.test_ci_workflows
+python3 -m Tools.ci_review_history --staged
+```
+
+Record evidence, review and publish. Keep the existing review process until the complete workflow passes.
+
+## Requirements and decisions
+
+| Scope | Source |
+| --- | --- |
+| Save discussion, answer now or in batches, and link back from chat | [Stories 02–04 and 09](README.md#user-stories), [R-06, R-07, batch handoff for R-12 and R-19](README.md#requirements), [immediate discussion decision Q-15](README.md#immediate-discussion-decision) |
+| Transfer requests and check both review channels | [R-08 and R-19](README.md#requirements), [original decisions](README.md#questions-and-resolutions), [Q-35 and Q-36](README.md#discussion-and-sign-off-decisions) |
+| Carry guidance through delivery | [US-18 and R-36](README.md#carry-guidance-into-implementation), [guidance decision Q-26](README.md#guidance-decision) |
+
+[Exclusions X-01 through X-03](README.md#not-required-and-explicitly-avoided) still apply. This phase runs locally on the Mac. It adds no public service, in-app plan editor, automatic publication or execution of plan content. Discussion and revision history must travel in Git.
 
 ## Progress and resume point
 
 December 6, 2026 · Q-15 adds immediate replies. Q-26 adds guidance to handoff, acceptance and evidence while preserving separate local and GitHub checks. Refinement against 02 uses its exact-tree check and keeps private dispatch distinct from Git publication. No implementation or model run yet.
 
-**Ordering assessment.** Returning to the same handler after a transfer defeats a handler-name check. A fresh assignment ID and one checked append rule out that concrete trace. Reproduce it deterministically alongside cancellation and reopening. No existing model covers the worker. If the actual adapter introduces an independent delivery path, revisit [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) before enabling it. Compare both designs under transfer, cancellation, restart and late return. Require at most one visible answer and none for a retired assignment. No local ordering can freeze remote feedback.
+**Ordering assessment.** The [transfer example](#change-who-answers) explains why checking the agent name can admit a stale answer. A fresh assignment ID and one checked append rule out that sequence. Reproduce it deterministically alongside cancellation and reopening.
+
+No existing model covers the worker. If the actual adapter introduces an independent delivery path, revisit [protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) before enabling it. Compare both designs under transfer, cancellation, restart and late return. Require at most one visible answer and none for a retired assignment. No local ordering can freeze remote feedback.
 
 December 6, 2026 · Readiness review distinguished the expected publication commit from intervening changes and added an independent check of its live feedback.
 
 December 6, 2026 · [Q-35–36](README.md#discussion-and-sign-off-decisions) make transfers immediate on acceptance and require automatic rechecks across rebases. A retired agent cannot append a late answer. An unchanged patch cannot resolve a thread.
 
-After 03 acceptance and execution authorization, verify its actual event IDs, owner controls and stale errors against the proposed command inputs. Begin with the stopped-service batch. Retain the runner proof gate and pass the resulting clearance fixture to [04a](04a-pr-reader.md).
+December 6, 2026 · Reviewers found the decisions hard to distinguish from the build instructions. The revised page follows a storage question through a transfer, publication and sign-off, then explains how to implement and test those choices. The agreed behavior is unchanged.
+
+Technical review added checks before sharing context with a model, before clearing a review after a push and before the first named revision. A late reply check alone cannot prevent a stale disclosure. A verified push alone cannot account for a new local comment.
+
+After phase 3 passes acceptance and execution is authorized, check its actual event IDs, owner controls and responses to stale requests against the proposed commands. Begin with a batch while the service is stopped. Verify worker isolation before enabling immediate answers. Give [phase 4a](04a-pr-reader.md) a reproducible example of the sign-off check.
