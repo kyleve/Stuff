@@ -82,10 +82,27 @@ Replace template instructions with concrete content or explicit questions.
 
 ## Review the plan
 
-Review the whole series for scope and dependency consistency, and the current horizon for executable detail.
+When preparing a proposal, review readability first. Fix the explanation before asking anyone to verify the design. Apply both passes when creating a plan, expanding an outline or making a material revision. Read each affected page as a whole, even when the diff is small. For routine edits, repeat only the checks the change could invalidate.
+
+For substantial work, such as a new workflow, a consequential tradeoff or several interacting steps, use a fresh reviewer for each pass when available. Start each without the author's conversation. If independent review is unavailable, do the passes separately yourself and record that limitation.
+
+### 1. Can a reader judge the proposal?
+
+Give the reader only the pages and the questions below. Withhold the author's reasoning, diff and technical review. Have them read each affected numbered page on its own before consulting the overview or following links.
+
+- What would change for someone using this? Which choices are you being asked to judge, why do they matter and what could go wrong?
+- Point to the first passage where you had to guess, reread or leave the page. What did you think it meant?
+- Where would an example, comparison or diagram make a decision easier to judge?
+
+Compare the reader's account with the intended behavior. Rewrite the whole affected passage wherever they had to supply a missing premise. Reorder the page if later additions buried the decision. Keep the reasons close to the choice and move lookup IDs and execution details out of the way. See the [worked rewrite](readability-example.md).
+
+Recheck the repaired explanation before proceeding. Keep material revisions in draft while a misunderstanding persists. Record open questions and apply the usual blocking rules.
+
+### 2. Does the revised design work?
+
+Give the technical reviewer the revised pages, request, decisions, relevant source and governing contracts. Review the whole series for scope and dependency consistency, and the current horizon for executable detail.
 Check later outlines against the [rolling-wave contract](../../../../Plans/AGENTS.md#rolling-wave-planning), rather than demanding premature implementation detail.
 
-- Read the overview and each numbered plan as an engineer who missed the discussion. Could you explain the problem, why the proposed design works and what could still go wrong? Fill in any reasoning the reader would have to reconstruct from the chat or chase through links.
 - Trace stories through requirements, deliverables, and acceptance. Find unowned requirements, unnecessary steps, scope additions, and contradictions with exclusions or decisions.
 - Compare the design with source, module boundaries, supported versions, and evidence. Trace ownership and interfaces through the steps and any sketches. Check failure, cancellation, persistence, and recovery paths where they affect a requirement.
 - For ordering risks, revisit [protocol verification](#assess-protocol-verification). Check that the plan covers affected models and carries design assumptions into implementation checks.
@@ -94,8 +111,10 @@ Check later outlines against the [rolling-wave contract](../../../../Plans/AGENT
 - For each Mermaid diagram, check syntax and render it when possible. Record any rendering limit. Swift pseudocode is not compilation evidence.
 - Read as an executor without prior chat context. Find missing prerequisites or decisions; distinguish deliberate later uncertainty from questions that block earlier work.
 
-Correct supported findings and repeat affected comparisons. Return new questions to the caller instead of starting a nested question loop.
-Record the date, source revision, reviewed scope, findings, dispositions, and limits in Plan review. Do not imply implementation verification.
+### Reconcile findings before handoff
+
+Correct supported findings and repeat affected technical checks. If a fix changes what a reader must understand, repeat the affected readability check first. Return new questions to the caller instead of starting a nested question loop.
+In Plan review record the date, source revision and scope. For each pass record the findings, fixes, rechecks and limits, including who reviewed independently. Keep this brief. Do not imply implementation verification.
 Before marking a plan ready, verify that its material product decisions are supported by user answers or explicit delegation and that no unresolved question prevents implementation or acceptance.
 Check decisions against the scope of those answers or delegation; technical review alone does not establish intended product behavior.
 Apply the contract's readiness rules. Preserve valid `executing`, `complete`, or `superseded` records and later `outline` status.
@@ -108,6 +127,6 @@ After a deliverable completes, a refinement trigger occurs, or the user requests
 1. Read actual outcomes, verification evidence, source changes, and feedback. Integrate experiment conclusions with their limits; reopen invalidated questions.
 2. Reconsider order, dependencies, and assumptions within the authorized scope. Use [Apply a revision](revise-plan.md) for splits or supersession.
 3. Record the next horizon, evidence, and selection reason. If a required trigger is pending, record its next action and continue only independent work.
-4. Mark selected outlines `draft` and expand the same files with executable sections. Preserve decisions, question links, and existing content; do not overwrite with a blank template.
+4. Mark selected outlines `draft` and expand the same files with executable sections. Preserve decisions, question links and history. Reorganize the explanation around the choices the reader can now judge.
    Repeat affected discovery, research, question integration, and review. Record blockers when required evidence is unavailable.
 5. Return reviewed plans and pending questions to the caller for checkpoint and publication. Implementation still requires existing authorization and readiness.

@@ -1,7 +1,7 @@
 # Plans
 
 This directory holds durable execution plans. See [README.md](README.md) for usage and the root [AGENTS.md](../AGENTS.md) for repository rules.
-Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, revise, execute, or resume plans.
+Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, review, revise, execute, or resume plans.
 
 ## Structure and ownership
 
@@ -106,6 +106,7 @@ Keep checkpoints and execution records compact. Use tables for lookups and compa
 ## Review
 
 Keep discovery findings, research evidence, unresolved questions, and the plan review record in the overview.
+Before marking a plan ready, complete the [readability and technical reviews](../.agents/skills/planning/references/develop-plan.md#review-the-plan) and resolve material findings from both.
 Distinguish observed facts, inferences, and user decisions.
 Do not mark a plan ready while an unresolved question blocks its implementation or acceptance, including answered or deferred questions.
 Verify links, dependencies, status, and agreement between requirements, design, steps, exclusions, and acceptance criteria.
