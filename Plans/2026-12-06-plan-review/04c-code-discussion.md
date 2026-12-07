@@ -32,7 +32,9 @@ Extend [private draft sync](SYNC.md#when-a-save-is-interrupted) to code. The Mac
 
 On the version change in [04b](04b-diff-rules.md), ask “Did the snapshot library change how it draws accessibility labels?” Choose **Ask now** for this message. Show the answer beside the selected change and label it private. The owner can follow up without preparing a GitHub comment.
 
-Reuse the constrained Mac worker from [04](04-review.md) with a private destination. Pin the question, conversation and original comparison, including side and range. Supply permitted source context as data. If evidence is missing, say what could not be checked. Save the exchange and retry identity with the private code drafts, outside tracked files. Never route it into a plan batch, change code, resolve a thread or call a GitHub write operation. Keep late answers with their original comparison.
+Explain that private questions stay outside Git and GitHub. The configured Codex provider may receive the selected context and retain history.
+
+Privately link each repository and PR to its originating agent conversation. Reuse the [read-only ACP fork from 04](04-review.md#connect-the-planning-conversation) with a private destination. Let the reviewer choose the correct origin when a PR and its plan have different conversations. Pin the question, conversation and original comparison, including side and range. Supply permitted source context as data. If evidence is missing, say what could not be checked. Save the exchange and retry identity with the private code drafts, outside tracked files. Never route it into a plan batch, change code, resolve a thread or call a GitHub write operation. Keep late answers with their original comparison.
 
 To share an excerpt, explicitly select text and **Copy to draft**. Show the pending private code draft, preserve existing text and identify agent-authored material through editing, preview and submission. Distinguish who wrote the excerpt from who posts the comment. Leave other messages and private metadata behind. Copying sends nothing. Only the separate submission below publishes the reviewed text.
 
@@ -56,3 +58,5 @@ For [Q-15](README.md#immediate-discussion-decision), interrupt a private questio
 ## Resume point
 
 December 6, 2026 · Q-15 adds private questions before the existing explicit GitHub submission. Expand after 04b. No live review action is authorized by this planning request.
+
+December 6, 2026 · [Q-38](README.md#planning-agent-decision) extends conversation linking to this outline. Test a busy original and distinct plan and PR conversations when refining 04c. No PR dispatch ships in 04.

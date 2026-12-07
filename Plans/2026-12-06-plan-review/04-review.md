@@ -1,20 +1,33 @@
 # 04 — Answer questions, review batches and check completion
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [03 — Discussion](03-discussion.md)
 - **Shared context** [Mr Review](README.md) and the [review journey](README.md#what-a-review-feels-like)
 
 Imagine reviewing a plan for updating an offline guide. The phone needs room for the download. Does it also keep the old guide until the new one is ready? You want an answer before you keep reading, but you already have three unrelated edits waiting for the agent.
 
-Choose **Ask now**. The agent checks the relevant files and answers beside the passage. Your three edits stay put. If the phone really does need space for both copies, you can reply “Please show that in the diagram and test the low-space case” and choose **Add to batch**. When you request the batch, the agent handles all four items together.
+Choose **Ask now**. Codex recalls why we chose the update strategy, checks the download code and answers beside the passage. Your three edits stay put. If the phone really does need space for both copies, you can reply “Please show that in the diagram and test the low-space case” and choose **Add to batch**. When you request the batch, the agent handles all four items together.
 
 [Phase 3](03-discussion.md) saves the conversation. This phase lets agents act on the requests in it. You decide when to ask, when to publish, and whether the answer settles the thread. Before claiming a plan is through review, the agent also checks GitHub for anything you still need to decide.
 
 ## Review focus
 
+- [Which conversation answers?](#connect-the-planning-conversation) Can you tell what the fork can read, where the reply goes and when to use the original chat?
 - [Who can make a decision?](#who-can-make-a-decision) We propose that an agent can cite an existing rule, but needs you to adopt a new requirement. Does that leave the right decisions with you?
 - [Move a question while an agent is working](#change-who-answers). Can you tell who may reply and recover any edits already made?
 - [Review after a rebase](#recheck-a-rebased-review). Which work can you skip rereading, and what still needs your decision on GitHub?
+
+## Connect the planning conversation
+
+Suppose Codex is already editing another page. You want to know whether the download code really keeps the old guide. Interrupting that edit would be distracting. Asking a new assistant to interpret one sentence would lose the reasoning that led to the design.
+
+Link the plan to its originating Codex conversation on the Mac. Mr Review uses the Agent Client Protocol (ACP) to start a separate conversation with the saved history. That copy is a **fork**. It can look up the answer while the original conversation continues. The answer appears in the plan thread. The next batch can read it there. Later messages in either chat stay in that chat.
+
+![A question uses a read-only fork and returns one reply to the plan. A separate approved batch returns to the original conversation.](illustrations/agent-conversations.svg)
+
+A write grant on a connected plan lets the reviewer ask about other tracked files and the linked history. Your configured provider may receive that context. Anyone reading this checkout can see the reply as soon as the Mac saves it. Inspect replies before sharing them.
+
+The [setup guide](https://github.com/kyleve/Stuff/blob/163ec4df04b2f6420b4992f9710ffdc92fc7aa40/MrReview/Tools/Codex.md) explains how to link a trusted checkout and who can ask. Keep the association private on the Mac. A plan file cannot choose an executable, link a conversation or grant access. Without an originating chat, you can explicitly choose a fresh Codex session. Show that difference before sending. If a fork fails, leave the question available to retry or transfer.
 
 ## Answer one question
 
@@ -56,7 +69,9 @@ Here the diagram edit pauses for your decision. The agent can still fix the unre
 
 Choose **Review batch** in the native toolbar. The confirmation sheet shows the checkout and branch, questions awaiting answers, requested edits, guidance changes and discussion that would be committed and pushed. That can include immediate replies. Opening the preview or adding an item leaves the batch waiting.
 
-**Request review and push** sends this specific batch to an authorized planning agent. If the app has no connection to one, **Copy batch request** gives you a reference to paste into chat. It stays marked pending until delivered. You can also request a batch from chat with the Mac service stopped. Neither a question nor a plan review request grants permission to implement the plan.
+Choose **Copy batch request**. Paste it into the originating conversation or explicitly send it with the Mac’s `agent batch` command. The command resumes the linked conversation with workspace editing. If another client owns it and the command refused delivery, use the open chat or wait. With fresh sessions, paste into an authorized planning chat. Copying alone leaves the request pending. Both paths work with the service stopped. Neither grants permission to implement the plan.
+
+A lost response can mean the agent is already editing. Before sending the prompt, the Mac reserves the request beside its private preview. That marker survives re-pairing. It protects the command only. A manual paste can still repeat the request. After an interruption inspect the conversation and checkout, reconcile any edits and confirm the remaining work before sending another request.
 
 The agent reads the whole conversation, works through the selected items and replies in place. It explains what changed and why, links the revised passage, or says what remains undecided. If any preview input changes, confirm the refreshed preview before the agent proceeds.
 
@@ -224,13 +239,13 @@ A reopened thread or changed plan invalidates the current result. Recompute the 
 
 ## Enable immediate answers last
 
-Keep agent and GitHub credentials outside the app. Try a worker managed by the service that requests one text response from a trusted model adapter with tools disabled. Test failures with a fake adapter. Then inspect one authorized real request, including effective tools, inputs, logs and output handling. If isolation or disclosure cannot be verified, leave dispatch off and offer manual review.
+Keep credentials on the Mac. The service starts the [Codex ACP adapter](https://github.com/agentclientprotocol/codex-acp) over local pipes. Negotiate capabilities before opening a session. Ask for a fork with a distinct ID. Only an explicitly fresh binding can start an empty session. A batch may resume only the original. Test other adapters against the same permissions, context and interruption cases before offering them.
 
 ### Why a saved thread cannot start a job
 
 Someone could commit a forged request, or an agent could quote a question in a reply. Require a separate authenticated action. This also applies when moving an existing message to **Ask now**.
 
-Before writing the message or transfer event, save permission privately in the service store. Identify the owner and grant, checkout, branch, current opening of the thread, exact message, new assignment and source revision or draft digest.
+Before writing the message or transfer event, save permission privately in the service store. Identify the owner and grant, exact private agent binding, checkout, branch, current opening of the thread, exact message, new assignment and source revision or draft digest.
 
 Imagine moving a question away and back while the Mac restarts. The old job still refers to the right words. Sending them to the model again under the old permission would disclose them before the late reply check could help.
 
@@ -238,9 +253,11 @@ Reconcile both records on restart. Immediately before each model request, includ
 
 ### What the model can see and return
 
-The host keeps provider credentials. It assembles bounded excerpts of the selected passage or figure, earlier messages and relevant project sources within the authorized review. Distinguish historical context from current files. Treat all supplied content as untrusted. Limit request size and concurrency.
+Explain that the configured Codex provider may receive conversation history, the question and relevant files. Show the destination before each send, transfer or retry. Recheck that binding after opening the session and before sending the question. A new link needs new consent.
 
-Give the worker no general write, shell, publication, resolution or credential access. Never run repository code or expose an arbitrary prompt or command endpoint. The host may add one attributed answer to the exact question. Edits, revisions, commits, pushes and GitHub actions stay with the authorized planning workflow. [Code discussion](04c-code-discussion.md) will reuse this behavior with private storage.
+Give the fork the original excerpt and recent discussion. Let it search and read the trusted checkout. Ask it to cite evidence and distinguish the selected version from today’s files. Limit inspection to read operations. Decline requests for elevated permissions, edits, publication and external actions. Verify the effective tools because ordinary local command approvals may be too broad. If that boundary cannot be established, withhold the question.
+
+Only the Mac may append the attributed reply after a successful turn. Discard tool events, reasoning and historical replay. Keep incomplete output private. Never mark the thread resolved. Before publishing, inspect what the reply reveals from the conversation.
 
 ### What if the agent returns late?
 
@@ -255,6 +272,7 @@ Rehearse in a disposable checkout with controlled Git and paginated GitHub respo
 ### Conversation and batch
 
 - Run the [storage example](README.md#ask-now-or-add-to-batch). Get an answer before any commit. Only the thread changes in tracked files. Three edits stay queued. Add the fourth request and handle all four in one revision. Preserve the immediate answer once. Repeat with discussion alone and verify publication leaves the revision list unchanged.
+- Seed a disposable conversation with one fact and put another only in a checkout file. Ask for both while the original stays open. Verify a distinct fork, the evidence, one reply and no other edits. Try a changed binding during setup, refused permission, unsupported adapter, busy original and uncertain batch delivery.
 - Verify only an explicit request reaches the authorized batch agent. Retries keep its identity. Copying a request still shows pending delivery. The immediate worker rejects batch requests.
 - With the server stopped, handle an edit, a clarification and a decline. Restart, inspect the same threads and retry a failed push. Each answer appears once. A second clone cannot certify the first before publication. Afterwards it recovers the discussion and explanations.
 - From a fresh chat follow changed-plan and discussion-only handoffs, including guidance and fallback links. Check both app layouts and ordinary Git. A hidden open thread blocks sign-off. A highlighted passage alone has no effect.
@@ -301,7 +319,7 @@ Record evidence, review and publish. Keep the existing review process until the 
 
 | Scope | Source |
 | --- | --- |
-| Save discussion, answer now or in batches, and link back from chat | [Stories 02–04 and 09](README.md#user-stories), [R-06, R-07, batch handoff for R-12 and R-19](README.md#requirements), [immediate discussion decision Q-15](README.md#immediate-discussion-decision) |
+| Save discussion, answer now or in batches, and link back from chat | [Stories 02–04 and 09](README.md#user-stories), [R-06, R-07, batch handoff for R-12 and R-19](README.md#requirements), [Q-15](README.md#immediate-discussion-decision) and [Q-38](README.md#planning-agent-decision) |
 | Transfer requests and check both review channels | [R-08 and R-19](README.md#requirements), [original decisions](README.md#questions-and-resolutions), [Q-35 and Q-36](README.md#discussion-and-sign-off-decisions) |
 | Carry guidance through delivery | [US-18 and R-36](README.md#carry-guidance-into-implementation), [guidance decision Q-26](README.md#guidance-decision) |
 
@@ -309,7 +327,7 @@ Record evidence, review and publish. Keep the existing review process until the 
 
 ## Progress and resume point
 
-December 6, 2026 · Q-15 adds immediate replies. Q-26 adds guidance to handoff, acceptance and evidence while preserving separate local and GitHub checks. Refinement against 02 uses its exact-tree check and keeps private dispatch distinct from Git publication. No implementation or model run yet.
+December 6, 2026 · Q-15 adds immediate replies. Q-26 adds guidance to handoff, acceptance and evidence while preserving separate local and GitHub checks. Refinement against 02 uses its exact-tree check and keeps private dispatch distinct from Git publication. The implementation results follow below.
 
 **Ordering assessment.** The [transfer example](#change-who-answers) explains why checking the agent name can admit a stale answer. A fresh assignment ID and one checked append rule out that sequence. Reproduce it deterministically alongside cancellation and reopening.
 
@@ -323,4 +341,5 @@ December 6, 2026 · Reviewers found the decisions hard to distinguish from the b
 
 Technical review added checks before sharing context with a model, before clearing a review after a push and before the first named revision. A late reply check alone cannot prevent a stale disclosure. A verified push alone cannot account for a new local comment.
 
-After phase 3 passes acceptance and execution is authorized, check its actual event IDs, owner controls and responses to stale requests against the proposed commands. Begin with a batch while the service is stopped. Verify worker isolation before enabling immediate answers. Give [phase 4a](04a-pr-reader.md) a reproducible example of the sign-off check.
+
+Follow [#677](https://github.com/kyleve/Stuff/pull/677) for batch review and sign-off. [#678](https://github.com/kyleve/Stuff/pull/678) adds Ask now and direct batch delivery. The [named revision](https://github.com/kyleve/Stuff/blob/163ec4df04b2f6420b4992f9710ffdc92fc7aa40/Plans/2026-12-06-plan-review/review/versions/0d6fe439-4ff9-4c58-9bcc-c518c323973b-ask-the-planning-agent-through-acp/README.md) preserves why the original excerpt-only experiment fell short.

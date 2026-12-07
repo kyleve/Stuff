@@ -1,6 +1,6 @@
 # 03 — Keep the conversation attached
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [02 — History](02-history.md)
 - **Shared context** [Mr Review](README.md) and [sample Git diff](README.md#what-goes-into-git)
 
@@ -302,4 +302,7 @@ December 6, 2026 · The reviewer found the decisions hard to judge among impleme
 
 Technical review clarified two retries. Check the original destination even when a second device supplies a new operation ID. Recover an installed revision against its captured notes so a later hint cannot invalidate a successful save.
 
-After execution authorization, start with the comparison fixture on the accepted 02 implementation. Missing exact selection blocks that placement only. Keep delivery of immediate replies and sign-off in 04.
+December 6, 2026 · The owner requested execution of 03 and 04. Start with the comparison fixture on the accepted 02 implementation. Missing exact selection blocks that placement only. Keep delivery of immediate replies and sign-off in 04.
+
+
+Follow [#676](https://github.com/kyleve/Stuff/pull/676) for implementation evidence and the installed walkthrough.

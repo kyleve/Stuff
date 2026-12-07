@@ -4,10 +4,11 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-For the compact review map, start with [finding your place](04a-pr-reader.md#find-your-place) and [what changes after a push](04d-incremental-review.md#read-the-review-map). The next phases awaiting execution still cover [leaving a comment](03-discussion.md) and [what the agent can do next](04-review.md).
+For the compact review map, start with [finding your place](04a-pr-reader.md#find-your-place) and [what changes after a push](04d-incremental-review.md#read-the-review-map). The implementation PRs cover [leaving a comment](03-discussion.md) and [what the agent can do next](04-review.md).
 
 ## Review focus
 
+- [Ask the planning agent](04-review.md#connect-the-planning-conversation). Can you tell which conversation answers, what it can inspect and when the original can edit?
 - [Navigate a long review](04a-pr-reader.md#find-your-place). Can you reach a small folded change without losing your place?
 - [See what came back](04d-incremental-review.md#read-the-review-map). Can you tell where you are and which earlier changes need another look from the same strip?
 - [Who can leave instructions?](04-review.md#who-can-make-a-decision) Can the agent point out an existing obligation while leaving new requirements up to you?
@@ -143,14 +144,16 @@ Suppose you’re reading v2 and wonder whether a phone can hold both guides duri
 | Action | What happens |
 | --- | --- |
 | **Add to batch** (default) | Save a question or requested change. Keep reading. The agent waits for your review request. |
-| **Ask now** | Ask the Mac to investigate this question and reply here. Keep the page stable and leave the other three edits alone. |
+| **Ask now** | Ask Codex to investigate in a read-only copy of the linked conversation and reply here. Keep the page stable and leave the other three edits alone. |
 | **Review batch** | Inspect queued work and the discussion that will travel with it. Explicitly request a pass to answer, revise and publish together. |
 
 ![Illustrative Mr Review conversation about storage. Ask for an explanation, queue a follow-up change in the same thread and decide when to resolve it.](illustrations/ask-now.svg)
 
 To change who answers a pending question, move it directly. The [handoff](04-review.md#change-who-answers) takes effect as soon as the Mac saves it. Mr Review flags edits already underway for reconciliation. A separate edit request keeps its own assignment.
 
-If the answer settles your question, resolve it. If it exposes a gap, write “Please add that case to the diagram and test it” and choose **Add to batch** in that thread. The batch now has four items. The agent sees the reasoning, makes the agreed edits together and links the revision. You can also ask about an existing queued item without losing the requested edit.
+If the answer settles your question, resolve it. If it exposes a gap, write “Please add that case to the diagram and test it” and choose **Add to batch** in that thread. The batch now has four items. The original agent can read the saved reply, make the agreed edits together and link the revision. You can also ask about an existing queued item without losing the requested edit.
+
+See [how the Mac connects to Codex](04-review.md#connect-the-planning-conversation) and [setup](https://github.com/kyleve/Stuff/blob/163ec4df04b2f6420b4992f9710ffdc92fc7aa40/MrReview/Tools/Codex.md). If the desktop already owns the original conversation, paste the approved batch there.
 
 **Answered**, **in the batch**, **resolved** and **published** answer different questions. A question can be answered and still open with no edit queued. It still counts at sign-off. A later requested Git publication can include the question and reply even if the plan never changes. [Discussion](03-discussion.md) owns that record. [Agent replies and batches](04-review.md) owns dispatch, recovery and publication.
 
@@ -245,8 +248,8 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | --- | --- | --- |
 | 1 | [Build the API and native reader](01-reader.md) · complete | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
 | 2 | [Name and compare revisions](02-history.md) · complete | Recover the old figure after a squash merge and see why it changed. |
-| 3 | [Discuss a passage or figure](03-discussion.md) · ready | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
-| 4 | [Ask now, review a batch and check completion](04-review.md) · ready | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
+| 3 | [Discuss a passage or figure](03-discussion.md) · executing | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
+| 4 | [Ask now, review a batch and check completion](04-review.md) · executing | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and navigate the diff or a plan with one compact map. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
@@ -260,7 +263,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 ### Planning horizon
 
-The next pair is 03 and 04. The reader can already reopen a named passage, compare both sides and identify a figure by its bytes. Use those exact inputs to test the first thread in 03. Then test 04 with a real saved event, an interrupted send and a changed PR head. Keep the existing review process until both parts work. Implementation beyond 02 needs a new request.
+The current pair is 03 and 04. Both have implementation and test evidence. Finish the installed review and owner decisions in the [checkpoint](#planning-checkpoint) before marking them complete. Implementation beyond 04 needs a new request.
 
 The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
@@ -428,7 +431,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-16 | Distinguish folded, unavailable and reviewed changes. Preserve discussion reachability and original coordinates. Reevaluate on refresh. | 07, 08 | [04b](04b-diff-rules.md) |
 | R-17 | Read and reply to GitHub threads in context, including outdated ones. Submit code feedback explicitly through Mr Review. Preserve local plan discussion. | 07, 08 | [04c](04c-code-discussion.md) |
 | R-18 | Bring the combined PR and plan review to a paired device over the same API. Use the same rules, anchors, draft ownership and explicit GitHub submission. | 05–08 | [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
-| R-19 | Choose immediate discussion or a batch per message. Keep answers and later requests together. Transfer pending questions immediately, suppress superseded replies and flag work underway. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-19 | Use the planning agent through ACP. Choose a read-only question or a batch per message. Keep answers and later requests together. Transfer pending questions immediately, suppress superseded replies and flag work underway. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
@@ -574,7 +577,7 @@ The owner answered these questions on December 6, 2026. We incorporated the answ
 
 ### Immediate discussion decision
 
-**Q-15 · Closed, December 6, 2026.** In chat the owner chose immediate conversation and batched changes. This extends Q-01 and Q-10. Keep the batch as the default. A question can get a reply before any commit. Only an explicit review or publication pass publishes plan discussion. Code questions stay private unless the reviewer selects text for a draft and submits it. See [the interaction](#ask-now-or-add-to-batch), R-19–20 and the [review findings](#plan-review). The local worker design and exact labels are proposals.
+**Q-15 · Closed, December 6, 2026.** In chat the owner chose immediate conversation and batched changes. This extends Q-01 and Q-10. Keep the batch as the default. A question can get a reply before any commit. Only an explicit review or publication pass publishes plan discussion. Code questions stay private unless the reviewer selects text for a draft and submits it. See [the interaction](#ask-now-or-add-to-batch), R-19–20 and the [review findings](#plan-review). [Q-38](#planning-agent-decision) selects the agent and how to share context.
 
 ### Focus decision
 
@@ -654,7 +657,13 @@ The owner answered these four questions in the December 6, 2026 review of phases
 
 **Q-37 · Closed, December 6, 2026.** The owner chose the second of two interactive sketches because a single strip conveyed both distances in less space. Keep proportional segments, drag previews and jumps, the full map through filters, and visible changes after a push. Scrolling never marks a review. Apply the same idea to plans. [R-37](#requirements) starts with navigation in 4a and adds personal progress in 4d. The exact weighting, narrow targets and visual treatment remain design proposals for refinement. Nothing here blocks phases 3 or 4.
 
+### Planning agent decision
+
+**Q-38 · Closed, December 6, 2026.** The owner wants the agent that knows the project to answer questions. The first implementation could only interpret an excerpt. It could not explain a decision from the planning conversation or check a claim against the code. Use the Agent Client Protocol (ACP), starting with Codex. Fork the linked conversation for a read-only question. Resume the original for an explicitly requested batch when available. Make a fresh session an explicit choice. Apply this to [plans now](04-review.md#connect-the-planning-conversation) and [private PR questions later](04c-code-discussion.md#ask-about-code-in-private). This revises how we implement Q-15 and R-19. It leaves publication and resolution with their existing owners.
+
 ## Change log
+
+- **2026-12-06** · Q-38 replaces the excerpt-only worker in 04. The conversation diagram explains what reaches each agent and how a reply returns. The 04c outline keeps code discussion private when we reuse this connection.
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
 - **2026-12-06 · Private review from other devices.** The owner already has an always-on Mac mini and Tailscale. Added 05–07 so the browser can reach the original checkout first, then a stable API can support an installed client. Revised X-01 and added X-04 to keep the public network and a second writable store out of scope. The phase split and iPhone-first design are proposals.
@@ -684,14 +693,21 @@ The owner answered these four questions in the December 6, 2026 review of phases
 - **2026-12-06 · Keep the conversation intact.** [Q-33–36](#discussion-and-sign-off-decisions) cover four places where an edit or retry could lose a reviewer’s intent. Updated placement, shared sends, assignment and sign-off checks in 03, 04 and the sync design.
 - **2026-12-06 · Make the next two phases easier to judge.** The owner found the design hard to review even after splitting out [the planning PR for phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). Reorganized both pages around the choices a reviewer faces. Kept the implementation checks and decision references available after the walkthroughs.
 - **2026-12-06 · One compact review map.** Following [the layout choice](#compact-review-map-decision), added navigation to 4a and progress to 4d. The [before and after example](04d-incremental-review.md#read-the-review-map) keeps the reading position fixed while two earlier changes return.
+- **2026-12-06 · Review each feature once.** Consolidated the planning changes and separated batch review from the Codex integration. The original on-device experiment survives in the decision history. Its limited context ruled it out for the reader.
 
 ## Planning checkpoint
 
-- **Operation** · Record the owner’s compact map choice in the 4a and 4d outlines. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Reviewed the [map outlines](#compact-map-review) separately from [phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on [the merged planning PR](https://github.com/kyleve/Stuff/pull/665) remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
-- **Next** · Phases 3 and 4 are ready in sequence. Await execution authorization. Start [03](03-discussion.md) with the two-revision placement exercise. After acceptance, check [04](04-review.md) against the actual events and begin with a requested batch. Refine the map when the PR reader enters scope.
+- **Review order** · At the owner’s request, [#672](https://github.com/kyleve/Stuff/pull/672) brings the design decisions together, including the compact map from [#675](https://github.com/kyleve/Stuff/pull/675). The [named revision](https://github.com/kyleve/Stuff/blob/163ec4df04b2f6420b4992f9710ffdc92fc7aa40/Plans/2026-12-06-plan-review/review/versions/0d6fe439-4ff9-4c58-9bcc-c518c323973b-ask-the-planning-agent-through-acp/README.md) preserves the earlier experiment and the reason for [Q-38](#planning-agent-decision). That capture uses the guidance format introduced in #676, so its files travel with #678.
+- **Operation** · On December 6 the owner requested execution of [03](03-discussion.md) and [04](04-review.md), in order. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Reviewed the [map outlines](#compact-map-review) separately from [phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on the merged planning PR remain open for the owner. They cover [URLs](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456), [serving the library](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660) and [file layout](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018). See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
+- **Execution** · Review [discussion and guidance in #676](https://github.com/kyleve/Stuff/pull/676), [batches and sign-off in #677](https://github.com/kyleve/Stuff/pull/677), then [Ask now and the Codex connection in #678](https://github.com/kyleve/Stuff/pull/678). Each implementation adds its own verification notes to the live draft. The existing paired reader stays on its checkout.
+- **Next** · Use the matching builds in #678 for the installed review. Exercise the discussion controls, reconcile unpublished work on the designated checkout and settle the open threads. Repeat the sign-off and completion checks. Keep 03 and 04 open for owner review. Refine 04a after acceptance.
 
 ## Plan review
+
+### Review of the ACP revision
+
+The December 6 readability pass followed the question and batch separately. We clarified who can see checkout data, when a paste can duplicate a request and how to use a fresh conversation. The corrected guide has a distinct filename on case-insensitive Macs. The technical pass found that an adapter warning could be mistaken for an answer and that the two paths conveyed different publication instructions. Require a final answer with an identity and use one shared batch request. A copy indicator can report only clipboard activity. The [named revision](https://github.com/kyleve/Stuff/blob/163ec4df04b2f6420b4992f9710ffdc92fc7aa40/Plans/2026-12-06-plan-review/review/versions/0d6fe439-4ff9-4c58-9bcc-c518c323973b-ask-the-planning-agent-through-acp/README.md) records the experiment. The implementation PRs carry the latest checks.
 
 ### Compact map review
 
