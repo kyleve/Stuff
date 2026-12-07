@@ -36,6 +36,8 @@
 #     `developmentTool`. Linking alone doesn't mean shipping — a snapshot-testing
 #     engine is linked by a test-support target and never reaches a device — and
 #     crediting one as a `library` would tell a reader their binary contains it.
+#   - `shippedBinaryPackages` — identities linked directly into a shipping
+#     target outside a Swift package manifest, pinned by its resolved file.
 #   - `agentSkills` — a `./sync-agents` external-skills manifest of
 #     `name -> { repo, ref }`. These are not in the binary, but the repository
 #     makes copies of them, which is what their licenses ask us to attribute.
@@ -191,7 +193,20 @@ def swift_package_manager_credits(source)
   fail_with("swiftPackageManager: no linked packages found") if linked.empty?
   shipped = shipped_package_identities(targets, source.fetch("shippedFrom"))
 
-  resolved = read_json(source.fetch("resolved"), "swiftPackageManager")
+  resolved_package_credits(source, linked, shipped)
+end
+
+# Tuist can link a binary product directly into a platform-specific bundle.
+# No Swift package target owns that link. Credit just the identities the
+# bundle ships, even when its lockfile also resolves other products.
+def shipped_binary_package_credits(source)
+  shipped = source.fetch("identities")
+  fail_with("expected a nonempty list of shipped package identities") unless shipped.is_a?(Array) && !shipped.empty?
+  resolved_package_credits(source, shipped, shipped)
+end
+
+def resolved_package_credits(source, linked, shipped)
+  resolved = read_json(source.fetch("resolved"), source.fetch("type"))
   pins = resolved.fetch("pins").select { |pin| linked.include?(pin["identity"]) }
   missing = linked - pins.map { |pin| pin["identity"] }
   fail_with("#{missing.join(", ")} linked but unresolved") unless missing.empty?
@@ -238,6 +253,10 @@ SOURCE_TYPES = {
   "swiftPackageManager" => {
     required: %w[manifest resolved shippedFrom],
     generate: method(:swift_package_manager_credits),
+  },
+  "shippedBinaryPackages" => {
+    required: %w[resolved identities],
+    generate: method(:shipped_binary_package_credits),
   },
   "agentSkills" => {
     required: %w[manifest kind],

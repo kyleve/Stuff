@@ -66,11 +66,12 @@ ruby Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just one
 ```
 
 Paths are relative to the repository root.
-Three source types are understood:
+The generator supports these sources.
 
 | Type | Reads | Credits |
 |------|-------|---------|
 | `swiftPackageManager` | packages a target links via `.product(name:package:)`, pinned by the resolved file | one per linked package |
+| `shippedBinaryPackages` | package `identities` shipped by a target outside a Swift package manifest | one library per named identity in the resolved file |
 | `agentSkills` | a `./sync-agents` manifest of `name -> { repo, ref }` | one per vendored skill |
 | `developmentTools` | a manifest of `name -> { repo, ref, version? }` for pinned GitHub-hosted tooling the repo uses but does not link as an SPM package | one per entry |
 
@@ -94,6 +95,11 @@ For a local `.package(path: "../SharedAPI")` dependency, the product has no remo
 List each local manifest with external dependencies as its own source alongside its lockfile.
 Use an empty `shippedFrom` when the entire package runs as a development tool outside the app.
 Adding a dependency cannot quietly land under the wrong kind.
+
+When Tuist links a binary product directly into a platform-specific bundle, give that bundle its own report.
+For example, [Mr Review’s Mac plug-in](../../MrReview/Tools/MacUpdates/attribution-sources.json) lists the shipped package identity.
+The generator reads the version and notice from the pin in the shared lockfile.
+The iOS app ships only the common report.
 
 `developmentTools` entries may carry an optional `version` for display.
 When omitted, the pinned ref's short prefix is used (as for agent skills).
