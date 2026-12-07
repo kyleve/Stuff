@@ -121,8 +121,10 @@ The mini now runs build `mr-review-0006` as a per-user LaunchAgent. A pinned ins
 
 Serve now persists across sessions. A temporary installation read the live inventory of 30 plans through private HTTPS, opened this plan and rendered its architecture figure. We revoked that credential and checked the refusal. The owner chose to keep the existing policy for a personal tailnet after checking device membership and sharing. Recheck who can reach the service before adding users or sharing the mini.
 
+The first laptop pairing attempt left no credential on the mini. Tailscale showed the laptop offline. Once the owner connected Tailscale on the laptop, pairing succeeded and the mini listed one installation. The owner quit Mr Review, reopened it and read this plan without entering another code.
+
 The owner chose review and batches. Ask now is off. Copy a batch request into the planning conversation when ready. After a reboot, sign in and check the [runtime directory and service](../../MrReview/Tools/Supervision.md#install-and-verify).
 
 ## Resume point
 
-Verify the physical laptop can pair, reopen this plan after relaunch and continue away from the LAN. Then finish the installed 03 and 04 scenarios above. A linked Codex question still needs separate opt-in. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.
+Open this plan on the paired laptop over Tailscale from outside the mini’s LAN. Then finish the installed 03 and 04 scenarios above. A linked Codex question still needs separate opt-in. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.
