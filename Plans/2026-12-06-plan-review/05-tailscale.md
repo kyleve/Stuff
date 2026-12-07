@@ -89,7 +89,7 @@ Repeat the keyboard, accessibility, discussion and decision checks from [03](03-
 
 ## Implementation and review evidence
 
-The [eighth revision](review/versions/f76033d6-d4ee-484e-946a-ec2403044d63-pair-an-owner-device-with-one-short-code/README.md) records the design. Build `mr-review-0006` replaces restricted credentials on both routes. See [pairing and recovery](../../MrReview/Tools/README.md), [private setup](../../MrReview/Tools/Tailscale.md) and [the laptop build](../../MrReview/App/README.md).
+The [eighth revision](review/versions/f76033d6-d4ee-484e-946a-ec2403044d63-pair-an-owner-device-with-one-short-code/README.md) records the design. [Pairing in #684](https://github.com/kyleve/Stuff/pull/684) introduces build `mr-review-0006`. It replaces restricted credentials on both routes. See [pairing and recovery](../../MrReview/Tools/README.md), [private setup](../../MrReview/Tools/Tailscale.md) and [the laptop build](../../MrReview/App/README.md).
 
 Independent review caught a possible loss of offline comments. The same Serve name can point to a different checkout tomorrow. Its service can reject a token it has never seen. Keep the queue on that response. Only a matching build that recognizes a deliberately retired credential confirms revocation. An independent check swapped two registrations behind one hostname, restored the original and revoked the device. Only the last refusal carried the revocation marker, even after restart. The mini keeps retired hashes until reset. Clear old devices separately if the registration has already been reset.
 
@@ -98,6 +98,14 @@ Independent review caught a possible loss of offline comments. The same Serve na
 - The signed Catalyst build verifies on the mini. Laptop provisioning and installation still need a check on that machine. The existing reader and registration remain on their earlier build.
 
 Verification on the pairing branch used `mise exec -- ./test MrReviewHostTests` and repeated the host suite after the revocation fix. Nine renderer, six API, 51 document, 42 service and six adapter tests passed along with the three process suites. The Apple run passed 60 tests and three snapshot tests. Formatting, attribution and guidance checks passed. See the implementation PR for the commands and illustrative pairing screens.
+
+### Optional startup at login
+
+Follow [the LaunchAgent guide](../../MrReview/Tools/Supervision.md) after a foreground trial. `./mr-review launch-agent` prints a property list for inspection. The operator chooses whether to install it. The job uses the trusted binary directly. It starts at login and throttles retries after failures. Manage the Serve route separately.
+
+In a temporary graphical login job we paired with a synthetic checkout, read a plan and rendered a Mermaid figure. A forced exit left the private socket behind. macOS restarted the job with the same registration, and the previous credential still worked. Export refused to open the live store, succeeded after unloading and the job resumed on request. We removed the test job. No persistent login item was installed.
+
+Independent review reproduced a tool selection error when two directories both supplied gh. The generator now keeps their original search order. The regression check includes a trailing slash and rejects an executable that resolves into the separate data checkout.
 
 ## Resume point
 

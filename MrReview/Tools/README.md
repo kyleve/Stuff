@@ -1,6 +1,6 @@
 # Mr Review on the Mac
 
-Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. Local use needs only loopback. For a laptop and a separate Mac mini, follow [private setup](Tailscale.md). Start one foreground process per checkout and choose a free port for each.
+Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. Local use needs only loopback. For a laptop and a separate Mac mini, follow [private setup](Tailscale.md). Start one foreground process per checkout and choose a free port for each. After verifying a foreground review, you can [run the service at login](Supervision.md).
 
 ```sh
 ./mr-review serve

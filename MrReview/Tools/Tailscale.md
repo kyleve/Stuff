@@ -74,7 +74,7 @@ Ctrl-C stops foreground Serve. Verify with `"$ts" serve status`. For unattended 
 "$ts" serve status
 ```
 
-Serve and the Swift process have independent lifetimes. A persistent route can survive logout, a crash or removal of the app. Before changing paths, reassigning the hostname or removing the service, revoke affected installations and forget their saved connections. Confirm the dedicated route still belongs to Mr Review, then disable only that listener.
+For automatic service startup at login, [install the per-user LaunchAgent](Supervision.md). Serve and the Swift process have independent lifetimes. A persistent route can survive logout, a crash or removal of the app. Before changing paths, reassigning the hostname or removing the service, revoke affected installations and forget their saved connections. Confirm the dedicated route still belongs to Mr Review, then disable only that listener.
 
 ```sh
 "$ts" serve --https=443 off

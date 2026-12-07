@@ -14,6 +14,7 @@ module MrReviewLauncher
     serve [--port PORT] [--acp ABSOLUTE_PATH] [--tailscale HOST --socket ABSOLUTE_PATH]
                                      Serve HTTPS on 127.0.0.1 (default 8787)
                                      Optionally accept Tailscale Serve on a private Unix socket
+    launch-agent [serve options]     Print a per-user launchd plist. See MrReview/Tools/Supervision.md
     status                           Show local readiness and registration
     pair [--local]                   Replace the five-minute owner code. Prefer Serve unless --local
     devices                          List paired devices and their IDs
@@ -62,6 +63,8 @@ module MrReviewLauncher
       checkout = args.shift
       return usage unless checkout&.start_with?('/')
     end
+    supervised = args.first == 'launch-agent'
+    args = ['serve', *args.drop(1)] if supervised
     return usage unless valid?(args)
 
     scratch = File.join(tools, '.build')
@@ -76,7 +79,12 @@ module MrReviewLauncher
                                     .select { |dir| dir.start_with?('/') }
                                     .map { |dir| File.join(dir, 'codex') }.find { |path| File.executable?(path) }
     end
-    exec(File.join(scratch, 'debug', 'mr-review'), checkout, *args)
+    binary = File.join(scratch, 'debug', 'mr-review')
+    if supervised
+      require_relative 'launch_agent'
+      return MrReviewLaunchAgent.print_job(binary, root, checkout, args)
+    end
+    exec(binary, checkout, *args)
   end
 
   def self.valid?(args)
