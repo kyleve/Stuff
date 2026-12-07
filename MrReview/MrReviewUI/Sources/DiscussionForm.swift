@@ -13,6 +13,17 @@ struct DiscussionForm: View {
             switch editor.form.purpose {
                 case .comment:
                     Section("Your message") {
+                        if case let .comment(reply?) = editor.form.purpose {
+                            if let viewed = editor.form.viewed {
+                                Text("Replying from " + viewed.label).font(.caption)
+                            } else if let thread = reader.discussion?.threads
+                                .first(where: { $0.id == reply.threadID }),
+                                let version = reader.viewedVersion(for: thread)
+                            {
+                                Text("This draft has no recorded reading version.")
+                                Button("Use " + version.label) { editor.form.viewed = version }
+                            }
+                        }
                         TextField(
                             "Question or requested change",
                             text: $editor.form.body,

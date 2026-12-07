@@ -58,6 +58,20 @@ struct DiscussionFile {
     private(set) var bytes: Data
     private(set) var handlers: [String: DiscussionHandler] = [:]
     private var previous: String?
+    private var eventBytes = 0
+    private var guidanceBytes = 0
+    private var maxAnchorBytes = 0
+    private var requestCount = 0
+
+    /// Charge escaped wire bytes for every event. Effective and proposed notes
+    /// can repeat distinct guidance events. Both the original anchor and a
+    /// placement may repeat the largest anchor. Reserve 1 KiB for the envelope,
+    /// IDs and changed offsets, and 256 bytes per possible pending request.
+    /// Doubling notes covers any historical prefix beside the current state.
+    var responseBudget: Int {
+        let projection = 1024 + eventBytes + guidanceBytes + 2 * maxAnchorBytes + 256 * requestCount
+        return record.isNote ? 2 * projection : projection
+    }
 
     init(series: String, id: String, isNote: Bool) {
         self.series = series
@@ -89,6 +103,22 @@ struct DiscussionFile {
             throw DiscussionError.invalid("Duplicate event ID or invalid timestamp.")
         }
         try record.append(event, handler: handler)
+        let encoder = JSONEncoder()
+        let size = try encoder.encode(event).count + 1
+        eventBytes += size
+        if case .guide = event.action {
+            guidanceBytes += size
+        }
+        if let anchor = event.context?.anchor {
+            maxAnchorBytes = try max(
+                maxAnchorBytes,
+                encoder.encode(anchor).count,
+            )
+        }
+        switch event.action {
+            case .post, .queueEdit: requestCount += 1
+            default: break
+        }
         handlers[event.id] = handler
         let action = event.action
         let entry = Entry(
@@ -101,6 +131,15 @@ struct DiscussionFile {
             event: event,
         )
         var frame = "\n## \(action.heading)\n\n\(event.timestamp) · \(event.actor.isOwner ? "Owner" : "Agent") \(event.actor.name) · \(event.id)\n"
+        if let viewed = event.viewed {
+            guard viewed.digest.utf8.count == 64,
+                  viewed.digest.allSatisfy({ $0.isASCII && $0.isHexDigit }),
+                  viewed.revision.map(RevisionEntry.validID) != false
+            else {
+                throw DiscussionError.invalid("Invalid message source version.")
+            }
+            frame += "\nRead \(viewed.revision ?? "live draft") · \(viewed.digest)\n"
+        }
         if let follows = event.follows {
             frame += "\nFollow-up to \(follows).\n"
         }

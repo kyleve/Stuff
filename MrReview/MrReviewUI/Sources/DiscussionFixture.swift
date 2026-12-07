@@ -71,6 +71,7 @@
                     draftID: "draft",
                     versionID: "edit",
                 ),
+                viewed: anchor.version,
                 context: context,
             )
             let reply = DiscussionEvent(
@@ -84,7 +85,7 @@
                     openingID: "question",
                     body: "Retry the same version. The Mac returns the original receipt.",
                 ),
-                context: nil,
+                viewed: DiscussionVersion(digest: "93d4ac32b115"),
             )
             value = ReviewDiscussion(threads: [
                 ReviewThread(
@@ -110,8 +111,17 @@
             return reader
         }
 
+        var load: (() async throws -> ReviewDiscussion)?
+        var savedDrafts: [ReviewDraft] = []
+        var submissions: [DiscussionMutation] = []
+        var retries: [String] = []
+        var returned: [String] = []
+
         func discussion(_: String, revision _: String?) async throws -> ReviewDiscussion {
-            value
+            if let load {
+                return try await load()
+            }
+            return value
         }
 
         func evidence(
@@ -126,20 +136,28 @@
         }
 
         func refresh() async {}
-        func saveDraft(_: ReviewDraft, reviewID _: String) async throws {
-            throw ReviewClientError.unavailable
+        func saveDraft(_ draft: ReviewDraft, reviewID _: String) async throws {
+            savedDrafts.append(draft)
         }
 
         func discardDraft(_: ReviewDraft, reviewID _: String) async throws {
             throw ReviewClientError.unavailable
         }
 
-        func submit(_: DiscussionMutation, reviewID _: String, draft _: ReviewDraft?) async throws {
-            throw ReviewClientError.unavailable
+        func submit(
+            _ mutation: DiscussionMutation,
+            reviewID _: String,
+            draft _: ReviewDraft?,
+        ) async throws {
+            submissions.append(mutation)
         }
 
-        func discardPending(_: String, reviewID _: String) async throws {
-            throw ReviewClientError.unavailable
+        func retryPending(_ id: String, reviewID _: String) async throws {
+            retries.append(id)
+        }
+
+        func discardPending(_ id: String, reviewID _: String) async throws {
+            returned.append(id)
         }
     }
 

@@ -32,7 +32,7 @@ struct GuidanceFilter {
             switch wording.scope {
                 case .series: return true
                 case let .page(path): return page == path
-                case .target: return page == (note.placement ?? note.anchor)?.page
+                case .target: return page == note.target(for: event)?.anchor.page
             }
         }
     }

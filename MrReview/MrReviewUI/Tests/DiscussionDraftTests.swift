@@ -91,6 +91,7 @@ struct DiscussionDraftTests {
         let reply = DiscussionDraft(
             purpose: .comment(.init(threadID: "t", openingID: "reopening")),
             anchor: anchor,
+            viewed: anchor.version,
             body: "Check this again",
         )
         #expect(reply.action(draftID: "d", versionID: "v", handler: .batch)

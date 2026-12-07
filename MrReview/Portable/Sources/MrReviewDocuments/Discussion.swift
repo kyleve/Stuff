@@ -158,6 +158,52 @@ extension PlanLibrary {
             }
             return try read(series: series)
         }
+        let viewed = mutation.messageVersion
+        func verifyVersion() throws {
+            switch action {
+                case .post, .reply:
+                    guard let viewed else {
+                        throw DiscussionError
+                            .invalid(
+                                "Identify the draft or named revision you read before replying.",
+                            )
+                    }
+                    if case let .post(anchor, _, _, _, _, nil, _) = action {
+                        guard viewed == anchor.version else {
+                            throw DiscussionError
+                                .conflict("A new thread must identify its selected source.")
+                        }
+                        // An edited version of the same draft can still cite the
+                        // first verified source after the live draft has moved.
+                        if follows != nil {
+                            return
+                        }
+                    }
+                    if handler == .immediate, case let .reply(_, request, _, _, _) = action,
+                       let position = file.record.events.firstIndex(where: { $0.id == request }),
+                       let original = file.record.events[...position].compactMap(\.context).last,
+                       original.anchor.version == viewed
+                    {
+                        return
+                    }
+                    let actual: String = if let revision = viewed.revision {
+                        try Archive(series: transaction.root, name: series).read(revision).content
+                            .digest
+                    } else {
+                        try read(series: series).content.digest
+                    }
+                    guard viewed.digest == actual else {
+                        throw DiscussionError
+                            .conflict("The version you read changed. Recheck it before posting.")
+                    }
+                default:
+                    guard viewed == nil
+                    else {
+                        throw DiscussionError.invalid("Only messages carry a viewed version.")
+                    }
+            }
+        }
+        try verifyVersion()
         let snapshot = try source()
         let context = try preserved ?? action.target.flatMap { try snapshot?.content.capture($0) }
         let event = DiscussionEvent(
@@ -165,6 +211,7 @@ extension PlanLibrary {
             actor: actor,
             timestamp: Date().ISO8601Format(),
             action: action,
+            viewed: viewed,
             context: context,
             follows: follows,
         )
@@ -201,6 +248,7 @@ extension PlanLibrary {
             previous: index.files[id].map { Identity.digest($0.bytes) },
             bytes: file.bytes,
         ) {
+            try verifyVersion()
             guard try source()?.content.digest == snapshot?.content.digest else {
                 throw DiscussionError
                     .conflict("The source changed while saving. Review the original target.")
@@ -245,6 +293,8 @@ extension DiscussionIndex {
               let event = file.record.events.first(where: { $0.id == eventID }),
               try discussionJSON(event.actor) == discussionJSON(actor),
               file.handlers[eventID] == handler,
+              event.viewed == mutation
+                  .messageVersion || (event.viewed == nil && mutation.viewed == nil),
               try discussionJSON(event.action) == discussionJSON(mutation.action)
         else {
             throw DiscussionError
@@ -259,5 +309,23 @@ extension DiscussionIndex {
             try admin.syncDirectory()
         }
         return DiscussionReceipt(recordID: id, eventID: eventID, replayed: true)
+    }
+}
+
+extension DiscussionAnchor {
+    fileprivate var version: DiscussionVersion {
+        .init(revision: revision, digest: digest)
+    }
+}
+
+extension DiscussionMutation {
+    fileprivate var messageVersion: DiscussionVersion? {
+        if let viewed {
+            return viewed
+        }
+        if case let .post(anchor, _, _, _, _, nil, _) = action {
+            return anchor.version
+        }
+        return nil
     }
 }

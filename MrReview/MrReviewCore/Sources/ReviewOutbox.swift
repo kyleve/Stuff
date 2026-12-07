@@ -60,6 +60,27 @@ public struct ReviewOutbox: Codable, Sendable {
         sends.append(Send(mutation: mutation, draft: draft))
     }
 
+    public func hasDraft(for id: String) -> Bool {
+        sends.first { $0.mutation.id == id }?.draft != nil
+    }
+
+    mutating func returnToDrafts(_ id: String) throws {
+        guard problems.removeValue(forKey: id) != nil,
+              let index = sends.firstIndex(where: { $0.mutation.id == id })
+        else { throw ReviewClientError.changed }
+        // Another device may already have replaced the original tip. Keep the
+        // refused text as a sibling before deleting its last pending copy.
+        if let original = sends.remove(at: index).draft, !drafts.contains(original) {
+            changes.append(.save(ReviewDraft(
+                draftID: original.draftID,
+                versionID: UUID().uuidString.lowercased(),
+                parentVersionID: original.versionID,
+                payload: original.payload,
+                destination: original.destination,
+            )))
+        }
+    }
+
     mutating func delivered(_ id: String, receipt: DiscussionReceipt) {
         guard let index = sends.firstIndex(where: { $0.mutation.id == id }) else { return }
         let sent = sends.remove(at: index)

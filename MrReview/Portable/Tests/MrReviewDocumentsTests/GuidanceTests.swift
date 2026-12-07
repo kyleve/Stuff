@@ -187,3 +187,75 @@ import Testing
         #expect(try PlanLibrary.checkAll(root: fixture.root) == 1)
     }
 }
+
+@Test func adoptingAPreviouslyMovedProposalPreservesItsPlacement() throws {
+    try withCheckout { fixture in
+        try fixture.write("README.md", "# Sample\n\nA paragraph")
+        let heading = try fixture.target()
+        let paragraph = try fixture.target(.paragraph)
+        let proposal = try fixture.apply(
+            .guide(anchor: heading, body: "Adopt", kind: .requirement, scope: .series),
+            actor: .agent("Planner"),
+        )
+        let moved = try fixture.apply(.reattach(
+            recordID: proposal.recordID,
+            expected: proposal.eventID,
+            anchor: paragraph,
+        ))
+        let adopted = try fixture.apply(.adopt(
+            noteID: proposal.recordID,
+            expected: moved.eventID,
+            reason: "Agreed",
+        ))
+        let note = try #require(try fixture.discussion().guidance.first)
+        #expect(note.placement == paragraph && note.effective?.context?.anchor == heading)
+        let amendment = try fixture.apply(
+            .guide(
+                anchor: heading,
+                body: "Another proposal",
+                kind: .requirement,
+                scope: .series,
+                noteID: note.id,
+                expected: adopted.eventID,
+                reason: "Different scope",
+            ),
+            actor: .agent("Planner"),
+        )
+        let updated = try fixture.apply(.reattach(
+            recordID: note.id,
+            expected: amendment.eventID,
+            anchor: paragraph,
+        ))
+        try fixture.apply(.adopt(
+            noteID: note.id,
+            expected: updated.eventID,
+            reason: "Use the new target",
+        ))
+        #expect(try fixture.discussion().guidance.first?.placement == heading)
+    }
+}
+
+@Test func reservesEscapedBytesForBothCurrentAndEarlierGuidanceBeforeAcceptingAWritingOperation(
+) throws {
+    try withCheckout { fixture in
+        // A large heading is preserved as context. The wire encoder escapes
+        // every slash, and the effective note repeats the original event.
+        try fixture.write(
+            "README.md",
+            "# " + String(repeating: "/", count: 1_600_000) + "\n\nA paragraph",
+        )
+        let target = try fixture.target(.paragraph)
+        let note = DiscussionAction.guide(
+            anchor: target,
+            body: "Advice",
+            kind: .hint,
+            scope: .series,
+        )
+        try fixture.apply(note)
+        let revision = try fixture.publish("Captured")
+        #expect(throws: DiscussionError.self) { try fixture.apply(note) }
+        let discussion = try fixture.discussion(revision.id)
+        #expect(discussion.guidance.count == 1 && discussion.earlierGuidance?.count == 1)
+        #expect(try JSONEncoder().encode(discussion).count <= ReviewDiscussion.responseByteLimit)
+    }
+}

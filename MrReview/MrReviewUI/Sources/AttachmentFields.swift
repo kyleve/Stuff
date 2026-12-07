@@ -35,6 +35,9 @@ struct DecisionFields: View {
         if decision != .reconcile {
             Section(editor.form.kind.rawValue.capitalized + " · " + editor.form.scope.label) {
                 Text(editor.form.body)
+                if !editor.form.source.isEmpty {
+                    Text("Source · " + editor.form.source)
+                }
             }
         }
         if decision == .supersede {

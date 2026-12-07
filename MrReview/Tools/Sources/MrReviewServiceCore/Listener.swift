@@ -41,7 +41,7 @@ struct Listener: Sendable {
 
     private static func json(_ value: some Encodable) throws -> Response {
         let data = try JSONEncoder().encode(value)
-        guard data.count <= 24 * 1024 * 1024 else { throw Access.unsupported }
+        guard data.count <= ReviewDiscussion.responseByteLimit else { throw Access.unsupported }
         return reply(data, type: "application/json", status: .ok)
     }
 

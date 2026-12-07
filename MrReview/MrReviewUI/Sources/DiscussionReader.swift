@@ -13,6 +13,7 @@ protocol DiscussionSession: AnyObject {
     func saveDraft(_ draft: ReviewDraft, reviewID: String) async throws
     func discardDraft(_ draft: ReviewDraft, reviewID: String) async throws
     func submit(_ mutation: DiscussionMutation, reviewID: String, draft: ReviewDraft?) async throws
+    func retryPending(_ id: String, reviewID: String) async throws
     func discardPending(_ id: String, reviewID: String) async throws
     func refresh() async
 }
@@ -61,6 +62,7 @@ final class DiscussionReader {
     var presented = false
     var list = ListKind.discussions
     var selected: DiscussionItem?
+    private var preferredVersion: DiscussionVersion?
     var choices: Set<DiscussionItem>?
     var picking = false
     var composer: DiscussionComposer?
@@ -147,8 +149,9 @@ final class DiscussionReader {
         presented = true
     }
 
-    func open(_ item: DiscussionItem, reveal: Bool) {
+    func open(_ item: DiscussionItem, reveal: Bool, version: DiscussionVersion? = nil) {
         closeEditor()
+        preferredVersion = version
         selected = item
         switch item {
             case .thread: list = .discussions
@@ -162,18 +165,21 @@ final class DiscussionReader {
 
     func openMarks(_ marks: [DiscussionMark]) {
         if marks.count == 1, let item = marks.first?.id {
-            open(item, reveal: false)
+            open(item, reveal: false, version: marks.first?.anchor.version)
         } else {
             browse(.discussions, only: Set(marks.map(\.id)))
         }
     }
 
     func showPassage(_ item: DiscussionItem) {
-        guard let display, let anchor = index[item] ?? earlierIndex[item] else { return }
-        let old = index[item] == nil
-        guard let page = (old ? display.before : display.reader.content)?.pages.first(where: {
-            $0.path == anchor.page
-        }) else { return }
+        guard let display else { return }
+        let old = display
+            .showingChanges && earlierIndex[item] != nil &&
+            (index[item] == nil || preferredVersion == earlierIndex[item]?.version)
+        guard let anchor = old ? earlierIndex[item] : index[item],
+              let page = (old ? display.before : display.reader.content)?.pages.first(where: {
+                  $0.path == anchor.page
+              }) else { return }
         if restore == nil {
             let restoreReader = display.reader.returnFromDiscussion()
             let comparison = display.comparison, page = display.comparisonPage,
@@ -208,10 +214,14 @@ final class DiscussionReader {
     }
 
     func changedVersion() {
+        preferredVersion = nil
         versionID = UUID()
         reloadID = UUID()
         pendingLink = nil
         restore = nil
+        discussion = nil
+        earlier = nil
+        loadError = nil
         index = DiscussionIndex()
         earlierIndex = DiscussionIndex()
     }
@@ -225,6 +235,30 @@ final class DiscussionReader {
             page: page,
             block: block,
         )
+    }
+
+    func viewedVersion(for thread: ReviewThread) -> DiscussionVersion? {
+        guard let display else { return nil }
+        let item = DiscussionItem.thread(thread.id)
+        if display.showingChanges, let earlier = earlierIndex[item],
+           preferredVersion == earlier.version || index[item] == nil
+        {
+            return earlier.version
+        }
+        return DiscussionVersion(
+            revision: display.revision?.id,
+            digest: display.reader.content.digest,
+        )
+    }
+
+    func reply(to thread: ReviewThread) {
+        guard let viewed = viewedVersion(for: thread) else { return }
+        compose(DiscussionDraft(
+            purpose: .comment(.init(threadID: thread.id, openingID: thread.openingID)),
+            anchor: thread.anchor,
+            viewed: viewed,
+            excerpt: thread.events.last { $0.context != nil }?.context?.excerpt ?? "",
+        ))
     }
 
     func closeEditor() {
@@ -290,7 +324,7 @@ final class DiscussionReader {
         // Guided edits have no separate shared-send ID on the wire. Use the
         // immutable draft version as their operation ID across device retries.
         let mutation = if case .post = action {
-            DiscussionMutation(action: action)
+            DiscussionMutation(action: action, viewed: editor?.form.viewed)
         } else if let draft {
             DiscussionMutation(id: draft.versionID, action: action)
         } else {
@@ -318,6 +352,13 @@ final class DiscussionReader {
                     closeEditor()
                 }
             } catch { self.error = error }
+        }
+    }
+
+    func retryPending(_ id: String) {
+        Task {
+            do { try await session.retryPending(id, reviewID: reviewID) }
+            catch { self.error = error }
         }
     }
 

@@ -14,6 +14,11 @@ struct EventText: View {
                     PlacementPreview(anchor: anchor, source: context.excerpt)
                 }
             }
+            if event.isMessage,
+               event.viewed == nil || event.viewed != event.context?.anchor.version
+            {
+                Text(event.viewedLabel).font(.caption)
+            }
             if let follows = event
                 .follows
             {
@@ -49,7 +54,7 @@ struct EventLinks: View {
                .first(where: { $0.events.contains { $0.id == id } }),
            let message = thread.events.first(where: { $0.id == id })
         {
-            Button("From \(message.actor.label) · \(thread.anchor.versionLabel) · \(id.prefix(8))") {
+            Button("From \(message.actor.label) · \(message.viewedLabel) · \(id.prefix(8))") {
                 reader.open(.thread(thread.id), reveal: true)
             }
         }
@@ -61,5 +66,11 @@ struct EventLinks: View {
         } ?? []) { note in
             Button("Promoted · " + note.label) { reader.open(.note(note.id), reveal: true) }
         }
+    }
+}
+
+extension DiscussionVersion {
+    var label: String {
+        revision.map { "Revision \($0.prefix(12))" } ?? "Draft \(digest.prefix(12))"
     }
 }

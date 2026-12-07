@@ -307,8 +307,12 @@ struct DiscussionRecord {
                 else { throw DiscussionError.conflict("No pending proposal.") }
                 if case .adopt = event.action {
                     cancelAll()
+                    // With no effective note the owner moved the proposal itself.
+                    // When both exist, the move belongs to the effective note only.
+                    if effective != nil {
+                        context = candidate.context
+                    }
                     effective = candidate
-                    context = candidate.context
                     ownerDecision = true
                 }
                 proposal = nil

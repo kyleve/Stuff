@@ -102,10 +102,13 @@ extension ReviewSession {
     /// A missing receipt can mean the checkout already contains the post.
     /// Only a definitive refusal lets the editor abandon this operation.
     public func discardPending(_ id: String, reviewID: String) async throws {
+        try await update(reviewID) { try $0.returnToDrafts(id) }
+    }
+
+    public func retryPending(_ id: String, reviewID: String) async throws {
         try await update(reviewID) { box in
             guard box.problems.removeValue(forKey: id) != nil
             else { throw ReviewClientError.changed }
-            box.sends.removeAll { $0.mutation.id == id }
         }
     }
 

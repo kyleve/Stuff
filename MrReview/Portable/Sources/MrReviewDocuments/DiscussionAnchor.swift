@@ -1,4 +1,5 @@
 import Foundation
+import Markdown
 import MrReviewAPI
 
 private func lineEndings(_ value: String) -> String {
@@ -44,6 +45,12 @@ extension ReviewContent {
         }
         let block = page.blocks[index]
         try anchor.verify(in: block.source, kind: block.kind)
+        guard visible(anchor.spans, in: block.source) else {
+            throw DiscussionError
+                .conflict(
+                    "The selection includes hidden Markdown. Confirm a paragraph attachment instead.",
+                )
+        }
         let figure = block.kind == .figure || block.kind == .diagram
         let asset = assets.first { $0.id == block.assetID }
         guard figure == (asset != nil), anchor.assetDigest == asset?.digest else {
@@ -127,6 +134,7 @@ extension DiscussionContext {
                 guard bytes.range(of: text, options: .backwards) == range else { return nil }
                 spans = [.init(start: range.lowerBound, end: range.upperBound)]
             }
+            guard visible(spans, in: block.source) else { continue }
             matches.append(.init(
                 page: page.path,
                 blockID: block.id,
@@ -142,4 +150,42 @@ extension DiscussionContext {
         }
         return matches.first
     }
+}
+
+/// Matching raw bytes can find a URL, delimiter or HTML attribute that the
+/// reviewer never saw. Only admit offsets backed by visible literal text.
+/// Ambiguous transformations such as entities fall back to block placement.
+private func visible(_ spans: [SourceSpan], in source: String) -> Bool {
+    guard !spans.isEmpty else { return true }
+    let bytes = Data(source.utf8)
+    var starts = [0]
+    var visible = IndexSet()
+    for offset in bytes.indices where bytes[offset] == 10 {
+        starts.append(offset + 1)
+        visible.insert(offset)
+    }
+    var stack: [Markup] = [Document(parsing: source)]
+    while let node = stack.popLast() {
+        if node is Markdown.Image {
+            continue
+        }
+        stack.append(contentsOf: node.children)
+        guard let text = node as? Markdown.Text, let range = text.range,
+              starts.indices.contains(range.lowerBound.line - 1),
+              starts.indices.contains(range.upperBound.line - 1) else { continue }
+        let lower = starts[range.lowerBound.line - 1] + range.lowerBound.column - 1
+        let upper = starts[range.upperBound.line - 1] + range.upperBound.column - 1
+        guard lower >= 0, lower < upper, upper <= bytes.count,
+              bytes[lower ..< upper].elementsEqual(text.string.utf8) else { continue }
+        visible.insert(integersIn: lower ..< upper)
+    }
+    var previous: Int?
+    for span in spans {
+        guard visible.contains(integersIn: span.start ..< span.end) else { return false }
+        if let previous, visible.intersects(integersIn: previous ..< span.start) {
+            return false
+        }
+        previous = span.end
+    }
+    return true
 }

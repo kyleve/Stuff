@@ -41,9 +41,14 @@ extension Fixture {
         actor: DiscussionActor = .owner("Owner"),
         handler: DiscussionHandler = .batch,
     ) throws -> DiscussionReceipt {
-        try PlanLibrary(root: root).apply(
+        let viewed: DiscussionVersion? = switch action {
+            case .post(_, _, _, _, _, .some, _), .reply:
+                try .init(digest: read().content.digest)
+            default: nil
+        }
+        return try PlanLibrary(root: root).apply(
             series: name,
-            mutation: .init(id: id, action: action),
+            mutation: .init(id: id, action: action, viewed: viewed),
             actor: actor,
             handler: handler,
         )
@@ -275,5 +280,89 @@ extension Fixture {
         try original.write(to: path)
         #expect(try fixture.discussion().issues.isEmpty)
         #expect(try PlanLibrary.checkAll(root: fixture.root) == 0)
+    }
+}
+
+@Test func aFollowUpAndAnswerCanReadDifferentVersionsWithoutMovingTheThread() throws {
+    try withCheckout { fixture in
+        let library = try PlanLibrary(root: fixture.root)
+        let anchor = try fixture.target()
+        let first = try fixture.apply(fixture.post(anchor))
+        let revision = try fixture.publish("First")
+        let named = DiscussionVersion(revision: revision.id, digest: anchor.digest)
+        try fixture.write("README.md", "# Updated")
+        let current = try DiscussionVersion(digest: fixture.read().content.digest)
+        let action = DiscussionAction.post(
+            anchor: anchor,
+            body: "Is this still current?",
+            handler: .batch,
+            draftID: reviewID(),
+            versionID: reviewID(),
+            threadID: first.recordID,
+            openingID: first.eventID,
+        )
+        let post = DiscussionMutation(action: action, viewed: named)
+        let saved = try library.apply(series: fixture.name, mutation: post, actor: .owner("Owner"))
+        let answer = DiscussionAction.reply(
+            threadID: first.recordID,
+            requestID: saved.eventID,
+            assignmentID: saved.eventID,
+            openingID: first.eventID,
+            body: "The draft now explains it.",
+        )
+        #expect(throws: DiscussionError.self) {
+            try library.apply(
+                series: fixture.name,
+                mutation: .init(action: answer),
+                actor: .agent("Planner"),
+            )
+        }
+        #expect(throws: DiscussionError.self) {
+            try library.apply(
+                series: fixture.name,
+                mutation: .init(action: answer, viewed: .init(digest: anchor.digest)),
+                actor: .agent("Planner"),
+            )
+        }
+        let reply = DiscussionMutation(action: answer, viewed: current)
+        _ = try library.apply(series: fixture.name, mutation: reply, actor: .agent("Planner"))
+        try fixture.write("README.md", "# Updated again")
+        #expect(try library.apply(series: fixture.name, mutation: reply, actor: .agent("Planner"))
+            .replayed)
+        #expect(throws: DiscussionError.self) {
+            try library.apply(
+                series: fixture.name,
+                mutation: .init(id: reply.id, action: answer, viewed: named),
+                actor: .agent("Planner"),
+            )
+        }
+        let thread = try #require(try fixture.discussion().threads.first)
+        #expect(thread.anchor == anchor && thread.placement == nil)
+        #expect(thread.events.map(\.viewed) == [.init(digest: anchor.digest), named, current])
+    }
+}
+
+@Test func hiddenLinkDestinationsCannotBecomeExactHighlights() throws {
+    try withCheckout { fixture in
+        try fixture.write("README.md", "# Sample\n\nretry this")
+        let anchor = try fixture.target(
+            .paragraph,
+            quote: "retry",
+            spans: [.init(start: 0, end: 5)],
+        )
+        try fixture.apply(fixture.post(anchor))
+        try fixture.write("README.md", "# Sample\n\n[details](retry)")
+        #expect(try fixture.discussion().threads.first?.placement == nil)
+        let hidden = try fixture.target(
+            .paragraph,
+            quote: "retry",
+            spans: [.init(start: 10, end: 15)],
+        )
+        #expect(throws: DiscussionError.self) { try fixture.apply(fixture.post(hidden)) }
+        try fixture.write("README.md", "# Sample\n\n[retry](details)")
+        #expect(try fixture.discussion().threads.first?.placement?.spans == [.init(
+            start: 1,
+            end: 6,
+        )])
     }
 }

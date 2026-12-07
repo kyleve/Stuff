@@ -25,7 +25,7 @@ struct DiscussionDraft: Codable, Equatable {
 
         var label: String {
             switch self {
-                case .adopt: "Adopt requirement"
+                case .adopt: "Adopt proposal"
                 case .decline: "Decline proposal"
                 case .withdraw: "Withdraw guidance"
                 case .supersede: "Replace guidance"
@@ -43,6 +43,7 @@ struct DiscussionDraft: Codable, Equatable {
 
     var purpose: Purpose
     var anchor: DiscussionAnchor?
+    var viewed: DiscussionVersion?
     var excerpt = ""
     var paragraphAccepted = false
     var body = ""
@@ -87,6 +88,9 @@ struct DiscussionDraft: Codable, Equatable {
 
     mutating func attach(_ target: DiscussionTarget, selection: ProseSelection?) {
         anchor = target.selecting(selection)
+        if case .comment(nil) = purpose {
+            viewed = target.anchor.version
+        }
         excerpt = target.excerpt
         paragraphAccepted = false
     }
@@ -103,7 +107,8 @@ struct DiscussionDraft: Codable, Equatable {
         guard !needsParagraphChoice else { return nil }
         switch purpose {
             case let .comment(reply):
-                guard let anchor, nonempty(body) != nil else { return nil }
+                guard let anchor, nonempty(body) != nil,
+                      reply == nil || viewed != nil else { return nil }
                 return .post(
                     anchor: anchor,
                     body: body,

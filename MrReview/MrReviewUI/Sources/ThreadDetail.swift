@@ -49,17 +49,7 @@ struct ThreadDetail: View {
                     )) }
                     Text("Request any cancelled work again after reopening.").font(.footnote)
                 } else {
-                    Button("Reply") {
-                        reader.compose(DiscussionDraft(
-                            purpose: .comment(.init(
-                                threadID: thread.id,
-                                openingID: thread.openingID,
-                            )),
-                            anchor: thread.anchor,
-                            excerpt: thread.events.last { $0.context != nil }?.context?
-                                .excerpt ?? "",
-                        ))
-                    }
+                    Button("Reply") { reader.reply(to: thread) }
                     Button("Resolve…") { resolving = thread }
                 }
                 Button("Reattach…") { reader.reattach(id: thread.id, latest: thread.latest) }
@@ -71,15 +61,6 @@ struct ThreadDetail: View {
                     resolving = nil
                 }
             }
-        }
-    }
-}
-
-extension DiscussionEvent {
-    fileprivate var isMessage: Bool {
-        switch action {
-            case .post, .reply: true
-            default: false
         }
     }
 }

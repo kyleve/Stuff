@@ -162,8 +162,12 @@ struct DiscussionTarget {
 }
 
 extension DiscussionAnchor {
+    var version: DiscussionVersion {
+        DiscussionVersion(revision: revision, digest: digest)
+    }
+
     var versionLabel: String {
-        revision.map { "Revision \($0.prefix(12))" } ?? "Draft \(digest.prefix(12))"
+        version.label
     }
 
     var needsParagraphChoice: Bool {
@@ -179,6 +183,34 @@ extension ReviewThread {
 }
 
 extension GuidanceNote {
+    /// A lone proposal follows reattachments. When an in-force note also
+    /// exists the proposal keeps its own target until the owner adopts it.
+    func target(for wording: DiscussionEvent) -> DiscussionContext? {
+        guard wording.id == (effective ?? proposal)?.id else { return wording.context }
+        return events.last { $0.context?.anchor == anchor }?.context ?? wording.context
+    }
+
+    func draft(
+        for wording: DiscussionEvent,
+        decision: DiscussionDraft.Decision?,
+    ) -> DiscussionDraft? {
+        guard let guidance = wording.guidance else { return nil }
+        let record = DiscussionDraft.Record(id: id, expected: latest)
+        let purpose = decision.map { DiscussionDraft.Purpose.decide($0, record) }
+            ?? .guidance(editing: record, promotedFrom: nil)
+        let target = target(for: wording)
+        return DiscussionDraft(
+            purpose: purpose,
+            anchor: target?.anchor,
+            excerpt: target?.excerpt ?? "",
+            paragraphAccepted: true,
+            body: wording.body,
+            kind: guidance.kind,
+            scope: guidance.scope,
+            source: guidance.source ?? "",
+        )
+    }
+
     var latestWording: DiscussionEvent? {
         events.last { $0.guidance != nil }
     }
@@ -216,6 +248,17 @@ struct GuidanceWording: Hashable {
 }
 
 extension DiscussionEvent {
+    var viewedLabel: String {
+        viewed?.label ?? "Version unknown"
+    }
+
+    var isMessage: Bool {
+        switch action {
+            case .post, .reply: true
+            default: false
+        }
+    }
+
     var guidance: GuidanceWording? {
         guard case let .guide(_, _, kind, scope, source, promoted, _, _, reason) = action
         else { return nil }

@@ -1,0 +1,143 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewUI
+import TestHostSupport
+import Testing
+
+@MainActor
+struct DiscussionRevisionTests {
+    @Test func changingVersionsClearsBothProjectionsEvenIfTheNextReadFails() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        let item = DiscussionItem.thread("thread")
+        reader.earlier = fixture.value
+        reader.earlierIndex = reader.index
+        var release: CheckedContinuation<ReviewDiscussion, Never>?
+        fixture.load = { await withCheckedContinuation { release = $0 } }
+        let old = Task { await reader.reload() }
+        try await waitForAsync { release != nil }
+        reader.changedVersion()
+        fixture.load = { throw DiscussionError.damaged("Unreadable review") }
+        await reader.reload()
+        release?.resume(returning: fixture.value)
+        await old.value
+        #expect(reader.loadError != nil)
+        #expect(reader.discussion == nil && reader.earlier == nil)
+        #expect(reader.index[item] == nil && reader.earlierIndex[item] == nil)
+    }
+
+    @Test func earlierReplySurvivesDraftSyncAndNavigationBeforeSubmission() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        let thread = try #require(fixture.value.threads.first)
+        let display = try #require(reader.display)
+        let earlier = DiscussionAnchor(
+            page: thread.anchor.page,
+            blockID: thread.anchor.blockID,
+            digest: "before",
+            revision: "one",
+        )
+        let old = ReviewThread(
+            id: thread.id,
+            events: thread.events,
+            anchor: thread.anchor,
+            placement: earlier,
+            openingID: thread.openingID,
+        )
+        reader.earlierIndex = DiscussionIndex(
+            ReviewDiscussion(threads: [old]),
+            digest: earlier.digest,
+        )
+        display.showingChanges = true
+        reader.open(.thread(thread.id), reveal: false, version: earlier.version)
+        reader.reply(to: thread)
+        let editor = try #require(reader.composer)
+        editor.form.body = "What changed?"
+        try await waitForAsync { editor.current != nil }
+        let saved = try #require(editor.current)
+        display.showingChanges = false
+        reader.changedVersion()
+        reader.resume(saved)
+        let restored = try #require(reader.composer)
+        #expect(restored.form.viewed == earlier.version)
+        #expect(restored.form.anchor == thread.anchor)
+        try reader.submit(#require(restored.action(.batch)), from: restored)
+        try await waitForAsync { fixture.submissions.count == 1 }
+        #expect(fixture.submissions.first?.viewed == earlier.version)
+        #expect(thread.events.last?.viewedLabel == "Draft 93d4ac32b115")
+    }
+
+    @Test func refusedActionsKeepRetryAndReturnDistinct() async throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        reader.retryPending("retry")
+        reader.discardPending("return")
+        try await waitForAsync { !fixture.retries.isEmpty && !fixture.returned.isEmpty }
+        #expect(fixture.retries == ["retry"])
+        #expect(fixture.returned == ["return"])
+    }
+
+    @Test func proposalDecisionAndAmendmentPreviewTheSameRecordedTarget() throws {
+        let moved = context("moved")
+        let original = context("original")
+        let proposed = context("proposal")
+        let active = wording("active", target: original)
+        let proposal = wording("proposal", target: proposed)
+        let move = DiscussionEvent(
+            id: "move",
+            actor: .owner("Owner"),
+            timestamp: "today",
+            action: .reattach(
+                recordID: "note",
+                expected: proposal.id,
+                anchor: moved.anchor,
+            ),
+            context: moved,
+        )
+        let competing = GuidanceNote(
+            id: "note",
+            events: [active, proposal, move],
+            anchor: moved.anchor,
+            placement: moved.anchor,
+            effective: active,
+            proposal: proposal,
+        )
+        #expect(competing.target(for: active) == moved)
+        #expect(competing.target(for: proposal) == proposed)
+        let decision = try #require(competing.draft(for: proposal, decision: .adopt))
+        let amendment = try #require(competing.draft(for: proposal, decision: nil))
+        #expect(decision.title == "Adopt proposal")
+        #expect(decision.anchor == proposed.anchor && amendment.anchor == proposed.anchor)
+        #expect(decision.excerpt == proposed.excerpt && amendment.excerpt == proposed.excerpt)
+        #expect(GuidanceFilter(page: proposed.anchor.page).matches(competing))
+        #expect(GuidanceFilter(page: moved.anchor.page).matches(competing))
+        let lone = GuidanceNote(
+            id: "note",
+            events: [proposal, move],
+            anchor: moved.anchor,
+            proposal: proposal,
+        )
+        #expect(lone.draft(for: proposal, decision: .adopt)?.anchor == moved.anchor)
+        #expect(lone.draft(for: proposal, decision: nil)?.excerpt == moved.excerpt)
+    }
+
+    private func context(_ name: String) -> DiscussionContext {
+        let anchor = DiscussionAnchor(page: name + ".md", blockID: "block", digest: name)
+        return DiscussionContext(anchor: anchor, excerpt: name, blockDigest: name)
+    }
+
+    private func wording(_ id: String, target: DiscussionContext) -> DiscussionEvent {
+        DiscussionEvent(
+            id: id,
+            actor: .agent("Planner"),
+            timestamp: "today",
+            action: .guide(
+                anchor: target.anchor,
+                body: id,
+                kind: .preference,
+                scope: .target,
+            ),
+            context: target,
+        )
+    }
+}

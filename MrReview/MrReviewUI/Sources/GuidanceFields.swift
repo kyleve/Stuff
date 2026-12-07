@@ -10,6 +10,11 @@ struct GuidanceFields: View {
     var body: some View {
         Section("Guidance") {
             if let promoted {
+                if let message = reader.discussion?.threads.lazy.flatMap(\.events)
+                    .first(where: { $0.id == promoted })
+                {
+                    Text("From \(message.actor.label) · \(message.viewedLabel)")
+                }
                 Text(
                     "Copies message \(promoted.prefix(8)) with its original author and version. Check the wording for everyone who reads the branch.",
                 )

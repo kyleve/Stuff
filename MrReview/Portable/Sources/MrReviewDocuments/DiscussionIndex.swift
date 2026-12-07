@@ -168,6 +168,17 @@ struct DiscussionIndex {
     }
 
     func checkCapacity(_ file: DiscussionFile) throws {
+        // Reserve 2 MiB for digest fields and up to 16,384 unreferenced evidence
+        // names. Never acknowledge a write that would strand the reader.
+        let budget = files.values.reduce(file.responseBudget) { total, current in
+            total + (current.record.id == file.record.id ? 0 : current.responseBudget)
+        }
+        guard budget + 2 * 1024 * 1024 <= ReviewDiscussion.responseByteLimit else {
+            throw DiscussionError
+                .invalid(
+                    "This review would exceed the reader response limit. Keep the input and shorten it.",
+                )
+        }
         guard byteCount - (files[file.record.id]?.bytes.count ?? 0) + file.bytes.count <= SeriesMap
             .maxSeries,
             files.count < 4096 || files[file.record.id] != nil

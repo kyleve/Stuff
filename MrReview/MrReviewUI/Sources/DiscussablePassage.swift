@@ -41,7 +41,7 @@ struct DiscussablePassage<Content: View>: View {
                 }
                 ForEach(marks) { mark in
                     Button {
-                        reader.open(mark.id, reveal: false)
+                        reader.open(mark.id, reveal: false, version: mark.anchor.version)
                     } label: {
                         Label(mark.label, systemSymbol: symbol(mark.id))
                             .font(style.mark.label)

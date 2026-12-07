@@ -35,7 +35,11 @@ struct DraftList: View {
                     Text(verbatim: mutation.action.body).textSelection(.enabled)
                     if let issue = box.problems[mutation.id] {
                         Text(issue)
-                        Button("Stop retrying and keep draft") { reader.discardPending(mutation.id)
+                        Button("Retry this send") { reader.retryPending(mutation.id) }
+                        Button(box
+                            .hasDraft(for: mutation.id) ? "Return to drafts" :
+                            "Discard refused action")
+                        { reader.discardPending(mutation.id)
                         }
                     } else {
                         Text("On this device · Awaiting receipt").font(.caption)

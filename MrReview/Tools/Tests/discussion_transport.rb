@@ -121,7 +121,8 @@ class DiscussionTransport < CommandTest
     check(list['seriesIdentity'] == @review['seriesIdentity'], 'Stopped checkout identity changed')
     thread = list.fetch('threads').first
     pending = thread.fetch('pending').first
-    answer = { id: SecureRandom.uuid, action: { reply: {
+    viewed = JSON.parse(command('read', PLAN)).dig('content', 'digest')
+    answer = { id: SecureRandom.uuid, viewed: { digest: viewed }, action: { reply: {
       threadID: @thread_id, requestID: pending['id'], assignmentID: pending['assignmentID'],
       openingID: pending['openingID'], body: 'The verified event is the receipt.'
     } } }

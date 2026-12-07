@@ -125,15 +125,30 @@ public struct DiscussionAnchor: Codable, Hashable, Sendable {
     }
 }
 
+/// The side the author actually read. A follow-up can discuss another revision
+/// while its conversation remains attached to the original passage.
+public struct DiscussionVersion: Codable, Hashable, Sendable {
+    public let revision: String?
+    public let digest: String
+
+    public init(revision: String? = nil, digest: String) {
+        self.revision = revision
+        self.digest = digest
+    }
+}
+
 public struct DiscussionMutation: Codable, Hashable, Sendable, Identifiable {
     public let id: String
+    public let viewed: DiscussionVersion?
     public let action: DiscussionAction
 
     public init(
         id: String = UUID().uuidString.lowercased(),
         action: DiscussionAction,
+        viewed: DiscussionVersion? = nil,
     ) {
         self.id = id
+        self.viewed = viewed
         self.action = action
     }
 }
@@ -192,6 +207,7 @@ public struct DiscussionEvent: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let actor: DiscussionActor
     public let timestamp: String
+    public let viewed: DiscussionVersion?
     public let action: DiscussionAction
     public let context: DiscussionContext?
     public let follows: String?
@@ -201,12 +217,14 @@ public struct DiscussionEvent: Codable, Hashable, Sendable, Identifiable {
         actor: DiscussionActor,
         timestamp: String,
         action: DiscussionAction,
+        viewed: DiscussionVersion? = nil,
         context: DiscussionContext? = nil,
         follows: String? = nil,
     ) {
         self.id = id
         self.actor = actor
         self.timestamp = timestamp
+        self.viewed = viewed
         self.action = action
         self.context = context
         self.follows = follows
@@ -304,6 +322,8 @@ public struct GuidanceNote: Codable, Hashable, Sendable, Identifiable {
 }
 
 public struct ReviewDiscussion: Codable, Hashable, Sendable {
+    public static let responseByteLimit = 24 * 1024 * 1024
+
     public let threads: [ReviewThread]
     public let guidance: [GuidanceNote]
     public let earlierGuidance: [GuidanceNote]?

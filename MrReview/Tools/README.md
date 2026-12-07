@@ -35,11 +35,12 @@ series=Plans/YYYY-MM-DD-topic
 ./mr-review guidance list "$series" --revision REVISION_ID
 ```
 
-Check the opaque `seriesIdentity` against the copied batch request. It binds the checkout, branch and series even when the service is stopped. Verify the selected request, assignment and opening IDs are still pending. For example, to answer one batch question, save this JSON privately. Replace all placeholders and give each new operation its own lowercase UUID.
+Check the opaque `seriesIdentity` against the copied batch request. It binds the checkout, branch and series even when the service is stopped. Verify the selected request, assignment and opening IDs are still pending. For example, to answer one batch question, save this JSON privately. Replace all placeholders and give each new operation its own lowercase UUID. For replies and follow-ups, set `viewed.digest` to the exact content digest you read. Include `viewed.revision` when you read a named version. A thread can remain attached to a much older passage.
 
 ```json
 {
   "id": "operation-uuid",
+  "viewed": { "digest": "reviewed-content-digest" },
   "action": {
     "reply": {
       "threadID": "thread-uuid",

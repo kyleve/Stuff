@@ -6,26 +6,28 @@ struct GuidanceDetail: View {
     let note: GuidanceNote
     @State private var queueVersion: GuidanceNote?
 
-    private var record: DiscussionDraft.Record {
-        .init(id: note.id, expected: note.latest)
-    }
-
     var body: some View {
         if let original = note.events.first?.context {
             OriginalPassage(reader: reader, context: original, detached: note.placement == nil)
         }
         if let effective = note.effective {
             Section("In force") {
+                if let target = note.target(for: effective) {
+                    GuidanceTarget(context: target)
+                }
                 EventText(event: effective)
                 EventLinks(reader: reader, event: effective)
             }
         }
         if let proposal = note.proposal {
             Section("Proposed · Awaiting your decision") {
+                if let target = note.target(for: proposal) {
+                    GuidanceTarget(context: target)
+                }
                 EventText(event: proposal)
                 EventLinks(reader: reader, event: proposal)
                 if reader.canWrite {
-                    Button("Adopt…") { decide(.adopt, proposal) }
+                    Button("Adopt proposal…") { decide(.adopt, proposal) }
                     Button("Decline…") { decide(.decline, proposal) }
                 }
             }
@@ -41,9 +43,11 @@ struct GuidanceDetail: View {
         if reader.canWrite {
             Section("Owner actions") {
                 if let wording = note.proposal ?? note.effective {
-                    Button("Amend…") { amend(wording) }
-                    Button("Withdraw…") { decide(.withdraw, wording) }
-                    Button("Replace with another note…") { decide(.supersede, wording) }
+                    Button("Amend…") { decide(nil, wording) }
+                }
+                if let current = note.effective ?? note.proposal {
+                    Button("Withdraw…") { decide(.withdraw, current) }
+                    Button("Replace with another note…") { decide(.supersede, current) }
                 }
                 if note.anchor != nil {
                     Button("Reattach…") { reader.reattach(id: note.id, latest: note.latest) }
@@ -68,29 +72,21 @@ struct GuidanceDetail: View {
         }
     }
 
-    private func decide(_ action: DiscussionDraft.Decision, _ event: DiscussionEvent) {
-        reader.compose(DiscussionDraft(
-            purpose: .decide(action, record),
-            body: event.body,
-            kind: event.guidance?.kind ?? .requirement,
-            scope: event.guidance?.scope ?? .series,
-        ))
+    private func decide(_ action: DiscussionDraft.Decision?, _ event: DiscussionEvent) {
+        if let form = note.draft(for: event, decision: action) {
+            reader.compose(form)
+        }
     }
+}
 
-    private func amend(_ event: DiscussionEvent) {
-        guard let wording = event.guidance else { return }
-        reader.compose(DiscussionDraft(
-            purpose: .guidance(editing: record, promotedFrom: nil),
-            anchor: note.anchor,
-            excerpt: note.events
-                .last { $0.context?.anchor == note.anchor }?.context?
-                .excerpt ?? "",
-            paragraphAccepted: true,
-            body: event.body,
-            kind: wording.kind,
-            scope: wording.scope,
-            source: wording.source ?? "",
-        ))
+private struct GuidanceTarget: View {
+    let context: DiscussionContext
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(context.anchor.page + " · " + context.anchor.versionLabel).font(.caption)
+            PlacementPreview(anchor: context.anchor, source: context.excerpt)
+        }
     }
 }
 
@@ -103,6 +99,9 @@ private struct QueueGuidance: View {
         NavigationStack {
             List {
                 if let effective = note.effective {
+                    if let target = note.target(for: effective) {
+                        GuidanceTarget(context: target)
+                    }
                     EventText(event: effective)
                 }
                 Text("Include this version and scope in the next batch you request.")
