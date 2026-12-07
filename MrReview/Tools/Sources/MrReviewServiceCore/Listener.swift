@@ -1,6 +1,7 @@
 import Foundation
 import HTTPTypes
 import Hummingbird
+import HummingbirdCore
 import HummingbirdTLS
 import HummingbirdWebSocket
 import Logging
@@ -13,19 +14,69 @@ private enum TransportProblem: Error {
 }
 
 struct Listener: Sendable {
+    enum Route: Sendable {
+        case local(Int, Identity)
+        case serve(ServeSocket)
+
+        var pairing: PairingRoute {
+            switch self {
+                case .local: .local
+                case .serve: .tailscale
+            }
+        }
+    }
+
     let library: Library
-    let port: Int
+    let route: Route
+
+    private func checkRoute(_ head: HTTPRequest) throws {
+        let fields = head.headerFields
+        guard fields[.origin] == nil, fields[HTTPField.Name("Host")!] == nil,
+              fields[HTTPField.Name("Tailscale-Funnel-Request")!] == nil
+        else { throw Access.denied }
+        let forwarded = fields[HTTPField.Name("X-Forwarded-Host")!]
+        let scheme = fields[HTTPField.Name("X-Forwarded-Proto")!]
+        switch route {
+            case let .local(port, _):
+                guard head.authority == "127.0.0.1:\(port)", forwarded == nil, scheme == nil
+                else { throw Access.denied }
+            case let .serve(proxy):
+                // Serve uses localhost as the Unix backend authority. Its
+                // forwarding headers describe the route and never grant access.
+                let host = proxy.server.address
+                guard head.authority == "localhost", scheme == "https",
+                      forwarded == host || forwarded == host + ":443"
+                else { throw Access.denied }
+        }
+        guard fields[HTTPField.Name("X-Mr-Review-Build")!] == ReviewBuild.id
+        else { throw TransportProblem.mismatch }
+    }
 
     private func credentials(_ head: HTTPRequest) throws -> String {
-        guard head.authority == "127.0.0.1:\(port)",
-              head.headerFields[.origin] == nil,
-              head.headerFields[HTTPField.Name("Host")!] == nil else { throw Access.denied }
-        guard head.headerFields[HTTPField.Name("X-Mr-Review-Build")!] == ReviewBuild.id else {
-            throw TransportProblem.mismatch
-        }
+        try checkRoute(head)
         guard let value = head.headerFields[.authorization], value.hasPrefix("Bearer "),
-              value.utf8.count == 71 else { throw Access.revoked }
+              value.utf8.count == 71 else { throw Access.unauthorized }
         return String(value.dropFirst(7))
+    }
+
+    private func pair(_ request: Request) async -> Response {
+        do {
+            try checkRoute(request.head)
+            guard request.head.path == "/api/pair", request.headers[.authorization] == nil,
+                  request.headers[.contentType]?.lowercased() == "application/json"
+            else { throw Access.invalid }
+            let submission: ReviewPairRequest
+            do {
+                let bytes = try await request.body.collect(upTo: 1024)
+                submission = try JSONDecoder().decode(
+                    ReviewPairRequest.self,
+                    from: Data(bytes.readableBytesView),
+                )
+            } catch { throw Access.invalid }
+            return try await Self.json(library.redeem(submission, on: route.pairing))
+        } catch {
+            return Self.failure(error, diagnostics: library.diagnostics)
+        }
     }
 
     private static func reply(_ data: Data, type: String, status: HTTPResponse.Status) -> Response {
@@ -61,7 +112,7 @@ struct Listener: Sendable {
         } else if let access = error as? Access {
             message = explanation(access)
             switch access {
-                case .revoked: status = .unauthorized
+                case .unauthorized, .revoked: status = .unauthorized
                 case .denied: status = .forbidden
                 case .missing: status = .notFound
                 case .stale: status = .conflict
@@ -77,7 +128,11 @@ struct Listener: Sendable {
         guard let data = try? JSONEncoder().encode(ReviewFailure(message: message)) else {
             return Response(status: .internalServerError)
         }
-        return reply(data, type: "application/json", status: status)
+        var response = reply(data, type: "application/json", status: status)
+        if error as? Access == .revoked {
+            response.headers[HTTPField.Name("X-Mr-Review-Revoked")!] = "1"
+        }
+        return response
     }
 
     private func write(_ request: Request, path: [String], token: String) async throws -> Response {
@@ -85,7 +140,7 @@ struct Listener: Sendable {
               ["drafts", "discussion", "answers", "batch"].contains(path[4]),
               request.headers[.contentType]?.lowercased() == "application/json"
         else { throw Access.invalid }
-        try await library.writable(path[3], token: token)
+        try await library.selected(path[3], token: token)
         let data: Data
         do {
             let bytes = try await request.body.collect(upTo: DiscussionCommand.limit)
@@ -203,8 +258,12 @@ struct Listener: Sendable {
         }
     }
 
-    func application(identity: Identity, logger: Logging.Logger) throws -> some Service {
+    func application(
+        logger: Logging.Logger,
+        bound: AsyncStream<Void>.Continuation,
+    ) throws -> some Service {
         let router = Router()
+        router.post("/api/pair") { request, _ in await pair(request) }
         router.get("/api/sync") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/answers") { request, _ in await respond(request) }
         router.post("/api/reviews/:id/answers") { request, _ in await respond(request) }
@@ -223,54 +282,51 @@ struct Listener: Sendable {
         router.get("/api/reviews/:id/assets/:asset") { request, _ in await respond(request) }
         // A rejected WebSocket upgrade is closed by the transport with HTTP 400.
         router.get("/api/events") { request, _ in await respond(request) }
-        let tls = TLSConfiguration.makeServerConfiguration(
-            certificateChain: [.certificate(identity.certificate)],
-            privateKey: .privateKey(identity.key),
-        )
-        return try Application(
-            router: router,
-            server: .tls(.http1WebSocketUpgrade(
-                configuration: .init(ws: .init(maxFrameSize: 1024, closeTimeout: .seconds(2))),
-            ) { request, _, _ in
-                guard request.method == .get, request.path == "/api/events",
-                      let token = try? credentials(request),
-                      await (try? library.authorize(token)) != nil else { return .dontUpgrade }
-                return .upgrade([:]) { inbound, outbound, _ in
-                    let hints = try await library.subscribe(token: token)
-                    try await withThrowingTaskGroup(of: Void.self) { group in
-                        group.addTask {
-                            for try await _ in inbound {
-                                break
-                            }
+        let http = HTTPServerBuilder.http1WebSocketUpgrade(
+            configuration: .init(ws: .init(maxFrameSize: 1024, closeTimeout: .seconds(2))),
+        ) { request, _, _ in
+            guard request.method == .get, request.path == "/api/events",
+                  let token = try? credentials(request),
+                  await (try? library.authorize(token)) != nil else { return .dontUpgrade }
+            return .upgrade([:]) { inbound, outbound, _ in
+                let hints = try await library.subscribe(token: token)
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    group.addTask {
+                        for try await _ in inbound {
+                            break
                         }
-                        group.addTask {
-                            for await _ in hints {
-                                _ = try await library.authorize(token)
-                                try await outbound.write(.text("refresh"))
-                            }
-                        }
-                        defer { group.cancelAll() }
-                        _ = try await group.next()
-                        try await outbound.close(.normalClosure, reason: nil)
                     }
+                    group.addTask {
+                        for await _ in hints {
+                            _ = try await library.authorize(token)
+                            try await outbound.write(.text("refresh"))
+                        }
+                    }
+                    defer { group.cancelAll() }
+                    _ = try await group.next()
+                    try await outbound.close(.normalClosure, reason: nil)
                 }
-            }, tlsConfiguration: tls),
-            configuration: .init(address: .hostname("127.0.0.1", port: port)),
-            onServerRunning: { _ in
-                do {
-                    try await library.start(port: port)
-                    FileHandle.standardError
-                        .write(
-                            Data(
-                                "Mr Review is ready. Use ./mr-review pair to connect. Stop with Ctrl-C.\n"
-                                    .utf8,
-                            ),
-                        )
-                } catch {
-                    library.diagnostics.record(.startupFailed, .zero)
-                    await library.shutdown()
-                }
-            },
+            }
+        }
+        let address: BindAddress
+        let server: HTTPServerBuilder
+        switch route {
+            case let .local(port, identity):
+                address = .hostname("127.0.0.1", port: port)
+                let tls = TLSConfiguration.makeServerConfiguration(
+                    certificateChain: [.certificate(identity.certificate)],
+                    privateKey: .privateKey(identity.key),
+                )
+                server = try .tls(http, tlsConfiguration: tls)
+            case let .serve(proxy):
+                address = .unixDomainSocket(path: proxy.path)
+                server = http
+        }
+        return Application(
+            router: router,
+            server: server,
+            configuration: .init(address: address),
+            onServerRunning: { _ in bound.yield(()) },
             logger: logger,
         )
     }

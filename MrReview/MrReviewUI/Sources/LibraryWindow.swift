@@ -50,7 +50,13 @@ struct LibraryWindow: View {
             if session.paired {
                 library
             } else {
-                PairView(session: session, inspect: inspect, pendingLink: navigation.request != nil)
+                PairView(
+                    connection: session.connection,
+                    changingPairing: session.changingPairing,
+                    inspect: inspect,
+                    pendingLink: navigation.request != nil,
+                    pair: session.pair(server:request:),
+                )
             }
         }
         .alert(
@@ -90,9 +96,9 @@ struct LibraryWindow: View {
                         }
                     }
                 }
-                if reviews.isEmpty {
+                if reviews.isEmpty, session.checked != nil {
                     Text(query
-                        .isEmpty ? "No plans are shared with this device." : "No matching plans.")
+                        .isEmpty ? "No plans found." : "No matching plans.")
                 }
             }
             .navigationTitle("Plans")
@@ -112,12 +118,14 @@ struct LibraryWindow: View {
                     if let review = session.reviews.first(where: { $0.id == id }) {
                         ReviewDetail(session: session, summary: review, navigation: navigation)
                             .id(id)
+                    } else if case .checking = session.connection {
+                        ProgressView("Finding your plan")
                     } else {
                         ContentUnavailableView(
                             "Plan unavailable",
                             systemSymbol: .document,
                             description: Text(
-                                "Refresh the library or check the pairing and access on your Mac.",
+                                "Refresh the library or check the checkout on your Mac.",
                             ),
                         )
                     }
@@ -144,7 +152,11 @@ struct ConnectionStatus: View {
                 case .checking: Text("Checking for updates…")
                 case .current: Text("Connected")
                 case let .interrupted(error):
-                    Label("Showing saved data", systemSymbol: .exclamationmarkTriangle)
+                    Label(
+                        session
+                            .checked == nil ? "Waiting for the first sync" : "Showing saved data",
+                        systemSymbol: .exclamationmarkTriangle,
+                    )
                     Text(explanation(error))
             }
             if let date = session.checked {

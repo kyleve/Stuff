@@ -45,7 +45,7 @@ struct SelectableProse: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.open = openURL
         context.coordinator.passage = passage
-        view.accessibilityCustomActions = passage?.reader.canWrite == true ? [
+        view.accessibilityCustomActions = passage?.reader.summary != nil ? [
             UIAccessibilityCustomAction(name: "Comment on selection") { [weak view] _ in
                 (view as? PassageTextView)?.startComment() ?? false
             },
@@ -178,7 +178,7 @@ struct SelectableProse: UIViewRepresentable {
         }
 
         func choose(_ range: NSRange, guidance: Bool) -> Bool {
-            guard let passage, passage.reader.canWrite,
+            guard let passage, passage.reader.summary != nil,
                   let selection = mapping?.selection(range) else { return false }
             passage.reader.choose(passage.target, selection: selection, guidance: guidance)
             return true
@@ -189,7 +189,7 @@ struct SelectableProse: UIViewRepresentable {
             editMenuForTextIn range: NSRange,
             suggestedActions: [UIMenuElement],
         ) -> UIMenu? {
-            guard let passage, passage.reader.canWrite,
+            guard let passage, passage.reader.summary != nil,
                   let selection = mapping?.selection(range) else { return nil }
             let picking = passage.reader.picking
             var actions = [UIAction(title: picking ? "Attach here" : "Comment") { _ in
@@ -228,7 +228,7 @@ struct SelectableProse: UIViewRepresentable {
 private final class PassageTextView: UITextView {
     override var keyCommands: [UIKeyCommand]? {
         guard selectedRange.length > 0,
-              (delegate as? SelectableProse.Coordinator)?.passage?.reader.canWrite == true
+              (delegate as? SelectableProse.Coordinator)?.passage?.reader.summary != nil
         else {
             return super.keyCommands
         }

@@ -11,11 +11,12 @@ module MrReviewLauncher
     agent show|unbind Plans/SERIES   Inspect or remove the private connection
     agent batch Plans/SERIES --request ID --acp ABSOLUTE_PATH
                                      Send an approved batch to the linked conversation with workspace writes
-    serve [--port PORT] [--acp ABSOLUTE_PATH]
-                                     Serve all plans over HTTPS on 127.0.0.1 (default 8787)
+    serve [--port PORT] [--acp ABSOLUTE_PATH] [--tailscale HOST --socket ABSOLUTE_PATH]
+                                     Serve HTTPS on 127.0.0.1 (default 8787)
+                                     Optionally accept Tailscale Serve on a private Unix socket
     status                           Show local readiness and registration
-    pair [--plan SERIES] [--write]   Pair read-only by default. --write grants owner access
-    grants                           List paired grant IDs
+    pair [--local]                   Replace the five-minute owner code. Prefer Serve unless --local
+    devices                          List paired devices and their IDs
     revoke ID                        Revoke a device grant
     list                             Print the plan inventory as JSON
     read SERIES                      Print a plan and its input inventory as JSON
@@ -46,8 +47,9 @@ module MrReviewLauncher
 
     FILE must be absolute in a private directory outside the checkout (mktemp -d).
     Use full IDs, comma separated for --order. See the guide for reconciliation.
-    SERIES is the plan directory name. Run serve before pairing. Paste the
-    pairing code into the trusted app. Treat it as a password. Never post it.
+    SERIES is the plan directory name. Run serve before pairing. Enter the
+    address and private code only in Mr Review. Each device gets owner access
+    to all plans, including future ones. Never post the code.
     Stop with Ctrl-C. See MrReview/Tools/README.md for installation and recovery.
   HELP
 
@@ -81,9 +83,15 @@ module MrReviewLauncher
     command, *rest = args
     case command
     when 'serve'
-      return false unless options?(['serve', *rest], %w[--port --acp], [])
+      return false unless options?(['serve', *rest], %w[--port --acp --tailscale --socket], [])
 
       flags = rest.each_slice(2).to_h
+      host = flags['--tailscale']
+      socket = flags['--socket']
+      if host || socket
+        label = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/
+        return false unless host&.match?(/\A#{label}\.#{label}\.ts\.net\z/) && socket&.start_with?('/') && socket.bytesize <= 103
+      end
       port = flags['--port']
       (!flags['--acp'] || flags['--acp'].start_with?('/')) &&
         (!port || (port.match?(/\A[1-9]\d{0,4}\z/) && (1024..65_535).cover?(port.to_i)))
@@ -99,9 +107,8 @@ module MrReviewLauncher
         false
       end
     when 'pair'
-      rest.pop if rest.last == '--write'
-      rest.empty? || (rest.length == 2 && rest.first == '--plan' && !rest.last.empty?)
-    when 'status', 'list', 'grants', 'export-drafts'
+      rest.empty? || rest == ['--local']
+    when 'status', 'list', 'devices', 'export-drafts'
       rest.empty?
     when 'read', 'revoke'
       rest.length == 1 && !rest.first.empty?

@@ -1,6 +1,6 @@
 # Mr Review on the Mac
 
-Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. After setup, reading and pairing need only loopback. Start one foreground process per checkout and choose a free port for each.
+Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. Local use needs only loopback. For a laptop and a separate Mac mini, follow [private setup](Tailscale.md). Start one foreground process per checkout and choose a free port for each.
 
 ```sh
 ./mr-review serve
@@ -13,13 +13,14 @@ Use one of those commands. If another process occupies the port, leave it runnin
 ./mr-review status
 ./mr-review list
 ./mr-review read 2026-12-06-plan-review
-./mr-review pair --plan 2026-12-06-plan-review
+./mr-review pair
 ./mr-review link Plans/2026-12-06-plan-review/README.md --section review-focus
 ```
 
-- `read` prints the document map and input checksums. Use this local output to inspect what a grant will share.
-- Paste the **secret** output of `pair` directly into Mr Review. Clear any shared clipboard. Never paste it in chat, Git or a log. Omitting `--plan` grants every plan including unpublished and future ones. Issue one credential per device. Use `grants` and `revoke ID` to withdraw one. Revocation takes effect on the host immediately. Offline copies remain on the device until it reconnects or clears its cache.
-- Pairing is read-only by default. Run `./mr-review pair --plan SERIES --write` only for your own devices. A writer can see private drafts, publish discussion to checkout files, adopt guidance and close or reopen threads as the owner. With [Ask now](Codex.md) enabled, even a writer paired to one plan can ask about tracked text across the checkout and the linked conversation. Revoke old permissions separately.
+- `read` prints a plan’s document map and input checksums. Inspect the whole library before pairing. Every paired installation acts as the owner on all current and future plans, including private drafts. With [Ask now](Codex.md) enabled, a question can share tracked text across the checkout and the linked conversation with the provider.
+- Copy the address and six-digit code from `pair` into the app. Enter a recognizable device name and choose **Pair as Owner**. Keep codes out of chat, Git and logs. Clear any shared clipboard. Use `pair --local` for a same-machine app when Serve is enabled.
+- A new code replaces the previous code. Each works once on its selected route. Five failed guesses, five minutes or a service restart end the invitation. Once paired, the app reconnects with its own Keychain credential.
+- Run `./mr-review devices` and `./mr-review revoke ID` to retire one installation. Names are labels. Use the ID to distinguish duplicates. If pairing was interrupted after submission, inspect the list and revoke any stranded entry before trying a fresh code. Revoke and pair again to rotate. A disconnected device can retain earlier material until it reconnects.
 - Share the output of `link` with a [source fallback](../../Plans/README.md). The app resolves the opaque target only inside an authorized pairing. A stopped registration can still verify a link. An unregistered checkout, missing page or unknown anchor fails without guessing.
 - Stop with Ctrl-C. Closing the app leaves the service running. Restart in the same checkout on the same port to reconnect. After changing ports issue a new pairing and revoke the old one. A port match alone never proves server identity.
 
@@ -68,7 +69,7 @@ Follow the [Codex and ACP guide](Codex.md) to link a conversation and enable rea
 
 Permission lives in the private SwiftData checkpoint. Before installing the event, the host binds the granting device, checkout registration, opening, assignment and exact conversation prefix through that assignment. It checks these again before dispatch and append. One model call runs at a time outside the series lock. The host retains the prepared answer privately across an interrupted append. Restart may repeat a model call. Only a matching verified reply proves delivery.
 
-Moving the assignment, resolving the thread or revoking the authorizing grant suppresses a late answer. A missing permission, unavailable agent or failed request leaves the question visible. Review it before retrying or move it to a batch. A retry names the exact assignment and displayed discussion digest. Reset discards private permissions and clearance watches. Review any still-pending work again after pairing.
+Moving the assignment, resolving the thread or revoking the authorizing device suppresses a late answer. A missing permission, unavailable agent or failed request leaves the question visible. Review it before retrying or move it to a batch. A retry names the exact assignment and displayed discussion digest. Reset discards private permissions and clearance watches. Review any still-pending work again after pairing.
 
 ## Review a batch and check a decision
 
@@ -78,17 +79,19 @@ Use the [batch commands](../Portable/README.md#request-and-verify-a-batch) for a
 
 For untrusted content, stay in the trusted installation. Put `--checkout /absolute/path` **before** the command on every invocation. The launcher builds the trusted package and resolves the trusted renderer there. Never use tools, shell setup, PATH entries, dependency manifests or environment hooks from the input checkout. Use Git metadata you control. See the [document reader](../Portable/README.md) for inert Git inventory, ignore rules, path confinement and file limits. An unpublished working edit can become readable immediately. Do not put secrets in included files.
 
-Only the logged-in operator and processes they trust should have access to that account. The launcher uses the kernel peer UID on a private Unix socket for local administration. The service checks both peers and exact build identity. No app route can create grants, reset storage or run commands. Removing access to that macOS account removes command authority. Revoke issued device grants separately.
+Only the logged-in operator and processes they trust should have access to that account. The launcher uses the kernel peer UID on a private Unix socket for local administration. The service checks both peers and exact build identity. Only the local operator can issue a code, manage devices, configure agent access or reset storage. Removing access to that macOS account removes command authority. Revoke paired installations separately.
 
-The app connects to IPv4 loopback with HTTPS and WSS. It checks the full certificate fingerprint before sending the bearer credential. The one-year local certificate and private key live in the owner-only registration. The store retains only credential hashes. Recreate the registration and pair again to rotate the identity. This version serves the local Catalyst app and iOS simulator. It does not listen on the LAN.
+For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. It checks the full certificate fingerprint before sending the bearer credential. The one-year local certificate and private key live in the owner-only registration. The store retains credential hashes, including retired ones until reset. A matching build confirms a retired token with `X-Mr-Review-Revoked: 1` on its 401 response. A plain 401 may come from another registration behind the same hostname. Preserve pending work in that case. Recreate the registration and pair again to rotate the identity. Remote clients use [Serve HTTPS](Tailscale.md). Neither mode opens a LAN listener.
 
 ## Continuity and recovery
 
+**Before moving to `mr-review-0006`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 
-The service binds review IDs to the installation, checkout, branch and series identity. Replacing a series retires its previous ID and narrow grants cannot follow the replacement. After changing the checkout or branch restore the original or deliberately establish a fresh registration. Select and pair again when continuity is lost.
+The service binds review IDs to the installation, checkout, branch and series identity. Replacing a series retires its previous ID and every paired device can see the replacement. After changing the checkout or branch restore the original or deliberately establish a fresh registration. Select and pair again when continuity is lost.
 
-Install matching builds first on a version error. Never erase state just to recover from a dropped connection. For an incompatible private store or an intentional identity change stop the owner, preserve anything needed, then use `./mr-review reset --confirm`. This discards the identity, grants, review IDs and cursors. Old app links stop resolving. Checkout files remain intact.
+Install matching builds first on a version error. Never erase state just to recover from a dropped connection. For an incompatible private store or an intentional identity change stop the owner, preserve anything needed, then use `./mr-review reset --confirm`. This discards the identity, device credentials, review IDs and cursors. Old app links stop resolving. Checkout files remain intact.
 
 Private drafts live outside Git. A stopped service refuses ordinary reset when it finds drafts or cannot verify them. Preserve them first, including any unsynced copies still on devices.
 
@@ -101,25 +104,26 @@ The export contains the active versions by review ID, including retired registra
 
 ## Service internals
 
-Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer credential. Swift Service Lifecycle owns signal handling, the listener, control socket and checkout observation. A serial executor owns the SwiftData checkpoint and synchronous source operations. API reads recheck grants and physical source binding. A rendered response rechecks the selection and digest after conversion. The application inspects only an isolated synthetic service fixture in DEBUG using the same schema and factory.
+Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer credential. Swift Service Lifecycle owns signal handling, the listener, control socket and checkout observation. A serial executor owns the SwiftData checkpoint and synchronous source operations. API reads recheck devices and physical source binding. A rendered response rechecks the selection and digest after conversion. The application inspects only an isolated synthetic service fixture in DEBUG using the same schema and factory.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /api/sync?since=cursor` | Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. Each grant retains its last 16 distinct inventories. |
+| `POST /api/pair` | Send the build header and JSON code and device name over the verified connection. A successful exchange returns the bearer token once. All other routes require it. |
+| `GET /api/sync?since=cursor` | Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
 | `GET /api/reviews/id?digest=value` | Return the exact draft map or a conflict when the draft changed. |
 | `GET /api/reviews/id/assets/assetID?digest=value` | Serve an included image at the same digest. Convert SVG and Mermaid to PNG offline. Unsupported or failed previews leave the source available. |
 | `GET /api/reviews/id/discussion` | Return current conversations, guidance and damage reports. Optional `revision` places them on that version and supplies any captured guidance. |
 | `POST /api/reviews/id/discussion` | Apply one owner action and return the verified receipt. Refresh after a conflict. Keep pending text. |
 | `GET /api/reviews/id/discussion/evidence/digest` | Preview the original figure from a verified event using the same image checks and renderer as live assets. |
-| `GET` or `POST /api/reviews/id/drafts` | Writers only. Read the remaining private versions or apply a save or removal and return those versions. |
+| `GET` or `POST /api/reviews/id/drafts` | Read the remaining private versions or apply a save or removal and return those versions. |
 | `GET` or `POST /api/reviews/id/answers` | Owner only. Read availability and assignment status, or explicitly authorize a retry of one inspected question. |
 | `POST /api/reviews/id/batch` | Owner only. Save a preview for the supplied array of request IDs and return the private request reference. This does not deliver it. |
 | `GET /api/reviews/id/clearance` | Owner only. Read a dated local result. Configure GitHub checks through the trusted checkout command. |
 | `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or build mismatch. |
 
-Writes require an explicit owner grant and `application/json` bodies of at most 2 MiB. A private payload can use up to 1 MiB, with at most 16 MiB of encoded active drafts per review. A save replaces only its parent. Sending or discarding retires just that version. Compact version receipts prevent delayed retries from restoring removed drafts. Concurrent siblings survive. A read grant never sees a change hint for private typing.
+After pairing, writes require a current device credential and `application/json` bodies of at most 2 MiB. A private payload can use up to 1 MiB, with at most 16 MiB of encoded active drafts per review. A save replaces only its parent. Sending or discarding retires just that version. Compact version receipts prevent delayed retries from restoring removed drafts. Concurrent siblings survive.
 
-FSEvents, periodic reconciliation and explicit pulls revisit disk. Notifications carry no authority. A scan commits registrations and grant cursors before notifying authorized subscribers. Missed notifications are harmless. If a source changes mid-read refresh and retry. File observation failure falls back to polling.
+FSEvents, periodic reconciliation and explicit pulls revisit disk. Notifications carry no authority. A scan commits registrations and cursors before notifying authorized subscribers. Missed notifications are harmless. If a source changes mid-read refresh and retry. File observation failure falls back to polling.
 
 The service disables framework request logging and records only fixed operation names and timings via OSLog. A native PeriscopeCore build works on its own. Adding the root package to this standalone consumer fails SwiftPM graph validation because both the root and portable packages declare `MrReviewAPI`. Keep the small diagnostics boundary until the package graph has one owner for that module.
 

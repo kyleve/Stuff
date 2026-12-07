@@ -1,12 +1,45 @@
 # Mr Review app
 
-Open the generated **MrReview** scheme in the Stuff workspace. See [local setup](../README.md) for the service, pairing and review links. The iOS simulator shares the Mac loopback interface. A physical phone cannot use that address to reach the Mac.
+The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the signed app, macOS 27 or later and Tailscale. The mini owns the checkout, service and agent. See [service setup](../README.md) for private access.
 
-The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The workspace sets a Catalyst minimum of 27.0 for this app and its linked libraries so the always-on Mac can run it. The usual iOS deployment target still applies.
+## Build for the laptop
 
-Without a signing team, use an iOS simulator. CI can compile Catalyst with `CODE_SIGNING_ALLOWED=NO`. To run Catalyst and save a pairing, run `./ide --no-open --team-id YOUR_TEAM_ID` and build with an Apple Development identity and a Mac Catalyst development profile for `com.stuff.mrreview`. Select the actual development Mac in Xcode. The profile must include that Mac and allow the app’s own Keychain group. A generic Mac build can sign successfully and still fail to launch if the device is absent from the profile. The iOS simulator uses its own Keychain.
+Use a trusted development Mac. Install the [repository tools](../../README.md), sign in to the development team and use an Apple Development identity. Its Mac Catalyst development profile must allow `com.stuff.mrreview`, the app’s own Keychain group and the **laptop’s provisioning UDID**. A successful build on the mini alone tells you nothing about laptop coverage.
 
-Each scene owns its destination. Aggregate scene activity drives one regular [session](../MrReviewCore/README.md) through the [reader launch plan](../MrReviewUI/README.md). Use Connection to forget a Mac. This removes the local credential, cached reads, drafts and unsent work. Revoke a grant independently on the service.
+From the checkout root, substitute your team ID. The commands use an existing profile and write the app and transfer archive outside Git.
+
+```sh
+./ide --no-open
+build=$(mktemp -d)
+xcodebuild -workspace StuffApps.xcworkspace -scheme MrReview -configuration Debug \
+  -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
+  -derivedDataPath "$build" DEVELOPMENT_TEAM=YOUR_TEAM_ID build
+app="$build/Build/Products/Debug-maccatalyst/MrReview.app"
+codesign --verify --deep --strict "$app"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$build/MrReview.zip"
+echo "$build/MrReview.zip"
+```
+
+Transfer the ZIP privately, expand it on the laptop and check the exact device before installing. In the directory containing the expanded app, run the following commands. The last command should print the laptop’s provisioning UDID. If it finds no match, register that device on the development team, refresh the build Mac’s Catalyst profile and rebuild.
+
+```sh
+codesign --verify --deep --strict MrReview.app
+udid=$(system_profiler SPHardwareDataType -json | plutil -extract SPHardwareDataType.0.provisioning_UDID raw -o - -)
+security cms -D -i MrReview.app/Contents/embedded.provisionprofile | \
+  plutil -extract ProvisionedDevices xml1 -o - - | grep -Fi "$udid"
+```
+
+Move the app into Applications. On updates, first save unsynced work, quit the old app and replace it in place. Keep service and app builds together. If upgrading from the old pairing record, retire that grant on the mini and use **Reset Local Data** on the laptop after saving your work. Reopen to pair again. The app never upgrades a restricted device to owner.
+
+## Connect and check the installation
+
+Run `./mr-review pair` on the mini. Compare the address in the app with the terminal, name the laptop and enter the six-digit code. **Pair as Owner** gives this installation full access to current and future reviews. Open a plan, quit and relaunch to verify that Keychain restoration works. Test a review link with the app closed, then open another plan in a second window.
+
+For same-machine development, use `./mr-review pair --local` and copy the whole address including its certificate fingerprint. The iOS simulator shares the Mac’s loopback interface and has its own Keychain. A physical phone needs the private network route. CI can compile Catalyst with `CODE_SIGNING_ALLOWED=NO`.
+
+## Recovery and inspection
+
+Each scene owns its destination. Aggregate scene activity drives one regular [session](../MrReviewCore/README.md) through the [reader launch plan](../MrReviewUI/README.md). Use Connection to forget a Mac. This removes the local credential, cached reads, drafts and unsent work. Use `./mr-review devices` and `./mr-review revoke ID` on the mini to retire the device. If the pairing reply was lost or Keychain failed, revoke any unused entry before requesting another code.
 
 In Debug, choose **Inspect on Next Launch**, quit and reopen to inspect a disposable summary of queued work or a synthetic service store. The Debug runtime checks earlier erase requests before opening either store. With the matching owner pairing it projects IDs, destinations, state and capture time into memory. No body, credential or live recovery path goes to Inspector. Erasing that copy or quitting leaves the original queue intact. No inspection copy survives a crash. The service fixture never attaches to a running installation. Use Inspector’s regular launch action to return. For a broken private format, confirm **Reset Local Data** and restart. The checkout survives.
 

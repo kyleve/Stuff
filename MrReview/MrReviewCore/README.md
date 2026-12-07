@@ -2,9 +2,11 @@
 
 The Apple client owns pairing, transport, the authorized plan library and a local SwiftData cache. [App setup](../README.md) covers the Mac command. [MrReviewUI](../MrReviewUI/README.md) owns reader state.
 
-Call `ReviewSession.open()` once per process. Supply the trusted terminal’s JSON to `pair(_:)`. Use `setActive(_:)` with aggregate scene activity and `refresh()` for manual catch-up. Read a plan with `read(_:allowOlderCopy:)` and request figures with the returned digest. Keep each scene pinned until the reader accepts a newer draft.
+Call `ReviewSession.open()` once per process. Use the address from the trusted terminal to construct `ReviewServer`. Pass it and the one-time code and device name to `pair(server:request:)`. Use `setActive(_:)` with aggregate scene activity and `refresh()` for manual catch-up. Read a plan with `read(_:allowOlderCopy:)` and request figures with the returned digest. Keep each scene pinned until the reader accepts a newer draft.
 
-Persistent pairing uses Keychain. The ephemeral HTTPS and WebSocket sessions check the received leaf against its paired SHA-256 fingerprint and validate it as the sole trust anchor. No redirects or remote service addresses are accepted. A mismatched build needs a matching installation.
+A successful exchange grants full owner access. The app stores the returned bearer and validated server together in this device’s Keychain before the first sync. A failed first pull can then resume normally. If the exchange reply is lost or Keychain rejects the save, follow [device recovery](../App/README.md#recovery-and-inspection).
+
+Ephemeral HTTPS and WebSocket sessions refuse redirects. For the exact Tailscale name they use system trust and hostname checks, allowing normal certificate renewal. For loopback they check the leaf against the terminal’s SHA-256 fingerprint and validate it as the sole anchor. Both paths verify the build before accepting a REST result. A mismatched build, denied route or unknown credential preserves queued work. Only a matching service that explicitly confirms revocation retires the pairing. If another checkout took over the same address, restore the original service registration to resume, or copy unsent work before forgetting this pairing.
 
 Use `history(_:)` to list named revisions. The client follows the service’s continuation header with the same history digest and publishes the list after the last page arrives. A damaged archive can return only verified entries with a separate warning. Supply an entry to `read(_:allowOlderCopy:revision:)` and its ID to `image(reviewID:digest:assetID:revision:)` to request that capture. A missing historical body or figure stays unavailable. Only a draft can fall back to an older cached draft.
 
@@ -22,6 +24,6 @@ The queue has no cache eviction policy. A transport failure keeps the exact oper
 
 Refresh before confirming a batch or sharing a question with Codex. Replay the saved permission and agent ID unchanged after interruption. If the Mac rejects a changed binding, review the question and authorize a new request. Check the linked conversation before resending a copied batch. Treat a stale or offline clearance report as historical.
 
-The reader uses private store format 2. When moving from the read-only reader, reset its local cache and pair again with a matching service.
+The reader uses private store format 3. Before changing from an older format, save unsynced work with the old app. Choose **Reset Local Data** in the new app, restart and pair again.
 
-Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different certificate at the same address must fail until paired explicitly.
+Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different loopback certificate at the same address must fail until paired explicitly.

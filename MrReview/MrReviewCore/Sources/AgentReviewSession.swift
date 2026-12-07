@@ -54,14 +54,12 @@ extension ReviewSession {
         operation: (any ReviewTransport) async throws -> Value,
     ) async throws -> Value {
         guard let grant,
-              reviews.contains(where: { $0.id == id && $0.canWrite })
+              reviews.contains(where: { $0.id == id })
         else { throw ReviewClientError.unavailable }
         let epoch = generation
         do {
             let value = try await operation(grant.transport)
             try check(epoch, id)
-            guard reviews.contains(where: { $0.id == id && $0.canWrite })
-            else { throw ReviewClientError.superseded }
             return value
         } catch {
             try check(epoch, id)

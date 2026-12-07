@@ -5,6 +5,7 @@ import Security
 
 public enum ReviewClientError: Error, Equatable {
     case invalidPairing
+    case invalidCode
     case rejected
     case unavailable
     case invalidResponse
@@ -25,21 +26,19 @@ extension ReviewPairing {
         } catch {
             throw ReviewClientError.invalidPairing
         }
-        guard let parts = URLComponents(url: pairing.endpoint, resolvingAgainstBaseURL: false),
-              parts.scheme == "https", parts.percentEncodedHost == "127.0.0.1",
-              let port = parts.port, (1 ... 65535).contains(port),
-              parts.path.isEmpty || parts.path == "/",
-              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
-              pairing.fingerprint.utf8.count == 64, pairing.fingerprint.allSatisfy(\.isHexDigit),
-              (32 ... 256).contains(pairing.token.utf8.count),
-              pairing.token.utf8.allSatisfy({ (33 ... 126).contains($0) })
+        return try pairing.validated()
+    }
+
+    func validated() throws -> Self {
+        guard token.utf8.count == 64,
+              token.utf8.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) })
         else { throw ReviewClientError.invalidPairing }
-        return pairing
+        return self
     }
 
     /// Re-pairing at the same port must never reopen a previous grant's offline copy.
     var scope: String {
-        SHA256.hash(data: Data("\(fingerprint)\n\(token)".utf8)).hex
+        SHA256.hash(data: Data("\(server.address)\n\(token)".utf8)).hex
     }
 }
 

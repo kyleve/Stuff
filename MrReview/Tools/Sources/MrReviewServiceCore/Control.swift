@@ -2,14 +2,14 @@ import Darwin
 import Foundation
 import MrReviewAPI
 
-/// Only the local operator can create grants. Keep this protocol entirely off
+/// Only the local operator can issue pairing codes. Keep this protocol entirely off
 /// the paired listener, even for requests from loopback.
 enum LocalCommand: Codable, Sendable {
     case status
     case list
     case read(String)
-    case pair(String?, write: Bool)
-    case grants
+    case pair(local: Bool)
+    case devices
     case revoke(String)
     case link(
         String,
@@ -38,8 +38,9 @@ func explanation(_ error: any Error) -> String {
     if let access = error as? Access {
         switch access {
             case .invalid: return "Invalid request."
-            case .missing: return "The requested plan, page, asset or grant is unavailable."
-            case .revoked: return "Pair this device again."
+            case .missing: return "The requested plan, page, asset or device is unavailable."
+            case .unauthorized: return "This registration did not recognize those credentials."
+            case .revoked: return "The owner revoked this device. Pair again."
             case .denied: return "Access denied."
             case .unavailable: return "Service unavailable."
             case .stale: return "This draft changed. Refresh before continuing."

@@ -1,6 +1,6 @@
 # Mr Review
 
-Read and discuss plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. It serves the authorized library over authenticated loopback HTTPS and sends refresh hints over a WebSocket. Closing the app leaves the service running.
+Read and discuss plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. Keep review on that Mac or [connect a laptop over Tailscale](Tools/Tailscale.md). The service sends refresh hints over a WebSocket. Closing the app leaves the service running.
 
 ## Try a local review
 
@@ -13,21 +13,23 @@ mise exec -- npx --no-install playwright install chromium
 ./mr-review serve
 ```
 
-Follow [app setup](App/README.md) for a Mac development profile and Keychain signing. Run the **MrReview** scheme on Mac Catalyst or an iPhone simulator. In another terminal issue a pairing credential for the intended scope.
+Follow [app setup](App/README.md) for a Mac development profile and Keychain signing. Run the **MrReview** scheme on Mac Catalyst or an iPhone simulator. In another terminal request a one-time code.
 
 ```sh
-./mr-review pair --plan 2026-12-06-plan-review
+./mr-review pair
 ```
 
-Paste the result directly into the app. Treat it like a password. It includes the service certificate fingerprint. Without `--plan`, the grant covers the entire library, including future plans and unpublished edits. Use `./mr-review grants` and `./mr-review revoke ID` to remove access. Use Ctrl-C in the serving terminal to stop. Restart in the same checkout to reconnect.
+Enter the address, six digits and a recognizable device name. The local address includes the certificate fingerprint. Keep the code private. It expires in five minutes. The app saves a separate credential in Keychain.
+
+**Every paired app acts as the owner.** It can read every plan, including unpublished edits and future additions, see shared drafts, leave comments, adopt guidance and resolve threads. Pair only your devices. Use `./mr-review devices` and `./mr-review revoke ID` on the Mac to remove one installation. Stop with Ctrl-C and restart in the same checkout to reconnect.
+
+Upgrading from an earlier reader? Preserve pending work with the old build first. [Follow the reset procedure](Tools/README.md#continuity-and-recovery). Old credentials never become owner credentials.
 
 Open a plan in the library or use `./mr-review link Plans/2026-12-06-plan-review/README.md`. A link can navigate within the paired library. It cannot grant access. See [planning conventions](../Plans/README.md#illustrate-a-decision) for drawings, focus questions and supplemental inputs.
 
 For data you do not trust, use the command **from a separate trusted installation** with `--checkout /absolute/path` before the subcommand. Never run a wrapper, dependency installer or build from the data checkout. Local files can contain private material. Inspect the selection before granting access.
 
 ## Leave a comment
-
-Pairing is read-only by default. Add `--write` when pairing your own device to grant owner actions, including access to shared drafts, adopting requirements and resolving threads. Limit the grant to one plan with `--plan` when appropriate.
 
 Select a passage or use the action on a figure. Check the quoted text and placement, then send it to the batch. A draft stays private. A successful send writes a readable event under the plan’s `review/` directory. Another person with access to the checkout can read it immediately. Inspect the Git diff before requesting publication. Replies keep the thread open for your decision.
 
@@ -49,7 +51,7 @@ For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision
 
 Install the matching set of app and service builds. Keep the build ID in [the shared API](API/README.md) in sync. On mismatch, update and reconnect. Ordinary interruptions and expired sync cursors do not require a private reset.
 
-For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke a grant on the Mac. Revoke the old grant there.
+For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke its credential on the Mac. Revoke the old device there.
 
 ## Test a change
 

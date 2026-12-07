@@ -8,39 +8,35 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
 }
 
 @Test func paginatedInventoryThenMixedDelta() throws {
-    var grant = DeviceGrant(id: "a", tokenHash: "hash", reviewID: nil)
+    var inventory = InventoryHistory()
     let original = (0 ..< 100).map { summary($0, digest: "first") }
-    grant.observe(original)
-    let first = try grant.changes(since: nil)
+    inventory.observe(original)
+    let first = try inventory.changes(since: nil)
     #expect(first.reset && first.more)
-    let second = try grant.changes(since: first.cursor)
+    let second = try inventory.changes(since: first.cursor)
     #expect(!second.reset && !second.more)
     #expect(first.reviews + second.reviews == original)
-    grant.observe([summary(0, digest: "changed")])
-    let delta = try grant.changes(since: second.cursor)
-    let rest = try grant.changes(since: delta.cursor)
+    inventory.observe([summary(0, digest: "changed")])
+    let delta = try inventory.changes(since: second.cursor)
+    let rest = try inventory.changes(since: delta.cursor)
     #expect(!delta.reset && delta.more)
     #expect(delta.reviews == [summary(0, digest: "changed")])
     #expect(Set(delta.removed + rest.removed) == Set(original.dropFirst().map(\.id)))
     #expect(!rest.more && !rest.reset)
-    #expect(try grant.changes(since: rest.cursor).reviews.isEmpty)
-    #expect(try grant.changes(since: first.cursor).reset)
+    #expect(try inventory.changes(since: rest.cursor).reviews.isEmpty)
+    #expect(try inventory.changes(since: first.cursor).reset)
 }
 
-@Test func grantsHideUnrelatedActivityAndExpireOldCursors() throws {
-    var grant = DeviceGrant(id: "a", tokenHash: "hash", reviewID: "1")
-    grant.observe([summary(1, digest: "same")])
-    let initial = try grant.changes(since: nil)
-    grant.observe([summary(1, digest: "same"), summary(2, digest: "private")])
-    let unchanged = try grant.changes(since: initial.cursor)
-    #expect(unchanged.cursor == initial.cursor)
-    #expect(unchanged.reviews.isEmpty && unchanged.removed.isEmpty)
+@Test func expiredAndForeignCursorsRestartFromTheCurrentInventory() throws {
+    var inventory = InventoryHistory()
+    inventory.observe([summary(1, digest: "same")])
+    let initial = try inventory.changes(since: nil)
     for version in 1 ... 20 {
-        grant.observe([summary(1, digest: String(version))])
+        inventory.observe([summary(1, digest: String(version))])
     }
-    #expect(try grant.changes(since: initial.cursor).reset)
-    #expect(try grant.changes(since: "foreign").reset)
-    #expect(try grant.changes(since: ".invalid.-1").reset)
+    #expect(try inventory.changes(since: initial.cursor).reset)
+    #expect(try inventory.changes(since: "foreign").reset)
+    #expect(try inventory.changes(since: ".invalid.-1").reset)
 }
 
 @Test func privateStoreReopensAndRejectsAnotherCheckout() throws {
@@ -49,9 +45,13 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
     defer { try? FileManager.default.removeItem(at: directory) }
     let url = directory.appending(path: "checkpoint.store")
     var expected = LibraryState(checkout: "A", port: 9876)
-    var grant = DeviceGrant(id: "device", tokenHash: "digest", reviewID: nil)
-    grant.observe([summary(10, digest: "value")])
-    expected.grants.append(grant)
+    expected.inventory.observe([summary(10, digest: "value")])
+    expected.grants.append(DeviceGrant(
+        id: "device",
+        tokenHash: "digest",
+        deviceName: "Laptop",
+        pairedAt: Date(),
+    ))
     do {
         let store = try Checkpoints(url: url, checkout: "A", initialPort: 9876)
         try store.save(expected)
@@ -113,9 +113,13 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
             throw Access.unavailable
         }
         var change = original
-        var grant = DeviceGrant(id: "device", tokenHash: "digest", reviewID: nil)
-        grant.observe([summary(1, digest: "updated")])
-        change.grants = [grant]
+        change.inventory.observe([summary(1, digest: "updated")])
+        change.grants = [DeviceGrant(
+            id: "device",
+            tokenHash: "digest",
+            deviceName: "Laptop",
+            pairedAt: Date(),
+        )]
         #expect(throws: Access.unavailable) { try store.save(change) }
         #expect(store.current == original)
     }
@@ -135,9 +139,9 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
             issue: combining,
         ).inventoryEntry
     }
-    var grant = DeviceGrant(id: "device", tokenHash: "hash", reviewID: nil)
-    grant.observe(summaries)
-    let page = try grant.changes(since: nil)
+    var inventory = InventoryHistory()
+    inventory.observe(summaries)
+    let page = try inventory.changes(since: nil)
     #expect(page.reviews.count == 64)
     #expect(page.reviews
         .allSatisfy {
@@ -145,7 +149,7 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
         })
     #expect(page.reviews.allSatisfy { ($0.issue?.utf8.count ?? .max) <= 2048 })
     #expect(try JSONEncoder().encode(page).count < 24 * 1024 * 1024)
-    #expect(try JSONEncoder().encode(grant).count < 1024 * 1024)
+    #expect(try JSONEncoder().encode(inventory).count < 1024 * 1024)
 }
 
 @Test func historyPagesPreserveWholeExplanationsAndAccountForEscaping() throws {

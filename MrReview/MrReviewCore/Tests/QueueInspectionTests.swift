@@ -17,7 +17,6 @@
                 title: "Plan",
                 series: "series",
                 digest: "digest",
-                canWrite: true,
             )
             try await store.save(
                 Library(reviews: [review], cursor: "1", checked: .now),

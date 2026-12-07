@@ -19,9 +19,9 @@ extension Library {
     }
 
     func answers(id: String, token: String) throws -> ImmediateAnswers {
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         let discussion = try documents.discussion(series: series)
-        try writable(id, token: token)
+        try selected(id, token: token)
         return (state.answers[id] ?? AnswerLedger()).report(
             discussion,
             agent: route(series)?.publicAgent,
@@ -50,7 +50,7 @@ extension Library {
                     "The conversation changed. Review the conversation before requesting an answer.",
                 )
         }
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         let permission = try AnswerPermission(
             target: target,
             grantID: authorize(token).id,
@@ -63,7 +63,7 @@ extension Library {
     }
 
     func retry(id: String, token: String, request: ImmediateRetry) throws -> ImmediateAnswers {
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         guard UUID(uuidString: request.id)?.uuidString.lowercased() == request.id
         else { throw Access.invalid }
         if let previous = state.answers[id]?.retries[request.id] {
@@ -88,7 +88,7 @@ extension Library {
                 throw DiscussionError
                     .conflict("Refresh the question and check who is answering before retrying.")
             }
-            try writable(id, token: token)
+            try selected(id, token: token)
             return try AnswerPermission(
                 target: target,
                 grantID: authorize(token).id,
@@ -109,9 +109,7 @@ extension Library {
         guard listening, !isStopped,
               let current = state.answers[id]?.permissions[permission.target.assignmentID],
               current.replyID == permission.replyID, current.active,
-              state.grants
-                  .contains(where: { $0.id == permission.grantID && $0.canWrite && $0.permits(id)
-                  }),
+              state.grants.contains(where: { $0.id == permission.grantID }),
               let (series, registration) = state.registrations.first(where: { $0.value.id == id }),
               route(series)?.publicAgent.id == permission.agentID,
               try documents.seriesIdentity(series: series) == registration.identity

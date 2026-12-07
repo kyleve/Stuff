@@ -1,6 +1,6 @@
 # 05 — Review a plan on the laptop over Tailscale
 
-- **Status** ready
+- **Status** executing
 - **Depends on** The working plan review paths in [03](03-discussion.md) and [04](04-review.md). Use this trial to finish their installed checks.
 - **Next** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Why the laptop comes first](README.md#laptop-first), [sync](SYNC.md) and [service ownership](01-reader.md#compose-the-mac-service)
@@ -87,6 +87,20 @@ Allow the owner to disable remote questions. Explain that a linked question can 
 
 Repeat the keyboard, accessibility, discussion and decision checks from [03](03-discussion.md#implementation-and-review-evidence) and [04](04-review.md#implementation-and-review-evidence) here. Where an earlier check narrows a grant, revoke one of two owner devices and verify the other still works. Record the two builds, installation, network, restart and revocation results separately from simulations. Owner acceptance and unresolved threads still govern sign-off.
 
+## Implementation and review evidence
+
+The [eighth revision](review/versions/f76033d6-d4ee-484e-946a-ec2403044d63-pair-an-owner-device-with-one-short-code/README.md) records the design. Build `mr-review-0006` replaces restricted credentials on both routes. See [pairing and recovery](../../MrReview/Tools/README.md), [private setup](../../MrReview/Tools/Tailscale.md) and [the laptop build](../../MrReview/App/README.md).
+
+Independent review caught a possible loss of offline comments. The same Serve name can point to a different checkout tomorrow. Its service can reject a token it has never seen. Keep the queue on that response. Only a matching build that recognizes a deliberately retired credential confirms revocation. An independent check swapped two registrations behind one hostname, restored the original and revoked the device. Only the last refusal carried the revocation marker, even after restart. The mini keeps retired hashes until reset. Clear old devices separately if the registration has already been reset.
+
+- The host tests exercise expiry with a controlled clock, the shared guess limit, simultaneous redemption, both routes, hostile headers, private directory checks, revocation and recovery. The client tests distinguish a proxy failure, an unknown token and explicit revocation. A native redirect probe refused to forward pairing, read and socket requests.
+- In an isolated trial a local HTTPS proxy forwarded requests to the real Unix socket using the installed Serve version’s header behavior. Two devices paired. A figure comment survived forced termination and retry as one event. The sibling kept access after revocation closed the first subscription. This trial used a test certificate and synthetic checkout.
+- The signed Catalyst build verifies on the mini. Laptop provisioning and installation still need a check on that machine. The existing reader and registration remain on their earlier build.
+
+Verification on the pairing branch used `mise exec -- ./test MrReviewHostTests` and repeated the host suite after the revocation fix. Nine renderer, six API, 51 document, 42 service and six adapter tests passed along with the three process suites. The Apple run passed 60 tests and three snapshot tests. Formatting, attribution and guidance checks passed. See the implementation PR for the commands and illustrative pairing screens.
+
 ## Resume point
 
-The owner requested execution. Start with the shared exchange, service and app together. Verify foreground pairing before trying supervision. Record each installed check separately. The inbox, [phone trial](05a-phone.md), public distribution and multiple checkouts remain later work.
+The mini has MagicDNS but its current Tailscale state advertises no HTTPS capability or certificate name. The owner authorized a temporary route only if HTTPS was already enabled. No certificate was requested and no route or policy changed.
+
+After the owner chooses to enable private HTTPS, verify the App Store extension can reach the protected socket. Check the real laptop profile, first pairing, Keychain restoration, a review away from the LAN and the installed 03 and 04 scenarios above. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.

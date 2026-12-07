@@ -1,19 +1,11 @@
 # frozen_string_literal: true
 
-# The devices share a checkout and a private draft, but only explicit owner
-# grants can write or see unsent edits. Use real TLS and an isolated Git root.
+# Both paired devices share private drafts and can act as the review owner.
 class DiscussionTransport < CommandTest
   def run
     start
-    pair = JSON.parse(command('pair', '--plan', PLAN))
-    @pin = pair.fetch('fingerprint')
-    @token = pair.fetch('token')
-    check(!pair.fetch('canWrite'), 'Default pairing can write')
-    @phone, @desktop = Array.new(2) do
-      issued = JSON.parse(command('pair', '--plan', PLAN, '--write', wrapper: true))
-      check(issued.fetch('canWrite'), 'Missing explicit owner permission')
-      issued.fetch('token')
-    end
+    @phone = @token = pair('Phone', wrapper: true)
+    @desktop = pair('Mac')
     sync = request('/api/sync')
     @review = sync.fetch('reviews').first
     @series = "Plans/#{PLAN}"
@@ -47,20 +39,17 @@ class DiscussionTransport < CommandTest
   end
 
   def check_access
-    other = JSON.parse(command('list')).find { |entry| entry['series'] == OTHER }
-    request("/api/reviews/#{other['id']}/drafts", token: @phone, status: 403)
-    request("/api/reviews/#{other['id']}/discussion", token: @phone, post: {}, status: 403)
-    request("#{@path}/answers", status: 403)
-    request("#{@path}/clearance", status: 403)
-    request("#{@path}/batch", token: @token, post: [], status: 403)
+    request("#{@path}/answers", token: nil, status: 401)
+    request("#{@path}/clearance", token: nil, status: 401)
+    request("#{@path}/batch", token: nil, post: [], status: 401)
     availability = request("#{@path}/answers", token: @phone)
     check(!availability.fetch('available') && availability.fetch('jobs').empty?, 'Unexpected model access')
     immediate = post(@original)
     immediate[:action][:post][:handler] = 'immediate'
     request(@discussion, token: @phone, post: immediate, status: 422)
-    request(@drafts, status: 403)
-    request(@drafts, post: save(@original), status: 403)
-    request(@discussion, post: {}, status: 403)
+    request(@drafts, token: nil, status: 401)
+    request(@drafts, token: nil, post: save(@original), status: 401)
+    request(@discussion, token: nil, post: {}, status: 401)
     request(@discussion, token: @phone, post: {}, status: 400)
     request(@drafts, token: @phone, post: save(@original), build: 'wrong', status: 426)
     request(@drafts, token: @phone, post: save(@original), headers: ['Origin: https://example.test'], status: 403)
@@ -76,7 +65,7 @@ class DiscussionTransport < CommandTest
     stream.close
     check(request(@drafts, token: @desktop) == [@original], 'Desktop missed shared draft')
     check(request('/api/sync', token: @desktop).dig('reviews', 0, 'draftsDigest'), 'Missing digest')
-    check(request('/api/sync') == original_sync, 'Read-only cursor exposed private edits')
+    check(request('/api/sync')['cursor'] != original_sync['cursor'], 'Private draft did not advance the owner cursor')
     check(request(@discussion).fetch('threads').empty?, 'Private draft became public')
     request(@drafts, token: @desktop, post: save(@edited))
     request(@drafts, token: @phone, post: save(@edited.merge('payload' => 'YQ==')), status: 409)
@@ -173,7 +162,7 @@ class DiscussionTransport < CommandTest
   end
 
   def revoke_during_upload
-    grant = JSON.parse(command('grants')).last
+    grant = JSON.parse(command('devices')).last
     socket = self.socket
     body = JSON.generate(save(draft('Revoked before body completed')))
     headers = ["POST #{@drafts} HTTP/1.1", "Host: 127.0.0.1:#{@port}", "X-Mr-Review-Build: #{@build}",
@@ -183,6 +172,7 @@ class DiscussionTransport < CommandTest
     command('revoke', grant.fetch('id'))
     socket.write(body[1..])
     check(socket.gets.to_s.include?('401'), 'Revoked upload succeeded')
+    check(socket.read.match?(/^X-Mr-Review-Revoked: 1\r$/i), 'Mid-upload revocation lacked confirmation')
     check(request(@drafts, token: @phone).empty?, 'Revocation failed to stop a write')
   ensure
     socket&.close

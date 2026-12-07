@@ -45,10 +45,23 @@ private actor Script: ReviewTransport {
         suspended?.resume(); suspended = nil
     }
 
-    func changes(since cursor: String?) async throws -> ReviewChanges {
-        cursors.append(cursor)
-        guard !pages.isEmpty else { throw URLError(.notConnectedToInternet) }
-        let result = pages.removeFirst()
+    private var pairingFailure: ReviewClientError?
+    func declinePairing(_ reason: ReviewClientError) {
+        pairingFailure = reason
+    }
+
+    func redeem(server: ReviewServer, request: ReviewPairRequest) async throws -> ReviewPairing {
+        await pauseIfRequested()
+        if let pairingFailure {
+            throw pairingFailure
+        }
+        guard request.code == "012345", request.deviceName == "Laptop" else {
+            throw ReviewClientError.invalidCode
+        }
+        return ReviewPairing(server: server, token: String(repeating: "b", count: 64))
+    }
+
+    private func pauseIfRequested() async {
         if pause {
             pause = false
             await withCheckedContinuation {
@@ -57,7 +70,19 @@ private actor Script: ReviewTransport {
                 started = nil
             }
         }
+    }
+
+    func changes(since cursor: String?) async throws -> ReviewChanges {
+        cursors.append(cursor)
+        guard !pages.isEmpty else { throw URLError(.notConnectedToInternet) }
+        let result = pages.removeFirst()
+        await pauseIfRequested()
         return try result.get()
+    }
+
+    private var sendFailure: ReviewClientError?
+    func rejectSends(_ failure: ReviewClientError) {
+        sendFailure = failure
     }
 
     private var deliveries: [String] = []
@@ -102,6 +127,9 @@ private actor Script: ReviewTransport {
     func send(reviewID _: String, mutation: DiscussionMutation) async throws -> DiscussionReceipt {
         let replay = deliveries.contains(mutation.id)
         deliveries.append(mutation.id)
+        if let sendFailure {
+            throw sendFailure
+        }
         if refusal {
             refusal = false
             throw DiscussionError.conflict("Reopened")
@@ -190,13 +218,12 @@ struct SessionRecoveryTests {
     private let first = ReviewSummary(id: "one", title: "First", series: "first", digest: "a")
     private let second = ReviewSummary(id: "two", title: "Second", series: "second", digest: "b")
 
-    private func record() throws -> String {
-        let value = try ReviewPairing(
-            endpoint: #require(URL(string: "https://127.0.0.1:8787")),
-            fingerprint: String(repeating: "a", count: 64),
-            token: String(repeating: "b", count: 64),
+    private func pair(_ session: ReviewSession) async throws {
+        try await session.pair(
+            server: ReviewServer(address: "mini.example.ts.net"),
+            request: ReviewPairRequest(code: "012345", deviceName: "Laptop"),
         )
-        return try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
+        await session.refresh()
     }
 
     private func withStore(_ test: (
@@ -216,23 +243,27 @@ struct SessionRecoveryTests {
         let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
         let vault = TestVault()
         let transport = Script()
-        let session = ReviewSession(store: store, vault: vault, connect: { _ in transport })
+        let session = ReviewSession(
+            store: store,
+            vault: vault,
+            redeem: transport.redeem,
+            connect: { _ in transport },
+        )
         try await test(url, store, vault, transport, session)
         await session.shutdown()
     }
 
     @Test func offlineRestartResendsTheSameOperationAndKeepsSiblingDraft() async throws {
         try await withStore { url, _, vault, script, session in
-            let writable = ReviewSummary(
+            let review = ReviewSummary(
                 id: "one",
                 title: "Plan",
                 series: "first",
                 digest: "a",
-                canWrite: true,
             )
-            let page = ReviewChanges(reviews: [writable], removed: [], cursor: "1", reset: true)
+            let page = ReviewChanges(reviews: [review], removed: [], cursor: "1", reset: true)
             await script.enqueue(page)
-            try await session.pair(record())
+            try await pair(session)
             let a = ReviewDraft(
                 draftID: "d",
                 versionID: "a",
@@ -264,7 +295,12 @@ struct SessionRecoveryTests {
             await session.shutdown()
 
             let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
-            let next = ReviewSession(store: store, vault: vault, connect: { _ in script })
+            let next = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
             try await next.restore()
             #expect(next.outbox("one").drafts == [a, b])
             #expect(next.outbox("one").pending.first?.agentID == "approved-fork")
@@ -282,16 +318,15 @@ struct SessionRecoveryTests {
 
     @Test func refusalSurvivesRefreshAndRemovalPurgesPrivateState() async throws {
         try await withStore { _, store, vault, script, session in
-            let writable = ReviewSummary(
+            let review = ReviewSummary(
                 id: "one",
                 title: "Plan",
                 series: "first",
                 digest: "a",
-                canWrite: true,
             )
-            let page = ReviewChanges(reviews: [writable], removed: [], cursor: "1", reset: true)
+            let page = ReviewChanges(reviews: [review], removed: [], cursor: "1", reset: true)
             await script.enqueue(page)
-            try await session.pair(record())
+            try await pair(session)
             let mutation = DiscussionMutation(action: .resolve(threadID: "t", expected: "old"))
             try await session.submit(mutation, reviewID: "one")
             await session.refresh()
@@ -321,7 +356,7 @@ struct SessionRecoveryTests {
     @Test func incompletePagesRetainCheckpointAndRestartFromLastCompleteCursor() async throws {
         try await withStore { url, _, vault, script, session in
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             let content = try await session.read(first.id, allowOlderCopy: false)
             let bytes = try await session.image(
                 reviewID: first.id,
@@ -340,7 +375,12 @@ struct SessionRecoveryTests {
             await session.shutdown()
 
             let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
-            let restored = ReviewSession(store: store, vault: vault, connect: { _ in script })
+            let restored = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
             try await restored.restore()
             #expect(restored.reviews == [first])
             await script.takeOffline()
@@ -376,7 +416,7 @@ struct SessionRecoveryTests {
     @Test func overlappingHintsCoalesceAndRevocationPurgesGrant() async throws {
         try await withStore { _, store, vault, script, session in
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             let scope = try #require(vault.load()?.scope)
             _ = try await session.read(first.id, allowOlderCopy: false)
             await script.pauseNext()
@@ -402,7 +442,7 @@ struct SessionRecoveryTests {
     @Test func explicitRemovalSurvivesInterruptedCatchUp() async throws {
         try await withStore { _, store, vault, script, session in
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             _ = try await session.read(first.id, allowOlderCopy: false)
             await script.enqueue(.init(
                 reviews: [second],
@@ -422,7 +462,7 @@ struct SessionRecoveryTests {
     @Test func savedVersionsRemainDistinctFromDraftFallbackAndHistoryIsScoped() async throws {
         try await withStore { _, store, vault, script, session in
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             let scope = try #require(vault.load()?.scope)
             let named = ReviewRevision(
                 id: "v1",
@@ -469,14 +509,14 @@ struct SessionRecoveryTests {
     @Test func retiredPullCannotPublishIntoReplacementPairing() async throws {
         try await withStore { _, _, _, script, session in
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             await script.pauseNext()
             await script.enqueue(.init(reviews: [second], removed: [], cursor: "old", reset: true))
             let old = Task { await session.refresh() }
             await script.waitUntilPaused()
             try await session.disconnect()
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
-            try await session.pair(record())
+            try await pair(session)
             await script.resume()
             await old.value
             #expect(session.reviews == [first])
@@ -485,12 +525,89 @@ struct SessionRecoveryTests {
 
     @Test func wrongBuildCannotReplaceStoredTrust() async throws {
         try await withStore { _, _, vault, script, session in
-            await script.fail(.differentBuild("older"))
+            await script.declinePairing(.differentBuild("older"))
             await #expect(throws: ReviewClientError.differentBuild("older")) {
-                try await session.pair(record())
+                try await pair(session)
             }
             #expect(vault.load() == nil)
             #expect(!session.paired)
+        }
+    }
+
+    @Test func consumedCodeSurvivesLostFirstPullAndReconnectsOnLaunch() async throws {
+        try await withStore { _, store, vault, script, session in
+            try await pair(session)
+            #expect(vault.load()?.endpoint == session.endpoint)
+            #expect(session.paired && session.reviews.isEmpty)
+            await session.shutdown()
+            await script.declinePairing(.invalidCode)
+            let restored = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await restored.restore()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            await restored.refresh()
+            #expect(restored.reviews == [first])
+            await restored.shutdown()
+        }
+    }
+
+    @Test func retiringDuringCodeExchangeCannotRestoreTheOldSession() async throws {
+        try await withStore { _, _, vault, script, session in
+            await script.pauseNext()
+            let pairing = Task { try await pair(session) }
+            await script.waitUntilPaused()
+            await #expect(throws: ReviewClientError.superseded) { try await pair(session) }
+            await session.shutdown()
+            await script.resume()
+            await #expect(throws: ReviewClientError.superseded) { try await pairing.value }
+            #expect(vault.load() == nil)
+            #expect(!session.paired)
+        }
+    }
+
+    @Test func onlyConfirmedRevocationClearsQueuedWork() async throws {
+        try await withStore { _, store, vault, script, session in
+            let page = ReviewChanges(reviews: [first], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await pair(session)
+            let scope = try #require(vault.load()?.scope)
+            let pending = DiscussionMutation(action: .resolve(threadID: "thread", expected: "old"))
+            try await session.update(first.id, schedulingPull: false) { try $0.enqueue(
+                pending,
+                draft: nil,
+            ) }
+            let failures: [ReviewClientError] = [
+                .server(401),
+                .server(403),
+                .differentBuild("newer"),
+                .rejected,
+            ]
+            for failure in failures {
+                await script.enqueue(page)
+                await script.rejectSends(failure)
+                await session.refresh()
+                guard case let .interrupted(error) = session.connection else {
+                    Issue.record("A refused connection must stop queued writes")
+                    return
+                }
+                #expect(error as? ReviewClientError == failure)
+                if failure != .rejected {
+                    #expect(session.outbox(first.id).pending == [pending])
+                    #expect(vault.load() != nil)
+                }
+            }
+            #expect(!session.paired)
+            #expect(vault.load() == nil)
+            #expect(session.reviews.isEmpty)
+            #expect(try await store.queues(scope: scope).isEmpty)
+            await script.enqueue(page)
+            try await pair(session)
+            #expect(session.outbox(first.id).pending.isEmpty)
+            #expect(await script.attempts() == Array(repeating: pending.id, count: failures.count))
         }
     }
 }

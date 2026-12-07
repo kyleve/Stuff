@@ -19,9 +19,9 @@ protocol ReviewTransport: Sendable {
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
 }
 
-private final class CertificatePin: NSObject, URLSessionTaskDelegate {
-    let digest: String
-    init(_ digest: String) {
+private final class ServiceTrust: NSObject, URLSessionTaskDelegate {
+    let digest: String?
+    init(_ digest: String?) {
         self.digest = digest
     }
 
@@ -35,7 +35,18 @@ private final class CertificatePin: NSObject, URLSessionTaskDelegate {
     ) {
         guard challenge.protectionSpace
             .authenticationMethod == NSURLAuthenticationMethodServerTrust,
-            let trust = challenge.protectionSpace.serverTrust,
+            let trust = challenge.protectionSpace.serverTrust
+        else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        guard let digest else {
+            // Serve renews its leaf. Let the system check the chain and exact
+            // hostname of the validated tailnet address on each connection.
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        guard
             let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
             let leaf = chain.first,
             SHA256.hash(data: SecCertificateCopyData(leaf) as Data).hex == digest,
@@ -81,19 +92,40 @@ final class PairedTransport: ReviewTransport {
 
     init(_ pairing: ReviewPairing) {
         self.pairing = pairing
+        session = Self.makeSession(pairing.server)
+    }
+
+    private static func makeSession(_ server: ReviewServer) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 15
-        session = URLSession(
+        return URLSession(
             configuration: configuration,
-            delegate: CertificatePin(pairing.fingerprint),
+            delegate: ServiceTrust(server.fingerprint),
             delegateQueue: nil,
         )
     }
 
     deinit { session.invalidateAndCancel() }
+
+    static func redeem(
+        server: ReviewServer,
+        request: ReviewPairRequest,
+    ) async throws -> ReviewPairing {
+        guard request.isValid else { throw ReviewClientError.invalidPairing }
+        let session = makeSession(server)
+        defer { session.invalidateAndCancel() }
+        var outgoing = URLRequest(url: server.endpoint.appending(path: "api/pair"))
+        outgoing.httpMethod = "POST"
+        outgoing.setValue(ReviewBuild.id, forHTTPHeaderField: "X-Mr-Review-Build")
+        outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        outgoing.httpBody = try JSONEncoder().encode(request)
+        let result = try await receive(outgoing, session: session, server: server, operation: .pair)
+        let receipt = try JSONDecoder().decode(ReviewPairReceipt.self, from: result.data)
+        return try ReviewPairing(server: server, token: receipt.token).validated()
+    }
 
     private func request(
         _ path: [String],
@@ -124,22 +156,54 @@ final class PairedTransport: ReviewTransport {
             outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
             outgoing.httpBody = body
         }
+        return try await Self.receive(
+            outgoing,
+            session: session,
+            server: pairing.server,
+            operation: body == nil ? .read : .write,
+        )
+    }
+
+    enum Operation {
+        case pair
+        case read
+        case write
+    }
+
+    /// Another checkout behind the same Serve address may run the same build.
+    /// An unknown credential there says nothing about the original registration.
+    static func check(_ http: HTTPURLResponse, operation: Operation) throws {
+        guard let build = http.value(forHTTPHeaderField: "X-Mr-Review-Build") else {
+            throw ReviewClientError.server(http.statusCode)
+        }
+        guard build == ReviewBuild.id else { throw ReviewClientError.differentBuild(build) }
+        switch http.statusCode {
+            case 200: return
+            case 401 where operation == .pair: throw ReviewClientError.invalidCode
+            case 401 where http.value(forHTTPHeaderField: "X-Mr-Review-Revoked") == "1":
+                throw ReviewClientError.rejected
+            case 404: throw ReviewClientError.unavailable
+            case 409 where operation == .read: throw ReviewClientError.changed
+            case 400, 409, 413, 422:
+                guard operation == .write else { throw ReviewClientError.server(http.statusCode) }
+            default: throw ReviewClientError.server(http.statusCode)
+        }
+    }
+
+    private static func receive(
+        _ outgoing: URLRequest,
+        session: URLSession,
+        server: ReviewServer,
+        operation: Operation,
+    ) async throws -> (data: Data, next: String?) {
         let (bytes, response) = try await session.bytes(
             for: outgoing,
-            delegate: CertificatePin(pairing.fingerprint),
+            delegate: ServiceTrust(server.fingerprint),
         )
         guard let http = response as? HTTPURLResponse
         else { throw ReviewClientError.invalidResponse }
-        switch http.statusCode {
-            case 401, 403: throw ReviewClientError.rejected
-            case 404: throw ReviewClientError.unavailable
-            case 409 where body == nil: throw ReviewClientError.changed
-            case 400, 409, 413, 422:
-                guard body != nil else { throw ReviewClientError.server(http.statusCode) }
-            case 200, 426: break
-            default: throw ReviewClientError.server(http.statusCode)
-        }
-        let limit = 32 * 1024 * 1024
+        try check(http, operation: operation)
+        let limit = operation == .pair ? 4096 : 32 * 1024 * 1024
         guard response.expectedContentLength <= limit
         else { throw ReviewClientError.invalidResponse }
         var data = Data()
@@ -147,10 +211,6 @@ final class PairedTransport: ReviewTransport {
         for try await byte in bytes {
             guard data.count < limit else { throw ReviewClientError.invalidResponse }
             data.append(byte)
-        }
-        if http.statusCode == 426 {
-            let failure = try JSONDecoder().decode(ReviewFailure.self, from: data)
-            throw ReviewClientError.differentBuild(failure.build)
         }
         if http.statusCode != 200 {
             let failure = try? JSONDecoder().decode(ReviewFailure.self, from: data)

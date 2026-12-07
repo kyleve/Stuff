@@ -35,7 +35,7 @@ struct DiscussablePassage<Content: View>: View {
                         .environment(\.passageDiscussion, passage)
                         .background(marks.contains { $0.selection == nil } ? style.discussion
                             .fill : .clear)
-                    if reader.canWrite {
+                    if reader.summary != nil {
                         PassageMenu(passage: passage)
                     }
                 }

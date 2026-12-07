@@ -4,19 +4,73 @@ import MrReviewAPI
 import Testing
 
 struct ReviewSessionTests {
-    @Test func pairingRejectsNonLoopbackAndEmbeddedCredentials() throws {
-        for endpoint in [
-            "https://other.example:8787",
-            "http://127.0.0.1:8787",
-            "https://test@127.0.0.1:8787",
-        ] {
-            let value = try ReviewPairing(
-                endpoint: #require(URL(string: endpoint)),
-                fingerprint: String(repeating: "a", count: 64),
-                token: String(repeating: "b", count: 64),
-            )
+    @Test func restoringRequiresANewDeviceCredentialAndValidServer() throws {
+        let token = String(repeating: "a", count: 64)
+        let legacy = #"{"endpoint":"https://127.0.0.1:8787","fingerprint":"\#(token)","token":"\#(token)","canWrite":true}"#
+        #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(legacy) }
+        let untrusted = #"{"server":"https://other.example","token":"\#(token)"}"#
+        #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(untrusted) }
+        let server = try ReviewServer(address: "mini.example.ts.net")
+        for candidate in ["012345", token, token + "\n"] {
+            let value = ReviewPairing(server: server, token: candidate)
             let text = try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
-            #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(text) }
+            if candidate == token {
+                #expect(try ReviewPairing.parse(text) == value)
+            } else {
+                #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(text) }
+            }
+        }
+    }
+
+    @Test func distinguishProxyFailuresFromBadCodesAndRevokedDevices() throws {
+        let endpoint = try ReviewServer(address: "mini.example.ts.net").endpoint
+        func response(
+            _ status: Int,
+            build: String?,
+            revoked: Bool = false,
+        ) throws -> HTTPURLResponse {
+            var headers = ["X-Mr-Review-Build": build].compactMapValues { $0 }
+            if revoked {
+                headers["X-Mr-Review-Revoked"] = "1"
+            }
+            return try #require(HTTPURLResponse(
+                url: endpoint,
+                statusCode: status,
+                httpVersion: "HTTP/1.1",
+                headerFields: headers,
+            ))
+        }
+        let refusal = try response(401, build: ReviewBuild.id)
+        #expect(throws: ReviewClientError.invalidCode) { try PairedTransport.check(
+            refusal,
+            operation: .pair,
+        ) }
+        #expect(throws: ReviewClientError.server(401)) {
+            try PairedTransport.check(refusal, operation: .write)
+        }
+        #expect(throws: ReviewClientError.rejected) {
+            try PairedTransport.check(
+                response(401, build: ReviewBuild.id, revoked: true),
+                operation: .write,
+            )
+        }
+        #expect(throws: ReviewClientError.differentBuild("other")) {
+            try PairedTransport.check(
+                response(401, build: "other", revoked: true),
+                operation: .read,
+            )
+        }
+        #expect(throws: ReviewClientError.server(401)) {
+            try PairedTransport.check(response(401, build: nil), operation: .read)
+        }
+        #expect(throws: ReviewClientError.server(403)) {
+            try PairedTransport.check(response(403, build: ReviewBuild.id), operation: .write)
+        }
+        #expect(throws: ReviewClientError.differentBuild("other")) {
+            try PairedTransport.check(response(426, build: "other"), operation: .pair)
+        }
+        #expect(throws: ReviewClientError.differentBuild("other")) {
+            try PairedTransport.check(response(200, build: "other"), operation: .read)
         }
     }
 }

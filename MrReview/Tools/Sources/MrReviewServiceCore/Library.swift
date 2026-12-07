@@ -28,6 +28,8 @@ actor Library {
     var runningAnswer: RunningAnswer?
     private let installation: Installation
     private let fingerprint: String
+    private let remote: ReviewServer?
+    private var pairing = PairingWindow()
     private(set) var summaries: [ReviewSummary] = []
     private var subscriptions: [UUID: Subscription] = [:]
     private var lastRefresh: Date?
@@ -43,11 +45,13 @@ actor Library {
         installation: Installation,
         identity: Identity,
         initialPort: Int?,
+        remote: ReviewServer? = nil,
         diagnostics: Diagnostics = .system,
         model: (any AnswerModel)? = nil,
     ) throws {
         self.diagnostics = diagnostics
         self.model = model
+        self.remote = remote
         self.installation = installation
         hosting = initialPort != nil
         documents = try PlanLibrary(root: installation.checkout)
@@ -176,26 +180,44 @@ actor Library {
     func publish(_ proposed: LibraryState, inventory: [ReviewSummary]) throws {
         var next = proposed
         let digests = try answerDigests(proposed, inventory: inventory)
-        for index in next.grants.indices {
-            next.grants[index].observe(inventory, drafts: proposed.drafts, answers: digests)
-        }
-        let previous = state.grants
+        next.inventory.observe(inventory, drafts: proposed.drafts, answers: digests)
+        let changed = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor
         try store.save(next)
         summaries = inventory
         for subscription in subscriptions.values {
-            let before = previous.first { $0.id == subscription.grantID }?.history.last?.cursor
-            let after = next.grants.first { $0.id == subscription.grantID }?.history.last?.cursor
-            if before != after {
+            if !next.grants.contains(where: { $0.id == subscription.grantID }) {
+                subscription.continuation.finish()
+            } else if changed {
                 subscription.continuation.yield()
             }
         }
     }
 
+    func redeem(_ request: ReviewPairRequest, on route: PairingRoute) throws -> ReviewPairReceipt {
+        guard listening, !stopped else { throw Access.unavailable }
+        // Consume before saving, with no suspension on the library executor.
+        // A failed save or lost response requires a fresh code.
+        guard pairing.consume(request, on: route, now: .now) else { throw Access.unauthorized }
+        let token = secret()
+        var next = state
+        next.grants.append(DeviceGrant(
+            id: UUID().uuidString,
+            tokenHash: digest(Data(token.utf8)),
+            deviceName: request.deviceName.trimmingCharacters(in: .whitespacesAndNewlines),
+            pairedAt: Date(),
+        ))
+        try store.save(next)
+        return ReviewPairReceipt(token: token)
+    }
+
     func authorize(_ token: String) throws -> DeviceGrant {
         guard listening, !stopped else { throw Access.unavailable }
         let hash = digest(Data(token.utf8))
+        if state.revokedTokenHashes.contains(hash) {
+            throw Access.revoked
+        }
         guard let grant = state.grants.first(where: { $0.tokenHash == hash })
-        else { throw Access.revoked }
+        else { throw Access.unauthorized }
         return grant
     }
 
@@ -220,11 +242,12 @@ actor Library {
     func changes(token: String, since: String?) throws -> ReviewChanges {
         _ = try authorize(token)
         try refresh()
-        return try authorize(token).changes(since: since)
+        return try state.inventory.changes(since: since)
     }
 
-    private func selected(_ id: String, token: String) throws -> String {
-        guard try authorize(token).permits(id) else { throw Access.denied }
+    @discardableResult
+    func selected(_ id: String, token: String) throws -> String {
+        _ = try authorize(token)
         guard let (series, registration) = state.registrations.first(where: { $0.value.id == id })
         else {
             throw Access.missing
@@ -241,12 +264,6 @@ actor Library {
         return series
     }
 
-    @discardableResult
-    func writable(_ id: String, token: String) throws -> String {
-        guard try authorize(token).canWrite else { throw Access.denied }
-        return try selected(id, token: token)
-    }
-
     func discussion(id: String, token: String, revision: String?) throws -> ReviewDiscussion {
         let series = try selected(id, token: token)
         let result = try documents.discussion(series: series, revision: revision)
@@ -259,7 +276,7 @@ actor Library {
         token: String,
         mutation: DiscussionMutation,
     ) throws -> DiscussionReceipt {
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         var next = state
         if case let .post(_, _, _, draftID, versionID, _, _) = mutation.action {
             try next.drafts[id, default: PrivateDrafts()].apply(.remove(
@@ -294,45 +311,45 @@ actor Library {
                 }
             },
             beforeInstall: permission,
-            authorize: { _ = try self.writable(id, token: token) },
+            authorize: { _ = try self.selected(id, token: token) },
         )
         // The verified checkout event remains the receipt after a crash. A
         // retry can recover it even if this checkpoint or response is lost.
         next.answers = state.answers
         try refresh(proposed: next)
-        try writable(id, token: token)
+        try selected(id, token: token)
         return receipt
     }
 
     func clearance(id: String, token: String) throws -> ReviewClearance {
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         let report = try ClearanceReports.read(
             checkout: installation.checkout,
             home: installation.home,
             series: series,
         )
-        try writable(id, token: token)
+        try selected(id, token: token)
         return report
     }
 
     func batch(id: String, token: String, requests: [String]) throws -> ReviewBatch {
-        let series = try writable(id, token: token)
+        let series = try selected(id, token: token)
         let tree = ReviewTree(checkout: installation.checkout, series: series)
         let preview = try tree.previewBatch(library: documents, requestIDs: requests)
-        try writable(id, token: token)
+        try selected(id, token: token)
         return preview
     }
 
     func drafts(id: String, token: String) throws -> [ReviewDraft] {
-        try writable(id, token: token)
+        try selected(id, token: token)
         return state.drafts[id]?.drafts ?? []
     }
 
     func apply(id: String, token: String, change: ReviewDraftChange) throws -> [ReviewDraft] {
-        try writable(id, token: token)
+        try selected(id, token: token)
         var next = state
         try next.drafts[id, default: PrivateDrafts()].apply(change)
-        try writable(id, token: token)
+        try selected(id, token: token)
         try publish(next, inventory: summaries)
         return try drafts(id: id, token: token)
     }
@@ -436,15 +453,16 @@ actor Library {
               !hosting || listening
         else { throw HostProblem("Service starting or stopping. Retry shortly.") }
         switch command {
-            case .status, .grants, .revoke: break
+            case .status, .devices, .revoke: break
             default: try refresh()
         }
         switch command {
             case .status:
                 let status = listening ?
                     (stale ? "degraded (checkout reconciliation failed, retrying)" : "ready") : "stopped"
+                let route = remote.map { " · Serve \($0.address)" } ?? ""
                 return Data(
-                    "\(status) · build \(ReviewBuild.id) · \(summaries.count) plans · port \(state.port) · reconciled \(lastRefresh?.ISO8601Format() ?? "never")"
+                    "\(status) · build \(ReviewBuild.id) · \(summaries.count) plans · port \(state.port)\(route) · reconciled \(lastRefresh?.ISO8601Format() ?? "never")"
                         .utf8,
                 )
             case .list:
@@ -456,43 +474,33 @@ actor Library {
                     content: snapshot.content,
                     inputs: snapshot.inputs.mapValues(digest),
                 ))
-            case let .pair(series, write):
+            case let .pair(local):
                 guard listening
                 else { throw HostProblem("Start the service before issuing a pairing code.") }
-                let id = series.flatMap { state.registrations[$0]?.id }
-                guard series == nil || id != nil else { throw Access.missing }
-                let token = secret()
-                var grant = DeviceGrant(
-                    id: UUID().uuidString,
-                    tokenHash: digest(Data(token.utf8)),
-                    reviewID: id,
-                    canWrite: write,
-                )
-                try grant.observe(
-                    summaries,
-                    drafts: state.drafts,
-                    answers: answerDigests(state, inventory: summaries),
-                )
-                var next = state
-                next.grants.append(grant)
-                try store.save(next)
-                let endpoint = URL(string: "https://127.0.0.1:\(state.port)")!
-                return try JSONEncoder().encode(ReviewPairing(
-                    endpoint: endpoint,
-                    fingerprint: fingerprint,
-                    token: token,
-                    canWrite: write,
-                ))
-            case .grants:
-                return try JSONEncoder().encode(state.grants.map { GrantSummary(
+                let server: ReviewServer = if !local, let remote {
+                    remote
+                } else {
+                    try ReviewServer(
+                        endpoint: URL(string: "https://127.0.0.1:\(state.port)")!,
+                        fingerprint: fingerprint,
+                    )
+                }
+                let offer = pairing.issue(for: server, now: .now)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.withoutEscapingSlashes]
+                return try encoder.encode(offer)
+            case .devices:
+                return try JSONEncoder().encode(state.grants.map { DeviceSummary(
                     id: $0.id,
-                    reviewID: $0.reviewID,
-                    canWrite: $0.canWrite,
+                    deviceName: $0.deviceName,
+                    pairedAt: $0.pairedAt.ISO8601Format(),
                 ) })
             case let .revoke(id):
                 var next = state
-                guard next.grants.contains(where: { $0.id == id }) else { throw Access.missing }
-                next.grants.removeAll { $0.id == id }
+                guard let index = next.grants.firstIndex(where: { $0.id == id })
+                else { throw Access.missing }
+                let retired = next.grants.remove(at: index)
+                next.revokedTokenHashes.insert(retired.tokenHash)
                 for (review, ledger) in next.answers {
                     for (assignment, permission) in ledger.permissions
                         where permission.grantID == id && permission.active
@@ -502,12 +510,7 @@ actor Library {
                 }
                 try publish(next, inventory: summaries)
                 scheduleAnswer()
-                for subscription in subscriptions.values
-                    where subscription.grantID == id
-                {
-                    subscription.continuation.finish()
-                }
-                return Data("Grant revoked.".utf8)
+                return Data("Device revoked.".utf8)
             case let .link(path, section, revision, from, thread, note):
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false)
                 guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
@@ -557,8 +560,8 @@ private struct LocalRead: Encodable {
     let inputs: [String: String]
 }
 
-private struct GrantSummary: Encodable {
+private struct DeviceSummary: Encodable {
     let id: String
-    let reviewID: String?
-    let canWrite: Bool
+    let deviceName: String
+    let pairedAt: String
 }

@@ -15,12 +15,15 @@ public final class ReviewSession {
     }
 
     struct Grant: Sendable {
+        let endpoint: URL
         let scope: String
         let transport: any ReviewTransport
     }
 
     let store: DeviceStore
     private let vault: any PairingVault
+    typealias Redeem = @Sendable (ReviewServer, ReviewPairRequest) async throws -> ReviewPairing
+    private let redeem: Redeem
     private let connect: @Sendable (ReviewPairing) -> any ReviewTransport
     private(set) var grant: Grant?
     private var library = Library()
@@ -30,6 +33,10 @@ public final class ReviewSession {
     public private(set) var changingPairing = false
     public var paired: Bool {
         grant != nil
+    }
+
+    public var endpoint: URL? {
+        grant?.endpoint
     }
 
     public var reviews: [ReviewSummary] {
@@ -50,10 +57,12 @@ public final class ReviewSession {
     init(
         store: DeviceStore,
         vault: any PairingVault,
+        redeem: @escaping Redeem,
         connect: @escaping @Sendable (ReviewPairing) -> any ReviewTransport,
     ) {
         self.store = store
         self.vault = vault
+        self.redeem = redeem
         self.connect = connect
     }
 
@@ -62,6 +71,7 @@ public final class ReviewSession {
         let session = ReviewSession(
             store: store,
             vault: KeychainVault(),
+            redeem: PairedTransport.redeem(server:request:),
             connect: { PairedTransport($0) },
         )
         try await session.restore()
@@ -76,34 +86,34 @@ public final class ReviewSession {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
-        grant = Grant(scope: saved.scope, transport: connect(saved))
+        grant = Grant(endpoint: saved.endpoint, scope: saved.scope, transport: connect(saved))
         connection = .checking
     }
 
-    public func pair(_ text: String) async throws {
+    public func pair(server: ReviewServer, request: ReviewPairRequest) async throws {
         guard !changingPairing, !paired else { throw ReviewClientError.superseded }
         changingPairing = true
         defer { changingPairing = false }
         let epoch = generation
-        let pairing = try ReviewPairing.parse(text)
-        let candidate = Grant(scope: pairing.scope, transport: connect(pairing))
-        // Do not persist a credential or discard an offline copy until the TLS
-        // peer, authorization and build have all been checked.
-        let initial = try await Self.collect(Library(), from: candidate.transport)
-        guard epoch == generation else { throw ReviewClientError.superseded }
-        try vault.replace(with: pairing)
         do {
-            try await store.save(initial, scope: candidate.scope)
+            let pairing = try await redeem(server, request)
+            try Task.checkCancellation()
             guard epoch == generation else { throw ReviewClientError.superseded }
+            // Redemption consumes the code. Save the verified credential before
+            // the first pull so a dropped connection can resume without pairing again.
+            try vault.replace(with: pairing)
+            grant = Grant(
+                endpoint: pairing.endpoint,
+                scope: pairing.scope,
+                transport: connect(pairing),
+            )
+            generation = UUID()
+            connection = .checking
+            startIfNeeded()
         } catch {
-            try vault.replace(with: nil)
+            Self.log.error("Could not finish pairing. No private request data was logged.")
             throw error
         }
-        grant = candidate
-        library = initial
-        generation = UUID()
-        connection = .current
-        startIfNeeded()
     }
 
     public func disconnect() async throws {

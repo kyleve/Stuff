@@ -10,7 +10,6 @@
             title: "Retry policy",
             series: "recovery",
             digest: "6ab8e7cf9132",
-            canWrite: true,
             discussionDigest: "",
             guidanceDigest: "",
             seriesIdentity: "mac-mini-recovery",

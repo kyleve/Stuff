@@ -57,10 +57,10 @@ class CommandTest
     output.strip
   end
 
-  def start
+  def start(*options)
     @log = File.join(File.dirname(@checkout), "service-#{@logs.length}.log")
     @logs << @log
-    @pid = Process.spawn(@env, COMMAND, @checkout, 'serve', '--port', @port.to_s, out: @log, err: [:child, :out])
+    @pid = Process.spawn(@env, COMMAND, @checkout, 'serve', '--port', @port.to_s, *options, out: @log, err: [:child, :out])
     Timeout.timeout(30) do
       until File.read(@log).include?('is ready')
         if Process.waitpid(@pid, Process::WNOHANG)
@@ -98,8 +98,8 @@ class CommandTest
     ssl
   end
 
-  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], upgrade: false, post: nil)
-    connection = socket
+  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], upgrade: false, post: nil, proxy: false, revoked: false)
+    connection = proxy ? UNIXSocket.open(@proxy) : socket
     method = post ? 'POST' : 'GET'
     data = post ? JSON.generate(post) : ''
     fields = ["#{method} #{path} HTTP/1.1", "Host: #{host}", "X-Mr-Review-Build: #{build}", *headers]
@@ -114,18 +114,36 @@ class CommandTest
     connection.write(fields.join("\r\n") + "\r\n\r\n")
     connection.write(data) if post
     line = connection.gets
-    check(line&.split&.at(1).to_i == status, "#{path.split('?').first} expected #{status}, got #{line.inspect}")
+    actual = line&.split&.at(1).to_i
+    check(Array(status).include?(actual), "#{path.split('?').first} expected #{status}, got #{line.inspect}")
     response_headers = {}
     while (field = connection.gets) && field != "\r\n"
       name, value = field.split(':', 2)
       response_headers[name.downcase] = value.strip
     end
-    return connection if status == 101
-    return connection.close if upgrade
+    return connection if actual == 101
+    return connection.close if upgrade || actual == 404
+    check(response_headers['x-mr-review-build'] == @build, 'Response lacks matching build')
+    check(response_headers['x-mr-review-revoked'] == (revoked ? '1' : nil), 'Ambiguous device revocation')
 
     body = connection.read(Integer(response_headers.fetch('content-length')))
     connection.close
     response_headers['content-type'] == 'image/png' ? body : JSON.parse(body)
+  end
+
+  def offer(*options, wrapper: false)
+    value = JSON.parse(command('pair', *options, wrapper: wrapper))
+    check(value.keys.sort == %w[address code] && value['code'].match?(/\A[0-9]{6}\z/), 'Unexpected pairing output')
+    if value['address'].start_with?('https://127.0.0.1:')
+      endpoint, @pin = value.fetch('address').split('#')
+      check(endpoint == "https://127.0.0.1:#{@port}" && @pin.match?(/\A[0-9a-f]{64}\z/), 'Incorrect local endpoint')
+    end
+    value
+  end
+
+  def pair(name, wrapper: false)
+    code = offer('--local', wrapper: wrapper).fetch('code')
+    request('/api/pair', token: nil, post: { code: code, deviceName: name }).fetch('token')
   end
 
   def hint(connection)
@@ -149,7 +167,7 @@ class CommandTest
 
   def named(path, other, sync, first, figure)
     check(request("#{path}/history").empty?, 'Legacy plan has invented history')
-    request("/api/reviews/#{other['id']}/history", status: 403)
+    check(request("/api/reviews/#{other['id']}/history").empty?, "Sibling history unavailable")
     command('prepare', "Plans/#{PLAN}", '--out', File.join(@checkout, 'unsafe.json'), success: false)
     prepared = prepare('initial')
     @stale_parent = prepare('same-parent')
@@ -179,7 +197,7 @@ class CommandTest
     @drifting = prepare('drifting')
   end
 
-  def native_transport(pair)
+  def native_transport
     # Keep SwiftPM's standalone host graph independent of app-only targets.
     # Compile the real URLSession client with the exact same wire package.
     package = File.join(File.dirname(@checkout), 'NativeTransport')
@@ -203,14 +221,14 @@ class CommandTest
     original = File.binread(@draft)
     begin
       @probe = File.join(package, '.build', 'debug', 'Probe')
-      _, failure, result = Open3.capture3(@probe, @draft, stdin_data: JSON.generate(pair))
+      _, failure, result = Open3.capture3(@probe, @draft, stdin_data: JSON.generate(offer))
       check(result.success?, failure)
     ensure
       File.binwrite(@draft, original)
     end
   end
 
-  def damage_and_repair(path, pair, second)
+  def damage_and_repair(path, second)
     first_id = @revision.fetch('id')
     page = "Plans/#{PLAN}/README.md"
     intact = command('link', page, '--revision', first_id)
@@ -229,13 +247,13 @@ class CommandTest
       check(partial['historyIssue'] && partial['historyDigest'], 'Missing partial history warning or digest')
       check(request("#{path}/history?digest=#{partial['historyDigest']}") == [@revision], 'Unverified capture advertised')
       request("#{path}/history?digest=#{old.dig('reviews', 0, 'historyDigest')}", status: 409)
-      _, failure, status = Open3.capture3(@probe, intact, stdin_data: JSON.generate(pair))
+      _, failure, status = Open3.capture3(@probe, intact, stdin_data: JSON.generate(offer))
       check(status.success?, failure)
     ensure
       File.binwrite(later, original)
     end
     repaired = request("/api/sync?since=#{delta['cursor']}")
-    check(repaired['reviews'] == old['reviews'], 'Repair did not restore complete history')
+    check(repaired['reviews'] == [old['reviews'].first], 'Repair did not restore complete history')
   end
 
   def sibling_links(left, right)
@@ -299,9 +317,9 @@ class CommandTest
     end
     command('serve', success: false)
     command('reset', '--confirm', success: false)
-    pair = JSON.parse(command('pair', '--plan', PLAN))
-    @pin, @token = pair.values_at('fingerprint', 'token')
-    check(pair.fetch('endpoint') == "https://127.0.0.1:#{@port}", 'Incorrect endpoint')
+    command('pair', '--plan', PLAN, success: false)
+    command('pair', '--write', wrapper: true, success: false)
+    @token = pair('Mac')
     inventory = JSON.parse(command('list'))
     check(inventory.length == 2, 'Expected two plans')
     first, other = inventory
@@ -317,8 +335,8 @@ class CommandTest
     request('/api/events', status: 400, build: 'wrong', upgrade: true)
     request('/api/events', status: 400, token: nil, upgrade: true)
     sync = request('/api/sync')
-    check(sync['reset'] && sync['reviews'] == [first], 'Grant leaked a plan')
-    request("/api/reviews/#{other['id']}?digest=#{other['digest']}", status: 403)
+    check(sync['reset'] && sync['reviews'].map { |r| r['id'] } == inventory.map { |r| r['id'] }, 'Missing owner plan')
+    request("/api/reviews/#{other['id']}?digest=#{other['digest']}")
     path = "/api/reviews/#{first['id']}"
     query = "?digest=#{first['digest']}"
     content = request(path + query)
@@ -328,7 +346,7 @@ class CommandTest
     request(asset, status: 401, token: nil)
     check(request(asset).start_with?("\x89PNG".b), 'Diagram was not rendered')
     named(path, other, sync, first, figure)
-    native_transport(JSON.parse(command("pair", "--plan", PLAN, "--write")))
+    native_transport
     request('/api/sync')
     a = request('/api/events', status: 101, upgrade: true)
     b = request('/api/events', status: 101, upgrade: true)
@@ -357,18 +375,18 @@ class CommandTest
     catchup = request("/api/sync?since=#{delta['cursor']}")
     check(!catchup['reset'] && catchup['reviews'].length == 1, 'Restart missed stopped capture')
     check(request("#{path}/history") == [@revision, second], 'Timeline changed after restart')
-    damage_and_repair(path, pair, second)
+    damage_and_repair(path, second)
     reconcile(path, second)
     stream = request('/api/events', status: 101, upgrade: true)
     hint(stream)
-    command('revoke', JSON.parse(command('grants')).first.fetch('id'))
-    request('/api/sync', status: 401)
+    command('revoke', JSON.parse(command('devices')).first.fetch('id'))
+    request('/api/sync', status: 401, revoked: true)
     frame = Timeout.timeout(5) { stream.read(2) }
     check(frame.nil? || frame.getbyte(0) == 136, 'Revoked stream remained open')
     stream.close
-    narrow = JSON.parse(command('pair', '--plan', PLAN)).fetch('token')
-    broad = JSON.parse(command('pair')).fetch('token')
-    old = request('/api/sync', token: narrow)
+    sibling = pair('Mac')
+    old = request('/api/sync', token: sibling)
+    abandoned = offer
     # Simulate power loss. The old socket can remain, but the kernel lock
     # and durable checkpoint must allow exactly one replacement owner.
     Process.kill('KILL', @pid)
@@ -381,30 +399,31 @@ class CommandTest
     command('reset', success: false)
     File.binwrite(stamp, original_build)
     start
-    check(request('/api/sync', token: narrow) == old, 'Interrupted owner lost durable authorization')
-    stream = request('/api/events', status: 101, upgrade: true, token: narrow)
+    request('/api/sync', status: 401, revoked: true)
+    request('/api/pair', token: nil, post: { code: abandoned['code'], deviceName: 'Mac' }, status: 401)
+    check(request('/api/sync', token: sibling) == old, 'Interrupted owner lost durable authorization')
+    stream = request('/api/events', status: 101, upgrade: true, token: sibling)
     hint(stream)
     added = File.join(@checkout, 'Plans', '2026-01-03-unpublished')
     FileUtils.mkdir_p(added)
     long_title = 'Other private work ' * 500
     File.write(File.join(added, 'README.md'), "# #{long_title}\n")
-    published = request('/api/sync', token: broad)['reviews']
+    published = request('/api/sync', token: sibling)['reviews']
     check(published.length == 3, 'New plan missed')
     preview = published.find { |review| review['series'] == File.basename(added) }
     check(preview['title'].bytesize <= 2048 && preview['title'].end_with?('…'), 'Unbounded inventory title')
-    full = request("/api/reviews/#{preview['id']}?digest=#{preview['digest']}", token: broad)
+    full = request("/api/reviews/#{preview['id']}?digest=#{preview['digest']}", token: sibling)
     check(full.dig('pages', 0, 'title') == long_title.strip, 'Preview truncated the document')
-    check(request('/api/sync', token: narrow) == old, 'Hidden edit advanced the restricted cursor')
-    check(IO.select([stream], nil, nil, 0.2).nil?, 'Hidden edit generated a restricted hint')
+    hint(stream)
     stream.close
     directory = File.dirname(@draft)
     File.rename(directory, File.join(@checkout, 'retired'))
     FileUtils.mkdir_p(directory)
     File.write(@draft, "# Revised\n")
-    removed = request("/api/sync?since=#{old['cursor']}", token: narrow)
-    check(removed['removed'] == [first['id']] && removed['reviews'].empty?, 'Replacement inherited grant')
-    check(request('/api/sync', token: broad)['reviews'].none? { |r| r['id'] == first['id'] }, 'Replacement reused ID')
-    request(path + query, status: 404, token: broad)
+    removed = request("/api/sync?since=#{old['cursor']}", token: sibling)
+    check(removed['removed'] == [first['id']] && removed['reviews'].length == 2, 'Missing replacement and new plan')
+    check(request('/api/sync', token: sibling)['reviews'].none? { |r| r['id'] == first['id'] }, 'Replacement reused ID')
+    request(path + query, status: 404, token: sibling)
     stop
     command('reset', success: false)
     check(JSON.parse(command('read', PLAN)).dig('content', 'pages', 0, 'title') == 'Revised', 'Stopped read failed')
@@ -414,11 +433,12 @@ class CommandTest
     command('reset', '--confirm')
     check(File.read(@draft) == "# Revised\n", 'Reset damaged the checkout')
     start
-    replacement = JSON.parse(command('pair'))
-    check(replacement['fingerprint'] != @pin, 'Reset reused identity')
-    @pin = replacement['fingerprint']
-    request('/api/sync', status: 401)
-    check(request('/api/sync', token: replacement['token'])['reviews'].none? { |r| r['id'] == first['id'] }, 'Reused retired link')
+    previous = @pin
+    replacement = pair('After reset')
+    check(previous != @pin, 'Reset reused identity')
+    request('/api/sync', status: 401, token: sibling)
+    request('/api/sync', status: 401, token: @token)
+    check(request('/api/sync', token: replacement)['reviews'].none? { |r| r['id'] == first['id'] }, 'Reused retired link')
     check(!File.exist?(@marker), 'Untrusted checkout executable ran')
     puts 'Mr Review command and transport checks passed.'
   ensure
@@ -427,6 +447,9 @@ class CommandTest
 end
 
 require_relative 'discussion_transport'
+require_relative 'serve_transport'
+
+Timeout.timeout(90) { Dir.mktmpdir { |directory| ServeTransport.new(directory).run } }
 
 Timeout.timeout(180) { Dir.mktmpdir { |directory| DiscussionTransport.new(directory).run } }
 Timeout.timeout(300) { Dir.mktmpdir { |directory| CommandTest.new(directory).run } }

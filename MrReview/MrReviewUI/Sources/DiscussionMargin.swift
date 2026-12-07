@@ -45,8 +45,8 @@ struct DiscussionMargin: ViewModifier {
                 guard display != nil else { return }
                 await reader.reload()
             }
-            .onChange(of: reader.summary?.canWrite) { _, allowed in
-                if allowed != true {
+            .onChange(of: reader.summary != nil) { _, present in
+                if !present {
                     reader.closeEditor()
                     reader.unsaved = []
                 }

@@ -32,9 +32,7 @@ struct ClearanceView: View {
                     Text("Private drafts stay outside these checks until sent.")
                 }
             }
-            if !reader.canWrite {
-                Text("An owner pairing is required for review checks.")
-            } else if let report = reader.activity.clearance {
+            if reader.summary != nil, let report = reader.activity.clearance {
                 let current = reader.hasCurrentCheck
                 Section(current ? "Checked scope" : "Last known scope · Recheck required") {
                     Text(report.scope)

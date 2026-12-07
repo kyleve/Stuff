@@ -53,10 +53,6 @@ final class DiscussionReader {
         session.reviews.first { $0.id == reviewID }
     }
 
-    var canWrite: Bool {
-        summary?.canWrite == true
-    }
-
     var outbox: ReviewOutbox {
         session.outbox(reviewID)
     }
@@ -281,7 +277,7 @@ final class DiscussionReader {
     }
 
     func compose(_ form: DiscussionDraft, saved: ReviewDraft? = nil) {
-        guard canWrite else { return }
+        guard summary != nil else { return }
         closeEditor()
         let editor = DiscussionComposer(form: form, saved: saved) { [session, reviewID] in
             try await session.saveDraft($0, reviewID: reviewID)
@@ -308,7 +304,7 @@ final class DiscussionReader {
     }
 
     func choose(_ target: DiscussionTarget, selection: ProseSelection?, guidance: Bool) {
-        guard canWrite else { return }
+        guard summary != nil else { return }
         if picking, let composer {
             composer.form.attach(target, selection: selection)
             picking = false
@@ -333,7 +329,7 @@ final class DiscussionReader {
         from editor: DiscussionComposer? = nil,
         permission: AnswerAuthorization? = nil,
     ) {
-        guard canWrite, !sending, editor == nil || editor?.current != nil else { return }
+        guard summary != nil, !sending, editor == nil || editor?.current != nil else { return }
         if let permission, !accepts(permission) {
             return
         }

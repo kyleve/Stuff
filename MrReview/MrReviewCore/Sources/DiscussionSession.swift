@@ -71,8 +71,8 @@ extension ReviewSession {
     }
 
     func pruneQueues() {
-        let writable = Set(reviews.filter(\.canWrite).map(\.id))
-        queues = queues.filter { writable.contains($0.key) }
+        let present = Set(reviews.map(\.id))
+        queues = queues.filter { present.contains($0.key) }
     }
 
     public func saveDraft(_ draft: ReviewDraft, reviewID: String) async throws {
@@ -118,13 +118,13 @@ extension ReviewSession {
         change: @Sendable @escaping (inout ReviewOutbox) throws -> Void,
     ) async throws {
         guard let grant,
-              reviews.contains(where: { $0.id == id && $0.canWrite })
+              reviews.contains(where: { $0.id == id })
         else { throw ReviewClientError.unavailable }
         let epoch = generation
         let value = try await store.edit(scope: grant.scope, review: id, change: change)
         // The store may have committed even if the originating view disappeared.
         guard epoch == generation,
-              reviews.contains(where: { $0.id == id && $0.canWrite })
+              reviews.contains(where: { $0.id == id })
         else { throw ReviewClientError.superseded }
         if value.sequence > outbox(id).sequence {
             queues[id] = value
@@ -142,7 +142,7 @@ extension ReviewSession {
     /// for inspection while unrelated sends can continue.
     func synchronizeDiscussion(_ grant: Grant, epoch: UUID) async throws -> Bool {
         var published = false
-        for review in reviews where review.canWrite {
+        for review in reviews {
             let id = review.id
             try check(epoch, id)
             do {
@@ -170,8 +170,15 @@ extension ReviewSession {
                 try await syncDrafts(grant, epoch: epoch, review: review)
             } catch {
                 try check(epoch, id)
-                if (error as? ReviewClientError) == .rejected {
-                    throw error
+                if let issue = error as? ReviewClientError {
+                    // The whole connection changed after the inventory pull.
+                    // Stop draining other plans and let refresh report the cause.
+                    if issue == .rejected || issue == .server(401) || issue == .server(403) {
+                        throw issue
+                    }
+                    if case .differentBuild = issue {
+                        throw issue
+                    }
                 }
                 let message = (error as? DiscussionError)?.localizedDescription ?? "Couldn’t sync this review. Check the Mac connection and checkout branch. Pending work is still on this device."
                 if outbox(id).syncIssue != message {

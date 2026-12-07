@@ -41,7 +41,7 @@ extension DiscussionReader {
     }
 
     var answerAuthorization: AnswerAuthorization? {
-        guard canWrite, connected, activity.answersError == nil,
+        guard summary != nil, connected, activity.answersError == nil,
               let answers = activity.answers, answers.available, let agent = answers.agent,
               let digest = discussion?.digest else { return nil }
         return AnswerAuthorization(agent: agent, discussionDigest: digest)
@@ -63,7 +63,8 @@ extension DiscussionReader {
     }
 
     var hasCurrentCheck: Bool {
-        canWrite && connected && activity.checked == activityKey && activity.clearanceError == nil
+        summary != nil && connected && activity.checked == activityKey && activity
+            .clearanceError == nil
             && outbox.pending.isEmpty && outbox.syncIssue == nil && loadError == nil
             && summary?.discussionIssue == nil && discussion?.issues.isEmpty == true
             && summary?.discussionDigest == discussion?.digest
@@ -75,24 +76,16 @@ extension DiscussionReader {
         guard key.summary != nil else { return }
         let attempt = UUID()
         activity.attempt = attempt
-        if !canWrite {
-            activity.answers = nil
-            activity.retries = [:]
-            activity.clearance = nil
-            activity.checked = nil
-            return
-        } else {
-            do {
-                let jobs = try await session.answers(reviewID)
-                guard !Task.isCancelled, activity.attempt == attempt,
-                      key == activityKey else { return }
-                activity.answers = jobs
-                activity.answersError = nil
-            } catch {
-                guard !Task.isCancelled, activity.attempt == attempt,
-                      key == activityKey else { return }
-                activity.answersError = error
-            }
+        do {
+            let jobs = try await session.answers(reviewID)
+            guard !Task.isCancelled, activity.attempt == attempt,
+                  key == activityKey else { return }
+            activity.answers = jobs
+            activity.answersError = nil
+        } catch {
+            guard !Task.isCancelled, activity.attempt == attempt,
+                  key == activityKey else { return }
+            activity.answersError = error
         }
         do {
             let report = try await session.clearance(reviewID)
@@ -142,7 +135,7 @@ extension DiscussionReader {
             defer { activity.retrying = false }
             do {
                 _ = try await session.retry(retry, reviewID: reviewID)
-                guard canWrite else { return }
+                guard summary != nil else { return }
                 activity.retries[job.assignmentID] = nil
                 error = nil
                 await refreshActivity()

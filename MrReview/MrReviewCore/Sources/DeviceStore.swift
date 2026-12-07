@@ -116,7 +116,7 @@ public enum ReviewStorage {
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
         let marker = root.appending(path: "format")
-        let format = Data("2".utf8)
+        let format = Data("3".utf8)
         if manager.fileExists(atPath: marker.path) {
             guard try Data(contentsOf: marker) == format
             else { throw ReviewClientError.storageFormat }
@@ -211,9 +211,8 @@ actor DeviceStore {
                 checked: checked,
                 summaries: data,
             ))
-            let writable = Set(library.reviews.filter(\.canWrite).map(\.id))
             for row in try modelContext.fetch(FetchDescriptor<PrivateQueue>())
-                where row.scope != scope || !writable.contains(row.reviewID)
+                where row.scope != scope || !permitted.contains(row.reviewID)
             {
                 modelContext.delete(row)
             }

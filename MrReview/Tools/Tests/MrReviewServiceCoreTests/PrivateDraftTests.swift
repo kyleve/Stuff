@@ -98,25 +98,14 @@ func siblingsSurviveRetryRemovalAndOutOfOrderDelivery(parentFirst: Bool) throws 
     }
 }
 
-@Test func onlyAuthorizedWritersObservePrivateDraftActivity() throws {
+@Test func privateDraftActivityUpdatesTheSharedInventory() throws {
     let summary = ReviewSummary(id: "plan", title: "Example", series: "series", digest: "content")
-    var reader = DeviceGrant(id: "read", tokenHash: "hash", reviewID: summary.id)
-    var writer = DeviceGrant(id: "write", tokenHash: "hash", reviewID: summary.id, canWrite: true)
-    var other = DeviceGrant(id: "other", tokenHash: "hash", reviewID: "different", canWrite: true)
-    reader.observe([summary])
-    writer.observe([summary])
-    other.observe([summary])
-    let originalReader = reader
-    let originalOther = other
-    let cursor = writer.history.last?.cursor
+    var inventory = InventoryHistory()
+    inventory.observe([summary])
+    let cursor = inventory.history.last?.cursor
     var drafts = PrivateDrafts()
     try drafts.apply(.save(version("private", draft: id())))
-    let saved = [summary.id: drafts]
-    reader.observe([summary], drafts: saved)
-    writer.observe([summary], drafts: saved)
-    other.observe([summary], drafts: saved)
-    #expect(reader == originalReader)
-    #expect(other == originalOther)
-    let changed = try #require(writer.changes(since: cursor).reviews.first)
-    #expect(changed.canWrite && changed.draftsDigest == drafts.fingerprint)
+    inventory.observe([summary], drafts: [summary.id: drafts])
+    let changed = try #require(inventory.changes(since: cursor).reviews.first)
+    #expect(changed.draftsDigest == drafts.fingerprint)
 }

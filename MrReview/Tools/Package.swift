@@ -36,6 +36,7 @@ let package = Package(
                 .product(name: "MrReviewAPI", package: "API"),
                 .product(name: "MrReviewDocuments", package: "Portable"),
                 .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
                 .product(name: "HummingbirdTLS", package: "hummingbird"),
                 .product(name: "HummingbirdWebSocket", package: "hummingbird-websocket"),
                 .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),

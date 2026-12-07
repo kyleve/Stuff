@@ -13,7 +13,7 @@ struct PendingRequests: View {
         if editsNeedReview {
             Section("Edits need review") {
                 Text("Check work already underway before deciding what to keep.")
-                if reader.canWrite {
+                if reader.summary != nil {
                     Button("Review edits…") {
                         reader.compose(DiscussionDraft(purpose: .decide(
                             .reconcile,
@@ -32,7 +32,7 @@ struct PendingRequests: View {
                     if request.started {
                         Text("Edits started")
                     }
-                    if reader.canWrite {
+                    if reader.summary != nil {
                         if let message = events.first(where: { $0.id == request.id }),
                            message.isMessage
                         {

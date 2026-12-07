@@ -13,7 +13,7 @@ struct GuidanceList: View {
 
     var body: some View {
         List {
-            if reader.canWrite {
+            if reader.summary != nil {
                 Button("Add guidance") {
                     reader.compose(DiscussionDraft(purpose: .guidance(
                         editing: nil,

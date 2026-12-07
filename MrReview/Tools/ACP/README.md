@@ -4,7 +4,7 @@ The [Mac service](../README.md) uses a separate ACP process for each question. T
 
 ## What you authorize
 
-Use this with a trusted installation, operator account, checkout and Codex configuration. A question can include private plan text, previous discussion, Codex instructions and conversation history. The signed-in provider can receive that context and the files the agent reads. Codex can retain the fork locally. A grant for one plan still lets the answering agent investigate tracked text across the checkout. Inspect what the checkout and linked conversation contain before granting access.
+Use this with a trusted installation, operator account, checkout and Codex configuration. A question can include private plan text, previous discussion, Codex instructions and conversation history. The signed-in provider can receive that context and the files the agent reads. Codex can retain the fork locally. Any paired installation can ask the answering agent to investigate tracked text across the checkout. Inspect what the checkout and linked conversation contain before granting access.
 
 An original conversation can stay open while Ask now forks its stored history. Work still underway may be missing from that history. The underlying Codex writer lock can prevent a second client from resuming the original for a batch. Leave the original alone and use the manual handoff when necessary.
 

@@ -17,7 +17,7 @@ struct ThreadDetail: View {
                 if event.isMessage {
                     AnswerHistory(reader: reader, threadID: thread.id, messageID: event.id)
                 }
-                if reader.canWrite, event.isMessage {
+                if reader.summary != nil, event.isMessage {
                     Button("Promote to guidance") {
                         let original = thread.events.prefix { $0.id != event.id }
                             .compactMap(\.context).last
@@ -43,7 +43,7 @@ struct ThreadDetail: View {
             pending: thread.pending,
             editsNeedReview: thread.editsNeedReview,
         )
-        if reader.canWrite {
+        if reader.summary != nil {
             Section {
                 if thread.resolved {
                     Button("Reopen") { reader.submit(.reopen(

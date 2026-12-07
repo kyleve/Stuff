@@ -5,7 +5,7 @@ import SwiftData
 
 extension ReviewSummary {
     /// A heading or diagnostic can span a whole page. Cap display text before
-    /// retaining it in every grant's history. Even six-byte JSON escapes then
+    /// retaining it in the inventory history. Even six-byte JSON escapes then
     /// fit comfortably in a 64-entry sync page. Full text stays in the review.
     var inventoryEntry: ReviewSummary {
         func preview(_ value: String) -> String {
@@ -28,7 +28,6 @@ extension ReviewSummary {
             issue: issue.map(preview),
             historyDigest: historyDigest,
             historyIssue: historyIssue.map(preview),
-            canWrite: canWrite,
             discussionDigest: discussionDigest,
             guidanceDigest: guidanceDigest,
             draftsDigest: draftsDigest,
@@ -52,22 +51,21 @@ struct Inventory: Codable, Equatable {
 struct DeviceGrant: Codable, Equatable {
     let id: String
     let tokenHash: String
-    // nil means the owner explicitly included future plans. A narrow grant
-    // binds to the original registration even when a path is reused.
-    let reviewID: String?
-    var canWrite = false
-    private(set) var history: [Inventory] = []
+    let deviceName: String
+    let pairedAt: Date
+}
 
-    func permits(_ id: String) -> Bool {
-        reviewID == nil || reviewID == id
-    }
+/// Every paired device sees the same plans, drafts and answers. Keep one
+/// cursor history and check the requesting device before serving any page.
+struct InventoryHistory: Codable, Equatable {
+    private(set) var history: [Inventory] = []
 
     mutating func observe(
         _ summaries: [ReviewSummary],
         drafts: [String: PrivateDrafts] = [:],
         answers: [String: String] = [:],
     ) {
-        let allowed = summaries.filter { permits($0.id) }.map { summary in
+        let reviews = summaries.map { summary in
             ReviewSummary(
                 id: summary.id,
                 title: summary.title,
@@ -76,23 +74,22 @@ struct DeviceGrant: Codable, Equatable {
                 issue: summary.issue,
                 historyDigest: summary.historyDigest,
                 historyIssue: summary.historyIssue,
-                canWrite: canWrite,
                 discussionDigest: summary.discussionDigest,
                 guidanceDigest: summary.guidanceDigest,
-                draftsDigest: canWrite ? drafts[summary.id]?.fingerprint : nil,
+                draftsDigest: drafts[summary.id]?.fingerprint,
                 discussionIssue: summary.discussionIssue,
                 seriesIdentity: summary.seriesIdentity,
-                answersDigest: canWrite ? answers[summary.id] : nil,
-                clearanceDigest: canWrite ? summary.clearanceDigest : nil,
+                answersDigest: answers[summary.id],
+                clearanceDigest: summary.clearanceDigest,
             )
         }
-        guard history.last?.reviews != allowed else { return }
-        history.append(Inventory(cursor: UUID().uuidString, reviews: allowed))
+        guard history.last?.reviews != reviews else { return }
+        history.append(Inventory(cursor: UUID().uuidString, reviews: reviews))
         history.removeFirst(max(0, history.count - 16))
     }
 
     /// Continuations name both endpoints. If either is gone, restart from
-    /// current authorized state. A forged offset cannot widen the grant.
+    /// the current inventory.
     func changes(since: String?) throws -> ReviewChanges {
         guard let current = history.last else { throw Access.unavailable }
         let parts = (since ?? "").components(separatedBy: ".")
@@ -126,7 +123,11 @@ struct LibraryState: Codable, Equatable {
     let checkout: String
     var port: Int
     var registrations: [String: Registration] = [:]
+    var inventory = InventoryHistory()
     var grants: [DeviceGrant] = []
+    /// Another checkout at the same hostname can reject a valid credential.
+    /// Only a deliberate revocation lets the app discard private offline work.
+    var revokedTokenHashes: Set<String> = []
     /// Retain drafts for retired registrations. Only the local operator can
     /// recover those, even if a new plan takes the same path.
     var drafts: [String: PrivateDrafts] = [:]
@@ -135,6 +136,7 @@ struct LibraryState: Codable, Equatable {
 
 enum Access: Error {
     case denied
+    case unauthorized
     case revoked
     case missing
     case stale

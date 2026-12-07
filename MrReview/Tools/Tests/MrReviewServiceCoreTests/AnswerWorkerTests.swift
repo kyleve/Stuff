@@ -43,7 +43,7 @@ private struct WorkerFixture {
     let series = "2026-01-01-example"
     let docs: PlanLibrary
     let library: Library
-    let grant: ReviewPairing
+    let grant: ReviewPairReceipt
     let review: String
     let anchor: DiscussionAnchor
 
@@ -80,8 +80,12 @@ private struct WorkerFixture {
             model: makeModel(installation),
         )
         try await library.start(port: 8787)
-        let bytes = try await library.perform(.pair(series, write: true))
-        grant = try JSONDecoder().decode(ReviewPairing.self, from: bytes)
+        let bytes = try await library.perform(.pair(local: true))
+        let offer = try JSONDecoder().decode(PairingOffer.self, from: bytes)
+        grant = try await library.redeem(
+            ReviewPairRequest(code: offer.code, deviceName: "Test"),
+            on: .local,
+        )
         let inventory = try await library.changes(token: grant.token, since: nil)
         review = try #require(inventory.reviews.first?.id)
         let content = try docs.read(series: series).content

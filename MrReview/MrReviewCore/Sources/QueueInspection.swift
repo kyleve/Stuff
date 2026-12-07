@@ -47,8 +47,8 @@
             let copy = try Self.empty()
             try first.withLock { initial in
                 guard initial else { return }
-                guard let pairing = try KeychainVault().load(),
-                      pairing.canWrite else { throw ReviewClientError.unavailable }
+                guard let pairing = try KeychainVault().load()
+                else { throw ReviewClientError.unavailable }
                 let schema = Schema(ReviewStorage.modelTypes)
                 let configuration = ModelConfiguration(
                     schema: schema,
@@ -88,7 +88,7 @@
                 [ReviewSummary].self,
                 from: checkpoint.summaries,
             )
-            let permitted = Set(summaries.filter(\.canWrite).map(\.id))
+            let permitted = Set(summaries.map(\.id))
             let now = Date()
             for row in try original.fetch(FetchDescriptor<PrivateQueue>())
                 where row.scope == scope && permitted.contains(row.reviewID)

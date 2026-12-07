@@ -15,10 +15,28 @@ private enum LiveTransport {
         case staleRead
     }
 
+    private struct Offer: Decodable {
+        let address: String
+        let code: String
+    }
+
     static func main() async {
         do {
             let data = FileHandle.standardInput.readDataToEndOfFile()
-            let pairing = try ReviewPairing.parse(String(decoding: data, as: UTF8.self))
+            let offer = try JSONDecoder().decode(Offer.self, from: data)
+            let server = try ReviewServer(address: offer.address)
+            let request = ReviewPairRequest(code: offer.code, deviceName: "Native transport")
+            let wrong = try ReviewServer(
+                endpoint: server.endpoint,
+                fingerprint: String(repeating: "0", count: 64),
+            )
+            do {
+                _ = try await PairedTransport.redeem(server: wrong, request: request)
+                throw Failure.acceptedWrongPin
+            } catch is URLError {
+                // The failed handshake must leave the one-use code available.
+            }
+            let pairing = try await PairedTransport.redeem(server: server, request: request)
             guard CommandLine.arguments.count == 2 else { throw Failure.pairing }
             if let url = URL(string: CommandLine.arguments[1]),
                let destination = ReviewDestination(url: url)
@@ -80,10 +98,9 @@ private enum LiveTransport {
     private static func verify(pairing: ReviewPairing, draft: URL) async throws {
         let client = PairedTransport(pairing)
         let inventory = try await client.changes(since: nil)
-        guard inventory.reviews.count == 1, let review = inventory.reviews.first else {
+        guard inventory.reviews.count == 2, let review = inventory.reviews.first else {
             throw Failure.inventory
         }
-        guard pairing.canWrite, review.canWrite else { throw Failure.pairing }
         let answers = try await client.answers(reviewID: review.id, retry: nil)
         let preview = try await client.previewBatch(reviewID: review.id, requestIDs: [])
         let clearance = try await client.clearance(reviewID: review.id)
@@ -126,9 +143,11 @@ private enum LiveTransport {
         let history = try await client.history(reviewID: review.id, digest: digest)
         guard let first = history.first else { throw Failure.inventory }
 
-        let wrong = PairedTransport(ReviewPairing(
-            endpoint: pairing.endpoint,
-            fingerprint: String(repeating: "0", count: 64),
+        let wrong = try PairedTransport(ReviewPairing(
+            server: ReviewServer(
+                endpoint: pairing.endpoint,
+                fingerprint: String(repeating: "0", count: 64),
+            ),
             token: pairing.token,
         ))
         do {

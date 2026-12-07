@@ -9,7 +9,7 @@ extension DiscussionReader {
     }
 
     var canPreviewBatch: Bool {
-        canWrite && connected && loadError == nil
+        summary != nil && connected && loadError == nil
     }
 }
 
@@ -80,13 +80,13 @@ struct BatchList: View {
             }
         }
         .refreshable { await reader.reload() }
-        .onChange(of: reader.canWrite) {
-            _, allowed in if !allowed {
+        .onChange(of: reader.summary != nil) {
+            _, present in if !present {
                 preview = nil
             }
         }
         .sheet(item: $preview) { value in
-            if reader.canWrite {
+            if reader.summary != nil {
                 BatchConfirmation(reader: reader, preview: value)
             }
         }

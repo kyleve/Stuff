@@ -33,9 +33,14 @@ public enum HostCommand {
             case "clearance": return try ClearanceCommand.run(args, installation: installation)
             case "batch": return try BatchCommand.run(args, checkout: installation.checkout)
             case "serve":
-                let options = try Options(args.dropFirst(), allowed: ["--port", "--acp"])
+                let options = try Options(
+                    args.dropFirst(),
+                    allowed: ["--port", "--acp", "--tailscale", "--socket"],
+                )
                 guard let port = Int(options["--port"] ?? "8787"),
-                      (1024 ... 65535).contains(port) else { throw Access.invalid }
+                      (1024 ... 65535).contains(port),
+                      (options["--tailscale"] == nil) == (options["--socket"] == nil)
+                else { throw Access.invalid }
                 let agent = try options["--acp"].map { try CodexAgent(
                     installation: installation,
                     adapter: $0,
@@ -45,7 +50,15 @@ public enum HostCommand {
                     throw HostProblem("A process already owns this registration. Check status.")
                 }
                 defer { withExtendedLifetime(lock) {} }
+                let proxy: ServeSocket? = if let host = options["--tailscale"],
+                                             let path = options["--socket"]
+                {
+                    try ServeSocket(host: host, path: path, installation: installation)
+                } else {
+                    nil
+                }
                 try await serve(
+                    proxy: proxy,
                     installation: installation,
                     lock: lock,
                     port: port,
@@ -88,23 +101,15 @@ public enum HostCommand {
                 return Data("Private registration cleared. Restart and pair again.".utf8)
             case "status" where args.count == 1: command = .status
             case "list" where args.count == 1: command = .list
-            case "grants" where args.count == 1: command = .grants
+            case "devices" where args.count == 1: command = .devices
             case "read" where args.count == 2: command = .read(args[1])
             case "revoke" where args.count == 2: command = .revoke(args[1])
-            case "pair":
-                let write = args.last == "--write"
-                let options = try Options(
-                    args.dropFirst().dropLast(write ? 1 : 0),
-                    allowed: ["--plan"],
-                )
-                FileHandle.standardError
-                    .write(
-                        Data(
-                            "Secret pairing credential. Paste only into Mr Review. Never post or log it.\n"
-                                .utf8,
-                        ),
-                    )
-                command = .pair(options["--plan"], write: write)
+            case "pair" where args == ["pair"] || args == ["pair", "--local"]:
+                FileHandle.standardError.write(Data(
+                    "Enter this address and code only in Mr Review. This grants full owner access to every plan. The code replaces any previous code and expires in five minutes.\n"
+                        .utf8,
+                ))
+                command = .pair(local: args.count == 2)
             case "link":
                 guard args.count >= 2 else { throw Access.invalid }
                 let options = try Options(
@@ -136,6 +141,7 @@ public enum HostCommand {
     }
 
     private static func serve(
+        proxy: ServeSocket?,
         installation: Installation,
         lock: Ownership,
         port: Int,
@@ -150,14 +156,40 @@ public enum HostCommand {
                 installation: installation,
                 identity: identity,
                 initialPort: port,
+                remote: proxy?.server,
                 model: agent,
             )
             try await library.refresh()
             let control = try Control(path: installation.socket)
-            let app = try Listener(library: library, port: port).application(
-                identity: identity,
-                logger: logger,
-            )
+            let (bindings, bound) = AsyncStream<Void>.makeStream()
+            let ready = ClosureService {
+                try await cancelWhenGracefulShutdown {
+                    var iterator = bindings.makeAsyncIterator()
+                    guard await iterator.next() != nil else { return }
+                    if let proxy {
+                        guard await iterator.next() != nil else { return }
+                        try proxy.recordBoundSocket()
+                    }
+                    try await library.start(port: port)
+                    FileHandle.standardError.write(Data(
+                        "Mr Review is ready. Use ./mr-review pair to connect. Stop with Ctrl-C.\n"
+                            .utf8,
+                    ))
+                    try await gracefulShutdown()
+                }
+            }
+            var listeners: [any Service] = try [
+                Listener(library: library, route: .local(port, identity)).application(
+                    logger: logger,
+                    bound: bound,
+                ),
+            ]
+            if let proxy {
+                try listeners.append(Listener(library: library, route: .serve(proxy)).application(
+                    logger: logger,
+                    bound: bound,
+                ))
+            }
             let observation = CheckoutObservation(library: library, checkout: installation.checkout)
             let local = ClosureService {
                 do {
@@ -174,14 +206,18 @@ public enum HostCommand {
                     }
                 } catch is CancellationError {}
             }
-            let group = ServiceGroup(services: [app, local, observation, clearance], logger: logger)
+            let group = ServiceGroup(
+                services: listeners + [local, observation, clearance, ready],
+                logger: logger,
+            )
             do {
                 try await group.run()
                 await library.shutdown()
             } catch {
+                library.diagnostics.record(.startupFailed, .zero)
                 await library.shutdown()
                 throw HostProblem(
-                    "Service failed to start or stopped unexpectedly. Check the loopback port, checkout and private registration.",
+                    "Service failed to start or stopped unexpectedly. Check the loopback port, Serve socket, checkout and private registration.",
                 )
             }
         }

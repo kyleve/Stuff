@@ -26,7 +26,7 @@ struct GuidanceDetail: View {
                 }
                 EventText(event: proposal)
                 EventLinks(reader: reader, event: proposal)
-                if reader.canWrite {
+                if reader.summary != nil {
                     Button("Adopt proposal…") { decide(.adopt, proposal) }
                     Button("Decline…") { decide(.decline, proposal) }
                 }
@@ -40,7 +40,7 @@ struct GuidanceDetail: View {
             pending: note.pending,
             editsNeedReview: note.editsNeedReview,
         )
-        if reader.canWrite {
+        if reader.summary != nil {
             Section("Owner actions") {
                 if let wording = note.proposal ?? note.effective {
                     Button("Amend…") { decide(nil, wording) }

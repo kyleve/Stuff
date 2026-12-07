@@ -133,7 +133,7 @@ final class CachedDiscussion {
 
 extension DeviceStore {
     func queues(scope: String) throws -> [String: ReviewOutbox] {
-        let ids = try Set(load(scope: scope).reviews.filter(\.canWrite).map(\.id))
+        let ids = try Set(load(scope: scope).reviews.map(\.id))
         var result: [String: ReviewOutbox] = [:]
         for row in try modelContext.fetch(FetchDescriptor<PrivateQueue>())
             where row.scope == scope && ids.contains(row.reviewID)
@@ -150,7 +150,7 @@ extension DeviceStore {
         review: String,
         change: @Sendable (inout ReviewOutbox) throws -> Void,
     ) throws -> ReviewOutbox {
-        guard try load(scope: scope).reviews.contains(where: { $0.id == review && $0.canWrite })
+        guard try load(scope: scope).reviews.contains(where: { $0.id == review })
         else { throw ReviewClientError.superseded }
         let row = try modelContext.fetch(FetchDescriptor<PrivateQueue>(predicate: #Predicate {
             $0.scope == scope && $0.reviewID == review

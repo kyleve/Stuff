@@ -9,7 +9,7 @@ struct DiscussionPanel: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let editor = reader.composer, reader.canWrite {
+                if let editor = reader.composer, reader.summary != nil {
                     DiscussionForm(reader: reader, editor: editor)
                         .id(ObjectIdentifier(editor))
                 } else if let item = reader.selected {
@@ -71,9 +71,6 @@ private struct DiscussionStatus: View {
 
     var body: some View {
         VStack {
-            if !reader.canWrite {
-                Text("Read only")
-            }
             if case .interrupted = reader.session
                 .connection
             {
