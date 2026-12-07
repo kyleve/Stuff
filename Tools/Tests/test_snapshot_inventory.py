@@ -29,6 +29,7 @@ class SnapshotInventoryTests(unittest.TestCase):
             "snapshot-shards",
             "Tools/snapshot_shards.py",
             "Tools/test_selection.py",
+            "Tools/ci_paths.py",
         ):
             shutil.copy(ROOT / name, self.repo.root / name)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")

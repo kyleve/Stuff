@@ -179,13 +179,13 @@ Each file appears in one category. Snapshot references under `__Snapshots__/` ha
 
 ## Documentation-only CI
 
-[`ci_changes.py`](ci_changes.py) owns the shared documentation policy for GitHub Actions and CircleCI.
+[`ci_changes.py`](ci_changes.py) selects validation for GitHub Actions and CircleCI.
 It compares the complete PR from its merge base to the event's head commit.
 Every file under the repository's top-level `Plans/` directory can qualify, including diagrams and supporting data.
 Elsewhere, only `.md` and `.markdown` files qualify, including mixed-case extensions and nested paths.
 In both cases, the file must be a regular, non-executable file.
 Outside `Plans/`, the classifier excludes Markdown in directories that contain build inputs, rendered content, or fixtures.
-`INPUT_DIRECTORIES` in the classifier owns those exclusions.
+`INPUT_DIRECTORIES` in the [shared path rules](ci_paths.py) owns those exclusions.
 
 The Git diff includes additions, edits, deletions, and both paths of a rename.
 It has no API file-count limit.
@@ -205,14 +205,24 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
 Documentation-only PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
-Other PRs retain the existing macOS build and test graph.
+Mr Review has the focused path below. Other PRs retain the existing macOS build and test graph.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
-The setup and continuation configurations declare the same original parameters. The continuation request passes only the new classification parameter.
+Setup passes only `validation_scope` to continuation. The original pipeline parameters stay inherited.
 
 This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
 After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
 See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/guides/orchestrate/dynamic-config/).
+
+### Mr Review changes
+
+This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
+
+If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
+
+- GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
+- CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
+- Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
 ### Reusing PR validation on main
 
@@ -223,6 +233,7 @@ On a non-forced push to main, the selectors look up the merged PR for the exact 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
 - CircleCI runs on the PR head. The selector verifies the configured native job statuses from the CircleCI app, then checks the workflow and pipeline for the PR number, repository, checkout and configuration.
 - Auto-merge can trigger main before the APIs show the merged PR or its successful checks. If either is missing, the Linux selector logs what it could not verify and checks the full evidence once more after 65 seconds, allowing GitHub’s 60-second response cache to expire.
+- A Mr Review merge requires the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. A mixed or partial run cannot substitute for either provider’s proof.
 - A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the documentation policy to the full change that landed on main. GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's matching branch activity.
 - Each selector logs both run links when it reuses validation. Direct changes, forced pushes, partial checks, and missing evidence select full CI. Runs predating the GitHub tree marker also take that path.
 
@@ -367,8 +378,7 @@ It evaluates the Swift package manifest but runs no checks, project generation, 
 JSON reports preserve paths containing spaces and newlines.
 Preview supports affected selection only; explicit bundle and test filters remain execution options.
 
-Normal execution still runs architecture and host checks. Selection limits test execution; builds still compile the chosen schemes.
-CI continues to run its full unit and snapshot validation.
+Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 
