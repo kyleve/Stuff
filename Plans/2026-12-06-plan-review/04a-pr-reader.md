@@ -6,7 +6,41 @@
 
 Open a PR and see what changed, what the author intended and what is still being discussed. In the dependency upgrade example, jump from the changed package version to the trial results and back to the same diff. If the author updates the plan tomorrow, you can still tell which proposal accompanied the code you read today.
 
-[US-07 and US-10](README.md#user-stories) need [R-13, R-14 and R-22](README.md#requirements). Use the [same review controls](README.md#read-just-the-focus-areas) for plan and PR focus. Preserve the earlier review rules and [exclusions](README.md#not-required-and-explicitly-avoided). Extend the local Mr Review reader. Keep it useful for an ordinary code-only PR and for a standalone proposal before a branch is published.
+## Review focus
+
+- [Find your place](#find-your-place). Can you jump to a small change inside a folded file without losing your place or mistaking distance for work completed?
+
+## Find your place
+
+You follow a comment straight to the last file in a PR. You are near the end of the diff, but you may have read almost none of it. A single compact strip beneath the title should make that distinction clear.
+
+Above the strip, show the filename and a short position such as **File 4 of 7 · Change 2 of 4**. A change is a group of edited lines (a hunk) or a standalone item such as an image.
+
+Each segment represents one file in patch order. A blue marker moves **within** the current segment as you scroll. Its position in the whole strip also shows how far through the comparison you are. Keep both cues in the same strip, even on a wide display.
+
+Start with neutral segments. [Phase 4d shows the same map with review marks](04d-incremental-review.md#read-the-review-map). Scrolling moves the marker only.
+
+### How much space does a file get?
+
+Give more space to larger changes. For example, a patch with 60 changed lines should occupy about three times the width of one with 20. Try counting added and removed lines, excluding unchanged context. Anchor the marker to the visible source position so wrapping, font size and window width do not change the underlying distances.
+
+Use the full comparison you have access to. Keep segments in place through **Focus only**, folding and later filters. A hidden destination can reveal its context temporarily. Back restores the previous position and folds. If the source is unavailable, explain the gap at its original location.
+
+For an image, rename or change of unknown size, reserve a discoverable stop. Treat these widths as estimates. Refine the weighting and minimum visible size with real reviews.
+
+### Jump without losing your place
+
+Tap to jump. Drag along the strip to preview the path and change under your finger or pointer. Leave the blue marker at your reading position until you release. Cancelling preserves your selection, position and draft. If the comparison or your access changes during a drag, discard the preview. Check access again before opening the destination.
+
+On a phone, a folded one-line deletion might share a pixel with its neighbor. When you land between them, offer both destinations by name. Pick the deletion to reveal it, then use Back to return with the fold restored.
+
+Keep the strip slim inside a generous touch target. Use native Liquid Glass navigation and controls. Provide previous and next actions, a searchable or browsable destination list and a VoiceOver value that names the current file and change. Support the same destinations with a keyboard and without precise dragging.
+
+### What about plans?
+
+Use the same control in standalone and embedded plans. Within a page, divide the strip by section, including introductory material. Across a series, use pages in reading order and locate the current section within its page. Label the scope. When you return to the raw PR diff, restore its own map and position.
+
+Try sizing prose by source length and give figures a reachable stop. Each passage contributes once. For example, a diagram under a subheading belongs to that subsection even if a focus mark covers the entire parent section.
 
 ## Start at the pull request
 
@@ -67,6 +101,8 @@ Refresh every linked review for relevant feedback before sign-off. Record the ch
 
 ## Refinement and proof
 
+Check [stories 07, 10 and 19](README.md#user-stories) against [R-13, R-14, R-22 and R-37](README.md#requirements) and the [scope boundaries](README.md#not-required-and-explicitly-avoided). Try the same comparison on a phone and a wide Mac window. Include a large file, a one-line deletion, a snapshot, an unavailable file and a plan with a figure. Compare positions before and after folding, resizing and opening the embedded plan. Scrub, cancel and jump using touch, pointer, keyboard and VoiceOver. Every destination must remain reachable. No navigation action records a review decision.
+
 After 04, use the actual reader and checkout handoff to refine discovery, source selection and thread access. Exercise a code-only PR, a plan-only PR, multiple series, a deleted page and a PR with an unchanged linked plan. Switch from a pinned figure to a different dirty draft and back. A direct plan link and the embedded view must show the same saved thread. Preserve diff position through the round trip. Opening a plan from a chat link must still reach the precise review when its PR has closed.
 
 Link the same series to two PRs, leaving a relevant unresolved thread only on the second. Verify that sign-off stays blocked from either entry point, including after filtering, reopening the checkout or losing access to that PR. Exercise an unrelated thread and a private draft separately.
@@ -78,5 +114,7 @@ Edit only the PR body, then push a rename with a stale link. Check partial place
 Compare the complete file inventory with Git in a disposable stacked repository. Change the base and head independently, interrupt loading and withhold a large blob. Account for every missing item explicitly. An old response cannot replace a newer review. Include a malicious filename and a plan with unsafe markup. Reading a PR leaves the checked-out branch, index, working files and review decisions untouched.
 
 ## Resume point
+
+December 6, 2026 · The owner chose the [single compact map](README.md#compact-review-map-decision) for both readers. Prototype the size estimates and dense navigation when refining this outline. Keep explicit progress in 4d.
 
 December 6, 2026 · The owner suggested making plan review part of PR review and chose an independent tool after 04. Follow [Q-13 and Q-14](README.md#pr-review-decisions). This outline proposes a shared reader with both entry points. After 04, expand it around the observed revision and discussion contracts. No implementation has started.
