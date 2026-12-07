@@ -115,6 +115,14 @@ All clients in this trial ran on the mini. A probe built from the app’s actual
 
 We revoked the test devices, stopped the disposable service and verified the temporary route was gone. The owner’s runtime directory remains available. The existing reader stayed on its original checkout.
 
+### Installed service
+
+The mini now runs build `mr-review-0006` as a per-user LaunchAgent. A pinned installation serves a separate, durable checkout of [the phase 05 branch](https://github.com/kyleve/Stuff/pull/685). Put edits and review replies in that checkout. Changes to main or another worktree do not appear automatically. Keep the branch and checkout stable while devices have pending work. The original local reader remains separate.
+
+Serve now persists across sessions. A temporary installation read the live inventory of 30 plans through private HTTPS, opened this plan and rendered its architecture figure. We revoked that credential and checked the refusal. The owner chose to keep the existing policy for a personal tailnet after checking device membership and sharing. Recheck who can reach the service before adding users or sharing the mini.
+
+The owner chose review and batches. Ask now is off. Copy a batch request into the planning conversation when ready. After a reboot, sign in and check the [runtime directory and service](../../MrReview/Tools/Supervision.md#install-and-verify).
+
 ## Resume point
 
-Before sharing the real library, check owner-only access in the tailnet policy and preserve pending work from the old build. Use the [private setup guide](../../MrReview/Tools/Tailscale.md) with the runtime directory. Verify the laptop profile, first pairing, Keychain restoration, a review away from the LAN and the installed 03 and 04 scenarios above. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.
+Verify the physical laptop can pair, reopen this plan after relaunch and continue away from the LAN. Then finish the installed 03 and 04 scenarios above. A linked Codex question still needs separate opt-in. Record network loss, locked credentials, logout, reboot and independent revocation. Keep 05 executing and leave sign-off open until that evidence and the owner’s review are available.
