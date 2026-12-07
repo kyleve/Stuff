@@ -3,6 +3,7 @@ import RegionKit
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A themed region-day summary with compact paper cards for Elsewhere.
 struct RegionSummaryCard: View {

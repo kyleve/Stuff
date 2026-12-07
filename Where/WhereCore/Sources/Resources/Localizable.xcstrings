@@ -34,6 +34,17 @@
         }
       }
     },
+    "backup.error.invalidActionAttribution" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup contains missing or conflicting device information for a saved action."
+          }
+        }
+      }
+    },
     "backup.error.invalidPlanningData" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52,6 +63,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This backup contains invalid recording-device data and can't be imported."
+          }
+        }
+      }
+    },
+    "backup.error.legacyDeviceNames" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade this backup with the offline Where backup converter before importing it."
           }
         }
       }
@@ -157,6 +179,42 @@
         }
       }
     },
+    "compatibility.version3.reason" : {
+      "comment" : "Explains the shared data update that identifies recording and correcting devices.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where now saves which device recorded a location and which device corrected it."
+          }
+        }
+      }
+    },
+    "compatibility.version4.reason" : {
+      "comment" : "Explains the shared data update that lets other installations display a device model.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where can now show the model of each device in your history."
+          }
+        }
+      }
+    },
+    "compatibility.version5.reason" : {
+      "comment" : "Explains why older installations cannot open history with authors for saved actions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where now saves which device made changes to your entries, evidence, and plans."
+          }
+        }
+      }
+    },
     "dataIssues.notification.body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -202,6 +260,255 @@
         }
       }
     },
+    "iPad (10th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (5th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (6th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (7th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (8th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (9th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad (A16)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air (3rd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air (4th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air (5th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 11-inch (M2)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 11-inch (M3)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 11-inch (M4)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 13-inch (M2)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 13-inch (M3)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 13-inch (M4)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Air 2" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (10.5-inch)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (11-inch) (1st generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (11-inch) (2nd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (11-inch) (3rd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (11-inch) (4th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (1st generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (2nd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (3rd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (4th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (5th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (12.9-inch) (6th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro (9.7-inch)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro 11-inch (M4)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro 11-inch (M5)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro 13-inch (M4)" : {
+      "extractionState" : "manual"
+    },
+    "iPad Pro 13-inch (M5)" : {
+      "extractionState" : "manual"
+    },
+    "iPad mini (5th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad mini (6th generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPad mini (A17 Pro)" : {
+      "extractionState" : "manual"
+    },
+    "iPad mini (A20 Pro)" : {
+      "extractionState" : "manual"
+    },
+    "iPad mini 4" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 11" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 11 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 11 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 12" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 12 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 12 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 12 mini" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 13" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 13 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 13 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 13 mini" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 14" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 14 Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 14 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 14 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 15" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 15 Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 15 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 15 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 16" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 16 Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 16 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 16 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 16e" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 17" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 17 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 17 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 17e" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 18 Pro" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 18 Pro Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 6s" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 6s Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 7" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 7 Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 8" : {
+      "extractionState" : "manual"
+    },
+    "iPhone 8 Plus" : {
+      "extractionState" : "manual"
+    },
+    "iPhone Air" : {
+      "extractionState" : "manual"
+    },
+    "iPhone Duo" : {
+      "extractionState" : "manual"
+    },
+    "iPhone SE (1st generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPhone SE (2nd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPhone SE (3rd generation)" : {
+      "extractionState" : "manual"
+    },
+    "iPhone X" : {
+      "extractionState" : "manual"
+    },
+    "iPhone Xs" : {
+      "extractionState" : "manual"
+    },
+    "iPhone Xs Max" : {
+      "extractionState" : "manual"
+    },
+    "iPhone Xʀ" : {
+      "extractionState" : "manual"
+    },
     "planning.error.stayAlreadyExists" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -220,6 +527,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This planned stay was deleted. Create a new stay to save these dates."
+          }
+        }
+      }
+    },
+    "recording.device.fallbackName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
           }
         }
       }

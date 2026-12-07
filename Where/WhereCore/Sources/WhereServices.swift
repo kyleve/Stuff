@@ -146,6 +146,8 @@ public struct WhereServices: WhereShutdownable {
             locationOutbox: any LocationOutbox = NoopLocationOutbox(),
             importRecoveryPersistence: any BackupImportRecoveryPersisting =
                 NoopBackupImportRecoveryPersistence(),
+            updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws
+                -> Void = { _ in },
             now: @escaping @Sendable () -> Date = { Date() },
         ) -> WhereServices {
             WhereServices(
@@ -164,6 +166,7 @@ public struct WhereServices: WhereShutdownable {
                 widgetRefresher: widgetRefresher,
                 locationOutbox: locationOutbox,
                 importRecoveryPersistence: importRecoveryPersistence,
+                updateShareAuthor: updateShareAuthor,
                 now: now,
             )
         }
@@ -185,6 +188,7 @@ public struct WhereServices: WhereShutdownable {
         widgetRefresher: any WidgetTimelineRefreshing,
         locationOutbox: any LocationOutbox,
         importRecoveryPersistence: any BackupImportRecoveryPersisting,
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws -> Void,
         now: @escaping @Sendable () -> Date,
     ) {
         let currentDevice = installationContext.currentDevice
@@ -298,6 +302,7 @@ public struct WhereServices: WhereShutdownable {
             store: store,
             ingestor: ingestor,
             installationContext: installationContext,
+            updateShareAuthor: updateShareAuthor,
             now: now,
             onPolicyChanged: {
                 // A cutoff can remove already-materialized history, so every derived output
@@ -347,6 +352,7 @@ public struct WhereServices: WhereShutdownable {
         )
         let plannedStays = PlannedStayCoordinator(
             store: store,
+            currentDeviceID: currentDevice.id,
             now: now,
         )
         let plannedStayLocation = PlannedStayLocationVerifier(
@@ -373,6 +379,7 @@ public struct WhereServices: WhereShutdownable {
         corrections = SampleCorrectionCoordinator(
             store: store,
             reports: reports,
+            currentDeviceID: currentDevice.id,
             calendar: aggregator.calendar,
             now: now,
             onCommitted: { await derivedData.reconcile() },
@@ -412,6 +419,7 @@ public struct WhereServices: WhereShutdownable {
         widgetRefresher: any WidgetTimelineRefreshing,
         locationOutbox: any LocationOutbox,
         importRecoveryPersistence: any BackupImportRecoveryPersisting,
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws -> Void,
         now: @escaping @Sendable () -> Date,
     ) async throws -> WhereServices {
         let tracked = try await store.trackedRegions()
@@ -439,6 +447,7 @@ public struct WhereServices: WhereShutdownable {
             widgetRefresher: widgetRefresher,
             locationOutbox: locationOutbox,
             importRecoveryPersistence: importRecoveryPersistence,
+            updateShareAuthor: updateShareAuthor,
             now: now,
         )
         await services.regionArrivals.setTrackedRegions(tracked)
@@ -481,7 +490,7 @@ public struct WhereServices: WhereShutdownable {
     /// pings `changes()` once.
     public func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
         try await store.performInCurrentGeneration {
-            try await store.setPrimaryRegions(regions)
+            try await store.setPrimaryRegions(regions, changedBy: recording.currentDevice.id)
         }
         if let liveAttribution {
             await liveAttribution.reconcile()

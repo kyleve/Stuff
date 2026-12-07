@@ -76,7 +76,7 @@ Test processes, Beta, and App Store builds have no update model.
 
 ## Build & run
 
-The target is declared once in [`Project.swift`](../../Project.swift), with
+The target is declared once in [`Apps/Project.swift`](../../Apps/Project.swift), with
 three audience schemes: **Where Development** (`Debug`, isolated bundle/App
 Group, local-only data), **Where Beta** (`Beta`, production identity and
 CloudKit), and **Where App Store** (`Release`, production identity and
@@ -105,6 +105,8 @@ before distributing it to installations with synced history.
 4. Update the recording device to the version-2 build so it can advance the shared version.
    A version-2 viewer waits while the shared version is 1. A version-1 reader that
    observes version 2 must update to reopen history.
+
+The device attribution releases use shared-data versions 3 (GPS capture and correction authors) and 4 (device models). Exercise the author and hardware-model fields in CloudKit Development. Verify the published floor and reason on a recorder and an older viewer, then deploy added schema fields before distributing the recorder build. Export the original phone’s history and verify its upgraded archive before cutover.
 
 Builds that predate the gate cannot obey it. A version increase does not make an existing unsupported build safe.
 The protocol stops the entire session after detection. It does not make metadata and SwiftData synchronization atomic across devices.

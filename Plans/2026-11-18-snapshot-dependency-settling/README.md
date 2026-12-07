@@ -1,19 +1,36 @@
 # Snapshot dependencies and settling
 
-[STU-121](https://linear.app/kve/issue/STU-121) tracks snapshot performance. Timed comparisons use the per-call diagnostics from [PR 524](https://github.com/kyleve/Stuff/pull/524) at `e479fa140`. The dependency updates and corrected accessibility image target `main` directly.
+A snapshot can look stable while SwiftUI is still loading rows. If the test measures too early, it can crop the last row even when every visible pixel looks right. On November 18 we asked whether newer snapshot libraries could tell us when the view was ready and spare us some of that waiting.
+
+The upgrade fixed a different problem. On the 3,426-point Day Relabel screen, the accessibility image piled numbered highlights into one corner. The new renderer put them back on the controls. That correction and an approved redesign of the annotations justified the upgrade. We found no evidence of faster settling.
 
 ## Checkpoint
 
-On November 18 the user requested testing newer snapshot packages as a route to faster settling, then approved publishing the updates together against `main`. The [dependency trial](01-dependency-trial.md) is complete. After reviewing the 0.13 badge and legend changes, the user approved adopting that release in [PR 539](https://github.com/kyleve/Stuff/pull/539). The [annotation refresh](02-annotation-refresh.md) is complete. All 159 framework tests and 979 image captures passed. The updated run establishes the next settling baseline.
+The user requested the experiment and approved publishing both package updates together against `main`. Both steps are complete in [PR 539](https://github.com/kyleve/Stuff/pull/539), merged as `e19c63f77`. Further performance work belongs to [STU-121](https://linear.app/kve/issue/STU-121).
+
+| Step | What it established |
+| --- | --- |
+| [1. Test the dependencies](01-dependency-trial.md) | AccessibilitySnapshot 0.12.1 fixed the tall image while preserving the old badge style. That made a controlled timing comparison possible. |
+| [2. Review the new annotations](02-annotation-refresh.md) | After the user approved the new style, we adopted 0.13.1 and refreshed 99 references. All 159 framework tests and 979 captures passed. |
+
+At `e7f6b738b`, the [manifest](../../Package.swift) still requests swift-snapshot-testing from 1.19.7 and AccessibilitySnapshot from 0.13.1. The [lockfile](../../Package.resolved) resolves those exact versions. These libraries serve the test bundles. The upgrade made no change to the app's views or the local waiting policy.
 
 ## Scope and questions
 
-US-01. A maintainer wants to capture settled geometry and pixels sooner while retaining meaningful image comparisons. R-01 identifies changes to rendering, accessibility and readiness in the two direct snapshot dependencies. R-02 validates any proposed upgrade against existing references and records whether the measured evidence supports a speedup. X-01 fixes references, tolerances and settle policies for every performance comparison. The initial upgrade corrected the tall-view reference. The subsequent [annotation refresh](02-annotation-refresh.md) adopts the 0.13 design across accessibility configurations.
+**US-01.** A maintainer should be able to capture a view sooner and still trust its size and pixels.
 
-Q-01 (closed, R-01/R-02). Do the current releases expose a readiness signal or reduce measured settling? Inspection of the tagged sources found no new signal on the capture path. In four local runs, both 0.12.1 timings fell inside the range of the two 0.12.0 controls. The [results](01-dependency-trial.md#timing-result) distinguish the tall-view fix from the timing evidence.
+**R-01.** Trace where each library participates in rendering, accessibility and readiness.
 
-## Where a future settling experiment could start
+**R-02.** Check compatibility against approved images and measure whether the upgrade saves time. The trial used the per-call diagnostics from [PR 524](https://github.com/kyleve/Stuff/pull/524). The second step checked the images that the design change intentionally replaced.
 
-In the post-530 local and CI traces, 148 intrinsic captures had one ordinary measurement settle and one ordinary content settle, with no accessibility parsing or readiness-hook phase. Their measurement settles alone took 43.6 seconds locally and 67.1 summed worker-seconds in CI. A pilot could retain one mounted view, measure after a draw, then prove stability at its final size. Those figures are the cost to investigate. Real savings depend on how much sizing and settling still has to run. [PR 530](https://github.com/kyleve/Stuff/pull/530) · [CI measurement](https://app.circleci.com/workflow/df6d565c-6c0f-450f-a067-ce45ea4fd1f5/job/e2998bf0-229f-4fe0-bb99-367433cb4bab)
+**X-01.** Keep references, tolerances and settle policies fixed during every speed comparison. Recording the Day Relabel correction and approving the new style were separate decisions. The final suite run gives a baseline for later work.
 
-The previous geometry experiment found a change in viewport or effective safe-area insets between stages in all 36 sampled controls. Its late-growing fixture measured 80 points before reaching 240. Those are concrete checks for any pilot that shares a host. [Geometry experiment](../2026-11-18-settlement-clocks/01-clock-and-readiness-trials.md#can-the-two-waits-be-combined)
+**Q-01 (closed, R-01 and R-02).** Could either November 18 release tell us to capture earlier or reduce the wait in practice? Reviewing both libraries and our capture code found no new readiness signal. In the [four matched runs](01-dependency-trial.md#timing-result), both maintenance runs fell inside the range of the two controls. The new 0.13.1 style changed the comparison images, so those timings say nothing about its relative speed.
+
+## Where the repeated waits went
+
+The traces pointed back to our renderer. In local runs and a [CI sample](https://app.circleci.com/workflow/df6d565c-6c0f-450f-a067-ce45ea4fd1f5/job/e2998bf0-229f-4fe0-bb99-367433cb4bab) from [PR 530](https://github.com/kyleve/Stuff/pull/530), 148 captures waited once to measure the content and again to draw it at the final size. None needed accessibility parsing or a readiness hook. The first wait alone cost 43.6 seconds locally and 67.1 seconds summed across CI workers. Those figures put an upper bound on what skipping that wait could save in those runs.
+
+The [geometry experiment](../2026-11-18-settlement-clocks/01-clock-and-readiness-trials.md#can-the-two-waits-be-combined) explains why. All 36 examples changed viewport or effective safe-area insets between stages. One delayed view measured 80 points before growing to 240. Reusing a view would still require checking its final layout.
+
+[PR 541](https://github.com/kyleve/Stuff/pull/541) later adopted [single-mount capture](../2026-11-18-production-snapshot-capture/README.md) for 478 verified images. Eligible views can stay on screen between measurement and drawing. The [capture tests](../../Shared/SnapshotKitTesting/Tests/AsyncContentCaptureTests.swift) check which cases still need the ordinary path, including accessibility annotations and explicit minimum waits.

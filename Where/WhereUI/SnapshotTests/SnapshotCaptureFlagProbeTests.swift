@@ -5,26 +5,9 @@ import Testing
 import UIKit
 @testable import WhereUI
 
-/// End-to-end guard that the capture flag survives the whole write→read path
-/// this bundle depends on: `SnapshotKitTesting` sets `SnapshotCaptureTrait`
-/// via `traitOverrides` on the captured view controller, and WhereUI's
-/// stand-ins (`MotionIsStatic`, `RegionMapView`, `SnapshotDatePickerStandIn`)
-/// read `\.isCapturingSnapshot` from the SwiftUI environment — a type-keyed
-/// lookup that silently returns the default, never an error, if the two sides
-/// ever stop resolving to the same trait.
-///
-/// Two things could break that, and this test catches both. UIKit could stop
-/// propagating the override across the `UIHostingController` boundary; or the
-/// linker could stop coalescing the `SnapshotKit` this bundle gets via
-/// `SnapshotKitTesting` with the one it gets via WhereUI, splitting the trait
-/// into two type metadata records (the root `AGENTS.md` "Targets" hazard — not
-/// how this bundle links today, see the `Project.swift` comment, but nothing
-/// in the build guarantees it stays that way).
-///
-/// So it probes a **WhereUI-defined** view through the real pipeline rather
-/// than a local one: `SnapshotCaptureFlagTests` already covers a probe view
-/// compiled into `SnapshotKitTesting`'s own bundle, which by construction
-/// can't exercise either failure.
+/// The pipeline writes the capture trait in SnapshotKitTesting. A WhereUI view
+/// must read the same key after UIKit bridges it into SwiftUI. A broken bridge
+/// or duplicate type identity silently returns the default and turns the probe red.
 @MainActor
 struct SnapshotCaptureFlagProbeTests {
     @Test func whereUIViewsReadTheCaptureFlagDuringCapture() async throws {

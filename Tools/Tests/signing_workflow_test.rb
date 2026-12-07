@@ -186,7 +186,7 @@ class SigningWorkflowTest < Minitest::Test
   end
 
   def test_pinned_gym_accepts_options_and_generates_manual_export_plist
-    FileUtils.mkdir_p(File.join(@root, 'Stuff.xcworkspace'))
+    FileUtils.mkdir_p(File.join(@root, 'StuffApps.xcworkspace'))
     options = File.join(@root, 'options.json')
     File.write(options, JSON.generate(@workflow.build_options(@output, @export_options)))
     script = <<~RUBY

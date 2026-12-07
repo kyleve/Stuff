@@ -1,100 +1,81 @@
 # 01 — Preserve who recorded a location and who corrected it
 
-- Status: ready
+- Status: complete
 - Depends on: None
-- Shared context: [Overview](README.md)
+- [Series overview](README.md)
+- Merged in [#573](https://github.com/kyleve/Stuff/pull/573) as `3a8349062` on December 2, 2026
 
-## Deliverable
+A tablet can fix a border crossing on a phone's track while the tablet's own recording is off. If that edit replaces the recorder, the point can move to the wrong flight track or disappear when someone removes the tablet. Where needs to answer two questions independently. Which installation observed the point? Which one changed the regions Where counts for it?
 
-When phone A records a fix and device B corrects or restores it, Where can recover A from the raw fix and B from each revision. Both survive retries, sync, and backup restore. This slice ends at the WhereCore read APIs.
+Core and backups expose both answers under [R-03, R-04 and R-06](README.md#requirements) for [US-02 and US-03](README.md#user-stories). The [series boundaries](README.md#scope-boundaries) keep the existing history screens. [Names](02-device-names.md) and [non-GPS assertions](03-action-attribution.md) followed separately.
 
-## User stories and requirements
+## What a correction saves
 
-| Story | Requirement | Result |
+Here is one illustrative history. Each row refers to the same sample UUID.
+
+| Action | Record Where keeps | Device on that record |
 | --- | --- | --- |
-| [US-02](README.md#user-stories) | [R-03](README.md#requirements) | Every persisted GPS fix has its original installation ID. |
-| [US-02](README.md#user-stories) | [R-04](README.md#requirements) | Every GPS correction and reset revision names its author. |
-| [US-03](README.md#user-stories) | [R-06](README.md#requirements) | Current archives round-trip both roles. The offline tool upgrades the owner's single-phone history. |
+| Phone records a fix | Raw coordinates, time, accuracy and any motion readings | Phone in `recordingDeviceID` |
+| Tablet selects Ontario | Revision with the replacement region set | Tablet in `changedByDeviceID` |
+| Tablet excludes the point | Revision with an empty set | Tablet |
+| Phone restores automatic attribution | Revision with no replacement value | Phone |
 
-## Scope and constraints
+All three revisions can travel independently. [SampleAttributionRevision](../../Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) selects the latest timestamp and breaks ties by revision UUID. An identical replay is harmless. Two versions of the same immutable revision that disagree about the author are an error. A revision can arrive before its sample or either profile.
 
-Apply the [series exclusions](README.md#scope-boundaries). GPS capture is a property of an observation. Manually asserted and evidence-implied coordinates retain their source semantics. The receiver, importer, profile name and OS device name are unsuitable as author IDs.
+A reset needs its own row even when the reader sees no active correction. Otherwise an older correction arriving later could undo the reset. [SampleAttributionReset](../../Where/WhereCore/Sources/DataResolution/SampleAttributionReset.swift) reads the prior history together and advances past the known winner, even if its clock was ahead. Clearing a year can erase a raw fix and still leave a reset bearing the clearing installation's ID.
 
-At `a6b213ebe`, `LocationIngestor` already stamps live GPS. `SwiftDataStore.add(sample:)` accepts an unstamped fix and overwrites an existing sample with the same UUID. `SampleAttributionRevision` has no author. Its immutable revisions can sync before their sample. Follow the [location](../../Where/WhereCore/Sources/Location/AGENTS.md), [GPS review](../../Where/WhereCore/Sources/DataResolution/AGENTS.md), [recording device](../../Where/WhereCore/Sources/Devices/AGENTS.md) and [backup](../../Where/WhereCore/Sources/Backup/AGENTS.md) contracts.
+## Where the recorder can be lost
 
-## Data flow
+At the November 27 baseline `a6b213ebe`, [LocationIngestor](../../Where/WhereCore/Sources/Location/LocationIngestor.swift) already supplied an ID on live writes. But [LocationSample](../../Where/WhereCore/Sources/Location/LocationSample.swift) also represents a fix waiting to be accepted. The [store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) could save one without an ID or replace a sample under an existing UUID. Fixing only the live caller would leave direct writes, journal batches and imports exposed.
 
-```mermaid
-flowchart LR
-    A["LocationIngestor on A"] -->|"GPS fix with capture ID A"| S["WhereStore"]
-    A -->|"Same fix and generation on transient failure"| O["LocationOutbox"]
-    O -->|"Retry original fix"| S
-    B["Correction or reset on B"] -->|"Revision with author B (new)"| S
-    S -->|"Raw fixes and all revisions"| E["BackupCoordinator export"]
-    U["Offline upgrader"] -->|"Current archive"| I["BackupCoordinator import"]
-    E --> I
-    I -->|"Restore original values"| S
-```
+The merged code requires a recorder for durable GPS. Foreground and passive capture attach it before retry. Single and bulk journal writes also check the installation, including the demo batch that saves manual days alongside samples.
 
-The components exist today. The new persisted author and validation at each write boundary carry the guarantee. Profile and sample delivery can complete in either order.
+The [outbox](../../Where/WhereCore/Sources/Location/LocationOutbox.swift) carries the same observation and data generation across a restart. A generation identifies which set of history is active, so an old retry cannot repopulate a replacement dataset. If an incomplete GPS row reaches the store, range reads omit it and a full export fails until its origin is available.
 
-## Architecture sketch
+A storage failure can clear on retry. Two recorders claiming the same sample UUID cannot. Live ingestion and replay report that conflict, keep the stored original and let later valid fixes through. Replay removes the rejected entry from the saved queue. Even an empty queue needs a durable write. Otherwise the next launch can replay a backlog that already drained.
 
-```swift
-// Proposed changes to existing write paths. Constructors and unrelated fields omitted.
-let author = installationContext.currentDevice.id  // Captured by WhereServices for this scope
-let storedFix = incomingFix.recorded(by: recordingDeviceID)
-try await store.add(sample: storedFix)              // Requires a capture ID for GPS
-let revision = SampleAttributionRevision(id: revisionID, sampleID: sampleID,
-    updatedAt: updatedAt, replacementRegions: regions, changedByDeviceID: author)
-try await store.addSampleAttributionRevision(revision)
-```
+## Where the editor comes from
 
-Ingestion runs under its existing recording authority. After compatibility admission, a correction uses the editing installation's ID even when automatic recording there is off. Restore takes values from the archive. The existing generation-checked transaction owns the write in each case.
+[SampleCorrectionCoordinator](../../Where/WhereCore/Sources/DataResolution/SampleCorrectionCoordinator.swift) uses the editing installation supplied by Where services for proposals and individual points. [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) passes that identity through day and year clears. After admission to the shared history, editing works with automatic recording off.
 
-## Steps
+Review caught two races. A reset could choose its timestamp from a history that changed before the write. Cancellation could also arrive after staging the last revision. The store now verifies that the history used for the decision is still current and checks cancellation before saving. A failed transaction leaves the previous history in place. A day clear and its GPS resets commit together.
 
-1. In `LocationSample`, `LocationIngestor`, `LocationOutbox` and the `SDLocationSample` adapter, validate capture ID on the transition from a transient GPS fix to durable data. Cover visits, significant changes, foreground fixes, single and bulk `DayJournal.ingest` paths (including the demo batch that writes manual overlays with samples), direct store writes, outbox save/replay and archive import. Preserve the stamped ID across retries. Return a permanent validation error on conflicting origins for one GPS UUID. At live ingestion and in `drainRetryQueue`, report the conflict, retain the stored capture and continue with valid fixes. Persist the drained queue without that rejected entry. Only retry transient failures. Keep existing protections for conflicting raw observations in reviews. Remove the nil-GPS shortcut from the per-device capture check once current data requires an origin.
-2. Add required `changedByDeviceID: RecordingDeviceID` to `SampleAttributionRevision` and its SwiftData representation. Keep the current CloudKit column conventions and reject incomplete or conflicting immutable revisions. Keep `nextUpdatedAt` and the timestamp/revision UUID tie-break. Retain a revision before its sample or either profile arrives. A removed profile continues to identify its past actions. Removal cutoffs and flight grouping continue to use the *capture* ID alone.
-3. Have `WhereServices` supply the author to `SampleCorrectionCoordinator`. Cover both proposal and individual flight-point writes, including restoring a point. Pass the author through `SampleAttributionReset.write` from coordinator reset, `DayJournal.clearManualDay` and `clearManualDays`, and the `clearYear` path through `WhereStore.clear` and `SwiftDataStore.clear`. Keep each group of revisions, clears and manual changes inside its original transaction. A stale review or rolled-back transaction contributes no revision to the active generation.
-4. Apply the [two version changes](README.md#versioning-and-rollout). Append the next `DataModelVersion.changes` entry with an authored reason such as “Where now saves which device recorded a location and which device corrected it.” Bind it to the new WhereCore catalog resource and keep the v1/v2 entries intact. For the ZIP, advance both `BackupArchive.currentFormatVersion` and the Ruby output version from 8 to the next format. Require the capture ID on persisted GPS and the author on each correction, including when the sample has yet to arrive. Validate before pausing recording. Restore raw values and every revision through Merge and Replace, preserving local consent, removal cutoffs and the import receipt. Document the new format in [BACKUP_FORMAT.md](../../Where/WhereCore/BACKUP_FORMAT.md).
-5. Extend [upgrade-backup.rb](../../Where/Tools/upgrade-backup.rb) to run the attribution transform on all supported v1–v8 inputs. The current v8 and released v7 paths return after changing the envelope. Route them into backfill without re-normalizing their fields. Keep the existing `homeRegionRecords` check for released v7 and the older prototype's normalization path. Fill only missing GPS capture and revision author IDs using the owner's historical phone. Retain every known ID, revision UUID, timestamp, payload, asset and profile. Reuse the existing, unambiguous source installation with its immutable profile intact, including a generic hardware label. When profiles or existing IDs leave the choice ambiguous, require an explicit source device mapping. For archives predating profiles, accept an operator-supplied reusable profile descriptor with a stable ID, label, kind, registration time and registration generation for the original phone. Reuse identical profiles, reject contradictory immutable fields for the same ID, and apply the same descriptor across overlapping exports. Never issue local recording consent or an advisory check-in. Skip backfill on current archives and reject malformed current values.
-6. Extend the [verification driver](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb) to pass the mapping and verify source record counts, with exactly one additional profile only when the upgrade requires it. Update affected fixtures and module docs. Keep flight fixture exports anonymized. Ship the wire formats, upgrader and verified restore path together.
+The [location](../../Where/WhereCore/Sources/Location/AGENTS.md), [review](../../Where/WhereCore/Sources/DataResolution/AGENTS.md) and [device](../../Where/WhereCore/Sources/Devices/AGENTS.md) contracts describe those boundaries. The exported flight test fixtures still substitute anonymous identities.
 
-## Acceptance and verification
+## Bringing an old phone forward
 
-Run from the repository root using synthetic A and B installations and disposable stores.
+This change introduced shared version 3 and [ZIP v9](../../Where/WhereCore/BACKUP_FORMAT.md#version-9-contents). Merge writes into the active generation. Replace starts another under the destination's authority. Both preserve raw motion, correction UUIDs and timestamps, the original device roles and removal records. The destination keeps its own recording choice. The [backup reader](../../Where/WhereCore/Sources/Backup/BackupService.swift) checks the version and required data before restore changes the store.
 
-| Requirement | Check | Expected evidence |
-| --- | --- | --- |
-| R-03 | `./test --only WhereCoreTests/LocationIngestorTests --only WhereCoreTests/LocationOutboxTests --only WhereCoreTests/SwiftDataStoreTests` | Passive and foreground GPS persist A. Failure, outbox reload and retry preserve A and the generation. An unstamped GPS write fails. Inject the same UUID from B in a live fix and as a queued retry. Both preserve A, the permanent conflict leaves the saved queue, and the next valid fix persists. Stale generations cannot repopulate cleared history. |
-| R-04 | `./test --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/SampleAttributionRevisionTests --only WhereCoreTests/DayJournalTests --only WhereCoreTests/LocationHistoryReaderTests` | B can edit A's point with B's recording off. Replacement, exclusion and every reset retain B. Clear the year on B and verify A's raw fix is deleted while its reset revision still names B. Simulate reordered sample, revision, profile and removal delivery and check the IDs after each arrival. Reordered ties converge, identical replays coalesce, conflicting same-ID authors fail, and stale/cancelled transactions leave no partial revisions. |
-| R-06 | `mise exec -- ruby Where/Tools/Tests/upgrade_backup_test.rb`, then `ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb INPUT OUTPUT` on a synthetic legacy ZIP with the documented mapping when required | Cover released and prototype v7, plus v8 with a correction lacking an author. A v8 manual-only Ontario archive with empty GPS and correction arrays keeps `ca-ON` without asking for a source mapping or creating a profile. Test ambiguous and overlapping inputs, known A/B identities, malformed current input and repeated upgrades. Compare IDs, record counts, timestamps, bytes and normalized manifests. The production decoder reads the result and every referenced asset. |
-| R-03, R-04, R-06 | `./test --only WhereCoreTests/BackupServiceTests --only WhereCoreTests/BackupCoordinatorTests`, then `./test --architecture-only` | Restore A's fix, B's correction and reset on a third device under Merge and Replace. Re-export identical origin values, raw motion and asset bytes. Preserve destination consent, tombstones and strategy-specific generation behavior. Update the exact export-version assertion. Reject v8 and a future version before decoding any missing fields or writing rows. |
-| R-04, R-06 | `./xcstrings --lint` and `./test --only WhereCoreTests/DataModelVersionTests --only WhereCoreTests/DataCompatibilityCoordinatorTests --only WhereCoreTests/DataCompatibilityReceiptTests` | Check the new entry’s reason and retain the v2 Canadian-regions test. The recorder publishes the new version and reason together. A same-version viewer with recording Off can edit after publication. A v2 viewer loses access when it observes the new floor and can explain the lockout from its receipt on offline relaunch. |
+The owner chose offline conversion on November 20 because all missing history came from one phone. The [upgrader](../../Where/Tools/upgrade-backup.rb) handles supported v1–v8 shapes, including both versions called v7. The released shape has `homeRegionRecords`. Treating it like the older prototype could rewrite valid data. The converter preserves existing IDs and can recover a missing ID from another copy of the same record.
 
-For live CloudKit evidence, use two installations on one test iCloud account with `./Where/install --cloudkit --device <paired-device-ID>` once per device. Let A, with recording On and Always permission and an active installation identity, publish the higher floor and record GPS fixes that qualify for correction. Admit B with recording Off. Allow sync, apply the correction on B, and export from A after it receives the revision. Verify the raw fix names A as recorder and the correction names B as author in that archive. Record observed builds, account environment and result. If live transport is unavailable, report that gap separately from the simulated delivery-order tests.
+| What the archive tells us | How to fill remaining gaps |
+| --- | --- |
+| One unambiguous installation appears in the records. | Reuse it, even if the profile still says only “iPhone”. |
+| Several installations are possible. | Use `--source-profile` to select the known original ID. Selecting an ID already in history need not add a profile. |
+| No usable ID exists. | Supply the original profile with a stable ID, system label, kind, registration time and registration generation. Reuse it for overlapping exports. Conflicting registration details stop conversion. |
+
+A useful boundary changed later. At **v9**, a manual-only v8 archive with Ontario and no corrections needed no GPS mapping. At **v11**, the manual day itself needs an author. The [corresponding regression fixture](../../Where/Tools/Tests/upgrade_backup_test.rb) now supplies the original phone and still checks that `ca-ON` survives. A v9 or later input missing a required GPS origin is malformed even when a mapping is available.
 
 ## Recovery
 
-Before switching the owner's phone to the incompatible build, drain pending fixes with the old build and export a ZIP. The installation outbox sits outside that ZIP. Keep the original export and verify a separate upgraded copy with the production decoder first. For the old phone’s store, use the verified copy with onboarding Replace so earlier incomplete rows stay in their retired generation. Merge and Replace both support destinations already on the current shape. Once the new cloud floor is published, recover using a build that understands it and the retained export. Preserve the published floor and receipt. A missing required mapping or conflicting profile stops conversion before publishing an output. A failed import uses the existing recovery sidecar and receipt to distinguish rollback from committed cleanup. Resume cleanup for a committed import. Reapplying its rows could duplicate the destructive operation.
+Drain pending fixes on the old build before exporting. The installation's outbox stays outside the ZIP. Keep the original and verify a separate copy with the [upgrade driver](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb). It checks counts, ZIP integrity and the production decoder's ability to read the result and referenced assets. Review corrected its expected profile count when the operator only selects a known ID.
 
-## Decisions and revisions
+Run `ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb INPUT OUTPUT` from the repository root, adding the [mapping options](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents) when needed.
 
-On November 20, 2026 the owner authorized offline upgrade for their single-phone history. This plan uses the existing installation identity for both roles and persists the two roles separately.
+Use onboarding Replace for the old store so incomplete rows stay in the retired generation. Merge and Replace both work on a destination already using the current shape. If restore is interrupted, [BackupCoordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) uses the recovery file and import receipt to distinguish rollback from a committed import. Resume cleanup for a committed import. Reapplying Replace would rotate history again.
 
-November 27, 2026. The plan now starts from archive v8 and shared-data history entry 2. The original capture, author and retention requirements still apply.
-
-## Progress
-
-- [ ] Enforce capture identity and persist each revision author.
-- [ ] Deliver strict schema, upgrade and restore together.
-- [ ] Verify acceptance, review and publish the implementation.
+After the shared minimum advances, recover with a compatible build and the retained export. Keep the minimum and receipt intact. See the [backup contract](../../Where/WhereCore/Sources/Backup/AGENTS.md).
 
 ## Execution record and outcome
 
-Planning only. Implementation and runtime verification await an execution request.
+Work began November 27 on `codex/where-location-provenance` above `41b1b116b`. The original review handoff was `be7c927c7`. The merged PR records further retry fixes and checks.
 
-## Resume point
+| Evidence from implementation | Result |
+| --- | --- |
+| [Ingestion](../../Where/WhereCore/Tests/LocationIngestorTests.swift) and [store](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift) | Conflicting live and queued fixes preserve the original. A failed final outbox write reproduced a replay bug. After the fix, restart left one saved point and an empty queue. |
+| [Resets](../../Where/WhereCore/Tests/SampleAttributionResetTests.swift), [history reads](../../Where/WhereCore/Tests/LocationHistoryReaderTests.swift) and [restore](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) | Tests cover late delivery, cancellation, cutoffs and correction authors. A third installation re-exported both roles and motion after Merge and Replace. |
+| Synthetic v8 ZIP upgraded to v9 | The production decoder read one GPS sample, two revisions including a reset, one evidence item and its attachment. Ruby passed 30 tests with 206 assertions. |
+| November simulator runs | `./test --no-generate WhereCoreTests WhereUITests` reported 1,641 executed. Core passed 921 after the first fixes. Architecture, host, catalog serialization and Swift formatting checks passed. |
+| Later PR checks | Core passed 947 tests after review. Four GPS, outbox and arrival suites passed 65 at `2d89975ac`. ReportReader passed 14 after rebasing. The [final stack run](03-action-attribution.md#execution-evidence) covered the integrated changes. |
 
-After authorization, begin with the two-device persistence tests in steps 1–3 and carry their fixture through both archive strategies.
+[Plan 02](02-device-names.md) used the verified IDs. Physical delivery and schema checks remain in the [rollout handoff](README.md#versioning-and-rollout).

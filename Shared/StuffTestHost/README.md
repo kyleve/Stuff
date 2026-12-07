@@ -6,7 +6,7 @@ Hosted tests run in a real process with a key window and root view controller.
 
 The host does almost nothing: blank root view, no business logic.
 Feature code under test lives in SPM libraries.
-Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Project.swift`](../../Project.swift)).
+Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Tests/Project.swift`](../../Tests/Project.swift)).
 
 ## What it provides
 
@@ -19,17 +19,8 @@ Native bar and folding validation uses the production app in Device Hub and on h
 
 ## Bundle.module and resources
 
-Some SPM resources (notably RegionKit's GeoJSON region data and the string catalogs) resolve via `Bundle.module` at runtime.
-The host embeds no resource bundles for that.
-Every test scheme sets `PACKAGE_RESOURCE_BUNDLE_PATH` to the built-products directory.
-That is the generated accessors' own first lookup candidate.
-`./test` delivers the concrete path (xcodebuild doesn't expand build-setting macros in scheme environment variables).
-The scheme value covers Xcode-IDE runs and the script covers everything else.
-
-The override exists because Xcode 27 beta 4's package linking separates a product's classes from its resource bundle for hosted tests.
-That defeats the accessors' default candidates.
-The old remedy, embedding WhereCore in this host, breaks String Catalog symbol generation under the same beta.
-The `packageResourceEnvironment` note in [`Project.swift`](../../Project.swift) carries the full history and how to retire the override.
+Tuist generates resource accessors for the libraries linked by each test bundle.
+`Bundle.module` resolves RegionKit’s geometry from `RegionKit.framework`.
 
 ## Testing the host
 

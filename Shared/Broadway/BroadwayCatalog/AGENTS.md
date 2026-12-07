@@ -6,7 +6,7 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](.
 
 ## Scope
 
-- **Put app-specific views here, not in BroadwayUI.** Resources bundle through the `Resources/**` glob in [`Project.swift`](../../../Project.swift).
+- **Put app-specific views here, not in BroadwayUI.** Resources bundle through the `Resources/**` glob in [`Apps/Project.swift`](../../../Apps/Project.swift).
 - **Declare a Tuist `.app` target** (`com.stuff.broadway.catalog`) for iPhone and iPad destinations.
 
 ## Testing

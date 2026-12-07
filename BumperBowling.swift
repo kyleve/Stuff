@@ -7,6 +7,8 @@ enum WhereComponent: String, ComponentKey {
     case installerKitUI
     case regionKit
     case whereCore
+    case wherePresentation
+    case whereWidgetUI
     case whereUI
     case whereIntents
     case app
@@ -33,6 +35,10 @@ let bumper = BumperProject {
         "Where/RegionKit/Tests"
         "Where/WhereCore/Sources"
         "Where/WhereCore/Tests"
+        "Where/WherePresentation/Sources"
+        "Where/WherePresentation/Tests"
+        "Where/WhereWidgetUI/Sources"
+        "Where/WhereWidgetUI/Tests"
         "Where/WhereUI/Sources"
         "Where/WhereUI/Tests"
         "Where/WhereIntents/Sources"
@@ -82,6 +88,8 @@ let bumper = BumperProject {
             Owns("Shared/InstallerKitUI/Tests")
             Owns("Where/RegionKit/Tests")
             Owns("Where/WhereCore/Tests")
+            Owns("Where/WherePresentation/Tests")
+            Owns("Where/WhereWidgetUI/Tests")
             Owns("Where/WhereUI/Tests")
             Owns("Where/WhereIntents/Tests")
             Owns("Where/Where/Tests")
@@ -91,6 +99,8 @@ let bumper = BumperProject {
                 .installerKitUI,
                 .regionKit,
                 .whereCore,
+                .wherePresentation,
+                .whereWidgetUI,
                 .whereUI,
                 .whereIntents,
                 .app,
@@ -115,17 +125,39 @@ let bumper = BumperProject {
             Applies(.whereDomainLayer)
         }
 
+        Component(.wherePresentation) {
+            Owns("Where/WherePresentation/Sources")
+            Modules("WherePresentation")
+            MayDependOn(.regionKit, .whereCore)
+            Applies(.wherePresentationLayer)
+        }
+
+        Component(.whereWidgetUI) {
+            Owns("Where/WhereWidgetUI/Sources")
+            Modules("WhereWidgetUI")
+            MayDependOn(.regionKit, .whereCore, .wherePresentation)
+            Applies(.wherePresentationLayer)
+        }
+
         Component(.whereUI) {
             Owns("Where/WhereUI/Sources")
             Modules("WhereUI")
-            MayDependOn(.periscope, .installerKit, .installerKitUI, .regionKit, .whereCore)
+            MayDependOn(
+                .periscope,
+                .installerKit,
+                .installerKitUI,
+                .regionKit,
+                .whereCore,
+                .wherePresentation,
+                .whereWidgetUI,
+            )
             Applies(.wherePresentationLayer)
         }
 
         Component(.whereIntents) {
             Owns("Where/WhereIntents/Sources")
             Modules("WhereIntents")
-            MayDependOn(.periscope, .regionKit, .whereCore, .whereUI)
+            MayDependOn(.periscope, .regionKit, .whereCore, .wherePresentation, .whereUI)
             Applies(.whereAdapterLayer)
             DoesNotUse("CoreLocation")
             DoesNotUse("BroadwayCore", "BroadwayUI")
@@ -141,7 +173,7 @@ let bumper = BumperProject {
         Component(.widgets) {
             Owns("Where/WhereWidgets/Sources")
             Modules("WhereWidgets")
-            MayDependOn(.periscope, .regionKit, .whereCore, .whereUI)
+            MayDependOn(.periscope, .regionKit, .whereCore, .whereWidgetUI)
             Applies(.whereAdapterLayer)
             DoesNotUse("BroadwayCore", "BroadwayUI")
         }
@@ -149,7 +181,7 @@ let bumper = BumperProject {
         Component(.shareExtension) {
             Owns("Where/WhereShareExtension/Sources")
             Modules("WhereShareExtension")
-            MayDependOn(.periscope, .whereCore, .whereUI)
+            MayDependOn(.periscope, .whereCore, .wherePresentation)
             Applies(.whereAdapterLayer)
         }
 

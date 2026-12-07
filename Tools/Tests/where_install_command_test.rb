@@ -20,14 +20,14 @@ class WhereInstallCommandTest < Minitest::Test
       stdout, stderr, status = fixture.run("--device", "Kai's iPhone", "--dry-run", "--yes")
 
       assert status.success?, stderr
-      assert_includes stdout, "Would run tuist generate"
+      assert_includes stdout, "Would run ./ide --no-open"
       assert_includes stdout, "Would build Where Development"
       assert_includes stdout, "Would install"
       assert_includes stdout, "phone-one"
       assert_includes stdout, "Would launch com.stuff.where.development"
       assert_includes stderr, "using: Kai's iPhone (phone-one)"
       assert_includes fixture.log, "devicectl list devices"
-      refute_includes fixture.log, "tuist"
+      refute_includes fixture.log, "ide --no-open"
       refute_includes fixture.log, "xcodebuild"
       refute_includes fixture.log, "device install"
       refute_path_exists fixture.derived_data
@@ -137,7 +137,7 @@ class WhereInstallCommandTest < Minitest::Test
   def test_child_failures_preserve_the_failing_status_and_stop_later_work
     scenarios = [
       [{ list: 31 }, ["--dry-run", "--yes"], 31, "devicectl list devices", "device install"],
-      [{ generate: 32 }, ["--yes"], 32, "tuist generate", "xcodebuild"],
+      [{ generate: 32 }, ["--yes"], 32, "ide --no-open", "xcodebuild"],
       [{ build: 33 }, ["--yes"], 33, "xcodebuild", "devicectl list devices"],
       [{ install: 34 }, ["--yes"], 34, "device install app", "device process launch"],
       [{ launch: 35 }, ["--yes"], 35, "device process launch", nil],
@@ -180,13 +180,24 @@ class WhereInstallCommandTest < Minitest::Test
     def initialize(root, team_status:, team_id:, statuses:)
       @root = root
       @repository = Repository.root(__FILE__)
+      @checkout = root / "checkout"
       @home = root / "home"
       @temporary = root / "tmp"
       binary = root / "bin"
-      FileUtils.mkdir_p([@home, @temporary, binary])
+      FileUtils.mkdir_p([@home, @temporary, binary, @checkout / "Where", @checkout / "Tools"])
+      %w[Where/install Tools/device_selection.rb].each do |path|
+        FileUtils.cp(File.join(@repository, path), @checkout / path, preserve: true)
+      end
+      ide = @checkout / "ide"
+      ide.write(<<~SH)
+        #!/bin/sh
+        echo "ide $*" >>"$FAKE_COMMAND_LOG"
+        exit "$FAKE_GENERATE_STATUS"
+      SH
+      ide.chmod(0o755)
       @devices = root / "devices.json"
       @log = root / "commands.log"
-      @derived_data = @home / "Library/Developer/Xcode/DerivedData/where-install-#{File.basename(@repository)}"
+      @derived_data = @home / "Library/Developer/Xcode/DerivedData/where-install-#{@checkout.basename}"
       write_fake_mise(binary / "mise", team_status, team_id)
       write_fake_xcrun(binary / "xcrun")
       @environment = {
@@ -226,9 +237,9 @@ class WhereInstallCommandTest < Minitest::Test
     def run(*arguments)
       Open3.capture3(
         @environment,
-        File.join(@repository, "Where/install"),
+        (@checkout / "Where/install").to_s,
         *arguments,
-        chdir: @repository,
+        chdir: @checkout,
       )
     end
 
@@ -238,8 +249,8 @@ class WhereInstallCommandTest < Minitest::Test
         "/usr/bin/script",
         "-q",
         "/dev/null",
-        File.join(@repository, "Where/install"),
-        chdir: @repository,
+        (@checkout / "Where/install").to_s,
+        chdir: @checkout,
         stdin_data: "",
       )
     end
@@ -269,9 +280,6 @@ class WhereInstallCommandTest < Minitest::Test
           exec #{RbConfig.ruby} "$@"
         fi
         echo "$*" >>"$FAKE_COMMAND_LOG"
-        if [ "$1" = tuist ]; then
-          exit "$FAKE_GENERATE_STATUS"
-        fi
         if [ "$1" = xcodebuild ]; then
           status="$FAKE_BUILD_STATUS"
           if [ "$status" -eq 0 ]; then

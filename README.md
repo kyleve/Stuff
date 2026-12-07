@@ -19,7 +19,7 @@ Install and select full Xcode first. Then run bootstrap.
 Bootstrap installs Homebrew and mise if they are missing.
 Homebrew installs missing Git LFS, GitHub CLI, CircleCI CLI, `cloc`, and Linear CLI (`schpet/tap/linear`).
 Mise installs the tools pinned in [`.mise.toml`](.mise.toml).
-Bootstrap also installs locked Ruby and site dependencies, fetches Git LFS files, syncs agent skills, and generates the Xcode project.
+Bootstrap also installs locked Ruby and site dependencies, fetches Git LFS files, syncs agent skills, and generates the Xcode workspace.
 
 If the Homebrew installer prompts you, follow its instructions to finish installation and configure your shell.
 GitHub, CircleCI, and Linear CLI authentication is separate.
@@ -34,7 +34,7 @@ On other shells, add activation manually per the [mise docs](https://mise.jdx.de
 When `mise` is already installed, regenerate:
 
 ```bash
-# Generate the Xcode project (also sets Git hooks and runs sync-agents --install)
+# Generate the Xcode workspace (also sets Git hooks and runs sync-agents --install)
 ./ide
 
 # Or install Tuist package dependencies first, then generate
@@ -156,8 +156,8 @@ Building to a simulator works for everyone.
 Nothing machine-specific lands in Git.
 To build to a physical device, supply your Apple Developer Team ID.
 
-`Project.swift` reads it from the `TUIST_DEVELOPMENT_TEAM` environment variable.
-When present, it stamps the value into the generated project as `DEVELOPMENT_TEAM`.
+When `TUIST_DEVELOPMENT_TEAM` is set, [ProjectSettings.swift](Tuist/ProjectDescriptionHelpers/ProjectSettings.swift)
+applies it as `DEVELOPMENT_TEAM` to the app and test projects.
 The value lives in `.mise.local.toml`, a local, **gitignored** mise config.
 `mise exec -- tuist generate` (i.e. `./ide`) picks it up automatically.
 Your team survives every regeneration.
@@ -192,7 +192,10 @@ For a local archive, use `./Where/archive --help`.
 Package.swift       Local Swift package (LifecycleKit, WhereCore, WhereUI, TestHostSupport, …)
 BumperBowling.swift Executable Where architecture policy
 .bumper/            Repo-owned Bumper shapes, rules, tests, and catalog
-Project.swift       Tuist manifest (Where app, StuffTestHost, test bundles → SPM)
+Workspace.swift     Root Xcode workspace and aggregate test schemes
+Apps/Project.swift  Apps, extensions, and tests hosted by those apps
+Tests/Project.swift StuffTestHost and the library and snapshot tests it hosts
+Tuist/Package.swift Native integration and framework settings for package targets
 Tuist.swift         Tuist configuration
 .mise.toml          Pins the Tuist, SwiftFormat, and Ruby versions
 .mise.local.toml    Local mise overrides, gitignored (e.g. TUIST_DEVELOPMENT_TEAM)

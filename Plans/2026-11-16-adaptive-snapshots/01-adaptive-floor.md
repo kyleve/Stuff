@@ -2,64 +2,71 @@
 
 - Status: complete
 - Depends on: None
-- Shared requirements and exclusions: [Overview](README.md)
+- Covers Q-01 and Q-03 under [R-01–R-04 and X-01–X-03](README.md#outcome-and-requirements).
 
-## Deliverable and method
+At 0.25 seconds, all 61 images passed their usual checks. But 13 showed more drift, and comparing the images took longer than we saved by capturing them early. We kept a minimum wait of 0.5 seconds.
 
-Resolve Q-01 for R-01–R-04. Preserve X-01–X-03.
-Only `MainTabs.adaptiveSnapshot` is selected: 39 of 61 MainTabs captures. Other cases keep their policies.
-Collect a baseline at 1.5s with preparation subphase timers from plan 02.
-Test 0.5s first and 0.25s only if the first value passes unchanged references and review diagnostics.
-Repeat the selected value in a separate invocation. If either candidate fails, retain the last proven value or restore 1.5s.
-Keep `.settledAtLeast`, both annotation parses, the 120ms anchored pixel proof, native scene policy, timeout derivation, and configuration coverage. The effective timeout changes with the floor, as documented below.
+## Why a loaded view still needs time
 
-## Design
+The fixture waits for the demo world and its region outlines. UIKit can then spend another fraction of a second adjusting the tab bar glass. A few identical frames early in that interval can make the view look ready before the adjustment starts.
 
-The existing readiness hook awaits `DuoLayoutSnapshotFixture.prepare()` before settling. Change only the existing duration argument:
+[MainTabs at merge](https://github.com/kyleve/Stuff/blob/7908ae719494d0f29ff614c6b415284b34855724/Where/WhereUI/Sources/MainTabs.swift) therefore kept `.settledAtLeast`. The minimum gives late work time to start. The [stability check](../../Shared/SnapshotKitTesting/Sources/SnapshotRenderingSupport.swift) also compares samples to the first frame of a quiet interval spanning at least 120 ms. That catches gradual fades where adjacent frames look identical but the last frame differs from the first.
 
-```swift
-// Existing API; the selected duration requires measured evidence.
-settle: .settledAtLeast(minDuration: measuredFloor)
-```
+Three of the 39 adaptive cases also showed accessibility annotations. Inserting the content into the annotation renderer can itself start native appearance work. The [renderer](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) parses once, lets the view settle again, then parses the annotations for the image. We kept both passes. Across 39 images, the renderer therefore waited at least 42 times. Cutting a second from each minimum could save roughly 42 seconds.
 
-No new architecture or data flow is needed. The comment beside the declaration records the measured runtime and reason the floor remains.
+## How we chose the duration
 
-## Steps and verification
+We tested 0.5 seconds against the existing references first. We would try 0.25 seconds only if that first run also held up under closer pixel review. To keep a change, we wanted a repeatable saving without retries, new drift or a change to any image identity, dimensions, pixel count, tile count or tolerance. Otherwise we would restore 1.5 seconds.
 
-1. Run the baseline from repository root: `./test --no-generate --only WhereUISnapshotTests/MainTabsSnapshotTests --timings --review --record never`.
-2. Run the same matrix for each candidate. Subsequent snapshot-only runs can use `--skip-host-tests` because the baseline owns the applicable host checks.
-3. Compare all 61 capture identities, pixel counts, sizing, tile counts, and diagnostic regions. Review changed diagnostics against the baseline; never widen tolerances.
-4. Repeat the selected value without rebuilding only if the products contain the selected source.
-5. Remove temporary profiling code. Repeat final affected coverage with the same timing and review flags as the focused baseline. This matched comparison replaces the planned comparison against the parent full run, which did not enable review diagnostics. Run additional image/unit coverage only if plan 02 changes shared fixture behavior.
-6. Independently review the complete parent-to-head diff and publish through `gh stack`.
+All four November runs passed one test with 61 captures each, without retries. [The overview](README.md#context-and-evidence) records the common simulator and diagnostic settings.
 
-Require no retries, passing references, and measurable reduction. A negative experiment is valid evidence, with the original floor restored.
-Full image coverage is required if retained changes affect the shared renderer or application appearance; this declaration alone needs the complete MainTabs matrix.
+| Minimum wait | All 61 captures | Adaptive settling | What the diagnostics showed |
+| --- | ---: | ---: | --- |
+| 1.5 s baseline | 165.948 s | 65.605 s | Starting point with temporary preparation timers |
+| 0.5 s trial | 125.385 s | 25.352 s | Two regions shrank by 21 and 62 differing pixels. Their peak channel differences stayed the same. |
+| 0.25 s trial | 130.584 s | 19.117 s | 13 images gained differences above one channel step. New peak differences ranged from 2 to 6. |
+| 0.5 s repeat | 126.227 s | 25.424 s | All larger differences matched a successful run of the parent in CI. |
 
-## Recovery and record
+Cutting the wait from 0.5 to 0.25 seconds saved 6.235 seconds of settling, but comparison grew from 12.758 to 23.818 seconds. We rejected 0.25 seconds on both image quality and total time.
 
-Restore only task-owned edits after a failed candidate. Preserve the unrelated untracked simple-english skill.
-Raw logs stay outside Git; dated measurements and conclusions belong here.
+We removed the timers, callback recorder and temporary probes before repeating 0.5 seconds. The trial saved 40.563 seconds (24.44%) and the repeat saved 39.721 seconds (23.94%). The 22 cases outside the change took 35.215 seconds in the baseline and 35.190 seconds in the repeat.
 
-## Resume point
+## Why the book image was acceptable
 
-Complete in [PR #514](https://github.com/kyleve/Stuff/pull/514), implementation commit `1651e3df7`. Local acceptance and independent review pass. Full manual CI results, including the shorter derived ceiling under CI load, remain tracked on that PR before merge.
+Four regions in the repeat differed from the local baseline by −39, −21, −62 and +27 pixels. The increase was in the book posture. All 18 repeat diagnostics above one channel step, including that one, matched the successful parent CI job 4427, execution 3.
 
-## Execution record
-
-- Baseline with temporary timers and review diagnostics: 61 captures, 165.948s total, 130.733s adaptive, and 65.605s adaptive settling; zero retries.
-- The 0.5s candidate passes all 61 captures without retries. Total capture time is 125.385s; adaptive capture time is 89.960s and settling is 25.352s. All identities, pixel counts, sizing, and tiles match. Two larger diagnostic rows shrink by 21 and 62 pixels, with unchanged maximum channel deltas and smaller regions. Other larger diagnostics match. This supports trying the 0.25s candidate next.
-
-- The 0.25s candidate passes the normal reference tolerances, but fails this experiment's stricter diagnostic criterion: 13 captures gain differences above one channel step, including new maximum deltas of 2–6. Adaptive settling falls to 19.117s, but comparison grows from 12.758s at 0.5s to 23.818s. Total capture time is 130.584s, slower than the 0.5s trial. Reject 0.25s and retain 0.5s for repetition.
-- All temporary timers, the callback recorder, and the isolated probe are removed before the clean repeat. The only retained Swift change is the duration declaration and its dated explanation in MainTabs.swift.
-
-- The clean 0.5s repetition passes one test and all 61 captures without retries. Total capture time is 126.227s; adaptive capture time is 91.037s, with 25.424s settling. It saves 39.721s (23.94%) versus the review-enabled baseline; the initial 0.5s trial saves 40.563s (24.44%). The 22 unchanged captures total 35.215s before and 35.190s in the repeat.
-- Four repeat diagnostics differ from the local baseline by −39, −21, −62, and +27 pixels. All 18 repeat diagnostics above one channel step exactly match successful parent CI job 4427, execution 3, including the +27-pixel book variant. No new reference or tolerance is used.
-- A temporary `bookPixelProbe()` test alternates 1.5s and 0.5s across six fresh-world PNG captures. All six 2853×2007 PNGs are byte-identical (SHA-256 `eb2a2a95c4136be4ed2d0561a95bc865fea43bb5c717d566eb174f795d96926f`). Independent review also inspected the loaded book image. The probe is removed after validation.
-- Candidate and clean-repeat command: `./test --no-generate --skip-host-tests --only WhereUISnapshotTests/MainTabsSnapshotTests --timings --review --record never`. Each invocation passes one test with 61 captures. The direct PNG command selects `WhereUISnapshotTests/MainTabsSnapshotTests/bookPixelProbe()` with the same build and host-check options and `--record never`; it passes one temporary test with six PNG captures. `./swiftformat --lint Where/WhereUI/Sources/MainTabs.swift`, `./sf-symbols --lint`, and `git diff --check` pass. Architecture checks pass through the test runner.
+A temporary test also alternated waits of 1.5 and 0.5 seconds across six fresh worlds for the book image. Independent review inspected the image. All six 2853 × 2007 PNGs were byte-identical, with SHA-256 `eb2a2a95c4136be4ed2d0561a95bc865fea43bb5c717d566eb174f795d96926f`. That exact comparison covered the book probe alone. The matrix still used its original tolerances.
 
 ## Review correction: derived timeout
 
-Independent review identified that the original promise to preserve timeouts was incorrect. `SnapshotSettleTimeoutPolicy.maximumDuration(for:)` adds 2.5s to a raised floor. The selected 0.5s floor therefore changes readiness and observed-motion ceilings from 4s to 3s locally, and from 8s to 6s with CI's multiplier of 2. The starvation cap remains four times that ceiling and therefore also changes. Preparation timeout failures still abort without retry.
+The original plan promised unchanged timeouts. Independent review caught a coupling in [SnapshotSettleTimeoutPolicy](../../Shared/SnapshotKitTesting/Sources/SnapshotSettleTimeoutPolicy.swift). For these cases it adds 2.5 seconds to the minimum, then applies the runner multiplier. Shortening the minimum also gives the fixture less time to finish preparation. A preparation timeout aborts without a retry.
 
-Decision: retain the existing derivation and explicitly accept the shorter effective ceilings with this fixture policy. No framework API or global default changes. The maximum observed local preparation is 1.376s in the baseline, 1.308s in the first 0.5s run, and 1.313s in the clean repeat. These samples do not prove behavior under every slow CI condition. Run the full manual CI gate on the published tip and report its status; do not claim the old timeout budget is preserved. The source comment and PR must retain this review finding and decision.
+| Limit per phase | Old local | New local | Old CI (2×) | New CI (2×) |
+| --- | ---: | ---: | ---: | ---: |
+| Preparation or observed motion | 4 s | 3 s | 8 s | 6 s |
+| Hard stop if too few samples establish stability | 16 s | 12 s | 32 s | 24 s |
+
+The second limit allows a slow runner to collect enough samples when it sees no motion. It remains four times the first limit. Neither the shared formula nor the global defaults changed.
+
+We accepted the smaller budgets. Maximum local preparation took 1.376 seconds in the baseline, 1.308 seconds in the first 0.5-second trial and 1.313 seconds in the repeat. The [manual CI runs](README.md#review-and-delivery) subsequently passed. If preparation starts timing out on slower runners, check this coupling before attributing a failure to moving pixels.
+
+## Execution record
+
+These commands describe the November checkout. The first run included applicable host checks. The second command ran separately for each candidate and the clean repeat. Recording stayed disabled.
+
+```sh
+./test --no-generate --only WhereUISnapshotTests/MainTabsSnapshotTests --timings --review --record never
+./test --no-generate --skip-host-tests --only WhereUISnapshotTests/MainTabsSnapshotTests --timings --review --record never
+```
+
+The removed PNG probe passed one temporary test with six captures under this selection.
+
+```sh
+./test --no-generate --skip-host-tests --only 'WhereUISnapshotTests/MainTabsSnapshotTests/bookPixelProbe()' --record never
+```
+
+Architecture checks through the runner, `./swiftformat --lint Where/WhereUI/Sources/MainTabs.swift`, `./sf-symbols --lint` and `git diff --check` passed. Raw logs stayed outside Git.
+
+## Resume point
+
+[PR #514](https://github.com/kyleve/Stuff/pull/514) merged the duration and its explanation in `7908ae719`. The [current matrix](README.md#what-still-applies) still uses this minimum for adaptive cases. No experiment remains open here.

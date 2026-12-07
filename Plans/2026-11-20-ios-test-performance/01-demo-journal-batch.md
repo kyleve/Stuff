@@ -1,37 +1,52 @@
 # 01. Publish the completed demo dataset once
 
-Status: complete. Published in [PR 549](https://github.com/kyleve/Stuff/pull/549). Reviewed on November 20 at `798c61cc4`. Independent of plan 02.
+When Where opens a demo, it can first put someone in New York from a GPS sample and then correct that same day to California. The widget used to rebuild the year's history after importing the samples and again after each manual entry. Nobody opening the finished demo needed the intermediate versions.
 
-## Outcome and method
+Status: complete. [PR 549](https://github.com/kyleve/Stuff/pull/549) merged as `88e17d8fb` ([STU-203](https://linear.app/kve/issue/STU-203)). The [original plan](https://github.com/kyleve/Stuff/blob/26745d86c/Plans/2026-11-20-ios-test-performance/01-demo-journal-batch.md) was reviewed against `798c61cc4` on November 20. It could land independently of [Calendar zoom](02-calendar-zoom-layout.md).
 
-US-01 / R-01. Open demo mode and run its fixtures faster while preserving all stored days, device attribution, audit records and the final widget. The 12-test demo suite seeded 51 stores in 30.194 seconds locally. Its 233 widget publishes accounted for 16.26 seconds. A targeted Time Profiler sample placed 4.672 seconds under both widget publishing and polygon containment.
+## Which writes belong together?
 
-1. Use the existing day journal and store transaction. Build the same samples, backfills and corrections, preserve their order, device and dates, and write them before the single derived-state refresh. Retain single-entry semantics for other callers.
-2. Exercise mixed additive and authoritative overlays, individual audits, final widget contents and publication count. Verify a partial write cannot publish or commit an incomplete batch. Retain the issue-category matrix.
-3. Run `./test --only WhereCoreTests/DemoDataBuilderTests --only WhereCoreTests/DayJournalTests` and other affected tests. Compare the demo suite alone on Xcode 27.2 with the same baseline and count completed publishes. Repeat unprofiled timing, separate observed seconds from projected CI cost, and discard the change if correctness fails.
+The goal was to open demo mode and run its fixtures faster while preserving the same days, device attribution, audit records and final widget (US-01, R-01). The GPS import already used a batch. The repeated work came from sending the subsequent manual entries through individual journal calls.
+
+[DemoDataBuilder](../../Where/WhereCore/Sources/Demo/DemoDataBuilder.swift) still sets the primary regions first, outside the day transaction. It then sends the whole script to [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift). Order matters. Backfills add regions to what GPS found. Corrections replace the day's reported regions while retaining the underlying samples.
 
 ```mermaid
-flowchart LR
-    Seed[DemoDataBuilder] --> Journal[DayJournal batch]
-    Journal --> Write[Generation-scoped store transaction]
-    Write -->|Commit succeeds| Refresh[Reconcile issues and publish widget]
+flowchart TD
+    Seed[DemoDataBuilder sets primary regions] --> Journal[DayJournal receives the script]
+    Journal --> Write[Write GPS, backfills and corrections in one transaction]
+    Write -->|Commit succeeds| Refresh[Reconcile issues and publish the finished widget once]
+    Write -->|A write fails| Rollback[Roll back day data and skip publication]
 ```
 
-In Swift terms, the seed supplies device-stamped samples and ordered manual day values to one journal operation. The journal awaits the store transaction, then calls its existing reconciliation method. X-01 excludes new persistence formats, changes to single-record writes and bypassing production services in the tests.
+The store ties this transaction to the current generation. The journal waits for it to commit before refreshing derived data. This left the persistence format and individual write paths intact, and tests continued to use production services (X-01).
 
-## Execution record
+Device attribution changed owners later. In PR 549 the builder stamped GPS samples before calling the journal. [PR 573](https://github.com/kyleve/Stuff/pull/573) moved that responsibility into the journal. [PR 577](https://github.com/kyleve/Stuff/pull/577) also records the device that changed a manual day. Both kept the single commit and refresh.
 
-Implemented at `1d1183c66`. The seed sets primary regions as before, then sends device-stamped GPS and ordered manual day values through one generation-scoped transaction. The same journal reconciliation publishes the completed data. An injected correction-write failure rolled back GPS and manual entries and published nothing.
+## How much work disappeared?
 
-| Unprofiled local measurement | Main | Candidate |
+In the initial local survey, 12 demo tests seeded 51 stores in 30.194 seconds. The 233 widget publications took 16.26 seconds. A separate Time Profiler capture found 4.672 seconds of sample weight in polygon containment under widget publication. That overlap helps explain the cost of rebuilding history.
+
+The matched comparison below ran without profiling on the same iPhone 17 simulator, iOS 27.2 and Xcode 27.2. The isolated suite saved **15.745 seconds (48.4%)**. Two further runs with batching took 16.824 and 18.146 seconds.
+
+| Local measurement | Separate manual writes | One batch |
 | --- | ---: | ---: |
-| 12 demo tests | 32.510 s | 16.765 s |
-| Issue-category test, both dates and all 32 combinations | 18.772 s | 9.678 s |
-| Completed widget publishes across 51 seeds | 233 | 51 |
-| Time inside those publishes | 17.455 s | 2.510 s |
+| All 12 demo tests | 32.510 s | 16.765 s |
+| Issue test, 16 category combinations on each of two dates | 18.772 s | 9.678 s |
+| Widget publications across 51 seeds | 233 | 51 |
+| Time inside those publications | 17.455 s | 2.510 s |
 
-The same iPhone 17 simulator on iOS 27.2 ran both revisions. The isolated suite saved 15.745 seconds (48.4%). Two other candidate runs took 16.824 and 18.146 seconds. These are local suite timings.
+## What protected the stored data?
 
-`./test --no-generate --only WhereCoreTests/DemoDataBuilderTests --only WhereCoreTests/DayJournalTests --only WhereCoreTests/WhereServicesTests --only WhereCoreTests/WidgetSnapshotPublisherTests` passed 96 tests plus the wrapper's architecture and host checks. The two new regression cases detected intermediate widget publications and partial persisted writes on main. Independent review found a missing per-entry audit assertion. The final standalone runs also verified each stored timestamp, note and location. SwiftFormat lint and diff checks passed.
+[WhereServicesTests](../../Where/WhereCore/Tests/WhereServicesTests.swift) compares the sole published snapshot with the completed year. It also forces a correction to fail after earlier writes. No samples or manual days survive and nothing reaches the widget. On the original code those tests caught intermediate publications and partial writes.
 
-[Implementation PR](https://github.com/kyleve/Stuff/pull/549) · [STU-203](https://linear.app/kve/issue/STU-203)
+Independent review identified a gap. A correct report could still hide an incorrect audit trail. [DemoDataBuilderTests](../../Where/WhereCore/Tests/DemoDataBuilderTests.swift) now checks the timestamp, note and location of every manual entry, alongside the report and issue combinations. The final standalone runs included those assertions.
+
+The implementation was recorded at `1d1183c66`. The following selection passed 96 tests, along with the wrapper's architecture and host checks. SwiftFormat lint and diff checks passed.
+
+```sh
+./test --no-generate \
+  --only WhereCoreTests/DemoDataBuilderTests \
+  --only WhereCoreTests/DayJournalTests \
+  --only WhereCoreTests/WhereServicesTests \
+  --only WhereCoreTests/WidgetSnapshotPublisherTests
+```

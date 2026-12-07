@@ -7,6 +7,9 @@ import re
 from typing import Optional
 import subprocess
 
+from repository import TEST_PROJECT_MANIFEST, TEST_SUITES
+from test_selection import declarations, target_sources
+
 
 GROUPED_BUNDLE = "GroupedLibraryTests"
 
@@ -18,24 +21,25 @@ class GroupedTestSuites:
 
     @classmethod
     def from_repository(cls, root: Path) -> "GroupedTestSuites":
-        from test_selection import declarations as target_declarations
-
-        project = (root / "Project.swift").read_text()
+        suites = (root / TEST_SUITES).read_text()
         names = re.search(
-            r"let groupedLibraryTestNames: Set<String> = \[(.*?)\]", project, re.S
+            r"let groupedLibraryTestNames: Set<String> = \[(.*?)\]", suites, re.S
         )
         if not names:
-            raise ValueError("Project.swift has no groupedLibraryTestNames declaration")
+            raise ValueError(
+                f"{TEST_SUITES} has no groupedLibraryTestNames declaration"
+            )
         members = set(re.findall(r'"(\w+)"', names[1]))
-        declarations = target_declarations(project)
+        targets = declarations((root / TEST_PROJECT_MANIFEST).read_text())
         paths = {}
         for name in sorted(members):
-            sources = re.search(r"sources:\s*\[([^\]]*)\]", declarations[name])
-            if not sources:
-                raise ValueError(f"no literal test sources for {name}")
+            if name not in targets:
+                raise ValueError(
+                    f"{TEST_PROJECT_MANIFEST} has no grouped target {name}"
+                )
             paths[name] = [
                 str(path)
-                for glob in re.findall(r'"([^"]+)"', sources[1])
+                for glob in target_sources(targets[name])
                 for path in sorted(
                     root.glob(glob + "/*.swift" if glob.endswith("/**") else glob)
                 )

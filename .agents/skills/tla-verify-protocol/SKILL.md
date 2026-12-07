@@ -1,6 +1,6 @@
 ---
 name: tla-verify-protocol
-description: Model-check coordination protocols with source-only PlusCal, TLA+, and TLC. Map the result back to source behavior and deterministic tests. Use only when the user explicitly invokes this skill or asks for TLA+, TLC, or PlusCal verification of a concurrent state machine, lifecycle, queue, retry, cancellation, teardown, resource handoff, or dependency protocol. Do not trigger for ordinary Swift protocol work, general concurrency review, unit testing, or race diagnosis without an explicit formal-model request.
+description: Check proposed or implemented coordination protocols with PlusCal, TLA+, and TLC. Use for requested model checking, changes to a modeled protocol, or a design or implementation decision where exploring event orderings can settle a material safety or progress question. Skip routine Swift protocol, concurrency, and testing work without such a question.
 ---
 
 # Verify a protocol with PlusCal and TLA+
@@ -17,13 +17,13 @@ mapping into unrelated protocols.
 
 ## Establish the verification boundary
 
-1. Read the production implementation, tests, and callers. Identify every
-   entry point that can participate in the protocol, not only the method named
-   in the request.
+1. Read the design, relevant existing models, and available code, tests, and
+   callers. Identify every participating entry point. Extend an existing
+   model when it covers the question.
 2. State one correctness question in plain language. Define its admission or
    linearization points, success and failure outcomes, repeated-call behavior,
    and treatment of work racing with shutdown or cancellation.
-3. Record the source revision and files the model represents. List suspension
+3. Record the design or source revision and files the model represents. List suspension
    points, locks, actor reentrancy, tasks, callbacks, persistence boundaries,
    and environment actions that can change ordering.
 4. If a missing product decision changes the contract materially, stop and request direction.
@@ -37,8 +37,9 @@ protocol family being checked.
 
 ## Build a traceable model
 
-1. Create a source-correspondence table mapping each model variable and action
-   to production state and code boundaries.
+1. Map each variable and action to state and atomic boundaries in a correspondence
+   table. Where code does not yet exist, cite the proposed design and mark each
+   assumption the implementation must satisfy. Keep these distinct from observed behavior.
 2. Preserve independently authoritative facts as separate variables. Do not
    collapse desired, persisted, in-flight, effective, and published state merely
    because the implementation calls all of them "state."
@@ -113,8 +114,8 @@ convention. In this repository, prefer a feature-level
 - a short README with the question, correspondence table, bounds, assumptions,
   exclusions, properties, results, and run command.
 
-Run checks from the repository root with `./tla-check [<Concern> ...]` (see
-[`Where/Specifications/TrackingReconciliation`](../../../Where/Specifications/TrackingReconciliation/README.md)).
+For models under `Where/Specifications/`, use `./tla-check --list` to confirm
+discovery and run `./tla-check <Concern> ...` from the repository root.
 The root script owns PlusCal translation, TLC/JDK download and pinning, isolated
 run directories, and summary output. It translates a copy of the source and
 retains the generated module under `.build/tla/runs/`. Never run `pcal.trans`
@@ -126,19 +127,21 @@ shape.
 
 ## Translate evidence back to software
 
-Turn each real counterexample into a source-level event timeline with file and
-line references. When edits are authorized, add a deterministic regression test
-that holds the implementation at the modeled interleaving. Use synchronization,
-not sleeps. Keep a known-broken assertion explicit until the product fix lands.
+For a proposal, use each credible failure trace to revise or reject the design.
+Carry the event sequence into the planned tests. Record which entry points,
+atomic regions, retries, and callbacks the chosen design requires. Planning or
+model checking alone does not authorize production or test edits.
 
-A clean candidate model must identify the implementation obligations needed to
-match it: all participating entry points, atomic regions, retry paths, and
-completion callbacks. Do not implement the production fix unless the user asks
-for it.
+During implementation, reconcile each proposed mapping with actual code,
+including new ways actions can interleave. Update the model and rerun affected
+cases before relying on the result. For each real counterexample, cite the
+source timeline by file and line. Within authorized edits, reproduce the ordering
+in a deterministic regression test using synchronization. Keep a known-broken
+assertion explicit until the fix lands.
 
-Report exactly one verdict:
+Report one verdict per checked design or implementation, naming which it covers.
 
-- **Falsified** — TLC found a source-faithful counterexample.
+- **Falsified** — TLC found a counterexample consistent with the design or source.
 - **Verified for these model bounds and assumptions** — TLC exhausted the stated
   model with no error.
 - **Inconclusive** — the mapping, contract, coverage, fairness, or state space
@@ -146,5 +149,5 @@ Report exactly one verdict:
 
 Include the exact configs and bounds, tool versions, generated/distinct-state
 counts, assumptions and exclusions, counterexample or clean-run summary, and
-links to the model and deterministic guard. Relevant implementation changes
+links to the model and planned or implemented tests. Relevant design or source changes
 invalidate the result until the mapping and model are checked again.

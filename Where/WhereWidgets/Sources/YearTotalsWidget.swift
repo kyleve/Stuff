@@ -1,10 +1,10 @@
 import SwiftUI
-import WhereUI
+import WhereWidgetUI
 import WidgetKit
 
 /// Year-to-date day counts per region: small/medium home-screen widgets
 /// plus a rectangular lock-screen accessory. Content views live in
-/// `WhereUI`; this wrapper only maps the widget family to a view and row
+/// `WhereWidgetUI`; this wrapper only maps the widget family to a view and row
 /// budget.
 struct YearTotalsWidget: Widget {
     static let kind = "com.stuff.where.widgets.yearTotals"
@@ -24,14 +24,9 @@ struct YearTotalsWidget: Widget {
             provider: WhereWidgetProvider(appGroupIdentifier: appGroupIdentifier),
         ) { entry in
             YearTotalsWidgetContent(entry: entry)
-                // Seed the Broadway context so the shared WhereUI content views
-                // resolve trait-aware `@Environment(\.stylesheet)` tokens instead
-                // of falling back to `WhereStylesheet.default` (the extension has
-                // no other Broadway root), plus the region looks the snapshot
-                // carries so `\.regionStyles` renders the user's picks.
-                .whereBroadwayRoot(
+                .whereWidgetRoot(
                     theme: entry.theme,
-                    regionStyles: RegionStyleResolver(appearances: entry.snapshot.appearances),
+                    appearances: entry.snapshot.appearances,
                 )
         }
         .configurationDisplayName(String(localized: .widgetGalleryYearTotalsName))

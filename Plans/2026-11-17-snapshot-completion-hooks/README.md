@@ -1,41 +1,66 @@
 # Snapshot completion hooks
 
+A full Calendar screenshot needs room for the whole year. If the renderer measures before Calendar has set up its months, it can choose a frame that cuts off the bottom. Waiting for the pixels to stop changing *after* choosing that frame cannot recover the missing rows.
+
+The renderer used to watch for stable pixels twice, once before measuring and again before drawing. Calendar already knew when it had set up the months. Waiting for that event saved **22.025 seconds across 63 captures** in the November comparison. A separate experiment explained why a UIKit update callback could not do the same job for every screen.
+
 ## Planning checkpoint
 
-- Updated: 2026-11-17, source `445375f86`, following PR #517.
-- Operation: Investigate the user's proposed completion hooks for settling and measurement; retain a bounded improvement if evidence supports it.
-- Scope: Explicit application readiness, measurement completion, and public UIKit update hooks. Preserve image correctness and cancellation.
-- Stage: Complete; published in [PR #518](https://github.com/kyleve/Stuff/pull/518).
-- Completed: Public update-callback probe; Calendar mount/readiness implementation; four unit tests and 63 reference captures; forced-retry regression; independent source and raw-evidence review.
-- Pending: Remote CI results, tracked separately from local acceptance.
-- Next action: Review remote results when available; broader settling opportunities remain in STU-121.
+The user asked whether completion hooks could shorten either wait and authorized one change if the images supported it. The [experiment and Calendar change](01-readiness-experiment.md) are complete. [PR #518](https://github.com/kyleve/Stuff/pull/518) merged as `161650d49` on November 17, 2026. No step remains here. [STU-121](https://linear.app/kve/issue/STU-121) covers the broader snapshot performance work.
+
+The December 2 review checked the merge, the archived November measurements and the code and tests at `e7f6b738b`. Later changes reduced the number of full calendars and changed when the renderer draws. The November timings describe the original workload.
 
 ## Outcome and constraints
 
-US-01: As a maintainer, I want captures to await meaningful completion instead of paying avoidable timing delays.
-R-01: Identify which work a hook actually completes, including later async work that remains possible.
-R-02: Preserve references, dimensions, tolerances, pixel-stability guards, cancellation, and cleanup.
-R-03: Measure matched diagnostic modes and keep supported negative results.
-X-01: No global floor removal, runtime introspection of private native state, run-loop pumping, or disabled native effects. The user has enabled auto-merge on #517; avoid changing that PR while investigating this next slice.
+**US-01.** A maintainer should be able to tell which work a screenshot is waiting for and remove a delay when the screen can report that work directly.
+
+| ID | What plan 01 had to establish |
+| --- | --- |
+| R-01 | Explain what each signal guarantees, which view produced it and what could still change afterward. |
+| R-02 | Preserve capture identities, dimensions, references, tolerances and final pixel checks. A cancelled attempt must release its wait and leave the next attempt independent. |
+| R-03 | Compare runs with the same diagnostics and keep the evidence even if a proposed hook proves unsuitable. |
+| X-01 | Leave global minimum waits and native effects intact. Avoid private UIKit state and manually driving the run loop. Leave the owner's auto-merge on [PR #517](https://github.com/kyleve/Stuff/pull/517) undisturbed. |
 
 ## Evidence and questions
 
-The existing hooks are `prepareForCapture`, `onReadyToMeasure`, and `onReadyToSnapshot`. Pixel settling uses a fixed anchor and a 120ms quiet proof; its generic floor is 250ms. Native chrome has measured per-case floors. A prior run-loop/layout/animation-key quiescence probe declared eight loaded states ready too early.
+All three questions closed in plan 01 on November 17.
 
-Q-01 (closed, R-01, plan 01): Public UI update callbacks do not replace general settling. The 124-capture probe observed 221 phases: all 188 detached phases received zero callbacks. The 33 scene-backed phases received their first callback after a median 6.47ms, but settled after 570.15ms. Apple's API completes one update, not future async work. This is incorporated in the experiment and module guidance.
+**Q-01. Can UIKit tell every capture when to proceed? (R-01)** No. In the [passive probe](01-readiness-experiment.md#what-uikit-could-report), 188 of 221 waits ran in windows detached from a scene. None received the callback. In the other 33, the callback described one update. Later work could still change the picture.
 
-Q-02 (closed, R-01–R-02, plan 01): Calendar already publishes its year from the mounted month task's reconciliation. The capture hook awaits that specific mounted presentation through Swift Observation, then measures without a pixel settle. Final capture settling remains unchanged. Independent review found a builder-time retry bug in the first prototype; the corrected wrapper creates and stores content once per host mount, and a forced retry verifies the boundary.
+**Q-02. Which Calendar should the hook wait for? (R-01, R-02)** The one mounted in the current hosting controller. A retry can reuse the same SwiftUI view value in a new controller. The [corrected implementation](01-readiness-experiment.md#reviewed-correction-own-readiness-at-mounting) gives each mount its own presentation and observes the year on that instance. A forced retry exercises the mistake the first image run missed.
 
-Q-03 (closed, R-03, plan 01): Retain the Calendar change and the negative UIKit result. The uninstrumented control confirms 75.626s → 53.601s across the same 63 captures: 22.025s (29.1%) saved. Measurement plus its hook falls 32.230s → 10.345s (67.9%). Identities, dimensions, tile counts, and substantive pixel diagnostics match. This result is integrated into [the execution evidence](01-readiness-experiment.md#validation-and-outcome) and independently reviewed.
+**Q-03. Was the change worth keeping? (R-03)** Yes. Including the time spent in the hook, measurement fell from 32.230 to 10.345 seconds. Total capture work fell from 75.626 to 53.601 seconds (29.1%). The [matched comparison](01-readiness-experiment.md#validation-and-outcome) kept the dimensions and reproduced the same small pixel differences from the references.
 
-[STU-121](https://linear.app/kve/issue/STU-121) owns this continuation. Existing completed plans remain unchanged. Branch `perf/snapshot-completion-hooks` is published above #517 in [stack #519](https://github.com/kyleve/Stuff/stack/519), continuing the earlier stack #513 series.
+## Which hook belongs where?
+
+At the time of the experiment, the general pixel check compared samples to a fixed image, required 120 ms of stability and waited at least 250 ms. Some native controls needed longer. A [previous experiment](../../Shared/SnapshotKitTesting/Guidance/experiments.md) that checked the run loop, layout and animation keys had already called eight loaded screens ready too soon.
+
+The renderer offered three places to wait for specific work. The choice depends on what would go wrong if the work finished late.
+
+| Hook | When it runs | Example |
+| --- | --- | --- |
+| `onReadyToMeasure` | While the view is mounted, before deciding its size | Wait for Calendar to set up the content that determines its height. |
+| `prepareForCapture` | After sizing and layout, before checking the final pixels | Finish artwork that fits in space already reserved for it. |
+| `onReadyToSnapshot` | After the initial pixel check | Focus a field that needs the settled view. The renderer checks the effects again. |
+
+## What still uses the Calendar hook?
+
+At `e7f6b738b`, [Calendar's image cases](../../Where/WhereUI/Sources/Primary/CalendarContentView.swift) still wait for the mounted presentation in `FullYear` and the year overviews. The task that sets the year now lives in [CalendarScrollView](../../Where/WhereUI/Sources/Primary/CalendarScrollView.swift). The [debug wrapper](../../Where/WhereUI/Sources/Primary/CalendarSnapshotCases.swift) still owns the handoff to measurement.
+
+Three later decisions explain why a run today looks different.
+
+1. [PR #521](https://github.com/kyleve/Stuff/pull/521) narrowed most detail images to [one month](../2026-11-17-snapshot-reviewability/02-calendar-months.md). Those fixtures build the month synchronously and have no mounted year to await. Full-screen scenario previews and Flyover kept their broader subjects.
+2. [PR #535](https://github.com/kyleve/Stuff/pull/535) let [verified components](../2026-11-18-settlement-clocks/README.md) draw immediately. Months with planned-stay hatching kept their declared settled policy.
+3. [PR #541](https://github.com/kyleve/Stuff/pull/541) let tests [draw on the same host used for measurement](../2026-11-18-production-snapshot-capture/README.md).
+
+The [Calendar image test](../../Where/WhereUI/SnapshotTests/CalendarContentViewSnapshotTests.swift) now requests `.immediateComponent` for immediate cases and `.afterMeasurement` for the rest. Where eligible, the [renderer](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) can reuse the measured view and skip another sampled wait. It still runs the measurement hook where declared. Fixed frames and accessibility annotations, for example, cannot reuse the measurement wrapper.
 
 ## Execution order and review
 
-The current horizon is [01 — Observe completion boundaries](01-readiness-experiment.md), including the retained Calendar improvement. Its review records the source, method, correction, acceptance evidence, and limitations.
+There was one step. [Plan 01](01-readiness-experiment.md) tested the general callback first, then tried Calendar because the screen already exposed the event needed for sizing. The [next investigation](../2026-11-17-shell-snapshot-readiness/README.md) applied the same question to Elsewhere and MainTabs.
 
 ## Research and review evidence
 
-The pinned Xcode 27.2 headers and Apple's [UI update phase documentation](https://developer.apple.com/documentation/uikit/uiupdateactionphase/afterupdatecomplete) define completion of one update. [Observations](https://developer.apple.com/documentation/observation/observations) tracks transactions on observable state. Neither source claims that all future work or all native rendering has completed.
+Review at `445375f86` checked the renderer, Calendar task, fixture isolation and Xcode 27.2 headers. Apple's [update phase](https://developer.apple.com/documentation/uikit/uiupdateactionphase/afterupdatecomplete) describes a single update. Swift [Observations](https://developer.apple.com/documentation/observation/observations) lets a caller follow changes to a particular observable value. Calendar supplied the meaning of that value.
 
-The completed-diff review covers the full change against `445375f86`. Its confirmed finding was stale readiness on retry: `captureConfiguredSnapshot` builds a view value once and rehosts that value in fresh controllers. The initial prototype created its presentation before mounting. The corrected wrapper starts with empty `@State`, creates concrete content once per mounted host, and consumes each mount registration once. The regression test builds the root once, forces a retry after reconciliation, and verifies two distinct presentations and a full-height result. Cancellation before and after mounting also permits a subsequent wait. The independent reviewer verified the corrected source and final/control raw logs, with no remaining findings. Implementation `cde3fb37c` is published in PR #518.
+Independent review caught the retry bug and checked the corrected source, cancellation tests and raw comparisons. No finding remained. The original branch `perf/snapshot-completion-hooks` followed #517 in [stack #519](https://github.com/kyleve/Stuff/stack/519), continuing the work from stack #513. The merge has the same implementation and tests as `cde3fb37c` and the same full tree as the final branch revision `49712814b`.

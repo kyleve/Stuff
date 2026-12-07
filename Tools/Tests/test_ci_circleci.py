@@ -12,6 +12,9 @@ from Tools.Tests.ci_test_support import GitRepository
 
 PIPELINE_ID = "207b800f-996b-4496-a121-3a17d71f6e9e"
 PUSH_SHA = "1" * 40
+FULL = {"validation_scope": "full"}
+SKIP = {"validation_scope": "skip"}
+MR_REVIEW = {"validation_scope": "mr_review"}
 MAIN_PUSH = {
     "CI_EVENT": "push",
     "CI_CHECKOUT_SHA": PUSH_SHA,
@@ -58,11 +61,26 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(request.get_header("Content-type"), "application/json")
         return json.loads(request.data)
 
-    def test_documentation_continues_with_only_the_new_parameter(self):
+    def test_documentation_passes_only_validation_parameters(self):
         payload = self.request()
-        self.assertEqual(payload["parameters"], {"skip_validation": True})
+        self.assertEqual(payload["parameters"], SKIP)
         self.assertEqual(payload["configuration"], "version: 2.1\n")
         self.assertEqual(payload["continuation-key"], "synthetic-secret")
+
+    def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
+        self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
+        head = self.repo.commit()
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.assertFalse((self.repo.root / "MrReview/Tools/test.rb").exists())
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], MR_REVIEW)
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
+            FULL,
+        )
+        self.repo.write("app.py", "mixed = True\n")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+        )
 
     def test_manual_unverified_push_and_publication_requests_keep_full_ci(self):
         for environment in (
@@ -74,8 +92,14 @@ class CICircleCITests(unittest.TestCase):
             with self.subTest(environment=environment):
                 self.assertEqual(
                     self.request(**environment)["parameters"],
-                    {"skip_validation": False},
+                    FULL,
                 )
+
+    def test_conflicting_shortcuts_keep_full_ci(self):
+        with patch.object(ci_circleci, "classify_changes") as classify:
+            classify.return_value.skip_validation = True
+            classify.return_value.mr_review_only = True
+            self.assertEqual(self.request()["parameters"], FULL)
 
     def test_main_push_classifies_the_revision_and_force_flag_from_the_provider(self):
         with (
@@ -85,6 +109,7 @@ class CICircleCITests(unittest.TestCase):
             patch.object(ci_circleci, "classify_changes") as classify,
         ):
             classify.return_value.skip_validation = True
+            classify.return_value.mr_review_only = False
             payload = self.request(**MAIN_PUSH)
         get.assert_called_once_with(f"pipeline/{PIPELINE_ID}/values")
         classify.assert_called_once_with(
@@ -97,7 +122,7 @@ class CICircleCITests(unittest.TestCase):
             repository="kyleve/Stuff",
             force=False,
         )
-        self.assertEqual(payload["parameters"], {"skip_validation": True})
+        self.assertEqual(payload["parameters"], SKIP)
 
     def test_incomplete_or_mismatched_push_evidence_cannot_establish_a_normal_push(
         self,
@@ -135,9 +160,7 @@ class CICircleCITests(unittest.TestCase):
                 self.subTest(error=type(error).__name__),
                 patch.object(ci_circleci, "public_circleci_get", side_effect=error),
             ):
-                self.assertEqual(
-                    self.request(**MAIN_PUSH)["parameters"], {"skip_validation": False}
-                )
+                self.assertEqual(self.request(**MAIN_PUSH)["parameters"], FULL)
         self.assertTrue(body.closed)
 
     def test_only_normal_main_push_events_request_provider_evidence(self):

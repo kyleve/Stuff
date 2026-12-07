@@ -5,6 +5,20 @@
     import SwiftUI
     import WhereCore
 
+    /// The handles move beneath the finger, so both gestures measure in global coordinates.
+    struct DeveloperWindowDrag: Gesture {
+        let translation: GestureState<CGSize>
+        let commit: (CGSize) -> Void
+
+        var body: some Gesture {
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating(translation) { value, offset, _ in
+                    offset = value.translation
+                }
+                .onEnded { commit($0.translation) }
+        }
+    }
+
     /// Chrome and navigation host for one selected developer tool.
     ///
     /// The control strip stays outside the tool's `NavigationStack`, so close,
@@ -15,10 +29,8 @@
         let isFullScreen: Bool
         let onToggleFullScreen: () -> Void
         let onClose: () -> Void
-        /// Reports the window drag handle's translation; `ended` marks the commit.
-        let onMove: (CGSize, _ ended: Bool) -> Void
-        /// Reports the resize grip's translation; `ended` marks the commit.
-        let onResize: (CGSize, _ ended: Bool) -> Void
+        let move: DeveloperWindowDrag
+        let resize: DeveloperWindowDrag
 
         @Environment(\.stylesheet) private var stylesheet
 
@@ -29,7 +41,7 @@
                     isFullScreen: isFullScreen,
                     onClose: onClose,
                     onToggleFullScreen: onToggleFullScreen,
-                    onMove: onMove,
+                    move: move,
                 )
 
                 Divider().opacity(0.5)
@@ -42,7 +54,7 @@
             }
             .overlay(alignment: .bottomTrailing) {
                 if isFullScreen == false {
-                    DeveloperSurfaceResizeHandle(onResize: onResize)
+                    DeveloperSurfaceResizeHandle(resize: resize)
                 }
             }
             // The HUD is intentionally compact; tool navigation still uses
@@ -56,7 +68,7 @@
         let isFullScreen: Bool
         let onClose: () -> Void
         let onToggleFullScreen: () -> Void
-        let onMove: (CGSize, Bool) -> Void
+        let move: DeveloperWindowDrag
 
         @Environment(\.stylesheet) private var stylesheet
 
@@ -71,7 +83,7 @@
                     Color.clear
                         .frame(width: 1, height: 1)
                 } else {
-                    DeveloperSurfaceDragHandle(onMove: onMove)
+                    DeveloperSurfaceDragHandle(move: move)
                 }
 
                 Spacer(minLength: 0)
@@ -119,7 +131,7 @@
     }
 
     private struct DeveloperSurfaceDragHandle: View {
-        let onMove: (CGSize, Bool) -> Void
+        let move: DeveloperWindowDrag
 
         @Environment(\.stylesheet) private var stylesheet
 
@@ -133,13 +145,7 @@
                 )
                 .frame(maxWidth: .infinity, minHeight: panel.dragHandleMinHeight)
                 .contentShape(Rectangle())
-                // Global coordinates keep the translation anchored
-                // while the window itself moves beneath the gesture.
-                .gesture(
-                    DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                        .onChanged { onMove($0.translation, false) }
-                        .onEnded { onMove($0.translation, true) },
-                )
+                .gesture(move)
                 .accessibilityLabel(String(localized: .developerDragHandle))
         }
     }
@@ -205,7 +211,7 @@
     }
 
     private struct DeveloperSurfaceResizeHandle: View {
-        let onResize: (CGSize, Bool) -> Void
+        let resize: DeveloperWindowDrag
 
         @Environment(\.stylesheet) private var stylesheet
 
@@ -216,13 +222,7 @@
                 .foregroundStyle(.secondary)
                 .frame(width: panel.resizeGripSize, height: panel.resizeGripSize)
                 .contentShape(Rectangle())
-                // Global coordinates keep the translation anchored while
-                // the bottom-trailing corner grows beneath the gesture.
-                .gesture(
-                    DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                        .onChanged { onResize($0.translation, false) }
-                        .onEnded { onResize($0.translation, true) },
-                )
+                .gesture(resize)
                 .accessibilityLabel(String(localized: .developerResizeHandle))
         }
     }

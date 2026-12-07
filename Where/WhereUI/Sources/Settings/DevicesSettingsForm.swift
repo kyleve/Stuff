@@ -102,11 +102,15 @@ private struct DeviceNicknameRow: View {
 
     var body: some View {
         HStack {
-            TextField(String(localized: .settingsDevicesName), text: $row.nickname)
-                .submitLabel(.done)
-                .onSubmit {
-                    Task { await model.saveNickname(row) }
-                }
+            TextField(
+                String(localized: .settingsDevicesName),
+                text: $row.nickname,
+                prompt: Text(row.modelName),
+            )
+            .submitLabel(.done)
+            .onSubmit {
+                Task { await model.saveNickname(row) }
+            }
 
             if row.hasUnsavedNickname {
                 DeviceNicknameSaveButton(model: model, row: row)
@@ -193,20 +197,16 @@ private struct DeviceLastActiveRow: View {
 }
 
 private struct DeviceRecordingToggle: View {
-    let model: DevicesSettingsModel
-    @Bindable var row: DeviceSettingsRowModel
+    @Bindable var model: DevicesSettingsModel
+    let row: DeviceSettingsRowModel
 
     var body: some View {
         Toggle(
             String(localized: .settingsDevicesAutomaticRecording),
-            isOn: $row.isEnabled,
+            isOn: $model[recordingEnabledFor: row.id],
         )
         .disabled(row.isSaving)
         .settingsRow(DevicesSettingsView.Item.automaticRecording)
-        .onChange(of: row.isEnabled) { oldValue, newValue in
-            guard oldValue != newValue else { return }
-            Task { await model.recordingPreferenceChanged(for: row) }
-        }
     }
 }
 

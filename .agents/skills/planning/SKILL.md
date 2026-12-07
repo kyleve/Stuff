@@ -1,6 +1,6 @@
 ---
 name: planning
-description: Create, revise, execute, and resume durable repository plans in Plans/. Use for requested implementation plans, numbered execution phases, and plan revisions from GitHub comments. Do not use for backlog triage or simple edits that need no plan.
+description: Create, review, revise, execute, and resume durable repository plans in Plans/. Use for readability or technical plan reviews, requested implementation plans, numbered execution phases, and plan revisions from GitHub comments. Do not use for backlog triage or simple edits that need no plan.
 ---
 
 # Planning
@@ -11,7 +11,10 @@ Use [BACKLOG.md](../../../BACKLOG.md) for Linear ownership and closure. Reposito
 
 ## Select the operation
 
-Use the request and existing authorization to select creation, revision, execution, or resumption.
+For a review request, use [Review the plan](references/develop-plan.md#review-the-plan). Honor requests for either pass alone. A single pass cannot establish readiness.
+Unless edits are authorized, return findings, scope and limits in chat. Leave files and status untouched. If readability issues remain, identify any conclusions they prevent and qualify technical findings against the current text.
+
+For changes, use the request and existing authorization to select creation, revision, execution, or resumption.
 Planning or revision alone does not authorize implementation. A request to plan and implement authorizes both without another confirmation.
 If the target is ambiguous, inspect the request, branch, and linked PR before asking. Do not select an unrelated plan by date or filename.
 
@@ -52,6 +55,7 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
    Report unavailable feedback as a gap.
 2. Reconcile progress and evidence with the checkout before repeating work.
    Distinguish committed work, uncommitted work, and steps that never ran. Resume pending answer integration and revisit due deferrals.
+   Treat prior model checks as stale if the design, assumptions, or relevant source changed.
 3. Establish readiness:
    - Skip valid `complete` and `superseded` plans. Investigate evidence that disagrees with the source.
    - Refine selected outlines through [Advance the planning horizon](references/develop-plan.md#advance-the-planning-horizon).
@@ -59,6 +63,10 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
    - Verify dependencies are complete and their results exist. Revise consumers of a superseded dependency to its replacement.
    Continue only independent, ready work if another plan remains blocked.
 4. Mark the selected plan `executing` and implement its steps within the authorized requirements and exclusions.
+   When changing coordination behavior, [assess protocol verification](references/develop-plan.md#assess-protocol-verification) and revise dependent steps as needed.
+   For planned or affected models, follow [tla-verify-protocol](../tla-verify-protocol/SKILL.md).
+   Check the mapping against actual code, rerun affected cases, and cover real counterexamples with deterministic tests.
+   Record what the model established, its limits, and links to the model and test results.
    Request authorization for additional scope. Use [running-tests](../running-tests/SKILL.md), [code-review](../code-review/SKILL.md), and github-workflow for verification and publication.
 5. After meaningful steps, record progress, actual commands/results, relevant revisions or artifacts, and the resume point.
    Keep concise evidence in tracked files rather than relying on ignored logs or chat.

@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WhereWidgetUI
 
 struct WidgetLockScreenSection: View {
     let presentation: FeatureDiscoveryPresentation
@@ -104,7 +105,7 @@ private struct LockScreenClock: View {
     #Preview("Feature Lock Screen Example") {
         FeatureLockScreenExample(
             date: PreviewSupport.referenceNow,
-            snapshot: PreviewSupport.sampleWidgetSnapshot(),
+            snapshot: WidgetPreviewData.snapshot(),
         )
         .padding()
         .whereBroadwayRoot()

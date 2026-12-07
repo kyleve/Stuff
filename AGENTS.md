@@ -4,7 +4,8 @@ Read the descendant `AGENTS.md` files for affected paths, including source direc
 Task-specific references below carry the owning instructions' authority.
 
 Use module READMEs for APIs and local instructions for contracts.
-`Package.swift` owns libraries; `Project.swift` and `Tuist.swift` own app, extension, and test targets.
+`Package.swift` owns libraries. `Apps/Project.swift` owns apps, extensions, and their app-hosted tests.
+`Tests/Project.swift` owns `StuffTestHost` and its test bundles. `Workspace.swift` combines both projects and defines the aggregate test schemes.
 Read exact tool versions from `.mise.toml`, lockfiles, and `.xcode-version`.
 
 ## Required task guidance
@@ -48,6 +49,13 @@ Read the matching reference before implementation or review. Read only relevant 
 - String catalogs must match Xcode serialization. Write them through Xcode or normalize with `./xcstrings`; use `--lint` for checking.
 
 ## Writing
+
+Write for a teammate who knows the repository but missed the discussion. Give them enough context to follow the reasoning on the first read.
+Use another sentence or a concrete example when shorthand would make them reconstruct why something matters.
+
+In code, prefer names that make the operation clear. Put a comment beside a decision when a future maintainer could reasonably miss the constraint.
+Explain what can happen and why the code handles it this way. For example, “A cancelled search can still finish. Comparing request IDs keeps a late response from replacing the results for the new query.”
+Skip comments that only narrate the code.
 
 When a visual would make a change or tradeoff easier to judge, create one and show it inline in chat.
 For before-and-after comparisons, use the same example, framing, and scale. Mark the difference and, when useful, measure it from the data or rendered output. Identify illustrative examples as such.

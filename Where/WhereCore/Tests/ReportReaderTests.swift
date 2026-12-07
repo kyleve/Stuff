@@ -1,7 +1,7 @@
 import Foundation
 import RegionKit
 import Testing
-@testable import WhereCore
+@_spi(Testing) @testable import WhereCore
 
 /// Covers the standalone read path the controller (and, later, the reminder /
 /// daily-summary reconcilers) delegate every report read to.
@@ -30,11 +30,13 @@ struct ReportReaderTests {
                 coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
                 horizontalAccuracy: 0,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
             try await store.setManualDay(DayPresence(
                 date: WhereCoreTestSupport.iso("2026-02-01T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.newYork],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -46,26 +48,39 @@ struct ReportReaderTests {
     @Test func visitedRegionsIncludeEarlierYearsAndTheEntireLastLocalDay() async throws {
         let (reader, store) = try Self.makeReader()
         let lastDay = CalendarDay(year: 2026, month: 6, day: 1)
+        let author = CurrentRecordingDevice.preview.id
         let primaryRegions = [
-            PrimaryRegion(region: .newYork, appearance: nil, order: 0),
-            PrimaryRegion(region: .california, appearance: nil, order: 1),
+            PrimaryRegion(region: .newYork, appearance: nil, order: 0, changedByDeviceID: author),
+            PrimaryRegion(
+                region: .california,
+                appearance: nil,
+                order: 1,
+                changedByDeviceID: author,
+            ),
         ]
         try await store.perform {
             try await store.setPrimaryRegions(primaryRegions)
             try await store.setManualDay(DayPresence(
                 day: CalendarDay(year: 2019, month: 12, day: 31),
                 regions: [.ontario, .other],
+                changedByDeviceID: author,
             ))
             try await store.add(sample: LocationSample(
                 timestamp: WhereCoreTestSupport.iso("2026-06-01T23:59:59-07:00"),
                 coordinate: ElsewhereTestSupport.vegas,
                 horizontalAccuracy: 10,
                 source: .gpsVisit,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
-            try await store.setManualDay(DayPresence(day: lastDay, regions: [.newYork]))
+            try await store.setManualDay(DayPresence(
+                day: lastDay,
+                regions: [.newYork],
+                changedByDeviceID: author,
+            ))
             try await store.setManualDay(DayPresence(
                 day: lastDay.adding(days: 1),
                 regions: [.california],
+                changedByDeviceID: author,
             ))
             try await store.add(sample: ElsewhereTestSupport.sample(
                 ElsewhereTestSupport.portland,
@@ -92,6 +107,7 @@ struct ReportReaderTests {
                 id: .init(rawValue: UUID()),
                 sampleID: corrected.id,
                 updatedAt: corrected.timestamp,
+                changedByDeviceID: SampleCorrectionTestSupport.editingDevice.id,
                 replacementRegions: [.other],
             ))
             try await store.add(sample: ElsewhereTestSupport.sample(
@@ -102,6 +118,7 @@ struct ReportReaderTests {
                 day: overriddenDay,
                 regions: [.ontario],
                 isAuthoritative: true,
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -155,12 +172,14 @@ struct ReportReaderTests {
                 date: WhereCoreTestSupport.iso("2026-02-01T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.newYork],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
             // A day just before the requested year (Pacific) must be excluded.
             try await store.setManualDay(DayPresence(
                 date: WhereCoreTestSupport.iso("2025-12-31T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.california],
+                changedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -178,6 +197,7 @@ struct ReportReaderTests {
                 coordinate: sf,
                 horizontalAccuracy: 0,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -196,18 +216,21 @@ struct ReportReaderTests {
                 coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
                 horizontalAccuracy: 15,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
             try await store.add(sample: LocationSample(
                 timestamp: WhereCoreTestSupport.iso("2026-04-15T12:00:00-04:00"),
                 coordinate: Coordinate(latitude: 40.7128, longitude: -74.0060),
                 horizontalAccuracy: 25,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
             try await store.add(sample: LocationSample(
                 timestamp: WhereCoreTestSupport.iso("2025-04-15T12:00:00-04:00"),
                 coordinate: Coordinate(latitude: 40.7128, longitude: -74.0060),
                 horizontalAccuracy: 35,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 
@@ -227,12 +250,14 @@ struct ReportReaderTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 15,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         let second = LocationSample(
             timestamp: WhereCoreTestSupport.iso("2026-03-15T13:00:00-07:00"),
             coordinate: Coordinate(latitude: 37.7751, longitude: -122.4196),
             horizontalAccuracy: 8,
             source: .gpsSignificantChange,
+            recordingDeviceID: CurrentRecordingDevice.preview.id,
         )
         try await store.perform {
             try await store.add(sample: first)
@@ -301,7 +326,7 @@ struct ReportReaderTests {
                 PrimaryRegion(region: .california, appearance: nil, order: 0),
                 PrimaryRegion(region: .newYork, appearance: nil, order: 1),
                 PrimaryRegion(region: .ontario, appearance: nil, order: 2),
-            ])
+            ], changedBy: WhereCoreTestSupport.authorID)
             for coordinate in [
                 Coordinate(latitude: 37.7749, longitude: -122.4194),
                 Coordinate(latitude: 40.7128, longitude: -74.0060),
@@ -312,6 +337,7 @@ struct ReportReaderTests {
                     coordinate: coordinate,
                     horizontalAccuracy: 10,
                     source: .gpsVisit,
+                    recordingDeviceID: CurrentRecordingDevice.preview.id,
                 ))
             }
         }
@@ -378,6 +404,7 @@ struct ReportReaderTests {
                 id: .init(rawValue: UUID()),
                 sampleID: first.id,
                 updatedAt: first.timestamp,
+                changedByDeviceID: SampleCorrectionTestSupport.editingDevice.id,
                 replacementRegions: [],
             ))
         }
@@ -399,12 +426,14 @@ struct ReportReaderTests {
                 coordinate: sf,
                 horizontalAccuracy: 0,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
             try await store.add(sample: LocationSample(
                 timestamp: WhereCoreTestSupport.iso("2026-03-16T12:00:00-07:00"),
                 coordinate: midOcean,
                 horizontalAccuracy: 0,
                 source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
             ))
             // A manual coordinate must not feed the speed-based day samples.
             try await store.add(sample: LocationSample(
@@ -412,6 +441,7 @@ struct ReportReaderTests {
                 coordinate: sf,
                 horizontalAccuracy: 0,
                 source: .manual,
+                assertedByDeviceID: CurrentRecordingDevice.preview.id,
             ))
         }
 

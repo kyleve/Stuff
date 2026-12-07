@@ -2,6 +2,17 @@
 
 `BumperBowling.swift` turns documented module boundaries and classified-event authoring rules into source-level checks. The Where architecture rules scan production sources. The Periscope authoring rules also scan affected test targets.
 
+## Direct imports
+
+Each target declares the modules it imports within the build graph. CircleCI
+runs Tuist's implicit dependency inspection. Tuist treats the local package
+as external, so [Tool Tests](../Tools/Tests/test_direct_imports.py) also check
+Swift imports against each owning target's direct dependencies. The mutation
+test covers a shared source whose second owner can only reach a module transitively.
+This check considers all conditional branches together. It recognizes repository
+modules and external products named by at least one dependency. It cannot identify
+an external module absent from every declaration or named differently from its product.
+
 ## Classified Periscope events
 
 Repository scopes use `@LogScope`. Their direct nested event structs use `@LogEvent`, and `@LogField` appears only in those event structs.
@@ -20,11 +31,13 @@ Repair a violation with the macro authoring API. Do not add a file exception. Mu
 | `InstallerKitUI` | none (InstallerKit for updates) | Foundation, SwiftUI, UIKit |
 | `RegionKit` | none | Foundation |
 | `WhereCore` | `RegionKit` | Foundation, persistence |
-| `WhereUI` | `RegionKit`, `WhereCore` | Foundation, SwiftUI, UIKit |
-| `WhereIntents` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
+| `WherePresentation` | `RegionKit`, `WhereCore` | Foundation, SwiftUI, UIKit |
+| `WhereWidgetUI` | `RegionKit`, `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
+| `WhereUI` | `RegionKit`, `WhereCore`, `WherePresentation`, `WhereWidgetUI` | Foundation, SwiftUI, UIKit |
+| `WhereIntents` | `RegionKit`, `WhereCore`, `WherePresentation`, `WhereUI` | Foundation, SwiftUI, UIKit |
 | `Where` app | `RegionKit`, `WhereCore`, `WhereUI`, `WhereIntents` | Foundation, SwiftUI, UIKit |
-| `WhereWidgets` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
-| `WhereShareExtension` | `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
+| `WhereWidgets` | `RegionKit`, `WhereCore`, `WhereWidgetUI` | Foundation, SwiftUI, UIKit |
+| `WhereShareExtension` | `WhereCore`, `WherePresentation` | Foundation, SwiftUI, UIKit |
 | `RegionViewer` | `RegionKit`, `WhereCore`, `WhereUI` | Foundation, SwiftUI, UIKit |
 
 An import of a declared Where module outside these edges is a
@@ -38,7 +51,7 @@ smallest required value or intent across the existing dependency edge. Do not
 expand the allow-list merely to make a new import pass.
 
 Delete or reshape a boundary only when the corresponding module architecture
-changes in its `AGENTS.md`, `Package.swift`, or `Project.swift`; update the
+changes in its `AGENTS.md`, `Package.swift`, or `Apps/Project.swift`; update the
 documentation and executable rule in the same change.
 
 ## Graph integrity
@@ -178,7 +191,7 @@ typed event declarations live.
 
 ## Preview coverage
 
-`where.preview_coverage` requires every WhereUI or WhereWidgets source file
+`where.preview_coverage` requires every WhereUI, WhereWidgetUI, or WhereWidgets source file
 that declares a `View`, `Widget`, or `WidgetBundle` struct to contain at least
 one `#Preview`.
 

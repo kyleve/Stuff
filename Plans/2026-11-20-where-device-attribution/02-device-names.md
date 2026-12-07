@@ -1,84 +1,60 @@
 # 02 — Name devices during setup and in history
 
-- Status: ready
-- Depends on: [01 — Location provenance](01-location-provenance.md). Build on its delivered archive format and shared-data history entry.
-- Shared context: [Overview](README.md)
+- Status: complete
+- Depends on: [01 · GPS capture and correction](01-location-provenance.md)
+- [Series overview](README.md)
+- Merged in [#575](https://github.com/kyleve/Stuff/pull/575) as `1dac18cbd` on December 2, 2026
 
-## Deliverable
+Two phones can both say “iPhone”. Even “iPhone 15 Pro” may describe both of them. The owner can call one **Travel Phone** during setup and rename it later in Devices. Historical labels follow the new name. The installation ID still distinguishes the two phones if the owner gives them identical names.
 
-During setup, Where offers a model name such as **iPhone 15 Pro**. The owner can accept it or enter **Travel Phone**. An unfamiliar model displays its hardware identifier. Clearing a nickname in Settings restores the model label. Existing historical device labels use the latest saved name, including after removal. These behaviors apply with recording Off. [Owner decisions](README.md#questions-and-resolutions)
+This covers [US-01 through US-03](README.md#user-stories) and [R-01, R-02, R-06 and R-07](README.md#requirements). The [owner's answers](README.md#questions-and-resolutions) explain the fallback. The [scope boundaries](README.md#scope-boundaries) keep recording consent local.
 
-## User stories and requirements
+## Why the name lives on the profile
 
-| [Story](README.md#user-stories) | [Requirement](README.md#requirements) | Contribution |
-| --- | --- | --- |
-| US-01 | R-01 | Offer an editable model-based name on fresh setup, restore and rejoin. |
-| US-01, US-02 | R-02 | Resolve a trimmed nickname, then the familiar or raw model label. Two identical names can belong to distinct installation IDs. |
-| US-03 | R-06 | Enrich an old profile through the external upgrader and keep its immutable fields intact on Merge and Replace. |
-| US-02 | R-07 | Provide a shared ID-to-name lookup for existing device labels and for checking capture and author roles through Core. |
+The November implementation stored separate synced events for hardware and nicknames. That could reconstruct more history than a device label needs. On December 2 the owner accepted the cost of a simpler rule. Concurrent renames can overwrite one another, and the current profile cannot tell us who renamed the device or what it used to be called.
 
-Apply [X-01 through X-03](README.md#scope-boundaries). The only new UI is naming at setup. The device registry, nickname editor, historical lookup and metadata event table already exist. Device identity and local recording consent keep their existing lifecycle.
-
-## Context and design
-
-The [sidecar](../../Where/WhereUI/Sources/Launch/InstallationRecordingContextStore.swift) freezes the installation ID, registration time and generic system name. The [store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) rejects attempts to modify an existing profile with the same ID, even across a Replace. Keep that profile and its sidecar agreement intact. Add a hardware-identifier payload to the existing [device metadata events](../../Where/WhereCore/Sources/Devices/RecordingDeviceMetadataChange.swift) for every installation. Use the same representation for old and new devices.
-
-```mermaid
-flowchart LR
-    Model["Platform hardware identifier"] --> Controller["DeviceRecordingController"]
-    Model --> Format["Known model or raw identifier"]
-    Format --> Setup
-    Setup["Confirmed setup choice"] --> Sidecar["Installation sidecar"]
-    Sidecar --> Controller
-    Controller --> Profile["Immutable device profile"]
-    Controller --> Events["Model and nickname metadata"]
-    Profile --> Names["Shared device name lookup"]
-    Events --> Names
-    Format --> Names
-    Names --> UI["Settings and existing historical labels"]
-```
-
-Keep platform reads at the UIKit boundary. The repository's [machine identifier reader](../../Shared/Periscope/PeriscopeCore/Sources/Store/LogSession.swift) illustrates the physical-device call and the simulator caveat. Use a local lookup of known iPhone and iPad identifiers in Core so the displaying phone can name another model. For example, `iPhone16,1` maps to “iPhone 15 Pro.” Keep the raw identifier for models outside the lookup. Simulator fixtures supply explicit identifiers. [DeviceKit mapping](https://github.com/devicekit/DeviceKit/blob/master/Source/Device.generated.swift)
-
-```swift
-// Proposed shared formatting; eligible profile data can arrive in separate sync transactions.
-func modelLabel(_ identifier: String) -> String { knownModels[identifier] ?? identifier }
-func displayName(nickname: String?, identifier: String?) -> String? {
-    trimmedNonempty(nickname) ?? identifier.map(modelLabel)
-}
-// Existing WhereCore lookup, extended to use the rule above and include removed profiles.
-let names = try await recording.displayNames()
-let recorder = names[sample.recordingDeviceID]
-let editor = names[revision.changedByDeviceID]
-```
+The merged [profile](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift) has an optional raw model identifier and an optional nickname. The registration identity stays stable. A reader looks up that profile using the recorder or editor ID from [01](01-location-provenance.md). This also works for removed installations. A point that arrives first keeps its ID until a name is available.
 
 ## Steps
 
-1. Add a `hardwareModelIdentifier(String)` variant and corresponding value slot on the existing metadata row. Require a nonblank raw identifier and matching target and author IDs for this target-owned hardware fact. Keep nickname changes remotely editable. Use a fixed model event ID derived from the installation UUID in a dedicated namespace, revision zero and the profile registration time in both Swift and Ruby. Reject disagreeing immutable values for that ID. Include the field discriminator and payload value in canonical duplicate ordering so independently synced readers converge.
-2. In `SwiftDataStore`, treat the hardware field as a global fact with the same lifetime as its immutable profile, including when querying by event ID for replay. Keep nickname events in their current data generation. Resolve each field separately in both the store aggregate and the controller's current-device configuration. A cleared nickname reveals the known model or its raw identifier. For out-of-order sync, keep an unresolved device ID until the name arrives and refresh from committed store changes. Never substitute the viewing device's hardware.
-3. Extend the final device choice in [OnboardingView](../../Where/WhereUI/Sources/Onboarding/OnboardingView.swift) and [OnboardingFlowModel](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift). Show the model immediately. Accepting it or leaving a whitespace-only name saves the model choice. A distinct trimmed entry becomes the nickname. Stage the initial choice and stable nickname event ID/time in the backup-excluded sidecar at confirmation. Opening setup or demo makes no durable registration writes.
-4. After any selected import, register the current profile, its model event and any initial nickname together in a generation-checked write before finishing setup. Clear the pending handoff after commit. On ordinary registration, an existing confirmed installation publishes its own model fact under its existing ID. Honor removal and generation barriers before publishing. Keep original profile fields and consent. Replay the saved initial event without overwriting a later rename, including on cold launch after restore with backed-up onboarding preferences.
-5. Reuse the shared rule for the editable draft and saved name in [Devices Settings](../../Where/WhereUI/Sources/Settings/DeviceSettingsRowModel.swift), and where [historical device names](../../Where/WhereUI/Sources/Model/YearReportModel.swift) are already shown. Resolve each role from its own stable ID. Verify A as recorder and B as editor through the Plan 01 fixture. Apply the [existing-history decision](README.md#q-03) to keep the attribution work within current records and surfaces.
-6. Apply the [versioning rules](README.md#versioning-and-rollout) after 01. Older builds cannot interpret the hardware-model metadata variant. Append the next shared-data history entry with a WhereCore catalog reason such as “Where can now show the model of each device in your history.” Keep 01’s reason intact. Advance the strict archive format for the new payload separately. Update [BackupService](../../Where/WhereCore/Sources/Backup/BackupService.swift), strict archive preflight, Merge/Replace, [format notes](../../Where/WhereCore/BACKUP_FORMAT.md) and the [offline upgrader](../../Where/Tools/upgrade-backup.rb) together. Require each complete archived profile to have its valid model fact, including removed profiles. Report missing sync data on export. Reject malformed values, mismatched targets and contradictory model facts before import begins. Preserve globally known facts alongside global profiles through Replace, without reviving older-generation nicknames.
-7. Upgrade a copy of the owner's archive. Supply the original phone's raw model identifier explicitly for a generic profile, keyed by its original UUID. Reuse valid facts and add only absent model events. Preserve profile bytes and nickname history, including clears. Require an explicit mapping when the source phone is ambiguous. Extend Plan 01's verification driver to allow exactly the known added metadata rows and prove every original value survives. Run the production loader on the copy before any on-device cutover.
+A suggestion starts on the local device. Once registration succeeds, the synced profile supplies the name on every installation.
 
-## Acceptance and verification
+### Suggest a name and remember the owner's choice
 
-Run from the repository root during implementation.
+[Setup](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) offers the name alongside the local recording choice, including when restoring or rejoining. Accepting the suggestion or leaving the field blank selects the model fallback. A custom name seeds registration. Simply displaying setup or exploring demo data must leave real registration untouched.
 
-| Requirements | Procedure | Expected result |
+The [installation file](../../Where/WhereUI/Sources/Launch/InstallationRecordingContextStore.swift) holds the local identity and initial choice outside backups. The [controller](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) uses the initial nickname only on first registration. Otherwise reopening the app could undo a rename or bring back a nickname that another device cleared. This applies with automatic recording off.
+
+### Resolve the same label everywhere
+
+[Devices in Settings](../../Where/WhereUI/Sources/Settings/DeviceSettingsRowModel.swift) and historical lookups use [RecordingDeviceName](../../Where/WhereCore/Sources/Devices/RecordingDeviceName.swift). Here is how clearing a nickname changes four example profiles.
+
+| Information on the profile | With the nickname | After clearing it |
 | --- | --- | --- |
-| R-01 | `./test --only WhereUITests/InstallationRecordingContextStoreTests --only WhereUITests/OnboardingFlowModelTests --only WhereUITests/WhereLaunchTests --only WhereCoreTests/DeviceRecordingControllerTests` | Accept a known model, accept an unknown identifier, or enter a nickname. Exercise restore, rejoin, denied permission, recording Off after another device advances the cloud floor, cancellation and interruption on either side of registration. Each confirmed identity has one model fact and at most one initial nickname event. |
-| R-02, R-07 | `./test --only WhereCoreTests/RecordingDeviceMetadataChangeTests --only WhereCoreTests/SwiftDataStoreTests --only WhereUITests/DevicesSettingsModelTests --only WhereUITests/DeviceSettingsRowModelTests --only WhereUITests/YearReportModelTests` | A and B can share a model. Clear A's nickname, rename and remove A from B, then confirm that history still resolves A and B independently. Reorder model/rename arrivals, duplicate and replay events, and exercise two identical-ID conflicts in reverse order. |
-| R-01, R-02 | `./test --only WhereUISnapshotTests/OnboardingViewSnapshotTests --only WhereUISnapshotTests/DevicesSettingsViewSnapshotTests --review`. On a physical phone complete setup, relaunch, rename and clear in Settings. | Snapshots cover known/unknown and custom names including large type. On-device hardware resolves the expected model. |
-| R-06 | `mise exec -- ruby Where/Tools/Tests/upgrade_backup_test.rb` and `./test --only WhereCoreTests/BackupServiceTests --only WhereCoreTests/BackupCoordinatorTests --only WhereCoreTests/DataModelVersionTests --only WhereCoreTests/DataCompatibilityCoordinatorTests`, then `./xcstrings --lint` and `./test --architecture-only`. Run Plan 01's verification driver on an upgraded synthetic ZIP. | Restore twice with Merge and once with Replace into a store already containing the old generic immutable profile. Both profiles resolve correctly after a fresh destination registers. Re-export stable IDs and model events, preserve target consent, reject malformed current archives and verify that a viewer on 01’s version receives the new device-model reason on lockout. A current viewer with recording Off waits for the eligible recorder to publish, then opens history. |
+| Known identifier `iPhone16,1` | Travel Phone | iPhone 15 Pro |
+| Unrecognized identifier `FutureTablet99,1` | Home iPad | FutureTablet99,1 |
+| Older profile with only the system label “iPhone” | Old Phone | iPhone |
+| Neither identifier nor usable system label | Spare | Localized generic device label |
 
-## Recovery and execution record
+The lookup trims nicknames and treats a name equal to the model suggestion as the fallback. Saving the identifier lets each reader localize known models. At merge the lookup covered 136 identifiers and 83 product labels. Several identifiers can describe the same product.
 
-If a sidecar write fails, retain the setup input and surface the failure. Retry a failed registration with the staged IDs. After commit, acknowledge a pending sidecar write without reapplying a nickname or replaying a committed restore. On generation change or identity retirement, re-read the current authority before retrying. Preserve the original export if verification fails.
+### Restore a profile that may already exist
 
-- [ ] Implement and verify registration, name resolution and onboarding.
-- [ ] Verify live registration of the owner's generic profile, strict upgrade and both import strategies.
-- [ ] Review and publish the implementation.
+Shared version 4 and [ZIP v10](../../Where/WhereCore/BACKUP_FORMAT.md#version-10-contents) introduced the profile fields. The offline converter folds old name events into the current value. Highest revision wins, with event UUID breaking ties. A winning clear matters. Searching only for the last nonempty name would bring an old nickname back. Keep the original ZIP if the earlier timeline matters.
 
-November 27, 2026. This plan now extends the delivered 01 version history and names the lockout reason for model identifiers. On November 20 the owner settled the setup, fallback and scope questions. The immutable-profile conflict found during plan review is addressed in steps 1, 2, 4 and 7. Implementation has not started. After authorization and completion of 01, begin with the existing-profile and two-device resolution tests.
+A generic “iPhone” cannot reveal the original hardware. The optional `--device-models` map uses the installation UUID to fill that gap. It must agree with any known hardware. If old name events lack their target profile, a matching full `--source-profile` can recover it. Conversion stops if a name still has nowhere to go. Even a development archive marked current can need conversion if it contains the old metadata table.
+
+Merge and Replace can fill missing hardware on an existing registration. An overlapping profile takes the archived nickname, including a clear. Device removal preserves the historical label. Account reset and Replace clear nicknames when rotating history, and Replace then applies the archive's profiles. These distinctions matter when restoring an old ZIP after a recent rename.
+
+## Execution record
+
+| Check during implementation | Evidence |
+| --- | --- |
+| [Registration](../../Where/WhereCore/Tests/DeviceRecordingControllerTests.swift) and [restore](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) | Eight Core and UI suites passed 168 simulator tests. They cover interrupted setup, remote rename and clear, removal, and restoring onto an existing generic phone profile. Review also covered blank identifiers. |
+| [Onboarding](../../Where/WhereUI/SnapshotTests/__Snapshots__/OnboardingViewSnapshotTests/onboarding.PhoneRecordingChoice_iPhone.png) and [Devices](../../Where/WhereUI/SnapshotTests/__Snapshots__/DevicesSettingsViewSnapshotTests/devices.Default_iPad.png) | Both snapshot suites passed against 44 references with snapshot recording disabled. The PR also documents the suggested name wrapping at the largest accessibility size. |
+| [Offline conversion](../../Where/Tools/Tests/upgrade_backup_test.rb) | Ruby passed 34 tests with 242 assertions, including recovery of orphaned names. The production v10 reader opened a synthetic v9 conversion with two profiles, a rename and clear, a phone fix, a tablet correction and an attachment. |
+| Restore progress integration | BackupCoordinator and OnboardingFlowModel passed 26 tests. A profile with a nickname counts once in progress. An empty restore still completes. |
+
+## Resume point
+
+[Plan 03](03-action-attribution.md) incorporated the revised profile design checked at `856b08823`. It carries authors on other saved actions. The owner deferred the [physical sync check](README.md#versioning-and-rollout).

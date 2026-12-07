@@ -73,16 +73,16 @@ struct LocationIngestorTests {
     private actor SpyLocationOutbox: LocationOutbox {
         private(set) var entries: [LocationOutboxEntry]
         private let failsToClear: Bool
-        private let failsToSave: Bool
+        private var failsNextSave: Bool
 
         init(
             _ contents: [LocationSample] = [],
             failsToClear: Bool = false,
-            failsToSave: Bool = false,
+            failsNextSave: Bool = false,
         ) {
             entries = contents.map { LocationOutboxEntry(sample: $0, dataGenerationID: .initial) }
             self.failsToClear = failsToClear
-            self.failsToSave = failsToSave
+            self.failsNextSave = failsNextSave
         }
 
         func load() async throws -> [LocationOutboxEntry] {
@@ -90,7 +90,8 @@ struct LocationIngestorTests {
         }
 
         func save(_ entries: [LocationOutboxEntry]) async throws {
-            if failsToSave {
+            if failsNextSave {
+                failsNextSave = false
                 throw OutboxFailure.save
             }
             self.entries = entries
@@ -240,8 +241,9 @@ struct LocationIngestorTests {
         let recorder = OutcomeRecorder()
         let ingestor = Self.makeIngestor(store: store, source: source, recorder: recorder)
         // A passive GPS sample already covers today.
-        try await store
-            .perform { try await store.add(sample: sample(at: "2026-03-15T02:00:00-07:00")) }
+        let existing = try sample(at: "2026-03-15T02:00:00-07:00")
+            .recorded(by: CurrentRecordingDevice.preview.id)
+        try await store.perform { try await store.add(sample: existing) }
         source.setNextRequestedLocation(sample(at: "2026-03-15T08:05:00-07:00"))
         try await ingestor.authorizeRecording()
 
@@ -254,28 +256,33 @@ struct LocationIngestorTests {
         #expect(try await store.allSamples().count == 1)
     }
 
-    @Test func captureTodayStillCapturesWhenOnlyManualSampleExistsToday() async throws {
+    @Test(arguments: [false, true])
+    func captureTodayStillCapturesWhenOnlyManualOrAnotherDevicesGPSExistsToday(
+        foreignGPS: Bool,
+    ) async throws {
         let store = try SwiftDataStore.inMemory()
         let source = ScriptedLocationSource(authorizationStatus: .whenInUse)
         let recorder = OutcomeRecorder()
         let ingestor = Self.makeIngestor(store: store, source: source, recorder: recorder)
-        // A manual entry isn't a passive-tracking data point, so it must not
-        // suppress the GPS fix.
-        try await store.perform {
-            try await store.add(sample: LocationSample(
-                timestamp: WhereCoreTestSupport.iso("2026-03-15T02:00:00-07:00"),
-                coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
-                horizontalAccuracy: 0,
-                source: .manual,
-            ))
-        }
-        source.setNextRequestedLocation(sample(at: "2026-03-15T08:05:00-07:00"))
+        let earlier = LocationSample(
+            timestamp: WhereCoreTestSupport.iso("2026-03-15T02:00:00-07:00"),
+            coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
+            horizontalAccuracy: 0,
+            source: foreignGPS ? .gpsVisit : .manual,
+            recordingDeviceID: foreignGPS ? RecordingDeviceID(rawValue: UUID()) : nil,
+            assertedByDeviceID: foreignGPS ? nil : WhereCoreTestSupport.authorID,
+        )
+        try await store.perform { try await store.add(sample: earlier) }
+        let fix = sample(at: "2026-03-15T08:05:00-07:00")
+        source.setNextRequestedLocation(fix)
         try await ingestor.authorizeRecording()
 
         await ingestor
             .captureTodayIfNeeded(now: WhereCoreTestSupport.iso("2026-03-15T08:00:00-07:00"))
 
-        try await waitUntil { await (try? store.allSamples().count) == 2 }
+        let captured = try fix.recorded(by: CurrentRecordingDevice.preview.id)
+        try await waitUntil { await recorder.last?.liveSample == captured }
+        #expect(try await store.allSamples() == [earlier, captured])
     }
 
     @Test func captureTodaySkipsWhenSourceHasNoFix() async throws {
@@ -578,7 +585,7 @@ struct LocationIngestorTests {
         let backing = try SwiftDataStore.inMemory()
         let store = ToggleFailingStore(backing: backing)
         let source = ScriptedLocationSource(authorizationStatus: .always)
-        let outbox = SpyLocationOutbox(failsToSave: true)
+        let outbox = SpyLocationOutbox(failsNextSave: true)
         let ingestor = Self.makeIngestor(
             store: store,
             source: source,
@@ -593,6 +600,28 @@ struct LocationIngestorTests {
         try await waitUntil { await !ingestor.isActive }
         #expect(await ingestor.retryQueueDepth == 1)
         #expect(await outbox.contents.isEmpty)
+    }
+
+    @Test func nextStartRetriesTheEmptyOutboxWriteAfterTheLastSampleIsStored() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let pending = try sample(at: "2026-03-15T12:00:00-07:00")
+            .recorded(by: CurrentRecordingDevice.preview.id)
+        let outbox = SpyLocationOutbox([pending], failsNextSave: true)
+        let ingestor = Self.makeIngestor(
+            store: store,
+            source: ScriptedLocationSource(authorizationStatus: .always),
+            recorder: OutcomeRecorder(),
+            outbox: outbox,
+        )
+
+        await #expect(throws: OutboxFailure.save) { try await ingestor.start() }
+        #expect(try await store.allSamples() == [pending])
+        #expect(await ingestor.retryQueueDepth == 0)
+        #expect(await outbox.contents == [pending])
+
+        try await ingestor.start()
+        #expect(await outbox.contents.isEmpty)
+        #expect(try await store.allSamples() == [pending])
     }
 
     @Test func durableBacklogDrainsOnTheNextLaunch() async throws {
@@ -629,6 +658,95 @@ struct LocationIngestorTests {
         try await waitUntil { await (try? backing.allSamples().count) == 1 }
         #expect(await ingestor2.retryQueueDepth == 0)
         #expect(await outbox.contents.isEmpty)
+    }
+
+    @Test func conflictingQueuedAndLiveOriginsDoNotBlockLaterFixes() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let fix = sample(at: "2026-03-15T12:00:00-07:00")
+        let original = try fix.recorded(by: RecordingDeviceID(rawValue: UUID()))
+        try await store.perform { try await store.add(sample: original) }
+        let outbox = try SpyLocationOutbox([fix.recorded(by: CurrentRecordingDevice.preview.id)])
+        let source = ScriptedLocationSource(authorizationStatus: .always)
+        let recorder = OutcomeRecorder()
+        let ingestor = Self.makeIngestor(
+            store: store,
+            source: source,
+            recorder: recorder,
+            outbox: outbox,
+        )
+        try await ingestor.start()
+        #expect(await outbox.entries.isEmpty)
+
+        let retry = try sample(at: "2026-03-14T13:00:00-07:00")
+            .recorded(by: CurrentRecordingDevice.preview.id)
+        await ingestor.testingEnqueueForRetry(retry, dataGenerationID: .initial)
+        source.emit(fix)
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: fix.id) }
+        let recovered = try #require(await recorder.last)
+        #expect(recovered.liveSample == nil)
+        #expect(recovered
+            .changedDays == [WhereCoreTestSupport.calendar().startOfDay(for: retry.timestamp)])
+        #expect(recovered.needsFullWidgetRebuild)
+        let next = sample(at: "2026-03-15T12:05:00-07:00")
+        source.emit(next)
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: next.id) }
+
+        let captured = try next.recorded(by: CurrentRecordingDevice.preview.id)
+        #expect(try await store.allSamples() == [retry, original, captured])
+        #expect(await ingestor.retryQueueDepth == 0)
+        #expect(await outbox.entries.isEmpty)
+    }
+
+    @Test func replayedAndForeignFixesCannotConfirmALocalVisit() async throws {
+        let current = sample(at: "2026-03-15T12:00:00-07:00")
+        let store = try ToggleFailingStore(backing: SwiftDataStore.inMemory())
+        let source = ScriptedLocationSource()
+        let preferences = WherePreferences(store: InMemoryKeyValueStore())
+        preferences.locationWelcomeHistory = .init(lastRegion: .newYork)
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: source,
+            preferences: preferences,
+            attributor: RegionAttributor(for: [.california]),
+            now: { current.timestamp },
+        )
+        let ingestor = services.ingestor
+        try await ingestor.start()
+        let visit = LocationSample(
+            timestamp: current.timestamp.addingTimeInterval(-90),
+            coordinate: current.coordinate,
+            horizontalAccuracy: 10,
+            source: .gpsVisit,
+        )
+        source.emit(visit, visit: .ongoing(arrival: visit.timestamp))
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: visit.id) }
+
+        let queued = sample(at: "2026-03-15T11:59:40-07:00")
+        await store.setShouldFail(true)
+        source.emit(queued)
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: queued.id) }
+        #expect(await ingestor.retryQueueDepth == 1)
+        #expect(await services.regionArrivals.pendingCard == nil)
+
+        let conflicting = sample(at: "2026-03-15T11:59:50-07:00")
+        let foreign = try conflicting.recorded(by: RecordingDeviceID(rawValue: UUID()))
+        source.setNextRequestedLocation(foreign)
+        #expect(await services.currentRegion
+            .resolve(now: current.timestamp) == .unavailable(.invalidFix))
+        #expect(await services.regionArrivals.pendingCard == nil)
+
+        // Draining the queue commits the earlier fix. The live ID belongs to another phone.
+        await store.setShouldFail(false)
+        try await store.perform { try await store.add(sample: foreign) }
+        source.emit(conflicting)
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: conflicting.id) }
+        #expect(await ingestor.retryQueueDepth == 0)
+        #expect(await services.regionArrivals.pendingCard == nil)
+
+        source.emit(current)
+        try await waitUntil { await ingestor.testingHasConsumedSample(id: current.id) }
+        #expect(await services.regionArrivals.pendingCard?.region == .california)
+        await services.shutdown()
     }
 
     @Test func durableBacklogPreservesExistingDeviceProvenance() async throws {
@@ -695,7 +813,9 @@ struct LocationIngestorTests {
         let gatedStore = ToggleFailingStore(backing: backing)
         let gate = OneShotGate()
         await gatedStore.gateNextExpectedGenerationPerform(with: gate)
-        let outbox = SpyLocationOutbox([sample(at: "2026-03-15T12:00:00-07:00")])
+        let pending = try sample(at: "2026-03-15T12:00:00-07:00")
+            .recorded(by: CurrentRecordingDevice.preview.id)
+        let outbox = SpyLocationOutbox([pending])
         let ingestor = Self.makeIngestor(
             store: gatedStore,
             source: ScriptedLocationSource(authorizationStatus: .always),
@@ -1136,12 +1256,11 @@ private actor ToggleFailingStore: WhereStore {
         try await backing.addRecordingDeviceProfile(profile)
     }
 
-    func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange] {
-        try await backing.recordingDeviceMetadataChanges()
-    }
-
-    func addRecordingDeviceMetadataChange(_ change: RecordingDeviceMetadataChange) async throws {
-        try await backing.addRecordingDeviceMetadataChange(change)
+    func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setRecordingDeviceNickname(nickname, for: deviceID)
     }
 
     func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn] {
@@ -1166,6 +1285,10 @@ private actor ToggleFailingStore: WhereStore {
 
     func evidence(in interval: DateInterval) async throws -> [Evidence] {
         try await backing.evidence(in: interval)
+    }
+
+    func evidence(withID id: UUID) async throws -> Evidence? {
+        try await backing.evidence(withID: id)
     }
 
     func allEvidence() async throws -> [Evidence] {
@@ -1195,8 +1318,9 @@ private actor ToggleFailingStore: WhereStore {
     func clear(
         in interval: DateInterval,
         manualDays dayRange: ClosedRange<CalendarDay>,
+        changedBy deviceID: RecordingDeviceID,
     ) async throws {
-        try await backing.clear(in: interval, manualDays: dayRange)
+        try await backing.clear(in: interval, manualDays: dayRange, changedBy: deviceID)
     }
 
     func dismissedIssueIDs() async throws -> Set<DataIssueID> {
@@ -1207,8 +1331,12 @@ private actor ToggleFailingStore: WhereStore {
         try await backing.allDismissedIssues()
     }
 
-    func setIssueDismissed(_ dismissed: Bool, id: DataIssueID) async throws {
-        try await backing.setIssueDismissed(dismissed, id: id)
+    func setIssueDismissed(
+        _ dismissed: Bool,
+        id: DataIssueID,
+        by deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setIssueDismissed(dismissed, id: id, by: deviceID)
     }
 
     func restoreDismissedIssue(_ issue: DismissedIssue) async throws {

@@ -1,110 +1,108 @@
 # Device names and attribution in Where
 
-If Travel Phone records a location and Home iPad corrects it, the saved point should identify Travel Phone and the correction should identify Home iPad. Both roles should survive a rename, removal or restore.
+Travel Phone records a point. At home, the owner notices that Where put it on the wrong side of a border and corrects it on Home iPad. The phone still supplied the GPS reading. The iPad made the correction, even if automatic recording was off there.
+
+Where now saves both installation IDs. If the owner renames the phone, its old points show the new name wherever Where already displays a device. If they restore the history on a third installation, the archive still identifies the original two. A name can change or be shared by several devices, so the ID is what connects a record to a profile.
 
 ## Planning checkpoint
 
-- **Request.** On November 20, 2026 the owner asked for a plan covering device names, model-based fallback, and the origin of actions and locations. Their existing history comes from one phone. They selected the offline upgrader for old data.
-- **Stage.** The owner settled the setup, model label and history choices on November 20. On November 27 the owner requested a revision against the merged main branch (`a6b213ebe`). The revised versioning, rollout and upgrade steps are ready for review. [Linear STU-337](https://linear.app/kve/issue/STU-337/name-where-devices-and-retain-their-role-in-location-and-action)
-- **Resume.** Implementation awaits a separate request. Start with [01](01-location-provenance.md#resume-point), then use its tested archive format in 02.
+The owner requested names and attribution on November 20, 2026. They approved the whole series on November 27 and chose synthetic backups for verification. [Planning PR #547](https://github.com/kyleve/Stuff/pull/547) merged as `9b06e08d9`. All three changes in the [implementation stack](https://github.com/kyleve/Stuff/stack/574) merged on December 2.
 
-## User stories
+Implementation is complete. The owner deferred the physical two-device exercise. **Before rollout**, verify live sync and the Development and Production schemas as described [below](#versioning-and-rollout). [STU-337](https://linear.app/kve/issue/STU-337) tracks this work.
 
-| ID | Owner's goal |
-| --- | --- |
-| US-01 | Recognize each device during setup, in Settings and when reviewing older activity. |
-| US-02 | See which installation captured a location, made a manual entry or changed saved data, even when reviewing it from another device. |
-| US-03 | Carry the history from my existing phone into the new format and preserve attribution on later exports and restores. |
-
-## Requirements
-
-| ID | Observable result | Stories | Plans |
-| --- | --- | --- | --- |
-| R-01 | Setup offers a familiar model name that the owner may accept or edit. Unknown models display the hardware identifier. Settings can rename the device or clear its nickname to return to the fallback. | US-01 | [02](02-device-names.md) |
-| R-02 | Devices with identical names or models remain distinct by installation ID. Saved history resolves the latest saved nickname or that device's model fallback, including after removal. | US-01, US-02 | [02](02-device-names.md) |
-| R-03 | Every saved GPS observation identifies its capturing installation. Retrying, syncing, renaming and viewing preserve that ID. | US-02 | [01](01-location-provenance.md) |
-| R-04 | Each GPS correction and reset identifies the installation that made the change. Editing preserves the raw observation and its capture ID. An explicit history erase can delete the observation. | US-02 | [01](01-location-provenance.md) |
-| R-05 | Each edit, event or location Where already retains identifies the installation responsible, including manual entries and evidence. A replacement keeps the author of the winning edit with that edit. Clearing a row keeps its existing deletion behavior. | US-02 | [03](03-action-attribution.md) |
-| R-06 | Merge, Replace and the offline upgrade preserve known roles and record identities. The owner's single-phone archive can acquire missing origin IDs without inventing a sequence of past edits. | US-03 | [01](01-location-provenance.md), [02](02-device-names.md), [03](03-action-attribution.md) as each changes stored data |
-| R-07 | Existing device labels use the shared name lookup. Stored and exported records expose recorder and author in their respective roles, including for actions with no UI. | US-01, US-02 | [02](02-device-names.md) supplies names. [03](03-action-attribution.md) verifies the roles. |
-
-## Scope boundaries
-
-| ID | Boundary | Reason |
-| --- | --- | --- |
-| X-01 | Keep legacy decoding and backfill in the offline upgrade tool. | The owner can export and upgrade their only phone's archive. |
-| X-02 | Reuse the installation identity and existing local recording consent. Exclude serial numbers, new accounts, a hardware-based identity and remote changes to consent. | Two installations of the same model can record different actions. A replacement installation has its own identity. |
-| X-03 | Keep the existing tables, detail views, retention and erasure rules. Exclude a new activity feed, a parallel audit table, tap analytics, extra check-ins and events for reads or computed results. | The requested audit concerns who recorded or changed the owner's data. A reader, projection or import must never impersonate a historical author. |
-
-## Discovery and evidence
-
-Discovery began at `1b04fdd2c`. The November 27 revision uses `a6b213ebe` for store admission and archive behavior. The migrated [STU-301](https://linear.app/kve/issue/STU-301) records earlier naming work as Done. The current setup flow still lacks a name field. [STU-221](https://linear.app/kve/issue/STU-221) separately tracks an entitlement for reading a system-assigned name. Neither issue covers attribution for actions.
-
-| Workflow | Existing behavior and consequence |
-| --- | --- |
-| Start, return, or rejoin | The [installation sidecar](../../Where/WhereUI/Sources/Launch/InstallationRecordingContextStore.swift) freezes the installation ID, registration time, generic hardware family and recording choice outside backups. [Onboarding](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) confirms the choice, may import a backup, then registers the installation. Opening setup or demo must remain free of real registration writes. After data-version admission, an installation can make edits with recording Off. |
-| Name and rename | [DeviceRecordingController](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) already registers immutable profiles, attributes nickname changes and supplies historical names including removed profiles. [Settings](../../Where/WhereUI/Sources/Settings/DeviceSettingsRowModel.swift) has its own display rule. The phone currently supplies a family name such as “iPhone”. The logging module already reads the machine identifier, with a simulator caveat. [Apple's model documentation](https://developer.apple.com/documentation/uikit/uidevice/model) · [LogSession](../../Shared/Periscope/PeriscopeCore/Sources/Store/LogSession.swift) |
-| Record, correct, retry | [LocationIngestor](../../Where/WhereCore/Sources/Location/LocationIngestor.swift) stamps live GPS and retries buffered observations. [LocationSample](../../Where/WhereCore/Sources/Location/LocationSample.swift) can still represent an unstamped fix. [SampleAttributionRevision](../../Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) records the sample, time and revised regions but has no editor ID. Device removal and flight grouping rely on capture identity. |
-| Act on another device | A [manual-entry audit](../../Where/WhereCore/Sources/Journal/ManualEntryAudit.swift) records time, optional note and optional fix. A [day clear or issue restore](../../Where/WhereCore/Sources/Journal/DayJournal.swift) removes state. Under the agreed retention rule, a day clear can still remove the sole record of that entry. The [action inventory](03-action-attribution.md#coverage-inventory) covers the other writers. |
-| Restore on B | The [v8 archive](../../Where/WhereCore/Sources/Backup/BackupArchive.swift) carries raw observations, correction revisions, device profiles and metadata. [Replace](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) starts a new generation under B's authority. The old capture retains its own ID. V8 supports Canadian subdivision IDs and lacks the correction author, which the upgrader can supply for the owner’s single-phone history. An input containing only “iPhone” cannot reveal the old phone's specific model. |
+The December 2 documentation review compared the merged code, tests and PR records through `e7f6b738b`. The test counts in these plans come from the implementation runs.
 
 ## Execution order and planning horizon
 
-| Order | Deliverable | Dependency |
-| --- | --- | --- |
-| 1 | [Identify the GPS recorder and correction author](01-location-provenance.md). Acceptance requires a two-device fixture to preserve both roles through persistence and backup. | Independent. The capture and correction IDs establish the roles used throughout the series. |
-| 2 | [Name each installation](02-device-names.md). Setup, Settings and historical lookups use the same name rules. | Follows 01 so any changes to the metadata format extend its tested upgrader. |
-| 3 | [Attribute existing actions](03-action-attribution.md). Extend the pattern to manual entries, evidence and other agreed changes. | Uses the proven origin/actor distinction from 01 and historical names from 02. |
+| In order | What landed | Merged revision | Shared data | ZIP |
+| --- | --- | --- | --- | --- |
+| [01 · GPS capture and correction](01-location-provenance.md) | A fix and each correction can name different installations. | [#573](https://github.com/kyleve/Stuff/pull/573) · `3a8349062` | 3 | 9 |
+| [02 · Device names](02-device-names.md) | A saved ID resolves to the current name, even after removal. | [#575](https://github.com/kyleve/Stuff/pull/575) · `1dac18cbd` | 4 | 10 |
+| [03 · Saved actions](03-action-attribution.md) | The app, Siri and share extension preserve authors across writes and restores. | [#577](https://github.com/kyleve/Stuff/pull/577) · `f6c144165` | 5 | 11 |
 
-The current horizon covers 01 and 02. Their diagrams and Swift sketches show the proposed boundaries. Refine 03 using the actual storage and resolver APIs that 01 and 02 deliver. Its coverage and retention rules are settled.
+The first two changes established how to store an ID and look up its name. That let the team refine the third plan around a narrower question for each writer. When two values compete, whose edit does Where actually keep?
+
+## User stories
+
+| ID | What the owner wanted |
+| --- | --- |
+| US-01 | Recognize my devices during setup, in Settings and when looking back at older activity. |
+| US-02 | Tell which installation recorded a location, made an entry or changed saved data, even when I am using another device. |
+| US-03 | Bring my existing phone's history forward and keep the same answers through later exports and restores. |
+
+## Requirements
+
+| ID | How to tell it worked | Story | Plan |
+| --- | --- | --- | --- |
+| R-01 | Accept or edit the model name at setup. Clear a nickname in Settings to see the model again. Unknown models show their identifier. | US-01 | [02](02-device-names.md) |
+| R-02 | Two identically named installations remain distinct. Historical labels use the current profile, including after removal. | US-01, US-02 | [02](02-device-names.md) |
+| R-03 | A saved GPS fix keeps its recorder through retries and later reads. | US-02 | [01](01-location-provenance.md) |
+| R-04 | Each correction or reset names its editor. Changing regions leaves the raw fix intact unless the owner erases history. | US-02 | [01](01-location-provenance.md) |
+| R-05 | A retained action keeps the author of the saved value. Deleting it follows the existing rules. | US-02 | [03](03-action-attribution.md) |
+| R-06 | Merge, Replace and offline conversion preserve known roles and record identities. The owner can supply missing origins for their single-phone archive. | US-03 | [01](01-location-provenance.md), [02](02-device-names.md), [03](03-action-attribution.md) |
+| R-07 | Existing device labels agree. Core records and exports identify the roles even for actions with no screen of their own. | US-01, US-02 | [02](02-device-names.md), [03](03-action-attribution.md) |
+
+## Scope boundaries
+
+- **X-01.** The owner's old history came from one phone and could be exported. Only the offline tool interprets earlier formats or fills missing IDs. Assuming one source for arbitrary synced data would assign some edits to the wrong device.
+- **X-02.** Reuse the installation ID. A reinstall or rejoin can give the same hardware a new identity. There is no serial number, new account or remote recording switch. Permission to record stays local.
+- **X-03.** Keep the existing records, screens and deletion rules. There is no extra activity feed, audit table, tap logging or check-in. Reads and calculated results create no edits. A deleted manual day can leave no trace. A cleared stay already leaves a revision, so that revision can name its author.
+
+## Discovery and evidence
+
+Discovery began at `1b04fdd2c`. By the November 27 review at `a6b213ebe`, Where already knew the local installation and its recording choice. The [installation file](../../Where/WhereUI/Sources/Launch/InstallationRecordingContextStore.swift) lived outside backups. That made the ID usable for edits with recording off and kept a restore from granting permission on the destination.
+
+The gaps appeared when data crossed devices. Live GPS usually carried a recorder, but the store could accept a fix without one. A correction listed its revised regions without identifying the editor. A [manual entry's optional details](../../Where/WhereCore/Sources/Journal/ManualEntryAudit.swift) could contain a note or a fix. Neither told us where the user made the edit. [Plan 03 inventories the other writers](03-action-attribution.md#coverage-inventory).
+
+Naming had a similar gap. [STU-301](https://linear.app/kve/issue/STU-301) recorded earlier naming work as done, yet setup still offered no editable name at discovery. [Apple's device model](https://developer.apple.com/documentation/uikit/uidevice/model) could say only “iPhone”. [Periscope](../../Shared/Periscope/PeriscopeCore/Sources/Store/LogSession.swift) already read machine identifiers, though simulator hardware needs special handling. The separate entitlement question in [STU-221](https://linear.app/kve/issue/STU-221) concerns the system-assigned device name. The chosen design works without that entitlement.
 
 ## Shared decisions
 
-- The owner chose an editable model-based name, a familiar label for known hardware and the raw identifier for unknown hardware. Existing records and revisions own their author. Existing places that display devices use the same names. Inspection of stored and exported records covers new author fields.
-- Use `RecordingDeviceID` throughout. The field identifies the role of recorder, editor or target. Store IDs with data. Resolve names on read through the existing device registry.
-- Use the [versioning and rollout rules](#versioning-and-rollout) for each independently shipped change. Keep the existing removal, generation and store-notification contracts. [WhereCore contracts](../../Where/WhereCore/AGENTS.md)
-- Keep the hardware identifier with the global installation profile through a field in the existing device metadata table. The immutable profile can then match a profile already synced from the old phone. Nickname edits keep their existing generation boundaries.
-- Use the owner's single-phone assumption only to fill absent information in an offline archive. The importing installation's identity and GPS consent belong to the destination. Existing IDs, timestamps, tombstones, notes and evidence bytes travel with their original records.
+Store a `RecordingDeviceID` in the field for each role. An edit can arrive before its device profile, or even before the sample it corrects. Keeping the ID lets the [device registry](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) resolve the name later. It also keeps flight grouping and removal cutoffs tied to the recorder when someone edits on a different device.
+
+One decision changed during review. On December 2 the owner accepted concurrent nickname edits resolving to the last write. [Plan 02](02-device-names.md) explains why the merged profile keeps only the current nickname. Someone inspecting a correction can identify the editor, but cannot reconstruct the name displayed at the time or who made each rename.
+
+Replace gives the imported dataset a new generation under the importing installation. That lets Where distinguish it from older records still arriving over sync. A Merge can turn the destination's default regions into saved choices. [Plan 03](03-action-attribution.md) explains which new rows belong to the importer. Existing observations keep their original IDs, timestamps and evidence. See the [WhereCore contracts](../../Where/WhereCore/AGENTS.md).
 
 ## Versioning and rollout
 
-| Boundary | On main at `a6b213ebe` | What each implementation changes |
-| --- | --- | --- |
-| Opening shared history | The last entry in `DataModelVersion.changes` sets `current`. Entry 2 explains why visits to Canadian provinces and territories require an update. Baseline is 1. | For each incompatible release, append the next version with a user-facing reason from the WhereCore string catalog. Preserve prior entries and their reasons. [Version history](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [String catalog](../../Where/WhereCore/Sources/Resources/Localizable.xcstrings) |
-| Importing a ZIP | `BackupArchive.currentFormatVersion` and the Ruby upgrader target 8. The importer checks the envelope before decoding the payload. | Advance the archive format when an older app cannot restore the exported data losslessly. Extend the offline conversion in the same change, including for ZIPs moved between accounts. [Archive history](../../Where/WhereCore/BACKUP_FORMAT.md) · [Upgrader](../../Where/Tools/upgrade-backup.rb) |
+The two version numbers in the table protect different readers. At approval, shared data was at 2 for Canadian subdivisions and ZIPs were at 8. Each change added its own localized reason to the [shared version history](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and [catalog](../../Where/WhereCore/Sources/Resources/Localizable.xcstrings). The [archive reader](../../Where/WhereCore/Sources/Backup/BackupArchive.swift) accepts only the current format. The [offline converter](../../Where/Tools/upgrade-backup.rb) brings supported earlier files directly to it. See the [format history](../../Where/WhereCore/BACKUP_FORMAT.md).
 
-With this base and separate releases, 01 takes shared data from **2 to 3** and archives from **8 to 9**. The next release for 02 would use **4 and 10**. Read both histories again at implementation time so another release can take the next number.
+An eligible recorder publishes the minimum shared version and the translations of its reason together. An older reader blocks when it observes that version. Its receipt keeps the explanation for offline relaunch. It prefers the reader's language, then English, then generic update instructions. Local access also checks the saved minimum. A disconnected reader may continue until it learns of the increase. Bring all participating installations onto builds that understand the check before advancing the account. See [data compatibility](../../Where/WhereCore/README.md#data-compatibility).
 
-In CloudKit, the eligible recording device publishes the higher version and all bundled translations of its reason in one conditional save. An older reader that observes the new version blocks access and caches the version and reason in its receipt. The lockout uses the reader’s preferred language, falls back to English, and uses the standard update message if the reason is unavailable. A local-only installation verifies the build’s version against its durable floor. [Compatibility contract](../../Where/WhereCore/README.md#data-compatibility)
+The following release checks remain open. Simulator tests exercised different arrival orders and synthetic restores. They cannot show that CloudKit transports the new fields.
 
-Before distributing a cloud-enabled recorder build, exercise its new mirrored fields in CloudKit Development and verify that the control record carries the version and reason. Confirm the fields exist in Production, deploying any additions before rollout. Bring participating installations onto a gate-aware build before the recorder advances their account. A disconnected reader can continue under its last verified version until it observes the higher floor. [CloudKit rollout and device validation](../../Where/Where/README.md#cloudkit-rollout-and-device-validation)
+1. Follow [CloudKit device validation](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) with a test account. Use `./Where/install --cloudkit --device <paired-device-ID>` on each installation. Exercise fields from **all three** changes, including the saved action authors in shared version 5.
+2. Enable recording and Always permission on the active phone. Verify its Development control record publishes version 5 and the reason. Check the older reader's lockout and cached explanation.
+3. Admit a matching tablet with recording off. Let it receive the phone's GPS history, rename a device and correct a point. After sync back to the phone, check the label and export. The raw point must name the phone and its correction must name the tablet. Record builds, environment and result.
+4. Inspect the mirrored Development fields. Verify or deploy additions in Production before distributing a recorder. For the owner's history, follow the [export and recovery steps](01-location-provenance.md#recovery).
 
 ## Questions and resolutions
 
+The owner answered all four questions on November 20. Each answer shaped the merged work.
+
 ### Q-01
 
-**Closed · R-01.** Asked and answered by the owner November 20. Show the model name at setup and let the owner accept or edit it. An empty nickname uses the displayed model. Incorporated in the [setup steps and tests](02-device-names.md#steps) for fresh installs, restore and rejoin.
+**Closed · R-01.** Setup should offer a name the owner can accept or edit. Leaving it blank uses the model. [Setup and registration](02-device-names.md#steps) keep that choice separate from recording permission.
 
 ### Q-02
 
-**Closed · R-01/R-02.** Asked and answered by the owner November 20. Use a familiar label such as “iPhone 15 Pro” for a known identifier and the identifier itself for an unknown model. The [naming plan](02-device-names.md) covers known, unknown, duplicate and removed devices.
+**Closed · R-01, R-02.** Prefer a familiar model name such as “iPhone 15 Pro”. Show an unknown identifier verbatim. [Plan 02](02-device-names.md) also covers older profiles that lack the identifier.
 
 ### Q-03
 
-**Closed · R-05/R-07.** Asked and answered by the owner November 20. Record the author alongside each edit, event or location Where already keeps. The [action inventory](03-action-attribution.md#coverage-inventory) assigns those records and preserves existing deletion and conflict-resolution behavior. A unified audit table or a new history screen would exceed the requested scope.
+**Closed · R-05, R-07.** Identify the author on the records Where already retains. The [inventory](03-action-attribution.md#coverage-inventory) applies that rule to replacements, clears and deletions. The December nickname decision limits the profile to its current name.
 
 ### Q-04
 
-**Closed · R-06 · resolved November 20.** Where should historical attribution be repaired? The owner specified an external upgrade for their one phone. The backup contract confirms strict current-format loading. Incorporated into R-06, X-01 and the upgrade acceptance criteria in [01](01-location-provenance.md). Known IDs survive and ambiguous archives require an explicit source identity.
+**Closed · R-06, X-01.** Repair the owner's history in a separate copy of the ZIP. Preserve known IDs. If the archive does not identify a single source for the missing values, require an explicit choice. [Plan 01](01-location-provenance.md) explains the mapping.
 
 ## Plan review and handoff
 
-Reviewed November 20, 2026 against `1b04fdd2c`. The review traced all seven requirements, compared the two ready plans with their write, restore and name-resolution paths, and checked the later outline against the owner’s retention decision.
+The [implementation records for the three changes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-20-where-device-attribution) preserve the original test selections and commands for checking the architecture and string catalogs.
 
-- Same-ID profile changes would conflict with a generic profile already in CloudKit. Plan 02 preserves the profile and adds model information to existing metadata. Its restore test starts with that profile already present.
-- A permanent capture-ID conflict could otherwise keep re-entering the retry queue. Plan 01 distinguishes this failure from a transient save error. Its year-clear case also checks that a retained reset identifies the editor even after the raw fix is deleted.
-- November 27, 2026. Rechecked all three plans against merged main `a6b213ebe`. The November 20 version instructions are superseded. Each incompatible release now appends its own localized reason to the shared-data history. The archive upgrade covers v8 and both v7 paths, with a manual-only Ontario fixture to catch lost region IDs or invented device records. The live verification uses a CloudKit-enabled Development build.
-- **Readiness.** 01 and 02 are ready in order. 03 is an outline awaiting their implementation evidence. All product questions are closed.
-- **Validation on November 27.** Checked relative links and anchors, dependency order and referenced test suites against the merged tree. `./test` passed its architecture and host checks and selected zero affected iOS bundles. The backup upgrader passed 16 tests and 61 assertions. Runtime acceptance of the proposed changes, including the two-device CloudKit check, awaits implementation.
+The November 20 review traced all seven requirements. It found three cases worth testing early. A permanent GPS conflict could block later retries, a year clear could leave a reset after deleting the fix, and an old generic profile might already exist at the destination. Plans 01 and 02 addressed those cases.
 
-Implementation awaits a separate request. [Planning PR #547](https://github.com/kyleve/Stuff/pull/547)
+On November 27 the review updated the starting versions, required a reason for each increase and added both v7 archive shapes and a v8 Ontario fixture. It checked links, dependencies and test references. At that planning stage `./test` passed architecture and host checks and selected zero iOS bundles. The upgrader passed 16 tests with 61 assertions. The approved planning revision was `41b1b116b`. The team found no outstanding review threads on #547 at execution.
+
+Plans 01 and 02 were ready in order. Their restore results informed 03. Each numbered plan records its implementation checks and subsequent review changes. The remaining handoff is [release validation](#versioning-and-rollout).

@@ -28,11 +28,12 @@ class ShardHydrationTests(unittest.TestCase):
         self.git(self.seed, "init", "-b", "fixture")
         self.git(self.seed, "lfs", "install", "--local")
         (self.seed / ".gitattributes").write_text("*.png filter=lfs -text\n")
-        (self.seed / "Project.swift").write_text("""
-            unitTests(name: "ModuleSnapshotTests", sources: [
-              "Module/SnapshotTests/**", "Additional/SnapshotTests/**",
-            ]),
-            unitTests(name: "OtherSnapshotTests", sources: ["Other/SnapshotTests/**"]),
+        (self.seed / "Tests").mkdir()
+        (self.seed / "Tests/Project.swift").write_text("""
+            unitTests(name: "ModuleSnapshotTests", sources: .paths([
+              "//Module/SnapshotTests/**", "//Additional/SnapshotTests/**",
+            ])),
+            unitTests(name: "OtherSnapshotTests", sources: .paths(["//Other/SnapshotTests/**"])),
         """)
         nested = "Additional/SnapshotTests/Nested ü"
         self.add_suite(nested, "NewTests")

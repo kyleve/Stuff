@@ -11,27 +11,43 @@ from typing import Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 from grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from xcode_results import test_cases
-from repository import repository_root
+from repository import PROJECT_MANIFESTS, TEST_PROJECT_MANIFEST, repository_root
 from test_selection import (
     Graph,
+    declarations,
     describe,
+    read_package,
+    read_projects,
     repository_selection,
 )
 
 
+def project_checkout(project: Optional[Path]) -> Optional[Path]:
+    """Either workspace manifest selects its checkout. Other files are standalone fixtures."""
+    if project is None:
+        return repository_root(__file__)
+    try:
+        root = repository_root(project)
+    except FileNotFoundError:
+        return None
+    return root if project.resolve().relative_to(root) in PROJECT_MANIFESTS else None
+
+
 def snapshot_bundles(project_text: str) -> list[str]:
-    return sorted(set(re.findall(r'name:\s*"(\w+SnapshotTests)"', project_text)))
+    return sorted(
+        name for name in declarations(project_text) if name.endswith("SnapshotTests")
+    )
 
 
 def affected_bundles(
     changed: Sequence[str],
     package: Mapping[str, object],
-    project_text: str,
+    *projects: str,
 ) -> list[str]:
     """Compatibility entry point for callers with an explicit changed-path list."""
     if not changed:
         return []
-    return Graph.read(package, project_text).select(list(changed))["selected"]
+    return Graph.read(package, *projects).select(list(changed))["selected"]
 
 
 def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> list[str]:
@@ -59,7 +75,7 @@ def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> li
 def failure_report(
     document: Mapping[str, object],
     result_path: str,
-    project: Path = Path("Project.swift"),
+    project: Optional[Path] = None,
     manifest: Optional[Path] = None,
 ) -> str:
     failures = [case for case in test_cases(document) if case.result == "failed"]
@@ -67,7 +83,7 @@ def failure_report(
     if any(case.bundle == GROUPED_BUNDLE for case in failures):
         try:
             owners = GroupedTestSuites.from_manifest_or_repository(
-                project.resolve().parent, manifest
+                repository_root(project or __file__), manifest
             ).owners
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(
@@ -293,10 +309,10 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     timing.add_argument("status", nargs="?", type=int, default=0)
 
     snapshots = subparsers.add_parser("snapshot-bundles")
-    snapshots.add_argument("--project", type=Path, default=Path("Project.swift"))
+    snapshots.add_argument("--project", type=Path)
 
     affected = subparsers.add_parser("affected-bundles")
-    affected.add_argument("--project", type=Path, default=Path("Project.swift"))
+    affected.add_argument("--project", type=Path)
 
     selection = subparsers.add_parser("selection")
     selection.add_argument("--base", default="origin/main")
@@ -305,10 +321,11 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         "--format", choices=("text", "json", "execution"), default="text"
     )
     selection.add_argument("--skip-architecture", action="store_true")
+    selection.add_argument("--skip-rule-tests", action="store_true")
     selection.add_argument("--skip-host-tests", action="store_true")
 
     filters = subparsers.add_parser("grouped-filters")
-    filters.add_argument("--project", type=Path, default=Path("Project.swift"))
+    filters.add_argument("--project", type=Path)
     filters.add_argument("--manifest", type=Path)
 
     progress = subparsers.add_parser("progress")
@@ -336,7 +353,9 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             payload["scheme"] = options.scheme
         print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
     elif options.command == "snapshot-bundles":
-        print("\n".join(snapshot_bundles(options.project.read_text())))
+        root = project_checkout(options.project)
+        project = root / TEST_PROJECT_MANIFEST if root else options.project
+        print("\n".join(snapshot_bundles(project.read_text())))
     elif options.command == "selection":
         try:
             report = repository_selection(
@@ -346,41 +365,45 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             print(f"error: cannot resolve affected tests: {error}", file=sys.stderr)
             print("Use an explicit scope: ./test --everything", file=sys.stderr)
             return 2
-        if options.skip_architecture:
-            report["independent_checks"].remove("architecture")
+        architecture_checks = {"architecture", "architecture rules"}
+        report["independent_checks"] = [
+            check
+            for check in report["independent_checks"]
+            if not (options.skip_architecture and check in architecture_checks)
+            and not (options.skip_rule_tests and check == "architecture rules")
+            and not (options.skip_host_tests and check not in architecture_checks)
+        ]
         if options.skip_host_tests:
+            for name in report["host_tests"]:
+                del report["reasons"][name]
             report["host_tests"] = []
-            report["independent_checks"] = [
-                check
-                for check in report["independent_checks"]
-                if check == "architecture"
-            ]
+            if not report["selected"] and report["mode"] == "affected":
+                report["mode"] = "empty"
         if options.format == "json":
             print(json.dumps(report, indent=2, ensure_ascii=True))
         elif options.format == "execution":
             if report["fallback_reason"]:
                 print("warning: " + report["fallback_reason"], file=sys.stderr)
+            for check in report["independent_checks"]:
+                print("check:" + check)
+            for name in report["host_tests"]:
+                print(name)
             if report["mode"] == "full":
                 print("--everything")
             else:
-                print("\n".join(report["selected"] + report["host_tests"]))
+                print("\n".join(report["selected"]))
         else:
             print(describe(report))
     elif options.command == "affected-bundles":
         changed = [line for line in sys.stdin.read().splitlines() if line.strip()]
         if not changed:
             return 0
-        package = json.loads(
-            subprocess.run(
-                ["swift", "package", "dump-package"],
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout
-        )
         try:
-            selected = affected_bundles(changed, package, options.project.read_text())
-        except ValueError as error:
+            root = project_checkout(options.project)
+            projects = read_projects(root) if root else [options.project.read_text()]
+            package = read_package(root or Path.cwd())
+            selected = affected_bundles(changed, package, *projects)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
             print(error, file=sys.stderr)
             return 2
         print("\n".join(selected))
@@ -389,7 +412,7 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         try:
             if any(item.partition("/")[0] != GROUPED_BUNDLE for item in identifiers):
                 suites = GroupedTestSuites.from_manifest_or_repository(
-                    options.project.resolve().parent, options.manifest
+                    repository_root(options.project or __file__), options.manifest
                 )
                 identifiers = grouped_filters(identifiers, suites)
             print("\n".join(identifiers))

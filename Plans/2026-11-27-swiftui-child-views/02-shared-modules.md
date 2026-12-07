@@ -1,58 +1,100 @@
-# 02 — Shared modules
+# 02 · Keep shared controls usable when their parents change
 
-**Status** · complete
+**Status** · complete. This work followed the [Installer pilot](01-installer-pilot.md)
+and applies the [shared requirements and exclusions](README.md#stories-and-requirements)
+to the rest of the shared packages, including previews and test hosts.
 
-Depends on [01 — Installer pilot](01-installer-pilot.md). See the [overview](README.md) for requirements and the [audit](audit.md) for file and symbol locations.
+Open a row in Inspector, cancel deletion, go back and load another page.
+The row can disappear while the detail screen is open. If the row owned
+selection or the loaded pages, returning could lose the table's place.
+The migration gave the row a name and left that state on the table.
+The same decision comes up in browsers, drawing surfaces and capture tests.
 
-## Outcome and scope
+The linked reviews below record each group of changes. All four groups
+landed together in [PR #593](https://github.com/kyleve/Stuff/pull/593).
+Measurements and checks describe that implementation.
 
-Apply R-01 to the remaining `Shared/` rows, including the rest of InstallerKitUI, previews, test fixtures and support code. R-02 preserves who owns state, effects and public entry points. R-03 requires a disposition and verification evidence for each reviewed surface. X-01 excludes product and public API changes. X-02 excludes permanent lint. The pilot owns `AppUpdatesView.swift` and `UpdateBuildSummary.swift`.
+## Inspector and Periscope keep their place
 
-## Boundaries to review
+[EntityTableView](../../Shared/Inspector/Sources/EntityTableView.swift)
+holds the loaded rows, filter, page count and current selection. Its
+[17-line row button](../../Shared/Inspector/Sources/EntityTableContent.swift)
+receives a row and a selection callback. The labels, padding, plain style and
+hit shape move together, so the full row stays tappable. The pinned column
+headers still belong to the grid. The 21-line
+[related row button](../../Shared/Inspector/Sources/RelatedRowButton.swift)
+has its own file.
 
-| Area | Extraction and verification |
-| --- | --- |
-| InstallerKitUI and Broadway | Start with `UpdateBuildRow.version` at five lines. Check the existing browser and build-detail snapshots. Inspect the inline stack in BroadwayCatalog’s `ContentView` and the hosted BroadwayUI fixtures. BroadwayCatalog’s empty test suite provides no rendering evidence. |
-| Inspector and PeriscopeTools | `EntityTableView.cellRow` returns a 17-line button. Extract the complete row control with its selection callback, column labels, hit shape, padding and plain button style. Keep `selectedRow` and paging on the table. `InspectorSnapshotTests` covers the sidebar and entity list. Exercise tapping the table row to open its detail and loading the next page. Verify PeriscopeViewer’s search, filters and navigation using hosted behavior checks and the production viewer. |
-| Flyover and LifecycleKitUI | `FlyoverConnectorCanvas.connector` measures 39 lines. Preserve the vector drawing and deferred loading of screen content. Use the connector geometry and Flyover snapshot suites. Exercise LifecycleContainer’s ready reveal and gate failure in its hosted suite. The warmed destination must retain one identity through reveal. |
-| SnapshotKit, SnapshotKitTesting and shared fixtures | Review `SnapshotCase.framed` and the native-bar fixture in `SnapshotImageRenderingTests`. Preserve configuration-specific frames, fixture mounts and capture hooks. Run the affected capture or hosting suites. Check remaining shared paths, including LifecycleKit and Periscope test hosts, against the inventory. |
+Opening a confirmation and agreeing to delete are two different actions.
+[InspectorDeleteButton](../../Shared/Inspector/Sources/InspectorDeleteButton.swift)
+keeps the destructive action inside the native dialog. The
+[sidebar](../../Shared/Inspector/Sources/InspectorSidebar.swift) has a
+different reason to keep two button expressions together. One control
+switches between mutually exclusive choices for the next launch.
 
-## Refinement and acceptance
+[PeriscopeViewer](../../Shared/Periscope/PeriscopeTools/Sources/Viewer/PeriscopeViewer.swift)
+keeps its store, search, filters, destinations and export presentation.
+The nearby span and export buttons request those actions. Both modules'
+hosted tests use the same accessibility support to activate real controls.
 
-Use the [small named view inventory](small-named-views.md) to identify existing single-parent children in separate files. Verify their current callers and entry points before choosing the owning file.
+[Review #615](https://github.com/kyleve/Stuff/pull/615) records the behavior
+and image checks. The [Inspector test](../../Shared/Inspector/Tests/EntityTableInteractionTests.swift)
+selected a row, cancelled deletion, returned and paged from two to four rows.
+The [Periscope test](../../Shared/Periscope/PeriscopeTools/Tests/PeriscopeViewerInteractionTests.swift)
+parsed the seeded event from the exported newline-delimited JSON. Separate
+simulator taps opened Span Tree and Span History, returned to Logs and
+exercised filters, search and export.
 
-After the pilot, use its measurements and verification results to choose independently reviewable module batches. For each qualifying button, measure the complete control and keep its action, label, hit testing, accessibility and control modifiers in the named view. Reuse an existing named view when it already owns that button. Recount the enclosing view after extraction. Keep drawing closures, trait mutations and required modifier witnesses at their existing API boundary. Each batch identifies the concrete inputs and callbacks that preserve ownership.
+## Installer shares routes and notices
 
-Accept a batch when every confirmed issue has been fixed and its rendering and interaction checks pass. Record the final control type and file for each qualifying button. A label-only extraction leaves the control finding open. For overlapping inventory entries, reference the completed control. Record the ownership reason for any already-compliant site, and the observed host behavior for paths outside automated coverage.
+The [browser test](../../Shared/InstallerKitUI/Tests/UpdateBrowserViewTests.swift)
+follows the same typed routes to history and individual builds as the app.
+Keeping those destinations intact let the migration reorganize the rows
+without changing navigation or the preview entry points.
 
-## Execution and verification
+[UpdateBuildRow](../../Shared/InstallerKitUI/Sources/UpdateBuildRow.swift)
+and [UpdateChangeLink](../../Shared/InstallerKitUI/Sources/UpdateChangeLink.swift)
+each measured 22 lines and got their own files. The ten-line history link
+and nine-line workflow row stayed beside their parents. Several callers
+use the short commit row, notice and check button, so they remain shared.
 
-| Slice and source | Ownership and verification |
-| --- | --- |
-| Installer browser and build detail, `Shared/InstallerKitUI` | Reconcile the pilot files first. Five remaining baseline helper bodies belong to `InstallerBrowserPreview.navigation` (5), `UpdateBrowserView.Route.destination` (6), `UpdateBuildRow.version` (5), `UpdateHero.artwork` (14) and `UpdateInstalledBuild.commit` (6). Inspect complete expressions in Changes, History, BuildView and Channels. Preserve typed navigation and DEBUG preview mounts. The existing two-consumer `UpdateCheckButton` stays shared. Use `UpdateBrowserViewTests` and browser, build, history and AppUpdates snapshot suites. Add `UpdateFailureCardSnapshotTests` when touching that card. |
-| Tables and inspector browser, `Shared/Inspector` | Give the whole 17-line `EntityTableView.cellRow` button its row data and selection callback. Table owns paging and selected row. Preserve pinned headers and native deletion confirmation. `InspectorSwiftDataPaginationTests` covers page results and `InspectorSnapshotTests` covers the sidebar/entity list. Exercise row → detail → return, a next-page load and any changed cancel/confirm controls in the mounted table. |
-| Log viewer, `Shared/Periscope/PeriscopeTools` | Partition tree/hierarchy navigation from trace, detail, search, filters and export. Keep expanded nodes, selection and destinations on their mounted owners. Use the affected `LogHierarchyViewHostingTests`, `SpanTreeViewHostingTests`, `LogTraceViewHostingTests`, `ScopeEventsViewHostingTests` or `SpanHistoryViewHostingTests`, together with `PeriscopeViewerSnapshotTests`. |
-| Flyover and lifecycle, `Shared/Flyover`, `Shared/LifecycleKitUI` | Inspect `FlyoverConnectorCanvas.connector` (39), drawing geometry and the surrounding rendered component. Canvas drawing callbacks take a graphics context. Preserve the warmed lifecycle destination's identity through reveal and gate failure. Select `FlyoverConnectorGeometryTests`, `FlyoverCanvasViewTests`, `FlyoverSnapshotTests`, `LifecycleContainerTests` or `LifecycleReadyRevealStateTests` for the touched owner. |
-| Shared harnesses and Broadway, remaining `Shared/` | Reconcile roots, fixtures and small single-parent views by module. Keep `SnapshotCase.framed` configuration and capture hooks on their APIs. Use `SnapshotCaseTests`, `SnapshotImageRenderingTests` and `BRootViewTests` for their corresponding components. Exercise a changed BroadwayCatalog screen in its app. The empty catalog suite establishes no rendered result. |
+[Review #601](https://github.com/kyleve/Stuff/pull/601) records 13 passing
+Installer behavior tests and five passing image tests on iPhone 17. The
+images cover the page, browser, build detail, history and failure card.
 
-Apply each slice against its recorded parent. Format and remeasure its complete children, then exercise the named behavior and image suites through `./test --record never --only <bundle>/<suite>`. Compare any failure against the parent before publication. Resume with the first unverified slice and reconcile its paths against the original inventories.
+## Capture fixtures have layout behavior of their own
 
-### Installer build browser
+Moving preview setup into a child can change when a fixture is created or
+where a measurement sees its frame. [SnapshotCase](../../Shared/SnapshotKit/Sources/SnapshotCase.swift)
+kept lazy construction, trait application and capture readiness. Its
+16-line frame lives in the same file. The grid still measures each image.
+The seven-line accessibility button carries its action, label, padding
+and frame. The 13-line [native bar fixture](../../Shared/SnapshotKitTesting/Tests/SnapshotImageRenderingTests.swift)
+stays with the tests that need a real tab bar, navigation stack and scroller.
 
-UpdateBuildRow and UpdateChangeLink each have 22-line bodies in their own files. The 10-line history link and nine-line workflow row live beside their parents. The six-line commit row and five-line notice each have several callers. The browser, history and build destinations use the same typed routes in production and the hosted test. All 13 Installer behavior tests and five snapshot tests passed on iPhone 17 with recording disabled. The final helper recount for this module found zero qualifying opaque child helpers.
+[Review #606](https://github.com/kyleve/Stuff/pull/606) records passing
+SnapshotKit, accessibility, native rendering and large capture tests.
+All ten additional grid placement, wrapping and reference image round-trip
+checks passed on iPhone 18 Pro.
 
-### Snapshot preview and capture fixtures
+## Drawing, launch and the catalog
 
-SnapshotCase keeps lazy preview construction, trait application and capture readiness. Its 16-line preview frame shares the file. The grid keeps its per-image geometry capture. The seven-line centered accessibility button owns its action, original label, padding and frame. The native bar fixture now measures 13 lines and stays with the tests that exercise its actual tab, stack and scrolling geometry.
+Flyover can name its [39-line connector](../../Shared/Flyover/Sources/FlyoverConnector.swift)
+while keeping the drawing callback where it receives a graphics context.
+Fit All, Reset All and Render Preview stay beside their parents. The control
+bar and overview remain available to the snapshot tests.
 
-### Flyover, Broadway Catalog and lifecycle
+[LifecycleContainer](../../Shared/LifecycleKitUI/Sources/LifecycleContainer.swift)
+can prepare a destination behind a launch screen. Recreating it when the
+screen clears would discard that preparation. The destination stays mounted
+through the reveal. Broadway's catalog similarly keeps its eight-line home
+view beside the app, and its [scroll fixture](../../Shared/Broadway/BroadwayUI/Tests/BScrollPositionTests.swift)
+keeps the six-line target rows with the test.
 
-The complete Fit All, Reset All and Render Preview buttons live with their Flyover parents. The 39-line connector owns its file. FlyoverControlBar and FlyoverOverview remain visible to their snapshot harness. Broadway Catalog keeps its eight-line home view beside the app and the scroll fixture keeps its six-line target rows. LifecycleContainer keeps one mounted destination across readiness and gate transitions.
+[Review #609](https://github.com/kyleve/Stuff/pull/609) records passing
+Flyover canvas, connector geometry and image checks, the Broadway scroll
+test and LifecycleKitUI tests. The catalog had no rendering test. Launching
+it on the iPhone 17 Pro simulator showed the title and theater masks.
 
-### Inspector selection and log viewer
-
-Inspector’s 17-line table row owns selection, hit shape and plain style. RelatedRowButton measures 21 lines and owns its file. InspectorLaunchButton keeps its two mutually exclusive next-launch actions. The log viewer keeps its store, search, filters, routing and export presentation. Its complete span-navigation and export buttons remain with their parent. Both modules use the same test-only accessibility traversal to activate mounted SwiftUI controls. The mounted Inspector test selected a row, cancelled native deletion, returned to the list and paged from two to four rows. Native simulator taps opened Span Tree and Span History, returned to Logs and exercised the filter and search. The export test parsed the seeded record from the NDJSON sheet.
-
-### Publication and acceptance
-
-The source changes and owning verification are published for review. The implementation PRs for the closing batches are [#601](https://github.com/kyleve/Stuff/pull/601), [#609](https://github.com/kyleve/Stuff/pull/609), [#606](https://github.com/kyleve/Stuff/pull/606), [#615](https://github.com/kyleve/Stuff/pull/615).
+No shared-module work remains. See the [merge measurements](README.md#implementation-audit)
+for the repository totals.

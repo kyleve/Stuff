@@ -168,15 +168,9 @@ public actor DataIssueScanner: WhereShutdownable {
                 let issues = Self.sortIssues((unexplainedIssues + gpsIssues).filter {
                     !reads.dismissedIssueIDs.contains($0.id)
                 })
-                let deadlines = reviews.flatMap(\.flights).flatMap { flight in
-                    [
-                        flight.reassessment.scheduledDate,
-                        flight.lastObservationAt.addingTimeInterval(
-                            GPSCorrectionPolicy.Presentation.liveNoticeRetentionInterval,
-                        ),
-                    ]
-                    .compactMap(\.self).filter { $0 > currentDate }
-                }
+                let deadlines = reviews.flatMap(\.flights)
+                    .compactMap(\.reassessment.scheduledDate)
+                    .filter { $0 > currentDate }
                 return DataIssueScanResult(
                     revision: UUID(),
                     issues: issues,

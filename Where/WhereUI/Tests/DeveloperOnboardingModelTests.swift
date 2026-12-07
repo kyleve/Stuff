@@ -3,7 +3,7 @@
     import LifecycleKit
     import TestHostSupport
     import Testing
-    import WhereCore
+    @_spi(Testing) import WhereCore
     @testable import WhereUI
 
     @MainActor
@@ -21,6 +21,9 @@
             #expect(!preview.model.hasOnboarded)
             #expect(!preview.model.hasConfirmedRecordingChoice)
             let flow = makeFlow(preview, gate: handle)
+            #expect(flow.deviceName == "iPhone 15 Pro")
+            #expect(flow.installationContext.currentDevice.id != CurrentRecordingDevice.preview.id)
+            flow.deviceName = "Travel\nPhone"
             flow.selectTheme(.alternate, using: preview.model)
             flow.selection.toggle(.california)
             await flow.discoverRecordingDevices(using: preview.model)
@@ -31,6 +34,11 @@
             let scope = try #require(preview.model.activeScope)
             #expect(preview.model.hasOnboarded)
             #expect(preview.model.hasConfirmedRecordingChoice)
+            let devices = try await scope.services.recording.devices()
+            let currentDevice = devices.first(where: \.isCurrentDevice)
+            let device = try #require(currentDevice)
+            #expect(device.device.displayName == "Travel Phone")
+            #expect(device.device.hardwareModelIdentifier == "iPhone16,1")
             #expect(preview.model.theme == .alternate)
             #expect(try await scope.services.primaryRegions().map(\.region) == [.california])
             #expect(await scope.services.ingestor.authorizationStatus() == .always)
@@ -166,7 +174,12 @@
         @Test func privacyDisclosureUsesTheInjectedProcessConfiguration() {
             let diagnostics = DiagnosticReportingConfiguration.defaults(isDebugBuild: false)
             let preview = DeveloperOnboardingModel(
-                deviceKind: .tablet,
+                device: CurrentRecordingDevice(
+                    id: RecordingDeviceID(rawValue: UUID()),
+                    systemName: "iPad",
+                    kind: .tablet,
+                    hardwareModelIdentifier: "iPad99,7",
+                ),
                 diagnostics: diagnostics,
                 now: { PreviewSupport.referenceNow },
             )
@@ -176,7 +189,7 @@
 
         private func makePreview() -> DeveloperOnboardingModel {
             DeveloperOnboardingModel(
-                deviceKind: .phone,
+                device: .preview,
                 diagnostics: .defaults(isDebugBuild: true),
                 now: { PreviewSupport.referenceNow },
             )

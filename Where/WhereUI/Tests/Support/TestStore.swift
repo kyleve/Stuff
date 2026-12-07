@@ -26,7 +26,7 @@ struct RecordingDeviceSaveFailure: Error, Equatable {}
 /// - `enableFirstSamplesGate()` suspends the first `samples(in:)` call until
 ///   the test releases it, so two `refresh()`es can be forced to complete out
 ///   of order (the stale-year race).
-/// - `gateRecordingDevices(afterCalls:)` suspends a selected device read after
+/// - `gateNextProfileRead(with:)` suspends a profile read after
 ///   capturing its result, so a committed change can race an initial load.
 /// - `failNextRecordingDeviceWrite()` makes one Devices save fail without
 ///   contaminating later retry assertions.
@@ -79,10 +79,8 @@ actor TestStore: WhereStore {
     private var gate: CheckedContinuation<Void, Never>?
     private var arrival: CheckedContinuation<Void, Never>?
 
-    private var recordingDeviceCallsBeforeGate: Int?
-    private var recordingDevicesGateReached = false
-    private var recordingDevicesGate: CheckedContinuation<Void, Never>?
-    private var recordingDevicesArrival: CheckedContinuation<Void, Never>?
+    private var nextProfileReadGate: OperationGate?
+    private var nextRecordingDevicesReadGate: OperationGate?
 
     private var nextPlanningOperationGate: OperationGate?
     private var nextPlannedStayWriteGate: OperationGate?
@@ -118,25 +116,18 @@ actor TestStore: WhereStore {
         gate = nil
     }
 
-    /// Gates the device read after `calls` earlier reads have completed.
-    func gateRecordingDevices(afterCalls calls: Int) {
-        precondition(calls >= 0)
-        recordingDeviceCallsBeforeGate = calls
-        recordingDevicesGateReached = false
-    }
-
-    func awaitRecordingDevicesGate() async {
-        guard !recordingDevicesGateReached else { return }
-        await withCheckedContinuation { recordingDevicesArrival = $0 }
-    }
-
-    func releaseRecordingDevicesGate() {
-        recordingDevicesGate?.resume()
-        recordingDevicesGate = nil
+    func gateNextProfileRead(with gate: OperationGate) {
+        precondition(nextProfileReadGate == nil)
+        nextProfileReadGate = gate
     }
 
     func failNextRecordingDeviceWrite() {
         shouldFailNextRecordingDeviceWrite = true
+    }
+
+    func gateNextRecordingDevicesRead(with gate: OperationGate) {
+        precondition(nextRecordingDevicesReadGate == nil)
+        nextRecordingDevicesReadGate = gate
     }
 
     func failManualDays() {
@@ -269,41 +260,33 @@ actor TestStore: WhereStore {
     }
 
     func recordingDevices() async throws -> [RecordingDevice] {
-        let devices = try await backing.recordingDevices()
-        guard let calls = recordingDeviceCallsBeforeGate else { return devices }
-        guard calls == 0 else {
-            recordingDeviceCallsBeforeGate = calls - 1
-            return devices
-        }
-
-        recordingDeviceCallsBeforeGate = nil
-        recordingDevicesGateReached = true
-        recordingDevicesArrival?.resume()
-        recordingDevicesArrival = nil
-        await withCheckedContinuation { recordingDevicesGate = $0 }
-        return devices
+        let gate = nextRecordingDevicesReadGate
+        nextRecordingDevicesReadGate = nil
+        await gate?.suspend()
+        return try await backing.recordingDevices()
     }
 
     func recordingDeviceProfiles() async throws -> [RecordingDeviceProfile] {
-        try await backing.recordingDeviceProfiles()
+        let profiles = try await backing.recordingDeviceProfiles()
+        let gate = nextProfileReadGate
+        nextProfileReadGate = nil
+        await gate?.suspend()
+        return profiles
     }
 
     func addRecordingDeviceProfile(_ profile: RecordingDeviceProfile) async throws {
         try await backing.addRecordingDeviceProfile(profile)
     }
 
-    func recordingDeviceMetadataChanges() async throws -> [RecordingDeviceMetadataChange] {
-        try await backing.recordingDeviceMetadataChanges()
-    }
-
-    func addRecordingDeviceMetadataChange(
-        _ change: RecordingDeviceMetadataChange,
+    func setRecordingDeviceNickname(
+        _ nickname: String?,
+        for deviceID: RecordingDeviceID,
     ) async throws {
         if shouldFailNextRecordingDeviceWrite {
             shouldFailNextRecordingDeviceWrite = false
             throw RecordingDeviceSaveFailure()
         }
-        try await backing.addRecordingDeviceMetadataChange(change)
+        try await backing.setRecordingDeviceNickname(nickname, for: deviceID)
     }
 
     func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn] {
@@ -328,6 +311,10 @@ actor TestStore: WhereStore {
 
     func evidence(in interval: DateInterval) async throws -> [Evidence] {
         try await backing.evidence(in: interval)
+    }
+
+    func evidence(withID id: UUID) async throws -> Evidence? {
+        try await backing.evidence(withID: id)
     }
 
     func allEvidence() async throws -> [Evidence] {
@@ -385,8 +372,9 @@ actor TestStore: WhereStore {
     func clear(
         in interval: DateInterval,
         manualDays dayRange: ClosedRange<CalendarDay>,
+        changedBy deviceID: RecordingDeviceID,
     ) async throws {
-        try await backing.clear(in: interval, manualDays: dayRange)
+        try await backing.clear(in: interval, manualDays: dayRange, changedBy: deviceID)
     }
 
     func dismissedIssueIDs() async throws -> Set<DataIssueID> {
@@ -397,8 +385,12 @@ actor TestStore: WhereStore {
         try await backing.allDismissedIssues()
     }
 
-    func setIssueDismissed(_ dismissed: Bool, id: DataIssueID) async throws {
-        try await backing.setIssueDismissed(dismissed, id: id)
+    func setIssueDismissed(
+        _ dismissed: Bool,
+        id: DataIssueID,
+        by deviceID: RecordingDeviceID,
+    ) async throws {
+        try await backing.setIssueDismissed(dismissed, id: id, by: deviceID)
     }
 
     func restoreDismissedIssue(_ issue: DismissedIssue) async throws {

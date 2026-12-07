@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// One day in the month grid: the day number, region-presence dots beneath it,
 /// and a subtle region-tinted "stay" pill behind it that connects to adjacent

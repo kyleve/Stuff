@@ -58,10 +58,23 @@ private struct OnboardingRecordingDeviceIcon: View {
 
 private struct OnboardingRecordingSettings: View {
     @Bindable var flow: OnboardingFlowModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
         VStack(alignment: .leading, spacing: stylesheet.spacing.small) {
+            Text(String(localized: .settingsDevicesName))
+                .accessibilityHidden(true)
+            TextField(
+                String(localized: .settingsDevicesName),
+                text: $flow.deviceName,
+                prompt: Text(flow.installationContext.currentDevice.modelName),
+                axis: dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal,
+            )
+            .textFieldStyle(.roundedBorder)
+            .fixedSize(horizontal: false, vertical: true)
+            .submitLabel(.done)
+            .disabled(flow.installationContext.automaticRecordingEnabled != nil)
             OnboardingRecordingDiscovery(discovery: flow.deviceDiscovery)
             Toggle(
                 String(localized: .settingsDevicesAutomaticRecording),
@@ -70,6 +83,9 @@ private struct OnboardingRecordingSettings: View {
             Text(recordingRecommendation)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if let error = flow.confirmationError {
+                Label(error, systemSymbol: .exclamationmarkTriangle)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(stylesheet.onboarding.padding)

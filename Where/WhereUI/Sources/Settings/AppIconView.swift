@@ -8,30 +8,18 @@ import SwiftUI
 /// (two columns on phones, more on wider displays — see `AppIconLayout`).
 /// Tapping a cell slides a preview panel up from the bottom over the dimmed
 /// grid: the panel's background reflects a light/dark mode you toggle by tapping
-/// the icon, and a Set button applies it. Presented as a sheet from the
-/// Appearance sub-screen, so it owns its navigation bar and a Done button.
+/// the icon, and a Set button applies it. Appearance and Personalization present
+/// the picker as a sheet with its own navigation bar and Done button.
 struct AppIconView: View {
-    @State private var model: AppIconModel
+    @Bindable var model: AppIconModel
     @State private var preview: AppIconOption?
     @State private var previewMode: ColorScheme = .light
     @State private var appearanceToggleTrigger = EventTrigger()
-    @State private var dragOffset: CGFloat = 0
+    @GestureState(resetTransaction: .init(animation: .snappy)) private var dragOffset = CGFloat.zero
     // Seeds user-editable preview state at selection time; that state is not a slice input.
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.stylesheet) private var stylesheet
-
-    @MainActor
-    init(primaryAppIconName: String) {
-        _model = State(initialValue: AppIconModel(
-            primaryAppIconName: primaryAppIconName,
-        ))
-    }
-
-    @MainActor
-    init(model: AppIconModel) {
-        _model = State(initialValue: model)
-    }
 
     private var appIcon: WhereStylesheet.AppIconStyle {
         stylesheet.appIcon
@@ -98,16 +86,14 @@ struct AppIconView: View {
 
     private var dragToDismiss: some Gesture {
         DragGesture()
-            .onChanged { value in
-                dragOffset = value.translation.height
+            .updating($dragOffset) { value, offset, _ in
+                offset = value.translation.height
             }
             .onEnded { value in
                 let shouldDismiss = value.translation.height > 80
                     || value.predictedEndTranslation.height > 200
                 if shouldDismiss {
                     dismissPreview()
-                } else {
-                    withAnimation(.snappy) { dragOffset = 0 }
                 }
             }
     }
@@ -115,7 +101,6 @@ struct AppIconView: View {
     private func select(_ option: AppIconOption) {
         previewMode = colorScheme
         withAnimation(.snappy) {
-            dragOffset = 0
             preview = option
         }
     }
@@ -123,7 +108,6 @@ struct AppIconView: View {
     private func dismissPreview() {
         withAnimation(.snappy) {
             preview = nil
-            dragOffset = 0
         }
     }
 
@@ -353,8 +337,9 @@ private struct AppIconSetButton: View {
                 configurations: .fullContentScreenRepresentative,
                 settle: .immediate,
             ) {
+                let model = AppIconModel.preview()
                 NavigationStack {
-                    AppIconView(model: .preview())
+                    AppIconView(model: model)
                 }
             }
         }

@@ -167,15 +167,15 @@ struct WhereStylesheetTests {
     }
 }
 
-/// Exercises the Where app and widget root across the WhereUI–BroadwayUI boundary.
+/// Exercises the Where app root across the WhereUI–BroadwayUI boundary.
 @MainActor
 struct WhereStylesheetEnvironmentTests {
     @Test func fallsBackToDefaultWithoutAContext() {
         #expect(EnvironmentValues().stylesheet == .default)
     }
 
-    /// Separate BroadwayUI copies in a multi-bundle test host previously caused
-    /// the stylesheet to return its default despite the root's traits.
+    /// Duplicate Broadway key identities once made this lookup return the
+    /// default even after the root supplied a stylesheet.
     @Test func updatesResolvedStylesWithEnvironmentChanges() throws {
         let box = StylesheetProbeBox()
         func content(size: DynamicTypeSize) -> some View {

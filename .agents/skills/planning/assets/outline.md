@@ -9,23 +9,17 @@
 
 ## Intended outcome
 
-[Describe the user-visible result and what would demonstrate success.]
+[Explain the problem a person encounters, the proposed outcome and how they would recognize success. Say what earlier work still needs to establish when it affects that outcome.]
 [For an experiment, describe the decision it must inform and the evidence needed instead of promising a product capability.]
 
 ## User stories and requirements
 
-| Story | Requirement | Intended contribution |
-| --- | --- | --- |
-| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Part of the agreed requirement assigned to this deliverable] |
-
-## Not required and explicitly avoided
-
-[Link applicable X-IDs from the overview and state boundaries specific to this deliverable.]
+[Describe a situation someone will face, what they need to do and which choices are still open. Put lookup IDs in the references below.]
 
 ## Known design and assumptions
 
 [Describe known component boundaries and relevant source paths. Separate observed facts, agreed constraints, and provisional choices.]
-[Include Mermaid flows and Swift pseudocode only to the level supported by current knowledge.]
+[Sketch a known boundary when it clarifies a decision in this outline.]
 [For unresolved design details, state what remains unknown and link the relevant Q-IDs.]
 
 ## Questions and learning needed
@@ -38,6 +32,16 @@
 - Trigger: [Specific earlier deliverable, evidence, or review that makes refinement useful]
 - Evidence needed: [Results needed to choose the design and acceptance checks]
 - Next action: [How to obtain that evidence and develop this plan]
+
+## Requirement references
+
+| Story | Requirement | Intended contribution |
+| --- | --- | --- |
+| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Part of the agreed requirement assigned to this deliverable] |
+
+## Not required and explicitly avoided
+
+[Link applicable X-IDs from the overview and state boundaries specific to this deliverable.]
 
 ## Decisions and revisions
 

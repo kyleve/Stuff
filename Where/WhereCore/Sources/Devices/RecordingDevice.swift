@@ -57,15 +57,14 @@ public enum RecordingDeviceStatus: String, Codable, Sendable, Hashable {
 
 /// Read model for one device assembled from independently synced records.
 ///
-/// The immutable profile, append-only nickname timeline, removal tombstone, and target-owned
-/// check-in have deliberately separate persistence rows. This aggregate is never written back
-/// wholesale:
-/// doing so would let CloudKit's last writer overwrite fields owned by another device.
+/// The profile owns the name. Check-ins report recording status and removal records retire
+/// the installation independently.
 public struct RecordingDevice: Identifiable, Codable, Sendable, Hashable {
     public let id: RecordingDeviceID
     /// Hardware-family fallback captured at registration (for example “iPhone” or “iPad”), not
     /// the user's device name. `nickname` is the synced user-editable display name.
     public let systemName: String
+    public let hardwareModelIdentifier: String?
     public let nickname: String?
     public let kind: RecordingDeviceKind
     public let registeredAt: Date
@@ -83,9 +82,11 @@ public struct RecordingDevice: Identifiable, Codable, Sendable, Hashable {
         lastSeenAt: Date,
         removedAt: Date?,
         status: RecordingDeviceStatus,
+        hardwareModelIdentifier: String? = nil,
     ) {
         self.id = id
         self.systemName = systemName
+        self.hardwareModelIdentifier = hardwareModelIdentifier
         self.nickname = nickname
         self.kind = kind
         self.registeredAt = registeredAt
@@ -94,24 +95,23 @@ public struct RecordingDevice: Identifiable, Codable, Sendable, Hashable {
         self.status = status
     }
 
+    public var modelName: String {
+        RecordingDeviceName.modelName(for: hardwareModelIdentifier, systemName: systemName)
+    }
+
     public var displayName: String {
-        let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return if let trimmed, !trimmed.isEmpty {
-            trimmed
-        } else {
-            systemName
-        }
+        RecordingDeviceName.displayName(nickname: nickname, fallback: modelName)
     }
 
     init(
         profile: RecordingDeviceProfile,
-        nicknameChange: RecordingDeviceMetadataChange?,
         checkIn: RecordingDeviceCheckIn?,
         removal: RecordingDeviceRemoval?,
     ) {
         id = profile.id
         systemName = profile.systemName
-        nickname = nicknameChange?.nickname
+        hardwareModelIdentifier = profile.hardwareModelIdentifier
+        nickname = profile.nickname
         kind = profile.kind
         registeredAt = profile.registeredAt
         lastSeenAt = checkIn?.lastSeenAt ?? profile.registeredAt
@@ -128,7 +128,19 @@ public struct CurrentRecordingDevice: Sendable, Hashable {
     public let systemName: String
     public let kind: RecordingDeviceKind
 
-    public init(id: RecordingDeviceID, systemName: String, kind: RecordingDeviceKind) {
+    public let hardwareModelIdentifier: String?
+
+    public var modelName: String {
+        RecordingDeviceName.modelName(for: hardwareModelIdentifier, systemName: systemName)
+    }
+
+    public init(
+        id: RecordingDeviceID,
+        systemName: String,
+        kind: RecordingDeviceKind,
+        hardwareModelIdentifier: String? = nil,
+    ) {
+        self.hardwareModelIdentifier = RecordingDeviceName.nonblank(hardwareModelIdentifier)
         self.id = id
         self.systemName = systemName
         self.kind = kind
@@ -143,5 +155,6 @@ public struct CurrentRecordingDevice: Sendable, Hashable {
         ),
         systemName: "iPhone",
         kind: .phone,
+        hardwareModelIdentifier: "iPhone16,1",
     )
 }

@@ -12,6 +12,8 @@ public actor DeviceRecordingController: WhereShutdownable {
     private let ingestor: LocationIngestor
     public nonisolated let currentDevice: CurrentRecordingDevice
     private let registeredAt: Date
+    private let initialNickname: String?
+    private let updateShareAuthor: @Sendable (WhereDataGenerationID?) async throws -> Void
     private let now: @Sendable () -> Date
     private let onPolicyChanged: @Sendable () async -> Void
     private let configurationBroadcaster = RecordingConfigurationBroadcaster()
@@ -55,6 +57,9 @@ public actor DeviceRecordingController: WhereShutdownable {
         store: any WhereStore,
         ingestor: LocationIngestor,
         installationContext: InstallationRecordingContext,
+        updateShareAuthor: @escaping @Sendable (WhereDataGenerationID?) async throws
+            -> Void = { _ in
+            },
         now: @escaping @Sendable () -> Date,
         onPolicyChanged: @escaping @Sendable () async -> Void,
     ) {
@@ -69,6 +74,8 @@ public actor DeviceRecordingController: WhereShutdownable {
             currentDeviceID: installationContext.currentDevice.id,
         )
         registeredAt = installationContext.registeredAt
+        initialNickname = installationContext.initialNickname
+        self.updateShareAuthor = updateShareAuthor
         if automaticRecordingEnabled {
             guard let enabledAt = installationContext.recordingEnabledAt else {
                 preconditionFailure("An enabled installation context must carry its consent date.")
@@ -175,13 +182,11 @@ public actor DeviceRecordingController: WhereShutdownable {
         await beginExclusive()
         defer { endExclusive() }
         try requireActive()
-        return try await store.readSnapshot {
-            let devices = try await self.store.recordingDevices()
-            return Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0.displayName) })
-        }
+        let profiles = try await store.recordingDeviceProfiles()
+        return Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0.displayName) })
     }
 
-    /// Append a user-editable nickname change. Empty or whitespace-only input clears it.
+    /// Update the profile nickname. An empty name restores the model fallback.
     public func rename(
         _ deviceID: RecordingDeviceID,
         to nickname: String,
@@ -190,32 +195,17 @@ public actor DeviceRecordingController: WhereShutdownable {
         defer { endExclusive() }
         try requireActive()
         let snapshot = try await storeSnapshot()
-        guard snapshot.profiles.contains(where: { $0.id == deviceID }) else {
+        guard let profile = snapshot.profiles.first(where: { $0.id == deviceID }) else {
             throw RecordingPersistenceError.deviceNotFound(deviceID)
         }
-        let latest = RecordingDevicePolicyResolver.latestMetadata(
-            for: deviceID,
-            field: .nickname,
-            in: snapshot.metadataChanges,
+        let resolvedNickname = RecordingDeviceName.normalizedNickname(
+            nickname,
+            fallback: profile.modelName,
         )
-        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedNickname = trimmed.isEmpty ? nil : trimmed
-        guard latest?.nickname != resolvedNickname else {
-            return try await configurationsLocked(includeRemoved: false)
-        }
-        let change = try RecordingDeviceMetadataChange(
-            id: .init(rawValue: UUID()),
-            deviceID: deviceID,
-            revision: RecordingDevicePolicyResolver.nextRevision(
-                after: latest?.revision,
-                for: deviceID,
-            ),
-            changedAt: now(),
-            changedByDeviceID: currentDevice.id,
-            payload: .nickname(resolvedNickname),
-        )
-        try await store.perform(expectedDataGenerationID: snapshot.generation.id) {
-            try await self.store.addRecordingDeviceMetadataChange(change)
+        if profile.nickname != resolvedNickname {
+            try await store.perform(expectedDataGenerationID: snapshot.generation.id) {
+                try await self.store.setRecordingDeviceNickname(resolvedNickname, for: deviceID)
+            }
         }
         return try await configurationsLocked(includeRemoved: false)
     }
@@ -255,6 +245,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         guard !isRewritePaused else {
             throw RecordingPersistenceError.recordingRewriteInProgress
         }
+        try await updateShareAuthor(nil)
         isRewritePaused = true
         shouldResumeAfterPause = shouldResumeAfterPause || recordingLifecycleStarted
         recordingLifecycleStarted = false
@@ -345,6 +336,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         observationTask = nil
         await ingestor.pause()
         do {
+            try await updateShareAuthor(nil)
             try await ingestor.discardRetryBacklog()
             publishRuntimeState(.removed)
             endExclusive()
@@ -397,26 +389,35 @@ public actor DeviceRecordingController: WhereShutdownable {
         authorization: LocationAuthorizationStatus,
     ) async throws -> RecordingDeviceConfiguration {
         do {
-            let snapshot = try await storeSnapshot()
-            let generation = snapshot.generation
-            let existing = snapshot.profiles.first(where: { $0.id == currentDevice.id })
-            if let existing, let resetAt = snapshot.currentDeviceResetBarrier {
-                try await store.perform(expectedDataGenerationID: generation.id) {
-                    try await self.store.addRecordingDeviceRemoval(RecordingDeviceRemoval(
-                        id: .init(rawValue: UUID()),
-                        deviceID: existing.id,
-                        removedAt: resetAt,
-                        removedByDeviceID: self.currentDevice.id,
-                    ))
-                }
-                return try await reconcileLocked(authorization: authorization)
-            }
-            let expected = expectedProfile(
-                registrationGenerationID: existing?.registrationGenerationID ?? generation.id,
+            let device = currentDevice
+            let observed = try await storeSnapshot()
+            let existing = observed.profiles.first { $0.id == device.id }
+            let expected = registrationProfile(
+                existing: existing,
+                generationID: observed.generation.id,
             )
-            if existing != expected {
-                try await store.perform(expectedDataGenerationID: generation.id) {
-                    try await self.store.addRecordingDeviceProfile(expected)
+            if !observed.removals.contains(where: { $0.deviceID == device.id }),
+               observed.currentDeviceResetBarrier != nil || existing != expected
+            {
+                try await store.perform(expectedDataGenerationID: observed.generation.id) {
+                    let snapshot = try await self.policyResolver.snapshot()
+                    guard !snapshot.removals.contains(where: { $0.deviceID == device.id })
+                    else { return }
+                    let existing = snapshot.profiles.first { $0.id == device.id }
+                    if let existing, let resetAt = snapshot.currentDeviceResetBarrier {
+                        try await self.store.addRecordingDeviceRemoval(.init(
+                            id: .init(rawValue: UUID()),
+                            deviceID: existing.id,
+                            removedAt: resetAt,
+                            removedByDeviceID: device.id,
+                        ))
+                    } else {
+                        try await self.store.addRecordingDeviceProfile(self.registrationProfile(
+                            existing: existing,
+                            generationID: snapshot.generation.id,
+                        ))
+                    }
+                    try Task.checkCancellation()
                 }
             }
             return try await reconcileLocked(authorization: authorization)
@@ -465,12 +466,18 @@ public actor DeviceRecordingController: WhereShutdownable {
             try await discardRetryBacklogForOffChoice()
         }
         let snapshot = try await storeSnapshot()
+        let removed = snapshot.removals.contains { $0.deviceID == currentDevice.id }
+        if removed || snapshot.currentDeviceResetBarrier != nil {
+            await ingestor.revokeRecordingAuthorization()
+            try await updateShareAuthor(nil)
+            try await ingestor.discardRetryBacklog()
+            needsReconciliation = false
+            publishRuntimeState(.removed)
+            throw RecordingPersistenceError.currentDeviceRemoved(currentDevice.id)
+        }
         guard let profile = snapshot.profiles.first(where: { $0.id == currentDevice.id }) else {
             throw RecordingPersistenceError.currentDeviceNotRegistered(currentDevice.id)
         }
-        let removal = snapshot.removals
-            .filter { $0.deviceID == currentDevice.id }
-            .min { $0.removedAt < $1.removedAt }
 
         let generation = snapshot.generation
         let effectiveAt: Date? = if case let .on(enabledAt) = automaticRecordingChoice {
@@ -478,7 +485,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         } else {
             nil
         }
-        let keepSession = if let effectiveAt, removal == nil, authorization.allowsForegroundFix {
+        let keepSession = if let effectiveAt, authorization.allowsForegroundFix {
             await ingestor.canKeepRecordingSession(
                 generation: generation.id,
                 effectiveAt: effectiveAt,
@@ -491,13 +498,6 @@ public actor DeviceRecordingController: WhereShutdownable {
         if !keepSession {
             await ingestor.revokeRecordingAuthorization()
         }
-        if removal != nil {
-            try await ingestor.discardRetryBacklog()
-            needsReconciliation = false
-            publishRuntimeState(.removed)
-            throw RecordingPersistenceError.currentDeviceRemoved(currentDevice.id)
-        }
-
         if preparedGenerationID != generation.id {
             try await ingestor.discardRetryBacklog()
             preparedGenerationID = generation.id
@@ -550,23 +550,29 @@ public actor DeviceRecordingController: WhereShutdownable {
             preconditionFailure("A required recording check-in was not created.")
         }
 
-        let configuration = RecordingDeviceConfiguration(
+        let configuration = currentConfiguration(
+            profile: profile,
+            checkIn: checkIn,
+        )
+        try await updateShareAuthor(generation.id)
+        needsReconciliation = false
+        publishRuntimeState(.applied(configuration))
+        return configuration
+    }
+
+    private func currentConfiguration(
+        profile: RecordingDeviceProfile,
+        checkIn: RecordingDeviceCheckIn,
+    ) -> RecordingDeviceConfiguration {
+        RecordingDeviceConfiguration(
             device: RecordingDevice(
                 profile: profile,
-                nicknameChange: RecordingDevicePolicyResolver.latestMetadata(
-                    for: currentDevice.id,
-                    field: .nickname,
-                    in: snapshot.metadataChanges,
-                ),
                 checkIn: checkIn,
                 removal: nil,
             ),
             isCurrentDevice: true,
             localAutomaticRecordingEnabled: automaticRecordingChoice.isEnabled,
         )
-        needsReconciliation = false
-        publishRuntimeState(.applied(configuration))
-        return configuration
     }
 
     private func configurationsLocked(
@@ -598,14 +604,26 @@ public actor DeviceRecordingController: WhereShutdownable {
             } else {
                 .off
             }
-            let profileMatches = snapshot.profiles.first(where: { $0.id == currentDevice.id }).map {
-                $0 == expectedProfile(registrationGenerationID: $0.registrationGenerationID)
-            } ?? false
-            if needsReconciliation || removalExists || heartbeatDue
-                || currentCheckIn?.status != expectedStatus || !profileMatches
+            let profile = snapshot.profiles.first { $0.id == currentDevice.id }
+            let expected = registrationProfile(
+                existing: profile,
+                generationID: snapshot.generation.id,
+            )
+            if needsReconciliation || removalExists || snapshot.currentDeviceResetBarrier != nil
+                || heartbeatDue || currentCheckIn?.status != expectedStatus || profile != expected
             {
                 let authorization = await ingestor.authorizationStatus()
                 _ = try await registerAndReconcileLocked(authorization: authorization)
+            } else if let profile, let currentCheckIn,
+                      case let .applied(previous) = latestRuntimeUpdate?.state
+            {
+                let configuration = currentConfiguration(
+                    profile: profile,
+                    checkIn: currentCheckIn,
+                )
+                if configuration != previous {
+                    publishRuntimeState(.applied(configuration))
+                }
             }
         } catch RecordingPersistenceError.currentDeviceRemoved {
             // `reconcileLocked` already stopped ingestion and published the terminal state.
@@ -624,15 +642,19 @@ public actor DeviceRecordingController: WhereShutdownable {
         try await policyResolver.snapshot()
     }
 
-    private func expectedProfile(
-        registrationGenerationID: WhereDataGenerationID,
+    private nonisolated func registrationProfile(
+        existing: RecordingDeviceProfile?,
+        generationID: WhereDataGenerationID,
     ) -> RecordingDeviceProfile {
         RecordingDeviceProfile(
             id: currentDevice.id,
             systemName: currentDevice.systemName,
             kind: currentDevice.kind,
             registeredAt: registeredAt,
-            registrationGenerationID: registrationGenerationID,
+            registrationGenerationID: existing?.registrationGenerationID ?? generationID,
+            hardwareModelIdentifier: currentDevice.hardwareModelIdentifier ?? existing?
+                .hardwareModelIdentifier,
+            nickname: existing == nil ? initialNickname : existing?.nickname,
         )
     }
 

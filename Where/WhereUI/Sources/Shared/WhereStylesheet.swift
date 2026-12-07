@@ -3,6 +3,8 @@ import BroadwayUI
 import CoreGraphics
 import SwiftUI
 import WhereCore
+import WherePresentation
+import WhereWidgetUI
 
 /// The Where app's design tokens, resolved as a Broadway ``BStylesheet``.
 ///
@@ -2106,15 +2108,9 @@ extension WhereStylesheet {
     struct Typography: Equatable {
         /// The oversized SF Symbol at the top of each onboarding page.
         var onboardingIcon: Font
-        /// The serif region name on the Today widget's single-region hero.
-        var widgetHeroRegion: Font
-        /// The rounded, bold day-count number on the Year Totals widget.
-        var widgetTotalNumber: Font
 
         static let standard = Typography(
             onboardingIcon: .system(size: 72),
-            widgetHeroRegion: .system(.headline, design: .serif).weight(.semibold),
-            widgetTotalNumber: .system(.body, design: .rounded, weight: .bold),
         )
     }
 }
@@ -2239,9 +2235,6 @@ extension WhereStylesheet {
         var flashAnimation: Animation?
         /// How long the row stays highlighted before it fades back.
         var flashDuration: Duration
-        /// A short wait after the push lands before scrolling, so the row is laid
-        /// out and the scroll reliably lands on it.
-        var scrollSettleDelay: Duration
 
         static let standard = SettingsStyle(
             iconSize: 29,
@@ -2249,7 +2242,6 @@ extension WhereStylesheet {
             iconSymbolSize: 15,
             flashAnimation: .easeInOut(duration: 0.4),
             flashDuration: .seconds(1),
-            scrollSettleDelay: .milliseconds(350),
         )
     }
 }
@@ -2776,10 +2768,6 @@ enum WhereThemes {
     }
 }
 
-extension WhereTheme: BTheme {
-    public static let defaultValue = WhereTheme.standard
-}
-
 // MARK: - Root
 
 extension View {
@@ -2787,22 +2775,10 @@ extension View {
     /// ``WhereThemes`` — so descendants resolve `@Environment(\.stylesheet)`
     /// against real traits rather than ``WhereStylesheet/default``.
     ///
-    /// Applied once at the app root (`RootView`) and, crucially, by the widget
-    /// extension: `WhereWidgets` has no other Broadway root, so without this its
-    /// views would fall back to `default` and lose the trait-aware tokens (bigger
-    /// day-grid tap targets, flattened card glow under Reduce Transparency).
+    /// Also seeds `\.regionStyles` for the app's region cards, calendar, widget
+    /// gallery, and intent snippets. Apps pass the live resolver from their
+    /// session. Standalone previews can use the default region appearances.
     ///
-    /// Lives here (not called as `broadwayRoot` at each site) so callers only
-    /// need to import `WhereUI`: `WhereWidgets` must not link `BroadwayUI`
-    /// directly — it already gets it through `WhereUI`, and a second copy would
-    /// split Broadway's type-keyed environment metadata (see the root
-    /// `AGENTS.md` "Targets" note).
-    ///
-    /// Also seeds `\.regionStyles` so descendants resolve per-region looks
-    /// (`region` cards, calendar dots, widgets, snippets) from one place. The app
-    /// passes `WhereSession`'s live resolver, the widget process one built from
-    /// its `WidgetSnapshot`, and intents one from their services; the default
-    /// empty resolver yields fallback looks (previews, the region-map viewer).
     /// The root reuses an injected region-outline `Path` cache, or owns one
     /// when none is supplied. Nested roots share render artifacts with their
     /// parent without a process-global UI singleton.

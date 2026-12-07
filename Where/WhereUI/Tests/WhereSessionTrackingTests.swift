@@ -194,7 +194,6 @@ struct WhereSessionTrackingTests {
         ))
         try await store.simulateRemoteRecordingImport(
             profiles: [],
-            metadataChanges: [],
             checkIns: [],
             removals: [
                 RecordingDeviceRemoval(

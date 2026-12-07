@@ -4,6 +4,7 @@
     import PeriscopeCore
     import RegionKit
     @_spi(Testing) import WhereCore
+    import WherePresentation
 
     /// Preview/test fixtures for `WhereUI`. Provides a synchronous sample
     /// `YearReport` (for static display previews) plus ready-to-render
@@ -224,12 +225,13 @@
                     device: RecordingDevice(
                         id: InstallationRecordingContext.testing.currentDevice.id,
                         systemName: "iPhone",
-                        nickname: "My iPhone",
+                        nickname: nil,
                         kind: .phone,
                         registeredAt: referenceNow.addingTimeInterval(-90 * 24 * 60 * 60),
                         lastSeenAt: referenceNow,
                         removedAt: nil,
                         status: automaticRecordingEnabled ? .recording : .off,
+                        hardwareModelIdentifier: "iPhone16,1",
                     ),
                     isCurrentDevice: true,
                     localAutomaticRecordingEnabled: automaticRecordingEnabled,
@@ -244,6 +246,7 @@
                         lastSeenAt: referenceNow.addingTimeInterval(-2 * 24 * 60 * 60),
                         removedAt: nil,
                         status: .off,
+                        hardwareModelIdentifier: "iPad14,3",
                     ),
                     isCurrentDevice: false,
                     localAutomaticRecordingEnabled: nil,
@@ -913,12 +916,6 @@
             )
         }
 
-        /// Fixed day for widget previews and snapshots — a single pinned instant
-        /// so the day/year chrome renders identically whenever a capture runs
-        /// (an unpinned `.now` default churned references daily). Widget captures
-        /// pin the timezone (Pacific), so this reads as a stable calendar day.
-        public static let referenceWidgetDay = Date(timeIntervalSince1970: 1_770_000_000)
-
         /// A fresh, not-yet-onboarded model over **in-memory** preferences — for
         /// the onboarding preview/snapshot, honoring PreviewSupport's no-disk
         /// contract so the host's real defaults can't leak in.
@@ -953,28 +950,6 @@
             let model = loadedModel()
             model.attach(logStore: store)
             return model
-        }
-
-        /// A widget snapshot built from the sample year totals, for widget
-        /// previews and tests.
-        public static func sampleWidgetSnapshot(
-            dayRegions: Set<Region> = [.california],
-            totals: [Region: Int]? = nil,
-            day: Date = PreviewSupport.referenceWidgetDay,
-            year: Int = PreviewSupport.year,
-        ) -> WidgetSnapshot {
-            WidgetSnapshot(
-                day: day,
-                year: year,
-                dayRegions: dayRegions,
-                totals: totals ?? [
-                    .california: 132,
-                    .newYork: 41,
-                    .ontario: 9,
-                    .europeanUnion: 4,
-                    .other: 2,
-                ],
-            )
         }
 
         /// Personalized feature-gallery content over the same pinned report and

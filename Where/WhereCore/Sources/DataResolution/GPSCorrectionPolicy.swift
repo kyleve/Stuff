@@ -72,7 +72,6 @@ enum GPSCorrectionPolicy {
     enum Presentation {
         /// Silence makes a live notice stale. It never proves that a flight landed.
         static let liveFlightFreshnessInterval: TimeInterval = 30 * 60
-        static let liveNoticeRetentionInterval: TimeInterval = 24 * 60 * 60
     }
 
     /// One meter per second is 3.6 kilometers per hour: 3,600 seconds / 1,000 meters.

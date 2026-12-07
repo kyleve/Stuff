@@ -12,7 +12,8 @@ Plans/
     02-second-deliverable.md
 ```
 
-The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, revision, execution, and resumption.
+The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, review, revision, execution, and resumption.
+For substantial proposals, a reader first checks whether the decisions make sense from the pages alone. A technical reviewer then checks the revised design against the source and requirements. You can request either pass separately, for example “Use $planning to review phase 3 for readability and report where you got lost.”
 The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
 ## Start a plan
@@ -34,7 +35,7 @@ A small change needs only one numbered plan.
 Plans inside the current horizon use the [executable template](../.agents/skills/planning/assets/plan.md).
 They include acceptance criteria, progress, decisions, and a resume point.
 User stories and requirements have stable IDs for review and acceptance checks.
-Mermaid diagrams show data flows. Swift pseudocode shows proposed architecture, ownership, and interfaces.
+Plans can illustrate an ownership decision, sequence, or data flow with a Mermaid diagram or Swift pseudocode.
 Plans also state unnecessary capabilities and explicitly avoided approaches to constrain implementation scope.
 Planning alone does not start implementation.
 
@@ -43,7 +44,7 @@ Planning alone does not start implementation.
 The planning horizon usually covers the next one or two deliverables in detail.
 Later selected work uses the [outline template](../.agents/skills/planning/assets/outline.md) in numbered files with status `outline`.
 These outlines retain outcomes, known requirements, exclusions, dependencies, assumptions, questions, and a trigger for refinement.
-Diagrams and Swift sketches show known boundaries. Unresolved details link to questions instead of speculative interfaces or implementation steps.
+Outlines can sketch known boundaries. Unresolved details link to questions instead of speculative interfaces or implementation steps.
 
 After a deliverable completes, the agent uses its actual results to reconsider the next horizon.
 It expands selected outlines in place, resolves relevant questions, and reviews them before implementation.

@@ -140,6 +140,12 @@ private struct NoResolutionIssues: View {
                     )
                 }
             }
+            whereSnapshot(name: "FlightHistory", configurations: .fullContentPhoneLightDark) {
+                ResolutionView(
+                    report: PreviewSupport.loadedYearReportModel(),
+                    resolve: PreviewSupport.flightHistoryResolveModel(),
+                )
+            }
             whereSnapshot(name: "Empty", configurations: .phoneLightDark) {
                 ResolutionView(
                     report: PreviewSupport.loadedYearReportModel(),

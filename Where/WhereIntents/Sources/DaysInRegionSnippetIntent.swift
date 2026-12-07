@@ -1,6 +1,7 @@
 import AppIntents
 import SwiftUI
 import WhereCore
+import WherePresentation
 import WhereUI
 
 /// The interactive snippet behind `DaysInRegionIntent`: a day-count card with a

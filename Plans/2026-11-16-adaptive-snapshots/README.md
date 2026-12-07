@@ -1,78 +1,75 @@
 # Adaptive snapshot performance
 
+A MainTabs snapshot can show the right data while the tab bar still has the wrong appearance. UIKit adjusts the glass to the content behind it a little later. Once the fixture could tell the renderer when the data and artwork were ready, we could ask how much of the old 1.5-second wait the glass still needed.
+
+[PR #514](https://github.com/kyleve/Stuff/pull/514) lowered the minimum to **0.5 seconds** for the adaptive layouts. The complete MainTabs comparison saved **39.721 seconds (23.94%)** on a repeat run. Waiting just 0.25 seconds let more pixels change and made the comparisons slower. We also measured the cost of building the demo data and left that code alone in this PR.
+
 ## Planning checkpoint
 
-- Updated: 2026-11-17 UTC; parent PR #512 at `bbbff2a430edbe8b1786f4748202016d0d1cabfe`.
-- Operation: Execute the user's requested next performance improvement.
-- Scope: MainTabs adaptive settling and fixture preparation, above PR #512.
-- Stage: Complete; published in [PR #514](https://github.com/kyleve/Stuff/pull/514).
-- Completed: Parent stack verification, matched baseline, repeated 0.5s candidate, bounded preparation profiling, independent review, and publication.
-- Pending: Full manual CI results, tracked on PR #514.
-- Next action: Assess CI results before merge. Further preparation work remains in STU-121.
+Both experiments are complete. The user requested a further snapshot speed improvement after [the measurement series](../2026-11-16-snapshot-measurement/README.md). The change merged on November 17, 2026, as [`7908ae719`](https://github.com/kyleve/Stuff/commit/7908ae719494d0f29ff614c6b415284b34855724). Both manual CI runs succeeded. No step remains here.
 
-## Outcome and requirements
-
-US-01: As a maintainer, I want faster snapshot feedback with the same captured content and coverage.
-
-| ID | Requirement | Deliverable |
-| --- | --- | --- |
-| R-01 | Measure costs and validate a faster adaptive capture policy. | 01 |
-| R-02 | Preserve all identities, dimensions, references, tolerances, native chrome, and accessibility passes. | 01–02 |
-| R-03 | Preserve independent fixture state, awaited readiness, cancellation, cleanup, and the existing timeout derivation. | 01–02 |
-| R-04 | Publish verified changes above PR #512, with reproducible evidence. | 01–02 |
-
-X-01: No reference recording, matrix reduction, global mutable fixture reuse, or relaxed pixel proof.
-X-02: Calendar and WebKit implementation changes are outside this follow-up.
-X-03: No production behavior change is required. Any preparation optimization must preserve the existing demo world and preview behavior.
+The December 2 documentation review compared the merged diff with the capture paths and references at `e7f6b738b`. The measurements below are from November. [Later work](#what-still-applies) changed which cases run and how they get their data. [STU-121](https://linear.app/kve/issue/STU-121) tracks the broader investigation.
 
 ## Context and evidence
 
-This follows the [completed measurement work](../2026-11-16-snapshot-measurement/README.md) and [STU-121](https://linear.app/kve/issue/STU-121).
-The parent full run has 76 tests, 938 captures, 886.837s timed capture work, and a 957.697s runner.
-MainTabs has 61 captures taking 154.924s. Its 39 adaptive captures take 121.406s: 65.819s settling and 46.025s preparation.
-All adaptive cases declare a 1.5s floor; three annotation captures settle twice.
-`DuoLayoutSnapshotFixture.prepare()` awaits a separate demo world and all outline resolutions. The hosted scene also calls preparation from its task.
-`WhereFlyoverWorld.build()` constructs a demo scope, starts a session, and activates the report. These steps need separate measurements.
-Baseline hardware: M5 Pro, Xcode 27.2 (27B52), iPhone 17 / iOS 27.2.
-Repository source and local experiments suffice; no new platform API is proposed.
+In the previous full run, 76 tests took 957.697 seconds. The 938 captures accounted for 886.837 seconds. MainTabs alone took 154.924 seconds for 61 images. The 39 adaptive images accounted for 121.406 seconds, including 65.819 seconds waiting for the view to settle and 46.025 seconds preparing it.
+
+Those two costs suggested different experiments. We ran them serially on the same iPhone 17 simulator, using iOS 27.2, Xcode 27.2 (27B52) and an M5 Pro. Both used a new MainTabs baseline with review diagnostics enabled. The full run omitted those diagnostics, so its totals cannot tell us how much the change saved.
 
 ## Execution order and design
 
-1. [01 — Adaptive settle floor](01-adaptive-floor.md): focused baseline, 0.5s and optionally 0.25s, repeated selected value.
-2. [02 — Preparation costs](02-preparation-costs.md): instrument baseline subphases, then select at most two bounded optimization experiments from measured evidence.
-
-The experiments share a baseline but run serially on the same simulator. No architecture change is proposed yet, so a new component diagram is unnecessary. Each configuration keeps its own world. Existing flow: mount scene → await world and artwork → settle native chrome → parse accessibility when requested → capture and compare.
-
-## Questions and resolutions
-
-| ID | Status | Question | Requirements | Blocking impact | Next action |
-| --- | --- | --- | --- | --- | --- |
-| Q-01 | closed | What smaller floor preserves adaptive chrome on the pinned runtime? | R-01–R-03 | Resolved by repetition | Two 0.5s runs pass; larger repeat diagnostics match successful parent CI. Reject 0.25s for new drift and slower comparisons. |
-| Q-02 | closed | Which preparation stage consumes the 46s, and can redundant work be removed? | R-01–R-03 | Resolved to a measured negative result | Plan 02 records scope/session/report timings and the isolated comparison. Retain fresh worlds; no preparation API change is selected. |
-| Q-03 | closed | Does lowering the floor change the timeout? | R-03 | Resolved by explicit policy choice | Review identified the coupled ceiling. Plan 01 now records 3s local / 6s CI, local maxima, and the pending CI limit. |
-
-## Plan review
-
-Reviewed 2026-11-17 UTC against `bbbff2a43`: requirements, fixture isolation, mounted-task behavior, native glass floor, repeated annotation settling, recovery, and exact capture coverage. Plans 01 and 02 are executable bounded experiments. The unknowns are their subjects, not prerequisites. No product choices are unresolved. No new architecture sketch is needed for a duration declaration and temporary timers. Independent review later identified the coupled timeout ceiling; the corrected plan explicitly accepts the derived values and preserves the validation limit.
-
-## Review and delivery
-
-Branch: `perf/adaptive-snapshot-readiness`, tracked above `perf/snapshot-measurement` in stack #513.
-Independent review covered the full parent-to-working-tree diff, source consumers, raw timing and diagnostic logs, parent CI, and the PNG probe. No residual source findings remain after correcting the timeout claim. Slow-CI validation remains pending.
-
-Published [PR #514](https://github.com/kyleve/Stuff/pull/514) above [PR #512](https://github.com/kyleve/Stuff/pull/512) in [stack #513](https://github.com/kyleve/Stuff/stack/513). Implementation commit: `1651e3df7`. The clean repeat used the final behavior source; the later source comment records the derived timeout. Completion edits only change these plan records. Full manual CI runs on the final published tip; its results and the slow-CI validation limit remain tracked on the PR.
+1. [Remeasure the minimum wait](01-adaptive-floor.md). Keep the native scene and pixel checks, try shorter waits, then repeat the best candidate without profiling code.
+2. [Find the preparation cost](02-preparation-costs.md). Time the work inside that same baseline, then build five worlds without a mounted scene to see whether two callers were wasting time.
 
 ## Outcome
 
-Completed both bounded experiments. Only the MainTabs adaptive floor changes, from 1.5s to 0.5s for 39 of 61 captures. No preparation implementation is retained.
+Each total adds up capture times and excludes the build and simulator startup. All three runs below passed the original references with zero retries.
 
-| Matched review-enabled measurement | 1.5s baseline | 0.5s trial | Clean 0.5s repeat |
+| Work timed | 1.5 s baseline | 0.5 s trial | 0.5 s clean repeat |
 | --- | ---: | ---: | ---: |
-| All 61 captures | 165.948s | 125.385s | 126.227s |
-| 39 adaptive captures | 130.733s | 89.960s | 91.037s |
-| Adaptive settling | 65.605s | 25.352s | 25.424s |
-| Retries | 0 | 0 | 0 |
+| All 61 MainTabs captures | 165.948 s | 125.385 s | 126.227 s |
+| 39 adaptive captures | 130.733 s | 89.960 s | 91.037 s |
+| Settling within those 39 | 65.605 s | 25.352 s | 25.424 s |
 
-The clean repeat saves 39.721s (23.94%) for the complete MainTabs matrix. These matched runs include review diagnostics; do not compare their totals directly with the earlier full-suite run without review diagnostics. All references, capture identities, dimensions, and tolerances remain unchanged. The 0.25s candidate adds drift and comparison cost, so it is rejected.
+The other 22 captures took almost exactly the same time before and after. Nearly all the saving came from settling. The [second experiment](02-preparation-costs.md) found that building a fresh demo world still took about a second even with only one caller.
 
-The retained source passes the full MainTabs matrix, architecture checks, Swift formatting, and symbol lint. The baseline also runs the applicable host checks. Shared rendering and production appearance do not change, so the 938-capture suite is left to the full CI gate. Preparation profiling identifies scope creation, session startup, and report activation as the remaining costs; [STU-121](https://linear.app/kve/issue/STU-121) stays In Review for broader work.
+## What still applies
+
+At `e7f6b738b`, [MainTabs](../../Where/WhereUI/Sources/MainTabs.swift) still waits at least half a second for adaptive images. The [reference directory](../../Where/WhereUI/SnapshotTests/__Snapshots__/MainTabsSnapshotTests/) holds 59 MainTabs images, 37 of them adaptive. [PR #521](https://github.com/kyleve/Stuff/pull/521) removed three adaptive right-to-left variants. [PR #588](https://github.com/kyleve/Stuff/pull/588) added the outer portrait view with a location selected.
+
+Preparation changed separately. The [artwork series](../2026-11-17-snapshot-artwork/README.md) shared outline paths. The [shared world series](../2026-11-17-shared-snapshot-world/README.md) let the image tests reuse one demo world for compatible cases. At the reviewed revision that covers 34 of the 37 adaptive images. The three narrow windows still use fresh worlds to preserve tab layout. Remeasure with the current suite before using the November savings to predict another change.
+
+## Outcome and requirements
+
+**US-01.** Maintainers wanted faster feedback while checking the same images for the same mistakes.
+
+| ID | What this experiment had to preserve or demonstrate | Plan |
+| --- | --- | --- |
+| R-01 | Measure where time goes and test a faster capture policy. | 01, 02 |
+| R-02 | Keep image identities, sizes, references, tolerances, native controls and both accessibility passes. | 01, 02 |
+| R-03 | Keep fixtures independent, await readiness, preserve cancellation and cleanup, and keep the formula for timeouts. | 01, 02 |
+| R-04 | Publish reproducible evidence and verified changes above [PR #512](https://github.com/kyleve/Stuff/pull/512). | 01, 02 |
+
+- **X-01.** No recording new references, dropping cases, weakening pixel checks or sharing mutable fixtures globally in this experiment.
+- **X-02.** Calendar and WebKit changes belonged elsewhere.
+- **X-03.** Production behavior could stay as it was. Any preparation change had to preserve the demo data and preview behavior.
+
+## Questions and resolutions
+
+All three questions closed during the November 17 experiments and review. Q-01 and Q-02 tested whether we could save time while preserving coverage and fixture behavior (R-01–R-03). Q-03 clarified the timeout requirement in R-03.
+
+| ID | Question | What settled it |
+| --- | --- | --- |
+| Q-01 | How early can we capture native glass? | [Two 0.5-second runs](01-adaptive-floor.md) passed. At 0.25 seconds, 13 images gained larger differences. |
+| Q-02 | Can we recover much time by removing a second caller? | [Isolated preparation](02-preparation-costs.md) still spent most of its time building the world. We kept both callers. |
+| Q-03 | Does the timeout stay the same? | [Review caught the shorter ceiling](01-adaptive-floor.md#review-correction-derived-timeout). We accepted it and checked the selected policy in CI. |
+
+## Plan review
+
+The November 17 review used parent revision `bbbff2a43`. It checked which cases would change, why the native controls needed time, how the mounted scene and test both prepared the fixture, and how to restore the previous duration if neither candidate passed. Independent review then checked the full diff, timing logs, pixel diagnostics, parent CI and the book image. It identified the timeout correction above. No other source finding remained.
+
+## Review and delivery
+
+The branch `perf/adaptive-snapshot-readiness` followed `perf/snapshot-measurement` in [stack #513](https://github.com/kyleve/Stuff/stack/513). The clean repeat exercised the behavior in `1651e3df7`. The final edits documented the timeout and experiment results.
+
+Because the only Swift change was a MainTabs duration and its comment, local image verification covered MainTabs. The full 938-image suite went to CI. [GitHub Actions](https://github.com/kyleve/Stuff/actions/runs/44023002277) and [CircleCI](https://app.circleci.com/workflow/b56d1e4a-3358-4d9a-8926-800bea3f32ef), including the [iOS snapshot job](https://app.circleci.com/workflow/b56d1e4a-3358-4d9a-8926-800bea3f32ef/job/38df45a4-b6f5-4d59-9e92-b2074f7b0451), succeeded on the published revision `c5cd82626`. That exercised the shorter timeout under the load of that run.

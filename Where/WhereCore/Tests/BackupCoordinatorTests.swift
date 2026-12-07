@@ -16,12 +16,13 @@ struct BackupCoordinatorTests {
             day: CalendarDay(year: 2026, month: 11, day: 1),
             regions: [ontario],
             isAuthoritative: true,
+            changedByDeviceID: WhereCoreTestSupport.authorID,
         )
         try await source.store.perform { try await source.store.setManualDay(day) }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let exported = try BackupService().readArchive(at: url).archive
-        #expect(exported.formatVersion == 8)
+        #expect(exported.formatVersion == 11)
         #expect(exported.manualDays == [day])
         #expect(exported.samples.isEmpty)
         #expect(!exported.trackedRegions.contains(ontario))
@@ -44,6 +45,7 @@ struct BackupCoordinatorTests {
             coordinate: Coordinate(latitude: 40, longitude: -100),
             horizontalAccuracy: 10,
             source: .gpsSignificantChange,
+            recordingDeviceID: RecordingDeviceID(rawValue: UUID()),
             motion: LocationMotion(
                 speed: .init(metersPerSecond: 240, accuracyMetersPerSecond: 2),
                 altitude: .init(meters: 11000, accuracyMeters: 12),
@@ -55,6 +57,7 @@ struct BackupCoordinatorTests {
                 id: .init(rawValue: UUID()),
                 sampleID: sample.id,
                 updatedAt: Date(timeIntervalSince1970: 1000 + Double(offset)),
+                changedByDeviceID: SampleCorrectionTestSupport.editingDevice.id,
                 replacementRegions: regions,
             )
         }
@@ -63,6 +66,7 @@ struct BackupCoordinatorTests {
             id: UUID(),
             region: .california,
             updatedAt: Date(timeIntervalSince1970: 1000),
+            changedByDeviceID: WhereCoreTestSupport.authorID,
         )
         try await source.store.perform {
             try await source.store.add(sample: sample)
@@ -85,6 +89,7 @@ struct BackupCoordinatorTests {
             id: .init(rawValue: UUID()),
             sampleID: sample.id,
             updatedAt: Date(timeIntervalSince1970: 2000),
+            changedByDeviceID: Self.recordingDeviceID,
             replacementRegions: nil,
         )
         try await destination.store.perform {
@@ -98,12 +103,101 @@ struct BackupCoordinatorTests {
         #expect(try await destination.store.plannedStayRecords() == [stay])
         #expect(try await destination.store.homeRegionRecords() == [home])
         let restored = try await destination.store.allSampleAttributionRevisions()
+        let reexportURL = try await destination.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: reexportURL.deletingLastPathComponent()) }
+        let reexport = try BackupService().readArchive(at: reexportURL).archive
+        #expect(reexport.samples == [sample])
+        #expect(reexport.sampleAttributionRevisions == restored)
         switch strategy {
             case .merge:
                 #expect(restored == revisions + [reset])
             case .replace:
                 #expect(restored == revisions)
         }
+    }
+
+    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
+    func restoredRecorderAndEditorResolveTheirOwnModels(_ strategy: BackupCoordinator
+        .ImportStrategy) async throws
+    {
+        let source = try Self.makeHarness()
+        let destination = try Self.makeHarness()
+        let registered = Date(timeIntervalSinceReferenceDate: TimeInterval(800_000_000).nextUp)
+        let existingPhone = RecordingDeviceProfile(
+            id: .init(rawValue: UUID()),
+            systemName: "iPhone",
+            kind: .phone,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+        )
+        let phone = RecordingDeviceProfile(
+            id: existingPhone.id,
+            systemName: existingPhone.systemName,
+            kind: existingPhone.kind,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "iPhone16,1",
+        )
+        let tablet = RecordingDeviceProfile(
+            id: .init(rawValue: UUID()),
+            systemName: "iPad",
+            kind: .tablet,
+            registeredAt: registered,
+            registrationGenerationID: .initial,
+            hardwareModelIdentifier: "FutureTablet99,1",
+            nickname: "Travel iPad",
+        )
+        let sample = LocationSample(
+            timestamp: registered,
+            coordinate: Coordinate(latitude: 10, longitude: 20),
+            horizontalAccuracy: 10,
+            source: .gpsVisit,
+            recordingDeviceID: phone.id,
+        )
+        let revision = SampleAttributionRevision(
+            id: .init(rawValue: UUID()),
+            sampleID: sample.id,
+            updatedAt: registered,
+            changedByDeviceID: tablet.id,
+            replacementRegions: [],
+        )
+        try await source.store.perform {
+            try await source.store.addRecordingDeviceProfile(phone)
+            try await source.store.addRecordingDeviceProfile(tablet)
+            try await source.store.add(sample: sample)
+            try await source.store.addSampleAttributionRevision(revision)
+        }
+        try await destination.store.perform {
+            try await destination.store.addRecordingDeviceProfile(existingPhone)
+            try await destination.store.addSampleAttributionRevision(revision)
+        }
+        let url = try await source.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        _ = try await destination.coordinator.importAndAcknowledgeBackup(
+            from: url,
+            strategy: strategy,
+        )
+        if strategy == .merge {
+            _ = try await destination.coordinator.importAndAcknowledgeBackup(
+                from: url,
+                strategy: .merge,
+            )
+        }
+        let names = try await Dictionary(uniqueKeysWithValues: destination.store.recordingDevices()
+            .map { (
+                $0.id,
+                $0.displayName,
+            ) })
+        let reexport = try await destination.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: reexport.deletingLastPathComponent()) }
+        let restored = try BackupService().readArchive(at: reexport).archive
+        let capture = try #require(restored.samples.first?.recordingDeviceID)
+        let author = try #require(restored.sampleAttributionRevisions.first?.changedByDeviceID)
+        #expect(names[capture] == "iPhone 15 Pro")
+        #expect(names[author] == "Travel iPad")
+        let exported = try BackupService().readArchive(at: url).archive
+        #expect(Set(restored.recordingDeviceProfiles) == Set(exported.recordingDeviceProfiles))
+        #expect(restored.sampleAttributionRevisions == exported.sampleAttributionRevisions)
     }
 
     private struct Harness {
@@ -186,12 +280,14 @@ struct BackupCoordinatorTests {
         region: .california,
         note: "SFO → JFK",
         contentType: .pdf,
+        addedByDeviceID: WhereCoreTestSupport.authorID,
     )
     private static let blob = Data("boarding-pass-pdf".utf8)
 
     private static let dismissal = DismissedIssue(
         id: .borderDrift(day: CalendarDay(year: 2026, month: 4, day: 1)),
         dismissedAt: Date(timeIntervalSince1970: 1_700_000_000),
+        dismissedByDeviceID: WhereCoreTestSupport.authorID,
     )
     private static let recordingDeviceID = RecordingDeviceID(
         rawValue: UUID(uuidString: "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE")!,
@@ -216,26 +312,20 @@ struct BackupCoordinatorTests {
                 date: WhereCoreTestSupport.iso("2026-07-04T00:00:00-07:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.newYork],
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ))
             try await store.restoreDismissedIssue(dismissal)
             try await store.restorePlannedStayRecord(plannedStay())
-            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
+            let profile = RecordingDeviceProfile(
                 id: recordingDeviceID,
                 systemName: "iPad",
                 kind: .tablet,
                 registeredAt: dismissal.dismissedAt,
                 registrationGenerationID: .initial,
-            ))
-            try await store.addRecordingDeviceMetadataChange(RecordingDeviceMetadataChange(
-                id: .init(
-                    rawValue: UUID(uuidString: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD")!,
-                ),
-                deviceID: recordingDeviceID,
-                revision: 0,
-                changedAt: dismissal.dismissedAt,
-                changedByDeviceID: recordingDeviceID,
-                payload: .nickname("Travel iPad"),
-            ))
+                hardwareModelIdentifier: "iPad13,18",
+                nickname: "Travel iPad",
+            )
+            try await store.addRecordingDeviceProfile(profile)
             try await store.setRecordingDeviceCheckIn(RecordingDeviceCheckIn(
                 deviceID: recordingDeviceID,
                 revision: 0,
@@ -251,6 +341,64 @@ struct BackupCoordinatorTests {
                 removedByDeviceID: recordingDeviceID,
             ))
         }
+    }
+
+    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
+    func restoredActionsKeepTheirOriginalAuthorsWhenExportedOnAnotherDevice(
+        _ strategy: BackupCoordinator.ImportStrategy,
+    ) async throws {
+        let source = try Self.makeHarness()
+        try await Self.seed(source.store)
+        let second = RecordingDeviceID(rawValue: UUID())
+        let home = try HomeRegionRecord(
+            id: UUID(),
+            region: nil,
+            updatedAt: Date(timeIntervalSince1970: 50),
+            changedByDeviceID: second,
+        )
+        try await source.store.perform {
+            try await source.store.restoreHomeRegionRecord(home)
+            try await source.store.setPrimaryRegions(
+                [PrimaryRegion(region: .ontario, appearance: nil, order: 0)],
+                changedBy: second,
+            )
+        }
+        let exported = try await source.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: exported.deletingLastPathComponent()) }
+        let destination = try Self.makeHarness()
+        #expect(try await destination.store.persistedPrimaryRegions().isEmpty)
+        _ = try await destination.coordinator.importAndAcknowledgeBackup(
+            from: exported,
+            strategy: strategy,
+        )
+        let restored = try await destination.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: restored.deletingLastPathComponent()) }
+        let result = try BackupService().readArchive(at: restored)
+        let first = WhereCoreTestSupport.authorID
+        #expect(result.archive.samples.map(\.assertedByDeviceID) == [first])
+        #expect(result.archive.evidence.map(\.addedByDeviceID) == [first])
+        #expect(result.archive.manualDays.map(\.changedByDeviceID) == [first])
+        #expect(result.archive.dismissedIssues.map(\.dismissedByDeviceID) == [first])
+        #expect(result.archive.plannedStayRecords.map(\.changedByDeviceID) == [first])
+        #expect(result.archive.homeRegionRecords == [home])
+        let imported = result.archive.primaryRegions.filter { $0.region == .ontario }
+        #expect(imported.map(\.changedByDeviceID) == [second])
+        let newlySavedDefaults = result.archive.primaryRegions.filter { $0.region != .ontario }
+        let expectedDefaults: Set<Region> = strategy == .merge ? SwiftDataStore
+            .defaultTrackedRegions : []
+        #expect(Set(newlySavedDefaults.map(\.region)) == expectedDefaults.subtracting([.ontario]))
+        #expect(newlySavedDefaults.allSatisfy { $0.changedByDeviceID == Self.recordingDeviceID })
+        #expect(result.blobs[Self.evidence.id] == Self.blob)
+    }
+
+    @Test func exportOfUntouchedPickerHasNoAuthoredChoices() async throws {
+        let harness = try Self.makeHarness()
+        #expect(try await !harness.store.primaryRegions().isEmpty)
+        let url = try await harness.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let archive = try BackupService().readArchive(at: url).archive
+        #expect(archive.primaryRegions.isEmpty)
+        #expect(archive.trackedRegions.isEmpty)
     }
 
     @Test func exportThenMergeImportReproducesRestorableTables() async throws {
@@ -283,8 +431,6 @@ struct BackupCoordinatorTests {
         #expect(try await destination.store.plannedStayRecords() == [Self.plannedStay()])
         #expect(try await destination.store.recordingDeviceProfiles() == source.store
             .recordingDeviceProfiles())
-        #expect(try await destination.store.recordingDeviceMetadataChanges() == source.store
-            .recordingDeviceMetadataChanges())
         // Check-ins are live advisory status from a particular installation. A backup cannot
         // safely reproduce that status on another installation.
         #expect(try await destination.store.recordingDeviceCheckIns().isEmpty)
@@ -327,16 +473,19 @@ struct BackupCoordinatorTests {
             stayID: deleted.stayID,
             value: nil,
             updatedAt: deleted.updatedAt.addingTimeInterval(1),
+            changedByDeviceID: WhereCoreTestSupport.authorID,
         )
         let home = try HomeRegionRecord(
             id: UUID(),
             region: .california,
             updatedAt: deleted.updatedAt,
+            changedByDeviceID: WhereCoreTestSupport.authorID,
         )
         let historical = try HomeRegionRecord(
             id: UUID(),
             region: nil,
             updatedAt: home.updatedAt.addingTimeInterval(1),
+            changedByDeviceID: WhereCoreTestSupport.authorID,
         )
         try await source.store.perform {
             for record in [active, deleted, deletion] {
@@ -367,7 +516,11 @@ struct BackupCoordinatorTests {
         }
         #expect(try await Set(destination.store.plannedStayRecords()) == Set(expectedRecords))
         #expect(try await Set(destination.store.homeRegionRecords()) == Set([home, historical]))
-        let planning = PlannedStayCoordinator(store: destination.store, now: { Date() })
+        let planning = PlannedStayCoordinator(
+            store: destination.store,
+            currentDeviceID: WhereCoreTestSupport.authorID,
+            now: { Date() },
+        )
         let snapshot = try await planning.snapshot()
         #expect(snapshot.homeRegion == nil)
         #expect(snapshot.stays.contains { $0.id == deleted.stayID } == false)
@@ -389,12 +542,14 @@ struct BackupCoordinatorTests {
                 date: WhereCoreTestSupport.iso("2026-02-02T00:00:00-08:00"),
                 in: WhereCoreTestSupport.calendar(),
                 regions: [.ontario],
+                changedByDeviceID: WhereCoreTestSupport.authorID,
             ))
             // A preexisting dismissal that the file doesn't contain must be wiped
             // by `.replace` so synced user data mirrors the file.
             try await destination.store.restoreDismissedIssue(DismissedIssue(
                 id: .missingDays(start: CalendarDay(year: 2026, month: 1, day: 2)),
                 dismissedAt: Date(timeIntervalSince1970: 1),
+                dismissedByDeviceID: WhereCoreTestSupport.authorID,
             ))
             try await destination.store.addRecordingDeviceRemoval(RecordingDeviceRemoval(
                 id: .init(rawValue: UUID()),
@@ -424,8 +579,16 @@ struct BackupCoordinatorTests {
         let source = try Self.makeHarness()
         let texas = try #require(Region(rawValue: "us-TX"))
         try await source.store.perform {
-            try await source.store.setTrackedRegion(true, region: .california)
-            try await source.store.setTrackedRegion(true, region: texas)
+            try await source.store.setTrackedRegion(
+                true,
+                region: .california,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
+            try await source.store.setTrackedRegion(
+                true,
+                region: texas,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -445,8 +608,12 @@ struct BackupCoordinatorTests {
         let caLook = RegionAppearance(color: .orange, emoji: "🌴", symbolName: .sunMaxFill)
         try await source.store.perform {
             try await source.store.setPrimaryRegions([
-                PrimaryRegion(region: .california, appearance: caLook, order: 0),
-            ])
+                PrimaryRegion(
+                    region: .california,
+                    appearance: caLook,
+                    order: 0,
+                ),
+            ], changedBy: WhereCoreTestSupport.authorID)
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -469,8 +636,12 @@ struct BackupCoordinatorTests {
         let source = try Self.makeHarness()
         try await source.store.perform {
             try await source.store.setPrimaryRegions([
-                PrimaryRegion(region: .california, appearance: nil, order: 0),
-            ])
+                PrimaryRegion(
+                    region: .california,
+                    appearance: nil,
+                    order: 0,
+                ),
+            ], changedBy: WhereCoreTestSupport.authorID)
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -478,8 +649,12 @@ struct BackupCoordinatorTests {
         let destination = try Self.makeHarness()
         try await destination.store.perform {
             try await destination.store.setPrimaryRegions([
-                PrimaryRegion(region: .california, appearance: caLook, order: 0),
-            ])
+                PrimaryRegion(
+                    region: .california,
+                    appearance: caLook,
+                    order: 0,
+                ),
+            ], changedBy: WhereCoreTestSupport.authorID)
         }
         _ = try await destination.coordinator.importAndAcknowledgeBackup(
             from: url,
@@ -502,9 +677,17 @@ struct BackupCoordinatorTests {
         let source = try Self.makeHarness()
         try await source.store.perform {
             try await source.store.setPrimaryRegions([
-                PrimaryRegion(region: .california, appearance: archiveCALook, order: 0),
-                PrimaryRegion(region: texas, appearance: txLook, order: 1),
-            ])
+                PrimaryRegion(
+                    region: .california,
+                    appearance: archiveCALook,
+                    order: 0,
+                ),
+                PrimaryRegion(
+                    region: texas,
+                    appearance: txLook,
+                    order: 1,
+                ),
+            ], changedBy: WhereCoreTestSupport.authorID)
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -513,8 +696,12 @@ struct BackupCoordinatorTests {
         let deviceCALook = RegionAppearance(color: .orange, emoji: "🌴", symbolName: .sunMaxFill)
         try await destination.store.perform {
             try await destination.store.setPrimaryRegions([
-                PrimaryRegion(region: .california, appearance: deviceCALook, order: 0),
-            ])
+                PrimaryRegion(
+                    region: .california,
+                    appearance: deviceCALook,
+                    order: 0,
+                ),
+            ], changedBy: WhereCoreTestSupport.authorID)
         }
         _ = try await destination.coordinator.importAndAcknowledgeBackup(
             from: url,
@@ -533,14 +720,22 @@ struct BackupCoordinatorTests {
         let source = try Self.makeHarness()
         let texas = try #require(Region(rawValue: "us-TX"))
         try await source.store.perform {
-            try await source.store.setTrackedRegion(true, region: texas)
+            try await source.store.setTrackedRegion(
+                true,
+                region: texas,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         let destination = try Self.makeHarness()
         try await destination.store.perform {
-            try await destination.store.setTrackedRegion(true, region: .california)
+            try await destination.store.setTrackedRegion(
+                true,
+                region: .california,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
         }
         _ = try await destination.coordinator.importAndAcknowledgeBackup(
             from: url,
@@ -685,7 +880,6 @@ struct BackupCoordinatorTests {
             evidence: [],
             manualDays: [],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -803,7 +997,7 @@ struct BackupCoordinatorTests {
             try await source.store.setPrimaryRegions([
                 PrimaryRegion(region: .california, appearance: nil, order: 0),
                 PrimaryRegion(region: .newYork, appearance: nil, order: 1),
-            ])
+            ], changedBy: Self.recordingDeviceID)
         }
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -815,8 +1009,8 @@ struct BackupCoordinatorTests {
                 recorder.record(fraction)
             }
 
-        // Eight individual rows and two primary regions written as one batch.
-        let expected = (1 ... 8).map { Double($0) / 10 } + [1]
+        // Seven individual rows and two primary regions written as one batch.
+        let expected = (1 ... 7).map { Double($0) / 9 } + [1]
         #expect(recorder.fractions == expected)
     }
 
@@ -826,7 +1020,6 @@ struct BackupCoordinatorTests {
             evidence: [],
             manualDays: [],
             recordingDeviceProfiles: [],
-            recordingDeviceMetadataChanges: [],
             recordingDeviceRemovals: [],
             plannedStayRecords: [],
             homeRegionRecords: [],
@@ -864,6 +1057,7 @@ struct BackupCoordinatorTests {
             coordinate: Coordinate(latitude: 37.7749, longitude: -122.4194),
             horizontalAccuracy: 5,
             source: .manual,
+            assertedByDeviceID: WhereCoreTestSupport.authorID,
         )
     }
 }

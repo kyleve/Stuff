@@ -241,6 +241,7 @@ struct RegionArrivalsTests {
         let second = point(25)
         await observe(arrivals, first)
         await observe(arrivals, second)
+        let editor = RecordingDeviceID(rawValue: UUID())
         // An unrelated remote revision and a correction superseded by a reset leave the
         // two supporting fixes available. The next independent live fix confirms the stop.
         try await store.perform {
@@ -249,18 +250,21 @@ struct RegionArrivalsTests {
                     id: .init(rawValue: UUID()),
                     sampleID: UUID(),
                     updatedAt: first.timestamp,
+                    changedByDeviceID: editor,
                     replacementRegions: [],
                 ),
                 SampleAttributionRevision(
                     id: .init(rawValue: UUID()),
                     sampleID: first.id,
                     updatedAt: first.timestamp,
+                    changedByDeviceID: editor,
                     replacementRegions: [.newYork],
                 ),
                 SampleAttributionRevision(
                     id: .init(rawValue: UUID()),
                     sampleID: first.id,
                     updatedAt: second.timestamp,
+                    changedByDeviceID: editor,
                     replacementRegions: nil,
                 ),
             ] {
@@ -280,6 +284,7 @@ struct RegionArrivalsTests {
             id: .init(rawValue: UUID()),
             sampleID: second.id,
             updatedAt: point(80).timestamp,
+            changedByDeviceID: editor,
             replacementRegions: [],
         )
         try await store.perform { try await store.addSampleAttributionRevision(excluded) }

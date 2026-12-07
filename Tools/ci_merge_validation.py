@@ -16,7 +16,7 @@ class MissingMergeEvidence(Exception):
     """A provider has not shown the evidence required to reuse a PR run."""
 
 
-def validated_merge(root, repository, revision, token, *, before, documentation_push):
+def validated_merge(root, repository, revision, token, *, before, classify_push):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository, re.ASCII) or not re.fullmatch(
         r"[0-9a-f]{40}", revision
     ):
@@ -44,15 +44,13 @@ def validated_merge(root, repository, revision, token, *, before, documentation_
 
     try:
         return validated_pr(
-            root, repository, revision, tree, get, before, documentation_push
+            root, repository, revision, tree, get, before, classify_push
         )
     except MissingMergeEvidence as error:
         # GitHub can cache the association and commit statuses for 60 seconds.
         print(f"{error}. Checking again in 65 seconds.", file=sys.stderr, flush=True)
         sleep(65)
-    return validated_pr(
-        root, repository, revision, tree, get, before, documentation_push
-    )
+    return validated_pr(root, repository, revision, tree, get, before, classify_push)
 
 
 def previous_main_tip(get, revision, merged_at):
@@ -73,7 +71,7 @@ def previous_main_tip(get, revision, merged_at):
     return None
 
 
-def validated_pr(root, repository, revision, tree, get, before, documentation_push):
+def validated_pr(root, repository, revision, tree, get, before, classify_push):
     # An associated PR alone can also describe an older ancestor or a commit
     # pushed directly to main. Require this exact commit to be the PR's merge.
     pulls = get(f"commits/{revision}/pulls?per_page=2")
@@ -114,15 +112,27 @@ def validated_pr(root, repository, revision, tree, get, before, documentation_pu
         raise MissingMergeEvidence(
             f"GitHub Actions has no verified run for PR #{number}"
         )
-    if actions.documentation_only:
+    detail = ""
+    if actions.documentation_only or actions.mr_review_only:
         if not before:
             before = previous_main_tip(get, revision, pr["merged_at"])
             if not before:
                 raise MissingMergeEvidence(
                     f"GitHub has no matching main ref update for PR #{number}"
                 )
-        if not documentation_push(before):
+        # A push can include earlier commits outside this PR. The entire
+        # range must still qualify for exactly the scope both providers ran.
+        landed = classify_push(before)
+        if (
+            landed.skip_validation != actions.documentation_only
+            or landed.mr_review_only != actions.mr_review_only
+        ):
             return None
+        detail = (
+            " (documentation-only push)"
+            if actions.documentation_only
+            else " (Mr Review push)"
+        )
     native = validated_native_run(
         get,
         head,
@@ -130,10 +140,10 @@ def validated_pr(root, repository, revision, tree, get, before, documentation_pu
         number,
         jobs["circleci"],
         documentation_only=actions.documentation_only,
+        mr_review_only=actions.mr_review_only,
     )
     if not native:
         raise MissingMergeEvidence(
             f"CircleCI has no matching verified run for PR #{number}"
         )
-    detail = " (documentation-only push)" if actions.documentation_only else ""
     return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions.url} · CircleCI: {native}"

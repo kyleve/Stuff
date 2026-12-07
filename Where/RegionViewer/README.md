@@ -22,7 +22,7 @@ Build and run from the generated Xcode project, or from the CLI:
 
 ```bash
 ./ide --no-open
-mise exec -- tuist xcodebuild build -workspace Stuff.xcworkspace -scheme RegionViewer \
+mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme RegionViewer \
   -destination 'generic/platform=macOS,variant=Mac Catalyst'
 ```
 

@@ -212,23 +212,6 @@ struct WhereFormatTests {
         #expect(WhereFormat.loggedDaysTitle(year: 2026) == "Logged Days · 2026")
     }
 
-    /// The widget entry views render from the app's catalog, so a missing key
-    /// there ships a raw identifier to the Home Screen.
-    @Test func widgetStringsResolve() {
-        #expect(String(localized: .widgetTodayTitle) == "Today")
-        #expect(String(localized: .widgetTodayEmpty) == "Nothing logged yet")
-        #expect(WhereFormat.widgetYearTitle(year: 2026) == "Days in 2026")
-        #expect(String(localized: .widgetYearEmpty) == "No days logged")
-    }
-
-    @Test func evidenceKindDisplayNamesResolve() {
-        #expect(WhereFormat.evidenceKind(.planeTicket) == "Plane ticket")
-        #expect(WhereFormat.evidenceKind(.boardingPass) == "Boarding pass")
-        #expect(WhereFormat.evidenceKind(.email) == "Email")
-        #expect(WhereFormat.evidenceKind(.other("Ferry ticket")) == "Ferry ticket")
-        #expect(WhereFormat.evidenceKind(.other(nil)) == "Other")
-    }
-
     @Test func calendarDayAccessibilityAppendsEvidenceCue() throws {
         let date = try #require(Calendar(identifier: .gregorian)
             .date(from: DateComponents(year: 2026, month: 3, day: 4)))
@@ -315,33 +298,6 @@ struct WhereFormatTests {
         )
 
         #expect(value == "No days logged, 1 day needs a location, and 2 days have evidence")
-    }
-
-    @Test func widgetAccessibilitySummariesUseExplicitLabelsAndVisibleRows() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
-        let date = try #require(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 15,
-            hour: 12,
-        )))
-
-        #expect(WhereFormat.widgetTodayAccessibilityLabel(date: date) == "Today, July 15")
-        #expect(
-            WhereFormat.widgetTodayAccessibilityValue(regions: [.california, .newYork])
-                == "California and New York",
-        )
-        #expect(
-            WhereFormat.widgetTodayAccessibilityValue(regions: []) == "Nothing logged yet",
-        )
-        #expect(
-            WhereFormat.widgetYearAccessibilityValue(entries: [
-                RegionDays(region: .california, days: 132),
-                RegionDays(region: .newYork, days: 1),
-            ]) == "California: 132 days and New York: 1 day",
-        )
-        #expect(WhereFormat.widgetYearAccessibilityValue(entries: []) == "No days logged")
     }
 
     @Test func regionMapKindSwitchesResolve() {

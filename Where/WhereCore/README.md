@@ -36,7 +36,7 @@ CloudKit must still identify that account. Missing, corrupt, unreadable, or bloc
 
 `DataCompatibilityAdmission` binds an allowed decision to its domain and process epoch. Bootstrap selects local or cloud storage from that decision and checks the token after opening. An account change revokes it before a replacement container can be used, even if the same account returns.
 
-`AppGroupDataAccess` owns the durable receipt and requires an exact verified receipt before the share extension opens its local store in any audience. Widget reads use this same boundary: the published envelope must match the receipt's version and local/cloud domain, and a second receipt read rejects changes observed during the read. Missing or old-format payloads are empty caches; missing, withdrawn, or mismatched access is blocked. It does not contact CloudKit. Cloud account identity retains both its container identifier and CloudKit user-record name; the wire record still stores the user-record name in `accountID`.
+`AppGroupDataAccess` owns the durable receipt and requires an exact verified receipt before the share extension opens its local store in any audience. The host publishes a share author only after registering the installation in that data generation. A share checks its original grant before opening the store and checks it again while saving the evidence and bytes. Account changes, identity retirement and data replacement revoke the grant. Widget reads use this same boundary: the published envelope must match the receipt's version and local/cloud domain, and a second receipt read rejects changes observed during the read. Missing or old-format payloads are empty caches; missing, withdrawn, or mismatched access is blocked. It does not contact CloudKit. Cloud account identity retains both its container identifier and CloudKit user-record name; the wire record still stores the user-record name in `accountID`.
 
 `WhereShutdownable.shutdown()` is terminal, idempotent retirement: cancel and join owned background tasks without erasing data, consent, or pending location samples. `WhereServices` retires recording first, then drains remote reconciliation, its explicitly owned live attribution observer, and issue invalidation. Immutable geometry readers own no observation. `LocationSource.stop()` is reversible physical acquisition control; it does not retire the source or recording authority. Derived App Intents services share the same ownership; only the app scope shuts them down.
 The app discards that service scope. Recovery creates a fresh scope after verification succeeds.
@@ -74,8 +74,8 @@ one it belongs to rather than to a god-object:
   token, emoji, typed `RegionSymbol` — and pick order alongside the synced rows) — one row
   per region, defaulting to California, New York and the EU until the user chooses in the onboarding /
   Settings region picker. Recording identity and synced status are split into
-  immutable profiles, append-only nickname events and removal tombstones, and target-owned
-  advisory check-ins rather than one mutable device row. Recording consent stays local.
+  installation profiles, append-only removal tombstones and target-owned advisory check-ins.
+  The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
 - **`WhereDataGeneration`** — the account-wide logical generation that keeps late
   uploads from an offline device from repopulating data after Reset or Replace.
   Each destructive operation appends one immutable node naming every real
@@ -193,22 +193,23 @@ one it belongs to rather than to a god-object:
   and republishes the widget snapshot. Every automatic sample is stamped with
   the current installation's `RecordingDeviceID`. Every durable retry entry
   also carries the data generation that authorized it, so a pre-reset fix can be
-  discarded but never written into the replacement generation.
+  discarded but never written into the replacement generation. The ingestor reports and drops
+  conflicting origins for the same sample UUID, then continues with valid queued and live fixes.
 - **`LocationOutbox`** — a backup-excluded, JournalKit-backed sidecar for samples
   SwiftData could not commit. It appends complete bounded queue snapshots, so a
   crash-torn final write falls back to the preceding intact state. Reset and
   Replace durably checkpoint an empty queue before deleting its raw bytes.
 - **`DeviceRecordingController`** — applies this installation's local automatic-recording
   preference and persisted current-On cutoff to its physical `LocationIngestor`, so a late visit
-  from an Off interval remains rejected after relaunch. Immutable profiles, nickname events,
-  target-owned advisory check-ins, and global removal tombstones sync independently. Another
+  from an Off interval remains rejected after relaunch. Installation profiles, target-owned advisory check-ins,
+  and global removal tombstones sync independently. Another
   installation can rename or remove a device identity, but cannot change its recording consent.
   `devices()` supplies active device configurations. `displayNames()` supplies the latest saved names,
   including removed devices, for historical labels.
 - **`LocationHistoryReader`** — the shared removal-aware read boundary used by reports, widgets,
   and foreground capture checks. It hides a removed identity's GPS samples at
-  and after its earliest tombstone while keeping earlier raw storage, backups, legacy samples
-  without provenance, and user-asserted samples lossless.
+  and after its earliest tombstone. Raw backups retain the captured observations and their
+  original installation IDs. Manual and evidence-derived samples retain their sources.
 
 ### Detection, notifications & the rest
 
@@ -302,7 +303,7 @@ one it belongs to rather than to a god-object:
   by sample identity; conflicting representations remain uncorrected.
   A `FlightPointCorrection` lets the user explicitly include or restore one GPS point within a completed flight.
   Both actions recheck the same evidence and data generation as automatic proposals.
-  Restoration writes a reset revision. It preserves the original GPS sample and the earlier correction history.
+  Each correction and reset retains the installation that wrote it. The original GPS sample retains its capturing installation, including when a different device restores the point.
   `LocationHistoryReader.projection`
   joins lossless raw samples to the effective attribution for reports, maps,
   artwork, widgets, summaries, reminders, and intents.
@@ -342,11 +343,14 @@ one it belongs to rather than to a god-object:
   sidecar tombstone before clearing recovery, so a cold launch can repair a preference write
   that did not reach disk without offering the same archive again.
   Check-ins are deliberately neither exported nor restored because they are live advisory status.
-  Backup format **v8** adds Canadian subdivision IDs. An older importer rejects the
-  archive before changing any user data, including a manual-only backup moved between
-  accounts. Version 8 retains independent stays, date windows, Home choices, optional motion,
-  and every sample-attribution revision. Merge preserves revision IDs and timestamps.
-  Replace restores revisions into its new generation.
+  Device profiles carry the raw hardware identifier and current nickname.
+  Backup format **v11** carries the original author of manual days, asserted coordinates,
+  evidence, dismissals, stay and home revisions, and saved region choices. An untouched
+  region picker exports no choices. A nonempty Merge retains the active destination defaults.
+  The importing installation authors only defaults that the merge turns into new saved choices.
+  GPS retains its recorder and each correction or reset retains its editor. A hard delete removes the row and its author together. Merge and
+  Replace preserve the actors, including those on stay deletions and cleared home choices.
+  A missing actor or conflicting evidence link fails validation before restore.
   The offline [`upgrade-backup.rb`](../Tools/upgrade-backup.rb) command upgrades earlier archives.
   Legacy stay revisions retain one shared identity, including deletion tombstones.
   The converter infers arrival from each revision's UTC date, capped at its final day.
@@ -354,9 +358,12 @@ one it belongs to rather than to a god-object:
   Export before upgrading the app. Upgrade the archive offline, then replace-import it.
   Update every syncing installation before editing plans. Older builds use a single
   stay register and can delete independent stays in the shared store.
+- Device labels resolve the current nickname first, then the installation’s model. A known
+  model identifier has a familiar name such as “iPhone 15 Pro”. Other identifiers display
+  verbatim. A removed installation keeps its historical label. Renaming updates the profile directly. Concurrent edits can resolve to the last write. A receiver can hold a sample or correction before the referenced profile arrives.
 - **`InstallationRecordingContext`** — the device-local installation identity,
   explicitly confirmed local recording choice, and stable timestamp for recreating
-  its immutable device profile idempotently.
+  its original device identity. Initial registration also seeds its suggested or custom name.
   `InstallationRecordingContextStoring` keeps the persistence adapter outside
   the domain value.
 - **`WherePreferences`** — persisted user intent (onboarding,
@@ -530,7 +537,7 @@ Fixture dates use Foundation's default Codable representation: seconds since Jan
 This representation preserves timestamp precision without conversion to another epoch.
 The encoder preserves nonfinite sensor values as `NaN`, `Infinity`, or `-Infinity` strings.
 The JSON contains observations only. Swift tests keep the independently reviewed expectations.
-`Project.swift` copies the `Flights` folder into `WhereCoreTests.xctest`, including for CI workers that receive prebuilt products.
+`Tests/Project.swift` copies the `Flights` folder into `WhereCoreTests.xctest`, including for CI workers that receive prebuilt products.
 A missing or malformed fixture throws an error.
 
 ```swift

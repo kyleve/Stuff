@@ -1,13 +1,13 @@
 # WhereUI
 
 The SwiftUI layer of the **Where** app: every screen the user sees, the shared
-components and widget views, and the `@Observable` view models that turn
+components, and the `@Observable` view models that turn
 `WhereCore`'s domain services into something SwiftUI can render. It sits on top
 of `WhereCore` (domain, persistence, GPS) and `RegionKit` (geometry) — both of
 which stay UI-free — and leans on the Broadway design system for its tokens. The
 app target is a thin shell that builds a model at launch and shows WhereUI's
-`RootView`. The **WhereWidgets** extension reuses WhereUI's views to render a
-published snapshot.
+`RootView`. The in-app widget gallery uses [WhereWidgetUI](../WhereWidgetUI)
+to render the same views as the widget extension.
 
 For the module's *rules* — the domain/presentation layering, localization,
 required previews, and how to extend the `WhereStylesheet` design system — see
@@ -38,7 +38,7 @@ The calendar initially opens at full size. It remembers the last zoom level sepa
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
 Pinch inward or tap Show Year to see all twelve months in a three-column overview.
 Tap an available month or pinch outward over it to return to full size. The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
-Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` holds the outgoing tiles until the destination scroll position settles; `CalendarZoomOverlay` animates fixed-layout copies without changing the scroll layout. Reduce Motion uses a crossfade.
+Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
 Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Activating one gives a light haptic and a brief shake.
 The overview uses stronger region fills, with extra opacity in dark mode. Future plans retain diagonal stripes; possible dates retain hollow dots and dashed outlines.
 Month cards are transparent in both zoom levels, so the screen background shows through. The current month uses an accent outline and title.
@@ -112,6 +112,8 @@ Your Year uses one navigation stack and the bottom calendar/timeline selector at
 Its calendar and timeline share the same selected-year background as Locations.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
+Settings scrolls to a search result once the form has content and its data is ready.
+Choosing another result on the same detail page scrolls to and highlights the new row.
 Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
 the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
 Theme choices stack when the available pane cannot fit two readable card specimens.
@@ -233,6 +235,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
   asset as an alternate, so primary status may differ by build audience.
+  The Settings detail stack shares one icon selection across Personalization
+  and Appearance. Changing it in either picker updates the gallery preview.
 - **`WhereLaunch`** — the launch, reset, and exit-demo plans themselves. Every
   step declares a budget (`BudgetedLaunchStep`) and joins the
   plan through `.measured()`, so each run is one Periscope span named after
@@ -301,8 +305,11 @@ confirmation, and the process reporting model applies and discloses the resultin
 ### Flight status and GPS corrections
 
 Locations shows a quiet notice for this installation's recent flight evidence.
-The Resolve list keeps pending and completed flight reviews separate from
-its actionable issue count. Historical device labels use the latest saved name, including after device removal.
+Settings → Data Resolution → Flight banner duration controls how long the notice
+stays visible after the flight's last observation. The device-local default is 24 hours.
+Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed reviews do not count as actionable issues. Historical device
+labels use the latest saved name, including after device removal.
 A shared review shows recording devices, the last
 observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
@@ -317,8 +324,8 @@ Both actions require confirmation and retain the original recording. A changed r
 
 `YearReportModel` publishes one `DataIssueScanResult` for the banner, list,
 badge, and open detail. Committed raw GPS writes refresh it even when region
-totals do not change. Foreground-only deadlines update stale notices and remove
-live notices after 24 hours; unresolved historical reviews remain accessible.
+totals do not change. Foreground-only deadlines update stale notices and expire
+the Locations banner at the selected duration. Historical reviews remain accessible.
 `ResolveModel` receives a `ResolutionSource`. The scene supplies its `YearReportModel`.
 Standalone consumers use `ScannerResolutionSource`; previews supply a synchronous fixture
 through the same protocol. Product models have no preview-mode refresh branches.
@@ -380,10 +387,11 @@ journal intent.
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  there is no session behind it: a paged intro and theme selection,
-  then picking up to five regions in the United States and Canada and
-  giving each a look, then verifying this installation's automatic-recording
-  choice. After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
+  setup opens with a paged intro and theme selection. The owner picks and styles up to five
+  regions in the United States and Canada, then confirms this installation's name and
+  automatic-recording choice. Setup suggests the model name and uses the hardware identifier
+  for unknown models. A custom name can be changed or cleared later in Devices.
+  After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
   recommend Off. Only an enabled confirmation requests location permission. A restored device can
@@ -421,13 +429,15 @@ journal intent.
   for regions used in the selected year.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
-  can toggle recording. Remote rows can be renamed or removed while preserving their earlier
+  can toggle recording. The toggle submits the edit immediately so leaving the page
+  before the next render cannot drop it. Refreshes preserve a pending recording choice.
+  Remote rows can be renamed or removed while preserving their earlier
   history. The current row can open Settings.app to promote location access even while recording is
   off. Settings badges when the current phone is the expected recorder (no other installation
   recently reported recording) but has both automatic recording and Always location access disabled.
   The user can acknowledge that occurrence, and a later recovery then regression starts a new warning
   generation.
-- **Widget views** — the shared renderers the **WhereWidgets** extension draws
+- **Widget views** — the [shared renderers](../WhereWidgetUI) the **WhereWidgets** extension draws
   with: `TodayWidgetView`, `YearTotalsWidgetView`, and the accessory family
   (`TodayInlineAccessoryView`, `TodayCircularAccessoryView`,
   `YearTotalsRectangularAccessoryView`). Each takes a `WidgetSnapshot` and
@@ -439,8 +449,8 @@ journal intent.
 - **`RegionStyle` / `RegionStyleResolver`** — a region's typed `SFSymbol`, emoji, and
   tint, shared across cards, calendar dots, and timelines. Views resolve it from
   `@Environment(\.regionStyles)` (`regionStyles.style(for: region)`), seeded by
-  `whereBroadwayRoot(theme:regionStyles:)` — from `WhereSession`'s live resolver
-  in the app, the `WidgetSnapshot` in the widget process, and services in App Intents —
+  the app root from `WhereSession`, the widget root from `WidgetSnapshot`,
+  and the App Intents root from its services,
   falling back to a deterministic default from `RegionAppearanceCatalog`.
 - **Feature discovery galleries** — Settings markets Siri/Spotlight, widgets,
   evidence, private insights, data accuracy, and personalization with shared
@@ -517,8 +527,8 @@ Appearance tokens — geometry, fonts, colors, motion — live in one place,
 `WhereStylesheet`, a Broadway `BStylesheet` resolved from the environment. Views
 read it with `@Environment(\.stylesheet)`. Off the `View` tree (layout helpers,
 tests) code uses `WhereStylesheet.default`. The active sheet is seeded by
-`whereBroadwayRoot()` at the app root and in each Broadway-root-less consumer
-(WhereWidgets). With no root present, resolution falls back to `.default`.
+`whereBroadwayRoot()` in the app and App Intents snippets. The widgets use their
+own compact stylesheet under `whereWidgetRoot()`.
 The rules for what may and may not live in the sheet are in
 [`AGENTS.md`](Sources/Shared/AGENTS.md#design-system--wherestylesheet).
 
@@ -642,8 +652,8 @@ overrides; the app-icon preview shows a mode override.
 `@Environment(\.regionStyles)` (a `RegionStyleResolver`) and call
 `regionStyles.style(for: region)`. The resolver is seeded by
 `whereBroadwayRoot(theme:regionStyles:)`: the app passes `WhereSession`'s live
-resolver (updated on launch + `changes()`), the widget process one built from
-its `WidgetSnapshot`, and App Intents snippets one from their services. The
+resolver (updated on launch + `changes()`), and App Intents snippets pass one from their services. The widget root builds
+its resolver from the published `WidgetSnapshot`. The
 default empty resolver yields the fallback looks
 (`RegionAppearanceCatalog.defaultAppearance(for:)`) for previews and the
 region-map viewer. The catalog also owns the selectable color/emoji/symbol
@@ -839,10 +849,12 @@ while recorded points refresh. Each surface owns its resolutions and rendering.
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
 card presentation state. The selected card, title, and calendar share one navigation
-selection. Each opening owns its zoom state. Reopening a region creates a fresh
-calendar so an earlier exit animation cannot remove it. Ranked content and
-short states render through separate named views, with shared flight-notice and
-estimate-panel components.
+selection. Each opening owns its zoom state. SwiftUI animates the previous calendar
+away while navigation identifies the current one. Locations shows the browse pane
+until it has a report. A newly selected calendar enters once it has a nonempty
+viewport and the selected year's data. A late measurement can only reveal the
+opening that requested it. Ranked content and short states render through
+separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 

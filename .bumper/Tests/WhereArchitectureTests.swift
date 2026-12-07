@@ -130,6 +130,52 @@ func `WhereUI cannot import persistence`() throws {
 }
 
 @Test
+func `Where share extension depends on shared presentation only`() throws {
+    let path: RelativeFilePath = "Where/WhereShareExtension/Sources/ShareEvidenceView.swift"
+    let report = try bumper.evaluate(
+        RepositoryInput(
+            architecture: bumper.architecture,
+            files: [
+                SourceInput(
+                    path: path,
+                    component: ComponentID(WhereComponent.shareExtension.rawValue),
+                    source: "import WhereCore\nimport WherePresentation\nimport WhereUI",
+                ),
+            ],
+        ),
+    )
+
+    let violation = try #require(report.violations.first)
+    #expect(report.violations.count == 1)
+    #expect(violation.rule.id == .componentBoundary)
+    #expect(violation.rule.severity == .error)
+    #expect(violation.path == path)
+}
+
+@Test
+func `Where widgets depend on widget presentation only`() throws {
+    let path: RelativeFilePath = "Where/WhereWidgets/Sources/TodayWidget.swift"
+    let report = try bumper.evaluate(
+        RepositoryInput(
+            architecture: bumper.architecture,
+            files: [
+                SourceInput(
+                    path: path,
+                    component: ComponentID(WhereComponent.widgets.rawValue),
+                    source: "import WhereCore\nimport WhereWidgetUI\nimport WhereUI",
+                ),
+            ],
+        ),
+    )
+
+    let violation = try #require(report.violations.first)
+    #expect(report.violations.count == 1)
+    #expect(violation.rule.id == .componentBoundary)
+    #expect(violation.rule.severity == .error)
+    #expect(violation.path == path)
+}
+
+@Test
 func `Where adapters cannot link Broadway directly`() throws {
     let report = try bumper.evaluate(
         RepositoryInput(

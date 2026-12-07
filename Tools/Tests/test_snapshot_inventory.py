@@ -24,12 +24,22 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo = GitRepository(temporary.name)
         self.workdir = self.repo.root / "test-output-ios"
         self.workdir.mkdir()
-        for name in (GATE, "snapshot-shards", "Tools/snapshot_shards.py"):
+        for name in (
+            GATE,
+            "snapshot-shards",
+            "Tools/snapshot_shards.py",
+            "Tools/test_selection.py",
+            "Tools/ci_paths.py",
+        ):
             shutil.copy(ROOT / name, self.repo.root / name)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
         self.repo.write(
-            "Project.swift",
-            'unitTests(name: "ModuleSnapshotTests", sources: ["Module/SnapshotTests/**"]),\n',
+            "Tests/Project.swift",
+            'unitTests(name: "ModuleSnapshotTests", sources: .paths(["//Module/SnapshotTests/**"])),\n',
+        )
+        self.repo.write("Workspace.swift", "// Aggregate schemes")
+        self.repo.write(
+            "Tuist/ProjectDescriptionHelpers/TestSuites.swift", "// Test membership"
         )
         self.repo.write(SOURCE, "struct ExampleTests {}\n")
         self.repo.write(
@@ -75,7 +85,15 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.assertFalse((self.workdir / "test-arguments").exists())
 
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
-        for path in (GATE, "Project.swift", SOURCE):
+        for path in (
+            GATE,
+            "Tools/test_selection.py",
+            "Tools/snapshot_shards.py",
+            "Tests/Project.swift",
+            "Workspace.swift",
+            "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
+            SOURCE,
+        ):
             with self.subTest(path=path):
                 self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
                 self.change(path)
@@ -98,7 +116,7 @@ class SnapshotInventoryTests(unittest.TestCase):
                 )
 
     def test_enumeration_failure_stops_before_comparing(self):
-        self.change("Project.swift")
+        self.change("Tests/Project.swift")
         result = self.validate(status=13)
         self.assertEqual(result.returncode, 13, result.stderr)
         self.assertFalse((self.workdir / "suites.txt").exists())

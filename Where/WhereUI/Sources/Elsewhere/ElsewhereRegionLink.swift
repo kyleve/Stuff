@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 struct ElsewhereRegionLink: View {
     let item: ElsewhereRegion

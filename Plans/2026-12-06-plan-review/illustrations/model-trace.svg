@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="620" viewBox="0 0 1160 620" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review steps through the expected failure in Broken.cfg</title>
+  <desc id="desc">Eight states observed with TLC. Enable and Disable are both submitted. Enable starts, then Disable stops recording and finishes. When Enable finishes late, published changes from Off to On while desired, persisted and ingestorActive remain Off. Both commands are done, violating CorrectAtQuiescence as expected.</desc>
+  <style>
+    text {font:19px Arial,sans-serif;fill:#193543}
+    .title {font:bold 29px Georgia,serif}
+    .label {font:bold 15px Arial,sans-serif;letter-spacing:1px;fill:#4b6470}
+    .name {font-weight:bold}
+    .code {font:18px Menlo,monospace}
+    .link {fill:#165a98;font-size:17px}
+    .alert {fill:#983e20;font-weight:bold}
+  </style>
+  <rect width="1160" height="620" rx="15" fill="#eff4f7"/>
+  <text x="30" y="46" class="title">The old Enable finishes last</text>
+  <text x="1130" y="44" text-anchor="end" class="label">ILLUSTRATIVE VIEW   /   MEASURED TLC TRACE</text>
+  <text x="30" y="85">TrackingReconciliation   /   Broken.cfg   ·   Enable, then Disable   ·   Permission granted</text>
+  <rect x="24" y="111" width="1112" height="423" rx="10" fill="white" stroke="#cbd7df"/>
+  <path d="M602 112V533 M25 163H1135" stroke="#cedbe2"/>
+  <text x="46" y="145" class="label">STATE</text>
+  <text x="140" y="145" class="label">COMMAND 1   /   ENABLE</text>
+  <text x="376" y="145" class="label">COMMAND 2   /   DISABLE</text>
+  <rect x="35" y="469" width="554" height="47" rx="6" fill="#ffebdf"/>
+  <g text-anchor="middle">
+    <text x="70" y="195">1</text><text x="70" y="239">2</text><text x="70" y="283">3</text><text x="70" y="327">4</text>
+    <text x="70" y="371">5</text><text x="70" y="415">6</text><text x="70" y="459">7</text><text x="70" y="500" class="alert">8</text>
+  </g>
+  <text x="140" y="195">Initially Off</text>
+  <path d="M150 234V493" stroke="#4c79a5" stroke-width="3"/><path d="M386 277V452" stroke="#8060a7" stroke-width="3"/>
+  <g fill="#32699d"><circle cx="150" cy="233" r="6"/><circle cx="150" cy="321" r="6"/><circle cx="150" cy="365" r="6"/><circle cx="150" cy="493" r="7"/></g>
+  <g fill="#76519e"><circle cx="386" cy="277" r="6"/><circle cx="386" cy="409" r="6"/><circle cx="386" cy="453" r="6"/></g>
+  <text x="168" y="239">Submit Enable</text><text x="404" y="283">Submit Disable</text>
+  <text x="168" y="327">Persist On</text><text x="168" y="371">Start recording</text>
+  <text x="404" y="415">Stop recording</text><text x="404" y="459">Publish Off</text>
+  <text x="168" y="500" class="alert">Publish On</text>
+  <text x="631" y="145" class="label">STATE 7 → 8   /   ENABLE FINISHES LAST</text>
+  <text x="631" y="203" class="code">BrokenCompleteStartStep</text>
+  <text x="1106" y="202" class="link" text-anchor="end">Lines 88–95</text>
+  <text x="631" y="253" class="label">MODEL VARIABLE</text><text x="923" y="253" class="label">BEFORE</text><text x="1041" y="253" class="label">AFTER</text>
+  <text x="631" y="291" class="code">desired</text><text x="930" y="291">Off</text><text x="1048" y="291">Off</text>
+  <text x="631" y="330" class="code">persisted</text><text x="930" y="330">Off</text><text x="1048" y="330">Off</text>
+  <text x="631" y="369" class="code">ingestorActive</text><text x="930" y="369">Off</text><text x="1048" y="369">Off</text>
+  <rect x="621" y="382" width="492" height="43" rx="5" fill="#ffebdf"/>
+  <text x="631" y="410" class="code">published</text><text x="930" y="410">Off</text><text x="1048" y="410" class="alert">On</text>
+  <text x="631" y="461" class="name">The UI now disagrees with the recorder.</text>
+  <text x="631" y="495" class="link">CorrectAtQuiescence   ·   Lines 173–178</text>
+  <text x="30" y="581" class="name">Expected violation</text>
+  <text x="216" y="581">This case deliberately models the broken design. The trace shows why the check catches it.</text>
+</svg>

@@ -1,6 +1,7 @@
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// One evidence row: kind glyph, kind name, capture date, and a note snippet.
 struct EvidenceRow: View {
