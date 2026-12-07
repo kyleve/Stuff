@@ -1,6 +1,6 @@
 # BroadwayCatalog – Module Shape
 
-BroadwayCatalog is the catalog **app**. It showcases BroadwayUI components. It depends on **BroadwayUI**. Entry point: `BroadwayApp.swift` (`@main`). See [`README.md`](README.md).
+See [README.md](README.md) for the BroadwayUI showcase app.
 
 Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
 
@@ -11,4 +11,4 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](.
 
 ## Testing
 
-Run `BroadwayCatalogTests` (`./test BroadwayCatalogTests`). This app currently hosts its own tests. That deviates from the shared-`StuffTestHost` convention. Track it in [Broadway backlog](https://linear.app/kve/view/44ec91d450b2).
+Run `./test BroadwayCatalogTests`. The [group testing contract](../AGENTS.md#testing) owns this app's shared-host exception and backlog link.
