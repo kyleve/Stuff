@@ -84,6 +84,11 @@ private enum LiveTransport {
             throw Failure.inventory
         }
         guard pairing.canWrite, review.canWrite else { throw Failure.pairing }
+        let preview = try await client.previewBatch(reviewID: review.id, requestIDs: [])
+        let clearance = try await client.clearance(reviewID: review.id)
+        guard preview.requestIDs.isEmpty,
+              clearance.signOff.status == "unknown", clearance.completion.status == "unknown"
+        else { throw Failure.inventory }
         let version = ReviewDraft(
             draftID: UUID().uuidString.lowercased(),
             versionID: UUID().uuidString.lowercased(),

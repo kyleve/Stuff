@@ -203,6 +203,8 @@ It also [checks Mr Review history](ci_review_history.py) against their Git paren
 When the tree contains revisions, a pinned Linux Swift image reconstructs them from Git blobs. Full checks also run the portable tests. A plan edit can still skip Apple builds.
 Thread and guidance files may only grow by appending events. Evidence and named revisions are immutable. The check exports the committed blobs even when a plan has no named revision.
 
+The first discussion event, guidance event or decision record enables the completion guard for that series. Earlier completed pages keep their status. A new completion needs a matching record. The guard replays each new record against the tree that introduced it, including pinned governing sources. CI cannot establish live GitHub clearance or prove a push arrived. Use the [trusted review commands](../MrReview/Tools/Clearance.md) for those checks.
+
 Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
 If classification or validation fails, the required jobs run. Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.

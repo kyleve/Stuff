@@ -112,7 +112,7 @@ extension ReviewSession {
         }
     }
 
-    private func update(
+    func update(
         _ id: String,
         schedulingPull: Bool = true,
         change: @Sendable @escaping (inout ReviewOutbox) throws -> Void,

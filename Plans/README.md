@@ -15,6 +15,12 @@ Plans/
 The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, revision, execution, and resumption.
 The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
+## Discuss a plan
+
+Open the [native reader](../MrReview/README.md#leave-a-comment) in the designated checkout. Select text or a figure. Save advice as guidance or collect items for a batch. Copy the reviewed batch request into an authorized agent chat when ready. State whether to edit or only publish. A reply leaves resolution with you.
+
+Threads, guidance, original evidence and proposed decisions live beside the plan in `review/`. Private drafts, permissions and batch references stay on the devices. Inspect the Git diff before publishing. Keep local and GitHub review separate and [check both decisions](../MrReview/Tools/Clearance.md) before sign-off or completion.
+
 ## Name a review revision
 
 A named revision captures the whole series at a review decision. Continue editing the live files. In Mr Review choose **Latest Draft** or a named entry, step backward or forward, and open the explanation for either endpoint. Compare against the recorded parent or choose a different earlier entry. Focus mode keeps questions from both sides. A renamed page can appear as a removal and an addition.

@@ -50,6 +50,11 @@ class DiscussionTransport < CommandTest
     other = JSON.parse(command('list')).find { |entry| entry['series'] == OTHER }
     request("/api/reviews/#{other['id']}/drafts", token: @phone, status: 403)
     request("/api/reviews/#{other['id']}/discussion", token: @phone, post: {}, status: 403)
+    request("#{@path}/clearance", status: 403)
+    request("#{@path}/batch", token: @token, post: [], status: 403)
+    immediate = post(@original)
+    immediate[:action][:post][:handler] = 'immediate'
+    request(@discussion, token: @phone, post: immediate, status: 422)
     request(@drafts, status: 403)
     request(@drafts, post: save(@original), status: 403)
     request(@discussion, post: {}, status: 403)
@@ -116,6 +121,9 @@ class DiscussionTransport < CommandTest
   end
 
   def check_agent_access
+    request_id = request(@discussion).dig('threads', 0, 'pending', 0, 'id')
+    preview = request("#{@path}/batch", token: @phone, post: [request_id])
+    check(preview['requestIDs'] == [request_id], 'Batch preview changed selected work')
     stop
     list = JSON.parse(command('discussion', 'list', @series, wrapper: true))
     check(list['seriesIdentity'] == @review['seriesIdentity'], 'Stopped checkout identity changed')
@@ -128,7 +136,10 @@ class DiscussionTransport < CommandTest
     } } }
     args = ['discussion', 'apply', @series, '--agent', 'Fixture agent', '--series-identity']
     command(*args, 'wrong', input: JSON.generate(answer), success: false)
-    receipt = JSON.parse(command(*args, list['seriesIdentity'], input: JSON.generate(answer), wrapper: true))
+    command(*args, list['seriesIdentity'], input: JSON.generate(answer), success: false)
+    batch = ['batch', 'reply', @series, '--request', preview.fetch('id'), '--agent', 'Fixture agent']
+    receipt = JSON.parse(command(*batch, input: JSON.generate(answer), wrapper: true))
+    check(JSON.parse(command(*batch, input: JSON.generate(answer)))['replayed'], 'Lost batch receipt')
     resolve = { id: SecureRandom.uuid, action: { resolve: { threadID: @thread_id, expected: receipt['eventID'] } } }
     command(*args, list['seriesIdentity'], input: JSON.generate(resolve), success: false)
     guide = { id: SecureRandom.uuid, action: { guide: {

@@ -11,10 +11,11 @@
             series: "recovery",
             digest: "6ab8e7cf9132",
             canWrite: true,
+            discussionDigest: "",
+            guidanceDigest: "",
+            seriesIdentity: "mac-mini-recovery",
         )]
-        var connection: ReviewSession.Connection {
-            .current
-        }
+        var connection: ReviewSession.Connection = .current
 
         var checked: Date? {
             nil
@@ -133,6 +134,61 @@
 
         func outbox(_: String) -> ReviewOutbox {
             ReviewOutbox()
+        }
+
+        func clearance(_: String) async throws -> ReviewClearance {
+            report
+        }
+
+        var report: ReviewClearance {
+            let result = ClearanceResult(
+                status: "blocked",
+                blockers: ["Resolve the open discussion."],
+            )
+            return ReviewClearance(
+                checkedAt: "Dec 6, 10:40",
+                scope: "Retry policy",
+                signOff: result,
+                completion: result,
+                publication: "Publication unverified",
+                evidence: [],
+            )
+        }
+
+        func clearancePreview() -> some View {
+            let reader = reader()
+            reader.browse(.clearance)
+            reader.activity.clearance = report
+            reader.activity.checked = reader.activityKey
+            return DiscussionPanel(reader: reader).reviewRoot()
+        }
+
+        func batchPreview() -> some View {
+            let reader = reader()
+            let inputs = BatchInputs(summary: reviews[0], discussion: value)
+            let batch = ReviewBatch(
+                id: "recovery",
+                fingerprint: "example",
+                requestIDs: [],
+                latestEvents: inputs.latest,
+                issues: [],
+                branch: "retry-policy",
+                files: ["01-recovery.md", "review/threads/question.md"],
+                removedInputs: ["illustrations/old-retry-flow.svg": "previous-digest"],
+                registration: inputs.registration,
+                draftDigest: inputs.draft,
+                historyDigest: inputs.history,
+                discussionDigest: inputs.discussionDigest,
+                guidanceDigest: inputs.guidanceDigest,
+            )
+            return BatchConfirmation(
+                reader: reader,
+                preview: BatchPreview(inputs: inputs, selected: [], batch: batch),
+            ).reviewRoot()
+        }
+
+        func previewBatch(_: String, requestIDs _: [String]) async throws -> ReviewBatch {
+            throw ReviewClientError.unavailable
         }
 
         func refresh() async {}

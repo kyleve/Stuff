@@ -35,6 +35,7 @@ struct DraftList: View {
                     Text(verbatim: mutation.action.body).textSelection(.enabled)
                     if let issue = box.problems[mutation.id] {
                         Text(issue)
+                        SavedVersion(reader: reader, refused: mutation)
                         Button("Retry this send") { reader.retryPending(mutation.id) }
                         Button(box
                             .hasDraft(for: mutation.id) ? "Return to drafts" :
@@ -54,7 +55,7 @@ struct DraftList: View {
                         ReceiptLink(reader: reader, receipt: receipt)
                     }
                 }
-                Text("Commit and push unverified.").font(.footnote)
+                Button("Check publication") { reader.browse(.clearance) }
             }
         }
     }
@@ -91,6 +92,28 @@ private struct ReceiptLink: View {
             Button(note.label) { reader.open(.note(note.id), reveal: true) }
         } else {
             Text("Saved entry \(receipt.eventID.prefix(8)) · Refresh to open")
+        }
+    }
+}
+
+private struct SavedVersion: View {
+    let reader: DiscussionReader
+    let refused: DiscussionMutation
+
+    var body: some View {
+        if case let .post(_, _, _, draft, version, _, _) = refused.action {
+            ForEach(reader.discussion?.threads ?? []) { thread in
+                ForEach(thread.events) { event in
+                    if case let .post(_, _, _, otherDraft, otherVersion, _, _) = event.action,
+                       draft == otherDraft, version == otherVersion
+                    {
+                        EventText(event: event)
+                        Button("Open saved message") {
+                            reader.open(.thread(thread.id), reveal: true)
+                        }
+                    }
+                }
+            }
         }
     }
 }

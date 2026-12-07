@@ -34,6 +34,7 @@ extension ReviewSummary {
             draftsDigest: draftsDigest,
             discussionIssue: discussionIssue.map(preview),
             seriesIdentity: seriesIdentity,
+            clearanceDigest: clearanceDigest,
         )
     }
 }
@@ -77,6 +78,7 @@ struct DeviceGrant: Codable, Equatable {
                 draftsDigest: canWrite ? drafts[summary.id]?.fingerprint : nil,
                 discussionIssue: summary.discussionIssue,
                 seriesIdentity: summary.seriesIdentity,
+                clearanceDigest: canWrite ? summary.clearanceDigest : nil,
             )
         }
         guard history.last?.reviews != allowed else { return }

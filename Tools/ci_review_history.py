@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import hashlib
 from functools import lru_cache
 import json
 import os
@@ -70,6 +71,7 @@ def inventory(root, tree):
             b"threads",
             b"guidance",
             b"evidence",
+            b"checks",
         ):
             continue
         if any(part in (b"", b".", b"..") or b"\\" in part for part in parts):
@@ -171,7 +173,7 @@ def replaced_heads(payload, token):
     return heads
 
 
-def verify_lineage(root, event, payload, token=None, replaced=()):
+def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
     if git(root, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError("Review history requires a full checkout")
     current = git(root, "rev-parse", "HEAD").decode().strip()
@@ -232,6 +234,8 @@ def verify_lineage(root, event, payload, token=None, replaced=()):
         .splitlines()
     ):
         child, *parents = line.split()
+        if inspect:
+            inspect(child, parents)
         for parent in parents:
             require_preserved(root, versions(parent), versions(child), child)
     for parent, child in sorted(edges):
@@ -239,11 +243,110 @@ def verify_lineage(root, event, payload, token=None, replaced=()):
     return current
 
 
-def export(root, tree, destination):
+def plan_files(root, tree, series):
+    paths = {}
+    for row in git(
+        root, "ls-tree", "-rz", tree, "--", b":(literal)Plans/" + series + b"/"
+    ).split(b"\0"):
+        if not row:
+            continue
+        meta, raw = row.split(b"\t", 1)
+        mode, kind, oid = meta.split()
+        if (
+            kind != b"blob"
+            or mode not in (b"100644", b"100755")
+            or any(
+                part in (b"", b".", b"..") or b"\\" in part for part in raw.split(b"/")
+            )
+        ):
+            raise ValueError(f"Unsafe review input {raw!r}")
+        paths[raw] = oid
+    return paths
+
+
+def complete_status(body):
+    """Read the status field, skipping examples in fenced code."""
+    fence = None
+    for line in body.splitlines():
+        if fence:
+            if re.fullmatch(rb" {0,3}" + fence + rb"[ \t]*", line):
+                fence = None
+            continue
+        marker = re.match(rb" {0,3}(`{3,}|~{3,})", line)
+        if marker:
+            run = marker[1]
+            fence = run[:1] + b"{" + str(len(run)).encode() + b",}"
+            continue
+        field = line.replace(b"**", b"").decode("utf-8").strip()
+        match = re.match(
+            r"^(?:[-*]\s+)?status(?:\s*[:·—-]\s*|\s+)([a-z]+)\b", field, re.I
+        )
+        if match:
+            return match[1].lower() == "complete"
+    return False
+
+
+def new_claims(root, tree, parents):
+    # A merge inherits either parent's decisions. A later reopening must
+    # invalidate live clearance without retroactively corrupting an old claim.
+    # Existing named histories predate discussion and contain completed
+    # deliveries. A series opts into the decision guard at its first event
+    # or check. Preserve older completions across that transition.
+    current = inventory(root, tree)[0]
+    prior = [inventory(root, parent)[0] for parent in parents]
+    claims = []
+    for series in {
+        path.split(b"/")[1] for path in current if path.split(b"/")[3] != b"versions"
+    }:
+        prefix = b"Plans/" + series + b"/"
+        checks = prefix + b"review/checks/"
+        completed = set()
+        for path, oid in current.items():
+            if not path.startswith(checks) or any(path in old for old in prior):
+                continue
+            claim = json.loads(git(root, "cat-file", "blob", oid))
+            if claim["decision"] == "completion":
+                completed.add(claim["scope"])
+            for reference in claim["github"]["evidence"]:
+                if reference.startswith("Source "):
+                    source, expected = reference[7:].rsplit(" ", 1)
+                    actual = hashlib.sha256(
+                        git(root, "cat-file", "blob", f"{tree}:{source}")
+                    ).hexdigest()
+                    if actual != expected:
+                        raise ValueError(f"Changed governing source {source} at {tree}")
+            claims.append(
+                (series.decode(), path[len(checks) :].decode().removesuffix(".json"))
+            )
+
+        def finished(revision):
+            result = set()
+            for path, oid in plan_files(root, revision, series).items():
+                name = path[len(prefix) :]
+                if not re.fullmatch(rb"[0-9][0-9][a-z]*-[^/]+\.md", name):
+                    continue
+                body = git(root, "cat-file", "blob", oid)
+                if complete_status(body):
+                    result.add(name.decode())
+            return result
+
+        added = finished(tree).difference(*(finished(parent) for parent in parents))
+        if added - completed and "series" not in completed:
+            raise ValueError(
+                f"New completion in {series!r} at {tree} needs a matching review check"
+            )
+    return claims
+
+
+def export(root, tree, destination, *, selected=()):
     entries, files = inventory(root, tree)
     if not entries:
         return False
     series = {path.split(b"/")[1] for path in entries}
+    if selected:
+        series = {name.encode() for name in selected}
+        for name in series:
+            files.update(plan_files(root, tree, name))
     for raw, oid in files.items():
         if raw.split(b"/")[1] not in series:
             continue
@@ -279,21 +382,39 @@ def main():
     args = parser.parse_args()
     root = repository_root(__file__)
     token = os.environ.pop("REVIEW_FETCH_TOKEN", None)
+    pending = {}
+
+    def inspect(tree, parents):
+        claims = new_claims(root, tree, parents)
+        if claims:
+            pending[tree] = claims
+
     if args.staged:
         tree = git(root, "write-tree").decode().strip()
         old, new = inventory(root, "HEAD")[0], inventory(root, tree)[0]
         require_preserved(root, old, new, "the staged tree")
+        inspect(tree, ["HEAD"])
     else:
         event = os.environ["GITHUB_EVENT_NAME"]
         payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
         replaced = replaced_heads(payload, token) if event == "pull_request" else ()
-        tree = verify_lineage(root, event, payload, token, replaced)
+        tree = verify_lineage(root, event, payload, token, replaced, inspect)
     with tempfile.TemporaryDirectory() as folder:
         archive = Path(folder)
         if not export(root, tree, archive) and not args.test:
             print("No tracked review records yet. Verified the empty baseline.")
             return
         (archive / "Plans").mkdir(exist_ok=True)
+        checks = []
+        for index, (revision, claims) in enumerate(pending.items()):
+            name = f"checked-{index}"
+            export(
+                root,
+                revision,
+                archive / name,
+                selected={series for series, _ in claims},
+            )
+            checks.extend((name, series, identity) for series, identity in claims)
         if args.linux:
             # The validator has no dependency on the Apple project or the service.
             subprocess.run(
@@ -316,9 +437,15 @@ def main():
                 done
                 cp /sources/Portable/Package.resolved Portable/
                 if [ "$1" = test ]; then swift test --package-path Portable --disable-automatic-resolution; fi
-                swift run --package-path Portable --disable-automatic-resolution mr-review-check check-all /archive""",
+                swift run --package-path Portable --disable-automatic-resolution mr-review-check check-all /archive
+                shift
+                while [ "$#" -gt 0 ]; do
+                    swift run --package-path Portable --disable-automatic-resolution mr-review-check check-claim "/archive/$1" "$2" "$3"
+                    shift 3
+                done""",
                     "check",
                     "test" if args.test else "validate",
+                    *(arg for check in checks for arg in check),
                 ],
                 check=True,
             )
@@ -349,6 +476,24 @@ def main():
                 cwd=root,
                 check=True,
             )
+
+            for name, series, identity in checks:
+                subprocess.run(
+                    [
+                        "swift",
+                        "run",
+                        "--package-path",
+                        "MrReview/Portable",
+                        "--disable-automatic-resolution",
+                        "mr-review-check",
+                        "check-claim",
+                        str(archive / name),
+                        series,
+                        identity,
+                    ],
+                    cwd=root,
+                    check=True,
+                )
 
 
 if __name__ == "__main__":

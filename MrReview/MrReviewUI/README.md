@@ -18,7 +18,11 @@ Open **Discussion and guidance** (⇧⌘D) for the current conversation beside a
 
 **Drafts** shows private versions, pending sends and recent receipts. Drafts autosave. Two devices can keep independent edits of the same draft. Sending both deliberately adds a follow-up. A lost receipt can leave a send waiting even after the Mac has written it. Retry sync before creating another message. Copy anything unsent before forgetting a Mac or resetting the device.
 
-**Add to batch** leaves work pending until you ask an agent. Open **Review batch** to revisit pending items. This build has no handoff control. This experimental reader cannot establish publication or sign-off. The owner decides when to resolve a thread and confirms cancellation of outstanding work. Immediate replies are unavailable in this build.
+**Add to batch** leaves work pending until you ask an agent. The owner decides when to resolve a thread and confirms cancellation of outstanding work. Replies keep the version you were reading when you opened the composer, even if you reopen that draft on another device.
+
+In **Review batch**, choose the requests to handle or select **Publication only**. Inspect the branch, plan, discussion, guidance and covered files. Copy the request and paste it into an authorized agent chat to request review and publication. Copying leaves the request pending. If the checkout changes, inspect a fresh preview.
+
+**Sign-off and completion** shows separate results from the designated Mac checkout, with the checked scope, time, GitHub links and publication evidence. Refresh reads the latest report from the service. Run the [checkout checks](../Tools/README.md) on the Mac when a fresh check is needed. The owner still grants approval. Offline, reconnect and sync outstanding sends before relying on a result.
 
 **Guidance** holds advice and decisions separately from threads. Choose the scope independently of the marker. Promote a saved message or write a note directly. Compare recorded guidance with current notes when viewing a named revision. Only the owner can adopt a proposed obligation. Including an active note in the next edit pass is a separate action.
 

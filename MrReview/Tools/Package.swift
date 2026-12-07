@@ -49,6 +49,7 @@ let package = Package(
             "MrReviewServiceCore",
             "MrReviewServiceStorage",
             .product(name: "MrReviewAPI", package: "API"),
+            .product(name: "MrReviewDocuments", package: "Portable"),
         ]),
     ],
 )

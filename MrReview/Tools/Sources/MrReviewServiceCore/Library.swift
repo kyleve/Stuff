@@ -24,6 +24,7 @@ actor Library {
     nonisolated let diagnostics: Diagnostics
     private let documents: PlanLibrary
     private let store: Checkpoints
+    private let installation: Installation
     private let fingerprint: String
     private var summaries: [ReviewSummary] = []
     private var subscriptions: [UUID: Subscription] = [:]
@@ -42,6 +43,7 @@ actor Library {
         initialPort: Int?,
         diagnostics: Diagnostics = .system,
     ) throws {
+        self.installation = installation
         self.diagnostics = diagnostics
         hosting = initialPort != nil
         documents = try PlanLibrary(root: installation.checkout)
@@ -123,6 +125,11 @@ actor Library {
                     "Discussion unavailable. Inspect this series before continuing." : discussion?
                     .issues.first,
                 seriesIdentity: listing.identity,
+                clearanceDigest: ClearanceReports.digest(
+                    home: installation.home,
+                    series: series,
+                    registration: listing.identity,
+                ),
             ).inventoryEntry)
         }
         next.registrations = registrations
@@ -237,6 +244,25 @@ actor Library {
         try refresh(proposed: next)
         try writable(id, token: token)
         return receipt
+    }
+
+    func clearance(id: String, token: String) throws -> ReviewClearance {
+        let series = try writable(id, token: token)
+        let report = try ClearanceReports.read(
+            checkout: installation.checkout,
+            home: installation.home,
+            series: series,
+        )
+        try writable(id, token: token)
+        return report
+    }
+
+    func batch(id: String, token: String, requests: [String]) throws -> ReviewBatch {
+        let series = try writable(id, token: token)
+        let tree = ReviewTree(checkout: installation.checkout, series: series)
+        let preview = try tree.previewBatch(library: documents, requestIDs: requests)
+        try writable(id, token: token)
+        return preview
     }
 
     func drafts(id: String, token: String) throws -> [ReviewDraft] {

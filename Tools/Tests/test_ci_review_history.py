@@ -127,6 +127,82 @@ class ReviewHistoryTests(unittest.TestCase):
                 )
             parent = child
 
+    def test_completion_status_recognizes_repository_forms_and_skips_examples(self):
+        for field in [
+            "Status: complete",
+            "**Status: complete.**",
+            "- **Status** · complete",
+            "* **Status:** complete",
+        ]:
+            self.assertTrue(history.complete_status(field.encode()), field)
+        self.assertFalse(
+            history.complete_status(
+                b"~~~md\nStatus: complete\n~~~\n- Status: executing"
+            )
+        )
+
+    def test_new_completion_needs_a_matching_claim_even_without_versions(self):
+        self.repo.git("switch", "-c", "claims", self.repo.base)
+        self.repo.write(f"{SERIES}/README.md", "Overview")
+        self.repo.write(f"{SERIES}/01-existing.md", "- Status: complete")
+        previous = self.repo.commit()
+        self.repo.write(f"{SERIES}/review/threads/question.md", "Open")
+        adopted = self.repo.commit()
+        self.assertEqual(history.new_claims(self.root, adopted, [previous]), [])
+        self.repo.write(f"{SERIES}/04aa-work.md", "- **Status:** complete")
+        missing = self.repo.commit()
+        with self.assertRaisesRegex(ValueError, "matching review check"):
+            history.new_claims(self.root, missing, [adopted])
+        path = f"{SERIES}/review/checks/example.json"
+        self.repo.write(
+            path,
+            json.dumps(
+                dict(
+                    decision="completion",
+                    scope="04aa-work.md",
+                    github=dict(evidence=[]),
+                )
+            ),
+        )
+        checked = self.repo.commit()
+        self.assertEqual(
+            history.new_claims(self.root, checked, [adopted]),
+            [(SERIES.split("/")[1], "example")],
+        )
+        self.repo.write(f"{SERIES}/review/threads/question.md", "Open again")
+        later = self.repo.commit()
+        self.assertEqual(history.new_claims(self.root, later, [checked]), [])
+        self.repo.write(path, "rewritten")
+        rewritten = self.repo.commit()
+        with self.assertRaisesRegex(ValueError, "removed or rewritten"):
+            history.verify_lineage(
+                self.root, "push", {"before": later, "after": rewritten}
+            )
+
+    def test_staged_claim_uses_live_plan_blobs_and_propagates_claim_rejection(self):
+        self.repo.write(
+            f"{SERIES}/review/checks/example.json",
+            json.dumps(dict(decision="signOff", github=dict(evidence=[]))),
+        )
+        self.repo.write(f"{SERIES}/01-page.md", "Reviewed")
+        self.repo.git("add", "Plans")
+        self.repo.write(f"{SERIES}/01-page.md", "Unstaged")
+        self.executable(
+            "swift",
+            f"""
+import sys
+from pathlib import Path
+if "check-claim" in sys.argv:
+    root, series, claim = sys.argv[-3:]
+    assert (Path(root) / "{SERIES}/01-page.md").read_text() == "Reviewed"
+    assert claim == "example"
+    raise SystemExit("invalid live claim")
+""",
+        )
+        result = self.run_command("--staged")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid live claim", result.stderr)
+
     def test_pr_merge_and_matching_squash_preserve_both_parents(self):
         self.repo.git("switch", "main")
         self.repo.write(f"{SERIES}/README.md", "Current overview")

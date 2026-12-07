@@ -20,6 +20,8 @@ All windows observe the same outbox for a review. Each save updates SwiftData be
 
 The queue has no cache eviction policy. A transport failure keeps the exact operation for retry. A definitive refusal leaves the input available for inspection and allows unrelated sends through. The device stores a receipt and the corresponding draft removal together. After a crash the checkout can recover the original result. Removing access purges the affected queue. An offline copy reflects the last known permission until reconnect.
 
+Refresh before confirming a batch. Keep a copied batch pending until delivered. Treat a stale or offline clearance report as historical.
+
 The reader uses private store format 2. When moving from the read-only reader, reset its local cache and pair again with a matching service.
 
 Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different certificate at the same address must fail until paired explicitly.

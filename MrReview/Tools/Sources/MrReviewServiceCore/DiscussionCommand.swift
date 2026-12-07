@@ -14,8 +14,11 @@ enum DiscussionCommand {
                 guard handler == .batch else {
                     throw DiscussionError.invalid("Ask Now is unavailable. Choose Add to Batch.")
                 }
-            case .reply, .cancel, .startEdit, .reconcile, .resolve, .reopen, .reattach, .guide,
-                 .adopt, .decline, .withdraw, .queueEdit, .evidence:
+            case .reply, .startEdit, .evidence(_, _, _, .some):
+                throw DiscussionError
+                    .forbidden("Use the authorized batch request to handle this assignment.")
+            case .cancel, .reconcile, .resolve, .reopen, .reattach, .guide,
+                 .adopt, .decline, .withdraw, .queueEdit, .evidence(_, _, _, nil):
                 break
         }
     }

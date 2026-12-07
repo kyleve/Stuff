@@ -17,6 +17,7 @@ public struct ReviewOutbox: Codable, Sendable {
     var sends: [Send] = []
     var acknowledged: [String] = []
     var fetchedDigest: String?
+    var lastCheck: ReviewClearance?
     public internal(set) var receipts: [String: DiscussionReceipt] = [:]
     public internal(set) var problems: [String: String] = [:]
     public internal(set) var syncIssue: String?

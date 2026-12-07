@@ -153,6 +153,25 @@ private actor Script: ReviewTransport {
         return revisions
     }
 
+    func previewBatch(
+        reviewID _: String,
+        requestIDs _: [String],
+    ) async throws -> ReviewBatch {
+        throw ReviewClientError.unavailable
+    }
+
+    func clearance(reviewID _: String) async throws -> ReviewClearance {
+        guard !offline else { throw URLError(.notConnectedToInternet) }
+        return ReviewClearance(
+            checkedAt: "then",
+            scope: "series",
+            signOff: .init(status: "clear"),
+            completion: .init(status: "clear"),
+            publication: "Verified",
+            evidence: [],
+        )
+    }
+
     func observe(_: @escaping @Sendable () async -> Void) async throws {
         throw URLError(.notConnectedToInternet)
     }
@@ -275,7 +294,12 @@ struct SessionRecoveryTests {
             #expect(session.outbox("one").problems[mutation.id] == "Reopened")
             #expect(await script.attempts() == [mutation.id])
             _ = try await session.discussion("one")
+            #expect(try await session.clearance("one").signOff.status == "clear")
             await script.takeOffline()
+            let offline = try await session.clearance("one")
+            #expect(offline.checkedAt == "then")
+            #expect(offline.signOff.status == "unknown")
+            #expect(offline.completion.status == "unknown")
             #expect(try await session.discussion("one").digest == "checked")
             await script.enqueue(.init(reviews: [], removed: ["one"], cursor: "2", reset: false))
             await session.refresh()

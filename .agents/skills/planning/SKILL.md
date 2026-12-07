@@ -13,6 +13,8 @@ For every operation that changes plan files, follow [Sharing a plan change](../.
 
 Before a proposal handoff or publication, follow [Naming a review revision](../../../Plans/AGENTS.md#naming-a-review-revision). On resume check for a prepared or installed revision and reconcile the live draft before retrying. Keep the private request outside Git.
 
+At each planning or execution handoff, check for local discussion, guidance and review requests, including uncommitted files. For a series using Mr Review or a requested batch, follow [local review](references/local-review.md) on creation, revision, execution, resumption and delegation. Check both channels before sign-off or completion.
+
 ## Select the operation
 
 Use the request and existing authorization to select creation, revision, execution, or resumption.

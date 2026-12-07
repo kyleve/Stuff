@@ -114,10 +114,15 @@ private func interrupt(
         func attempt() throws {
             var count = 0
             _ = try library
-                .apply(series: fixture.name, mutation: mutation, actor: .owner("Owner")) {
-                    count += 1
-                    guard count == 1 else { throw DiscussionError.forbidden("Revoked.") }
-                }
+                .apply(
+                    series: fixture.name,
+                    mutation: mutation,
+                    actor: .owner("Owner"),
+                    authorize: {
+                        count += 1
+                        guard count == 1 else { throw DiscussionError.forbidden("Revoked.") }
+                    },
+                )
         }
         #expect(throws: DiscussionError.self) { try attempt() }
         #expect(try fixture.discussion().threads.isEmpty)

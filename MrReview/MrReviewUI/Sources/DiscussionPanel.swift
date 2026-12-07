@@ -46,6 +46,7 @@ struct DiscussionPanel: View {
                 case .guidance: GuidanceList(reader: reader)
                 case .batch: BatchList(reader: reader)
                 case .drafts: DraftList(reader: reader)
+                case .clearance: ClearanceView(reader: reader)
             }
         }
         .safeAreaInset(edge: .top) {
@@ -70,14 +71,16 @@ private struct DiscussionStatus: View {
 
     var body: some View {
         VStack {
-            Text(reader.canWrite ? "Experimental" : "Experimental · Read only")
+            if !reader.canWrite {
+                Text("Read only")
+            }
             if case .interrupted = reader.session
                 .connection
             {
                 ConnectionStatus(session: reader.session)
             }
             if let error = reader.loadError ?? reader.error {
-                Text(explanation(error))
+                Text((error as? DiscussionError)?.localizedDescription ?? explanation(error))
                 Button("Retry") { reader.error = nil; reader.refresh() }
             }
             if let issue = reader.summary?.discussionIssue {

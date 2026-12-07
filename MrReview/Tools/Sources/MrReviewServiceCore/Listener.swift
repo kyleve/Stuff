@@ -82,7 +82,7 @@ struct Listener: Sendable {
 
     private func write(_ request: Request, path: [String], token: String) async throws -> Response {
         guard path.count == 5, path.prefix(3) == ["", "api", "reviews"],
-              ["drafts", "discussion"].contains(path[4]),
+              ["drafts", "discussion", "batch"].contains(path[4]),
               request.headers[.contentType]?.lowercased() == "application/json"
         else { throw Access.invalid }
         try await library.writable(path[3], token: token)
@@ -94,6 +94,14 @@ struct Listener: Sendable {
         // A device may have been revoked while streaming the body. Both apply
         // methods recheck the grant and checkout on the serial executor.
         do {
+            if path[4] == "batch" {
+                let requests = try JSONDecoder().decode([String].self, from: data)
+                return try await Self.json(library.batch(
+                    id: path[3],
+                    token: token,
+                    requests: requests,
+                ))
+            }
             if path[4] == "drafts" {
                 let change = try JSONDecoder().decode(ReviewDraftChange.self, from: data)
                 return try await Self.json(library.apply(id: path[3], token: token, change: change))
@@ -124,6 +132,9 @@ struct Listener: Sendable {
             }
             guard path.count >= 4,
                   path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }
+            if path.count == 5, path[4] == "clearance", query.isEmpty {
+                return try await Self.json(library.clearance(id: path[3], token: token))
+            }
             if path.count == 5, path[4] == "drafts", query.isEmpty {
                 return try await Self.json(library.drafts(id: path[3], token: token))
             }
@@ -188,6 +199,8 @@ struct Listener: Sendable {
     func application(identity: Identity, logger: Logging.Logger) throws -> some Service {
         let router = Router()
         router.get("/api/sync") { request, _ in await respond(request) }
+        router.post("/api/reviews/:id/batch") { request, _ in await respond(request) }
+        router.get("/api/reviews/:id/clearance") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/discussion") { request, _ in await respond(request) }
         router.post("/api/reviews/:id/discussion") { request, _ in await respond(request) }
         router

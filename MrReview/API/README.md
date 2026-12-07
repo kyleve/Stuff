@@ -12,4 +12,6 @@ The service projects each summary for the authenticated grant. Use `canWrite` to
 
 Keep a mutation ID through retries. A comment also names its draft and exact edited version so the checkout can recognize the same send from another device. The receipt names the durable record and event. A refusal needs inspection. A transport interruption may mean the event already exists.
 
+A batch reference identifies an exact private preview. Clearance is a dated report that can expire while the app is open. Only the trusted command configures GitHub reads. See the [service routes](../Tools/README.md).
+
 Run `swift test --package-path MrReview/API` for route checks.

@@ -25,7 +25,7 @@ Use one of those commands. If another process occupies the port, leave it runnin
 
 ## Discuss a plan
 
-Adding a comment saves it to a readable file in the working checkout. An agent can reply there when you request a batch. Neither posting nor answering commits, pushes or resolves the thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
+Adding a comment saves it to a readable file in the working checkout. When ready, preview a batch and send its reference to the planning agent. Posting a message alone never commits, pushes or resolves a thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
 
 Local commands use the same verified records with the service running or stopped. Inspect the issues as well as the entries. A partial result cannot establish that review is complete.
 
@@ -35,7 +35,7 @@ series=Plans/YYYY-MM-DD-topic
 ./mr-review guidance list "$series" --revision REVISION_ID
 ```
 
-Check the opaque `seriesIdentity` against the copied batch request. It binds the checkout, branch and series even when the service is stopped. Verify the selected request, assignment and opening IDs are still pending. For example, to answer one batch question, save this JSON privately. Replace all placeholders and give each new operation its own lowercase UUID. For replies and follow-ups, set `viewed.digest` to the exact content digest you read. Include `viewed.revision` when you read a named version. A thread can remain attached to a much older passage.
+Set `request` to the private batch ID from the confirmed handoff. Run `batch show` and compare `batch.registration` with `current.registration` and the checkout in the copied request. It binds the checkout, branch and series even when the service is stopped. Verify the selected request, assignment and opening IDs are still pending. For example, to answer one batch question, save this JSON privately. Replace all placeholders and give each new operation its own lowercase UUID. For replies and follow-ups, set `viewed.digest` to the exact content digest you read. Include `viewed.revision` when you read a named version. A thread can remain attached to a much older passage.
 
 ```json
 {
@@ -54,12 +54,17 @@ Check the opaque `seriesIdentity` against the copied batch request. It binds the
 ```
 
 ```sh
-./mr-review discussion apply "$series" --agent "Planning agent" --series-identity "$identity" < "$private_dir/reply.json"
+./mr-review batch show "$series" --request "$request"
+./mr-review batch reply "$series" --request "$request" --agent "Planning agent" < "$private_dir/reply.json"
 ```
 
-`guidance apply` works the same way for notes. Use the [shared action definitions](../API/Sources/MrReviewAPI/Discussion.swift) for the JSON shape. Both commands read at most 2 MiB of JSON on standard input. A successful response gives the record and event IDs. After interruption retry the exact input, including its operation ID. If the assignment or target changed, inspect it before doing more work. Use `--owner` instead of `--agent NAME` only for a human owner acting locally. The account is trusted to attribute command writes honestly. A paired device cannot select its role.
+Standalone `guidance apply` and `discussion apply` accept `--series-identity ID` to pin local writes. Use the batch command for assigned replies, edit starts and requested evidence. Use the [shared action definitions](../API/Sources/MrReviewAPI/Discussion.swift) for the JSON shape. Both commands read at most 2 MiB of JSON on standard input. A successful response gives the record and event IDs. After interruption retry the exact input, including its operation ID. If the assignment or target changed, inspect it before doing more work. Use `--owner` instead of `--agent NAME` only for a human owner acting locally. The account is trusted to attribute command writes honestly. A paired device cannot select its role.
 
 The verified checkout event is the durable receipt. A device may lose the response or the Mac may stop before updating its private checkpoint. Retry to recover the receipt. A changed version deliberately sent from the same draft becomes a separate follow-up. Private typing alone creates no discussion. If another editor races a write, inspect the conflicting files reported by the [portable writer](../Portable/README.md) and reconcile them before continuing.
+
+## Review a batch and check a decision
+
+Use the [batch commands](../Portable/README.md#request-and-verify-a-batch) for a requested pass, even while the service is stopped. The [clearance guide](Clearance.md) covers GitHub feedback, governing sources, automatic checks and proof of publication.
 
 ## Trust boundaries
 
@@ -99,6 +104,8 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | `POST /api/reviews/id/discussion` | Apply one owner action and return the verified receipt. Refresh after a conflict. Keep pending text. |
 | `GET /api/reviews/id/discussion/evidence/digest` | Preview the original figure from a verified event using the same image checks and renderer as live assets. |
 | `GET` or `POST /api/reviews/id/drafts` | Writers only. Read the remaining private versions or apply a save or removal and return those versions. |
+| `POST /api/reviews/id/batch` | Owner only. Save a preview for the supplied array of request IDs and return the private request reference. This does not deliver it. |
+| `GET /api/reviews/id/clearance` | Owner only. Read a dated local result. Configure GitHub checks through the trusted checkout command. |
 | `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or build mismatch. |
 
 Writes require an explicit owner grant and `application/json` bodies of at most 2 MiB. A private payload can use up to 1 MiB, with at most 16 MiB of encoded active drafts per review. A save replaces only its parent. Sending or discarding retires just that version. Compact version receipts prevent delayed retries from restoring removed drafts. Concurrent siblings survive. A read grant never sees a change hint for private typing.

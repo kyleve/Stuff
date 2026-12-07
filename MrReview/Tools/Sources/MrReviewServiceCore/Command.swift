@@ -29,6 +29,8 @@ public enum HostCommand {
     static func execute(_ args: [String], installation: Installation) async throws -> Data? {
         let command: LocalCommand
         switch args.first {
+            case "clearance": return try ClearanceCommand.run(args, installation: installation)
+            case "batch": return try BatchCommand.run(args, checkout: installation.checkout)
             case "serve":
                 var port = 8787
                 if args.count != 1 {
@@ -149,9 +151,20 @@ public enum HostCommand {
                     try await cancelWhenGracefulShutdown { try await control.run(library: library) }
                 } catch is CancellationError {}
             }
-            let group = ServiceGroup(services: [app, local, observation], logger: logger)
+            let clearance = ClosureService {
+                do {
+                    try await cancelWhenGracefulShutdown {
+                        try await ClearanceReports.monitor(
+                            checkout: installation.checkout,
+                            home: installation.home,
+                        )
+                    }
+                } catch is CancellationError {}
+            }
+            let group = ServiceGroup(services: [app, local, observation, clearance], logger: logger)
             do {
                 try await group.run()
+                await library.shutdown()
             } catch {
                 await library.shutdown()
                 throw HostProblem(

@@ -9,6 +9,24 @@
                 devices: [.iPhone],
                 layoutTraits: [.phonePortrait],
             )
+            let sheet = SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            )
+            SnapshotCase(
+                name: "BatchPublication",
+                configurations: sheet,
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                DiscussionFixture().batchPreview()
+            }
+            SnapshotCase(
+                name: "ReviewChecks",
+                configurations: sheet,
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                DiscussionFixture().clearancePreview()
+            }
             // Capture the scrolling sheet content independently. The tablet
             // exercises the same conversation beside its highlighted passage.
             SnapshotCase(name: "Discussion", configurations: SnapshotConfiguration.combinations(

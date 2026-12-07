@@ -40,6 +40,7 @@ struct DiscussionMargin: ViewModifier {
                     .inspectorColumnWidth(ideal: style.discussion.marginWidth)
                     .presentationDetents([.medium, .large])
             }
+            .task(id: reader.activityKey) { await reader.refreshActivity() }
             .task(id: request) {
                 guard display != nil else { return }
                 await reader.reload()

@@ -33,6 +33,10 @@ Select a passage or use the action on a figure. Check the quoted text and placem
 
 To leave advice without opening a thread, add guidance. Agents can propose a requirement. Only the owner can adopt it. See the [command guide](Tools/README.md) to inspect or change a discussion with the app closed.
 
+## Request a batch review
+
+Review the batch preview and copy its reference to the planning agent. A copied request waits for you to deliver it. Check for unfinished edits before publishing. See the [command guide](Tools/README.md) and [how to check sign-off and completion](Tools/Clearance.md). The latter combines local evidence with a separate, read-only GitHub check.
+
 ## Read a previous review
 
 Follow [the capture guide](../Plans/README.md#name-a-review-revision) to name a proposal. Open its timeline in the app, read the reason and compare any earlier version. The Mac resolves each requested version and its figures independently. The app aligns the two pinned sets of blocks by source and asset digest. An edit between unchanged passages stays together when a more precise pairing would be a guess. Large rewrites retain the full changed middle. You can always return to the draft.

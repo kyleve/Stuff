@@ -48,6 +48,54 @@ The checkout command and service lock the series directory. They stage and sync 
 
 If recovery reports uncertainty, stop writers. Back up the checkout file, the intent and its `mr-review-write-<stageID>` sibling if present. Verify the original checkout, branch and directory. Compare both files and the expected previous and replacement digests against Git and unsent inputs. Restore the verified pair in the original directory when possible and retry the original operation. If a direct edit conflicts, retain both histories separately and reconcile with the owner before moving the intent aside and validating the repaired tree. Never assume an abandoned stage was acknowledged. A text editor or Git can ignore the lock, change files after verification or continue writing an older open descriptor. Pause direct edits during review writes and compare against published history.
 
+## Request and verify a batch
+
+A preview saves a private request in this checkout's Git administration directory. Keep its opaque ID. Copying the request gives the planning agent a way to find the exact work after the listener stops. Send it only when you want a pass. Nothing polls for work or publishes automatically.
+
+```sh
+./mr-review batch preview Plans/SERIES
+./mr-review batch preview Plans/SERIES --items REQUEST_UUID,REQUEST_UUID
+./mr-review batch preview Plans/SERIES --publication-only
+./mr-review batch show Plans/SERIES --request BATCH_UUID
+./mr-review batch start-edit Plans/SERIES --request BATCH_UUID --agent NAME < start.json
+./mr-review batch reply Plans/SERIES --request BATCH_UUID --agent NAME < reply.json
+./mr-review batch publish-check Plans/SERIES --request BATCH_UUID
+```
+
+Use a trusted installation. Keep request bodies outside the checkout. The first preview form selects every pending batch item, including explicitly queued guidance edits. Publication alone selects none. Inspect `batch.issues`, the selected assignments, the versions in the preview and the live discussion in `current`. A preview can cover multiple replies in one thread. The series registration prevents a copied request from silently switching branches or checkouts.
+
+Before editing, send a fresh lowercase operation UUID and the exact assignment from the preview. Keep a copy for retries. For example, a start and an answer can look like these two separate files.
+
+```json
+{"id":"OPERATION_UUID","action":{"startEdit":{"recordID":"THREAD_UUID","requestID":"MESSAGE_UUID","assignmentID":"ASSIGNMENT_UUID"}}}
+```
+
+```json
+{"id":"ANOTHER_OPERATION_UUID","viewed":{"digest":"DRAFT_SHA256"},"action":{"reply":{"threadID":"THREAD_UUID","requestID":"MESSAGE_UUID","assignmentID":"ASSIGNMENT_UUID","openingID":"OPENING_UUID","body":"I checked the retry path. The saved message survives restart."}}}
+```
+
+For a named version include its `revision` UUID in `viewed`. A reply leaves resolution with the owner.
+
+For a queued guidance edit, run `batch show` again after `start-edit`. Inspect the latest note and use `current.latestEvents[NOTE_UUID]` for `expected`. Send the following shape through `batch reply`. Omit `viewed` because only messages carry a viewed version.
+
+```json
+{"id":"NEW_OPERATION_UUID","action":{"evidence":{"noteID":"NOTE_UUID","expected":"LATEST_EVENT_UUID","body":"The restart test covers the adopted requirement.","requestID":"REQUEST_UUID"}}}
+```
+
+The private request keeps exact file prefixes. Only this pass's own authenticated appends can extend them without another preview. After editing the draft, recording a revision or receiving an unrelated event, inspect the new state and reconfirm a fresh request before continuing. Include only still-authorized pending work. Keep unrelated arrivals local. Pause if that requires splitting a file or staging around a message. An interrupted edit needs an owner decision before publication.
+
+A preview also identifies previously mapped pages and figures now missing from the working copy. Inspect each removal. Unlinking a figure while keeping the file does not authorize deleting it. A changed or newly removed input needs another preview.
+
+Stage only the reviewed series. Run `publish-check` before committing. Batch publication and clearance both rebuild the staged plan using the reader’s page and figure discovery rules. Both reject extra or missing inputs and verify that published events remain an exact prefix. The batch check also rejects unrelated staged changes and compares removals with the preview. Verify the commit has the returned parent and tree. Inspect the entire outgoing range before pushing. Refresh after publication. The command itself never commits, pushes or proves remote delivery.
+
+## Check a decision
+
+`withReviewScope` supplies the live draft, validated records, named history and source hashes under the series lock. Do remote work outside this callback and compare the fingerprint again when returning. Use `PlanLibrary.reviewSource(path:)` for descriptor-relative reads of governing sources up to 16 MiB. Visit validated historical claims one at a time with `inspectClaims(series:visit:)`.
+
+A clear local result requires closed discussions, reconciled interruptions, mapped requirements and complete source and GitHub checks. Reviewers must independently establish attribution, scope, actual wording, applicability and evidence. A hint or proposal needs no approval. Each criterion can identify a numbered page in `scope`. Without a scope, it applies across the series. Completion additionally needs evidence for applicable delivery criteria.
+
+`installClaim` verifies the exact inputs and invokes the caller's staged-tree check under that lock. It writes a proposed decision to `review/checks/<uuid>.json`. Claims are outside their own fingerprint. They describe one check at one time. A subsequent reopening can block live clearance while leaving historical evidence intact. Use the service's clearance and publication checks before relying on a claim.
+
 ## Independent publication check
 
-Build `swift build --package-path MrReview/Portable --product mr-review-check` from the trusted installation. Run `mr-review-check check-all CHECKOUT` on an export of the exact Git tree to publish. Include every series overview and everything under `review/versions/`, `review/threads/`, `review/guidance/` and `review/evidence/`, including series without a named revision. No Git metadata, private store, live assets or running service is needed. The validator allows an unadopted repository. Separately compare immutable entries with prior published trees to detect whole-entry deletion or a coordinated rewrite.
+Build `swift build --package-path MrReview/Portable --product mr-review-check` from the trusted installation. Run `mr-review-check check-all CHECKOUT` on an export of the exact Git tree to publish. Include every series overview and everything under `review/versions/`, `review/threads/`, `review/guidance/`, `review/evidence/` and `review/checks/`, including series without a named revision. No Git metadata, private store, live assets or running service is needed. The validator allows an unadopted repository. For each newly introduced claim, also export the live series pages, figures and supplemental inputs and run `mr-review-check check-claim CHECKOUT SERIES ID`. This checks the claim against that tree. Current GitHub feedback, human evidence review and confirmation of publication remain live checks. Separately compare immutable entries with prior published trees to detect whole-entry deletion or a coordinated rewrite.

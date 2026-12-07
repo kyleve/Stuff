@@ -95,6 +95,8 @@
 [Not started. Append concise dated results, commands, revisions, deviations, and remaining validation limits.]
 [If a revision invalidates evidence, label it stale and state which verification must repeat.]
 
+<!-- For local review link applicable note IDs to criteria, source versions and delivery evidence. Record separate sign-off and completion results, time, outstanding items and publication proof. -->
+
 ## Resume point
 
 [Next action, partial work, and any blocker. At completion, record Complete and the implementation PR or requested local-only handoff.]

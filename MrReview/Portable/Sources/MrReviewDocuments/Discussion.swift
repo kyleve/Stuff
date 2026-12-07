@@ -40,17 +40,7 @@ extension PlanLibrary {
             content = try read(series: series).content
         }
         try transaction.verify()
-        return ReviewDiscussion(
-            threads: index.sortedFiles
-                .compactMap { $0.record.thread(in: content, revision: revision) },
-            guidance: index.sortedFiles
-                .compactMap { $0.record.note(in: content, revision: revision) },
-            earlierGuidance: earlier,
-            issues: index.issues,
-            digest: index.digest(notes: false),
-            unreferencedEvidence: index.unreferencedEvidence.sorted(),
-            guidanceDigest: index.digest(notes: true),
-        )
+        return index.discussion(in: content, revision: revision, earlier: earlier)
     }
 
     public func discussionEvidence(series: String, digest: String) throws -> Data {
@@ -71,6 +61,8 @@ extension PlanLibrary {
         mutation: DiscussionMutation,
         actor: DiscussionActor,
         handler: DiscussionHandler = .batch,
+        validate: ((ReviewScope) throws -> Void)? = nil,
+        beforeInstall: ((ReviewScope, String, DiscussionEvent) throws -> Void)? = nil,
         authorize: () throws -> Void = {},
     ) throws -> DiscussionReceipt {
         let transaction = try DiscussionTransaction(library: self, series: series)
@@ -258,6 +250,20 @@ extension PlanLibrary {
                     root: transaction.root,
                     digest: asset.digest,
                 )
+            }
+            if validate != nil || beforeInstall != nil {
+                let current = try scope(series: series, transaction: transaction)
+                guard current.latestEvents[id] == index.files[id]?.record.events.last?.id else {
+                    throw DiscussionError
+                        .conflict("Review inputs changed while preparing this event.")
+                }
+                try validate?(current)
+                try beforeInstall?(current, id, event)
+                guard try scope(series: series, transaction: transaction).fingerprint == current
+                    .fingerprint
+                else {
+                    throw DiscussionError.conflict("Review inputs changed before saving.")
+                }
             }
             try authorize()
         }

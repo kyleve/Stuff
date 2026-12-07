@@ -106,7 +106,7 @@ final class DiscussionTransaction {
     private func destination(_ intent: DiscussionIntent) throws -> FileTree {
         try verify()
         guard intent.registration == registration, RevisionEntry.validID(intent.stageID),
-              ["threads", "guidance", "evidence"].contains(intent.folder),
+              ["threads", "guidance", "evidence", "checks"].contains(intent.folder),
               FileTree.component(intent.file) else { throw conflict }
         let directory = try root.directory("review/" + intent.folder)
         guard try directory.identity() == intent.directoryID else { throw conflict }
@@ -160,10 +160,19 @@ final class DiscussionTransaction {
         let temporary = intent.stage + ".intent"
         try admin.writeNew(temporary, bytes: discussionJSON(intent))
         try admin.syncDirectory()
-        try authorize()
-        _ = try destination(intent)
-        guard try directory.fileDigest(file) == previous else {
-            throw DiscussionError.conflict("The review file changed. Reload before saving.")
+        do {
+            try authorize()
+            _ = try destination(intent)
+            guard try directory.fileDigest(file) == previous else {
+                throw DiscussionError.conflict("The review file changed. Reload before saving.")
+            }
+        } catch {
+            // No exchange was attempted. Do not leave rejected private text in
+            // Git administration storage after an ordinary authorization error.
+            try admin.removeFile(temporary)
+            try admin.removeFile(intent.stage)
+            try admin.syncDirectory()
+            throw error
         }
         try admin.install(temporary, into: admin, as: journal)
         try admin.syncDirectory()

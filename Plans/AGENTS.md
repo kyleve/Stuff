@@ -82,6 +82,12 @@ Keep closed questions and their IDs. If new evidence invalidates a resolution, r
 Deferral does not remove a blocker. An `answered` blocking question remains blocking until its resolution is integrated.
 Question closure does not authorize resolution of its GitHub review thread.
 
+## Sign-off and completion
+
+For a series using local discussion, inspect the designated checkout and every linked PR, including earlier planning PRs. Any open local thread blocks both decisions across the series. Relevant unresolved GitHub threads and unaddressed feedback also block, even when outdated. Only the owner resolves threads. Missing, changing or uncertain evidence withholds the affected decision. Continue independent authorized work.
+
+Check guidance, governing versions and acceptance before sign-off. Completion also requires current delivery evidence for the selected scope. Record each new claim and verify its publication through the [clearance procedure](../MrReview/Tools/Clearance.md). A clear report leaves approval with the owner. Recheck after changes. Keep earlier evidence and reopen affected work when necessary.
+
 ## Naming a review revision
 
 Use [named revisions](README.md#name-a-review-revision) when presenting a first proposal or a changed proposal for review. Older series can start today. Never manufacture earlier entries. Work in the live files, keep dated reasons at their owners and leave intermediate edits and execution bookkeeping visible as draft changes. Comments or guidance alone do not create a revision.

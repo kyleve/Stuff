@@ -88,7 +88,9 @@ extension PlanLibrary {
             let versions = try Archive.versions(in: series)
             let discussion = try DiscussionIndex(root: series, series: name)
             try discussion.requireValid()
-            guard versions != nil || !discussion.files.isEmpty || !discussion.unreferencedEvidence
+            let checks = try ClearanceClaim.checkHistory(root: series, series: name)
+            guard checks || versions != nil || !discussion.files.isEmpty || !discussion
+                .unreferencedEvidence
                 .isEmpty else { continue }
             guard Checkout.isSeries(name), try series.isRegular("README.md") else {
                 throw DocumentError

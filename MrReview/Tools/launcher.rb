@@ -25,6 +25,13 @@ module MrReviewLauncher
                                      Read current events and placement as JSON
     discussion|guidance apply Plans/SERIES (--owner | --agent NAME) [--series-identity ID]
                                      Apply a typed JSON action from stdin
+    batch preview Plans/SERIES [--items IDS | --publication-only]
+    batch show|publish-check Plans/SERIES --request ID
+    batch start-edit|reply Plans/SERIES --request ID --agent NAME
+                                     Read the exact operation from stdin for writes
+    clearance inputs|check|watch|stop Plans/SERIES
+    clearance sign-off|complete|prepare-push|verify Plans/SERIES
+                                     Except inputs and stop, read private review JSON from stdin
     link Plans/SERIES/PAGE.md [--section ANCHOR] [--revision ID] [--from ID] [--thread ID | --note ID]
                                      Print a verified Mr Review destination
     export-drafts                    Print private draft versions as JSON while stopped
@@ -89,6 +96,19 @@ module MrReviewLauncher
         else
           options?(rest.drop(1), %w[--agent --series-identity], %w[--agent])
         end
+      else
+        false
+      end
+    when 'clearance'
+      rest.length == 2 && %w[inputs check watch stop sign-off complete prepare-push verify].include?(rest.first)
+    when 'batch'
+      case rest.first
+      when 'preview'
+        (rest.length == 3 && rest.last == '--publication-only') || options?(rest.drop(1), %w[--items], [])
+      when 'show', 'publish-check'
+        options?(rest.drop(1), %w[--request], %w[--request])
+      when 'start-edit', 'reply'
+        options?(rest.drop(1), %w[--request --agent], %w[--request --agent])
       else
         false
       end

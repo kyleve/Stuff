@@ -15,6 +15,8 @@ protocol DiscussionSession: AnyObject {
     func submit(_ mutation: DiscussionMutation, reviewID: String, draft: ReviewDraft?) async throws
     func retryPending(_ id: String, reviewID: String) async throws
     func discardPending(_ id: String, reviewID: String) async throws
+    func clearance(_ reviewID: String) async throws -> ReviewClearance
+    func previewBatch(_ reviewID: String, requestIDs: [String]) async throws -> ReviewBatch
     func refresh() async
 }
 
@@ -34,6 +36,7 @@ final class DiscussionReader {
         case guidance = "Guidance"
         case batch = "Batch"
         case drafts = "Drafts"
+        case clearance = "Sign-off and completion"
         var id: Self {
             self
         }
@@ -42,6 +45,7 @@ final class DiscussionReader {
     let session: any DiscussionSession
     let reviewID: String
     let model: ReviewDetailModel
+    let activity = ReviewActivity()
 
     var summary: ReviewSummary? {
         session.reviews.first { $0.id == reviewID }
@@ -75,7 +79,7 @@ final class DiscussionReader {
     var notice: String? {
         guard let id = lastSubmission else { return nil }
         if outbox.receipts[id] != nil {
-            return "Saved on Mac mini · Commit and push unverified"
+            return "Saved on Mac mini · See Sign-off and completion for publication status"
         }
         if let issue = outbox
             .problems[id]
@@ -138,7 +142,11 @@ final class DiscussionReader {
     }
 
     func refresh() {
-        Task { await session.refresh(); await reload() }
+        Task {
+            await session.refresh()
+            await reload()
+            await refreshActivity()
+        }
     }
 
     func browse(_ kind: ListKind, only: Set<DiscussionItem>? = nil) {
@@ -340,6 +348,7 @@ final class DiscussionReader {
                     browse(.drafts)
                 }
                 await reload()
+                await refreshActivity()
             } catch { self.error = error }
         }
     }
