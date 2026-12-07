@@ -15,6 +15,13 @@ Use the request and existing authorization to select creation, revision, executi
 Planning or revision alone does not authorize implementation. A request to plan and implement authorizes both without another confirmation.
 If the target is ambiguous, inspect the request, branch, and linked PR before asking. Do not select an unrelated plan by date or filename.
 
+## Scope plan changes to the PR
+
+Choose the branch before editing or recording a plan revision. Split mixed changes even when they touch the same page.
+
+- Keep an implementation PR focused on the steps it delivers. Include progress, verification evidence, and plan corrections needed to understand or verify that code.
+- When a plan change goes beyond the code under review, open a separate [stacked PR](../github-workflow/references/stacks.md) above the implementation it builds on. This includes refining later steps or advancing the planning horizon. Reuse an existing planning PR in that stack if it already covers the change.
+
 ## Maintain the checkpoint
 
 Maintain the overview's [checkpoint](../../../Plans/AGENTS.md#planning-checkpoint) throughout the operation.
