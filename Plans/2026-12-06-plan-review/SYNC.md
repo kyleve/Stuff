@@ -33,7 +33,7 @@ Use separate local [SwiftData containers](https://developer.apple.com/documentat
 
 | Owner | Durable state |
 | --- | --- |
-| Mac service | Selected checkout identities, grants, bounded changes and cursor generation. Add operation receipts, shared drafts, private review progress, inbox state and handoff positions as their phases arrive. Keep these outside the checkout. |
+| Mac service | Selected checkout identities, paired devices, bounded changes and cursor generation. Add operation receipts, shared drafts, private review progress, inbox state and handoff positions as their phases arrive. Keep these outside the checkout. |
 | Each app | Authorized cached content, last consistent inventory and cursor per service and scope. Preserve private drafts and queued operations across cache refresh, eviction and relaunch. |
 | Git checkout | Plan prose, figures, revision history, guidance and thread events. A note or comment counts as saved on the Mac only after its file write succeeds. |
 | GitHub | Submitted code discussions and review outcomes. A local receipt records what was confirmed there. |
@@ -57,7 +57,7 @@ Use separate local [SwiftData containers](https://developer.apple.com/documentat
 3. **Apply safely.** Serialize refreshes per scope. If signalled during a pull, run again. Commit each page and its cursor together in local storage. Stage related pages until the new inventory is coherent. Keep the last consistent view visible. If required bytes disappear during paging, restart from a fresh snapshot. Keep explicit placeholders for uncached assets. Never mix versions or advance past missing required records. Ignore late responses from a superseded request, pairing or access grant. Reapplying a page is harmless.
 4. **Recover.** Pull on launch, foreground return, manual refresh, reconnect and periodically while active, even with a quiet socket. Retry with bounded backoff. REST alone must converge. After sleep, resume at the last applied cursor. On cursor expiry, a history gap or a forced refresh, replace the authorized cache from a fresh snapshot, preserving pending work separately for reconciliation.
 
-Apply access checks to sockets, hints, history pages, removals and outcomes. Avoid leaking activity from excluded reviews through counts, timing of broadcasts or visible global sequence numbers. On a grant change, invalidate the affected stream and cache, then rebuild the allowed view. Protect local data and exclude it from cloud backup. Revocation cannot erase a disconnected device immediately. On detection, stop replay, dismiss private content and clear revoked data under the [device policy](07-ios.md). Warn about pending work before voluntary removal. Never transfer it into another pairing.
+Apply access checks to sockets, hints, history pages, removals and outcomes. From [05](05-tailscale.md) onward, each paired installation sees the whole configured library. Removing a checkout changes that library for everyone. Revoking one device ends its stream and invalidates its cache independently. Protect local data and exclude it from cloud backup. Revocation cannot erase a disconnected device immediately. On detection, stop replay, dismiss private content and clear revoked data under the [device policy](07-ios.md). Warn about pending work before voluntary removal. Never transfer it into another pairing.
 
 ## When a save is interrupted
 

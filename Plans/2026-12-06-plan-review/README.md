@@ -26,7 +26,7 @@
 - [Where should the phone pick up?](SYNC.md#continue-on-another-device) Try switching devices with an unfinished reply while another Mac window stays on a different file.
 - [Whose turn is it?](04e-inbox.md#whose-turn-is-it) Check whether the home screen distinguishes a batch you still need to request from work an agent has accepted. Try a review with both a reply and a pending question.
 - [What should come back after a push?](04d-incremental-review.md#what-comes-back-into-view) Try the Monday example. Check what happens to an unread test, a skipped snapshot and a change you already reviewed.
-- [Which plans can I browse?](01-reader.md#serve-the-plan-library) Start the service once, add a second plan and open it from chat. Check what a restricted device can discover.
+- [Which plans can I browse?](05-tailscale.md#offer-one-private-connection) Start the service once, add a second plan and open it from chat. Revoke one device. Can the other still see the new plan?
 - [Which data can I lose on update?](#pre-release-updates) Follow an unsent reply and a saved comment through a build mismatch, then a deliberate reset.
 - [What happens if two branches each name a revision?](02-history.md#reconcile-divergent-revisions) Check that both explanations and both links survive reconciliation.
 - [How should the controls adapt?](#native-navigation-and-liquid-glass) Check that the same tasks fit a Mac window and a compact phone without custom navigation bars.
@@ -253,7 +253,7 @@ Follow the rows in order. Phase 05 now comes before 04a. The physical phone tria
 | 2 | [Name and compare revisions](02-history.md) · complete | Recover the old figure after a squash merge and see why it changed. |
 | 3 | [Discuss a passage or figure](03-discussion.md) · executing | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · executing | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
-| **5** | [Review from the laptop over Tailscale](05-tailscale.md) · next outline | Run only the service and agent on the mini. Review a live plan in Catalyst on the laptop and finish the installed checks for 03 and 04. |
+| **5** | [Review from the laptop over Tailscale](05-tailscale.md) · next for execution | Run only the service and agent on the mini. Review a live plan in Catalyst on the laptop and finish the installed checks for 03 and 04. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and navigate the diff or a plan with one compact map. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
@@ -267,7 +267,7 @@ Follow the rows in order. Phase 05 now comes before 04a. The physical phone tria
 
 ### Planning horizon
 
-03 and 04 have implementation and test evidence. Keep them open for the installed walkthrough and owner decisions. **Refine 05 next.** It needs the working paths in [#678](https://github.com/kyleve/Stuff/pull/678). The laptop trial can supply missing acceptance evidence, so setup can proceed while sign-off is outstanding. Settle [Q-07](#later-decisions) before implementation. Work beyond 04 still needs an execution request.
+03 and 04 have implementation and test evidence. Keep them open for the installed walkthrough and owner decisions. The owner requested [05](05-tailscale.md) next. It uses the working paths in [#678](https://github.com/kyleve/Stuff/pull/678). Its laptop trial can supply missing acceptance evidence while sign-off remains open.
 
 Once the laptop can review a real plan, refine 04a using that connection. Verify each new PR operation from the laptop as it arrives. Use real diff coordinates for 04b and 04c. Refine 04d against those comparisons, plan history and comment targets. Build the v1 home screen in 04e once activity and progress exist.
 
@@ -301,7 +301,7 @@ The owner reads on a laptop. The Mac mini stays home with the checkout, service 
 
 The Mac service controls app access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
-Start with one checkout. Apply grants before listing, counting or opening anything. [05](05-tailscale.md) pairs the laptop. [04e](04e-inbox.md) adds more selected worktrees under the same service identity. [05a](05a-phone.md) pairs the phone. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+Start with one checkout. Each paired installation has full owner access to the entire configured library, including future additions. [05](05-tailscale.md) pairs the laptop. [04e](04e-inbox.md) adds more selected worktrees under the same service identity. [05a](05a-phone.md) pairs the phone. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
 ## Mac service structure
 
@@ -425,7 +425,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-06 | Save received plan events immediately in readable files. Label offline sends pending until then. Distinguish local, committed and published state. Recover retries once. Keep distinct sends of a shared plan draft together in one thread. | 02, 03 | [03](03-discussion.md), [04](04-review.md) |
 | R-07 | On request the skill handles a batch, updates affected plans and history, answers pending batch items and commits and pushes the reviewed files. | 02, 03 | [04](04-review.md) |
 | R-08 | Only the owner resolves local plan threads. Check local and GitHub review before sign-off and completion. Automatically recheck rebases. Relevant unresolved threads still need the owner. Preserve independent authorized work and existing acceptance rules. | 04 | [03](03-discussion.md), [04](04-review.md) |
-| R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout first from the laptop and later from the phone, restrict access to the owner and retain standalone local operation. | 05 | [05](05-tailscale.md), [05a](05a-phone.md) |
+| R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout first from the laptop and later from the phone, pair each owner installation with a single-use code, allow individual revocation and retain standalone local operation. | 05 | [05](05-tailscale.md), [05a](05a-phone.md) |
 | R-10 | Authenticate the API and require matching builds from the first read. Explain mismatches. Permit an explicit [private reset](#pre-release-updates) for breaking changes. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05a](05a-phone.md), [07](07-ios.md) |
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
@@ -563,8 +563,8 @@ These questions were initially deferred on December 6, 2026. The v1 inbox settle
 
 | ID | Status and decision | Evidence, impact and next action |
 | --- | --- | --- |
-| Q-07 | Open · How will the owner pair, renew and revoke access from the laptop? | Blocks implementing [05](05-tailscale.md#offer-one-private-connection). Check the actual Serve installation and test service identity, credential exchange and recovery. Reuse the result for the phone. |
-| Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, limited to each device’s grants. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test one checkout in [05](05-tailscale.md), multiple selections in 04e and per-device enforcement in [05a](05a-phone.md) and fresh pairing after reset in [06](06-api.md). |
+| Q-07 | Closed · The owner chose one six-digit exchange and full owner access on every paired device. | [05](05-tailscale.md#offer-one-private-connection) uses Serve HTTPS and a revocable Keychain credential. This supersedes earlier plan filters and read-only pairings. Keep administrative commands on the mini. |
+| Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, shared by every paired device. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test one checkout in [05](05-tailscale.md), multiple selections in 04e and independent revocation in [05a](05a-phone.md) and fresh pairing after reset in [06](06-api.md). |
 | Q-09 | Deferred · Which device layouts and private install and update routes need release coverage? | Blocks finalizing [07](07-ios.md). Verify a development install for the iPhone trial in [05a](05a-phone.md). Use the trial to settle the remaining distribution and device matrix with the owner. The shared target and native controls are decided. |
 
 ### PR review decisions
@@ -667,7 +667,7 @@ The owner answered these four questions in the December 6, 2026 review of phases
 
 ### Laptop first
 
-**Q-39 · Closed, December 7, 2026.** The owner explained in chat that the Mac mini is the server and the laptop runs the Mac app. This changes the order in Q-14. Bring private plan review forward under [05](05-tailscale.md) so the owner can use it to review 04a. Keep the full iPhone handoff after the inbox in [05a](05a-phone.md). The transport and pairing proposal remains open in Q-07.
+**Q-39 · Closed, December 7, 2026.** The owner explained in chat that the Mac mini is the server and the laptop runs the Mac app. This changes the order in Q-14. Bring private plan review forward under [05](05-tailscale.md) so the owner can use it to review 04a. Keep the full iPhone handoff after the inbox in [05a](05a-phone.md). See Q-07 for the subsequent pairing decision.
 
 ## Change log
 
@@ -705,15 +705,21 @@ The owner answered these four questions in the December 6, 2026 review of phases
 - **2026-12-06 · One compact review map.** Following [the layout choice](#compact-review-map-decision), added navigation to 4a and progress to 4d. The [before and after example](04d-incremental-review.md#read-the-review-map) keeps the reading position fixed while two earlier changes return.
 - **2026-12-06 · Review each feature once.** Consolidated the planning changes and separated batch review from the Codex integration. The original on-device experiment survives in the decision history. Its limited context ruled it out for the reader.
 
+- **Owner pairing** · The owner requested implementation after revising 05. One code enrolls one installation with full access. Dropping roles simplifies recovery and makes it especially important to warn the owner before connecting a new device.
+
 ## Planning checkpoint
 
 - **Review order** · At the owner’s request, [#672](https://github.com/kyleve/Stuff/pull/672) brings the design decisions together, including the compact map from [#675](https://github.com/kyleve/Stuff/pull/675). The [named revision](review/versions/0d6fe439-4ff9-4c58-9bcc-c518c323973b-ask-the-planning-agent-through-acp/README.md) preserves the earlier experiment and the reason for [Q-38](#planning-agent-decision). That capture uses the guidance format introduced in #676, so its files travel with #678.
 - **Operation** · On December 6 the owner requested execution of [03](03-discussion.md) and [04](04-review.md), in order. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
 - **Stage** · Reviewed the [map outlines](#compact-map-review) separately from [phases 3 and 4](https://github.com/kyleve/Stuff/pull/672). The [four owner decisions](#discussion-and-sign-off-decisions) stand. Three answered threads on the merged planning PR remain open for the owner. They cover [URLs](https://github.com/kyleve/Stuff/pull/665#discussion_r4819123456), [serving the library](https://github.com/kyleve/Stuff/pull/665#discussion_r4819233660) and [file layout](https://github.com/kyleve/Stuff/pull/665#discussion_r4819236018). See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
 - **Execution** · Review [discussion and guidance in #676](https://github.com/kyleve/Stuff/pull/676), [batches and sign-off in #677](https://github.com/kyleve/Stuff/pull/677), then [Ask now and the Codex connection in #678](https://github.com/kyleve/Stuff/pull/678). Each implementation adds its own verification notes to the live draft. The existing paired reader stays on its checkout.
-- **Next** · The owner requested a planning change only. Refine [05](05-tailscale.md) against the laptop and mini, resolve Q-07 and seek execution authorization. Use the resulting connection for the [installed discussion checks](03-discussion.md#implementation-and-review-evidence) and [Codex walkthrough](04-review.md#codex-integration-evidence). Reconcile unpublished work, settle the open threads and repeat the [decision checks](../../MrReview/Tools/Clearance.md). Use the laptop to review 04a.
+- **Next** · Execute [05](05-tailscale.md) above the [laptop plan](https://github.com/kyleve/Stuff/pull/683). In the shared execution worktree on `codex/mr-review-owner-pairing`, the service agent owns the listener and commands, the client agent owns Catalyst and both report checks to the coordinating agent, who owns the shared API, setup, review and publication. Use the resulting connection for the [installed discussion checks](03-discussion.md#implementation-and-review-evidence) and [Codex walkthrough](04-review.md#codex-integration-evidence). Reconcile unpublished work, settle the open threads and repeat the [decision checks](../../MrReview/Tools/Clearance.md). Use the laptop to review 04a.
 
 ## Plan review
+
+The readability review of 05 caught obsolete restricted-device examples and an unclear setup order. We revised the walkthrough, phone and inbox checks. The subsequent technical review against `69876080c8` identified a route that could survive deletion of the socket directory. We added lifetime protection for the path and translated earlier checks to independent revocation. The exchange has a single serialized decision. Deterministic competing requests can test both orders without a separate protocol model.
+
+The mini has Tailscale 1.104.5. Its [proxy implementation](https://github.com/tailscale/tailscale/blob/v1.104.5/ipn/ipnlocal/serve.go) supports Unix sockets and rewrites their Host header. The installed App Store extension’s access to a private socket still needs a live check. The owner authorized phase 05 with full owner pairing. The earlier Q-07 question below records the outline review.
 
 ### Laptop review order
 

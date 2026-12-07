@@ -1,6 +1,6 @@
 # 05 — Review a plan on the laptop over Tailscale
 
-- **Status** outline
+- **Status** ready
 - **Depends on** The working plan review paths in [03](03-discussion.md) and [04](04-review.md). Use this trial to finish their installed checks.
 - **Next** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Why the laptop comes first](README.md#laptop-first), [sync](SYNC.md) and [service ownership](01-reader.md#compose-the-mac-service)
@@ -12,38 +12,57 @@ Open a plan link on the laptop while the agent is editing on the Mac mini. Compa
 ## Review focus
 
 - [What needs to be installed?](#use-two-machines) Can you review the next plan without opening a window on the mini?
-- [Which service did I pair with?](#offer-one-private-connection) What happens if the wrong process takes the port after a restart?
+- [Which service did I pair with?](#offer-one-private-connection) Would you recognize that entering the code gives this installation access to every review, including future plans?
 - [What counts as working?](#try-a-real-review) Can we start reviewing 04a from the laptop before the phone or inbox is ready?
 
 ## Use two machines
 
 1. On the **Mac mini**, run the Swift service against one designated checkout. Keep Git writes, the local command channel, agent credentials and [Codex setup](../../MrReview/Tools/Codex.md) there. No Catalyst app needs to be open on the mini.
 2. On the **laptop**, install a signed development build of Mr Review for Mac Catalyst with working Keychain access. Use the same build as the mini. Verify signing for this laptop and document a repeatable install and update path. A local clone, a second service and InstallerKit distribution are unnecessary for this trial.
-3. Pair the laptop through a trusted channel from the mini. Begin with read access to one plan. Enable owner writes explicitly before commenting. Keep the device credential in Keychain. Show the destination, access and connection state before sending. An app link can select a review within a pairing. It cannot change the server or grant access.
-
-Keep the existing same-machine reader available over loopback. The [current app](../../MrReview/MrReviewCore/Sources/ReviewSession.swift) keeps one pairing. Disconnecting clears its local store. Before replacing a build or moving from read access to a write grant, reconcile pending sends and preserve private drafts. Verify the new pairing and revoke the old grant independently on the mini. Reject incompatible builds before replaying writes. Defer the full reset rehearsal to [06](06-api.md).
+3. Connect the two machines to the owner’s tailnet. Restrict the mini’s HTTPS port to the owner in Tailscale policy. Check effective access, including broader existing rules. Leave remote access off until the owner chooses to share.
 
 ## Offer one private connection
 
-Today the [listener](../../MrReview/Tools/Sources/MrReviewServiceCore/Listener.swift) checks a loopback address. [Pairing](../../MrReview/MrReviewCore/Sources/Pairing.swift) expects that address and the [transport](../../MrReview/MrReviewCore/Sources/Transport.swift) checks the service certificate. On the laptop, loopback means the laptop itself. Forwarding a port alone cannot satisfy these checks.
+Tailscale controls who can reach the mini. Pairing lets the owner retire one installation without disconnecting the laptop from the rest of the tailnet. Every paired app can act as the owner on every review the service offers, including plans added tomorrow. There is no account screen or permission picker. This replaces the earlier phases’ plan filters and read and write roles.
 
-Keep the API bound to loopback on the mini. Make [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) opt-in, restrict the tailnet route to the owner and require a separate revocable app grant. Keep administration on the mini. Exclude public Funnel and LAN listeners. Ignore forwarded identity headers as proof of app authorization. Keep credentials, private names and paths out of Git, links and logs.
+### Pair once
 
-### How does the laptop recognize the mini?
+[Configure Serve](#connect-through-serve) once for the laptop. Repeat the exchange below for each installation.
 
-Before sending a credential, the laptop must prove it reached the intended mini. Resolve [Q-07](README.md#later-decisions) before implementation.
+On the mini or over SSH, run `./mr-review pair`. Copy the mini’s address into the app, check it against the terminal and enter the six digits. Name this installation so you can recognize it later. Explain full owner access before connecting. Next time, open a review link directly. Links can navigate within an existing pairing. They cannot supply secrets, switch servers or authorize an action.
 
-Try [TCP forwarding](https://tailscale.com/docs/reference/tailscale-cli/serve) first so the app can verify the mini’s TLS identity end to end. Check support on the installed Macs. Design the advertised endpoint, certificate names, accepted host and port, and pin renewal together. Preserve local pairing.
+```mermaid
+sequenceDiagram
+    actor Owner
+    participant Mini as Service on mini
+    participant App as Laptop app
+    Owner->>Mini: Request a code locally
+    Mini-->>Owner: Address and six digits, valid for five minutes
+    Owner->>App: Check address, enter code and device name
+    App->>Mini: Exchange once over verified HTTPS
+    Mini-->>App: New random device credential
+    App->>App: Save in Keychain
+    App->>Mini: Authenticate reads, writes and live updates
+    Owner->>Mini: Revoke this device by ID
+    Mini-->>App: Close updates and refuse further requests
+```
 
-If Serve terminates TLS instead, account for the different certificate and prove the intended backend before sending a credential. Review [public certificate name disclosure](https://tailscale.com/docs/how-to/set-up-https-certificates#machine-names-in-the-public-ledger) before requesting a public certificate. Never disable verification to make the trial pass.
+1. **Replace the old pairing format.** Change the shared API and exact build marker together. Keep one pairing in the app. Never upgrade an earlier restricted token to owner. Before changing builds, reconcile sends, preserve drafts on both machines and use the old tools to retire the old installation. Document the explicit reset and fresh pairing. Leave a working older reader alone during development.
+2. **Exchange the code.** Only the mini’s private command can issue one. Generate all six digits randomly, including leading zeroes. Accept a local code only on the pinned endpoint and a remote code only through Serve. Keep one outstanding code in memory. Replace it on reissue and invalidate it after five failed guesses across clients, five minutes of elapsed time, success or service restart. The mini consumes the first valid submission before issuing a token. Test simultaneous redemption, guessing, expiry during sleep and restart. Use a controlled clock and verify that at most one request succeeds.
+3. **Remember the device.** Return a strong random token once. Protect the server verifier and check the current device on every request, retry, subscription and queued agent action. Keep tokens and codes out of URLs, logs and Git. If the reply is lost or Keychain fails, inspect `./mr-review devices`, retire any stranded entry with `./mr-review revoke ID` and issue a fresh code. Test two devices with the same display name.
+4. **Withdraw access.** Stop updates and reject new work from the revoked device while its sibling continues. Preserve already accepted Git events. A disconnected laptop can retain cached content until it detects revocation. Then dismiss it, clear revoked data and prevent pending work from following a new pairing. Distinguish an outage or build mismatch from confirmed revocation. Test all three during a send and an active subscription.
 
-### What access can the owner withdraw?
+Full access still ends at the configured library. Keep checkout and branch checks, explicit conversation binding, per-question consent and owner resolution. Pairing alone never starts a batch, selects a checkout or publishes a review. [X-01 and the other exclusions](README.md#not-required-and-explicitly-avoided) still apply.
 
-Compare a short-lived, single-use pairing invitation with the existing private credential exchange. Verify the selected mini out of band. Specify expiry, replay handling, listing, rotation and individual revocation. Require fresh approval for an unexpected identity.
+### Connect through Serve
 
-Check grants on reads, figures, counts, writes, retries, subscriptions and agent dispatch. A hidden plan must stay hidden even when newly discovered.
+Keep the [local listener](../../MrReview/Tools/Sources/MrReviewServiceCore/Listener.swift) on loopback. For a same-machine app, `pair --local` supplies its exact address and certificate fingerprint. Verify that pin even on the first exchange.
 
-Narrowing access stops updates on the mini immediately. A disconnected client may retain cached data until it learns of revocation. Then clear revoked data and prevent queued work from crossing into another pairing, branch or checkout.
+For the laptop, opt in to [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on the mini’s exact private HTTPS name. Review [public certificate name disclosure](https://tailscale.com/docs/how-to/set-up-https-certificates#machine-names-in-the-public-ledger) first. Use normal system trust and hostname verification for HTTPS and secure WebSockets. Certificate renewal for that name should work without pairing again. Refuse redirects, wrong names, invalid certificates and unexpected endpoints before sending secrets.
+
+Serve terminates HTTPS. A proxy pointed at a spare TCP port could send credentials to whoever claims that port after a crash. Instead give Serve a dedicated HTTP Unix socket in an owner-controlled directory. Protect the directory and every parent against replacement for the life of the route. Avoid shared temporary paths and symlinks. Remove the route before reassigning the directory or DNS name. Keep the administrative socket separate. Check the expected proxy route for both HTTP and upgrades. Ignore forwarded identity as authority. Never enable Funnel or a LAN listener. Test hostile origins, missing credentials, wrong routing headers, stale sockets and attempts to reach local commands.
+
+Verify the installed Tailscale edition can reach the socket. If sandbox restrictions prevent this, keep loopback working and report the blocked remote trial. Keep the route dedicated to Mr Review. Remove only that route when disabling sharing.
 
 ## Run the same service under launchd
 
@@ -58,16 +77,16 @@ Use the [04a proposal](04a-pr-reader.md) as the first review from outside the ho
 | On the laptop | Evidence to look for |
 | --- | --- |
 | Open a chat link, compare a dirty draft with a named revision, focus a passage and comment on a figure. | The mini saves one readable event in the intended checkout. Nothing is committed or pushed automatically. Resolve it on the laptop and check the same decision on the mini. |
-| Sleep the laptop during a send. Drop the acknowledgement, reopen and retry. Edit the plan on the mini while disconnected. | Distinguish **Waiting to send**, **Saved on Mac mini** and **Published**. Show agent progress separately. Authenticated REST catches up after missed WebSocket hints. Block the upgrade and verify reads, writes and polling still work. No duplicate comment appears. |
+| Sleep the laptop during a send. Drop the acknowledgement, reopen and retry. Edit the plan on the mini while disconnected. | Distinguish **Waiting to send**, **Saved on Mac mini** and **Published**. Show agent progress separately. Authenticated REST catches up after missed WebSocket hints. Block the WebSocket upgrade and verify reads, writes and polling still work. No duplicate comment appears. |
 | Use **Ask now** and close the app. Reopen, then preview a separate batch. | With the original conversation available to Codex on the mini, one read-only fork answers. Closing the client leaves the service running. Copying a batch starts no work. Only an authorized handoff can request edits or publication. |
-| Try the wrong build, another device, a stale invitation, a retired checkout and a revoked writer. | No unauthorized content, pending send or agent reply escapes. A temporary network loss preserves recoverable work. |
+| Try the wrong build, an unpaired device, an expired code, a retired checkout and a revoked device. | No unauthorized content, pending send or agent reply escapes. A temporary network loss preserves recoverable work. |
 
 Try a link on a laptop with no local checkout. For published material, provide the pinned GitHub source. For an unpublished draft, label any absolute file path as available only on the mini and explain how to reconnect. Never imply an older published copy contains unpublished changes.
 
-Allow the owner to disable remote questions. Explain that a linked question can share earlier conversation history and tracked text beyond the paired plan with the provider. A laptop-only conversation ID cannot supply history the mini cannot access. Keep batch collection usable when the agent is unavailable. Never silently substitute another conversation.
+Allow the owner to disable remote questions. Explain that a linked question can share earlier conversation history and tracked text beyond the open plan with the provider. A laptop-only conversation ID cannot supply history the mini cannot access. Keep batch collection usable when the agent is unavailable. Never silently substitute another conversation.
 
-Repeat the keyboard, accessibility, discussion and decision checks from [03](03-discussion.md#implementation-and-review-evidence) and [04](04-review.md#implementation-and-review-evidence) here. Record the two builds, installation, network, restart and revocation results separately from simulations. Owner acceptance and unresolved threads still govern sign-off.
+Repeat the keyboard, accessibility, discussion and decision checks from [03](03-discussion.md#implementation-and-review-evidence) and [04](04-review.md#implementation-and-review-evidence) here. Where an earlier check narrows a grant, revoke one of two owner devices and verify the other still works. Record the two builds, installation, network, restart and revocation results separately from simulations. Owner acceptance and unresolved threads still govern sign-off.
 
 ## Resume point
 
-December 7, 2026 · The owner reviews on a laptop. Refine this outline next against the actual mini and laptop, settle Q-07 and review the setup and recovery steps before execution. Extend the same connection as each PR feature arrives. Multiple worktrees, the inbox and the [physical phone trial](05a-phone.md) can wait. This revision changes the plan only.
+The owner requested execution. Start with the shared exchange, service and app together. Verify foreground pairing before trying supervision. Record each installed check separately. The inbox, [phone trial](05a-phone.md), public distribution and multiple checkouts remain later work.
