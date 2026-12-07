@@ -1,6 +1,6 @@
 # Move a review between devices
 
-Start a reply on your Mac. Pick up your phone, tap **Continue reviewing** and finish the same draft on the train. If the connection drops when you send it, the phone keeps your words and checks whether the Mac saved them. You should see exactly one comment when you return to your desk.
+Start a reply on your Mac. Pick up your phone, tap **Continue reviewing** and finish the same draft on the train. If the connection drops when you send it, the phone keeps your words and checks whether the Mac saved them. Retrying that send should show exactly one comment when you return to your desk. If you deliberately send two different versions, the second appears as a follow-up.
 
 This is the shared v1 design for [R-28 through R-30](README.md#requirements). The [numbered phases](README.md#execution-order) own delivery. Endpoint names, storage choices and the example values below are proposals.
 
@@ -69,6 +69,7 @@ Two devices can submit the same shared draft with different operation IDs. Seria
 | --- | --- |
 | Independent comments | Keep both when the original thread and target remain valid. Preserve the exact original revision. If placement, closure or authorship is uncertain, retain the text for inspection. |
 | [Guidance](03-discussion.md#leave-guidance) | Sync note changes even at an unchanged plan revision. Recheck actor, scope, target and expected note or source message version. A lost receipt must never duplicate a promoted note. If an agent revises a proposal while the phone is offline, pause the queued acceptance and show both versions for a fresh owner decision. |
+| Two sent versions of a shared plan comment | Follow [03’s shared draft rule](03-discussion.md#save-a-draft-or-queue-a-send). The first accepted send identifies the thread. Each distinct, explicitly sent version appends once there while the original destination and open lifetime remain valid. Recover retries by version. Keep incompatible sends pending. |
 | Two edits to an unsent draft | Keep both versions and offer comparison and a choice. A send or deletion on one device must not silently discard or resend another device’s edits. Syncing draft text never posts it. |
 | Reviewed, skipped, read or snoozed | Apply only to the material or event version actually seen. Preserve newer activity and changed items. Reconcile conflicting choices visibly. |
 | Resolution | Recheck the latest thread state. If discussion changed, show it and require a fresh decision. Only the owner can resolve local plan threads. |
@@ -90,7 +91,7 @@ Offer **Continue reviewing** on [Home](04e-inbox.md) with the source device, las
 
 Start with [read-only recovery](01-reader.md#keep-the-local-reader-current). Add mutation tests as each operation arrives. Run the same interruption with hints enabled, blocked, duplicated and lost. After connectivity returns and edits stop, compare each authorized projection with a fresh REST read. Verify the original Git history, drafts, receipts and absence of duplicate side effects separately.
 
-Use two devices in both directions. Interrupt a page, expire its cursor, restart the service after a durable save but before acknowledgement, and change access during recovery. Try a direct filesystem edit while stopped and a GitHub reply at the same head. Open a draft on the other device, edit both copies offline and reconnect in reverse order. Also send the same shared version from both devices while losing the first acknowledgement. Expect one post. Repeat with independent identical comments and expect two. Keep unsent text through a full refresh. Verify the reader stays put until handoff is chosen.
+Use two devices in both directions. Interrupt a page, expire its cursor, restart the service after a durable save but before acknowledgement, and change access during recovery. Try a direct filesystem edit while stopped and a GitHub reply at the same head. Open a draft on the other device, edit both copies offline and reconnect in reverse order. Expect neither edit to post on sync. Under [Q-34](README.md#discussion-and-sign-off-decisions), explicitly send both edited plan versions and expect two messages in one thread, ordered by acceptance on the Mac. Also send the same shared version from both devices while losing the first acknowledgement. Expect one post. Repeat with independent identical comments and expect two. Keep unsent text through a full refresh. Verify the reader stays put until handoff is chosen.
 
 On disk, interrupt an app save before and after committing a page and cursor, fail the Mac receipt save after writing the comment and relaunch both processes. Check the old or new complete page, one thread event and one recovered outcome. Race CLI ownership with service startup. Verify a second store writer cannot enter, interrupted ownership is recoverable and a direct checkout write appears on reconnect. Compare in-memory tests with on-disk reopen results.
 

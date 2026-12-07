@@ -6,6 +6,9 @@
 
 ## Review focus
 
+- [Two devices send different versions](03-discussion.md#save-a-draft-or-queue-a-send). Can the reviewer tell which message arrived first, which was a follow-up and which edits stayed private?
+- [Move a question during an edit](04-review.md#change-who-answers). Can you see what work paused without waiting for the previous agent?
+- [Sign off after a rebase](04-review.md#recheck-a-rebased-review). What still needs the owner when all reviewed files match?
 - [How does a second window open?](01-reader.md#start-the-app-with-lifecyclekit) Trace a link that launches the app, then open another review. Check which work runs once and which state belongs to the receiving window.
 - [Who owns the Mac store?](01-reader.md#compose-the-mac-service) Follow the same operation from a paired app and the local command. Try it while the service is stopping. Check which work needs the store at all.
 - [Where does a save become durable?](SYNC.md#what-swiftdata-stores) Follow an offline comment from the phone to the Mac. Check what survives if the service stops after writing the thread but before recording the receipt.
@@ -144,6 +147,8 @@ Suppose you’re reading v2 and wonder whether a phone can hold both guides duri
 
 ![Illustrative Mr Review conversation about storage. Ask for an explanation, queue a follow-up change in the same thread and decide when to resolve it.](illustrations/ask-now.svg)
 
+To change who answers a pending question, move it directly. The [handoff](04-review.md#change-who-answers) takes effect as soon as the Mac saves it. Mr Review flags edits already underway for reconciliation. A separate edit request keeps its own assignment.
+
 If the answer settles your question, resolve it. If it exposes a gap, write “Please add that case to the diagram and test it” and choose **Add to batch** in that thread. The batch now has four items. The agent sees the reasoning, makes the agreed edits together and links the revision. You can also ask about an existing queued item without losing the requested edit.
 
 **Answered**, **in the batch**, **resolved** and **published** answer different questions. A question can be answered and still open with no edit queued. It still counts at sign-off. A later requested Git publication can include the question and reply even if the plan never changes. [Discussion](03-discussion.md) owns that record. [Agent replies and batches](04-review.md) owns dispatch, recovery and publication.
@@ -237,8 +242,8 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | --- | --- | --- |
 | 1 | [Build the API and native reader](01-reader.md) · complete | Browse the checkout’s plans in Catalyst and the iOS simulator. Follow a link, isolate focus and catch up on edits after disconnecting. |
 | 2 | [Name and compare revisions](02-history.md) · complete | Recover the old figure after a squash merge and see why it changed. |
-| 3 | [Discuss a passage or figure](03-discussion.md) · outline | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
-| 4 | [Ask now, review a batch and check completion](04-review.md) · outline | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
+| 3 | [Discuss a passage or figure](03-discussion.md) · ready | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
+| 4 | [Ask now, review a batch and check completion](04-review.md) · ready | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | 4a | [Read a PR and its plans](04a-pr-reader.md) · outline | Open the exact patch, follow its review focus and inspect the plans at that revision. |
 | 4b | [Set review criticality](04b-diff-rules.md) · outline | Inherit repository rules, preview a nested exception and override it for one PR. |
 | 4c | [Submit code comments](04c-code-discussion.md) · outline | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
@@ -252,7 +257,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 ### Planning horizon
 
-The reader can reopen a named passage, compare both sides and identify a figure by its bytes. Review the detailed plans for 03 and 04 together in the follow-up PR. Keep the current review process until both phases work.
+The next pair is 03 and 04. The reader can already reopen a named passage, compare both sides and identify a figure by its bytes. Use those exact inputs to test the first thread in 03. Then test 04 with a real saved event, an interrupted send and a changed PR head. Keep the existing review process until both parts work. Implementation beyond 02 needs a new request.
 
 The owner chose PR review immediately after 04. The suffixes preserve existing review links. Refine 04a once the local plan workflow works. Use its real diff coordinates for 04b and 04c. Refine 04d against those comparisons, the plan history and actual comment targets. Build the required v1 home screen in 04e once real activity and progress exist. Prove the combined experience on a mixed PR before extending it to other devices. Standalone plan review remains usable throughout.
 
@@ -405,10 +410,10 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-02 | One local command serves the selected checkout’s plan library through a safe loopback API. Discover new plans automatically and list only authorized reviews. Opening older plans needs no migration. Keep a clear boundary for possible hosting. | 01, 03 | [01](01-reader.md) |
 | R-03 | A named revision preserves the whole series as read, including figures. Its Git-readable log explains each change and links its source. A live draft remains distinct. | 03 | [02](02-history.md) |
 | R-04 | Navigate in both directions, view clean pages or compare revisions including the draft. Show changes to text, structure and visuals even after squash. | 01, 03 | [02](02-history.md) |
-| R-05 | Select text or a figure, converse inline, find all threads, reattach, resolve and reopen. Ambiguous, old and detached discussions remain accessible. | 02, 04 | [03](03-discussion.md) |
-| R-06 | Save received plan events immediately in readable files. Label offline sends pending until then. Distinguish local, committed and published state. Detect stale writes and retries. | 02, 03 | [03](03-discussion.md), [04](04-review.md) |
+| R-05 | Select text or a figure, converse inline, find all threads, reattach, resolve and reopen. Offer paragraph placement with the original quote when exact mapping fails. Keep ambiguous, old and detached discussions accessible. | 02, 04 | [03](03-discussion.md) |
+| R-06 | Save received plan events immediately in readable files. Label offline sends pending until then. Distinguish local, committed and published state. Recover retries once. Keep distinct sends of a shared plan draft together in one thread. | 02, 03 | [03](03-discussion.md), [04](04-review.md) |
 | R-07 | On request the skill handles a batch, updates affected plans and history, answers pending batch items and commits and pushes the reviewed files. | 02, 03 | [04](04-review.md) |
-| R-08 | Only the owner resolves local plan threads. Check local and GitHub review before sign-off and completion. Preserve independent authorized work and existing acceptance rules. | 04 | [03](03-discussion.md), [04](04-review.md) |
+| R-08 | Only the owner resolves local plan threads. Check local and GitHub review before sign-off and completion. Automatically recheck rebases. Relevant unresolved threads still need the owner. Preserve independent authorized work and existing acceptance rules. | 04 | [03](03-discussion.md), [04](04-review.md) |
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout from another device, restrict access to the owner and retain standalone local operation. | 05 | [05](05-tailscale.md) |
 | R-10 | Authenticate the API and require matching builds from the first read. Explain mismatches. Permit an explicit [private reset](#pre-release-updates) for breaking changes. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05](05-tailscale.md), [07](07-ios.md) |
@@ -419,7 +424,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-16 | Distinguish folded, unavailable and reviewed changes. Preserve discussion reachability and original coordinates. Reevaluate on refresh. | 07, 08 | [04b](04b-diff-rules.md) |
 | R-17 | Read and reply to GitHub threads in context, including outdated ones. Submit code feedback explicitly through Mr Review. Preserve local plan discussion. | 07, 08 | [04c](04c-code-discussion.md) |
 | R-18 | Bring the combined PR and plan review to a paired device over the same API. Use the same rules, anchors, draft ownership and explicit GitHub submission. | 05–08 | [05](05-tailscale.md), [06](06-api.md), [07](07-ios.md) |
-| R-19 | Choose immediate discussion or a batch per message. Keep answers and later requests together. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
+| R-19 | Choose immediate discussion or a batch per message. Keep answers and later requests together. Transfer pending questions immediately, suppress superseded replies and flag work underway. Recover interrupted work without duplicate replies or implicit edits. | 02, 04–06, 09 | [03](03-discussion.md), [04](04-review.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-20 | Ask privately about code. Copy selected text into a private review draft by choice. Submit to GitHub separately. | 07, 09 | [04c](04c-code-discussion.md), [05](05-tailscale.md)–[07](07-ios.md) |
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05](05-tailscale.md)–[07](07-ios.md) |
@@ -629,6 +634,17 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-32 · Closed, December 6, 2026.** The owner accepts exact build matching and loss of private state on breaking changes for personal installations. The [pre-release policy](#pre-release-updates) supersedes the earlier migration and independent upgrade proposals. Explicit local reset with a loss warning is the proposed interaction. Keep ordinary offline recovery and durable review records.
 
+### Discussion and sign-off decisions
+
+The owner answered these four questions in the December 6, 2026 review of phases 03 and 04. Each answer is integrated below. None blocks the first placement exercise.
+
+| Decision | Owner choice and effect |
+| --- | --- |
+| Q-33 · Closed · What if exact placement fails? | Offer the paragraph and preserve the selected quote. [03 placement](03-discussion.md#what-survives-an-edit) refines R-05. |
+| Q-34 · Closed · What if both devices send different versions? | Post the second as a follow-up in the same thread. [03 delivery](03-discussion.md#save-a-draft-or-queue-a-send) and [sync](SYNC.md#when-a-save-is-interrupted) distinguish retries, sends and private edits under R-06 and R-29–30. |
+| Q-35 · Closed · Can a busy agent delay a transfer? | Move the question immediately, suppress the old answer and flag work in progress. [04 handoff](04-review.md#change-who-answers) refines Q-15 and R-19. |
+| Q-36 · Closed · Does a rebase require another manual review? | Automatically repeat checks. Unchanged inputs can retain review evidence. The owner still resolves relevant threads, including answered or outdated ones. [04 sign-off](04-review.md#recheck-a-rebased-review) refines Q-02, Q-04 and R-08. |
+
 ## Change log
 
 - **2026-12-06 · Initial proposal.** The owner's request adds visual reading, inline review, explained history and a completion gate to the planning skill. Discovery narrowed the first delivery to a local reader with owner resolution and requested batches. The proposed series-wide revisions preserve links across numbered plans. The original request and both answer rounds are summarized above. Storage layout, command names, order and sketch are design proposals.
@@ -655,14 +671,14 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 - **2026-12-06 · Group the product.** Keep the app, libraries and Mac tools together under `MrReview/` with a thin public launcher at the root.
 - **2026-12-06 · Apply the readiness review.** Start the service once per checkout so new plans can be opened from chat. Give plans and PRs distinct routes. Bind explanations to reviewed bytes and preserve both sides of a history fork.
 - **2026-12-06 · Simplify pre-release updates.** With only the owner’s devices to update, require matching builds. Replace migration work with a short mismatch and reset rehearsal. Preserve the records people can read in Git and GitHub.
-- **2026-12-06 · Read and compare real reviews.** Recorded what worked in the signed reader and what a second capture costs. The published [captures](review/versions/) preserve the full proposals. The live discussion and agent review refinements move together to the next PR so they can be reviewed separately from the history implementation.
+- **2026-12-06 · Read and compare real reviews.** Recorded what worked in the signed reader and what a second capture costs. Refined 03 and 04 around a failure the history work makes concrete. A write can succeed even if the caller never receives the answer. Both the next device and an agent working with the service stopped need to recover the same decision.
+- **2026-12-06 · Keep the conversation intact.** [Q-33–36](#discussion-and-sign-off-decisions) cover four places where an edit or retry could lose a reviewer’s intent. Updated placement, shared sends, assignment and sign-off checks in 03, 04 and the sync design.
 
 ## Planning checkpoint
 
-- **Operation** · Finished the December 6, 2026 request to execute 01 and 02. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
-- **Stage** · Delivered [01 in #667](https://github.com/kyleve/Stuff/pull/667) and [02 in #669](https://github.com/kyleve/Stuff/pull/669) above [the planning PR](https://github.com/kyleve/Stuff/pull/665). See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence). The three earlier GitHub threads are answered and remain open for the owner. Publication leaves sign-off and merge with the owner.
-- **Ownership** · The documents, host and client agents returned their work in the shared checkout. The coordinating agent integrated the portable reader, service and app, checked both layers and owns publication and handoff.
-- **Next** · Review the reader and history. This branch keeps [03](03-discussion.md) and [04](04-review.md) as outlines. Their detailed proposals are available in named history and in the follow-up PR. Implementation awaits a separate request.
+- **Operation** · Refine 03 and 04 from the owner’s four answers after completing 01 and 02. [STU-368](https://linear.app/kve/issue/STU-368) tracks plan review and [STU-369](https://linear.app/kve/issue/STU-369) tracks the PR extension. [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) track the two post-v1 follow-ups. All stay open.
+- **Stage** · Reviewed and integrated the [four decisions](#discussion-and-sign-off-decisions) against [the reader in #667](https://github.com/kyleve/Stuff/pull/667) and [history in #669](https://github.com/kyleve/Stuff/pull/669). The [planning PR](https://github.com/kyleve/Stuff/pull/665) merged. Its three answered threads remain open for the owner. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence).
+- **Next** · Both phases are ready in sequence. Await execution authorization. Start [03](03-discussion.md) with the two-revision placement exercise. After acceptance, check [04](04-review.md) against the actual events and begin with a requested batch. Private phone access and distribution are independent.
 
 ## Plan review
 
@@ -713,5 +729,9 @@ For the December 6 Mac service revision from `cddbbbd41`, we traced service cons
 On December 6 at 22:44 UTC we checked [PR #665](https://github.com/kyleve/Stuff/pull/665) at `c1cd39204` and matched all three comments to their original passages. The owner accepted the review findings. Rechecked 01 and 02 against the later outlines. Both remain ready in sequence. Test discovery and handoff together, including a newly created plan, a restricted device and an unregistered checkout.
 
 Two local probes informed the revised checks. Git invoked a configured filesystem monitor during a status read in a disposable checkout. The CI evidence matcher rejected a simulated passing history job alongside skipped workers. Added both cases, stale capture retries and reconciliation after a fork. Independent review also identified an offline phone reset after the Mac accepted a send. Phase 06 now checks the original outcome and retires the old grant. Verified links, focus placement, examples and dependencies. Build matching, destructive reset, archive recovery and revised CI behavior still need implementation evidence.
+
+On December 6 we reviewed the next two plans against the implemented checkout command, conditional reads, archive verification and app cache. Independent review found two points where a successful write can look like a different operation. In 03, recover a displaced file before accepting the installed event. In 04, verify the exact successor after a clearance commit changes the head. We also traced missing draft figures and changed guidance through recovery. Both plans include failure fixtures. Reassess modeling if multiple stores or workers can accept the same operation.
+
+On December 6 we checked [Q-33–36](#discussion-and-sign-off-decisions) against selection mapping, the series lock, current grants and the rebased PRs. Independent review caught two more races. Two devices can choose different actions for the same version, so show the existing message and require an explicit transfer to change handlers. A transfer can coincide with the first edit, so record edit intent while checking the assignment. Reviewed the changed diagram and local links. The proposed write and dispatch checks remain implementation work. Neither phase depends on InstallerKit.
 
 The drawings and example diff are illustrative. See [reader evidence](01-reader.md#progress-and-evidence) and [history evidence](02-history.md#progress-and-evidence) for measured results and limits.
