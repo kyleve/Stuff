@@ -27,5 +27,17 @@
     "bundlePath": "Payload/Throw.app",
     "signedExtensions": [],
     "requiredInfo": {}
+  },
+  {
+    "id": "mrreview",
+    "name": "Mr Review",
+    "bundleIdentifier": "com.stuff.mrreview",
+    "sourceDirectory": "MrReview",
+    "site": {
+      "subtitle": "Read and compare plan revisions."
+    },
+    "bundlePath": "Payload/MrReview.app",
+    "signedExtensions": [],
+    "requiredInfo": {}
   }
 ]
