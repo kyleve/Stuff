@@ -88,6 +88,43 @@ extension Fixture {
     }
 }
 
+@Test func aBriefRefreshReleasesTheSeriesBeforeTheRecorderRetries() throws {
+    try withCheckout { fixture in
+        let library = try PlanLibrary(root: fixture.root)
+        var refresh: DiscussionTransaction? = try DiscussionTransaction(
+            library: library,
+            series: fixture.name,
+        )
+        let recorder = try library.directory(series: fixture.name)
+
+        // Release the actual competing lock only after the recorder encounters it.
+        try recorder.lockSeries {
+            #expect(refresh != nil)
+            refresh = nil
+        }
+        #expect(refresh == nil)
+        let observer = try library.directory(series: fixture.name)
+        withExtendedLifetime(recorder) {
+            _ = #expect(throws: DocumentError.self) { try observer.lockSeries(wait: {}) }
+        }
+    }
+}
+
+@Test func aBusySeriesLeavesTheRequestAvailableForAnotherAttempt() throws {
+    try withCheckout { fixture in
+        let library = try PlanLibrary(root: fixture.root)
+        let request = try library.prepare(series: fixture.name)
+        try withExtendedLifetime(DiscussionTransaction(library: library, series: fixture.name)) {
+            let error = #expect(throws: DocumentError.self) {
+                try fixture.publish("First", request: request)
+            }
+            #expect(error?.errorDescription?.contains("Retry the same request") == true)
+        }
+        #expect(try library.history(series: fixture.name).isEmpty)
+        #expect(try fixture.publish("First", request: request).id == request.id)
+    }
+}
+
 @Test func concurrentCapturesCannotBothAdvanceOneTip() throws {
     try withCheckout { fixture in
         let library = try PlanLibrary(root: fixture.root)

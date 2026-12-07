@@ -68,9 +68,17 @@ extension FileTree {
         try file.close()
     }
 
-    func lockSeries() throws {
-        guard mr_lock_directory(descriptor) == 0 else {
-            throw DocumentError.invalid("Series busy or unavailable. Retry the same request.")
+    func lockSeries(wait: () -> Void = { Thread.sleep(forTimeInterval: 0.01) }) throws {
+        // A background refresh can briefly own the same lock as a recorder.
+        // Allow half a second for it to finish. Only retry acquisition, before
+        // checking inputs or performing any part of the transaction.
+        var remainingWaits = 50
+        while mr_lock_directory(descriptor) != 0 {
+            guard errno == EWOULDBLOCK, remainingWaits > 0 else {
+                throw DocumentError.invalid("Series busy or unavailable. Retry the same request.")
+            }
+            remainingWaits -= 1
+            wait()
         }
     }
 
