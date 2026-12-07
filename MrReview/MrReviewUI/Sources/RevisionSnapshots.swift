@@ -9,6 +9,24 @@
                 devices: [.iPhone],
                 layoutTraits: [.phonePortrait],
             )
+            // Capture the scrolling sheet content independently. The tablet
+            // exercises the same conversation beside its highlighted passage.
+            SnapshotCase(name: "Discussion", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) {
+                DiscussionPreview(wide: false)
+            }
+            SnapshotCase(
+                name: "DiscussionMargin",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPad],
+                    layoutTraits: [.tabletPortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                DiscussionPreview(wide: true)
+            }
             SnapshotCase(
                 name: "Named",
                 configurations: phone,

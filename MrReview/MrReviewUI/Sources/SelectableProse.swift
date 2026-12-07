@@ -1,48 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// UIKit reports logical UTF-16 offsets, independent of line wrapping. Keep
-/// Markdown run positions so a selection can be traced back through emphasis
-/// and links. Decline transformed runs rather than guessing an exact range.
-struct ProseMapping {
-    let source: String
-    let text: AttributedString
-
-    init(_ source: String) {
-        self.source = source
-        text = inlineMarkdown(source)
-    }
-
-    func sourceRanges(for selection: NSRange) -> [NSRange]? {
-        guard selection.location != NSNotFound, selection.length > 0,
-              Range(selection, in: String(text.characters)) != nil else { return nil }
-        var result: [NSRange] = []
-        for run in text.runs {
-            let displayed = NSRange(run.range, in: text)
-            let overlap = NSIntersectionRange(displayed, selection)
-            guard overlap.length > 0 else { continue }
-            // Foundation can report just the first scalar for a source run.
-            // Its start is exact. Validate the entire visible run against the
-            // original before using its UTF-16 length to map a partial selection.
-            guard let position = run.markdownSourcePosition, let start = NSRange(
-                position,
-                in: source,
-            )?.location else { return nil }
-            let original = NSRange(location: start, length: displayed.length)
-            guard let range = Range(original, in: source),
-                  source[range] == String(text[run.range].characters) else { return nil }
-            result.append(NSRange(
-                location: original.location + overlap.location - displayed.location,
-                length: overlap.length,
-            ))
-        }
-        return result
-    }
-}
-
 struct SelectableProse: UIViewRepresentable {
     let source: String
     @Environment(\.reviewStyle) private var style
+    @Environment(\.passageDiscussion) private var passage
     @Environment(\.openURL) private var openURL
 
     func makeCoordinator() -> Coordinator {
@@ -50,7 +12,13 @@ struct SelectableProse: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = PassageTextView()
+        let tap = UITapGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.tapped(_:)),
+        )
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
         view.isEditable = false
         view.isScrollEnabled = false
         view.isSelectable = true
@@ -76,6 +44,15 @@ struct SelectableProse: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.open = openURL
+        context.coordinator.passage = passage
+        view.accessibilityCustomActions = passage?.reader.canWrite == true ? [
+            UIAccessibilityCustomAction(name: "Comment on selection") { [weak view] _ in
+                (view as? PassageTextView)?.startComment() ?? false
+            },
+            UIAccessibilityCustomAction(name: "Add guidance to selection") { [weak view] _ in
+                (view as? PassageTextView)?.startComment(guidance: true) ?? false
+            },
+        ] : nil
         let traits = UITraitCollection(preferredContentSizeCategory: context.environment
             .sizeCategory.uiCategory)
         context.coordinator.apply(
@@ -88,17 +65,31 @@ struct SelectableProse: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var open: OpenURLAction?
+        var passage: PassageDiscussion?
+        private struct Highlight {
+            let mark: DiscussionMark
+            let range: NSRange
+        }
+
+        private var highlights: [Highlight] = []
+        private var marks: [DiscussionMark] = []
+        private var selected: DiscussionItem?
         private var links: [Int: URL] = [:]
         private var mapping: ProseMapping?
         private var font: UIFont?
         private var style: MrReviewStylesheet?
 
         func apply(_ source: String, to view: UITextView, font: UIFont, style: MrReviewStylesheet) {
-            guard source != mapping?.source || self.font != font || self.style != style
+            let currentMarks = passage?.marks ?? []
+            let active = passage?.reader.selected
+            guard source != mapping?.source || self.font != font || self.style != style ||
+                currentMarks != marks || selected != active
             else { return }
             let selection = mapping?.source == source ? view.selectedRange : nil
             let mapping = ProseMapping(source)
             self.mapping = mapping
+            marks = currentMarks
+            selected = active
             self.font = font
             self.style = style
             let value = NSMutableAttributedString(string: String(mapping.text.characters))
@@ -145,10 +136,71 @@ struct SelectableProse: UIViewRepresentable {
                     )
                 }
             }
+            highlights = marks.compactMap { mark in
+                guard let selection = mark.selection,
+                      let range = mapping.displayedRange(for: selection) else { return nil }
+                return Highlight(mark: mark, range: range)
+            }
+            for active in [false, true] {
+                for highlight in highlights where (highlight.mark.id == selected) == active {
+                    let fill = active ? style.discussion.selectedFill : style.discussion.fill
+                    value.addAttribute(
+                        .backgroundColor,
+                        value: UIColor(fill),
+                        range: highlight.range,
+                    )
+                    if active {
+                        value.addAttribute(
+                            .underlineStyle,
+                            value: NSUnderlineStyle.double.rawValue,
+                            range: highlight.range,
+                        )
+                    }
+                }
+            }
             view.attributedText = value
             if let selection, selection.location != NSNotFound {
                 view.selectedRange = selection
             }
+        }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let view = gesture.view as? UITextView, view.selectedRange.length == 0,
+                  let range = view.characterRange(at: gesture.location(in: view)) else { return }
+            let index = view.offset(from: view.beginningOfDocument, to: range.start)
+            guard index >= 0, index < view.attributedText.length,
+                  view.attributedText.attribute(.link, at: index, effectiveRange: nil) == nil
+            else { return }
+            let matching = highlights.filter { $0.range.contains(index) }.map(\.mark)
+            if !matching.isEmpty {
+                passage?.reader.openMarks(matching)
+            }
+        }
+
+        func choose(_ range: NSRange, guidance: Bool) -> Bool {
+            guard let passage, passage.reader.canWrite,
+                  let selection = mapping?.selection(range) else { return false }
+            passage.reader.choose(passage.target, selection: selection, guidance: guidance)
+            return true
+        }
+
+        func textView(
+            _: UITextView,
+            editMenuForTextIn range: NSRange,
+            suggestedActions: [UIMenuElement],
+        ) -> UIMenu? {
+            guard let passage, passage.reader.canWrite,
+                  let selection = mapping?.selection(range) else { return nil }
+            let picking = passage.reader.picking
+            var actions = [UIAction(title: picking ? "Attach here" : "Comment") { _ in
+                passage.reader.choose(passage.target, selection: selection, guidance: false)
+            }]
+            if !picking {
+                actions.append(UIAction(title: "Add guidance") { _ in
+                    passage.reader.choose(passage.target, selection: selection, guidance: true)
+                })
+            }
+            return UIMenu(children: actions + suggestedActions)
         }
 
         func textView(
@@ -170,6 +222,32 @@ struct SelectableProse: UIViewRepresentable {
         ) -> UITextItem.MenuConfiguration? {
             nil
         }
+    }
+}
+
+private final class PassageTextView: UITextView {
+    override var keyCommands: [UIKeyCommand]? {
+        guard selectedRange.length > 0,
+              (delegate as? SelectableProse.Coordinator)?.passage?.reader.canWrite == true
+        else {
+            return super.keyCommands
+        }
+        let comment = UIKeyCommand(
+            input: "m",
+            modifierFlags: [.command, .alternate],
+            action: #selector(commentOnSelection),
+        )
+        comment.discoverabilityTitle = "Comment on selection"
+        return [comment] + (super.keyCommands ?? [])
+    }
+
+    @objc private func commentOnSelection() {
+        _ = startComment()
+    }
+
+    func startComment(guidance: Bool = false) -> Bool {
+        (delegate as? SelectableProse.Coordinator)?
+            .choose(selectedRange, guidance: guidance) ?? false
     }
 }
 

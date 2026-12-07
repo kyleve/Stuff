@@ -12,6 +12,29 @@ import SwiftUI
     fileprivate var jump: Int?
     fileprivate var loaded: [String] = []
     fileprivate var comparison: ReviewComparison?
+
+    func revealing(
+        _ block: String,
+        earlier: Bool,
+        in page: String,
+        before: ReviewContent,
+        after: ReviewContent,
+    ) -> ReviewComparisonState? {
+        let model = ReviewComparison(before: before, after: after, pageID: page)
+        guard let row = model.runs.first(where: { run in
+            (earlier ? run.earlier : run.later).contains { $0.block.id == block }
+        }) else { return nil }
+        let temporary = ReviewComparisonState()
+        temporary.focused = focused
+        temporary.selected = page
+        temporary.comparison = model
+        temporary.loaded = [before.digest, after.digest, page, ""]
+        temporary.expanded = loaded == temporary.loaded ? expanded : []
+        temporary.expanded.insert(row.id)
+        temporary.position = row.id
+        temporary.jump = row.id
+        return temporary
+    }
 }
 
 struct ReviewComparisonView: View {
@@ -25,6 +48,7 @@ struct ReviewComparisonView: View {
     var onPage: (String) -> Void = { _ in }
 
     @Environment(\.reviewStyle) private var style
+    @Environment(\.discussionReader) private var discussion
     @State private var laidOut = false
     private var pages: [ReviewDocument] {
         let current = Set(after.pages.map(\.id))
@@ -47,7 +71,8 @@ struct ReviewComparisonView: View {
             HStack {
                 Picker("Compare page", selection: selection) {
                     ForEach(pages) { page in
-                        Text(page.path).tag(page.id)
+                        let counts = DiscussionIndex.countLabel(items(page.path))
+                        Text(counts.isEmpty ? page.path : page.path + " · " + counts).tag(page.id)
                     }
                 }
                 .pickerStyle(.menu)
@@ -100,6 +125,32 @@ struct ReviewComparisonView: View {
         .environment(\.openURL, OpenURLAction { _ in .discarded })
     }
 
+    private func items(_ path: String) -> Set<DiscussionItem> {
+        guard let discussion else { return [] }
+        return discussion.index.items(page: path).union(discussion.earlierIndex.items(page: path))
+    }
+
+    private func hiddenItems(_ group: Grouping, _ model: ReviewComparison) -> Set<DiscussionItem> {
+        guard let discussion else { return [] }
+        var items: Set<DiscussionItem> = []
+        for id in group.ids {
+            let row = model.runs[id]
+            if let page = model.earlier {
+                items.formUnion(discussion.earlierIndex.items(
+                    page: page.path,
+                    blocks: row.earlier.map(\.block.id),
+                ))
+            }
+            if let page = model.later {
+                items.formUnion(discussion.index.items(
+                    page: page.path,
+                    blocks: row.later.map(\.block.id),
+                ))
+            }
+        }
+        return items
+    }
+
     private func changeLabel(_ run: ComparisonRun) -> String {
         let action = run.later.isEmpty ? "Removed" : run.earlier.isEmpty ? "Added" : "Changed"
         guard let passage = run.later.first ?? run.earlier.first else { return action }
@@ -144,10 +195,18 @@ struct ReviewComparisonView: View {
                                 state.jump = state.position
                                 state.foldedPassage = nil
                             }.id(group.id)
+                            let hidden = hiddenItems(group, model)
+                            if !hidden.isEmpty {
+                                Button(DiscussionIndex.countLabel(hidden)) { discussion?.browse(
+                                    .discussions,
+                                    only: hidden,
+                                ) }
+                            }
                         } else {
                             let run = model.runs[group.id]
                             VStack {
                                 ComparisonRow(
+                                    pageID: active,
                                     run: run,
                                     loadBefore: loadBefore,
                                     loadAfter: loadAfter,
@@ -292,6 +351,7 @@ struct ReviewComparisonView: View {
 }
 
 private struct ComparisonRow: View {
+    let pageID: String
     let run: ComparisonRun
     let loadBefore: FigureLoader
     let loadAfter: FigureLoader
@@ -319,6 +379,7 @@ private struct ComparisonRow: View {
                         label: "− Removed",
                         absent: "Earlier · Absent",
                         color: .red,
+                        earlier: true,
                         load: loadBefore,
                     )
                     side(
@@ -326,6 +387,7 @@ private struct ComparisonRow: View {
                         label: "+ Added",
                         absent: "Later · Absent",
                         color: .green,
+                        earlier: false,
                         load: loadAfter,
                     )
                 }
@@ -347,7 +409,13 @@ private struct ComparisonRow: View {
                 }
             } else if let passage = run.later.first {
                 Text("Unchanged").font(.caption).foregroundStyle(.secondary)
-                DocumentBlock(block: passage.block, loadFigure: loadAfter)
+                DiscussablePassage(
+                    pageID: pageID,
+                    block: passage.block,
+                    sharedEarlierBlock: run.earlier.first?.block.id,
+                ) {
+                    DocumentBlock(block: passage.block, loadFigure: loadAfter)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -371,21 +439,24 @@ private struct ComparisonRow: View {
         label: String,
         absent: String,
         color: Color,
+        earlier: Bool,
         load: @escaping FigureLoader,
     ) -> some View {
         VStack(alignment: .leading, spacing: style.reader.spacing) {
             Text(passages.isEmpty ? absent : label).font(style.reader.subheading)
             ForEach(passages, id: \.block.id) { passage in
                 Text("Line \(passage.block.line)").font(.caption)
-                if passage.block.assetID != nil {
-                    ReviewFigure(block: passage.block, load: load, canvas: canvas) { size in
-                        canvas = CGSize(
-                            width: max(canvas.width, size.width),
-                            height: max(canvas.height, size.height),
-                        )
+                DiscussablePassage(pageID: pageID, block: passage.block, earlierSide: earlier) {
+                    if passage.block.assetID != nil {
+                        ReviewFigure(block: passage.block, load: load, canvas: canvas) { size in
+                            canvas = CGSize(
+                                width: max(canvas.width, size.width),
+                                height: max(canvas.height, size.height),
+                            )
+                        }
+                    } else {
+                        DocumentBlock(block: passage.block, loadFigure: load)
                     }
-                } else {
-                    DocumentBlock(block: passage.block, loadFigure: load)
                 }
                 if let asset = passage.asset {
                     assetSource(asset, label: asset.path)

@@ -9,7 +9,22 @@ struct ReviewDetail: View {
     let session: ReviewSession
     let summary: ReviewSummary
     @Bindable var navigation: ReviewNavigation
-    @State private var model = ReviewDetailModel()
+    @State private var model: ReviewDetailModel
+    @State private var discussion: DiscussionReader
+
+    init(session: ReviewSession, summary: ReviewSummary, navigation: ReviewNavigation) {
+        self.session = session
+        self.summary = summary
+        self.navigation = navigation
+        let model = ReviewDetailModel()
+        _model = State(initialValue: model)
+        _discussion = State(initialValue: DiscussionReader(
+            session: session,
+            reviewID: summary.id,
+            model: model,
+        ))
+    }
+
     @State private var draftAtSelection: String?
 
     private struct Load: Hashable {
@@ -55,6 +70,7 @@ struct ReviewDetail: View {
                 ProgressView("Opening plan")
             }
         }
+        .modifier(DiscussionMargin(reader: discussion))
         .sheet(isPresented: $model.versionsOpen) {
             if let display = model.displayed {
                 RevisionList(model: model, display: display)
@@ -89,6 +105,10 @@ struct ReviewDetail: View {
                 try await session.read(summary.id, allowOlderCopy: allowOlder, revision: revision)
             }
             if !Task.isCancelled, model.problem == nil {
+                discussion.changedVersion()
+                if let link = selection.link, let item = DiscussionItem(link: link) {
+                    discussion.pendingLink = item
+                }
                 draftAtSelection = summary.digest
             }
         }

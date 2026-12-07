@@ -1,6 +1,6 @@
 # Mr Review
 
-Read plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. It serves the authorized library over authenticated loopback HTTPS and sends refresh hints over a WebSocket. Closing the app leaves the service running.
+Read and discuss plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. It serves the authorized library over authenticated loopback HTTPS and sends refresh hints over a WebSocket. Closing the app leaves the service running.
 
 ## Try a local review
 
@@ -25,6 +25,14 @@ Open a plan in the library or use `./mr-review link Plans/2026-12-06-plan-review
 
 For data you do not trust, use the command **from a separate trusted installation** with `--checkout /absolute/path` before the subcommand. Never run a wrapper, dependency installer or build from the data checkout. Local files can contain private material. Inspect the selection before granting access.
 
+## Leave a comment
+
+Pairing is read-only by default. Add `--write` when pairing your own device to grant owner actions, including access to shared drafts, adopting requirements and resolving threads. Limit the grant to one plan with `--plan` when appropriate.
+
+Select a passage or use the action on a figure. Check the quoted text and placement, then send it to the batch. A draft stays private. A successful send writes a readable event under the plan’s `review/` directory. Another person with access to the checkout can read it immediately. Inspect the Git diff before requesting publication. Replies keep the thread open for your decision.
+
+To leave advice without opening a thread, add guidance. Agents can propose a requirement. Only the owner can adopt it. See the [command guide](Tools/README.md) to inspect or change a discussion with the app closed.
+
 ## Read a previous review
 
 Follow [the capture guide](../Plans/README.md#name-a-review-revision) to name a proposal. Open its timeline in the app, read the reason and compare any earlier version. The Mac resolves each requested version and its figures independently. The app aligns the two pinned sets of blocks by source and asset digest. An edit between unchanged passages stays together when a more precise pairing would be a guess. Large rewrites retain the full changed middle. You can always return to the draft.
@@ -46,4 +54,4 @@ After installing the dependencies above, use `./test --dry-run` to preview the s
 - [API](API/README.md) contains the shared wire values and navigation parser.
 - [Portable](Portable/README.md) owns series discovery, document mapping and focus placement.
 - [Tools](Tools/README.md) owns the local service and command. The renderer uses the trusted checkout’s pinned Node modules and Playwright Chromium offline. Run `node --test MrReview/Tools/Render/render.test.mjs` after changing it. Diagrams that need scripts, configuration directives or external resources may require reading the source instead.
-- The app target assembles MrReviewCore and MrReviewUI. Generate it from the root workspace. The [execution plan](../Plans/2026-12-06-plan-review/README.md) distinguishes the current reader from later discussion, PR review and private network access.
+- The app target assembles MrReviewCore and MrReviewUI. Generate it from the root workspace. The [execution plan](../Plans/2026-12-06-plan-review/README.md) distinguishes the current reader from later PR review and private network access.

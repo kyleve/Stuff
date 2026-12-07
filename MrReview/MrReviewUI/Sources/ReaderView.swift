@@ -82,6 +82,7 @@ struct ReaderView: View {
 }
 
 private struct ReadingRowView: View {
+    @Environment(\.discussionReader) private var discussion
     let row: ReadingRow
     let reader: ReaderState
     let loadFigure: FigureLoader
@@ -89,6 +90,7 @@ private struct ReadingRowView: View {
 
     var body: some View {
         if !row.omitted.isEmpty {
+            let hidden = discussion?.index.items(page: reader.page.path, blocks: row.omitted) ?? []
             Button {
                 reader.expand(row.id)
             } label: {
@@ -99,6 +101,12 @@ private struct ReadingRowView: View {
                 .font(.callout)
                 .frame(maxWidth: .infinity)
             }.buttonStyle(.bordered)
+            if !hidden.isEmpty {
+                Button(DiscussionIndex.countLabel(hidden)) { discussion?.browse(
+                    .discussions,
+                    only: hidden,
+                ) }
+            }
         } else if row.marks.isEmpty {
             block
         } else {
@@ -124,8 +132,10 @@ private struct ReadingRowView: View {
     }
 
     private var block: some View {
-        DocumentBlock(block: row.block, loadFigure: loadFigure)
-            .id(BlockIdentity(digest: reader.content.digest, page: reader.page.id, block: row.id))
+        DiscussablePassage(pageID: reader.page.id, block: row.block) {
+            DocumentBlock(block: row.block, loadFigure: loadFigure)
+        }
+        .id(BlockIdentity(digest: reader.content.digest, page: reader.page.id, block: row.id))
     }
 
     private struct BlockIdentity: Hashable {

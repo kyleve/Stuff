@@ -6,6 +6,7 @@ struct ReaderToolbar: ToolbarContent {
     @Bindable var reader: ReaderState
     @Environment(\.reviewStyle) private var style
 
+    @Environment(\.discussionReader) private var discussion
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some ToolbarContent {
@@ -17,7 +18,14 @@ struct ReaderToolbar: ToolbarContent {
             Menu {
                 Section("Pages") {
                     ForEach(reader.content.pages) { page in
-                        Button(page.title) { reader.show(Passage(page: page.id, block: nil)) }
+                        let counts = DiscussionIndex
+                            .countLabel(discussion?.index.items(page: page.path) ?? [])
+                        Button(counts.isEmpty ? page.title : page.title + " · " + counts) {
+                            reader.show(Passage(
+                                page: page.id,
+                                block: nil,
+                            ))
+                        }
                     }
                 }
                 Section(reader.page.path) {

@@ -1,0 +1,92 @@
+import MrReviewAPI
+import MrReviewCore
+import SwiftUI
+
+struct DraftList: View {
+    let reader: DiscussionReader
+
+    var body: some View {
+        let box = reader.outbox
+        List {
+            if let issue = box.syncIssue {
+                Text(issue)
+            }
+            Button("Retry sync") { reader.refresh() }
+            Section("Private drafts") {
+                ForEach(reader.unsaved.filter { $0.current == nil }, id: \.versionID) { editor in
+                    Button("Recover unsaved " + editor.form.title) { reader.composer = editor }
+                }
+                ForEach(box.drafts, id: \.versionID) { draft in
+                    Button { reader.resume(draft) } label: {
+                        DraftLabel(
+                            draft: draft,
+                            local: box.localVersionIDs.contains(draft.versionID),
+                        )
+                    }
+                }
+                Text(
+                    "Separate edits stay private until you send them. Sending an edited version of the same comment adds a follow-up.",
+                )
+                .font(.footnote)
+            }
+            Section("Waiting for the Mac mini") {
+                ForEach(box.pending) { mutation in
+                    Text(mutation.action.title)
+                    Text(verbatim: mutation.action.body).textSelection(.enabled)
+                    if let issue = box.problems[mutation.id] {
+                        Text(issue)
+                        Button("Stop retrying and keep draft") { reader.discardPending(mutation.id)
+                        }
+                    } else {
+                        Text("On this device · Awaiting receipt").font(.caption)
+                    }
+                }
+            }
+            Section("Saved on Mac mini · Recent receipts") {
+                ForEach(box.receipts.keys.sorted(), id: \.self) { id in
+                    if let receipt = box
+                        .receipts[id]
+                    {
+                        ReceiptLink(reader: reader, receipt: receipt)
+                    }
+                }
+                Text("Commit and push unverified.").font(.footnote)
+            }
+        }
+    }
+}
+
+private struct DraftLabel: View {
+    let draft: ReviewDraft
+    let local: Bool
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            if let form = try? JSONDecoder().decode(DiscussionDraft.self, from: draft.payload) {
+                Text(form.title + " · " + (form.anchor?.page ?? form.scope.label))
+                Text(verbatim: String(form.body.prefix(100)))
+            } else {
+                Text("Unreadable draft")
+            }
+            Text((local ? "On this device" : "Saved on Mac mini") + " · " + draft.versionID
+                .prefix(8)).font(.caption)
+        }
+    }
+}
+
+private struct ReceiptLink: View {
+    let reader: DiscussionReader
+    let receipt: DiscussionReceipt
+
+    var body: some View {
+        if let thread = reader.discussion?.threads.first(where: { $0.id == receipt.recordID }) {
+            Button(thread.label) { reader.open(.thread(thread.id), reveal: true) }
+        } else if let note = reader.discussion?.guidance
+            .first(where: { $0.id == receipt.recordID })
+        {
+            Button(note.label) { reader.open(.note(note.id), reveal: true) }
+        } else {
+            Text("Saved entry \(receipt.eventID.prefix(8)) · Refresh to open")
+        }
+    }
+}

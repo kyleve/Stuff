@@ -215,6 +215,24 @@ final class ReaderState {
         selectedMark = nil
     }
 
+    /// A temporary discussion jump can cross pages and unfold a hidden gap.
+    /// Restore its scroll identity directly so returning to a gap never opens it.
+    func returnFromDiscussion() -> () -> Void {
+        let projection = projection, top = top, expanded = expanded, folded = folded
+        let focusOnly = focusOnly, previous = previous, selectedMark = selectedMark
+        return { [weak self] in
+            guard let self else { return }
+            self.projection = projection
+            self.expanded = expanded
+            self.focusOnly = focusOnly
+            self.folded = folded
+            self.previous = previous
+            self.selectedMark = selectedMark
+            self.top = top
+            requestScroll()
+        }
+    }
+
     func back() {
         if let last = previous.popLast() {
             show(last, remembering: false)

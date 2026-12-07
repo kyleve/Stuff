@@ -15,7 +15,7 @@ struct PairView: View {
                 VStack(alignment: .leading, spacing: style.launch.spacing) {
                     Text("Connect to your Mac").font(.title2.bold())
                     Text(
-                        "Start the service with ./mr-review serve. In a second terminal, run ./mr-review pair and paste its private JSON record below.",
+                        "Start the service with ./mr-review serve. Pairing is read-only by default. For owner access, run ./mr-review pair --plan SERIES --write. Paste the private pairing record below.",
                     )
                     .textSelection(.enabled)
                     if pendingLink {
@@ -88,6 +88,7 @@ struct PasteReviewLink: View {
 }
 
 struct ConnectionSettings: View {
+    let session: ReviewSession
     let inspect: (() -> Void)?
     let forget: () async throws -> Void
     @Environment(\.dismiss) private var dismiss
@@ -97,9 +98,20 @@ struct ConnectionSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                ForEach(session.reviews) { review in
+                    let box = session.outbox(review.id)
+                    if !box.drafts.isEmpty || !box.pending.isEmpty {
+                        Section(review.title) {
+                            Text("\(box.drafts.count) drafts · \(box.pending.count) pending sends")
+                            Text(
+                                "Return to Drafts to copy or sync anything you want to keep. Forgetting this Mac or resetting the device erases local copies, including unsent work.",
+                            )
+                        }
+                    }
+                }
                 Button("Forget Mac…", role: .destructive) { confirming = true }
                     .confirmationDialog(
-                        "Remove the pairing and cached reviews from this device?",
+                        "Remove pairing, cached reviews, private drafts and pending sends from this device?",
                         isPresented: $confirming,
                         titleVisibility: .visible,
                     ) {

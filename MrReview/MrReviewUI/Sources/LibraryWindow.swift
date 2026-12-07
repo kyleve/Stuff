@@ -18,10 +18,9 @@ final class ReviewNavigation {
     var settings = false
 
     func open(_ url: URL) {
-        guard let target = ReviewDestination(url: url),
-              target.thread == nil
+        guard let target = ReviewDestination(url: url)
         else {
-            message = "This build can open plan pages, sections and version comparisons. Check the review link."
+            message = "Check the plan, version or discussion link."
             return
         }
         request = Request(target: target)
@@ -69,7 +68,7 @@ struct LibraryWindow: View {
         } message: { Text(navigation.message ?? "") }
         .sheet(isPresented: $navigation.pasting) { PasteReviewLink(navigation: navigation) }
         .sheet(isPresented: $navigation.settings) {
-            ConnectionSettings(inspect: inspect, forget: forget)
+            ConnectionSettings(session: session, inspect: inspect, forget: forget)
         }
     }
 
@@ -136,7 +135,7 @@ struct LibraryWindow: View {
 }
 
 struct ConnectionStatus: View {
-    let session: ReviewSession
+    let session: any DiscussionSession
 
     var body: some View {
         VStack(alignment: .leading) {

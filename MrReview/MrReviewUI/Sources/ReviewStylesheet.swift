@@ -33,6 +33,12 @@ struct MrReviewStylesheet: BStylesheet {
         var label = Font.caption.weight(.semibold)
     }
 
+    struct Discussion: Equatable {
+        var fill = Color(.systemYellow).opacity(0.23)
+        var selectedFill = Color(.systemYellow).opacity(0.52)
+        var marginWidth: CGFloat = 370
+    }
+
     struct Launch: Equatable {
         var width: CGFloat = 490
         var inset: CGFloat = 22
@@ -41,6 +47,7 @@ struct MrReviewStylesheet: BStylesheet {
 
     var reader = Reader()
     var mark = Mark()
+    var discussion = Discussion()
     var launch = Launch()
     static let `default` = MrReviewStylesheet()
 
