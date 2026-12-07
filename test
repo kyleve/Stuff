@@ -83,6 +83,11 @@ DRY_RUN=false
 JSON_REPORT=false
 SHARED=false
 RUN_ARCHITECTURE=true
+RUN_RULE_TESTS=true
+RUN_FLYOVER=true
+RUN_ATTRIBUTION=true
+RUN_BACKUP=true
+RUN_MR_REVIEW=false
 ARCHITECTURE_ONLY=false
 HAS_TEST_ARGUMENTS=false
 HOST_MACROS=false
@@ -94,17 +99,17 @@ Usage: ./test [options] [BundleName ...]
 
 Runs this repo's tests against the simulator this checkout owns, streaming
 progress as it goes. With no arguments it runs only the bundles affected by the
-working tree's changes. Every normal invocation first validates and tests the
-Bumper Bowling rules, then enforces the architecture. Unit and affected scopes
-also run the fast host-side backup-upgrader regression suite. Every normal
-invocation runs the fast Flyover command regression suite.
+working tree's changes. Normal invocations validate and enforce the Bumper
+Bowling rules. Mr Review-only changes skip unrelated host and rule tests.
+Use --dry-run to see which independent checks and host tests will run.
 
 Scope:
   (no arguments)    Bundles affected by the diff against origin/main, including
                     uncommitted and untracked files
   BundleName ...    Named bundles only (e.g. ./test WhereCoreTests)
                     PeriscopeMacrosTests runs on the host without a simulator
-  --all             The full unit suite plus host macro tests
+                    MrReviewHostTests runs when this checkout includes Mr Review
+  --all             The full unit suite plus host tests
   --snapshots       The image-snapshot suite (StuffSnapshotTests)
   --everything      All iOS unit and image bundles, plus default host/architecture checks
   --only ID         An xcodebuild test identifier, repeatable:
@@ -119,7 +124,8 @@ Scope:
 Independent checks:
   --architecture-only  Run only the Bumper configuration, rule tests, and lint
   --skip-architecture  Skip Bumper checks because another CI job owns them
-  --skip-host-tests    Skip attribution, backup-upgrader, and macro tests
+  --skip-rule-tests    Skip Bumper's rule tests, keeping configuration and lint
+  --skip-host-tests    Skip host checks including macros and Mr Review packages
                        because another CI job owns them
 
 Running:
@@ -212,7 +218,9 @@ while [ $# -gt 0 ]; do
         --status-file) HAS_TEST_ARGUMENTS=true; shift; STATUS_FILE="${1:?--status-file requires a path}" ;;
         --architecture-only) ARCHITECTURE_ONLY=true ;;
         --skip-architecture) RUN_ARCHITECTURE=false ;;
+        --skip-rule-tests) RUN_RULE_TESTS=false ;;
         --skip-host-tests) RUN_HOST_TESTS=false; HAS_TEST_ARGUMENTS=true ;;
+        MrReviewHostTests) RUN_MR_REVIEW=true; SCOPE=bundles; HAS_TEST_ARGUMENTS=true ;;
         -h|--help) usage; exit 0 ;;
         -*) echo "error: unknown option '$1' (see ./test --help)" >&2; exit 1 ;;
         *) BUNDLES+=("$1"); SCOPE=bundles; HAS_TEST_ARGUMENTS=true ;;
@@ -268,7 +276,19 @@ if [ -n "$ENUMERATE_SUITES" ] && [ "$SCOPE" != snapshots ]; then
     echo "error: --enumerate-suites requires --snapshots" >&2
     exit 1
 fi
+# A later scope such as --snapshots replaces previously named bundles.
+if [ "$SCOPE" != bundles ]; then
+    RUN_MR_REVIEW=false
+fi
+if [ "$RUN_MR_REVIEW" = true ] && [ ! -f MrReview/Tools/test.rb ]; then
+    echo "error: this checkout does not include MrReviewHostTests" >&2
+    exit 1
+fi
 if [ "$RUN_HOST_TESTS" = false ] && [ "$SCOPE" = bundles ]; then
+    if [ "$RUN_MR_REVIEW" = true ]; then
+        echo "error: MrReviewHostTests requires host tests to be enabled" >&2
+        exit 1
+    fi
     for bundle in ${BUNDLES[@]+"${BUNDLES[@]}"}; do
         if [ "$bundle" = PeriscopeMacrosTests ]; then
             echo "error: PeriscopeMacrosTests requires host tests to be enabled" >&2
@@ -292,11 +312,60 @@ fi
 selection_arguments=(--base "$BASE_REF")
 [ -n "$HEAD_REF" ] && selection_arguments+=(--head "$HEAD_REF")
 [ "$RUN_ARCHITECTURE" = false ] && selection_arguments+=(--skip-architecture)
+[ "$RUN_RULE_TESTS" = false ] && selection_arguments+=(--skip-rule-tests)
 [ "$RUN_HOST_TESTS" = false ] && selection_arguments+=(--skip-host-tests)
 if [ "$DRY_RUN" = true ]; then
     report_format=text
     [ "$JSON_REPORT" = true ] && report_format=json
     exec python3 Tools/test_runner.py selection "${selection_arguments[@]}" --format "$report_format"
+fi
+
+# Xcode applies test filters after building the entire scheme. Use smaller
+# schemes for focused Mr Review runs, including --no-build retries. Artifact
+# producers and consumers must keep their shared aggregate scheme names.
+mr_review_selection() {
+    [ -z "$BUILD_ARTIFACTS" ] && [ -z "$TEST_ARTIFACTS" ] || return 1
+    local identifier
+    for identifier in ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}; do
+        case "${identifier%%/*}" in
+            MrReviewCoreTests|MrReviewUITests|MrReviewTests|MrReviewUISnapshotTests) ;;
+            *) return 1 ;;
+        esac
+    done
+}
+
+skip_default_checks() {
+    RUN_RULE_TESTS=false
+    RUN_FLYOVER=false
+    RUN_ATTRIBUTION=false
+    RUN_BACKUP=false
+}
+
+# Resolve affected work once, before running any independent checks. Only
+# logical iOS bundle names may reach the simulator selection below.
+if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
+    selection="$(python3 Tools/test_runner.py selection "${selection_arguments[@]}" --format execution)"
+    skip_default_checks
+    RUN_ARCHITECTURE=false
+    while IFS= read -r item; do
+        case "$item" in
+            '') ;;
+            check:architecture) RUN_ARCHITECTURE=true ;;
+            'check:architecture rules') RUN_RULE_TESTS=true ;;
+            'check:flyover command') RUN_FLYOVER=true ;;
+            check:attribution) RUN_ATTRIBUTION=true ;;
+            'check:backup upgrader') RUN_BACKUP=true ;;
+            check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
+            --everything) SCOPE=everything ;;
+            MrReviewHostTests) RUN_MR_REVIEW=true ;;
+            PeriscopeMacrosTests) HOST_MACROS=true ;;
+            *) BUNDLES+=("$item") ;;
+        esac
+    done <<EOF
+$selection
+EOF
+elif { [ "$SCOPE" = bundles ] || [ "$SCOPE" = only ]; } && mr_review_selection; then
+    skip_default_checks
 fi
 
 run_architecture_checks() {
@@ -305,8 +374,10 @@ run_architecture_checks() {
 
     echo "==> Validating Bumper Bowling configuration"
     swift run bumper config .
-    echo "==> Testing Bumper Bowling rules"
-    swift run bumper test .
+    if [ "$RUN_RULE_TESTS" = true ]; then
+        echo "==> Testing Bumper Bowling rules"
+        swift run bumper test .
+    fi
     echo "==> Enforcing Where architecture"
     swift run bumper lint . --timings
 }
@@ -319,12 +390,21 @@ if [ "$ARCHITECTURE_ONLY" = true ]; then
 fi
 
 if [ "$RUN_HOST_TESTS" = true ]; then
-    if [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
+    if [ "$RUN_FLYOVER" = true ] && [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
         bash Shared/Flyover/Tools/Tests/flyover_test.sh
     fi
-    echo "==> Testing attribution generator"
-    mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+    if [ "$RUN_ATTRIBUTION" = true ]; then
+        echo "==> Testing attribution generator"
+        mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+    fi
+    if [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
+        if [ -f MrReview/Tools/test.rb ]; then RUN_MR_REVIEW=true; fi
+    fi
+    if [ "$RUN_MR_REVIEW" = true ]; then
+        echo "==> Testing Mr Review packages, service and renderer"
+        mise exec -- ruby MrReview/Tools/test.rb
+    fi
 fi
 
 WORKSPACE="StuffApps.xcworkspace"
@@ -352,8 +432,8 @@ emit_phase_timing() {
 }
 
 # The image bundles, read from the manifest rather than listed here: a bundle can
-# only run from a scheme that contains it, and StuffSnapshotTests is the only one
-# carrying the SNAPSHOT_EXPECTED_* / TZ pins the comparisons rely on.
+# only run from a scheme that contains it. Snapshot schemes carry the
+# SNAPSHOT_EXPECTED_* / TZ pins the comparisons rely on.
 snapshot_bundles() {
     python3 Tools/test_runner.py snapshot-bundles
 }
@@ -364,6 +444,7 @@ snapshot_bundles() {
 backup_upgrader_is_needed() {
     local image_bundles bundle identifier
     [ "$RUN_HOST_TESTS" = false ] && return 1
+    [ "$RUN_BACKUP" = false ] && return 1
     image_bundles="$(snapshot_bundles)"
     { [ -n "$BUILD_ARTIFACTS" ] || [ -n "$TEST_ARTIFACTS" ]; } && return 1
 
@@ -417,29 +498,12 @@ case "$SCOPE" in
     snapshots) add_scheme "$SNAPSHOT_SCHEME" ;;
     everything) add_scheme "$UNIT_SCHEME"; add_scheme "$SNAPSHOT_SCHEME"; HOST_MACROS=true ;;
     bundles|changed)
-        if [ "$SCOPE" = changed ]; then
-            if ! selection="$(python3 Tools/test_runner.py selection "${selection_arguments[@]}" --format execution)"; then
-                exit 1
-            fi
-            if [ "$selection" = --everything ]; then
-                # Full fallback retains the shared hosts used by --everything.
-                add_scheme "$UNIT_SCHEME"
-                add_scheme "$SNAPSHOT_SCHEME"
-                HOST_MACROS=true
-            else
-                while IFS= read -r bundle; do
-                    [ -n "$bundle" ] && BUNDLES+=("$bundle")
-                done <<EOF
-$selection
-EOF
-                if [ "${#BUNDLES[@]}" -eq 0 ] && [ "$HOST_MACROS" = false ]; then
-                    echo "==> No affected test bundles against $BASE_REF. Independent checks completed."
-                    exit 0
-                fi
-                if [ "${#BUNDLES[@]}" -gt 0 ]; then
-                    echo "==> Affected bundles: ${BUNDLES[*]}"
-                fi
-            fi
+        if [ "${#BUNDLES[@]}" -eq 0 ] && [ "${#ONLY[@]}" -eq 0 ] && [ "$HOST_MACROS" = false ]; then
+            echo "==> No iOS bundles selected. Independent and host checks completed."
+            exit 0
+        fi
+        if [ "$SCOPE" = changed ] && [ "${#BUNDLES[@]}" -gt 0 ]; then
+            echo "==> Affected bundles: ${BUNDLES[*]}"
         fi
         image_bundles="$(snapshot_bundles)"
         for bundle in ${BUNDLES[@]+"${BUNDLES[@]}"}; do
@@ -660,8 +724,14 @@ for scheme in "${SCHEMES[@]}"; do
     filters=()
     if [ "$scheme" = "$SNAPSHOT_SCHEME" ]; then
         filters=(${SNAPSHOT_FILTERS[@]+"${SNAPSHOT_FILTERS[@]}"})
+        if [ "${#filters[@]}" -gt 0 ] && mr_review_selection; then
+            scheme=MrReviewSnapshotTests
+        fi
     else
         filters=(${UNIT_FILTERS[@]+"${UNIT_FILTERS[@]}"})
+        if [ "${#filters[@]}" -gt 0 ] && mr_review_selection; then
+            scheme=MrReview-iOS-Tests
+        fi
     fi
     log="$WORKDIR/$scheme.log"
     result="$WORKDIR/$scheme.xcresult"

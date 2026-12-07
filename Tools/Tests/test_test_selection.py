@@ -141,7 +141,52 @@ class SelectionPolicyTests(unittest.TestCase):
             report = self.graph.select([path])
             self.assertEqual("full", report["mode"])
             self.assertEqual([], report["skipped"])
-            self.assertEqual(["MacrosTests"], report["host_tests"])
+            self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
+
+    def test_standalone_packages_and_launcher_do_not_select_unrelated_apps(self):
+        for path in (
+            "mr-review",
+            "MrReview/Portable/Package.resolved",
+            "MrReview/API/Tests/Fixtures/example.md",
+            "MrReview/Tools/Render/render.mjs",
+            "MrReview/Tools/Sources/Service.swift",
+        ):
+            with self.subTest(path=path):
+                docs = [
+                    "README.md",
+                    "Plans/plan/figure.svg",
+                    "Plans/plan/v/files/a.source",
+                ]
+                report = self.graph.select([path, *docs])
+                self.assertEqual("affected", report["mode"])
+                self.assertEqual([], report["selected"])
+                self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+                self.assertEqual([path], report["reasons"]["MrReviewHostTests"])
+                self.assertEqual(sorted(docs), report["ignored_documentation"])
+                self.assertEqual(["architecture"], report["independent_checks"])
+
+    def test_shared_renderer_inputs_and_mixed_changes_keep_other_checks(self):
+        for changed in (
+            ["package-lock.json"],
+            ["package.json"],
+            ["mr-review", "Tools/SnapshotTests/Test.swift"],
+        ):
+            report = self.graph.select(changed)
+            self.assertEqual(["ToolsSnapshotTests"], report["selected"])
+            self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+            self.assertIn("backup upgrader", report["independent_checks"])
+        report = self.graph.select(["mr-review", "unknown.swift"])
+        self.assertEqual("full", report["mode"])
+        self.assertIn("MrReviewHostTests", report["host_tests"])
+
+    def test_mr_review_shared_sources_keep_workspace_consumers(self):
+        self.package["targets"][0]["path"] = "MrReview/API/Sources/MrReviewAPI"
+        graph = Graph.read(self.package, self.project)
+        report = graph.select(["MrReview/API/Sources/MrReviewAPI/Review.swift"])
+        self.assertEqual(
+            ["CoreTests", "UISnapshotTests", "UITests"], report["selected"]
+        )
+        self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
 
     def test_qualified_helper_return_type_preserves_host_dependencies(self):
         graph = Graph.read(
@@ -152,6 +197,10 @@ class SelectionPolicyTests(unittest.TestCase):
 
     def test_empty_docs_and_unknown_rendered_markdown(self):
         self.assertEqual("empty", self.graph.select([])["mode"])
+        report = self.graph.select(["MrReview/README.md", "Plans/example/diagram.svg"])
+        self.assertEqual("empty", report["mode"])
+        self.assertEqual([], report["host_tests"])
+        self.assertEqual(["architecture"], report["independent_checks"])
         self.assertEqual(
             "empty", self.graph.select(["Plans/example/README.md"])["mode"]
         )
@@ -314,6 +363,91 @@ cat package-fixture.json
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
 
+    def test_mr_review_host_only_executes_preview_without_simulator(self):
+        self.write("mr-review", "launcher")
+        self.write("Plans/example/figure.svg", "illustration")
+        self.assertEqual(["MrReviewHostTests"], self.preview()["host_tests"])
+        result = self.fixture.run("test", "--base", "base")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("mise exec -- ruby MrReview/Tools/test.rb", commands)
+        self.assertIn("swift run bumper config .", commands)
+        self.assertIn("swift run bumper lint .", commands)
+        for unrelated in (
+            "bumper test",
+            "generate_attribution_test",
+            "upgrade_backup_test",
+            "xcodebuild",
+            "xcrun",
+        ):
+            self.assertNotIn(unrelated, commands)
+
+    def test_mr_review_host_delegation_and_failure(self):
+        self.write("MrReview/Portable/Package.swift", "package")
+        options = ["--skip-host-tests", "--skip-architecture"]
+        report = self.preview(*options)
+        self.assertEqual("empty", report["mode"])
+        self.assertEqual([], report["host_tests"])
+        self.assertEqual([], report["independent_checks"])
+        self.assertEqual({}, report["reasons"])
+        result = self.fixture.run("test", "--base", "base", *options, MISE_STATUS="47")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("mise ", self.fixture.command_log())
+        self.assertNotIn("xcodebuild", self.fixture.command_log())
+        result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")
+        self.assertEqual(47, result.returncode, result.stdout + result.stderr)
+
+    def test_mr_review_app_execution_preserves_both_consumers(self):
+        app = self.root / "Apps/Project.swift"
+        app.write_text(
+            app.read_text()
+            .replace('"App"', '"MrReview"')
+            .replace('"AppTests"', '"MrReviewTests"')
+            .replace("//App/", "//MrReview/App/")
+        )
+        self.git("add", "Apps/Project.swift")
+        self.git("commit", "-qm", "app fixture")
+        self.write("MrReview/App/Sources/App.swift", "new")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual(["MrReviewTests"], report["selected"])
+        self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+        self.write("MrReview/App/attribution-sources.json", "{}")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual(["architecture", "attribution"], report["independent_checks"])
+        self.assertEqual(["MrReviewTests"], report["selected"])
+        result = self.fixture.run("test", "--base", "HEAD", "--no-generate")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("-only-testing:MrReviewTests", commands)
+        self.assertIn("-scheme MrReview-iOS-Tests", commands)
+        self.assertIn("MrReview/Tools/test.rb", commands)
+        self.assertIn("generate_attribution_test", commands)
+        self.assertNotIn("upgrade_backup_test", commands)
+
+    def test_mixed_execution_keeps_other_bundles_and_host_checks(self):
+        self.write("MrReview/Tools/test.rb", "suite")
+        self.write("Shared/UI/Tests/Other.swift", "test")
+        report = self.preview()
+        self.assertEqual(["UITests"], report["selected"])
+        self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+        result = self.fixture.run("test", "--base", "base", "--no-generate")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("MrReview/Tools/test.rb", commands)
+        self.assertIn("upgrade_backup_test", commands)
+        self.assertIn("bumper test", commands)
+        self.assertIn("-only-testing:UITests", commands)
+        self.assertNotIn("-only-testing:MrReviewHostTests", commands)
+
+    def test_architecture_only_can_skip_rule_tests_without_reading_the_diff(self):
+        result = self.fixture.run("test", "--architecture-only", "--skip-rule-tests")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("bumper config", commands)
+        self.assertIn("bumper lint", commands)
+        self.assertNotIn("bumper test", commands)
+        self.assertNotIn("dump-package", commands)
+
     def explicit_bundles(self, command, project, *, cwd, changed=""):
         result = subprocess.run(
             [
@@ -451,6 +585,34 @@ cat package-fixture.json
         (self.fixture.bin / "git").unlink()
         self.fixture._write_executable(self.fixture.bin / "git", "#!/bin/sh\nexit 2\n")
         self.assertEqual("full", self.preview()["mode"])
+
+    def test_full_fallback_without_the_product_keeps_existing_suites(self):
+        (self.root / "MrReview/Tools/test.rb").unlink()
+        result = self.fixture.run("test", "MrReviewHostTests")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("does not include MrReviewHostTests", result.stderr)
+        self.assertEqual("", self.fixture.command_log())
+        self.assertEqual("full", self.preview()["mode"])
+        self.assertNotIn("MrReviewHostTests", self.preview()["host_tests"])
+        result = self.fixture.run("test", "--base", "base", "--no-generate")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertNotIn("MrReview/Tools/test.rb", commands)
+        self.assertIn("-scheme Stuff-iOS-FullTests", commands)
+        self.assertIn("-scheme StuffSnapshotTests", commands)
+        self.assertIn("upgrade_backup_test", commands)
+
+    def test_full_fallback_executes_mr_review_host_once(self):
+        self.write("unknown.swift", "unknown")
+        self.write("mr-review", "launcher")
+        self.assertEqual("full", self.preview()["mode"])
+        result = self.fixture.run("test", "--base", "base", "--no-generate")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        commands = self.fixture.command_log()
+        self.assertEqual(1, commands.count("MrReview/Tools/test.rb"))
+        self.assertIn("-scheme Stuff-iOS-FullTests", commands)
+        self.assertIn("-scheme StuffSnapshotTests", commands)
+        self.assertIn("upgrade_backup_test", commands)
 
 
 if __name__ == "__main__":

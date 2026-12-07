@@ -38,11 +38,14 @@ class XcodeCommandFixture:
             "snapshot_reports.py",
             "test_runner.py",
             "test_selection.py",
+            "ci_paths.py",
             "repository.py",
             "xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
         (self.root / ".git").mkdir()
+        (self.root / "MrReview/Tools").mkdir(parents=True)
+        (self.root / "MrReview/Tools/test.rb").write_text("# host suite\n")
         self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
         self._write_executable(
@@ -55,6 +58,7 @@ class XcodeCommandFixture:
         (self.root / "Tests").mkdir()
         (self.root / "Tests/Project.swift").write_text(
             'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
+            'unitTests(name: "MrReviewUISnapshotTests", sources: .paths(["//MrReview/UI/SnapshotTests/**"])),\n'
         )
         self._write_executable(
             self.root / "simulator",
@@ -468,7 +472,42 @@ class XcodeCommandContractTests(unittest.TestCase):
                 else:
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
                     self.assertIn("upgrade_backup_test.rb", fixture.command_log())
+                    self.assertIn("MrReview/Tools/test.rb", fixture.command_log())
                     self.assertIn("xcrun xctest", fixture.command_log())
+
+    def test_explicit_mr_review_host_selection(self):
+        fixture = self.fixture()
+        result = fixture.run("test", "--skip-host-tests", "MrReviewHostTests")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("requires host tests", result.stderr)
+        self.assertEqual("", fixture.command_log())
+        result = fixture.run("test", "--skip-architecture", "MrReviewHostTests")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(
+            "mise exec -- ruby MrReview/Tools/test.rb\n", fixture.command_log()
+        )
+
+    def test_last_scope_selector_controls_explicit_mr_review_host(self):
+        for arguments, host in (
+            (["MrReviewHostTests", "--snapshots"], False),
+            (["--snapshots", "MrReviewHostTests"], True),
+            (["MrReviewHostTests", "--all", "--skip-host-tests"], False),
+        ):
+            with self.subTest(arguments=arguments):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--no-build",
+                    *arguments,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                commands = fixture.command_log()
+                self.assertEqual(host, "MrReview/Tools/test.rb" in commands)
+                self.assertEqual(
+                    not host, "xcodebuild test-without-building" in commands
+                )
 
     def test_explicit_macro_selection_rejects_disabled_host_tests_before_tools(self):
         for arguments in (
@@ -793,6 +832,86 @@ exec /usr/bin/python3 "$@"
 
         self.assertEqual(52, result.returncode, result.stdout + result.stderr)
         self.assertIn("Failed (exit 52)", result.stdout)
+
+    def test_focused_mr_review_builds_only_its_two_schemes(self):
+        fixture = self.fixture()
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "MrReviewCoreTests",
+            "MrReviewUITests",
+            "MrReviewTests",
+            "MrReviewUISnapshotTests",
+            "--record",
+            "never",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        for scheme in ("MrReview-iOS-Tests", "MrReviewSnapshotTests"):
+            self.assertEqual(log.count(f"-scheme {scheme} "), 2, log)
+        self.assertNotIn("-scheme Stuff", log)
+        for script in (
+            "upgrade_backup_test.rb",
+            "generate_attribution_test.rb",
+            "MrReview/Tools/test.rb",
+        ):
+            self.assertNotIn(script, log)
+
+    def test_mr_review_retry_preserves_filters_and_mixed_runs_keep_shared_schemes(self):
+        for arguments, scheme, identifier in (
+            (
+                ["--only", "MrReviewTests/Links"],
+                "MrReview-iOS-Tests",
+                "MrReviewTests/Links",
+            ),
+            (
+                ["--snapshots", "--only", "MrReviewUISnapshotTests/Reader"],
+                "MrReviewSnapshotTests",
+                "MrReviewUISnapshotTests/Reader",
+            ),
+            (["MrReviewTests", "CoreTests"], "Stuff-iOS-Tests", "MrReviewTests"),
+            (
+                ["ExampleSnapshotTests", "MrReviewUISnapshotTests"],
+                "StuffSnapshotTests",
+                "MrReviewUISnapshotTests",
+            ),
+        ):
+            with self.subTest(arguments=arguments):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "--skip-host-tests",
+                    "--no-generate",
+                    "--no-build",
+                    *arguments,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                log = fixture.command_log()
+                self.assertNotIn("build-for-testing", log)
+                self.assertIn(f"-scheme {scheme} ", log)
+                self.assertIn(f"-only-testing:{identifier}", log)
+
+    def test_mr_review_snapshot_shard_still_uses_aggregate_artifacts(self):
+        fixture = self.fixture()
+        artifacts = fixture.test_artifacts("StuffSnapshotTests")
+        assignment = fixture.root / "assignment.txt"
+        assignment.write_text("MrReviewUISnapshotTests/Reader\n")
+        result = fixture.run(
+            "test",
+            "--snapshots",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only-file",
+            str(assignment),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        self.assertIn("StuffSnapshotTests_fixture.xctestrun", log)
+        self.assertIn(f"@{assignment}", log)
+        self.assertNotIn("-scheme MrReview", log)
 
     def test_test_keeps_legacy_last_scope_selector_precedence(self):
         bundles_last = self.fixture()
