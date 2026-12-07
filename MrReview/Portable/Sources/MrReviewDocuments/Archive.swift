@@ -5,6 +5,7 @@ import MrReviewAPI
 /// A pinned read follows its own parents, so damage to a sibling needn't hide it.
 final class Archive {
     private let seriesName: String
+    private let root: FileTree
     private let versions: FileTree?
     private var staged: (id: String, directory: FileTree)?
     private var duplicates: Set<String> = []
@@ -23,6 +24,7 @@ final class Archive {
     }
 
     init(series: FileTree, name: String) throws {
+        root = series
         seriesName = name
         versions = try Self.versions(in: series)
         for name in try versions?.children() ?? [] {
@@ -31,6 +33,12 @@ final class Archive {
                 duplicates.insert(id)
             }
         }
+    }
+
+    func currentGuidance() throws -> [GuidanceReference] {
+        let discussion = try DiscussionIndex(root: root, series: seriesName)
+        try discussion.requireValid()
+        return discussion.references
     }
 
     func validateStaged(id: String, name: String, directory: FileTree) throws -> ReviewRevision {
@@ -174,6 +182,9 @@ final class Archive {
 
     private func verify(_ pending: Pending) throws -> SeriesSnapshot {
         let item = pending.item
+        if let references = item.guidance {
+            _ = try DiscussionIndex.captured(references, root: root, series: seriesName)
+        }
         let id = item.id
         let directory = try folder(id)
         let parents = try item.parents.map(entry)
@@ -274,7 +285,10 @@ struct ArchiveProof: Sendable {
 
 extension Archive {
     func proof(for history: ValidatedHistory) throws -> ArchiveProof? {
-        guard history.issue == nil, !entries.isEmpty else { return nil }
+        // Captured prefixes and evidence live outside versions/. Always revalidate
+        // them, including when a later append left the captured prefix unchanged.
+        guard history.issue == nil, !entries.isEmpty,
+              !entries.values.contains(where: { $0.guidance?.isEmpty == false }) else { return nil }
         var files: [String: [String: String]] = [:]
         for (id, item) in entries {
             guard let name = names[id], let checksum = checksums[id] else {

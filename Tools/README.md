@@ -199,9 +199,11 @@ The existing `NO-CI` title marker remains available for prototypes.
 
 GitHub runs one Linux classification job and checks agent guidance before skipping the existing required jobs for documentation-only PRs.
 That job checks out full history without LFS objects and installs the pinned Ruby with mise hooks disabled.
-It also [checks named Mr Review revisions](ci_review_history.py) against their Git parents and earlier PR heads, including displaced heads from the PR timeline.
+It also [checks Mr Review history](ci_review_history.py) against their Git parents and earlier PR heads, including displaced heads from the PR timeline.
 When the tree contains revisions, a pinned Linux Swift image reconstructs them from Git blobs. Full checks also run the portable tests. A plan edit can still skip Apple builds.
-Before committing a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
+Thread and guidance files may only grow by appending events. Evidence and named revisions are immutable. The check exports the committed blobs even when a plan has no named revision.
+
+Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
 If classification or validation fails, the required jobs run. Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.

@@ -1,4 +1,4 @@
-"""Protect published revision directories and check the exact Git archive bytes."""
+"""Protect published review records and check the exact Git archive bytes."""
 
 import argparse
 import base64
@@ -64,7 +64,13 @@ def inventory(root, tree):
         parts = raw.split(b"/")
         mode, kind, oid = meta.split()
         overview = len(parts) == 3 and parts[2] == b"README.md"
-        if not overview and parts[2:4] != [b"review", b"versions"]:
+        collection = parts[3] if len(parts) >= 4 and parts[2] == b"review" else None
+        if not overview and collection not in (
+            b"versions",
+            b"threads",
+            b"guidance",
+            b"evidence",
+        ):
             continue
         if any(part in (b"", b".", b"..") or b"\\" in part for part in parts):
             raise ValueError(f"Unsafe plan path {raw!r} in {tree}")
@@ -77,10 +83,14 @@ def inventory(root, tree):
         parents.add(raw.rsplit(b"/", 1)[0])
         if kind == b"tree":
             directories.add(raw)
+            if collection != b"versions" and len(parts) > 4:
+                raise ValueError(f"Unexpected review directory {raw!r} in {tree}")
             if len(parts) == 5:
                 # A Git tree ID covers names, modes, contents and extra descendants.
                 entries[raw] = oid
-        elif len(parts) > 5 and mode == b"100644":
+        elif collection != b"versions" and len(parts) == 5 and mode == b"100644":
+            entries[raw] = files[raw] = oid
+        elif collection == b"versions" and len(parts) > 5 and mode == b"100644":
             files[raw] = oid
         else:
             raise ValueError(f"Unexpected archive entry {raw!r} in {tree}")
@@ -93,12 +103,22 @@ def inventory(root, tree):
     return entries, files
 
 
-def require_preserved(old, new, child):
+def require_preserved(root, old, new, child):
     for path, oid in old.items():
-        if new.get(path) != oid:
-            raise ValueError(
-                f"Revision removed or rewritten at {child}: {path!r}. Restore it and append a correction."
-            )
+        current = new.get(path)
+        if current == oid:
+            continue
+        # Only discussions grow in place. The portable decoder checks frame
+        # boundaries and event history on export. Compare raw bytes here so
+        # even a completely valid replacement history cannot erase a message.
+        if current and path.split(b"/")[3] in (b"threads", b"guidance"):
+            if git(root, "cat-file", "blob", current).startswith(
+                git(root, "cat-file", "blob", oid)
+            ):
+                continue
+        raise ValueError(
+            f"Review history removed or rewritten at {child}: {path!r}. Restore it and append a correction."
+        )
 
 
 def replaced_heads(payload, token):
@@ -213,9 +233,9 @@ def verify_lineage(root, event, payload, token=None, replaced=()):
     ):
         child, *parents = line.split()
         for parent in parents:
-            require_preserved(versions(parent), versions(child), child)
+            require_preserved(root, versions(parent), versions(child), child)
     for parent, child in sorted(edges):
-        require_preserved(versions(parent), versions(child), child)
+        require_preserved(root, versions(parent), versions(child), child)
     return current
 
 
@@ -262,7 +282,7 @@ def main():
     if args.staged:
         tree = git(root, "write-tree").decode().strip()
         old, new = inventory(root, "HEAD")[0], inventory(root, tree)[0]
-        require_preserved(old, new, "the staged tree")
+        require_preserved(root, old, new, "the staged tree")
     else:
         event = os.environ["GITHUB_EVENT_NAME"]
         payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
@@ -271,7 +291,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         archive = Path(folder)
         if not export(root, tree, archive) and not args.test:
-            print("No named revisions yet. Verified the empty baseline.")
+            print("No tracked review records yet. Verified the empty baseline.")
             return
         (archive / "Plans").mkdir(exist_ok=True)
         if args.linux:

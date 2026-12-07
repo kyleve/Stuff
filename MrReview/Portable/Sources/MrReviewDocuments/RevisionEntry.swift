@@ -11,6 +11,7 @@ public struct PreparedRevision: Codable, Equatable, Sendable {
     public let digest: String
     public let changes: [RevisionChange]
     let registration: String
+    let guidance: [GuidanceReference]?
 }
 
 struct StoredInput: Codable, Equatable {
@@ -38,6 +39,7 @@ struct RevisionEntry: Codable {
     let order: [String]
     let inputs: [StoredInput]
     let logDigest: String
+    let guidance: [GuidanceReference]?
 
     static let inventory = "inventory.json"
     static let log = "README.md"
@@ -223,7 +225,7 @@ struct RevisionEntry: Codable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let value = try decoder.decode(Self.self, from: data)
-        guard value.format == 1, try value.encoded() == data else {
+        guard value.format == (value.guidance == nil ? 1 : 2), try value.encoded() == data else {
             throw DocumentError.invalid("Unsupported or noncanonical revision inventory.")
         }
         return value

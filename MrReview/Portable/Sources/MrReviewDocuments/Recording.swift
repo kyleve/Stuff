@@ -3,8 +3,10 @@ import MrReviewAPI
 
 extension PlanLibrary {
     public func prepare(series: String, reconciling: Bool = false) throws -> PreparedRevision {
-        let registration = try seriesIdentity(series: series)
-        let archive = try Archive(series: directory(series: series), name: series)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        let registration = transaction.registration
+        let archive = try Archive(series: transaction.root, name: series)
         _ = try archive.loadAll(requireSingleTip: !reconciling)
         guard !reconciling || archive.tips.count > 1 else {
             throw DocumentError.invalid("Reconciliation requires divergent tips.")
@@ -25,9 +27,9 @@ extension PlanLibrary {
         order: [String] = [],
         base: String? = nil,
     ) throws -> ReviewRevision {
-        let root = try directory(series: series)
-        try root.lockSeries()
-        defer { withExtendedLifetime(root) {} }
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        let root = transaction.root
         guard RevisionEntry.validID(request.id),
               try seriesIdentity(series: series) == request.registration
         else {
@@ -43,7 +45,7 @@ extension PlanLibrary {
             let existing = try archive.revision(request.id)
             let choices = try archive.choices(parents: item.parents, order: order, base: base)
             guard item.parents == request.parents, item.digest == request.digest,
-                  request.changes == existing.changes,
+                  request.changes == existing.changes, item.guidance == request.guidance,
                   item.title.utf8.elementsEqual(title.utf8),
                   item.author.utf8.elementsEqual(author.utf8),
                   existing.explanation.utf8.elementsEqual(explanation.utf8),
@@ -66,7 +68,9 @@ extension PlanLibrary {
             inputs: inputs,
         ) == request else {
             throw DocumentError
-                .invalid("Parents or draft changed. Prepare and review a fresh comparison.")
+                .invalid(
+                    "Parents, guidance or draft changed. Prepare and review a fresh comparison.",
+                )
         }
         try RevisionEntry.requireReasons(explanation, changes: request.changes)
         let created = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
@@ -90,7 +94,7 @@ extension PlanLibrary {
         )
         let log = Data((header + explanation + footer).utf8)
         let item = RevisionEntry(
-            format: 1,
+            format: 2,
             series: series,
             id: request.id,
             title: title,
@@ -102,6 +106,7 @@ extension PlanLibrary {
             order: choices.order + [request.id],
             inputs: inputs,
             logDigest: Identity.digest(log),
+            guidance: request.guidance,
         )
         let checksums = archive.checksums
         // Staging lives outside discovery. Interrupted or rejected stages are
@@ -124,7 +129,8 @@ extension PlanLibrary {
         let current = try Archive(series: root, name: series)
         _ = try current.loadAll(requireSingleTip: false)
         let latest = try read(series: series)
-        guard current.checksums == checksums, latest.content.digest == request.digest,
+        guard try current.currentGuidance() == request.guidance,
+              current.checksums == checksums, latest.content.digest == request.digest,
               try seriesIdentity(series: series) == request.registration,
               try Archive.versions(in: root)?.identity() == versions.identity(),
               try admin.directory(stageName).identity() == stage.identity()
@@ -163,12 +169,13 @@ extension Archive {
     ) throws -> PreparedRevision {
         let parents = tips
         let changes = try RevisionEntry.changes(parents: parents.map(entry), inputs: inputs)
-        return PreparedRevision(
+        return try PreparedRevision(
             id: id,
             parents: parents,
             digest: draft.content.digest,
             changes: changes,
             registration: registration,
+            guidance: currentGuidance(),
         )
     }
 

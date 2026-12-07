@@ -16,12 +16,17 @@ final class HistoryCache: Sendable {
 
 extension PlanLibrary {
     public func history(series: String) throws -> [ReviewRevision] {
-        try Archive(series: directory(series: series), name: series)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        return try Archive(series: transaction.root, name: series)
             .loadAll(requireSingleTip: false)
     }
 
     public func check(series: String) throws -> [ReviewRevision] {
-        try Archive(series: directory(series: series), name: series).loadAll(requireSingleTip: true)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        try DiscussionIndex(root: transaction.root, series: series).requireValid()
+        return try Archive(series: transaction.root, name: series).loadAll(requireSingleTip: true)
     }
 
     public func historyDigest(series: String) throws -> String? {
@@ -33,7 +38,9 @@ extension PlanLibrary {
     }
 
     public func reviewHistory(series: String) throws -> ValidatedHistory {
-        let archive = try Archive(series: directory(series: series), name: series)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        let archive = try Archive(series: transaction.root, name: series)
         if let previous = historyCache.verified.withLock({ $0[series] }),
            archive.matches(previous)
         {
@@ -48,11 +55,15 @@ extension PlanLibrary {
     }
 
     public func read(series: String, revision: String) throws -> SeriesSnapshot {
-        try Archive(series: directory(series: series), name: series).read(revision)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        return try Archive(series: transaction.root, name: series).read(revision)
     }
 
     public func archivedPath(series: String, revision: String, path: String) throws -> String {
-        let archive = try Archive(series: directory(series: series), name: series)
+        let transaction = try DiscussionTransaction(library: self, series: series)
+        defer { withExtendedLifetime(transaction) {} }
+        let archive = try Archive(series: transaction.root, name: series)
         _ = try archive.read(revision)
         guard let input = try archive.entry(revision).inputs.first(where: { $0.path == path }),
               let owner = archive.names[input.owner]
@@ -74,7 +85,11 @@ extension PlanLibrary {
                 continue
             }
             let series = try plans.directory(name)
-            guard try Archive.versions(in: series) != nil else { continue }
+            let versions = try Archive.versions(in: series)
+            let discussion = try DiscussionIndex(root: series, series: name)
+            try discussion.requireValid()
+            guard versions != nil || !discussion.files.isEmpty || !discussion.unreferencedEvidence
+                .isEmpty else { continue }
             guard Checkout.isSeries(name), try series.isRegular("README.md") else {
                 throw DocumentError
                     .invalid("Invalid adopted series or missing overview: Plans/\(name)")
@@ -82,7 +97,7 @@ extension PlanLibrary {
             do {
                 let revisions = try Archive(series: series, name: name)
                     .loadAll(requireSingleTip: true)
-                guard !revisions.isEmpty
+                guard versions == nil || !revisions.isEmpty
                 else { throw DocumentError.invalid("Empty version archive.") }
                 count += revisions.count
             } catch {

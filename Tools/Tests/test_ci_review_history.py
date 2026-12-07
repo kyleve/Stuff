@@ -99,6 +99,34 @@ class ReviewHistoryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("empty baseline", result.stdout)
 
+    def test_discussion_without_versions_exports_and_only_allows_appends(self):
+        self.repo.git("switch", "-c", "discussion", self.repo.base)
+        self.repo.write(f"{SERIES}/README.md", "Live")
+        paths = [f"{SERIES}/review/{kind}/one.md" for kind in ("threads", "guidance")]
+        evidence = f"{SERIES}/review/evidence/figure.source"
+        self.repo.write(evidence, "Image")
+        for path in paths:
+            self.repo.write(path, "First")
+        first = self.repo.commit()
+        for path in paths:
+            self.repo.write(path, "First and second")
+        second = self.repo.commit()
+        history.verify_lineage(self.root, "push", {"before": first, "after": second})
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertTrue(history.export(self.root, second, Path(folder)))
+            self.assertEqual((Path(folder) / evidence).read_text(), "Image")
+            for path in paths:
+                self.assertEqual((Path(folder) / path).read_text(), "First and second")
+        parent = second
+        for path in [*paths, evidence]:
+            self.repo.write(path, "Image plus" if path == evidence else "Rewritten")
+            child = self.repo.commit()
+            with self.assertRaisesRegex(ValueError, "removed or rewritten"):
+                history.verify_lineage(
+                    self.root, "push", {"before": parent, "after": child}
+                )
+            parent = child
+
     def test_pr_merge_and_matching_squash_preserve_both_parents(self):
         self.repo.git("switch", "main")
         self.repo.write(f"{SERIES}/README.md", "Current overview")

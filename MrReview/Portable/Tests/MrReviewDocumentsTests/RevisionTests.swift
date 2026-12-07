@@ -310,6 +310,7 @@ extension Fixture {
             order: [],
             inputs: [],
             logDigest: "",
+            guidance: nil,
         )
     }
     #expect(throws: DocumentError.self) {
