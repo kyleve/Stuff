@@ -94,7 +94,9 @@ Give the reader only the pages and the questions below. Withhold the author's re
 - Point to the first passage where you had to guess, reread or leave the page. What did you think it meant?
 - Where would an example, comparison or diagram make a decision easier to judge?
 
-Compare the reader's account with the intended behavior. Rewrite the whole affected passage wherever they had to supply a missing premise. Reorder the page if later additions buried the decision. Keep the reasons close to the choice and move lookup IDs and execution details out of the way. See the [worked rewrite](readability-example.md).
+Compare the reader's account with the intended behavior. Rewrite the whole affected passage wherever they had to supply a missing premise. Reorder the page if later additions buried the decision. Keep the reasons close to the choice and move lookup IDs and execution details out of the way.
+
+In the [account switch example](../../../../Plans/AGENTS.md#reviewable-design), can the reader explain why the new account might appear to have synced? Once that risk is clear, the technical reviewer can check whether the proposed fix handles an old import finishing late.
 
 Recheck the repaired explanation before proceeding. Keep material revisions in draft while a misunderstanding persists. Record open questions and apply the usual blocking rules.
 
