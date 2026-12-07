@@ -21,6 +21,7 @@ Choose the branch before editing or recording a plan revision. Split mixed chang
 
 - Keep an implementation PR focused on the steps it delivers. Include progress, verification evidence, and plan corrections needed to understand or verify that code.
 - When a plan change goes beyond the code under review, open a separate [stacked PR](../github-workflow/references/stacks.md) above the implementation it builds on. This includes refining later steps or advancing the planning horizon. Reuse an existing planning PR in that stack if it already covers the change.
+- When a decision replaces work in an open PR, [revisit the stack](../github-workflow/references/stacks.md#when-later-work-replaces-an-earlier-implementation). Explain the change in the live plan, update delivery links and preserve named revisions and discussion.
 
 ## Maintain the checkpoint
 
