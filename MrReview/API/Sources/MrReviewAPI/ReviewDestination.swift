@@ -9,6 +9,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
     public let revision: String?
     public let from: String?
     public let thread: String?
+    public let note: String?
 
     public init(
         reviewID: String,
@@ -18,6 +19,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
         revision: String? = nil,
         from: String? = nil,
         thread: String? = nil,
+        note: String? = nil,
     ) {
         self.reviewID = reviewID
         self.pageID = pageID
@@ -26,6 +28,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
         self.revision = revision
         self.from = from
         self.thread = thread
+        self.note = note
     }
 
     public var url: URL {
@@ -37,6 +40,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
             ("revision", revision),
             ("from", from),
             ("thread", thread),
+            ("note", note),
             ("section", section),
             ("digest", digest),
         ].compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
@@ -56,7 +60,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
               Self.validID(String(ids[2])) else { return nil }
         var values: [String: String] = [:]
         for item in parts.queryItems ?? [] {
-            guard ["section", "digest", "revision", "from", "thread"].contains(item.name),
+            guard ["section", "digest", "revision", "from", "thread", "note"].contains(item.name),
                   values[item.name] == nil, let value = item.value, !value.isEmpty,
                   value.utf8.count <= 512,
                   value.rangeOfCharacter(from: .controlCharacters) == nil,
@@ -64,7 +68,8 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
             else { return nil }
             values[item.name] = value
         }
-        guard values["revision"] == nil || values["digest"] == nil else { return nil }
+        guard values["revision"] == nil || values["digest"] == nil,
+              values["thread"] == nil || values["note"] == nil else { return nil }
         self.init(
             reviewID: String(ids[1]),
             pageID: String(ids[2]),
@@ -73,6 +78,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
             revision: values["revision"],
             from: values["from"],
             thread: values["thread"],
+            note: values["note"],
         )
     }
 

@@ -8,4 +8,8 @@ Stamp one `ReviewBuild.id` for each coordinated set of artifacts. Change it when
 
 `ReviewSummary.historyDigest` identifies the verified timeline available to that grant. Keep `historyIssue` visible alongside any intact entries. A revision’s `changes` names the changed logical inputs and hashes against each parent. Use them to identify affected comparisons without downloading every figure.
 
+The service projects each summary for the authenticated grant. Use `canWrite` to offer owner actions. The server checks permission again for every write. Discussion and guidance digests change independently of plan content. Request the current conversation against either comparison side for placement. Private draft tips have their own digest and are visible only with write access.
+
+Keep a mutation ID through retries. A comment also names its draft and exact edited version so the checkout can recognize the same send from another device. The receipt names the durable record and event. A refusal needs inspection. A transport interruption may mean the event already exists.
+
 Run `swift test --package-path MrReview/API` for route checks.

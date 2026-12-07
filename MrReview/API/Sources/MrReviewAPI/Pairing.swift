@@ -6,10 +6,12 @@ public struct ReviewPairing: Codable, Equatable, Sendable {
     public let endpoint: URL
     public let fingerprint: String
     public let token: String
+    public let canWrite: Bool
 
-    public init(endpoint: URL, fingerprint: String, token: String) {
+    public init(endpoint: URL, fingerprint: String, token: String, canWrite: Bool = false) {
         self.endpoint = endpoint
         self.fingerprint = fingerprint
         self.token = token
+        self.canWrite = canWrite
     }
 }

@@ -17,7 +17,9 @@ import Testing
         section: "Notes & 費用",
         digest: "abc",
     )
-    for target in [draft, pinned] {
+    let note = ReviewDestination(reviewID: "r7", pageID: "p2", note: "g4")
+    #expect(note.url.absoluteString == "mrreview://plan/r7/p2?note=g4")
+    for target in [draft, pinned, note] {
         #expect(ReviewDestination(url: target.url) == target)
     }
 }
@@ -35,6 +37,8 @@ import Testing
     "mrreview://plan/r/p?revision=a&digest=b",
     "mrreview://plan/r/p?command=record",
     "mrreview://plan/r/p?thread=",
+    "mrreview://plan/r/p?note=n&thread=t",
+    "mrreview://plan/r/p?note=n&note=m",
 ])
 func rejectsAmbiguousOrPrivilegedLinks(_ raw: String) throws {
     let url = try #require(URL(string: raw))
