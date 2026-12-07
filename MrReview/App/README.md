@@ -2,6 +2,10 @@
 
 The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the signed app, macOS 27 or later and Tailscale. The mini owns the checkout, service and agent. See [service setup](../README.md) for private access.
 
+## Install updates on Mac
+
+For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. Replace an older manual build in Applications and keep its pairing. Builds made with the plain Xcode instructions below omit the updater.
+
 ## Build for the laptop
 
 Use a trusted development Mac. Install the [repository tools](../../README.md), sign in to the development team and use an Apple Development identity. Its Mac Catalyst development profile must allow `com.stuff.mrreview`, the app’s own Keychain group and the **laptop’s provisioning UDID**. A successful build on the mini alone tells you nothing about laptop coverage.

@@ -9,6 +9,9 @@ import SwiftUI
 struct MrReviewApp: App {
     @Environment(\.scenePhase) private var activity
     private let runtime: any ApplicationRuntime
+    #if targetEnvironment(macCatalyst)
+        private let updates = MacUpdates()
+    #endif
 
     init() {
         #if DEBUG
@@ -35,6 +38,11 @@ struct MrReviewApp: App {
             .onChange(of: activity, initial: true) { _, value in
                 runtime.setActive(value == .active)
             }
+        #if targetEnvironment(macCatalyst)
+            .commands {
+                CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
+            }
+        #endif
     }
 }
 

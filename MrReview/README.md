@@ -49,6 +49,8 @@ For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision
 
 ## Update and recover
 
+On Mac, use **Mr Review → Check for Updates…** in a [packaged build](Tools/MacUpdates/README.md). The private feed works even when the review service requires a newer client.
+
 Install the matching set of app and service builds. Keep the build ID in [the shared API](API/README.md) in sync. On mismatch, update and reconnect. Ordinary interruptions and expired sync cursors do not require a private reset.
 
 For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke its credential on the Mac. Revoke the old device there.
