@@ -252,6 +252,10 @@ class SelectionPolicyTests(unittest.TestCase):
                 "resources: computedResources",
             ),
             ("dependencies: []", "dependencies: [.target(name: computedName)]"),
+            (
+                '.target(name: "Extension")',
+                '.target(name: "Extension", condition: .when(platforms))',
+            ),
             ('name: "Extension"', "name: computedName"),
             (
                 "for product in extraPackageProducts",
@@ -280,7 +284,9 @@ class SelectionCommandTests(unittest.TestCase):
 let appScheme = Scheme(buildAction: .buildAction(targets: ["App"]))
 let project = Project(
     targets: [
-        .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"])),
+        .target(name: "Plugin", product: .bundle, sources: .paths(["//Plugin/Sources/**"])),
+        .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"]),
+                dependencies: [.target(name: "Plugin", condition: .when([.catalyst]))]),
         .target(name: "AppTests", product: .unitTests, sources: .paths(["//App/Tests/**"]),
                 dependencies: [.target(name: "App")]),
     ],
@@ -357,6 +363,12 @@ cat package-fixture.json
         for name in report["selected"]:
             self.assertIn("-only-testing:" + name, commands)
         self.assertNotIn("-only-testing:CoreTests", commands)
+
+    def test_preview_follows_catalyst_plugin_to_its_host_tests(self):
+        self.write("Plugin/Sources/Updater.swift", "new")
+        report = self.preview()
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["AppTests"], report["selected"])
 
     def test_preview_combines_app_hosted_and_shared_tests(self):
         self.write("App/Sources/Feature.swift", "new")

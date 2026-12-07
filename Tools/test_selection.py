@@ -72,7 +72,8 @@ def _end(text: str, start: int) -> int:
 def declarations(project: str) -> dict[str, str]:
     """Read whole literal target calls, without consuming the next declaration."""
     project = _without_comments(project)
-    if manifest := re.search(r"\blet project = Project\(", project):
+    manifest = re.search(r"\blet project = Project\(", project)
+    if manifest:
         project = project[manifest.end() :]
         array = re.search(
             r"\btargets:\s*(addingGroupedLibraryTests\(to:\s*)?\[", project
@@ -85,27 +86,23 @@ def declarations(project: str) -> dict[str, str]:
         if not re.match(suffix, project[end:]):
             raise ValueError("unsupported Project.swift target list expression")
         project = project[start + 1 : end - 1]
-        remaining = project
-        while remaining.strip(" \t\r\n,"):
-            remaining = remaining.lstrip(" \t\r\n,")
-            call = re.match(r'(?:unitTests|\.target)\(\s*name:\s*"\w+"\s*,', remaining)
-            if not call:
-                raise ValueError(
-                    "target list must contain literal unitTests/.target calls"
-                )
-            remaining = remaining[_end(remaining, remaining.index("(")) :]
     result = {}
-    for match in re.finditer(
-        r'(?:\bunitTests|\.target)\(\s*name:\s*"(\w+)"\s*,', project
-    ):
-        start = project.index("(", match.start())
-        window = project[match.start() : _end(project, start)]
-        # Target references have no product/sources; literal definitions do.
+    call = re.compile(r'(?:\bunitTests|\.target)\(\s*name:\s*"(\w+)"\s*,')
+    # Advance past each whole declaration. Its dependencies may contain nested
+    # .target calls with platform conditions that also start with a literal name.
+    offset = 0
+    while match := call.search(project, offset):
+        if manifest and project[offset : match.start()].strip(" \t\r\n,"):
+            raise ValueError("target list must contain literal unitTests/.target calls")
+        offset = _end(project, project.index("(", match.start()))
+        window = project[match.start() : offset]
         if "sources:" not in window and "product:" not in window:
             raise ValueError(f"{match[1]} has no literal target sources")
         if match[1] in result:
             raise ValueError(f"duplicate target {match[1]}")
         result[match[1]] = window
+    if manifest and project[offset:].strip(" \t\r\n,"):
+        raise ValueError("target list must contain literal unitTests/.target calls")
     return result
 
 
@@ -172,7 +169,10 @@ def _roots(window: str) -> list[str]:
 
 
 def _dependencies(array: str) -> set[str]:
-    pattern = r'\.(external|target)\(name:\s*"(\w+)"\)'
+    # Selection spans destinations. Keep Catalyst edges so a plug-in change
+    # reaches its host tests even when previewing the graph on another platform.
+    condition = r"\s*,\s*condition:\s*\.when\(\s*\[\s*\.catalyst\s*\]\s*\)"
+    pattern = rf'\.(external|target)\(\s*name:\s*"(\w+)"(?:{condition})?\s*\)'
     if re.sub(pattern, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported target dependency expression")
     return {
