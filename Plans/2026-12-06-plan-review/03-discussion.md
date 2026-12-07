@@ -304,5 +304,20 @@ Technical review clarified two retries. Check the original destination even when
 
 December 6, 2026 · The owner requested execution of 03 and 04. Start with the comparison fixture on the accepted 02 implementation. Missing exact selection blocks that placement only. Keep delivery of immediate replies and sign-off in 04.
 
+### Implementation and review evidence
 
-Follow [#676](https://github.com/kyleve/Stuff/pull/676) for implementation evidence and the installed walkthrough.
+December 6, 2026 · The reader now saves discussion through the Mac service. Start with the [owner pairing instructions](../../MrReview/README.md#leave-a-comment). A read-only pairing cannot edit or see private drafts. The [command guide](../../MrReview/Tools/README.md) covers working with the service stopped.
+
+The shared [checkout writer](../../MrReview/Portable/Sources/MrReviewDocuments/Discussion.swift) checks the series, destination and assignment under one lock. The verified event settles a lost receipt. The service and device keep private copies of work in transit. Neither can independently accept a post. The interruption tests exercise this ordering directly. We did not introduce a second decision maker or run a model.
+
+- [Two-device exercise](../../MrReview/Tools/Tests/discussion_transport.rb) uses disposable grants and real HTTPS. Inspect the send, edited follow-up, repeated receipt, branch switch and revocation cases there. [Exchange tests](../../MrReview/Portable/Tests/MrReviewDocumentsTests/DiscussionTransactionTests.swift) interrupt the file replacement and reopen the checkout.
+- [Reader recovery tests](../../MrReview/MrReviewCore/Tests/SessionRecoveryTests.swift) reopen a real device store after losing a receipt. The same operation returns the saved event. A sibling draft survives. Independent review found that a rejected send could hold the last copy of an older edit. Returning it to drafts now preserves that text.
+- [Selection tests](../../MrReview/MrReviewUI/Tests/DiscussionSelectionTests.swift) cover both sides and paragraph consent. A simulator run caught a selection splitting a composed character. The reader now rejects that exact range. Review also separated the version a person read from the thread’s attachment and checked which passage an amended proposal would affect.
+- The [phone conversation](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.Discussion_iPhone_phone-compact-regular.png) and [wide margin](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.DiscussionMargin_iPad_tablet-regular-regular.png) use the same illustrative lost-receipt question. The reply leaves it open.
+- Inspector projects only queue metadata into memory. This removes the need for a disk copy, backup exclusions and crash cleanup. The [erase test](../../MrReview/MrReviewCore/Tests/QueueInspectionTests.swift) deletes the projection and reopens the original work.
+
+On the implementation through `4e812e2f3`, `./test MrReviewHostTests` passed, including 40 portable tests. The simulator passed 48 tests across Core, UI and the app, plus nine image comparisons. The unsigned Catalyst build passed. The staged export verified five existing named revisions and all 17 Git lineage tests passed. Review also caught stale historical placement and oversized responses. The reader clears the old projection on a version change and the writer checks the response budget before installation. The local operator remains trusted. A separate editor can still change a file after verification. Recheck before publication.
+
+A background refresh could briefly hold the series lock when a review write arrived. The writer now waits up to half a second before reporting contention. No write starts during the wait. The host suite passed with 42 document tests and 12 service tests after this fix.
+
+**Remaining acceptance.** Exercise the installed Catalyst app, keyboard and VoiceOver with the owner pairing, including interrupted editing and return from a folded passage. The simulator tests and images cover only part of that walkthrough. Leave sign-off with the owner while the [earlier GitHub discussions](README.md#planning-checkpoint) remain open. The saved events, replay checks and owner controls are available for the independent work in 04.
