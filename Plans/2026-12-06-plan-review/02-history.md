@@ -173,4 +173,4 @@ Most of the extra diff is verbatim source. [Git attributes](../../.gitattributes
 
 ## Resume point
 
-Published [#669](https://github.com/kyleve/Stuff/pull/669) above [#667](https://github.com/kyleve/Stuff/pull/667). The owner can compare the named handoff with the first reader and return to the live draft. [03](03-discussion.md) and [04](04-review.md) now use the real endpoints and series lock. Their implementation awaits a separate request.
+Published [#669](https://github.com/kyleve/Stuff/pull/669) above [#667](https://github.com/kyleve/Stuff/pull/667). The owner can compare the named handoff with the first reader and return to the live draft. The follow-up proposals for [03](03-discussion.md) and [04](04-review.md) use the real endpoints and series lock. Their implementation awaits a separate request.
