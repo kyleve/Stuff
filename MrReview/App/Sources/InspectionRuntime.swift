@@ -7,16 +7,19 @@
     @MainActor
     final class InspectionRuntime: ApplicationRuntime {
         private let controller: InspectorModeController
+        private let copy = QueueInspection()
+        private let canInspect: Bool
 
-        init(controller: InspectorModeController) {
+        init(controller: InspectorModeController, canInspect: Bool) {
+            self.canInspect = canInspect
             self.controller = controller
         }
 
         func setActive(_: Bool) {}
 
         func root() -> AnyView {
-            // Only the rebuildable reader cache is exposed. Keep Keychain and the
-            // rest of the app container outside Inspector's mutation surfaces.
+            let copy = copy
+            let canInspect = canInspect
             let configuration = InspectorConfiguration(
                 title: "Mr Review",
                 fileContainers: [],
@@ -24,11 +27,14 @@
                 swiftDataSources: [
                     .init(
                         id: .init(rawValue: "reader"),
-                        title: "Review cache",
-                        storageRootURL: ReviewStorage.directory,
-                        storeURL: ReviewStorage.storeURL,
-                        modelTypes: ReviewStorage.modelTypes,
-                        makeContainer: { try ReviewStorage.makeContainer() },
+                        title: "Drafts and pending sends · offline copy",
+                        storageRootURL: URL.temporaryDirectory
+                            .appending(path: "MrReviewInspection"),
+                        modelTypes: QueueInspection.modelTypes,
+                        makeContainer: {
+                            guard canInspect else { throw ReviewClientError.unavailable }
+                            return try copy.open()
+                        },
                     ),
                     .init(
                         id: .init(rawValue: "service-example"),

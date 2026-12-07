@@ -8,7 +8,7 @@ module MrReviewLauncher
 
     serve [--port PORT]              Serve all plans over HTTPS on 127.0.0.1 (default 8787)
     status                           Show local readiness and registration
-    pair [--plan SERIES]             Issue a secret pairing code for all plans or just one
+    pair [--plan SERIES] [--write]   Pair read-only by default. --write grants owner access
     grants                           List paired grant IDs
     revoke ID                        Revoke a device grant
     list                             Print the plan inventory as JSON
@@ -21,9 +21,15 @@ module MrReviewLauncher
     check Plans/SERIES               Check the archive and require a single timeline
     source Plans/SERIES/PATH --revision ID
                                      Print the captured file's repository-relative path
-    link Plans/SERIES/PAGE.md [--section ANCHOR] [--revision ID] [--from ID]
+    discussion|guidance list Plans/SERIES [--revision ID]
+                                     Read current events and placement as JSON
+    discussion|guidance apply Plans/SERIES (--owner | --agent NAME) [--series-identity ID]
+                                     Apply a typed JSON action from stdin
+    link Plans/SERIES/PAGE.md [--section ANCHOR] [--revision ID] [--from ID] [--thread ID | --note ID]
                                      Print a verified Mr Review destination
-    reset --confirm                  Erase identity, grants, links and cursors while stopped
+    export-drafts                    Print private draft versions as JSON while stopped
+    reset --confirm [--discard-drafts]
+                                     Erase the private registration while stopped
 
     FILE must be absolute in a private directory outside the checkout (mktemp -d).
     Use full IDs, comma separated for --order. See the guide for reconciliation.
@@ -59,8 +65,9 @@ module MrReviewLauncher
       rest.empty? || (rest.length == 2 && rest[0] == '--port' && rest[1].match?(/\A[1-9]\d{0,4}\z/) &&
         (1024..65_535).cover?(rest[1].to_i))
     when 'pair'
+      rest.pop if rest.last == '--write'
       rest.empty? || (rest.length == 2 && rest.first == '--plan' && !rest.last.empty?)
-    when 'status', 'list', 'grants'
+    when 'status', 'list', 'grants', 'export-drafts'
       rest.empty?
     when 'read', 'revoke'
       rest.length == 1 && !rest.first.empty?
@@ -72,10 +79,23 @@ module MrReviewLauncher
       [3, 4].include?(rest.length) && rest[1] == '--out' && (rest.length == 3 || rest.last == '--reconcile')
     when 'record'
       options?(rest, %w[--request --name --author --order --base], %w[--request --name --author])
+    when 'discussion', 'guidance'
+      case rest.first
+      when 'list'
+        options?(rest.drop(1), %w[--revision], [])
+      when 'apply'
+        if rest[2] == '--owner'
+          options?(rest.drop(2), %w[--series-identity], [])
+        else
+          options?(rest.drop(1), %w[--agent --series-identity], %w[--agent])
+        end
+      else
+        false
+      end
     when 'link'
-      options?(rest, %w[--section --revision --from], [])
+      options?(rest, %w[--section --revision --from --thread --note], [])
     when 'reset'
-      rest == ['--confirm']
+      rest == ['--confirm'] || rest == %w[--confirm --discard-drafts]
     else
       false
     end

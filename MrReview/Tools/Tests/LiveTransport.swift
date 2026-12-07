@@ -83,6 +83,25 @@ private enum LiveTransport {
         guard inventory.reviews.count == 1, let review = inventory.reviews.first else {
             throw Failure.inventory
         }
+        guard pairing.canWrite, review.canWrite else { throw Failure.pairing }
+        let version = ReviewDraft(
+            draftID: UUID().uuidString.lowercased(),
+            versionID: UUID().uuidString.lowercased(),
+            parentVersionID: nil,
+            payload: Data("private".utf8),
+        )
+        let shared = try await client.drafts(reviewID: review.id, change: .save(version))
+        let fetched = try await client.drafts(reviewID: review.id, change: nil)
+        let remaining = try await client.drafts(
+            reviewID: review.id,
+            change: .remove(draftID: version.draftID, versionID: version.versionID),
+        )
+        guard shared == [version], fetched == shared,
+              remaining.isEmpty else { throw Failure.inventory }
+        let discussion = try await client.discussion(reviewID: review.id, revision: nil)
+        guard discussion.threads.isEmpty, discussion.digest == review.discussionDigest else {
+            throw Failure.inventory
+        }
         let content = try await client.content(
             reviewID: review.id,
             digest: review.digest,

@@ -9,6 +9,10 @@ protocol ReviewTransport: Sendable {
     func image(reviewID: String, digest: String, assetID: String, revision: String?) async throws
         -> Data
     func history(reviewID: String, digest: String) async throws -> [ReviewRevision]
+    func discussion(reviewID: String, revision: String?) async throws -> ReviewDiscussion
+    func evidence(reviewID: String, digest: String) async throws -> Data
+    func send(reviewID: String, mutation: DiscussionMutation) async throws -> DiscussionReceipt
+    func drafts(reviewID: String, change: ReviewDraftChange?) async throws -> [ReviewDraft]
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
 }
 
@@ -106,21 +110,29 @@ final class PairedTransport: ReviewTransport {
         return request
     }
 
-    private func get(
+    private func exchange(
         _ path: [String],
-        query: [URLQueryItem],
+        query: [URLQueryItem] = [],
+        body: Data? = nil,
     ) async throws -> (data: Data, next: String?) {
-        let (bytes, response) = try await session.bytes(for: request(
-            path,
-            query: query,
-            socket: false,
-        ), delegate: CertificatePin(pairing.fingerprint))
+        var outgoing = try request(path, query: query, socket: false)
+        if let body {
+            outgoing.httpMethod = "POST"
+            outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            outgoing.httpBody = body
+        }
+        let (bytes, response) = try await session.bytes(
+            for: outgoing,
+            delegate: CertificatePin(pairing.fingerprint),
+        )
         guard let http = response as? HTTPURLResponse
         else { throw ReviewClientError.invalidResponse }
         switch http.statusCode {
             case 401, 403: throw ReviewClientError.rejected
             case 404: throw ReviewClientError.unavailable
-            case 409: throw ReviewClientError.changed
+            case 409 where body == nil: throw ReviewClientError.changed
+            case 400, 409, 413, 422:
+                guard body != nil else { throw ReviewClientError.server(http.statusCode) }
             case 200, 426: break
             default: throw ReviewClientError.server(http.statusCode)
         }
@@ -137,7 +149,40 @@ final class PairedTransport: ReviewTransport {
             let failure = try JSONDecoder().decode(ReviewFailure.self, from: data)
             throw ReviewClientError.differentBuild(failure.build)
         }
+        if http.statusCode != 200 {
+            let failure = try? JSONDecoder().decode(ReviewFailure.self, from: data)
+            throw DiscussionError
+                .conflict(failure?
+                    .message ??
+                    "The Mac declined this change. Refresh and check the original before trying again.")
+        }
         return (data, http.value(forHTTPHeaderField: "X-Mr-Review-Next"))
+    }
+
+    func discussion(reviewID: String, revision: String?) async throws -> ReviewDiscussion {
+        let query = revision.map { [URLQueryItem(name: "revision", value: $0)] } ?? []
+        let result = try await exchange(["reviews", reviewID, "discussion"], query: query)
+        return try JSONDecoder().decode(ReviewDiscussion.self, from: result.data)
+    }
+
+    func evidence(reviewID: String, digest: String) async throws -> Data {
+        try await exchange(["reviews", reviewID, "discussion", "evidence", digest]).data
+    }
+
+    func send(reviewID: String, mutation: DiscussionMutation) async throws -> DiscussionReceipt {
+        let result = try await exchange(
+            ["reviews", reviewID, "discussion"],
+            body: JSONEncoder().encode(mutation),
+        )
+        return try JSONDecoder().decode(DiscussionReceipt.self, from: result.data)
+    }
+
+    func drafts(reviewID: String, change: ReviewDraftChange?) async throws -> [ReviewDraft] {
+        let result = try await exchange(
+            ["reviews", reviewID, "drafts"],
+            body: change.map { try JSONEncoder().encode($0) },
+        )
+        return try JSONDecoder().decode([ReviewDraft].self, from: result.data)
     }
 
     func history(reviewID: String, digest: String) async throws -> [ReviewRevision] {
@@ -150,7 +195,7 @@ final class PairedTransport: ReviewTransport {
             if let after {
                 query.append(.init(name: "after", value: after))
             }
-            let page = try await get(["reviews", reviewID, "history"], query: query)
+            let page = try await exchange(["reviews", reviewID, "history"], query: query)
             bytes += page.data.count
             guard bytes <= 128 * 1024 * 1024 else { throw ReviewClientError.invalidResponse }
             let values = try JSONDecoder().decode([ReviewRevision].self, from: page.data)
@@ -179,7 +224,7 @@ final class PairedTransport: ReviewTransport {
         let query = cursor.map { [URLQueryItem(name: "since", value: $0)] } ?? []
         return try await JSONDecoder().decode(
             ReviewChanges.self,
-            from: get(["sync"], query: query).data,
+            from: exchange(["sync"], query: query).data,
         )
     }
 
@@ -188,7 +233,7 @@ final class PairedTransport: ReviewTransport {
         digest: String,
         revision: String?,
     ) async throws -> ReviewContent {
-        let data = try await get(
+        let data = try await exchange(
             ["reviews", reviewID],
             query: selector(digest, revision),
         ).data
@@ -203,7 +248,7 @@ final class PairedTransport: ReviewTransport {
         assetID: String,
         revision: String?,
     ) async throws -> Data {
-        try await get(
+        try await exchange(
             ["reviews", reviewID, "assets", assetID],
             query: selector(digest, revision),
         ).data

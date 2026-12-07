@@ -57,7 +57,7 @@ struct RecoveryActions: View {
             }
             Button("Reset Local Data…", role: .destructive) { confirmingReset = true }
                 .confirmationDialog(
-                    "Erase this device’s pairing and cached reviews on next launch? The checkout and other devices will remain intact.",
+                    "Erase this device’s pairing, drafts, pending sends and cached reviews on next launch? Unsynced work will be lost. The checkout and other devices will remain intact.",
                     isPresented: $confirmingReset,
                     titleVisibility: .visible,
                 ) {

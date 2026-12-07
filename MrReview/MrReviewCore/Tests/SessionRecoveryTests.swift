@@ -60,6 +60,59 @@ private actor Script: ReviewTransport {
         return try result.get()
     }
 
+    private var deliveries: [String] = []
+    private var tips: [ReviewDraft] = []
+    private var loseReceipt = false
+    private var refusal = false
+    func loseNextReceipt() {
+        loseReceipt = true
+    }
+
+    func declineNext() {
+        refusal = true
+    }
+
+    func attempts() -> [String] {
+        deliveries
+    }
+
+    func discussion(reviewID _: String, revision _: String?) async throws -> ReviewDiscussion {
+        guard !offline else { throw URLError(.notConnectedToInternet) }
+        return ReviewDiscussion(digest: "checked")
+    }
+
+    func evidence(reviewID _: String, digest _: String) async throws -> Data {
+        Data()
+    }
+
+    func drafts(reviewID _: String, change: ReviewDraftChange?) async throws -> [ReviewDraft] {
+        switch change {
+            case let .save(draft):
+                tips
+                    .removeAll {
+                        $0.versionID == draft.versionID || $0.versionID == draft.parentVersionID
+                    }
+                tips.append(draft)
+            case let .remove(_, version): tips.removeAll { $0.versionID == version }
+            case nil: break
+        }
+        return tips
+    }
+
+    func send(reviewID _: String, mutation: DiscussionMutation) async throws -> DiscussionReceipt {
+        let replay = deliveries.contains(mutation.id)
+        deliveries.append(mutation.id)
+        if refusal {
+            refusal = false
+            throw DiscussionError.conflict("Reopened")
+        }
+        if loseReceipt {
+            loseReceipt = false
+            throw URLError(.networkConnectionLost)
+        }
+        return DiscussionReceipt(recordID: "thread", eventID: mutation.id, replayed: replay)
+    }
+
     private var offline = false
     func takeOffline() {
         offline = true
@@ -139,6 +192,97 @@ struct SessionRecoveryTests {
         let session = ReviewSession(store: store, vault: vault, connect: { _ in transport })
         try await test(url, store, vault, transport, session)
         await session.shutdown()
+    }
+
+    @Test func offlineRestartResendsTheSameOperationAndKeepsSiblingDraft() async throws {
+        try await withStore { url, _, vault, script, session in
+            let writable = ReviewSummary(
+                id: "one",
+                title: "Plan",
+                series: "first",
+                digest: "a",
+                canWrite: true,
+            )
+            let page = ReviewChanges(reviews: [writable], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await session.pair(record())
+            let a = ReviewDraft(
+                draftID: "d",
+                versionID: "a",
+                parentVersionID: "p",
+                payload: Data([1]),
+            )
+            let b = ReviewDraft(
+                draftID: "d",
+                versionID: "b",
+                parentVersionID: "p",
+                payload: Data([2]),
+            )
+            try await session.saveDraft(a, reviewID: "one")
+            try await session.saveDraft(b, reviewID: "one")
+            let mutation = DiscussionMutation(action: .post(
+                anchor: .init(page: "p", blockID: "b", digest: "a"),
+                body: "First",
+                handler: .batch,
+                draftID: "d",
+                versionID: "a",
+            ))
+            try await session.submit(mutation, reviewID: "one", draft: a)
+            await session.refresh()
+            #expect(session.outbox("one").localVersionIDs == ["a", "b"])
+            await script.loseNextReceipt()
+            await script.enqueue(page)
+            await session.refresh()
+            #expect(session.outbox("one").pending == [mutation])
+            await session.shutdown()
+
+            let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let next = ReviewSession(store: store, vault: vault, connect: { _ in script })
+            try await next.restore()
+            #expect(next.outbox("one").drafts == [a, b])
+            await script.enqueue(page)
+            await script.enqueue(page)
+            await next.refresh()
+            #expect(await script.attempts() == [mutation.id, mutation.id])
+            #expect(next.outbox("one").receipts[mutation.id]?.replayed == true)
+            #expect(next.outbox("one").pending.isEmpty)
+            #expect(next.outbox("one").drafts == [b])
+            #expect(next.outbox("one").localVersionIDs.isEmpty)
+            await next.shutdown()
+        }
+    }
+
+    @Test func refusalSurvivesRefreshAndRemovalPurgesPrivateState() async throws {
+        try await withStore { _, store, vault, script, session in
+            let writable = ReviewSummary(
+                id: "one",
+                title: "Plan",
+                series: "first",
+                digest: "a",
+                canWrite: true,
+            )
+            let page = ReviewChanges(reviews: [writable], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await session.pair(record())
+            let mutation = DiscussionMutation(action: .resolve(threadID: "t", expected: "old"))
+            try await session.submit(mutation, reviewID: "one")
+            await session.refresh()
+            await script.declineNext()
+            await script.enqueue(page)
+            await session.refresh()
+            await script.enqueue(page)
+            await session.refresh()
+            #expect(session.outbox("one").problems[mutation.id] == "Reopened")
+            #expect(await script.attempts() == [mutation.id])
+            _ = try await session.discussion("one")
+            await script.takeOffline()
+            #expect(try await session.discussion("one").digest == "checked")
+            await script.enqueue(.init(reviews: [], removed: ["one"], cursor: "2", reset: false))
+            await session.refresh()
+            #expect(session.outbox("one").pending.isEmpty)
+            let scope = try #require(vault.load()?.scope)
+            #expect(try await store.queues(scope: scope).isEmpty)
+        }
     }
 
     @Test func incompletePagesRetainCheckpointAndRestartFromLastCompleteCursor() async throws {

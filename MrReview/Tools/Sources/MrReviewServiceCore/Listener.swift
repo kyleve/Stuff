@@ -17,7 +17,7 @@ struct Listener: Sendable {
     let port: Int
 
     private func credentials(_ head: HTTPRequest) throws -> String {
-        guard head.method == .get, head.authority == "127.0.0.1:\(port)",
+        guard head.authority == "127.0.0.1:\(port)",
               head.headerFields[.origin] == nil,
               head.headerFields[HTTPField.Name("Host")!] == nil else { throw Access.denied }
         guard head.headerFields[HTTPField.Name("X-Mr-Review-Build")!] == ReviewBuild.id else {
@@ -51,6 +51,13 @@ struct Listener: Sendable {
         if error is TransportProblem {
             status = .upgradeRequired
             message = "Install matching Mr Review builds."
+        } else if let issue = error as? DiscussionError {
+            message = issue.localizedDescription
+            switch issue {
+                case .conflict: status = .conflict
+                case .damaged: status = .serviceUnavailable
+                case .invalid, .forbidden: status = .unprocessableContent
+            }
         } else if let access = error as? Access {
             message = explanation(access)
             switch access {
@@ -73,6 +80,29 @@ struct Listener: Sendable {
         return reply(data, type: "application/json", status: status)
     }
 
+    private func write(_ request: Request, path: [String], token: String) async throws -> Response {
+        guard path.count == 5, path.prefix(3) == ["", "api", "reviews"],
+              ["drafts", "discussion"].contains(path[4]),
+              request.headers[.contentType]?.lowercased() == "application/json"
+        else { throw Access.invalid }
+        try await library.writable(path[3], token: token)
+        let data: Data
+        do {
+            let bytes = try await request.body.collect(upTo: DiscussionCommand.limit)
+            data = Data(bytes.readableBytesView)
+        } catch { throw Access.invalid }
+        // A device may have been revoked while streaming the body. Both apply
+        // methods recheck the grant and checkout on the serial executor.
+        do {
+            if path[4] == "drafts" {
+                let change = try JSONDecoder().decode(ReviewDraftChange.self, from: data)
+                return try await Self.json(library.apply(id: path[3], token: token, change: change))
+            }
+            let mutation = try JSONDecoder().decode(DiscussionMutation.self, from: data)
+            return try await Self.json(library.apply(id: path[3], token: token, mutation: mutation))
+        } catch is DecodingError { throw Access.invalid }
+    }
+
     private func respond(_ request: Request) async -> Response {
         do {
             let token = try credentials(request.head)
@@ -82,6 +112,11 @@ struct Listener: Sendable {
             let path = url.percentEncodedPath
                 .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
             let query = url.queryItems ?? []
+            if request.head.method == .post {
+                guard query.isEmpty else { throw Access.invalid }
+                return try await write(request, path: path, token: token)
+            }
+            guard request.head.method == .get else { throw Access.denied }
             if path == ["", "api", "sync"] {
                 guard query.isEmpty || (query.count == 1 && query.first?.name == "since")
                 else { throw Access.invalid }
@@ -89,6 +124,22 @@ struct Listener: Sendable {
             }
             guard path.count >= 4,
                   path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }
+            if path.count == 5, path[4] == "drafts", query.isEmpty {
+                return try await Self.json(library.drafts(id: path[3], token: token))
+            }
+            if path.count == 5, path[4] == "discussion" {
+                guard query.isEmpty || (query.count == 1 && query[0].name == "revision" &&
+                    !(query[0].value ?? "").isEmpty) else { throw Access.invalid }
+                return try await Self.json(library.discussion(
+                    id: path[3],
+                    token: token,
+                    revision: query.first?.value,
+                ))
+            }
+            if path.count == 7, path[4] == "discussion", path[5] == "evidence", query.isEmpty {
+                let asset = try await library.evidence(id: path[3], token: token, digest: path[6])
+                return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
+            }
             if path.count == 5, path[4] == "history" {
                 var fields: [String: String] = [:]
                 for item in query {
@@ -137,6 +188,14 @@ struct Listener: Sendable {
     func application(identity: Identity, logger: Logging.Logger) throws -> some Service {
         let router = Router()
         router.get("/api/sync") { request, _ in await respond(request) }
+        router.get("/api/reviews/:id/discussion") { request, _ in await respond(request) }
+        router.post("/api/reviews/:id/discussion") { request, _ in await respond(request) }
+        router
+            .get("/api/reviews/:id/discussion/evidence/:digest") { request, _ in
+                await respond(request)
+            }
+        router.get("/api/reviews/:id/drafts") { request, _ in await respond(request) }
+        router.post("/api/reviews/:id/drafts") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/history") { request, _ in await respond(request) }
         router.get("/api/reviews/:id") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/assets/:asset") { request, _ in await respond(request) }
@@ -151,7 +210,8 @@ struct Listener: Sendable {
             server: .tls(.http1WebSocketUpgrade(
                 configuration: .init(ws: .init(maxFrameSize: 1024, closeTimeout: .seconds(2))),
             ) { request, _, _ in
-                guard request.path == "/api/events", let token = try? credentials(request),
+                guard request.method == .get, request.path == "/api/events",
+                      let token = try? credentials(request),
                       await (try? library.authorize(token)) != nil else { return .dontUpgrade }
                 return .upgrade([:]) { inbound, outbound, _ in
                     let hints = try await library.subscribe(token: token)

@@ -14,10 +14,12 @@ struct MrReviewApp: App {
         #if DEBUG
             let controller = InspectorModeController(applicationIdentifier: Bundle.main
                 .bundleIdentifier ?? "com.stuff.mrreview")
-            if !controller.completePendingStoreErasures(fileManager: .default) || controller
-                .nextLaunch == .inspector
-            {
-                runtime = InspectionRuntime(controller: controller)
+            // Older builds could schedule recovery of the live reader. Finish
+            // confirmed erasures before either runtime opens it or handles reset.
+            let recovered = controller.completePendingStoreErasures(fileManager: .default)
+            if !recovered || controller.nextLaunch == .inspector {
+                let canInspect = recovered && (try? ReviewStorage.finishPendingReset()) != nil
+                runtime = InspectionRuntime(controller: controller, canInspect: canInspect)
                 return
             }
             let inspect: (() -> Void)? = controller.enterInspectorOnNextLaunch

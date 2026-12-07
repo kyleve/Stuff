@@ -8,10 +8,17 @@ enum LocalCommand: Codable, Sendable {
     case status
     case list
     case read(String)
-    case pair(String?)
+    case pair(String?, write: Bool)
     case grants
     case revoke(String)
-    case link(String, section: String?, revision: String?, from: String?)
+    case link(
+        String,
+        section: String?,
+        revision: String?,
+        from: String?,
+        thread: String?,
+        note: String?,
+    )
 }
 
 private struct Envelope: Codable {

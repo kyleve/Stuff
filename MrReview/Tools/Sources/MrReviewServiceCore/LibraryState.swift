@@ -28,6 +28,12 @@ extension ReviewSummary {
             issue: issue.map(preview),
             historyDigest: historyDigest,
             historyIssue: historyIssue.map(preview),
+            canWrite: canWrite,
+            discussionDigest: discussionDigest,
+            guidanceDigest: guidanceDigest,
+            draftsDigest: draftsDigest,
+            discussionIssue: discussionIssue.map(preview),
+            seriesIdentity: seriesIdentity,
         )
     }
 }
@@ -48,14 +54,31 @@ struct DeviceGrant: Codable, Equatable {
     // nil means the owner explicitly included future plans. A narrow grant
     // binds to the original registration even when a path is reused.
     let reviewID: String?
+    var canWrite = false
     private(set) var history: [Inventory] = []
 
     func permits(_ id: String) -> Bool {
         reviewID == nil || reviewID == id
     }
 
-    mutating func observe(_ summaries: [ReviewSummary]) {
-        let allowed = summaries.filter { permits($0.id) }
+    mutating func observe(_ summaries: [ReviewSummary], drafts: [String: PrivateDrafts] = [:]) {
+        let allowed = summaries.filter { permits($0.id) }.map { summary in
+            ReviewSummary(
+                id: summary.id,
+                title: summary.title,
+                series: summary.series,
+                digest: summary.digest,
+                issue: summary.issue,
+                historyDigest: summary.historyDigest,
+                historyIssue: summary.historyIssue,
+                canWrite: canWrite,
+                discussionDigest: summary.discussionDigest,
+                guidanceDigest: summary.guidanceDigest,
+                draftsDigest: canWrite ? drafts[summary.id]?.fingerprint : nil,
+                discussionIssue: summary.discussionIssue,
+                seriesIdentity: summary.seriesIdentity,
+            )
+        }
         guard history.last?.reviews != allowed else { return }
         history.append(Inventory(cursor: UUID().uuidString, reviews: allowed))
         history.removeFirst(max(0, history.count - 16))
@@ -97,6 +120,9 @@ struct LibraryState: Codable, Equatable {
     var port: Int
     var registrations: [String: Registration] = [:]
     var grants: [DeviceGrant] = []
+    /// Retain drafts for retired registrations. Only the local operator can
+    /// recover those, even if a new plan takes the same path.
+    var drafts: [String: PrivateDrafts] = [:]
 }
 
 enum Access: Error {
@@ -150,6 +176,18 @@ final class Checkpoints {
             context.insert(checkpoint)
             try persist(context)
         }
+    }
+
+    /// Recovery must work after a branch switch or retirement of the last
+    /// registration. The caller holds the exclusive installation lock.
+    static func pending(at url: URL, holding _: Ownership) throws -> [String: [ReviewDraft]] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+        try Installation.secureDirectory(url.deletingLastPathComponent())
+        let container = try ServiceStorage.makeContainer(url: url)
+        let rows = try ModelContext(container).fetch(FetchDescriptor<ServiceCheckpoint>())
+        guard rows.count == 1, let row = rows.first else { throw Access.unavailable }
+        let snapshot = try JSONDecoder().decode(LibraryState.self, from: row.state)
+        return snapshot.drafts.mapValues(\.drafts).filter { !$0.value.isEmpty }
     }
 
     func save(_ state: LibraryState) throws {

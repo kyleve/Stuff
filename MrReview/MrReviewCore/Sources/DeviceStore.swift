@@ -84,6 +84,8 @@ public enum ReviewStorage {
             CachedRead.self,
             CachedImage.self,
             CachedHistory.self,
+            PrivateQueue.self,
+            CachedDiscussion.self,
         ]
     }
 
@@ -114,7 +116,7 @@ public enum ReviewStorage {
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
         let marker = root.appending(path: "format")
-        let format = Data("1".utf8)
+        let format = Data("2".utf8)
         if manager.fileExists(atPath: marker.path) {
             guard try Data(contentsOf: marker) == format
             else { throw ReviewClientError.storageFormat }
@@ -209,6 +211,17 @@ actor DeviceStore {
                 checked: checked,
                 summaries: data,
             ))
+            let writable = Set(library.reviews.filter(\.canWrite).map(\.id))
+            for row in try modelContext.fetch(FetchDescriptor<PrivateQueue>())
+                where row.scope != scope || !writable.contains(row.reviewID)
+            {
+                modelContext.delete(row)
+            }
+            for row in try modelContext.fetch(FetchDescriptor<CachedDiscussion>())
+                where row.scope != scope || !permitted.contains(row.reviewID)
+            {
+                modelContext.delete(row)
+            }
             for history in try modelContext.fetch(FetchDescriptor<CachedHistory>())
                 where history.scope != scope || !permitted.contains(history.reviewID)
             {
@@ -229,6 +242,16 @@ actor DeviceStore {
 
     func clear() throws {
         try transaction {
+            for row in try modelContext
+                .fetch(FetchDescriptor<PrivateQueue>())
+            {
+                modelContext.delete(row)
+            }
+            for row in try modelContext
+                .fetch(FetchDescriptor<CachedDiscussion>())
+            {
+                modelContext.delete(row)
+            }
             for history in try modelContext
                 .fetch(FetchDescriptor<CachedHistory>())
             {
@@ -367,13 +390,23 @@ actor DeviceStore {
         }
     }
 
-    private func checkAccess(scope: String, review: String) throws {
+    func checkAccess(scope: String, review: String) throws {
         guard try load(scope: scope).reviews.contains(where: { $0.id == review })
         else { throw ReviewClientError.superseded }
     }
 
-    private func trim() throws {
+    func trim() throws {
         var remaining = Self.byteLimit
+        for row in try modelContext.fetch(FetchDescriptor<CachedDiscussion>(sortBy: [SortDescriptor(
+            \.saved,
+            order: .reverse,
+        )])) {
+            if row.byteCount > remaining {
+                modelContext.delete(row)
+            } else {
+                remaining -= row.byteCount
+            }
+        }
         for row in try modelContext.fetch(FetchDescriptor<CachedHistory>(sortBy: [SortDescriptor(
             \.saved,
             order: .reverse,
@@ -406,7 +439,7 @@ actor DeviceStore {
         }
     }
 
-    private func transaction(_ apply: () throws -> Void) throws {
+    func transaction(_ apply: () throws -> Void) throws {
         do {
             try apply()
             try modelContext.save()

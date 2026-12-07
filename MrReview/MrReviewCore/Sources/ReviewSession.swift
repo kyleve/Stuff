@@ -19,11 +19,12 @@ public final class ReviewSession {
         let transport: any ReviewTransport
     }
 
-    private let store: DeviceStore
+    let store: DeviceStore
     private let vault: any PairingVault
     private let connect: @Sendable (ReviewPairing) -> any ReviewTransport
-    private var grant: Grant?
+    private(set) var grant: Grant?
     private var library = Library()
+    var queues: [String: ReviewOutbox] = [:]
     public private(set) var connection = Connection.unpaired
     public private(set) var generation = UUID()
     public private(set) var changingPairing = false
@@ -74,6 +75,7 @@ public final class ReviewSession {
     func restore() async throws {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
+        queues = try await store.queues(scope: saved.scope)
         grant = Grant(scope: saved.scope, transport: connect(saved))
         connection = .checking
     }
@@ -140,6 +142,7 @@ public final class ReviewSession {
         generation = UUID()
         grant = nil
         library = Library()
+        queues.removeAll()
         connection = .unpaired
         stopObservers()
         pulling?.cancel()
@@ -211,7 +214,11 @@ public final class ReviewSession {
                     try await store.save(next, scope: grant.scope)
                     guard generation == epoch else { return }
                     library = next
+                    pruneQueues()
                     connection = .current
+                    if try await synchronizeDiscussion(grant, epoch: epoch) {
+                        needsAnotherPull = true
+                    }
                 } catch {
                     guard generation == epoch else { return }
                     await handle(error)
@@ -229,6 +236,7 @@ public final class ReviewSession {
         guard generation == epoch else { throw ReviewClientError.superseded }
         guard reviews.contains(where: { ids.contains($0.id) }) else { return }
         library.reviews.removeAll { ids.contains($0.id) }
+        pruneQueues()
         try await store.save(library, scope: scope)
     }
 
@@ -391,14 +399,14 @@ public final class ReviewSession {
         }
     }
 
-    private func check(_ epoch: UUID, _ reviewID: String) throws {
+    func check(_ epoch: UUID, _ reviewID: String) throws {
         try Task.checkCancellation()
         guard epoch == generation,
               reviews.contains(where: { $0.id == reviewID })
         else { throw ReviewClientError.superseded }
     }
 
-    private func handle(_ error: any Error) async {
+    func handle(_ error: any Error) async {
         Self.log.error("A review request failed. No private request data was logged.")
         if (error as? ReviewClientError) == .rejected {
             do { try await disconnect() } catch { connection = .interrupted(error); return }

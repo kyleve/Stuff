@@ -43,8 +43,16 @@ public enum HostCommand {
                 defer { withExtendedLifetime(lock) {} }
                 try await serve(installation: installation, lock: lock, port: port)
                 return nil
+            case "export-drafts" where args.count == 1:
+                guard let lock = try installation.lock() else {
+                    throw HostProblem("Stop the service before exporting private drafts.")
+                }
+                defer { withExtendedLifetime(lock) {} }
+                let drafts = try Checkpoints.pending(at: installation.store, holding: lock)
+                return try JSONEncoder().encode(drafts)
             case "reset":
-                guard args == ["reset", "--confirm"] else {
+                let discard = args == ["reset", "--confirm", "--discard-drafts"]
+                guard discard || args == ["reset", "--confirm"] else {
                     throw HostProblem(
                         "Reset discards grants, identity, cache and any private work. Stop the service and use reset --confirm to accept that loss.",
                     )
@@ -52,6 +60,21 @@ public enum HostCommand {
                 guard let lock = try installation.lock()
                 else { throw HostProblem("Stop the active owner before resetting.") }
                 defer { withExtendedLifetime(lock) {} }
+                if !discard {
+                    let drafts: [String: [ReviewDraft]]
+                    do { drafts = try Checkpoints.pending(at: installation.store, holding: lock) }
+                    catch {
+                        throw HostProblem(
+                            "Cannot verify private drafts. Preserve the registration and use its matching build to export them, or explicitly reset --confirm --discard-drafts.",
+                        )
+                    }
+                    let count = drafts.values.reduce(0) { $0 + $1.count }
+                    guard count == 0 else {
+                        throw HostProblem(
+                            "\(count) private draft versions remain. Save a private copy with export-drafts before using reset --confirm --discard-drafts.",
+                        )
+                    }
+                }
                 try installation.reset(holding: lock)
                 return Data("Private registration cleared. Restart and pair again.".utf8)
             case "status" where args.count == 1: command = .status
@@ -60,8 +83,11 @@ public enum HostCommand {
             case "read" where args.count == 2: command = .read(args[1])
             case "revoke" where args.count == 2: command = .revoke(args[1])
             case "pair":
-                guard args.count == 1 || (args.count == 3 && args[1] == "--plan")
-                else { throw Access.invalid }
+                let write = args.last == "--write"
+                let options = try Options(
+                    args.dropFirst().dropLast(write ? 1 : 0),
+                    allowed: ["--plan"],
+                )
                 FileHandle.standardError
                     .write(
                         Data(
@@ -69,19 +95,23 @@ public enum HostCommand {
                                 .utf8,
                         ),
                     )
-                command = .pair(args.count == 3 ? args[2] : nil)
+                command = .pair(options["--plan"], write: write)
             case "link":
                 guard args.count >= 2 else { throw Access.invalid }
                 let options = try Options(
                     args.dropFirst(2),
-                    allowed: ["--section", "--revision", "--from"],
+                    allowed: ["--section", "--revision", "--from", "--thread", "--note"],
                 )
                 command = .link(
                     args[1],
                     section: options["--section"],
                     revision: options["--revision"],
                     from: options["--from"],
+                    thread: options["--thread"],
+                    note: options["--note"],
                 )
+            case "discussion", "guidance":
+                return try DiscussionCommand.run(args, checkout: installation.checkout)
             case "prepare", "record", "check", "history", "source":
                 return try CheckoutCommand.run(args, checkout: installation.checkout)
             default: throw Access.invalid

@@ -61,7 +61,7 @@
                 let context = ModelContext(container)
                 if try context.fetchCount(FetchDescriptor<ServiceCheckpoint>()) == 0 {
                     let json = """
-                    {"checkout":"fixture","port":8787,"registrations":{"example":{"identity":"fixture","id":"demo"}},"grants":[]}
+                    {"checkout":"fixture","port":8787,"registrations":{"example":{"identity":"fixture","id":"demo"}},"grants":[],"drafts":{}}
                     """
                     context.insert(ServiceCheckpoint(
                         state: Data(json.utf8),

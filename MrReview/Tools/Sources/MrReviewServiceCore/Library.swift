@@ -73,10 +73,14 @@ actor Library {
     }
 
     func refresh() throws {
+        try refresh(proposed: state)
+    }
+
+    private func refresh(proposed: LibraryState) throws {
         guard !stopped else { throw Access.unavailable }
         let started = ContinuousClock.now
         stale = true
-        var next = state
+        var next = proposed
         var registrations: [String: Registration] = [:]
         var inventory: [ReviewSummary] = []
         for (series, listing) in try documents.scan().sorted(by: { $0.key < $1.key }) {
@@ -95,6 +99,13 @@ actor Library {
                 // If even the directory is unreadable keep the draft available.
                 history = nil
             }
+            let discussion: ReviewDiscussion?
+            do { discussion = try documents.discussionSummary(series: series) }
+            catch {
+                // A damaged conversation cannot certify that all work is done.
+                // Preserve access to the readable plan and surface uncertainty.
+                discussion = nil
+            }
             guard try documents.seriesIdentity(series: series) == listing.identity
             else { throw Access.stale }
             inventory.append(ReviewSummary(
@@ -106,18 +117,29 @@ actor Library {
                 historyDigest: history?.digest,
                 historyIssue: history == nil ?
                     "History unavailable. Run mr-review check on this series." : history?.issue,
+                discussionDigest: discussion?.digest,
+                guidanceDigest: discussion?.guidanceDigest,
+                discussionIssue: discussion == nil ?
+                    "Discussion unavailable. Inspect this series before continuing." : discussion?
+                    .issues.first,
+                seriesIdentity: listing.identity,
             ).inventoryEntry)
         }
         next.registrations = registrations
+        try publish(next, inventory: inventory)
+        lastRefresh = Date()
+        stale = false
+        diagnostics.record(.reconciled, started.duration(to: .now))
+    }
+
+    private func publish(_ proposed: LibraryState, inventory: [ReviewSummary]) throws {
+        var next = proposed
         for index in next.grants.indices {
-            next.grants[index].observe(inventory)
+            next.grants[index].observe(inventory, drafts: proposed.drafts)
         }
         let previous = state.grants
         try store.save(next)
         summaries = inventory
-        lastRefresh = Date()
-        stale = false
-        diagnostics.record(.reconciled, started.duration(to: .now))
         for subscription in subscriptions.values {
             let before = previous.first { $0.id == subscription.grantID }?.history.last?.cursor
             let after = next.grants.first { $0.id == subscription.grantID }?.history.last?.cursor
@@ -165,9 +187,70 @@ actor Library {
         else {
             throw Access.missing
         }
-        guard try documents.seriesIdentity(series: series) == registration.identity
-        else { throw Access.missing }
+        let identity: String
+        do { identity = try documents.seriesIdentity(series: series) }
+        catch {
+            throw DiscussionError
+                .damaged(
+                    "Cannot verify the checkout and branch. Keep unsent text and reopen the intended branch.",
+                )
+        }
+        guard identity == registration.identity else { throw Access.missing }
         return series
+    }
+
+    @discardableResult
+    func writable(_ id: String, token: String) throws -> String {
+        guard try authorize(token).canWrite else { throw Access.denied }
+        return try selected(id, token: token)
+    }
+
+    func discussion(id: String, token: String, revision: String?) throws -> ReviewDiscussion {
+        let series = try selected(id, token: token)
+        let result = try documents.discussion(series: series, revision: revision)
+        _ = try selected(id, token: token)
+        return result
+    }
+
+    func apply(
+        id: String,
+        token: String,
+        mutation: DiscussionMutation,
+    ) throws -> DiscussionReceipt {
+        let series = try writable(id, token: token)
+        try DiscussionCommand.check(mutation.action)
+        var next = state
+        if case let .post(_, _, _, draftID, versionID, _, _) = mutation.action {
+            try next.drafts[id, default: PrivateDrafts()].apply(.remove(
+                draftID: draftID,
+                versionID: versionID,
+            ))
+        }
+        let receipt = try documents.apply(
+            series: series,
+            mutation: mutation,
+            actor: DiscussionCommand.owner,
+            authorize: { _ = try self.writable(id, token: token) },
+        )
+        // The verified checkout event remains the receipt after a crash. A
+        // retry can recover it even if this checkpoint or response is lost.
+        try refresh(proposed: next)
+        try writable(id, token: token)
+        return receipt
+    }
+
+    func drafts(id: String, token: String) throws -> [ReviewDraft] {
+        try writable(id, token: token)
+        return state.drafts[id]?.drafts ?? []
+    }
+
+    func apply(id: String, token: String, change: ReviewDraftChange) throws -> [ReviewDraft] {
+        try writable(id, token: token)
+        var next = state
+        try next.drafts[id, default: PrivateDrafts()].apply(change)
+        try writable(id, token: token)
+        try publish(next, inventory: summaries)
+        return try drafts(id: id, token: token)
     }
 
     func history(id: String, token: String, digest: String?, after: String?) throws -> HistoryPage {
@@ -220,13 +303,42 @@ actor Library {
         guard let metadata = snapshot.content.assets.first(where: { $0.id == assetID }),
               let data = snapshot.assets[assetID],
               data.count <= 16 * 1024 * 1024 else { throw Access.missing }
+        let result = try await preview(data, metadata: metadata)
+        _ = try read(id: id, revision: revision, digest: digest, token: token)
+        return result
+    }
+
+    func evidence(id: String, token: String, digest: String) async throws -> Asset {
+        let series = try selected(id, token: token)
+        let metadata = try evidenceMetadata(series: series, digest: digest)
+        let bytes = try documents.discussionEvidence(series: series, digest: digest)
+        guard bytes.count == metadata.byteCount, bytes.count <= 16 * 1024 * 1024
+        else { throw Access.missing }
+        let result = try await preview(bytes, metadata: metadata)
+        _ = try selected(id, token: token)
+        guard try evidenceMetadata(series: series, digest: digest) == metadata
+        else { throw Access.stale }
+        return result
+    }
+
+    private func evidenceMetadata(series: String, digest: String) throws -> ReviewAsset {
+        // Only a verified event can expose an image. Interrupted writes may
+        // leave unreferenced bytes in review/evidence.
+        let snapshot = try documents.discussion(series: series)
+        let events = snapshot.threads.flatMap(\.events) + snapshot.guidance.flatMap(\.events)
+        guard let asset = events.compactMap({ $0.context?.asset })
+            .first(where: { $0.digest == digest })
+        else { throw Access.missing }
+        return asset
+    }
+
+    private func preview(_ data: Data, metadata: ReviewAsset) async throws -> Asset {
         switch metadata.mediaType {
             case "image/png", "image/jpeg", "image/gif", "image/webp", "image/heic":
                 try Raster.validate(data, mediaType: metadata.mediaType)
                 return Asset(bytes: data, mediaType: metadata.mediaType)
             case "text/vnd.mermaid", "image/svg+xml":
                 let bytes = try await FigureRenderer.png(data, mediaType: metadata.mediaType)
-                _ = try read(id: id, revision: revision, digest: digest, token: token)
                 return Asset(bytes: bytes, mediaType: "image/png")
             default:
                 throw Access.unsupported
@@ -260,7 +372,7 @@ actor Library {
                     content: snapshot.content,
                     inputs: snapshot.inputs.mapValues(digest),
                 ))
-            case let .pair(series):
+            case let .pair(series, write):
                 guard listening
                 else { throw HostProblem("Start the service before issuing a pairing code.") }
                 let id = series.flatMap { state.registrations[$0]?.id }
@@ -270,8 +382,9 @@ actor Library {
                     id: UUID().uuidString,
                     tokenHash: digest(Data(token.utf8)),
                     reviewID: id,
+                    canWrite: write,
                 )
-                grant.observe(summaries)
+                grant.observe(summaries, drafts: state.drafts)
                 var next = state
                 next.grants.append(grant)
                 try store.save(next)
@@ -280,11 +393,13 @@ actor Library {
                     endpoint: endpoint,
                     fingerprint: fingerprint,
                     token: token,
+                    canWrite: write,
                 ))
             case .grants:
                 return try JSONEncoder().encode(state.grants.map { GrantSummary(
                     id: $0.id,
                     reviewID: $0.reviewID,
+                    canWrite: $0.canWrite,
                 ) })
             case let .revoke(id):
                 var next = state
@@ -297,13 +412,23 @@ actor Library {
                     subscription.continuation.finish()
                 }
                 return Data("Grant revoked.".utf8)
-            case let .link(path, section, revision, from):
+            case let .link(path, section, revision, from, thread, note):
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false)
                 guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
                 let series = String(parts[1])
                 guard let registration = state.registrations[series] else { throw Access.missing }
                 if let from, from == revision {
                     throw Access.invalid
+                }
+                if thread != nil || note != nil {
+                    guard thread == nil || note == nil else { throw Access.invalid }
+                    let discussion = try documents.discussion(series: series, revision: revision)
+                    if let thread, !discussion.threads.contains(where: { $0.id == thread }) {
+                        throw Access.missing
+                    }
+                    if let note, !discussion.guidance.contains(where: { $0.id == note }) {
+                        throw Access.missing
+                    }
                 }
                 let previous = try from.map { try snapshot(series: series, revision: $0).content }
                 let content = try snapshot(series: series, revision: revision).content
@@ -322,6 +447,8 @@ actor Library {
                     digest: revision == nil ? content.digest : nil,
                     revision: revision,
                     from: from,
+                    thread: thread,
+                    note: note,
                 )
                 guard ReviewDestination(url: link.url) == link else { throw Access.invalid }
                 return Data(link.url.absoluteString.utf8)
@@ -337,4 +464,5 @@ private struct LocalRead: Encodable {
 private struct GrantSummary: Encodable {
     let id: String
     let reviewID: String?
+    let canWrite: Bool
 }

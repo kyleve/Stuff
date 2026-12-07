@@ -6,6 +6,7 @@ require 'fileutils'
 require 'json'
 require 'open3'
 require 'openssl'
+require 'securerandom'
 require 'socket'
 require 'timeout'
 require 'tmpdir'
@@ -97,9 +98,12 @@ class CommandTest
     ssl
   end
 
-  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], upgrade: false)
+  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], upgrade: false, post: nil)
     connection = socket
-    fields = ["GET #{path} HTTP/1.1", "Host: #{host}", "X-Mr-Review-Build: #{build}", *headers]
+    method = post ? 'POST' : 'GET'
+    data = post ? JSON.generate(post) : ''
+    fields = ["#{method} #{path} HTTP/1.1", "Host: #{host}", "X-Mr-Review-Build: #{build}", *headers]
+    fields.concat(['Content-Type: application/json', "Content-Length: #{data.bytesize}"]) if post
     fields << "Authorization: Bearer #{token}" if token
     if upgrade
       key = Base64.strict_encode64(OpenSSL::Random.random_bytes(16))
@@ -108,6 +112,7 @@ class CommandTest
       fields << 'Connection: close'
     end
     connection.write(fields.join("\r\n") + "\r\n\r\n")
+    connection.write(data) if post
     line = connection.gets
     check(line&.split&.at(1).to_i == status, "#{path.split('?').first} expected #{status}, got #{line.inspect}")
     response_headers = {}
@@ -323,7 +328,7 @@ class CommandTest
     request(asset, status: 401, token: nil)
     check(request(asset).start_with?("\x89PNG".b), 'Diagram was not rendered')
     named(path, other, sync, first, figure)
-    native_transport(pair)
+    native_transport(JSON.parse(command("pair", "--plan", PLAN, "--write")))
     request('/api/sync')
     a = request('/api/events', status: 101, upgrade: true)
     b = request('/api/events', status: 101, upgrade: true)
@@ -421,4 +426,7 @@ class CommandTest
   end
 end
 
+require_relative 'discussion_transport'
+
+Timeout.timeout(180) { Dir.mktmpdir { |directory| DiscussionTransport.new(directory).run } }
 Timeout.timeout(300) { Dir.mktmpdir { |directory| CommandTest.new(directory).run } }
