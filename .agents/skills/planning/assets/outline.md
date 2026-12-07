@@ -14,13 +14,7 @@
 
 ## User stories and requirements
 
-| Story | Requirement | Intended contribution |
-| --- | --- | --- |
-| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Part of the agreed requirement assigned to this deliverable] |
-
-## Not required and explicitly avoided
-
-[Link applicable X-IDs from the overview and state boundaries specific to this deliverable.]
+[Describe a situation someone will face, what they need to do and which choices are still open. Put lookup IDs in the references below.]
 
 ## Known design and assumptions
 
@@ -38,6 +32,16 @@
 - Trigger: [Specific earlier deliverable, evidence, or review that makes refinement useful]
 - Evidence needed: [Results needed to choose the design and acceptance checks]
 - Next action: [How to obtain that evidence and develop this plan]
+
+## Requirement references
+
+| Story | Requirement | Intended contribution |
+| --- | --- | --- |
+| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Part of the agreed requirement assigned to this deliverable] |
+
+## Not required and explicitly avoided
+
+[Link applicable X-IDs from the overview and state boundaries specific to this deliverable.]
 
 ## Decisions and revisions
 
