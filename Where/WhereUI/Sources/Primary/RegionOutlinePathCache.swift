@@ -1,6 +1,7 @@
 import Foundation
 import RegionKit
 import SwiftUI
+import Synchronization
 import WhereCore
 
 /// UI-owned cache of projected region paths at the four rendering fidelities
@@ -27,12 +28,13 @@ actor RegionOutlinePathCache {
         }
     }
 
-    /// The meridian at 11° W runs through open water between Iberia and
-    /// all three distant island groups. Select whole land components so their
-    /// coastlines and holes stay intact. The projection fits their actual bounds.
+    /// Select whole land components across a gap in open water. The projection
+    /// fits their actual bounds and preserves coastlines and holes.
     private enum Frame: Hashable {
         case complete
-        case nearIberia
+        case eastOf(Double)
+
+        private static let nearIberia = Frame.eastOf(-11)
 
         init(region: Region, points: [RegionDayPoint] = []) {
             switch region.rawValue {
@@ -45,7 +47,10 @@ actor RegionOutlinePathCache {
         }
 
         func includes(_ coordinate: Coordinate) -> Bool {
-            self == .complete || coordinate.longitude >= -11
+            switch self {
+                case .complete: true
+                case let .eastOf(longitude): coordinate.longitude >= longitude
+            }
         }
     }
 
@@ -59,7 +64,10 @@ actor RegionOutlinePathCache {
         let resolution: Resolution
     }
 
-    private var paths: [Key: Path] = [:]
+    // A newly mounted list row can draw before its task runs. Allow a synchronous
+    // hit on the finished path. Only dictionary access takes the lock. Projection
+    // and simplification remain on this actor, outside the critical section.
+    private let paths = Mutex<[Key: Path]>([:])
     private var projections: [Footprint: RegionArtworkProjection] = [:]
 
     func path(for region: Region, resolution: Resolution) async -> Path {
@@ -69,9 +77,29 @@ actor RegionOutlinePathCache {
         )
     }
 
+    private nonisolated func pickerFootprint(for region: Region) -> Footprint {
+        // At row size the distant northwestern islands shrink Hawaii to a speck.
+        // The gap west of Niihau separates the main islands without cutting land.
+        let frame: Frame = region.rawValue == "us-HI" ? .eastOf(-161) : Frame(region: region)
+        return Footprint(region: region, frame: frame)
+    }
+
+    nonisolated func cachedPickerPath(for region: Region) -> Path? {
+        let key = Key(footprint: pickerFootprint(for: region), resolution: .small)
+        return cachedPath(for: key)
+    }
+
+    func pickerPath(for region: Region) async -> Path {
+        await path(for: pickerFootprint(for: region), resolution: .small)
+    }
+
+    private nonisolated func cachedPath(for key: Key) -> Path? {
+        paths.withLock { $0[key] }
+    }
+
     private func path(for footprint: Footprint, resolution: Resolution) async -> Path {
         let key = Key(footprint: footprint, resolution: resolution)
-        if let cached = paths[key] {
+        if let cached = cachedPath(for: key) {
             return cached
         }
 
@@ -79,7 +107,7 @@ actor RegionOutlinePathCache {
         guard !Task.isCancelled else { return Path() }
         // Another caller may have populated this key while the actor was
         // suspended on RegionKit's cache.
-        if let cached = paths[key] {
+        if let cached = cachedPath(for: key) {
             return cached
         }
 
@@ -118,7 +146,7 @@ actor RegionOutlinePathCache {
 
         guard !Task.isCancelled else { return Path() }
         let built = projection.path(from: outlines, minimumHoleExtent: minimumExtent)
-        paths[key] = built
+        paths.withLock { $0[key] = built }
         return built
     }
 

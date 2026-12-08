@@ -426,6 +426,17 @@ journal intent.
   five, the latest five appear at the top and the other saved regions stay checked in the list.
   Browse US and Canadian subdivisions and the Europe group. Search by name, postal abbreviation or country code. Exact postal matches come first. Settings also offers shortcuts
   for regions used in the selected year.
+- **Picker icons** draw the card stamp silhouette in white on a rounded square in the
+  region color. Primary setup uses the current draft color. Planning, manual logging
+  and corrections use the saved color. Both appearances use the light palette behind
+  the white artwork. Increase Contrast darkens the background. The tiles share their
+  proportions with Settings and grow with Dynamic Type up to 48 points.
+  Hawaii focuses on the main islands at row size.
+  The row keeps its name and selection semantics
+  while the shared cache loads the path. A mounted row can read a finished path immediately.
+  Only the path dictionary lookup and insertion take a lock. Geometry work stays on the cache actor.
+  Other keeps its compass. Custom emoji still apply
+  outside these pickers. About links to the European data and license. The interactive boundary viewer has its own link.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
   can toggle recording. The toggle submits the edit immediately so leaving the page

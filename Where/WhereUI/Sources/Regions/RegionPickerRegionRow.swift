@@ -10,10 +10,9 @@ struct RegionPickerRegionRow: View {
     let model: RegionPickerModel
 
     @Environment(\.stylesheet) private var stylesheet
-    @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
-        let style = regionStyles.style(for: region)
+        let tint = model.draft[appearanceFor: region].color.color
         let selected = model.draft.isSelected(region)
         let codeLabel = model.code(for: region).map { code in
             includesCountryCode ? "\(code.country) · \(code.subdivision)" : code.subdivision
@@ -24,8 +23,7 @@ struct RegionPickerRegionRow: View {
             }
         } label: {
             HStack(spacing: stylesheet.spacing.medium) {
-                Text(style.emoji)
-                    .accessibilityHidden(true)
+                RegionPickerIcon(region: region, draftTint: tint)
                 LabeledContent {
                     if let codeLabel {
                         Text(verbatim: codeLabel)
@@ -40,7 +38,7 @@ struct RegionPickerRegionRow: View {
                 if selected {
                     Image(systemSymbol: .checkmark)
                         .fontWeight(.semibold)
-                        .foregroundStyle(style.tint)
+                        .foregroundStyle(tint)
                         .accessibilityHidden(true)
                 }
             }

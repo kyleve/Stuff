@@ -24,6 +24,46 @@ struct RegionOutlinePathCacheTests {
         #expect(repeatedMicro == micro)
     }
 
+    @Test func everyMappedChoiceFitsItsPickerSlot() async throws {
+        let cache = RegionOutlinePathCache()
+        let style = WhereStylesheet.default.regionPicker
+        let size = CGSize(width: style.icon.size, height: style.icon.size)
+        for region in RegionCatalog.shared.all {
+            let path = await cache.pickerPath(for: region)
+            #expect(cache.cachedPickerPath(for: region) == path)
+            let transform = try #require(
+                RegionArtworkTransform(path: path, size: size, style: style.silhouette),
+                "Missing picker silhouette for \(region.rawValue)",
+            )
+            let bounds = path.boundingRect
+                .offsetBy(dx: transform.translation.x, dy: transform.translation.y)
+                .applying(CGAffineTransform(scaleX: transform.scale, y: transform.scale))
+            let inset = (style.silhouette.stroke?.width ?? 0) / 2
+            #expect(CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+                .contains(bounds))
+        }
+    }
+
+    @Test func hawaiiPickerFitsTheMainIslandsAndLeavesTheStampIntact() async throws {
+        let hawaii = try #require(Region(rawValue: "us-HI"))
+        let cache = RegionOutlinePathCache()
+        let stamp = await cache.path(for: hawaii, resolution: .small)
+        #expect(cache.cachedPickerPath(for: hawaii) == nil)
+        let icon = await cache.pickerPath(for: hawaii)
+        #expect(cache.cachedPickerPath(for: hawaii) == icon)
+        let outlines = await RegionGeometryCatalog.displayOutlines(for: hawaii)
+        let islands = outlines.filter { outline in
+            outline.coordinates.contains { $0.longitude >= -161 }
+        }
+        #expect(islands.allSatisfy { $0.coordinates.allSatisfy { $0.longitude >= -161 } })
+        let projection = try #require(RegionArtworkProjection(outlines: islands))
+        #expect(icon.contains(projection.point(for: .init(latitude: 22.07, longitude: -159.5))))
+        #expect(icon.contains(projection.point(for: .init(latitude: 19.6, longitude: -155.5))))
+        #expect(icon.boundingRect.width < stamp.boundingRect.width)
+        let repeated = await cache.path(for: hawaii, resolution: .small)
+        #expect(repeated == stamp)
+    }
+
     @Test func otherRegionHasNoPath() async {
         let cache = RegionOutlinePathCache()
         let path = await cache.path(for: .other, resolution: .full)

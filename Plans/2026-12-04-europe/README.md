@@ -8,6 +8,8 @@ Where offers the 12 countries as individual choices. [Overture Maps 2026-11-18.0
 
 On December 4, 2026 the owner requested a plan and a comparison following [Canadian coverage](../2026-11-22-north-american-regions/README.md). The owner then selected Overture and clarified the App Store goal. The three review comments on PR #655 are incorporated below. See the [source evaluation](01-boundary-evidence.md) and [country rollout](02-country-support.md) for [STU-363](https://linear.app/kve/issue/STU-363). The owner authorized execution on PR #655 on December 4. Reviewed the checkout and feedback at `eb5a2acdf`. Plan 01 passed with the [November evidence](evidence/README.md). The country implementation is in [PR #655](https://github.com/kyleve/Stuff/pull/655). Plan 02 is blocked on physical device and release acceptance. Continue at its [verification handoff](02-country-support.md#verification-handoff).
 
+The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. [PR #657](https://github.com/kyleve/Stuff/pull/657) delivers that step above #655. Plan 02 still owns device and distribution checks. See [STU-366](https://linear.app/kve/issue/STU-366).
+
 ## Coverage
 
 These are the agreed choices. Codes below identify the rows in the research sample. App IDs should be stable even if a publisher changes its identifiers.
@@ -58,6 +60,7 @@ Copying Canada literally would make Germany a grouping row and remove the desire
 | R-02 | Offer all 12 as ordinary regions. Keep one automatic winner per fix, confidence against the same set, unique days, explicit overrides and read-only Elsewhere. | 01 | [Release](02-country-support.md) |
 | R-03 | Support selection in onboarding and Settings, manual logging, correction, planning, intents, artwork, welcomes and reports. Keep five picks, search and existing US/Canada group behavior. | 01, 02 | [Release](02-country-support.md) |
 | R-04 | Remove the EU ID, outline and default. Keep California and New York as the fallback, retain other saved picks and GPS, and protect new IDs across account, widget and backup readers. | 02 | [Release](02-country-support.md) |
+| R-05 | Distinguish mapped choices by their silhouettes across region pickers. Preserve names, selection and saved appearance. | 01, 02 | [Pickers](03-picker-outlines.md) |
 
 ## Limits
 
@@ -95,7 +98,8 @@ Revisit only the failing requirement. The first alternative to investigate is [E
 ## Execution order and horizon
 
 1. [Validate Overture for the App Store](01-boundary-evidence.md). Resolve the common feasibility risk without shipping IDs. The experiment is complete.
-2. [Ship country support](02-country-support.md). This is the current planning horizon. Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
+2. [Ship country support](02-country-support.md). Use the measured source and distribution path from 01. Keep the country list and experience fixed unless the owner changes them.
+3. [Show picker silhouettes](03-picker-outlines.md) using the artwork from 02. Delivered in [PR #657](https://github.com/kyleve/Stuff/pull/657).
 
 ## Questions and resolutions
 
@@ -115,6 +119,7 @@ The owner clarified the product scope on December 4, 2026. The recommendation on
 - **Q-08 · closed**. The owner approved preserving the [measured overlaps](evidence/README.md) with existing caller priority. Keep a stable catalog order for production and reject unreviewed overlaps or gaps. A changed tracked set can change the winning country. This applies to R-01 and R-02.
 - **Q-09 · closed**. The owner revised Q-01 during execution to include all Spanish components (R-01). Both decisions are reflected in the release checks. No other exclusions changed.
 - **Q-10 · closed**. The owner chose preferred artwork frames for Portugal and Spain (R-03). Widen the watermark for outlying visits when showing recorded dots. Keep the same country, full map and tracking geometry. The [execution log](02-country-support.md#execution-log) records the component check.
+- **Q-11 · closed**. After reviewing the picker snapshots, the owner chose silhouettes for every mapped picker row, including customized regions. Implement and show snapshots in a stacked PR (R-05, plan 03). Other and non-picker appearances stay unchanged.
 
 ## Plan review and delivery
 
