@@ -34,7 +34,7 @@
     "bundleIdentifier": "com.stuff.mrreview",
     "sourceDirectory": "MrReview",
     "site": {
-      "subtitle": "Read and compare plan revisions."
+      "subtitle": "Review plans and pull requests from your phone."
     },
     "bundlePath": "Payload/MrReview.app",
     "signedExtensions": [],
