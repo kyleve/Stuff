@@ -1,5 +1,18 @@
 # GitHub workflow: stacks
 
+## When later work replaces an earlier implementation
+
+Before requesting review, check whether a later PR removes behavior an earlier
+open PR asks someone to review. If so, follow the authorization rule below
+and redistribute the work. Remove the obsolete path and any tests or snapshots
+specific to it. Put the replacement and relevant regression coverage in the
+first PR that delivers it. Keep independently useful changes in separate,
+working PRs.
+
+Check existing feedback before moving code. Update affected PR descriptions
+so reviewers can find moved work and outstanding questions. Compare the old
+and new stack tips to catch accidental changes, then verify each affected PR.
+
 ## Creating and maintaining stacked PRs
 
 Treat a stack as one dependency chain even when the requested PR is near its
@@ -40,10 +53,10 @@ it.
   active chain. Use `gh stack sync` for the routine fetch/reconcile/rebase/push
   flow after trunk or remote stack state changes. It never opens missing PRs,
   so use `submit --auto --open` when the stack gains a new PR.
-- Rebase from that first affected branch through the stack with `gh stack
-  rebase --no-trunk --upstack`. This rewrites upstack branches, so obtain user
-  authorization before doing it unless their request already explicitly covers
-  repairing or updating the full stack.
+- Before rewriting the stack, obtain user authorization unless their request
+  already explicitly covers repairing or updating the full stack. To rebase
+  from the first affected branch without updating trunk, use
+  `gh stack rebase --no-trunk --upstack`.
 - Resolve conflicts on the slice that introduced the affected code. Preserve
   both downstack fixes and the slice's intended addition. Do not accept one
   side wholesale merely to finish the rebase. Re-record snapshot references
