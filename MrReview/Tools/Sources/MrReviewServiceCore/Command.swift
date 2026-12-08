@@ -178,8 +178,10 @@ public enum HostCommand {
                         "Mr Review is ready. Use ./mr-review pair to connect. Stop with Ctrl-C.\n"
                             .utf8,
                     ))
-                    try await gracefulShutdown()
                 }
+                // Only the binding wait needs cancellation. Wrapping gracefulShutdown()
+                // too can cancel its waiter before it receives the same shutdown signal.
+                try await gracefulShutdown()
             }
             var listeners: [any Service] = try [
                 Listener(library: library, route: .local(port, identity)).application(

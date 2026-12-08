@@ -69,7 +69,7 @@ class CommandTest
     output.strip
   end
 
-  def start(*options)
+  def launch_until_ready(*options)
     @log = File.join(File.dirname(@checkout), "service-#{@logs.length}.log")
     @logs << @log
     @pid = Process.spawn(@env, COMMAND, @checkout, 'serve', '--port', @port.to_s, *options, out: @log, err: [:child, :out])
@@ -82,6 +82,10 @@ class CommandTest
         sleep 0.05
       end
     end
+  end
+
+  def start(*options)
+    launch_until_ready(*options)
     status = command('status')
     check(status.start_with?('ready'), 'Readiness was published too early')
     @build = status[/build (\S+)/, 1]
@@ -315,6 +319,9 @@ class CommandTest
       command('link', "Plans/#{PLAN}/README.md", success: false)
     end
     @env['MR_REVIEW_HOME'] = first_home
+    # Stop as soon as readiness is announced, before a status round trip.
+    launch_until_ready
+    stop
     start
     result, error, status = Open3.capture3(@env, WRAPPER, '--checkout', @checkout, 'list', chdir: @checkout)
     check(status.success? && JSON.parse(result).length == 2, "Trusted wrapper failed: #{error}")
@@ -484,6 +491,7 @@ class CommandTest
     command('maintenance', 'resume', "Plans/#{PLAN}", '--pause', pause)
     check(JSON.parse(command('read', PLAN)).dig('content', 'pages', 0, 'title') == 'Revised', 'Resume failed')
     check(!File.exist?(@marker), 'Untrusted checkout executable ran')
+    stop
     puts 'Mr Review command and transport checks passed.'
   ensure
     stop
