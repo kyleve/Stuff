@@ -23,6 +23,7 @@ extension Library {
         for summary in summaries where !summary.paused && !summary.digest.isEmpty {
             guard let review = ledger.reviews[.plan(summary.id)],
                   review.inventory?.planDigest != summary.digest else { continue }
+            let documents = try checkout(id: summary.worktree).documents
             let snapshot = try documents.read(series: summary.series)
             guard snapshot.content.digest == summary.digest,
                   try documents.seriesIdentity(series: summary.series) == summary.seriesIdentity,
@@ -134,7 +135,7 @@ extension Library {
                 )
             case let .plan(page):
                 let series = try selected(page.reviewID, token: token)
-                let live = try documents.read(series: series)
+                let live = try snapshot(series: series, revision: nil)
                 let livePage = ReviewDestination(
                     reviewID: page.reviewID,
                     pageID: live.content.pages.first?.id ?? page.pageID,

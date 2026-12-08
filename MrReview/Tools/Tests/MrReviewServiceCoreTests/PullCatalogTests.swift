@@ -157,6 +157,7 @@ struct CatalogFixture {
 
     init(
         github: GitHubPulls,
+        discussionClient: GitHubDiscussion = GitHubDiscussion(),
         model: (any AnswerModel)? = nil,
         transfer: any PullGitTransfer = GitHubTransfer(),
     ) async throws {
@@ -182,6 +183,7 @@ struct CatalogFixture {
             identity: identity,
             initialPort: 8787,
             model: model,
+            discussionClient: discussionClient,
             github: github,
             transfer: transfer,
         )

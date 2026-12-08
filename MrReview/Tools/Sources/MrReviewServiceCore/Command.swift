@@ -29,6 +29,7 @@ public enum HostCommand {
     static func execute(_ args: [String], installation: Installation) async throws -> Data? {
         let command: LocalCommand
         switch args.first {
+            case "worktree": command = try .worktree(WorktreeCommand(args))
             case "repository", "plan", "pull": command = try .catalog(PullCatalogCommand(args))
             case "code-recover":
                 guard args
@@ -50,7 +51,22 @@ public enum HostCommand {
                     args[3] == "remove" ? nil : args[3],
                 ))
             case "rules": command = try .catalog(.rules(PullRuleCommand(args)))
-            case "maintenance": command = try .maintenance(MaintenanceCommand(args))
+            case "maintenance", "read":
+                var local = args
+                let worktree: UUID?
+                if args.dropLast().last == "--worktree" {
+                    guard let id = UUID(uuidString: args.last ?? "") else { throw Access.invalid }
+                    local.removeLast(2)
+                    worktree = id
+                } else {
+                    worktree = nil
+                }
+                if args.first == "maintenance" {
+                    command = try .maintenance(MaintenanceCommand(local), worktree: worktree)
+                } else {
+                    guard local.count == 2 else { throw Access.invalid }
+                    command = .read(local[1], worktree: worktree)
+                }
             case "agent": return try await AgentCommand.run(args, installation: installation)
             case "clearance": return try ClearanceCommand.run(args, installation: installation)
             case "batch": return try BatchCommand.run(args, checkout: installation.checkout)
@@ -124,7 +140,6 @@ public enum HostCommand {
             case "status" where args.count == 1: command = .status
             case "list" where args.count == 1: command = .list
             case "devices" where args.count == 1: command = .devices
-            case "read" where args.count == 2: command = .read(args[1])
             case "revoke" where args.count == 2: command = .revoke(args[1])
             case "pair" where args == ["pair"] || args == ["pair", "--local"]:
                 FileHandle.standardError.write(Data(
@@ -136,8 +151,19 @@ public enum HostCommand {
                 guard args.count >= 2 else { throw Access.invalid }
                 let options = try Options(
                     args.dropFirst(2),
-                    allowed: ["--section", "--revision", "--from", "--thread", "--note"],
+                    allowed: [
+                        "--section",
+                        "--revision",
+                        "--from",
+                        "--thread",
+                        "--note",
+                        "--worktree",
+                    ],
                 )
+                let worktree = try options["--worktree"].map { raw in
+                    guard let id = UUID(uuidString: raw) else { throw Access.invalid }
+                    return id
+                }
                 command = .link(
                     args[1],
                     section: options["--section"],
@@ -145,6 +171,7 @@ public enum HostCommand {
                     from: options["--from"],
                     thread: options["--thread"],
                     note: options["--note"],
+                    worktree: worktree,
                 )
             case "discussion", "guidance":
                 return try DiscussionCommand.run(args, checkout: installation.checkout)

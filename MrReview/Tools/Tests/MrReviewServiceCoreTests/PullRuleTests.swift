@@ -33,7 +33,10 @@ final class RuleFixture {
         catalog.token
     }
 
-    init(model: (any AnswerModel)? = nil) async throws {
+    init(
+        model: (any AnswerModel)? = nil,
+        discussionClient: GitHubDiscussion = GitHubDiscussion(),
+    ) async throws {
         let git = try GitFixture()
         try FileManager.default.createDirectory(
             at: git.tree.checkout.appending(path: ".mrreview"),
@@ -63,6 +66,7 @@ final class RuleFixture {
         }
         catalog = try await CatalogFixture(
             github: github,
+            discussionClient: discussionClient,
             model: model,
             transfer: FixtureTransfer(source: git.tree.checkout, media: Data()),
         )

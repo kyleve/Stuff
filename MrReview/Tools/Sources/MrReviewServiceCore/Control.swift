@@ -5,11 +5,12 @@ import MrReviewAPI
 /// Only the local operator can issue pairing codes. Keep this protocol entirely off
 /// the paired listener, even for requests from loopback.
 enum LocalCommand: Codable, Sendable {
-    case maintenance(MaintenanceCommand)
+    case maintenance(MaintenanceCommand, worktree: UUID? = nil)
+    case worktree(WorktreeCommand)
     case catalog(PullCatalogCommand)
     case status
     case list
-    case read(String)
+    case read(String, worktree: UUID? = nil)
     case pair(local: Bool)
     case devices
     case revoke(String)
@@ -20,6 +21,7 @@ enum LocalCommand: Codable, Sendable {
         from: String?,
         thread: String?,
         note: String?,
+        worktree: UUID? = nil,
     )
 }
 

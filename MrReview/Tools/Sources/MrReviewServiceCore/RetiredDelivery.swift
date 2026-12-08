@@ -24,8 +24,9 @@ extension Library {
         guard let source = state.pulls?.repositories[current.name.lowercased()]
         else { throw Access.stale }
         let lane = Self.deliveryLane(source, id.number)
-        guard codeBusy.insert(lane).inserted else { throw Access.stale }
-        defer { codeBusy.remove(lane) }
+        guard codeBusy[lane] == nil else { throw Access.stale }
+        codeBusy[lane] = .inspect
+        defer { codeBusy[lane] = nil }
         let client = discussionClient
         var results = [CodeSubmission]()
         for old in retiredHolds(source, id.number) {

@@ -99,6 +99,8 @@ public struct PullDestination: Hashable, Codable, Sendable {
 /// Repository setup stays on the local command socket. Paired devices may change private review
 /// state.
 public enum PullQuery: Codable, Sendable {
+    case verifyAlert(String)
+    case inbox(InboxRequest)
     case validate(PullAssociation, reviewID: String)
     case code(PullDestination, CodeOperation)
     case progress(ProgressQuery)

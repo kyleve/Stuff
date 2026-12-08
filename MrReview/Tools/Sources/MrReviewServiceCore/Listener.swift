@@ -199,6 +199,14 @@ struct Listener: Sendable {
                         )
                         return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
                 }
+            case let .verifyAlert(id): return try await Self.json(library.verifyAlert(
+                    id,
+                    token: token,
+                ))
+            case let .inbox(request): return try await Self.json(library.inbox(
+                    request,
+                    token: token,
+                ))
             case .ruleVersion: return try await Self.json(library.ruleVersion(token: token))
             case let .rules(target, preview):
                 return try await Self.json(library.pullRules(

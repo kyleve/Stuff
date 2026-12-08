@@ -1,7 +1,28 @@
 import Foundation
 import MrReviewAPI
 
+/// A persisted intent needs recovery only after its own writer stops.
+/// Reading or reconciling another operation on the same PR cannot hide it.
+enum CodeActivity: Equatable {
+    case inspect
+    case submit(UUID)
+    case thread(UUID)
+}
+
 extension Library {
+    func questions(_ record: CodeJournal) -> [CodeExchange] {
+        record.questions.map { entry in
+            if entry.issue == nil, entry.answer == nil, codeTasks[entry.id] == nil {
+                return CodeExchange(
+                    question: entry.question,
+                    answer: nil,
+                    issue: "The mini restarted. Ask again to start a new request.",
+                )
+            }
+            return entry
+        }
+    }
+
     static func codeKey(_ repository: PullRepository, _ number: Int) -> String {
         "pull/" + repository.registration.uuidString + "/" + String(number)
     }
@@ -96,21 +117,11 @@ extension Library {
         func workspace() throws -> Data {
             guard try pullSource(id: id, token: token) == source else { throw Access.stale }
             let record = codeJournal(key)
-            let exchanges = record.questions.map { entry in
-                if entry.issue == nil, entry.answer == nil, codeTasks[entry.id] == nil {
-                    return CodeExchange(
-                        question: entry.question,
-                        answer: nil,
-                        issue: "The mini restarted. Ask again to start a new request.",
-                    )
-                }
-                return entry
-            }
             return try encoder.encode(CodeWorkspace(
                 drafts: record.drafts.values
                     .sorted { $0.version.uuidString < $1.version.uuidString },
                 origins: codeOrigins(pin, source: source).map(\.0),
-                questions: exchanges,
+                questions: questions(record),
                 feedback: record.feedback,
                 issue: retiredHolds(enabled, id.number).isEmpty ? record.issue :
                     "An earlier registration has an unfinished GitHub review. Inspect it on the mini with code-recover before submitting.",
@@ -138,9 +149,9 @@ extension Library {
                 try await checkedAnchor(question.anchor, source: source, token: token)
                 try await askCode(question, source: source, token: token)
             case .read:
-                if !codeBusy.contains(lane) {
-                    codeBusy.insert(lane)
-                    defer { codeBusy.remove(lane) }
+                if codeBusy[lane] == nil {
+                    codeBusy[lane] = .inspect
+                    defer { codeBusy[lane] = nil }
                     do {
                         let feedback = try await codeFeedback(enabled, id: id, token: token)
                         var record = codeJournal(key)
@@ -180,8 +191,12 @@ extension Library {
                 return try encoder.encode(preview)
             case let .submit(operationID, preview):
                 guard client.writesEnabled, preview.comparison == destination.comparison,
-                      codeBusy.insert(lane).inserted else { throw Access.stale }
-                defer { codeBusy.remove(lane) }
+                      codeBusy[lane] == nil else { throw Access.stale }
+                codeBusy[lane] = .submit(operationID)
+                defer {
+                    codeBusy[lane] = nil
+                    notify(changed: true)
+                }
                 var record = codeJournal(key)
                 guard retiredHolds(enabled, id.number).isEmpty else { throw Access.stale }
                 if let existing = record.submissions.first(where: { $0.id == operationID }) {
@@ -206,8 +221,9 @@ extension Library {
                     token: token,
                 )
             case let .confirmDiscard(operationID):
-                guard codeBusy.insert(lane).inserted else { throw Access.stale }
-                defer { codeBusy.remove(lane) }
+                guard codeBusy[lane] == nil else { throw Access.stale }
+                codeBusy[lane] = .inspect
+                defer { codeBusy[lane] = nil }
                 guard let original = codeJournal(key).submissions
                     .first(where: { $0.id == operationID }) else { throw Access.missing }
                 let confirmed = try await codeWork.run { try client.confirmDiscard(
@@ -221,8 +237,9 @@ extension Library {
                 record.submissions[i] = confirmed
                 try saveCode(key, record)
             case let .reconcile(operationID):
-                guard codeBusy.insert(lane).inserted else { throw Access.stale }
-                defer { codeBusy.remove(lane) }
+                guard codeBusy[lane] == nil else { throw Access.stale }
+                codeBusy[lane] = .inspect
+                defer { codeBusy[lane] = nil }
                 let feedback = try await codeFeedback(enabled, id: id, token: token)
                 var record = codeJournal(key)
                 if let i = record.submissions.firstIndex(where: { $0.id == operationID }) {
@@ -237,8 +254,12 @@ extension Library {
                 try saveCode(key, record)
             case let .thread(operationID, thread, resolve):
                 guard client.writesEnabled,
-                      codeBusy.insert(lane).inserted else { throw Access.stale }
-                defer { codeBusy.remove(lane) }
+                      codeBusy[lane] == nil else { throw Access.stale }
+                codeBusy[lane] = .thread(operationID)
+                defer {
+                    codeBusy[lane] = nil
+                    notify(changed: true)
+                }
                 if codeJournal(key).actions
                     .contains(where: { $0.id == operationID })
                 {
@@ -283,7 +304,7 @@ extension Library {
         let client = discussionClient
         try Task.checkCancellation()
         guard try pullSource(id: id, token: token) == enabled.source,
-              codeBusy.contains(Self.deliveryLane(enabled, id.number)) else { throw Access.stale }
+              codeBusy[Self.deliveryLane(enabled, id.number)] != nil else { throw Access.stale }
         return try await PullWork().run { try client.perform(intent) }
     }
 

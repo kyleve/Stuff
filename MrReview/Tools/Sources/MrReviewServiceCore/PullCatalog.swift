@@ -170,6 +170,7 @@ extension PullListing {
 }
 
 struct PullObservation {
+    var checked = Date()
     var latest: PullListing?
     var nextCheck = ContinuousClock.now
     var pending: Task<Void, Never>?

@@ -1,0 +1,261 @@
+import Foundation
+import MrReviewAPI
+
+struct InboxProbe: Sendable {
+    let source: PullRepository
+    let number: Int
+    let membership: Bool
+}
+
+/// Give the first page its open PRs immediately. Check one conversation at
+/// a time off the library executor. Multiple windows share this queue. No
+/// probe fetches a patch, creates a plan binding or changes a submission.
+extension Library {
+    func scheduleInbox(_ probes: [InboxProbe], token: String) {
+        guard inboxTask == nil,!probes.isEmpty else { return }
+        inboxTask = Task {
+            defer { inboxTask = nil }
+            for probe in probes {
+                guard !Task.isCancelled,!isStopped else { return }
+                // A notification tap or snooze can already be checking this PR.
+                // A queued background probe must not supersede that confirmation.
+                guard inboxChecks[Self.codeKey(probe.source, probe.number)] == nil else { continue }
+                do { try await checkInbox(probe, token: token) }
+                catch {
+                    if (try? authorize(token)) == nil {
+                        return
+                    }
+                    diagnostics.record(.scanFailed, .zero)
+                }
+            }
+        }
+    }
+
+    func checkInbox(_ probe: InboxProbe, token: String) async throws {
+        let id = PullID(repository: probe.source.name, number: probe.number)
+        guard try pullSource(id: id, token: token) == probe.source else { throw Access.stale }
+        let repository = try enabled(id.repository)
+        let key = Self.codeKey(probe.source, id.number)
+        // A targeted confirmation can overtake the periodic probe. Only the
+        // newest read for this exact registration may update its private cache.
+        let request = UUID()
+        inboxChecks[key] = request
+        defer {
+            if inboxChecks[key] == request {
+                inboxChecks.removeValue(forKey: key)
+            }
+        }
+        let client = discussionClient
+        let metadata: PullMetadata?
+        let feedback: CodeFeedback?
+        var unavailable = false
+        do {
+            metadata = probe.membership ? try await pullMetadata(id: id, token: token) : nil
+        } catch {
+            handleDenial(error, source: probe.source)
+            unavailable = (error as? Access) == .missing
+            metadata = nil
+        }
+        guard inboxChecks[key] == request,
+              try pullSource(id: id, token: token) == probe.source else { throw Access.stale }
+        do {
+            if unavailable {
+                feedback = nil
+            } else {
+                feedback = try await inboxWork.run { try client.read(
+                    repository,
+                    number: id.number,
+                ) }
+            }
+        } catch {
+            handleDenial(error, source: probe.source)
+            unavailable = (error as? Access) == .missing
+            feedback = nil
+            // A missing PR can also appear as an incomplete discussion page.
+            // Distinguish an explicit loss of access from a transient outage
+            // before showing any previously known private details.
+            if !unavailable {
+                do { _ = try await pullMetadata(id: id, token: token) }
+                catch { unavailable = (error as? Access) == .missing }
+            }
+        }
+        guard inboxChecks[key] == request,
+              try pullSource(id: id, token: token) == probe.source else { throw Access.stale }
+        try Task.checkCancellation()
+        var next = state
+        var inbox = next.inbox ?? InboxState()
+        var detail = inbox.details[key] ?? InboxDetail()
+        let now = Date()
+        if let metadata {
+            detail.summary = metadata.summary
+            detail.stack = metadata.stack
+            detail.stackIssue = metadata.issue
+            detail.membershipChecked = now
+        } else if probe.membership {
+            detail.stack = []
+            detail.stackIssue = "Stack membership could not be verified."
+            detail.membershipChecked = nil
+        }
+        if let feedback {
+            detail.feedback = feedback
+            detail.checked = now
+        }
+        detail.failed = feedback == nil || (probe.membership && metadata == nil) ? now : nil
+        detail.inaccessible = unavailable || (detail.inaccessible && feedback == nil)
+        if unavailable {
+            detail.feedback = nil
+        }
+        inbox.details[key] = detail
+        next.inbox = inbox
+        try store.save(next)
+        notify(changed: true)
+    }
+
+    /// Also inspect closed reviews that still have private work or a decision.
+    /// Never expand discovery beyond the explicitly enabled registrations.
+    func inboxRepository(
+        _ listing: PullListing,
+        now: Date,
+        state inbox: inout InboxState,
+        projection: inout InboxProjection,
+    ) throws -> [InboxProbe] {
+        let source = listing.repository
+        let enabledRepository = try enabled(source.name)
+        let registration = source.registration
+        let stale = listing.issue != nil
+        if let issue = listing.issue {
+            var message = "\(source.name) · \(issue)"
+            if let last = inbox.listings[registration]?.checked {
+                message += " Last verified \(last.formatted())."
+            }
+            projection.issues.append(message)
+        } else {
+            let checked = pullObservations[registration]?.checked ?? now
+            inbox.listings[registration] = InboxListing(pulls: listing.pulls, checked: checked)
+        }
+        let open = inbox.listings[registration]?.pulls ?? []
+        let summaries = Dictionary(uniqueKeysWithValues: open.map { ($0.id.number, $0) })
+        var numbers = Set(summaries.keys)
+        for key in Set(inbox.details.keys).union(state.code?.keys.map(\.self) ?? []) {
+            guard let suffix = key.split(separator: "/").last, let number = Int(suffix),
+                  Self.codeKey(source, number) == key else { continue }
+            numbers.insert(number)
+        }
+        var details = [Int: InboxDetail]()
+        for number in numbers {
+            details[number] = inbox.details[Self.codeKey(source, number)]
+        }
+        let groups = stale ? [:] : try InboxStack.groups(
+            repository: source,
+            open: open,
+            details: details,
+        )
+        var probes = [InboxProbe]()
+        for number in numbers.sorted() {
+            let key = Self.codeKey(source, number)
+            let summary = summaries[number]
+            let detail = details[number] ?? InboxDetail()
+            let id = PullID(repository: source.name, number: number)
+            let title = summary?.title ?? detail.summary?.title ?? "Pull request #\(number)"
+            let label = "\(source.name) #\(number)"
+            let lastAttempt = detail.failed ?? detail.checked ?? .distantPast
+            let interval: TimeInterval = summary == nil ? 1800 : 180
+            // A listing can lag a newer metadata read. Avoid refreshing it
+            // repeatedly while the repository catalog catches up.
+            let changed = summary != nil && summary != detail.summary && now
+                .timeIntervalSince(lastAttempt) >= 15
+            let refreshMembership = changed || now
+                .timeIntervalSince(detail.membershipChecked ?? .distantPast) >= 900
+            var journal = state.code?[key] ?? CodeJournal()
+            if let saved = detail.feedback,
+               (journal.feedback?.refreshed ?? .distantPast) < saved.refreshed
+            {
+                journal.feedback = saved
+            }
+            journal.questions = questions(journal)
+            let lane = Self.deliveryLane(enabledRepository, number)
+            let failed = detail.failed != nil
+            let expired = now
+                .timeIntervalSince(journal.feedback?.refreshed ?? .distantPast) >= interval
+            let reasons = try InboxCodeReasons(
+                repository: source,
+                id: id,
+                title: title,
+                stale: stale || failed || expired,
+            ).facts(journal, active: codeBusy[lane])
+            let outstanding = reasons.contains { $0.section != .activity }
+            guard summary != nil || outstanding else { continue }
+            if !stale,
+               now
+                   .timeIntervalSince(lastAttempt) >= (failed ? 60 : interval) ||
+                   (changed && !failed)
+            {
+                probes.append(InboxProbe(
+                    source: source,
+                    number: number,
+                    membership: refreshMembership || detail.inaccessible,
+                ))
+            }
+            if detail.inaccessible {
+                projection.issues
+                    .append("\(source.name) · A previously selected PR is unavailable.")
+                continue
+            }
+            if failed {
+                var message = "\(label) · Discussion refresh incomplete."
+                if let last = journal.feedback?
+                    .refreshed
+                {
+                    message += " Last verified \(last.formatted())."
+                }
+                projection.issues.append(message)
+            }
+            if expired || stale || failed {
+                projection.pendingDiscussions.append(id)
+            }
+            if expired {
+                if journal.feedback == nil {
+                    projection.baselinePending = true
+                }
+                if !failed, !stale {
+                    projection.issues.append("\(label) · Checking discussion.")
+                }
+            }
+            if !stale, groups[number] == nil, detail.stackIssue == nil, !detail.stack.isEmpty,
+               summary != nil
+            {
+                projection.issues
+                    .append(
+                        "\(label) · The stack no longer matches the open PRs. Showing this PR separately.",
+                    )
+            }
+            if let issue = detail.stackIssue,
+               summary != nil
+            {
+                projection.issues.append("\(label) · \(issue)")
+            }
+            projection.facts += reasons
+            guard let summary else { continue }
+            // A failed listing leaves the last verified inventory in place.
+            // Changing its count to unknown would cancel an unchanged snooze.
+            let count = remaining(source: source, summary: summary)
+            guard count != 0 || stale else { continue }
+            let reason = count == nil ? "Inventory uninspected" : "Files remaining"
+            let version = try inboxDigest([inboxDigest(summary), String(count ?? -1)])
+            try projection.facts.append(InboxFact(
+                key: [key, "ready"],
+                version: version,
+                section: .ready,
+                source: label,
+                title: title,
+                reason: summary.draft ? "Draft · " + reason : reason,
+                target: .pull(id, registration: registration),
+                remaining: count,
+                stackID: groups[number]?.id,
+                position: groups[number]?.position,
+                stale: stale,
+            ))
+        }
+        return probes
+    }
+}

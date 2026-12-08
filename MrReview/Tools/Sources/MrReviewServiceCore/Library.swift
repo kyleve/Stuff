@@ -24,9 +24,14 @@ actor Library {
     nonisolated let diagnostics: Diagnostics
     let codeWork = PullWork()
     var codeTasks = [UUID: Task<Void, Never>]()
-    var codeBusy = Set<String>()
+    var codeBusy = [String: CodeActivity]()
     let discussionClient: GitHubDiscussion
+    let inboxWork = PullWork()
+    var inboxTask: Task<Void, Never>?
+    var inboxChecks = [String: UUID]()
     let pullWork: PullWork
+    var worktreeDocuments = [UUID: PlanLibrary]()
+    var worktreeIssues = [UUID: String]()
     let documents: PlanLibrary
     let store: Checkpoints
     let model: (any AnswerModel)?
@@ -94,6 +99,7 @@ actor Library {
     }
 
     func shutdown() {
+        inboxTask?.cancel()
         for task in codeTasks.values {
             task.cancel()
         }
@@ -111,12 +117,45 @@ actor Library {
         try refresh(proposed: state)
     }
 
-    private func refresh(proposed: LibraryState) throws {
+    func refresh(proposed: LibraryState) throws {
         guard !stopped else { throw Access.unavailable }
         let started = ContinuousClock.now
         stale = true
         var next = proposed
-        var registrations: [String: Registration] = [:]
+        next.registrations = [:]
+        let (inventory, issues) = try scanWorktrees(&next)
+        if listening {
+            reconcileAnswers(&next)
+        }
+        try observePlanProgress(inventory, in: &next)
+        try publish(next, inventory: inventory)
+        let changed = worktreeIssues != issues
+        worktreeIssues = issues
+        worktreeDocuments = worktreeDocuments
+            .filter { id, _ in next.worktrees?.contains(where: { $0.id == id }) == true }
+        if changed {
+            notify(changed: true)
+        }
+        scheduleAnswer()
+        lastRefresh = Date()
+        stale = false
+        diagnostics.record(.reconciled, started.duration(to: .now))
+    }
+
+    func scan(
+        _ source: PlanCheckout,
+        registrations: inout [String: Registration],
+    ) throws -> [ReviewSummary] {
+        let documents = source.documents
+        let installation = source.installation
+        var existing = [String: Registration]()
+        for (key, registration) in state.registrations {
+            guard let name = key.split(separator: "/").last else { continue }
+            let series = String(name)
+            if source.key(series) == key {
+                existing[series] = registration
+            }
+        }
         var inventory: [ReviewSummary] = []
         let listings: [String: SeriesListing]
         do {
@@ -124,21 +163,24 @@ actor Library {
         } catch {
             // A branch change can stop the scan before normal reconciliation.
             // Stop any current turn as soon as its checkout becomes uncertain.
-            runningAnswer?.task.cancel()
+            if source.selection == nil {
+                runningAnswer?.task.cancel()
+            }
             throw error
         }
         // A repair can temporarily remove even README.md. Keep the exact old
         // registration in the inventory so clients retain pending drafts. The
         // pause outlives both the service and its disposable private store.
-        for series in Set(listings.keys).union(state.registrations.keys).sorted() {
+        for series in Set(listings.keys).union(existing.keys).sorted() {
             if try documents.isPaused(series: series) {
-                guard let retained = state.registrations[series] ?? listings[series].map({
+                guard let retained = existing[series] ?? listings[series].map({
                     Registration(identity: $0.identity, id: UUID().uuidString)
                 }) else { continue }
-                registrations[series] = retained
+                registrations[source.key(series)] = retained
                 inventory.append(ReviewSummary(
                     id: retained.id,
-                    title: series,
+                    title: source.title(series),
+                    worktree: source.selection?.id,
                     series: series,
                     digest: "",
                     issue: PlanLibrary.pausedMessage,
@@ -148,14 +190,14 @@ actor Library {
                 continue
             }
             guard let listing = listings[series] else { continue }
-            let registration: Registration = if let old = state.registrations[series],
+            let registration: Registration = if let old = existing[series],
                                                 old.identity == listing.identity
             {
                 old
             } else {
                 Registration(identity: listing.identity, id: UUID().uuidString)
             }
-            registrations[series] = registration
+            registrations[source.key(series)] = registration
             let history: ValidatedHistory?
             do {
                 history = try documents.reviewHistory(series: series)
@@ -174,7 +216,8 @@ actor Library {
             else { throw Access.stale }
             inventory.append(ReviewSummary(
                 id: registration.id,
-                title: listing.content?.pages.first?.title ?? series,
+                title: source.title(listing.content?.pages.first?.title ?? series),
+                worktree: source.selection?.id,
                 series: series,
                 digest: listing.content?.digest ?? "",
                 issue: listing.content == nil ? "Plan unavailable" : listing.content?.issues.first,
@@ -194,16 +237,7 @@ actor Library {
                 ),
             ).inventoryEntry)
         }
-        next.registrations = registrations
-        if listening {
-            reconcileAnswers(&next)
-        }
-        try observePlanProgress(inventory, in: &next)
-        try publish(next, inventory: inventory)
-        scheduleAnswer()
-        lastRefresh = Date()
-        stale = false
-        diagnostics.record(.reconciled, started.duration(to: .now))
+        return inventory
     }
 
     private func answerDigests(
@@ -212,8 +246,10 @@ actor Library {
     ) throws -> [String: String] {
         var digests: [String: String] = [:]
         for review in inventory {
-            let agent = state.registrations[review.series].flatMap {
-                model?.route(series: review.series, identity: $0.identity)?.publicAgent
+            let agent = state.registrations[review.series].flatMap { registration -> ReviewAgent? in
+                guard registration.id == review.id else { return nil }
+                return model?.route(series: review.series, identity: registration.identity)?
+                    .publicAgent
             }
             digests[review.id] = try (state.answers[review.id] ?? AnswerLedger())
                 .fingerprint(agent: agent)
@@ -302,10 +338,12 @@ actor Library {
     @discardableResult
     func selected(_ id: String, token: String) throws -> String {
         _ = try authorize(token)
-        guard let (series, registration) = state.registrations.first(where: { $0.value.id == id })
+        guard let (key, registration) = state.registrations.first(where: { $0.value.id == id })
         else {
             throw Access.missing
         }
+        let (source, series) = try plan(key)
+        let documents = source.documents
         if try documents.isPaused(series: series) {
             throw DiscussionError.damaged(PlanLibrary.pausedMessage)
         }
@@ -318,11 +356,13 @@ actor Library {
                 )
         }
         guard identity == registration.identity else { throw Access.missing }
-        return series
+        return key
     }
 
     func discussion(id: String, token: String, revision: String?) throws -> ReviewDiscussion {
-        let series = try selected(id, token: token)
+        let (source, series) = try plan(selected(id, token: token))
+        let documents = source.documents
+
         let result = try documents.discussion(series: series, revision: revision)
         _ = try selected(id, token: token)
         return result
@@ -333,7 +373,9 @@ actor Library {
         token: String,
         mutation: DiscussionMutation,
     ) throws -> DiscussionReceipt {
-        let series = try selected(id, token: token)
+        let (source, series) = try plan(selected(id, token: token))
+        let documents = source.documents
+
         if let association = mutation.association {
             do { try checkAssociation(association, reviewID: id, token: token) }
             catch {
@@ -388,7 +430,9 @@ actor Library {
     }
 
     func clearance(id: String, token: String) throws -> ReviewClearance {
-        let series = try selected(id, token: token)
+        let (source, series) = try plan(selected(id, token: token))
+        let installation = source.installation
+
         let report = try ClearanceReports.read(
             checkout: installation.checkout,
             home: installation.home,
@@ -399,7 +443,10 @@ actor Library {
     }
 
     func batch(id: String, token: String, requests: [String]) throws -> ReviewBatch {
-        let series = try selected(id, token: token)
+        let (source, series) = try plan(selected(id, token: token))
+        let installation = source.installation
+        let documents = source.documents
+
         let tree = ReviewTree(checkout: installation.checkout, series: series)
         let preview = try tree.previewBatch(library: documents, requestIDs: requests)
         try selected(id, token: token)
@@ -421,7 +468,9 @@ actor Library {
     }
 
     func history(id: String, token: String, digest: String?, after: String?) throws -> HistoryPage {
-        let series = try selected(id, token: token)
+        let (source, series) = try plan(selected(id, token: token))
+        let documents = source.documents
+
         guard after == nil || digest != nil else { throw Access.invalid }
         let history = try documents.reviewHistory(series: series)
         if let digest, history.digest != digest {
@@ -431,7 +480,9 @@ actor Library {
         return try HistoryPage(history.revisions, after: after)
     }
 
-    func snapshot(series: String, revision: String?) throws -> SeriesSnapshot {
+    func snapshot(series key: String, revision: String?) throws -> SeriesSnapshot {
+        let (source, series) = try plan(key)
+        let documents = source.documents
         guard let revision else { return try documents.read(series: series) }
         do { return try documents.read(series: series, revision: revision) }
         catch { throw Access.missing }
@@ -478,7 +529,8 @@ actor Library {
     func evidence(id: String, token: String, digest: String) async throws -> Asset {
         let series = try selected(id, token: token)
         let metadata = try evidenceMetadata(series: series, digest: digest)
-        let bytes = try documents.discussionEvidence(series: series, digest: digest)
+        let (source, name) = try plan(series)
+        let bytes = try source.documents.discussionEvidence(series: name, digest: digest)
         guard bytes.count == metadata.byteCount, bytes.count <= 16 * 1024 * 1024
         else { throw Access.missing }
         let result = try await preview(bytes, metadata: metadata)
@@ -491,7 +543,8 @@ actor Library {
     private func evidenceMetadata(series: String, digest: String) throws -> ReviewAsset {
         // Only a verified event can expose an image. Interrupted writes may
         // leave unreferenced bytes in review/evidence.
-        let snapshot = try documents.discussion(series: series)
+        let (source, name) = try plan(series)
+        let snapshot = try source.documents.discussion(series: name)
         let events = snapshot.threads.flatMap(\.events) + snapshot.guidance.flatMap(\.events)
         guard let asset = events.compactMap({ $0.context?.asset })
             .first(where: { $0.digest == digest })
@@ -524,8 +577,9 @@ actor Library {
             default: try refresh()
         }
         switch command {
-            case let .maintenance(action):
-                let result = try action.perform(documents)
+            case let .worktree(action): return try performWorktree(action)
+            case let .maintenance(action, worktree):
+                let result = try action.perform(checkout(id: worktree).documents)
                 if case .status = action {
                     return result
                 }
@@ -542,9 +596,12 @@ actor Library {
                 )
             case .list:
                 return try JSONEncoder().encode(summaries)
-            case let .read(series):
-                guard state.registrations[series] != nil else { throw Access.missing }
-                let snapshot = try documents.read(series: series)
+            case let .read(series, worktree):
+                let source = try checkout(id: worktree)
+                guard let registration = state.registrations[source.key(series)],
+                      try source.documents.seriesIdentity(series: series) == registration.identity
+                else { throw Access.missing }
+                let snapshot = try source.documents.read(series: series)
                 return try JSONEncoder().encode(LocalRead(
                     content: snapshot.content,
                     inputs: snapshot.inputs.mapValues(digest),
@@ -586,9 +643,10 @@ actor Library {
                 try publish(next, inventory: summaries)
                 scheduleAnswer()
                 return Data("Device revoked.".utf8)
-            case let .link(path, section, revision, from, thread, note):
+            case let .link(path, section, revision, from, thread, note, worktree):
                 let url = try planLink(
                     path: path,
+                    worktree: worktree,
                     section: section,
                     revision: revision,
                     from: from,
@@ -601,6 +659,7 @@ actor Library {
 
     func planLink(
         path: String,
+        worktree: UUID? = nil,
         section: String?,
         revision: String?,
         from: String?,
@@ -610,7 +669,10 @@ actor Library {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
         let series = String(parts[1])
-        guard let registration = state.registrations[series] else { throw Access.missing }
+        let source = try checkout(id: worktree)
+        let key = source.key(series)
+        let documents = try plan(key).source.documents
+        guard let registration = state.registrations[key] else { throw Access.missing }
         if let from, from == revision {
             throw Access.invalid
         }
@@ -624,8 +686,8 @@ actor Library {
                 throw Access.missing
             }
         }
-        let previous = try from.map { try snapshot(series: series, revision: $0).content }
-        let content = try snapshot(series: series, revision: revision).content
+        let previous = try from.map { try snapshot(series: key, revision: $0).content }
+        let content = try snapshot(series: key, revision: revision).content
         let logicalPath = parts.dropFirst(2).joined(separator: "/")
         // A deletion has a page only on the earlier side of a comparison.
         let target = content.pages.first { $0.path == logicalPath }

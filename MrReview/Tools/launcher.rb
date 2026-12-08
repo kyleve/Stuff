@@ -15,10 +15,14 @@ module MrReviewLauncher
                                      Serve HTTPS on 127.0.0.1 (default 8787)
                                      Optionally accept Tailscale Serve on a private Unix socket
     launch-agent [serve options]     Print a per-user launchd plist. See MrReview/Tools/Supervision.md
-    maintenance pause|status Plans/SERIES
+    maintenance pause|status Plans/SERIES [--worktree UUID]
                                      Pause before a multi-file repair or inspect its pause ID
-    maintenance resume Plans/SERIES --pause UUID
+    maintenance resume Plans/SERIES --pause UUID [--worktree UUID]
                                      Verify saved records and explicitly resume this pause
+    worktree list                     Inspect additional standalone plan checkouts and review IDs
+    worktree add LABEL ABSOLUTE_PATH  Share a worktree with all paired devices
+    worktree retire UUID [--confirm TOKEN]
+                                     Preview removal first, then use its confirmation token
     repository list                  List repositories shared with every paired device
     repository enable|retire OWNER/REPO
                                      Add or remove a GitHub source on this mini
@@ -37,7 +41,7 @@ module MrReviewLauncher
     devices                          List paired devices and their IDs
     revoke ID                        Revoke a device grant
     list                             Print the plan inventory as JSON
-    read SERIES                      Print a plan and its input inventory as JSON
+    read SERIES [--worktree UUID]    Print a plan and its input inventory as JSON
     prepare Plans/SERIES --out FILE [--reconcile]
                                      Compare exact inputs and save a private request
     record Plans/SERIES --request FILE --name TITLE --author NAME [--order IDS --base ID]
@@ -57,7 +61,7 @@ module MrReviewLauncher
     clearance inputs|check|watch|stop Plans/SERIES
     clearance sign-off|complete|prepare-push|verify Plans/SERIES
                                      Except inputs and stop, read private review JSON from stdin
-    link Plans/SERIES/PAGE.md [--section ANCHOR] [--revision ID] [--from ID] [--thread ID | --note ID]
+    link Plans/SERIES/PAGE.md [--worktree UUID] [--section ANCHOR] [--revision ID] [--from ID] [--thread ID | --note ID]
                                      Print a verified Mr Review destination
     export-drafts                    Print private draft versions as JSON while stopped
     reset --confirm [--discard-drafts]
@@ -121,12 +125,17 @@ module MrReviewLauncher
       (!flags['--acp'] || flags['--acp'].start_with?('/')) &&
         (!port || (port.match?(/\A[1-9]\d{0,4}\z/) && (1024..65_535).cover?(port.to_i)))
     when 'maintenance'
+      rest = rest[0...-2] if rest[-2] == '--worktree'
       (rest.length == 2 && %w[pause status].include?(rest.first)) ||
         (rest.length == 4 && rest.first == 'resume' && rest[2] == '--pause')
     when 'rules'
       (rest.length == 2 && rest.first == 'explain') ||
         (rest.first == 'preview' && rest[2] == '--base' && rest[3]&.match?(/\A[0-9a-f]{40}\z/) &&
           (rest.length == 4 || (rest.length == 5 && rest.last == '--head')))
+    when 'worktree'
+      rest == ['list'] ||
+        (rest.length == 3 && rest.first == 'add' && rest.last.start_with?('/')) ||
+        (rest.first == 'retire' && (rest.length == 2 || (rest.length == 4 && rest[2] == '--confirm')))
     when 'repository'
       rest == ['list'] || (rest.length == 2 && %w[enable retire].include?(rest.first))
     when 'plan'
@@ -149,7 +158,9 @@ module MrReviewLauncher
       rest.empty? || rest == ['--local']
     when 'status', 'list', 'devices', 'export-drafts'
       rest.empty?
-    when 'read', 'revoke'
+    when 'read'
+      !rest.first.to_s.empty? && (rest.length == 1 || (rest.length == 3 && rest[1] == '--worktree'))
+    when 'revoke'
       rest.length == 1 && !rest.first.empty?
     when 'history', 'check'
       rest.length == 1
@@ -186,7 +197,7 @@ module MrReviewLauncher
         false
       end
     when 'link'
-      options?(rest, %w[--section --revision --from --thread --note], [])
+      options?(rest, %w[--section --revision --from --thread --note --worktree], [])
     when 'reset'
       rest == ['--confirm'] || rest == %w[--confirm --discard-drafts]
     else

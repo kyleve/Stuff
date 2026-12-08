@@ -114,8 +114,11 @@ extension Library {
                     guard let series = state.registrations
                         .first(where: { $0.value.id == page.reviewID })?.key,
                         let registration = state.registrations[series],
-                        (try? documents.seriesIdentity(series: series)) == registration.identity,
-                        (try? documents.isPaused(series: series)) == false else { return nil }
+                        let (source, name) = try? plan(series),
+                        (try? source.documents.seriesIdentity(series: name)) == registration
+                            .identity,
+                          (try? source.documents.isPaused(series: name)) == false
+                    else { return nil }
                     if let association = page.association {
                         guard let source = try? enabled(association.id.repository).source,
                               !denied(source), source.registration == association.registration,

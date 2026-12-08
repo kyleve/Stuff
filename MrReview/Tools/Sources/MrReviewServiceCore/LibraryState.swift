@@ -23,6 +23,7 @@ extension ReviewSummary {
         return ReviewSummary(
             id: id,
             title: preview(title),
+            worktree: worktree,
             series: series,
             digest: digest,
             issue: issue.map(preview),
@@ -71,6 +72,7 @@ struct InventoryHistory: Codable, Equatable {
             ReviewSummary(
                 id: summary.id,
                 title: summary.title,
+                worktree: summary.worktree,
                 series: summary.series,
                 digest: summary.digest,
                 issue: summary.issue,
@@ -123,8 +125,10 @@ struct InventoryHistory: Codable, Equatable {
 }
 
 struct LibraryState: Codable, Equatable {
+    var worktrees: [RegisteredWorktree]?
     var progress: ProgressLedger?
     var code: [String: CodeJournal]?
+    var inbox: InboxState?
     var proposals: Set<ProposalEvidence>?
     let checkout: String
     var port: Int

@@ -3,7 +3,7 @@ import Foundation
 /// Stamp one coordinated set of app and host artifacts. This stays independent of the checkout
 /// being read.
 public enum ReviewBuild {
-    public static let id = "mr-review-0010"
+    public static let id = "mr-review-0011"
 }
 
 public enum BlockKind: String, Codable, Sendable {
@@ -178,6 +178,8 @@ public struct ReviewChanges: Codable, Hashable, Sendable {
 public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let title: String
+    /// Nil identifies the original service checkout. Never send its disk path.
+    public let worktree: UUID?
     public let series: String
     public let digest: String
     public let issue: String?
@@ -199,6 +201,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
     public init(
         id: String,
         title: String,
+        worktree: UUID? = nil,
         series: String,
         digest: String,
         issue: String? = nil,
@@ -215,6 +218,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
     ) {
         self.id = id
         self.title = title
+        self.worktree = worktree
         self.series = series
         self.digest = digest
         self.issue = issue

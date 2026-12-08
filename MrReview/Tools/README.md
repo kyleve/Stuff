@@ -1,6 +1,6 @@
 # Mr Review on the Mac
 
-Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. Local use needs only loopback. For a laptop and a separate Mac mini, follow [private setup](Tailscale.md). Start one foreground process per checkout and choose a free port for each. After verifying a foreground review, you can [run the service at login](Supervision.md).
+Follow the [app setup](../README.md) for the trusted installation, including the pinned Chromium renderer. Use the repository’s Swift toolchain on macOS. The first build downloads dependencies. Local use needs only loopback. For a laptop and a separate Mac mini, follow [private setup](Tailscale.md). Start one foreground process for the library. You can [share additional standalone checkouts](#share-another-standalone-checkout) through the same pairing. After verifying a foreground review, you can [run the service at login](Supervision.md).
 
 ```sh
 ./mr-review serve
@@ -23,6 +23,33 @@ Use one of those commands. If another process occupies the port, leave it runnin
 - Run `./mr-review devices` and `./mr-review revoke ID` to retire one installation. Names are labels. Use the ID to distinguish duplicates. If pairing was interrupted after submission, inspect the list and revoke any stranded entry before trying a fresh code. Revoke and pair again to rotate. A disconnected device can retain earlier material until it reconnects.
 - Share the output of `link` with a [source fallback](../../Plans/README.md). The app resolves the opaque target only inside an authorized pairing. A stopped registration can still verify a link. An unregistered checkout, missing page or unknown anchor fails without guessing.
 - Stop with Ctrl-C. Closing the app leaves the service running. Restart in the same checkout on the same port to reconnect. After changing ports issue a new pairing and revoke the old one. A port match alone never proves server identity.
+
+See [Home and reminders](Inbox.md) for how the service combines these sources and what can wait until the next refresh.
+
+## Share another standalone checkout
+
+An existing pairing can serve additional plans. On the mini, use the same primary checkout as `serve` for the commands below. If needed, put `--checkout /absolute/primary` before the command. Inspect paired devices first. Adding a folder shares **all its current and future plans** with each of those devices.
+
+```sh
+./mr-review devices
+./mr-review worktree add release /absolute/path/to/release
+./mr-review worktree list
+./mr-review read SERIES --worktree UUID
+./mr-review link Plans/SERIES/README.md --worktree UUID
+```
+
+Choose a short, unique label such as `release`. The app prefixes these plan titles with that label. The mini keeps the absolute path private. Use the selection UUID returned by `worktree list` for links, reads and maintenance. Omit it for the primary checkout. Existing links still open their original conversations. Even identical copies have separate links, drafts and progress.
+
+For a copied batch, find the UUID in `worktree list` on the mini. Run file operations such as `batch`, `discussion`, `record` and `clearance` with `--checkout` pointing to that exact folder. PR associations and live Ask now connections belong to the primary checkout. Registering another folder grants neither. A manual refresh picks up external edits immediately. The service also rescans additional folders periodically.
+
+If a registered folder disappears or changes branch, its reviews leave the inbox until the original checkout returns. Restore that checkout or retire the selection and register the intended folder. The same path on a different branch cannot inherit the old links.
+
+```sh
+./mr-review worktree retire UUID
+./mr-review worktree retire UUID --confirm TOKEN
+```
+
+The first command previews the affected reviews, saved private drafts, open threads, pending requests and local differences it could check. Inspect Git for unpushed commits and other unpublished files. Check each device for unsent text. If needed, stop the service and use `export-drafts` in the primary registration to save a private copy. Use the preview token to confirm. Retirement immediately invalidates those review IDs on the service. It leaves checkout files and saved draft records intact. Adding the same folder again creates fresh IDs.
 
 ## Enable pull request review
 
@@ -68,7 +95,7 @@ Check incomplete counts and warnings before relying on totals. Compare represent
 
 ### Connect a plan
 
-A plan that appears in the standalone library can also receive comments from linked PRs. With the owner’s authorization, associate its existing conversation with one enabled repository. Use the checkout that the mini already serves. Repeating setup preserves the destination.
+A plan that appears in the standalone library can also receive comments from linked PRs. With the owner’s authorization, associate its existing conversation with one enabled repository. Use the primary checkout that the mini already serves. Repeating setup preserves the destination.
 
 ```sh
 ./mr-review plan lookup OWNER/REPO Plans/SERIES
@@ -171,7 +198,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0010`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0011`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 

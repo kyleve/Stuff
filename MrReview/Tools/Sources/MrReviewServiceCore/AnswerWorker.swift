@@ -4,7 +4,10 @@ import MrReviewDocuments
 
 extension Library {
     private func route(_ series: String) -> AgentRoute? {
-        guard let registration = state.registrations[series] else { return nil }
+        // Agent authorization belongs to the primary checkout only. A second
+        // worktree with an identical series must never inherit that route.
+        guard !series.contains("/"),
+              let registration = state.registrations[series] else { return nil }
         return model?.route(series: series, identity: registration.identity)
     }
 
@@ -20,7 +23,8 @@ extension Library {
 
     func answers(id: String, token: String) throws -> ImmediateAnswers {
         let series = try selected(id, token: token)
-        let discussion = try documents.discussion(series: series)
+        let (source, name) = try plan(series)
+        let discussion = try source.documents.discussion(series: name)
         try selected(id, token: token)
         return (state.answers[id] ?? AnswerLedger()).report(
             discussion,
