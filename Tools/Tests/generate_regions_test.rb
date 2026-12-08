@@ -36,10 +36,10 @@ class GenerateRegionsTest < Minitest::Test
       assert_equal "country", manifest[1].fetch("kind")
       refute manifest.last.key?("parentID")
       boundaries = manifest.first.fetch("geometry")
-      assert_equal({ "file" => "us/us-CA.tracking.twkb", "product" => "censusTIGER", "year" => 2026 }, boundaries.fetch("tracking"))
-      assert_equal({ "file" => "us/us-CA.display.twkb", "product" => "censusCartographic", "year" => 2025 }, boundaries.fetch("display"))
-      assert_equal ["us"], Dir.children(File.join(resources, "regions"))
-      assert_equal %w[us-CA.display.twkb us-CA.tracking.twkb], Dir.children(File.join(resources, "regions/us")).sort
+      assert_equal({ "file" => "us-CA/tracking.twkb", "product" => "censusTIGER", "year" => 2026 }, boundaries.fetch("tracking"))
+      assert_equal({ "file" => "us-CA/display/full.twkb", "product" => "censusCartographic", "year" => 2025 }, boundaries.fetch("display"))
+      assert_equal ["us-CA"], Dir.children(File.join(resources, "Regions"))
+      assert_equal %w[full.twkb medium.twkb micro.twkb small.twkb], Dir.children(File.join(resources, "Regions/us-CA/display")).sort
       refute manifest[1].key?("geometry")
       refute manifest.last.key?("geometry")
 
@@ -71,7 +71,7 @@ class GenerateRegionsTest < Minitest::Test
 
       committed = File.join(REPOSITORY, "Where", "RegionKit", "Sources", "Resources")
       expected = generated_files(committed).select do |path, _contents|
-        path == "regions.json" || path.start_with?("regions/")
+        path == "regions.json" || path.start_with?("Regions/")
       end
       assert_equal expected, generated_files(resources)
     end

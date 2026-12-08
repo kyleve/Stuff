@@ -2,7 +2,14 @@ import Foundation
 import Testing
 
 struct WherePackagingTests {
-    @Test(arguments: ["ca/ca-NU.display.twkb", "europe/fr.tracking.twkb", "europe/at.both.twkb"])
+    @Test(arguments: [
+        "Regions/ca-NU/display/full.twkb",
+        "Regions/fr/tracking.twkb",
+        "Regions/at/display/full.twkb",
+        "Regions/us-HI/display/small-main-islands.twkb",
+        "Regions/pt/display/medium-wide.twkb",
+        "Regions/fr/display/micro.twkb",
+    ])
     func shipsRegionGeometryOnceInTheEmbeddedFramework(path: String) throws {
         let app = Bundle.main
         let frameworks = try #require(app.privateFrameworksURL)
@@ -12,7 +19,7 @@ struct WherePackagingTests {
         #expect(manifest != nil)
 
         let expected = try #require(regionKit.resourceURL)
-            .appendingPathComponent("regions/\(path)").standardizedFileURL
+            .appendingPathComponent(path).standardizedFileURL
         let contents = try #require(FileManager.default.enumerator(
             at: app.bundleURL,
             includingPropertiesForKeys: nil,
@@ -21,7 +28,7 @@ struct WherePackagingTests {
         for case let url as URL in contents {
             if url.pathExtension == "xctest" {
                 contents.skipDescendants()
-            } else if url.lastPathComponent == expected.lastPathComponent {
+            } else if url.path.hasSuffix("/" + path) {
                 copies.append(url.standardizedFileURL)
             }
         }

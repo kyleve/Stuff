@@ -705,9 +705,9 @@ lightweight content and system backgrounds stay unchanged.
 Both `RegionSummaryCard` sizes ask the root-owned `RegionOutlinePathCache` for
 region artwork. The watermark uses a medium path, and the stamp seal uses a
 small path. A separate micro path is repeated as a tangent-aligned microprint
-border around the card's inner perimeter. The UI cache derives all four
-resolutions from RegionKit's one cached source outline using its stateless
-simplifier. Compact cards share the watermark, stamp silhouette, and border
+border around the card's inner perimeter. [RegionKit](../RegionKit/README.md#precomputed-artwork)
+owns the resolutions. It reads one display file and uses its original frame from the catalog. Full detail and fallback use the original boundaries.
+WhereUI builds a SwiftUI path and caches it alongside the matching projection. Compact cards share the watermark, stamp silhouette, and border
 while retaining their smaller typography, spacing, and stamp size.
 Elsewhere uses that compact geometry on white paper, with neutral dark
 paper in dark mode. Silhouettes, stamps, and borders use the original region color

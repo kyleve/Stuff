@@ -16,8 +16,11 @@ class RegionReleaseTest < Minitest::Test
     @resources = File.join(@root, "Sources/Resources")
     FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools")])
     FileUtils.cp(File.expand_path("../file_transaction.rb", __dir__), File.join(@work, "Tools"))
-    %w[generate-regions.rb region_release.rb tiny_wkb.rb europe.json aliases.json].each do |file|
+    %w[generate-regions.rb region_release.rb tiny_wkb.rb region_artwork.rb ExportArtwork.swift europe.json aliases.json].each do |file|
       FileUtils.cp(File.join(__dir__, "../../Where/RegionKit/Tools", file), @tools)
+    end
+    RegionArtwork::SOURCES.each do |name|
+      FileUtils.cp(File.join(__dir__, "../../Where/RegionKit/Sources", "#{name}.swift"), File.join(@root, "Sources"))
     end
     FileUtils.cp_r(File.join(SOURCE, "europe"), @source)
     File.write(File.join(@resources, "Localizable.xcstrings"), "unrelated")
@@ -30,7 +33,7 @@ class RegionReleaseTest < Minitest::Test
 
   def test_changed_european_input_cannot_replace_installed_resources
     cli("--adopt", @candidate)
-    installed = File.join(@resources, "regions/europe/fr.tracking.twkb")
+    installed = File.join(@resources, "Regions/fr/tracking.twkb")
     previous = File.binread(installed)
     File.write(File.join(@source, "europe/fr.tracking.twkb"), "changed")
     _, error, status = invoke("--adopt", @candidate)
@@ -42,7 +45,7 @@ class RegionReleaseTest < Minitest::Test
   def test_check_detects_drift_and_regeneration_repairs_it_offline
     cli("--adopt", @candidate)
     cli("--check")
-    us = File.join(@resources, "regions/us/us-CA.tracking.twkb")
+    us = File.join(@resources, "Regions/us-CA/display/small.twkb")
     expected = File.binread(us)
     File.write(us, "changed")
     _out, error, status = invoke("--check")
@@ -55,18 +58,20 @@ class RegionReleaseTest < Minitest::Test
     assert_equal "unrelated", File.read(File.join(@resources, "Localizable.xcstrings"))
   end
 
-  def test_adoption_replaces_flat_resources_with_geographic_groups_and_rejects_the_old_release
-    directory = File.join(@resources, "regions")
+  def test_adoption_replaces_flat_resources_with_region_directories_and_rejects_the_old_release
+    directory = File.join(@resources, "Regions")
     FileUtils.mkdir_p(directory)
     %w[canada.twkb united-states.twkb us-CA.twkb].each { |name| File.write(File.join(directory, name), "old resource") }
     cli("--adopt", @candidate)
-    assert_equal %w[ca europe us], Dir.children(directory).sort
-    assert_equal US_TRACKING_CODES.product(%w[tracking display]).map { |code, purpose| "us-#{code}.#{purpose}.twkb" }.sort, Dir.children(File.join(directory, "us")).sort
-    assert_equal RegionRelease::PROVINCES.product(%w[tracking display]).map { |code, purpose| "ca-#{code}.#{purpose}.twkb" }.sort, Dir.children(File.join(directory, "ca")).sort
-    assert_equal 21, Dir.children(File.join(directory, "europe")).size
+    ids = US_TRACKING_CODES.map { |code| "us-#{code}" } + RegionRelease::PROVINCES.map { |code| "ca-#{code}" } + RegionGenerator::EUROPE_IDS
+    assert_equal ids.sort, Dir.children(directory).sort
+    assert_equal %w[display tracking.twkb], Dir.children(File.join(directory, "us-CA")).sort
+    assert_equal %w[display], Dir.children(File.join(directory, "at"))
+    assert_path_exists File.join(directory, "us-HI/display/small-main-islands.twkb")
+    assert_path_exists File.join(directory, "pt/display/medium-wide.twkb")
     cli("--check")
 
-    stale = File.join(directory, "ca/canada.twkb")
+    stale = File.join(directory, "ca-ON/display/stale.twkb")
     File.write(stale, "left behind by a previous generator")
     _out, error, status = invoke("--check")
     refute status.success?
@@ -129,8 +134,8 @@ class RegionReleaseTest < Minitest::Test
 
   def test_damaged_candidate_does_not_replace_previous_resources
     cli("--adopt", @candidate)
-    file = File.join(@candidate, "resources/regions/ca/ca-ON.tracking.twkb")
-    flat = File.join(@candidate, "resources/regions/ca-ON.twkb")
+    file = File.join(@candidate, "resources/Regions/ca-ON/tracking.twkb")
+    flat = File.join(@candidate, "resources/Regions/ca-ON.twkb")
     File.rename(file, flat)
     _out, error, status = invoke("--adopt", @candidate)
     refute status.success?
@@ -223,9 +228,10 @@ class RegionReleaseTest < Minitest::Test
     sizes = inventory.fetch("bytesByID")
     assert_equal sizes.values_at("us-CA", "us-NY").sum { |roles| roles.fetch("tracking") }, inventory.fetch("defaultTrackingBytes")
     assert_equal sizes.values.sum { |roles| roles.fetch("display") }, inventory.fetch("bytesByRole").fetch("display")
-    assert_equal 151, inventory.fetch("uniqueFiles")
-    assert_equal 154, inventory.fetch("logicalReferences")
-    assert_equal inventory.fetch("bytesByRole").values.sum - sizes.values_at("at", "ch", "lu").sum { |roles| roles.fetch("display") }, inventory.fetch("uniqueBytes")
+    assert_equal 234, inventory.fetch("artworkFiles")
+    assert_equal 385, inventory.fetch("uniqueFiles")
+    assert_equal 388, inventory.fetch("logicalReferences")
+    assert_equal inventory.fetch("artworkBytes") + inventory.fetch("bytesByRole").values.sum - sizes.values_at("at", "ch", "lu").sum { |roles| roles.fetch("display") }, inventory.fetch("uniqueBytes")
     cli("--adopt", fresh)
     installed_lock = File.binread(File.join(@source, "release", "sources.lock.json"))
     replay = File.join(@work, "replay")
@@ -332,7 +338,7 @@ class RegionReleaseTest < Minitest::Test
   def test_failed_commit_restores_previous_install_before_retry
     cli("--adopt", @candidate)
     prior_manifest = File.binread(File.join(@resources, "regions.json"))
-    prior_geometry = File.binread(File.join(@resources, "regions/ca/ca-ON.tracking.twkb"))
+    prior_geometry = File.binread(File.join(@resources, "Regions/ca-ON/tracking.twkb"))
     original = JSON.parse(Zlib::GzipReader.open(File.join(@candidate, "north-america.geojson.gz"), &:read))
     original.fetch("features").first.fetch("properties")["name"] = "Updated state name"
     normalized = File.join(@candidate, "north-america.geojson.gz")
@@ -351,7 +357,7 @@ class RegionReleaseTest < Minitest::Test
       assert_raises(Errno::ENOSPC) { RegionRelease.new(root: @root, transaction: failing).run(["--adopt", @candidate]) }
     end
     assert_equal prior_manifest, File.binread(File.join(@resources, "regions.json"))
-    assert_equal prior_geometry, File.binread(File.join(@resources, "regions/ca/ca-ON.tracking.twkb"))
+    assert_equal prior_geometry, File.binread(File.join(@resources, "Regions/ca-ON/tracking.twkb"))
     cli("--adopt", @candidate)
     cli("--check")
   end

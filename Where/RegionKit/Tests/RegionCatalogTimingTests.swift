@@ -30,7 +30,9 @@ struct RegionCatalogTimingTests {
         let all = RegionAttributor(for: ids)
         let allTime = allStart.duration(to: clock.now)
         let cardStart = clock.now
-        let card = await RegionGeometryCatalog.displayOutlines(for: .newYork)
+        let stamp = try await RegionArtwork.load(for: .init(region: .newYork, resolution: .small))
+        let border = try await RegionArtwork.load(for: .init(region: .newYork, resolution: .micro))
+        let watermark = try await RegionArtwork.load(for: .watermark(.newYork, including: []))
         let cardTime = cardStart.duration(to: clock.now)
         let mapStart = clock.now
         let map = try await RegionGeometryCatalog.displayGeometry(for: ids)
@@ -40,7 +42,8 @@ struct RegionCatalogTimingTests {
         let lookupTime = lookupStart.duration(to: clock.now)
         #expect(tracked.region(at: sample) == .other)
         #expect(result == .ontario)
-        #expect(!card.isEmpty && !map.outlines.isEmpty)
+        #expect(stamp != nil && border != nil && watermark != nil)
+        #expect(!map.outlines.isEmpty)
         print(
             "RegionKit timing for \(ids.count) regions: default \(trackedTime), all \(allTime), card \(cardTime), map \(mapTime), Toronto lookup \(lookupTime), peak RSS \(peakBytes) bytes",
         )
