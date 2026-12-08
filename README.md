@@ -1,6 +1,7 @@
 # Stuff
 
-Random apps and stuff.
+Synthetic Mr Review delivery fixture.
+This disposable branch tests multiline review comments.
 
 ## Requirements
 
