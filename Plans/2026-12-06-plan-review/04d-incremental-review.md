@@ -4,98 +4,85 @@
 - **Depends on** [04c — Code discussion](04c-code-discussion.md)
 - **Shared context** [Returning to a review](README.md#return-to-a-review) and [Q-20](README.md#incremental-review-decision)
 
-You reviewed the download logic on Monday, skipped a generated snapshot and stopped before the tests. On Tuesday the author changes one retry condition and updates that snapshot. You want just the new edit to the retry logic, the changed image and the **whole** test diff. A single “since Monday” comparison would lose tests you never read.
+On Monday you finish reviewing `RetryPolicy.swift`, skip a snapshot and read six of the ten changes in `RetryTests.swift`. On Tuesday all three files change. Show what changed since you finished the policy, show the updated snapshot and open the **entire current test diff from the beginning**. You can still find the line where you stopped.
+
+One file gets one decision. In a rendered plan, one Markdown page counts as a file. The reader can remember a line, hunk, section or figure as precisely as before. Only an explicit whole-file decision changes progress.
 
 ## Review focus
 
-- [Resume after a push](#what-comes-back-into-view). If you marked a folded hash alongside the version, can you find it again when only the hash changes?
-- [Read the review map](#read-the-review-map). After a push, can you spot the two changes that need another look, even when one is folded?
-
-## Read the review map
-
-Keep the [single strip from phase 4a](04a-pr-reader.md#find-your-place). Its blue marker follows your reading position. Marks across the strip show what you have explicitly reviewed, skipped or still need to inspect. You can already have reviewed file five while reading file four. Moving backward leaves those marks alone.
-
-![Illustrative compact map before and after a refresh. The marker stays in file four. An earlier reviewed edit and a skipped snapshot return, raising the remaining count from eight to ten.](illustrations/compact-map.svg)
-
-In this example the author pushes two changes while you read `RetryPolicy.swift`. Offer to refresh the pinned comparison. Once you switch, keep your place if the same passage can be identified. Highlight both changes to your left. The snapshot may still be folded. You can jump back to it and return to the retry code.
-
-The strip answers two different questions.
-
-- **How far through the material am I?** Width follows content. The example gives the seven files 12, 18, 8, 30, 10, 16 and 6 percent of the available strip. Each change within a given file happens to be the same size here. Both versions have the same sizes so you can see just the changes in review state.
-- **How much remains?** Count individual changes (hunks or standalone items such as an image). Count sections when reading plans. Marking a whole file updates the items it covers. Never count both the file and its children. Here 7 reviewed + 1 skipped + 8 remaining becomes 6 reviewed + 0 skipped + 10 remaining. The two returning items are already in that ten.
-
-Show compact counts beside the map. Distinguish mixed states within a segment. Use shape or pattern as well as color, with named states and counts in the accessible destination list. In the scrub preview, say what changed since a review or skip. Keep new work and unavailable items identifiable too. If coverage is uncertain, say so before claiming nothing remains.
-
-**Next remaining** should find earlier gaps too. Offer to wrap at the end. Use the whole authorized review even when the current filter hides work. Reveal a hidden target on request and restore the previous view on return. Keep deliberate skips separately reachable. A change of position, a filter or a new reply alone never changes the counts of reviewed items.
-
-What if the author drops the last change in a file, or deletes an entire plan section? It may have no segment in the new map. Count a pending removal once and keep it reachable through the list and **Next remaining**. Label it as removed and show the earlier context when available. Never point to neighboring live text as a substitute.
+- [Resume after a push](#what-comes-back-into-view). If you were halfway through a file when it changed, can you start fresh without losing your old place?
+- [Read the review map](#read-the-review-map). Can you tell which files returned while the marker stays inside the file you were reading?
 
 ## What comes back into view?
 
-![Illustrative return to a review. Retry logic opens at the latest edit, an unchanged section stays reviewed, a changed skip returns and unseen tests open in full.](illustrations/incremental.svg)
+![Illustrative return to review. A completed file gets a comparison. An unfinished file opens in full even though the reviewer reached change six.](illustrations/incremental.svg)
 
-Offer **Mark reviewed**, **Skip** and **Mark unreviewed** on plan sections, files and individual hunks. Allow undo. Show mixed progress within a file. A file action must state its scope and disclose folded or skimmed changes before including them. Keep unavailable material outstanding. Opening, scrolling, commenting, folding and following a link make no marks.
+After a push, **Resume review** opens **Remaining** on the latest verified comparison. Start at the first outstanding file in the original order, including earlier files behind the marker. For each file use the following rules.
 
-In the [mixed hunk](04b-diff-rules.md#read-a-mixed-hunk), offer **Mark hunk reviewed · includes 2 folded lines**. One action marks the whole hunk. No reveal or extra confirmation is required. Expose the count before activation to VoiceOver too. Remember how much was hidden at the time. Changing a rule later leaves that decision intact. If the hash changes tomorrow, the hunk returns even when the version is identical. A missing image or incomplete hunk stays outstanding and is excluded from bulk actions.
-
-After a push, **Resume review** opens **Remaining** on the latest verified comparison. Start at the first outstanding item in original order, even behind the previous marker. Show a personal comparison for changed reviews, and the full current change for unseen work or a changed skip. Keep ordinary folds reversible and disclose what remains hidden. Offer **Full review** and **Last position**. Explain a lost location and keep the remaining list reachable. With nothing left, show that result and any new discussion. If refresh fails, identify the last known comparison and offer retry.
-
-Without a new comparison, restore the last reliable location. A direct link, an explicit handoff and a window already reading an older revision each keep their own requested target. Keep original document and patch order. The reviewer can switch between the full review and what remains, or inspect just changes since the last explicit review of each item. Show counts, including skips, hidden work, new replies and unavailable comparisons, even when nothing visible remains.
-
-| Prior action | What to show on return |
+| Previous decision | What opens |
 | --- | --- |
-| Reviewed and unchanged | Keep the mark. Fold in the remaining view. A new reply stays reachable even here. |
-| Reviewed and changed | Bring it back. Label the exact earlier and current versions. Show the difference from what I reviewed, with a way to open the entire current item. |
-| Skipped deliberately | Keep a separate count and a way to revisit. If changed, bring it back with the full current item and label the earlier skip. |
-| Unseen, reset or new | Offer the full section or original PR comparison for that item. An earlier visit elsewhere gives no baseline. |
-| Removed, ambiguous or missing | Show the removal or uncertainty explicitly, including old context when available. Offer full inspection or report the missing input. Never silently inherit a mark. |
+| Reviewed, still identical | Keep it reviewed. Leave new discussion reachable. |
+| Reviewed, now changed | Return it to Remaining. Show the difference since that file’s completed review. Offer the full current patch alongside it. |
+| Skipped | Count it separately while identical. On change return it with **Changed since skip** and the full current patch. |
+| Never finished, new or reset | Show the full current patch. If the file changed, start at the beginning even when some hunks are identical. |
+| Withdrawn or uncertain | Explain what disappeared or could not be compared. Show available evidence and keep the file outstanding until inspected. |
 
-Keep [focus and criticality](04b-diff-rules.md#when-focus-meets-criticality) independent. A changed folded snapshot can stay folded with a visible **Changed since skip** row. Count remaining items outside **Focus only**. **Show everything** restores context at the same location. Keep all threads discoverable, including detached ones. Keep the full review available to the agent. No progress action approves, resolves, publishes, changes required agent coverage or adds a [sign-off condition](04-review.md#when-can-the-agent-declare-success).
+This applies on repeated pushes too. Suppose you finish version A, start reviewing the changes in B and get another update C before finishing B. Open the full C patch. A remains available for comparison. If B passed by without anyone opening the file, compare C with A. A background refresh alone cannot interrupt a review. If you did start B, review C in full even when C restores the exact contents of A. An interrupted review or a withdrawal takes precedence over an older matching mark until you decide again.
 
-Try changing only a [requirement](README.md#carry-guidance-into-implementation) on a folded, reviewed passage. Surface the guidance change separately and reveal its target on demand. Keep the mark on unchanged prose. The note’s own Git diff still follows ordinary patch rules. Reading it cannot accept a proposal or satisfy a requirement.
+**Full patch** means the complete change for that file against the PR’s current comparison base. For a plan it means the whole page. Normal reversible folds still apply. Leave **Show everything** available and disclose what is hidden. Never restrict an unfinished file to changes since a visit.
+
+Resume chooses the first remaining file after a push. Within that file, restore your place if its patch is unchanged. For example, a push elsewhere leaves your place in B intact when you next open it. Without a new comparison, resume directly at the last reliable place. A direct link, **Last position**, explicit [device handoff](SYNC.md#continue-on-another-device) or already open window keeps its requested target. Offer refresh without moving an active reader. Explain a lost location. If refresh fails, label the last known comparison and offer retry.
+
+## Finish a file
+
+Offer **Mark file reviewed**, **Skip file** and **Mark unreviewed**, with undo. Use **page** in the plan reader. Put the action within reach anywhere in the file. Opening, scrolling to the end, commenting, folding and following links never finish work. Provide no hunk or section checkboxes, partial credit or automatic carryover for matching fragments of a changed file.
+
+In the [lockfile example](04b-diff-rules.md#read-a-mixed-hunk), two lines fold beside the version. The whole example file has **six** folded lines across three replacements. Offer **Mark file reviewed · includes 6 folded lines**. One action covers the entire file. Include offscreen, skimmed and filtered material in the disclosure, with the same scope clear to VoiceOver. No extra confirmation is required. Changing a display rule leaves the decision intact. If a required image, page asset or part of the patch is unavailable, explain the gap and keep the file outstanding.
+
+Keep discussion, [guidance](README.md#carry-guidance-into-implementation) and clearance separate. A new reply or changed requirement can need attention on an unchanged reviewed page. The note’s own Git diff follows ordinary file rules. No mark accepts guidance, approves, resolves, publishes, narrows agent coverage or changes [sign-off](04-review.md#when-can-the-agent-declare-success).
+
+## Read the review map
+
+Keep the [single strip from 04a](04a-pr-reader.md#find-your-place). Size segments by content. Give each file one state across its whole width. In a plan, section boundaries can still guide a jump within a page. They all share that page’s state.
+
+![Illustrative seven-file map. File two was reviewed and file three was skipped. Both change and return, taking the remaining count from three files to five. The blue marker stays in file four.](illustrations/compact-map.svg)
+
+In this separate example only files two and three change. The seven files occupy 12, 18, 8, 30, 10, 16 and 6 percent of the strip, excluding gaps. Keep the same sizes in both panels. The blue marker locates the second of four changes in `RetryPolicy.swift`. That file still counts as one remaining file. The two diamonds are already included in the five remaining after refresh.
+
+Use labels and shapes as well as color. Give accessible counts and names in the destination list. Scrub to any change. **Next remaining** jumps by file and offers to wrap. Include folded files and count work outside **Focus only**. Keep skips separately reachable. When nothing remains, still show unresolved discussion and any uncertainty about coverage.
 
 ## Compare against what you marked
 
-Use the [plan inventory](02-history.md) and [pinned PR comparison](04a-pr-reader.md). Each mark records the entire item at that revision, including any folded lines counted on the action. Two hunks in one file can have different baselines. A later file edit must preserve an unaffected hunk. A newly added hunk must never inherit an older file mark.
+Use the [pinned PR comparison](04a-pr-reader.md) and [plan inventory](02-history.md) to keep one saved comparison per reviewed file. Different files can have different review dates. The following inputs decide whether a review or skip survives.
 
-- **Plans.** Include the section's text and referenced figures, even if only image bytes changed. Cover introductory text outside headings. Retain enough private context to compare a reviewed live draft after it changes without forcing a named revision. Share progress between standalone and embedded readings of the same verified plan content. Keep the raw Markdown patch a separate review.
-- **Code.** Compare both sides of the original patch, including deletions, path and relevant metadata. A rebase or line shift with the same identifiable edit preserves progress. If the old side changes at an identical head, show how the base changed the patch. Comparing the two heads alone would show nothing. Reconcile against the complete inventory before filtering, including edits withdrawn entirely. Let the reviewer mark an inspected removal against that revision. Bring the item back if it reappears. When hunks split, merge or repeat, carry marks only for provably identical material. Fall back to the full item when uncertain.
-- **Comment targets.** A personal comparison can include lines that have no position in the current PR diff. Label its endpoints. Map back to the real pinned source before composing or submitting. Follow [04c](04c-code-discussion.md) when no current GitHub target exists. Preserve historical links and drafts.
-- **Interrupted work.** Store marks, comparison inputs and the last reading position privately on the Mac, outside Git, shared settings and GitHub. Scope them to the owner, service, repository and authorized plan or PR. Persist across restarts. Let the owner reset progress. Bound retention and explain when an old comparison expires. Losing progress must leave the underlying review usable.
-
-A mark from a stale window can describe only the revision it displayed. Check the expected item and prior mark on save, reconcile retries and reject conflicting updates visibly. A navigation update must never write a review mark. An explicit deep link takes precedence over automatic resume. Recheck access to retained material before returning even a title, count or excerpt.
-
-Implement [explicit handoff](SYNC.md#continue-on-another-device) alongside progress. Share per-window locations, pinned endpoints, filters, expansions and confirmed private drafts through the Mac. Offer a choice to continue from another session. Test two windows on different hunks, a late position update and a conflicting draft. Neither window should move until the reviewer chooses a destination. Surface this choice on Home in 04e.
+- **Code.** Use the registered repository, PR and file paths. Check both sides of the unfiltered patch, including additions, deletions, canonical source context before any personal expansion, modes, renames and binary identities. Ignore display settings and commit IDs alone. An identical patch survives a rebase. A changed old side at an identical head brings the file back. When showing the personal comparison, identify both endpoints and show which side changed. If only the old side changed, show that difference even when comparing heads would look empty. Keep the actual PR patch one action away.
+- **Plans.** Use the authorized series, page path, full Markdown and referenced figures, including changes to image bytes alone. A shared figure change returns each affected page once. Retain the inputs for a reviewed live draft without forcing a named revision. Share a decision between standalone and embedded views of the same verified page version. Keep the raw Markdown patch separate. Visiting history cannot move the live review backwards.
+- **Withdrawals.** A deletion in the patch has its own old side. If a file drops out of the patch entirely, or a plan page disappears, list the withdrawal once even without a map segment. Keep it reachable through **Next remaining**. Allow acknowledgement against that version. Reappearance requires a fresh review. When a rename or match is uncertain, show the full available change and explain the uncertainty.
+- **Comments.** A personal comparison may contain lines absent from today’s patch. Verify the real pinned target before composing or submitting through [04c](04c-code-discussion.md). Keep historical links and drafts. File progress never changes a thread’s side, range or audience.
 
 ## Build in this order
 
-1. **Inventory the units.** Extend the mini’s comparison manifest and document map. Assign each source span once. A parent section owns its own introduction, a nested heading starts another unit and each containing section depends on the figures it embeds. For code use the canonical hunk before folding, plus standalone binary, mode or rename changes where needed. Give every unit a source identity, content fingerprint and revision. A file is a convenient selection over its children.
-2. **Save an explicit decision.** Add a private SwiftData record per owner, registration, review and unit. Save the exact comparison inputs, action, operation ID and expected prior version. For bulk actions freeze the member list before confirmation. Commit the checked set and receipt together or return a conflict with the changed members. Undo references that receipt and checks versions again. Preserve the prior decision needed for undo. A reset advances a generation so an old queued mark cannot revive it.
-3. **Match on refresh.** First verify a unique correspondence using path, section ancestry or hunk neighborhood and both sides of the edit. Compare content separately from location. Exclude absolute line offsets and display settings from content. Include changed bytes, relevant path or mode changes, figure bytes and the surrounding context shown in the canonical patch. An identical edit moving down a page can keep its mark. A renamed file needs inspection of the rename. When either correspondence or identity is doubtful, make the item outstanding. Explain why and keep access to its earlier side.
-4. **Construct each comparison.** For a changed reviewed item show what changed in the old side and in the new side since its own mark. Label which side moved. For prose compare text and referenced assets. Offer the complete current item alongside every personal comparison. Keep historical links and comment coordinates separate. Preserve a pending removal until inspected. Avoid counting an ambiguous earlier item as a confirmed removal.
-5. **Restore on demand.** Add conditional progress and handoff operations to the shared API and device store. Feed counts, map marks, filters and next actions from one reconciled inventory. Coalesce position updates by window with increasing sequence numbers. Keep location freshness separate from paged content so scrolling cannot continually invalidate another client’s fetch. Reject late positions for a retired window or reset. A saved location contains references to confirmed drafts. It cannot overwrite their text.
+1. **Inventory whole files.** Use the service’s complete PR manifest and plan inventory before applying filters. Fingerprint the ordered patch and metadata for a file, or the page and assets for a plan. Count a rename pair once when established. Never match individual hunks across pushes. Verify coverage independently from a fold or a mark.
+2. **Save explicit decisions.** Store progress privately in SwiftData on the mini, scoped to the owner, registration and review. Bind the action to the file version, prior decision version and operation ID. Commit the checked decision and receipt together. Reject stale or conflicting writes visibly. A delayed save can never finish newer work. Undo restores the previous decision and interruption state only if still current. Advance the generation on reset or undo. Reconcile retries through [sync](SYNC.md).
+3. **Refresh by file.** Compare each saved version with the new complete inventory. Remember the version when a reader actually opens an outstanding file in the current review. Ignore background fetches, scrub previews and historical views. If that version changes before the next decision, default to full until a decision. One interrupted file needs only this flag and its last completed comparison. Keep the flag through restart. A late opening from another device can return a changed file to Remaining within the same decision generation. It cannot undo a newer mark. If history is uncertain, default to full. Rebuild map counts, filters and inbox reasons from the same result.
+4. **Restore on demand.** Extend the shared API and device store with file decisions and separate per-window locations. Coalesce position updates with increasing sequence numbers. Keep their freshness separate from paged content. Ignore late positions after retirement or reset. Restore filters, expansions and references to confirmed drafts without overwriting text. Offer explicit handoff with the saved comparison, filters, expansions and references to confirmed drafts. Never move another window or overwrite text on sync. Recheck access before exposing even a title or count.
 
 ### What survives cleanup?
 
-Pin the inputs of current marks, retained undo, outstanding removals and unresolved sends. Deduplicate identical bytes in the private store. Propose keeping the last undo per review and expiring unreferenced comparisons after 30 days. Bound storage with an explicit warning before releasing baselines. If storage is full, refuse a mark that cannot be preserved. Never discard a draft to make space. On restart verify referenced bytes. If an input is lost, explain the gap, restore full inspection and count affected work as outstanding. Rebuild the map from surviving records. No cleanup writes to Git or GitHub.
+Keep the inputs needed for completed comparisons, retained undo, outstanding removals and unresolved sends. Deduplicate identical private bytes. Start with one undo per review and expire unreferenced comparisons after 30 days. Warn before releasing baselines. Refuse a mark if its evidence cannot be saved. Never discard a draft to make space. On restart verify retained bytes. If a required input is lost, explain the gap, count the file as outstanding and offer full inspection. No cleanup publishes to Git or GitHub.
 
 ## Acceptance and verification
 
-Run the [shared checks](README.md#how-to-build-and-check-each-pr-phase). Simulate disk exhaustion, a lost baseline and cleanup with an outstanding submission. Race a file mark against an inserted hunk and a partial undo against a second device. Ensure newer decisions survive and every conflict has a visible recovery action.
+Run the [shared checks](README.md#how-to-build-and-check-each-pr-phase) for [R-26 and R-37](README.md#requirements), [stories 13 and 19](README.md#user-stories) and the [scope boundaries](README.md#not-required-and-explicitly-avoided).
 
-Apply [R-26 and R-37](README.md#requirements) to [stories 13 and 19](README.md#user-stories) within the [scope boundaries](README.md#not-required-and-explicitly-avoided). Reproduce the seven-file map on both platforms.
-
-- Preview an unread hunk and cancel. Check that the reader, marker and saved handoff stayed put. Repeat and release. The destination opens and the marker follows. Neither action changes review marks.
-- Mark that hunk and undo. Refresh with the two earlier changes hidden. Check the counts, changed indicators and round trip through **Next remaining**. Repeat in an embedded plan with a changed figure under a nested heading. Check that its section returns once, even with overlapping focus marks.
-- Withdraw the only change in a file. Find the removal in the count, list and next action even though its segment disappeared. Check a rebase with identical inputs, a moved target and a missing comparison.
-
-Measure retained bytes and matching failures with a real mixed review on the laptop. Record the result before the physical phone trial.
-
-1. Reproduce the illustration. Review two hunks on different revisions. Change one and insert an unseen third. Check each comparison and count, undo a mark, restart and restore the same location. Repeat with the folded hash. Confirm one action covers four changed lines, undo it and verify a hash-only push brings it back after marking again. Repeat with a plan section, a figure-only edit, a deleted section and a new reply inside unchanged text.
-2. Rebase without changing the patch, then move only the base so the old side changes. Try duplicate headings, split hunks, a withdrawn edit that returns after review and a missing old blob. Account for each item and check real comment coordinates from both views.
-3. Hide a pending item with focus or a rule, then reveal it. Verify that a skip remains distinguishable, an open discussion still blocks clearance and zero remaining items grants no approval. Check Git and GitHub for unintended writes.
-4. Race two local windows, lose a save acknowledgement, reset and replay an old mark. Confirm recovery never marks newer material. Carry these cases into [the phone trial](05a-phone.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md).
+1. Reproduce Monday and Tuesday. Change only the tenth hunk of the unfinished test file. Verify all ten are available from the beginning, with no carried marks on the first six. Repeat on a second device after restart. Finish the file, push again and check the comparison starts from that completed version. Repeat the A–B–C interruption with C identical to A. Open B offline, visit another file and reconnect late. Expect full review once the mini learns about B. Mark C and undo. Verify the interruption returns. Repeat after a newer explicit decision and verify it survives the late event. Then leave B unopened while the mini refreshes twice. Expect C compared with A. Push an unrelated edit and verify the unchanged reading position.
+2. Reproduce the seven-file strip. Cancel a scrub, then jump into file four. Check marker and Back behavior. Verify the totals before and after the push. Fold a returning file, use **Focus only** and reach it through **Next remaining**. Check the whole-file disclosure on the lockfile with changes offscreen. Mark, undo and reset. Verify one mark per file throughout.
+3. Exercise identical rebases, base-only changes, split hunks, a renamed file, withdrawal and reappearance. Check both source sides and real comment targets. Change one referenced image shared by two plan pages and one unrelated reply. Verify exactly two pages return and the reply stays visible. Repeat on an unfinished page and an older named view.
+4. Race two windows, lose a receipt, insert a hunk before a delayed save and replay an old action after reset. Simulate disk exhaustion, missing inputs and cleanup during submission. Check visible conflicts, intact drafts and independent window positions. Verify no unintended Git or GitHub writes, including at zero remaining.
+5. Record retained bytes and any unnecessary rereads on a real laptop review. Carry the cases through [the phone trial](05a-phone.md), [matching builds and resets](06-api.md) and [delivery](07-ios.md).
 
 ## Progress and resume
 
-December 7, 2026 · The owner’s [compact map](README.md#compact-review-map-decision) and [incremental review](README.md#incremental-review-decision) decisions now have explicit persistence, comparison and recovery checks. See the [PR design discussion](README.md#designing-pr-review). No implementation yet. After authorization and 04c, start by checking unit identities against real anchors. Record each result and publication here.
+December 7, 2026 · The earlier design combined the [compact map](README.md#compact-review-map-decision) with independent hunk and section histories.
+
+December 8, 2026 · The owner simplified [Q-44](README.md#designing-pr-review) to whole files. Reopening an unfinished file costs some rereading and removes the need to infer how individual edits moved. Keep [Q-20](README.md#incremental-review-decision) and precise handoff. No implementation yet. After authorization and 04c, verify the complete file inputs and exercise the interruption example. Record results and publication here.

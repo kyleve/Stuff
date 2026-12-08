@@ -104,7 +104,7 @@ For example, a Where image can inherit **unimportant**, become **critical** in t
 
 ![The version remains visible when its adjacent hash is folded. Expanding the hash reveals two more lines in the same change.](illustrations/mixed-hunk.svg)
 
-These are the AccessibilitySnapshot values at lines 9–10 in the [landed example](#reproduce-the-example), with shortened hashes and simplified labels. The two views have identical source coordinates. Keep one stable hunk for [progress](04d-incremental-review.md#what-comes-back-into-view) even when a rule opens just the version.
+These are the AccessibilitySnapshot values at lines 9–10 in the [landed example](#reproduce-the-example), with shortened hashes and simplified labels. The two views have identical source coordinates. The fold covers two lines here. The [whole-file review action](04d-incremental-review.md#finish-a-file) counts all six folded lines in this lockfile, including those outside the illustration.
 
 ## Match files and individual edits
 

@@ -32,11 +32,11 @@ Show [guidance](README.md#carry-guidance-into-implementation) changes separately
 
 ## Find the next PR
 
-Suppose a stack has five PRs. You finished the first three. The fourth has a changed hunk and the fifth has never been opened. **Ready for review** shows the stack once with two remaining members, in parent order. Expand it or jump straight to either member. The fourth opens at what changed. The fifth starts with its summary and full patch. All five remain reachable in stack navigation. If the third gets a reply, it can need your attention without gaining an unread hunk.
+Suppose a stack has five PRs. You finished the first three. The fourth has one changed file you previously finished and the fifth has never been opened. **Ready for review** shows the stack once with two remaining members, in parent order. Expand it or jump straight to either member. The fourth opens at what changed. The fifth starts with its summary and full patch. All five remain reachable in stack navigation. If the third gets a reply, it can need your attention without adding a file to the remaining count.
 
 Include **all open PRs with remaining work** in enabled repositories, including drafts. A newly discovered PR can appear before anyone downloads its patch. Label it uninspected and show unknown totals until the inventory arrives. A partial refresh cannot certify completion. Keep unstacked PRs individually accessible. On incomplete membership show the PR on its own with an explanation. Preserve PR identity and progress when a stack splits, retargets or loses its parent. Closing a PR removes it from Ready after confirmation. Surface unresolved decisions, pending submissions and unpublished plan work independently.
 
-Use recent relevant activity to order groups, with a stable repository and ID tie break. Keep members in verified stack order. Avoid moving the selected row during refresh. Count distinct remaining PRs in a stack, then show per-PR units inside. Never add a plan section and its raw diff together as a single progress percentage.
+Use recent relevant activity to order groups, with a stable repository and ID tie break. Keep members in verified stack order. Avoid moving the selected row during refresh. Count distinct remaining PRs in a stack, then show remaining file counts on each PR. Count a partly read file once until explicitly reviewed or skipped. Never add a rendered plan page and its raw diff together as a single progress percentage.
 
 ## Open the right thing
 
