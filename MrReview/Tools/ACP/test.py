@@ -183,7 +183,9 @@ elif args[-1]=="app-server":
     print(json.dumps({"id":turn["id"],"result":{}}),flush=True)
     input()
 """)
-        executable.write_text(executable.read_text().replace("READ_PLAN", str(not excerpt)))
+        executable.write_text(
+            executable.read_text().replace("READ_PLAN", str(not excerpt))
+        )
         executable.chmod(0o700)
         self.env.update(
             MR_REVIEW_AGENT_CWD=str(workspace),
