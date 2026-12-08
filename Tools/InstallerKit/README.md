@@ -103,12 +103,17 @@ For noninteractive use, supply `MATCH_PASSWORD` through your existing credential
 The shared CircleCI context retains the name `where-distribution-signing`.
 Keep its project and config-source restrictions. Another app on the same team needs no new context or account credentials.
 
-For an app on a PR, preview setup, then apply it:
+For a PR build of Mr Review, set `PR_NUMBER` to the open PR that contains the app.
+Preview setup before enabling distribution.
 
 ```bash
-./signing setup --app throw --pr 295 --dry-run
-./signing setup --app throw --pr 295
+./signing setup --app mrreview --pr "$PR_NUMBER" --dry-run
+./signing setup --app mrreview --pr "$PR_NUMBER"
 ```
+
+After publication, find the build under `/apps/mrreview/` on the install site.
+The installer delivers the iOS app. Pairing still requires access to the matching service on the Mac.
+Commits without the `MrReview/` directory skip its archive even when distribution is enabled.
 
 PR setup requires an open, conflict-free PR from the controller's repository.
 It checks the registered source directory, prepares a temporary checkout at the exact head, and installs its pinned tools.
@@ -133,7 +138,7 @@ Setup checks that both app registrations match `main` before it refreshes signin
 It delegates profile preparation to `./signing refresh`, using the controller's locked Fastlane dependencies.
 It checks `main` again after refresh, then sets `<APP_ID>_DISTRIBUTION_ENABLED=true` in the controller's GitHub repository.
 The variable uses uppercase app IDs with hyphens replaced by underscores.
-Throw uses `THROW_DISTRIBUTION_ENABLED`; Where keeps `WHERE_DISTRIBUTION_ENABLED`.
+Mr Review uses `MRREVIEW_DISTRIBUTION_ENABLED`, Throw uses `THROW_DISTRIBUTION_ENABLED` and Where uses `WHERE_DISTRIBUTION_ENABLED`.
 
 A failed refresh or changed registration leaves the enable variable unchanged.
 PR setup also checks the head, state, label, and mergeability again before refresh, enablement, and publication.

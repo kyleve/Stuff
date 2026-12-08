@@ -32,5 +32,17 @@
         "environment_key": "TUIST_THROW_ADHOC_APP_PROFILE"
       }
     ]
+  },
+  "mrreview": {
+    "scheme": "MrReview",
+    "configuration": "Debug",
+    "product": "MrReview",
+    "required_settings": {},
+    "targets": [
+      {
+        "name": "MrReview",
+        "environment_key": "TUIST_MR_REVIEW_ADHOC_APP_PROFILE"
+      }
+    ]
   }
 }

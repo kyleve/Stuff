@@ -159,11 +159,12 @@ class InstallerAppsTests(unittest.TestCase):
                         {
                             "WHERE_DISTRIBUTION_ENABLED": "true",
                             "THROW_DISTRIBUTION_ENABLED": "true",
+                            "MRREVIEW_DISTRIBUTION_ENABLED": "true",
                         }
                     ),
                 },
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stderr, "")
-            self.assertEqual(result.stdout, 'apps=["where","throw"]\n')
+            self.assertEqual(result.stdout, 'apps=["where","throw","mrreview"]\n')
             self.assertEqual(output.read_text(), result.stdout)
