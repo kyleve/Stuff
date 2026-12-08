@@ -130,6 +130,9 @@ extension PullRow {
                 }
                 result[result.count - 1].omitted += 1
                 result[result.count - 1].reveals.formUnion(row.sourceIDs)
+                // Split replacements occupy one visual row but hide two changed
+                // lines. Context counts once even when shown on both sides.
+                result[result.count - 1].foldedSourceLines += max(1, row.editCount)
                 result[result.count - 1].hiddenEdits += row.editCount
                 if row
                     .level == .critical

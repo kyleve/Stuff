@@ -8,6 +8,9 @@ struct PullDetail: View {
     let id: PullID
     let pinned: PullDestination?
     let latest: PullSummary?
+    var resumeOnOpen: UUID?
+    @State private var resumeIntent: UUID?
+    @State private var resumeAfterRefresh = false
     @State private var reader: PullReader?
     @State private var failure: String?
     @State private var request = UUID()
@@ -29,6 +32,12 @@ struct PullDetail: View {
                     image: { try await session.pullImage(reader.review, fileID: $0, side: $1)
                     },
                 )
+                .modifier(ProgressControls.pull(
+                    session: session,
+                    reader: reader,
+                    resume: resumeIntent,
+                    latest: { resumeAfterRefresh = true; refresh() },
+                ))
                 .id(ObjectIdentifier(reader))
                 .task(id: session.pullRefresh) {
                     await reader.code?.refresh()
@@ -119,6 +128,12 @@ struct PullDetail: View {
                 try await session.pullReview(id)
             }
             guard !Task.isCancelled, token == request else { return }
+            if resumeAfterRefresh {
+                resumeIntent = UUID()
+                resumeAfterRefresh = false
+            } else {
+                resumeIntent = opened == nil ? resumeOnOpen : nil
+            }
             opened = token
             readAt = Date()
             if reader?.review != value {

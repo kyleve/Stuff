@@ -1,3 +1,4 @@
+import MrReviewAPI
 import SFSafeSymbols
 import SwiftUI
 
@@ -57,17 +58,24 @@ struct ReviewStrip<Target: Hashable>: View {
     var detail: String?
     let jump: (Target) -> Void
     @Environment(\.reviewStyle) private var style
+    @Environment(\.reviewProgress) private var progress
+    private var states: [String: ProgressFile] {
+        Dictionary(uniqueKeysWithValues: (progress?.files ?? []).map { ($0.id, $0) })
+    }
+
     @GestureState private var preview: Int?
     @State private var choices: [Int] = []
     @State private var choosing = false
 
     var body: some View {
         if map.stops.indices.contains(index) {
+            let states = states
             VStack(spacing: 0) {
                 HStack {
                     Menu {
                         ForEach(map.stops) { stop in
-                            Button(stop.title) { jump(stop.id) }
+                            Button([stop.title, states[stop.group]?.statusLabel].compactMap(\.self)
+                                .joined(separator: " · ")) { jump(stop.id) }
                         }
                     } label: {
                         Text(verbatim: title).lineLimit(2).truncationMode(.middle)
@@ -96,6 +104,9 @@ struct ReviewStrip<Target: Hashable>: View {
                 }
                 .font(.subheadline)
                 .labelStyle(.iconOnly)
+                if let progress {
+                    Text(progress.counts).font(.caption).foregroundStyle(.secondary)
+                }
                 track
             }
             .padding(.horizontal, style.reader.inset)
@@ -121,7 +132,8 @@ struct ReviewStrip<Target: Hashable>: View {
     }
 
     private var track: some View {
-        GeometryReader { area in
+        let states = states
+        return GeometryReader { area in
             Canvas { context, size in
                 let height = style.diff.track
                 let mid = size.height / 2
@@ -130,6 +142,13 @@ struct ReviewStrip<Target: Hashable>: View {
                     let gap: CGFloat = i == map.stops.count - 1 || map.stops[i + 1].group != map
                         .stops[i].group ? 3 : 1
                     let width = max(1, size.width * map.starts[i + 1] - x - gap)
+                    let file = states[map.stops[i].group]
+                    let fill: Color = switch file?.state {
+                        case .reviewed, .acknowledged: .green.opacity(0.7)
+                        case .skipped: .orange.opacity(0.75)
+                        default: states.isEmpty && i == index ? .accentColor
+                        .opacity(0.55) : .secondary.opacity(0.45)
+                    }
                     context.fill(
                         Path(
                             roundedRect: CGRect(
@@ -140,9 +159,16 @@ struct ReviewStrip<Target: Hashable>: View {
                             ),
                             cornerRadius: 1,
                         ),
-                        with: .color(i == index ? .accentColor.opacity(0.55) : .secondary
-                            .opacity(0.45)),
+                        with: .color(fill),
                     )
+                    if let file, width >= 10 {
+                        let symbol = file.state == .remaining ? (file.changed ? "◆" : "") : file
+                            .state == .skipped ? "╱" : "✓"
+                        context.draw(
+                            Text(verbatim: symbol).font(.caption.bold()),
+                            at: CGPoint(x: x + width / 2, y: mid),
+                        )
+                    }
                 }
                 let x = min(
                     size.width - 2,
@@ -175,7 +201,8 @@ struct ReviewStrip<Target: Hashable>: View {
         .frame(height: style.diff.touchHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reading position")
-        .accessibilityValue(title)
+        .accessibilityValue([title, states[map.stops[index].group]?.statusLabel, progress?.counts]
+            .compactMap(\.self).joined(separator: " · "))
         .accessibilityAdjustableAction { direction in step(direction == .increment ? 1 : -1) }
     }
 }

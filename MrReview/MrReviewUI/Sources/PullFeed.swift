@@ -26,6 +26,7 @@ struct PullFeed: View {
                 }
                 .scrollTargetLayout()
             }
+            .modifier(ReadingScroll())
             .onScrollGeometryChange(for: Bool.self) {
                 $0.containerSize.height > 0 && $0.contentSize.height > 0
             } action: { _, value in ready = value }

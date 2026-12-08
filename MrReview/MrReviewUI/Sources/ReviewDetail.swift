@@ -26,6 +26,8 @@ struct ReviewDetail: View {
         ))
     }
 
+    @State private var resumeIntent: UUID?
+    @State private var resumeAfterRefresh = false
     @State private var draftAtSelection: String?
 
     private struct Load: Hashable {
@@ -41,6 +43,15 @@ struct ReviewDetail: View {
         Group {
             if let display = model.displayed {
                 reading(display)
+                    .modifier(ProgressControls.plan(
+                        session: session,
+                        display: display,
+                        id: summary.id,
+                        association: discussion.association,
+                        resume: resumeIntent,
+                        latest: { resumeAfterRefresh = true; model.choose(nil, refreshDraft: true)
+                        },
+                    ))
                     .id(ObjectIdentifier(display))
                     .toolbar {
                         RevisionToolbar(
@@ -111,6 +122,9 @@ struct ReviewDetail: View {
                 try await session.read(summary.id, allowOlderCopy: allowOlder, revision: revision)
             }
             if !Task.isCancelled, model.problem == nil {
+                resumeIntent = resumeAfterRefresh ? UUID() : navigation.resumeOnOpen
+                navigation.resumeOnOpen = nil
+                resumeAfterRefresh = false
                 discussion.changedVersion()
                 if let link = selection.link, let item = DiscussionItem(link: link) {
                     discussion.pendingLink = item

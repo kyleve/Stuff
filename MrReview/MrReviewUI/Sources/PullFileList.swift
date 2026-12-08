@@ -42,6 +42,8 @@ struct PullFileList: View {
 }
 
 struct PullFileHeader: View {
+    @Environment(\.progressCommands) private var commands
+    @Environment(\.reviewProgress) private var progress
     let reader: PullReader
     let file: PullFile
     @Environment(\.reviewStyle) private var style
@@ -66,6 +68,13 @@ struct PullFileHeader: View {
             }
             if reader.isSettings(file.id), reader.classification(file.id)?.settings != true {
                 Label("Review settings · Always visible", systemSymbol: .gearshape)
+            }
+            if let commands, let item = progress?.files.first(where: { $0.id == file.id }) {
+                Menu(item.statusLabel) { commands.actions(item) }
+                    .accessibilityLabel("File progress · " + item.statusLabel)
+                if let message = item.issue ?? item.reason {
+                    Text(verbatim: message).font(.subheadline)
+                }
             }
             PullRuleControls(reader: reader, file: file)
             if reader.classification(file.id)?.level == .skim, !reader.expanded.contains(file.id),

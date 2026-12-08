@@ -25,6 +25,7 @@ struct ReaderView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition(id: $reader.top, anchor: .top)
+            .modifier(ReadingScroll())
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.containerSize.height > 0 && geometry.contentSize.height > 0
             } action: { _, ready in laidOut = ready }

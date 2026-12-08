@@ -226,6 +226,7 @@ struct ReviewComparisonView: View {
                 .frame(maxWidth: 2 * style.reader.width)
             }
             .scrollPosition(id: $state.position, anchor: .top)
+            .modifier(ReadingScroll())
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.containerSize.height > 0 && geometry.contentSize.height > 0
             } action: { _, ready in laidOut = ready }

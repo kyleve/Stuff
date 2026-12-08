@@ -23,6 +23,7 @@ final class ReviewNavigation {
     var selection: LibrarySelection? {
         didSet {
             if oldValue != selection {
+                resumeOnOpen = nil
                 request = nil
                 pinned = nil
                 path = []
@@ -34,6 +35,7 @@ final class ReviewNavigation {
     var column = NavigationSplitViewColumn.sidebar
     var request: Request?
     var pinned: PullDestination?
+    var resumeOnOpen: UUID?
     var opening = UUID()
     var message: String?
     var pasting = false
@@ -53,6 +55,7 @@ final class ReviewNavigation {
             message = "Check the plan, pull request, version or discussion link."
             return
         }
+        resumeOnOpen = nil
         opening = UUID()
         path = []
         column = .detail
@@ -194,19 +197,21 @@ struct LibraryWindow: View {
         }
     }
 
-    private func pull(_ id: PullID, pinned: PullDestination?) -> some View {
+    private func pull(_ id: PullID, pinned: PullDestination?, resume: UUID? = nil) -> some View {
         PullDetail(
             session: session,
             id: id,
             pinned: pinned,
             latest: authorized.flatMap(\.pulls).first { $0.id == id },
+            resumeOnOpen: resume,
         )
     }
 
     @ViewBuilder private var selected: some View {
         switch navigation.selection {
             case let .pull(id):
-                pull(id, pinned: navigation.pinned).id(navigation.opening).id(id)
+                pull(id, pinned: navigation.pinned, resume: navigation.resumeOnOpen)
+                    .id(navigation.opening).id(id)
             case let .plan(id):
                 if let review = session.reviews.first(where: { $0.id == id }) {
                     AvailablePlan(session: session, summary: review, navigation: navigation).id(id)

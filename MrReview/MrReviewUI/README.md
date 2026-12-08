@@ -34,6 +34,12 @@ Select exact draft versions, preview their targets and choose **Submit to GitHub
 
 **Ask privately** sends the selected excerpt and conversation context to the configured agent. Select words in a private answer to copy them into a new or existing draft. The editor keeps attribution. Only a later explicit GitHub submission shares the edited draft.
 
+## Resume a review
+
+Open **Review progress** to mark an entire file or plan page, skip it, reset it, or undo the last decision. The disclosure includes folded and offscreen material. Reading and following links move the blue location marker only. Check marks show completed items, slashes show skips and diamonds flag returned work. Discussions and sign-off stay separate.
+
+**Resume review** uses the last reliable position on the same version or the first remaining item after a change. For a previously completed file, inspect the change since your decision or open the full current patch. An interrupted file reopens in full if it changes. **Progress and saved positions** lists remaining items, withdrawals, queued work and explicit handoffs from another device.
+
 ## Discuss a plan
 
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.

@@ -106,6 +106,7 @@ struct PageProjection {
 
 @MainActor @Observable
 final class ReaderState {
+    private(set) var navigationID = UUID()
     let planMap: PlanMap
     let content: ReviewContent
     let marks: [FocusMark]
@@ -206,6 +207,7 @@ final class ReaderState {
             message = "This passage is missing from the displayed version."
             return
         }
+        navigationID = UUID()
         folded = nil
         if remembering, position != target {
             previous.append(ReturnPoint(
@@ -234,6 +236,7 @@ final class ReaderState {
         let focusOnly = focusOnly, previous = previous, selectedMark = selectedMark
         return { [weak self] in
             guard let self else { return }
+            navigationID = UUID()
             self.projection = projection
             self.expanded = expanded
             self.focusOnly = focusOnly

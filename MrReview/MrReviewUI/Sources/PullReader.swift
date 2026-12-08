@@ -4,6 +4,7 @@ import Observation
 
 @MainActor @Observable
 final class PullReader {
+    private(set) var navigationID = UUID()
     let review: PullReview
     let rules: PullRuleService?
     let code: CodeReader?
@@ -167,6 +168,7 @@ final class PullReader {
             warning = "This file is missing from the selected comparison."
             return
         }
+        navigationID = UUID()
         if remember {
             history.append(Return(
                 position: top,
@@ -195,6 +197,7 @@ final class PullReader {
 
     func back() {
         guard let saved = history.popLast() else { return }
+        navigationID = UUID()
         warning = nil
         target = saved.target
         waiting = false
