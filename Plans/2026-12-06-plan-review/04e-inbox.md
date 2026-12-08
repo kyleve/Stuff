@@ -1,6 +1,6 @@
 # 04e — Start at the review inbox
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [04d — Incremental review](04d-incremental-review.md)
 - **Shared context** [Inbox](README.md#start-at-the-inbox), [Q-21](README.md#inbox-decision) and [private access](05-tailscale.md)
 
@@ -93,4 +93,11 @@ December 8, 2026 · The owner chose [a simpler inbox and handoff in Q-47](README
 
 December 8, 2026 · Revised Q-41 makes the registered checkout the source of shared activity. Open a merged planning PR and a later implementation PR in the reader. Verify one reply appears once and opens at its original target.
 
-December 7, 2026 · The owner moved Home into v1 on December 6 and selected stack grouping in [the PR discussion](README.md#designing-pr-review). No implementation yet. After authorization and 04d, build the projection against actual worker, progress and GitHub records. Record results and publication here before the phone trial.
+December 7, 2026 · The owner moved Home into v1 on December 6 and selected stack grouping in [the PR discussion](README.md#designing-pr-review).
+
+
+**Published [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6).** The [Home example](https://github.com/kyleve/Stuff/pull/693#discussion_r4845524015) combines plan decisions, private handoffs and GitHub work. An isolated paired client listed 48 rows, including 45 PRs and a second standalone checkout. It snoozed that checkout’s plan, replayed the same save and restored the row. This used a disposable library. The running mini kept its previous configuration.
+
+Before the rebase, `mise exec -- ./test --base codex/mr-review-incremental` passed against the progress branch. After review fixes, `mise exec -- ./test --skip-architecture MrReviewCoreTests MrReviewUITests MrReviewTests MrReviewUISnapshotTests` passed 121 simulator tests and four snapshot suites. The [Mac Catalyst build](https://github.com/kyleve/Stuff/blob/944c9982ac662d9199624d891a85d218091ce8c6/MrReview/App/README.md) passed with `CODE_SIGNING_ALLOWED=NO`. The focused service checks covered stale taps, conflicting stack membership, an interrupted question, a pending write and a snooze during an outage. After the rebase, `mise exec -- ./test --skip-architecture MrReviewHostTests` and `mise exec -- ruff format --check .` passed on the combined code. The rebase changed only the service shutdown path, its test and formatting in the adapter fixture.
+
+**Resume on installed devices.** Recheck multiwindow navigation, real notification permission and delivery, recovery of unsent text after removing access, and counts across devices. Test a stale alert and cancellation while offline. A closed app learns about new activity at the next refresh. The local changes shortcut can miss deletions, changes confined to named history and commits awaiting push. Use the separate publication and clearance checks.

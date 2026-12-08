@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**The laptop can now reopen a plan through the mini.** The next design covers a complete PR review, from [opening the patch](04a-pr-reader.md) to [returning through the inbox](04e-inbox.md). These five phases are planned work. The [execution order](#execution-order) keeps the original phase IDs so earlier links still work.
+**PR review is implemented in five draft PRs.** Start with [Home](04e-inbox.md) to try the whole flow. To review the code, begin with [#689](https://github.com/kyleve/Stuff/pull/689) and move up the stack. The [checkpoint](#planning-checkpoint) lists what still needs an installed trial. The paired laptop and mini are still on the earlier release.
 
 ## Review focus
 
@@ -284,11 +284,11 @@ Follow the rows in order. Phase 05 now comes before 04a. The physical phone tria
 | 3 | [Discuss a passage or figure](03-discussion.md) · executing | Save conversations and scoped guidance from reviewers and agents. Recover both when a passage disappears. |
 | 4 | [Ask now, review a batch and check completion](04-review.md) · executing | Get an answer while reading, review edits in batches and carry guidance into acceptance and delivery. |
 | **5** | [Review from the laptop over Tailscale](05-tailscale.md) · executing | Run only the service and agent on the mini. Review a live plan in Catalyst on the laptop and finish the installed checks for 03 and 04. |
-| 4a | [Read a PR and its plans](04a-pr-reader.md) · ready | Open the exact patch, follow its review focus and navigate the diff or a plan with one compact map. |
-| 4b | [Set review criticality](04b-diff-rules.md) · ready | Inherit repository rules, preview a nested exception and override it for one PR. |
-| 4c | [Submit code comments](04c-code-discussion.md) · ready | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
-| 4d | [Resume an incremental review](04d-incremental-review.md) · ready | Count whole files and plan pages. Compare finished files and restart unfinished ones in full when they change. |
-| 4e | [Start at the review inbox](04e-inbox.md) · ready | Find what needs you, snooze a reminder or continue from another session. |
+| 4a | [Read a PR and its plans](04a-pr-reader.md) · executing · [#689](https://github.com/kyleve/Stuff/pull/689) | Open the exact patch, follow its review focus and navigate the diff or a plan with one compact map. |
+| 4b | [Set review criticality](04b-diff-rules.md) · executing · [#690](https://github.com/kyleve/Stuff/pull/690) | Inherit repository rules, preview a nested exception and override it for one PR. |
+| 4c | [Submit code comments](04c-code-discussion.md) · executing · [#691](https://github.com/kyleve/Stuff/pull/691) | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
+| 4d | [Resume an incremental review](04d-incremental-review.md) · executing · [#692](https://github.com/kyleve/Stuff/pull/692) | Count whole files and plan pages. Compare finished files and restart unfinished ones in full when they change. |
+| 4e | [Start at the review inbox](04e-inbox.md) · executing · [#693](https://github.com/kyleve/Stuff/pull/693) | Find what needs you, snooze a reminder or continue from another session. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Pair the phone separately and verify the full inbox, PR review and handoff away from home. |
 | 6 | [Match builds and reset private state](06-api.md) · outline | Rehearse a coordinated update on the owner’s devices, including a reset for a breaking change. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
@@ -299,7 +299,7 @@ Follow the rows in order. Phase 05 now comes before 04a. The physical phone tria
 
 03 and 04 have implementation and test evidence. Keep them open for the installed walkthrough and owner decisions. [05](05-tailscale.md) is in progress. It uses the working paths in [#678](https://github.com/kyleve/Stuff/pull/678). Its laptop trial can supply missing acceptance evidence while sign-off remains open.
 
-The laptop now reopens a real plan after relaunch. The owner asked to design the next five deliveries together. They share one decision. Which revision and which part of it did I open, comment on or mark reviewed? Establish that identity in 04a. Exercise each later step against the actual previous delivery before building on it.
+The laptop reopens a real plan after relaunch on the earlier build. The five draft PRs now share an exact review destination. Use the installed trial to check that opening, commenting and marking refer to the intended revision, including after a new push.
 
 Keep loopback available throughout. Exercise compact layouts from the start. After the inbox, use 05a to test the complete workflow on a physical iPhone. Rehearse updates in 06 and verify delivery on both platforms in 07.
 
@@ -742,6 +742,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **Implement PR review.** The owner moved installed trials to acceptance so implementation could proceed in order. Each phase now links its PR, checks and remaining trials. The proposal is still revision twelve. These edits record execution without changing the requested behavior.
+
 - **2026-12-08 · Keep common decisions in the reader.** Q-47 removes a second plan loader, settings editor, combined GitHub submission, window replication and unread tracking. Extend the mini’s commands so an agent can prepare changes and show their effects. Updated the phone trials and inbox illustration to match.
 
 - **2026-12-08 · Review whole files.** Q-44 removes partial marks and matching individual hunks across pushes. The new map counts files, the return example shows an interrupted review, and the inbox and phone checks use the same rule.
@@ -787,6 +789,22 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Owner pairing** · The owner requested implementation after revising 05. One code enrolls one installation with full access. Dropping roles simplifies recovery and makes it especially important to warn the owner before connecting a new device.
 
 ## Planning checkpoint
+
+**Next, review the stack and arrange a matching test installation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The latest combined code is [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted. No running installation was upgraded.
+
+| Read in order | What to verify | Evidence and remaining trials |
+| --- | --- | --- |
+| [#689](https://github.com/kyleve/Stuff/pull/689) | Open the exact diff and its registered plan | [Reader](04a-pr-reader.md#progress-and-resume) |
+| [#690](https://github.com/kyleve/Stuff/pull/690) | Reveal changes hidden by repository rules | [Rules](04b-diff-rules.md#progress-and-resume) |
+| [#691](https://github.com/kyleve/Stuff/pull/691) | Submit selected feedback and recover an uncertain send | [Discussion](04c-code-discussion.md#progress-and-resume) |
+| [#692](https://github.com/kyleve/Stuff/pull/692) | Resume after a push or an interrupted review | [Progress](04d-incremental-review.md#progress-and-resume) |
+| [#693](https://github.com/kyleve/Stuff/pull/693) | Find work across plans, PRs and devices | [Home](04e-inbox.md#progress-and-resume) |
+
+**Keep acceptance open.** Pairing and relaunch worked on the previous installation. The owner deferred the remaining [laptop trials](05-tailscale.md#resume-point), including off-LAN use, logout, reboot and recovery. For an isolated trial, use a separate service directory and pairing. Before replacing the existing installation, [follow the recovery guide](https://github.com/kyleve/Stuff/blob/944c9982ac662d9199624d891a85d218091ce8c6/MrReview/Tools/README.md#continuity-and-recovery). Copy unsent device text and export server drafts with the old tools before any reset. Install matching `mr-review-0011` builds on both ends, enable the intended repositories and register the plan checkout. Exercise the phase checklists on the laptop. Carry phone checks into 05a.
+
+The paired checkout reported twelve revisions and no local threads or guidance at this check. GitHub still had three answered threads awaiting resolution on [#665](https://github.com/kyleve/Stuff/pull/665) and an open hosting thread on [#686](https://github.com/kyleve/Stuff/pull/686). Only the owner resolves review threads. Check every linked review again before sign-off, including the implementation screenshots and any new feedback. No clearance or completion was claimed.
+
+**Earlier checkpoints** follow in reverse order.
 
 - **December 8 · Simplify the review loop.** The owner accepted five changes and suggested tools agents can call. Integrated Q-47 across 04a–04e and the device checks. Both reviews are complete. Hand off the named proposal on #687 and refresh the paired copy. Next, review the proposed CLI with the owner. Implementation awaits a separate request.
 

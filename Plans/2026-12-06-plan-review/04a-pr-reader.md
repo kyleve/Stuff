@@ -1,6 +1,6 @@
 # 04a — Read the code and its plans in one PR
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [05 — Review from the laptop](05-tailscale.md), building on [04](04-review.md)
 - **Shared context** [PR review example](README.md#review-a-pull-request)
 
@@ -236,4 +236,12 @@ December 8, 2026 · The owner revised [Q-41](README.md#designing-pr-review). Exp
 
 December 8, 2026 · The owner simplified registration in [Q-41 and Q-47](README.md#designing-pr-review). Reuse the registered reader for rich plans so an agent can prepare one verified destination. Ordinary diffs still work without setup.
 
-No implementation yet. After authorization and the 05 checks, start with repository discovery and verify stack metadata. Record results for each step, then run acceptance and publish as described in the shared checks.
+The owner authorized the five implementation PRs and kept installed trials open for acceptance.
+
+The isolated reader opened #687 with 55 changed files, the eleven-member stack and revision twelve. A disposable Git fixture reached the final deletion in a 3,001-file comparison. The #539 trial verified both sides of an LFS snapshot. The first simulator pass exposed a cold-link positioning bug. The focused rerun passed after tracking the visible rows. Independent review found that a retired PR binding could still use a standalone plan. Queued sends now carry the original binding and recheck it before delivery. No installed service or pairing changed.
+
+Published [the native PR reader in #689](https://github.com/kyleve/Stuff/pull/689) at [3a8ee2757](https://github.com/kyleve/Stuff/commit/3a8ee2757d41c8e88a246894a5d36abae6827b1b). The host, native reader and authoring guidance have separate commits. After independent review, a retired binding rejects old sends even if the same checkout is registered again. Discovery retains clearance obligations from PRs the owner has never opened. Confirmed account loss retires access. Historical recovery, focus bounds and translucent pixel comparisons have regression coverage.
+
+`mise exec -- ./test --base codex/mr-review-pr-plan` passed architecture, host and transport checks, 76 simulator tests and four snapshot suites. The hosted jump reached the last deletion without reading intervening patches. A fresh disposable HTTPS pairing rejected anonymous and mismatched requests, opened #687, checked its plan association and fetched a pinned patch. That trial caught a missing route, now covered by the transport suite. The [two simulator captures](https://github.com/kyleve/Stuff/pull/689#discussion_r4844947215) show the same fixture.
+
+Keep acceptance open. Exercise the installed laptop, physical controls, VoiceOver, coordinated publication and remaining cross-device cases against the checklist above. No upgrade was installed.

@@ -1,6 +1,6 @@
 # 04d — Resume an incremental review
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [04c — Code discussion](04c-code-discussion.md)
 - **Shared context** [Returning to a review](README.md#return-to-a-review) and [Q-20](README.md#incremental-review-decision)
 
@@ -87,4 +87,8 @@ December 7, 2026 · The earlier design combined the [compact map](README.md#comp
 
 December 8, 2026 · Q-47 keeps window presentation local. Changing a bookmark cannot hide unfinished work.
 
-December 8, 2026 · The owner simplified [Q-44](README.md#designing-pr-review) to whole files. Reopening an unfinished file costs some rereading and removes the need to infer how individual edits moved. Keep [Q-20](README.md#incremental-review-decision) and precise handoff. No implementation yet. After authorization and 04c, verify the complete file inputs and exercise the interruption example. Record results and publication here.
+December 8, 2026 · The owner simplified [Q-44](README.md#designing-pr-review) to whole files. Reopening an unfinished file costs some rereading and removes the need to infer how individual edits moved. Keep [Q-20](README.md#incremental-review-decision) and precise handoff.
+
+[Implementation and verification](https://github.com/kyleve/Stuff/pull/692) cover whole-file marks, withdrawals, saved comparisons, late visits and ordered device positions. Before the rebase, `mise exec -- ./test --base codex/mr-review-code-discussion` passed against #691. After tightening window ordering, 102 simulator tests and four snapshot suites passed. An isolated paired client opened #687, checked the named revision and verified mark, retry and reset for the PR and live plan. Still measure retained bytes and extra rereads during installed review. Exercise two windows, disconnected devices, keyboard and accessibility.
+
+**Resume at [062ef6279](https://github.com/kyleve/Stuff/commit/062ef6279057c7a3640d2c5a9b59f576f9f9c1d6).** The [seven-file example](https://github.com/kyleve/Stuff/pull/692#discussion_r4845399512) keeps the reading position while two files return. Review fixes cover withdrawals between visits, missing evidence, a visit delayed by 90 days, cross-window bookmark order and retry after one failed mark. The isolated #687 exercise retained 40 progress inputs totaling 646,959 bytes, excluding Git pins and database overhead. Repeat with a real review on the laptop.

@@ -1,6 +1,6 @@
 # 04b — Set review criticality with inherited repository rules
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Matched before and after](README.md#review-a-pull-request) and [owner decision](README.md#configuration-decision)
 
@@ -203,4 +203,10 @@ December 7, 2026 · The mixed hunk and snapshot exception make [Q-19](README.md#
 
 December 8, 2026 · The owner simplified rule editing in [Q-42 and Q-47](README.md#designing-pr-review). Keep frequent file adjustments in the app. Let the agent maintain shared settings with the same explanations and previews, removing the need for a second TOML editor.
 
-No implementation or repository settings yet. After authorization and 04a, start with the parser and measure the matcher before shipping folds. Record each result, recovery check and publication here.
+The isolated evaluator trial against 990 historical PNG paths left 563 standard variants visible and folded 427. The nested exception on the #539 patch reopened 88 images. These trials use fixture settings.
+
+The first version of [#690](https://github.com/kyleve/Stuff/pull/690) was a5ac20b44. The [matched captures](https://github.com/kyleve/Stuff/pull/690#discussion_r4845088789) show the same change folded and expanded. The review found races in refresh and suspension, misleading explanations for mixed folds and a long preview occupying the Git queue. The fixes preserve pending reads, guard competing updates, show the contributing rules and yield between files.
+
+`mise exec -- ./test --base codex/mr-review-pr-reader` passed architecture, host, 85 simulator tests and four snapshot suites. After a mock update, all 16 Core tests passed again. A disposable paired client saved an override, rejected a stale write, previewed all 55 files in #687 independently and reset the choice. The four-variant CLI fixture folded exactly two images. No shared defaults were installed. Keep physical input, installed handoff and remaining acceptance cases open.
+
+**CI follow-up at [a46a7a1d2](https://github.com/kyleve/Stuff/commit/a46a7a1d24375164825d2e8c5c24e47f3e37e3dd).** The macOS job once exited during shutdown after the transport checks passed. A focused ServiceLifecycle probe reproduced a cancellation race in 540 of 10,000 attempts. Moving the shutdown wait outside the cancellable startup step yielded zero in 10,000. This supports a possible cause. The original process log could not establish it. The host suite passed with an added stop and restart immediately after readiness.

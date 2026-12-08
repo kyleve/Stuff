@@ -1,6 +1,6 @@
 # 04c — Submit code comments to GitHub
 
-- **Status** ready
+- **Status** executing
 - **Depends on** [04b — Diff rules](04b-diff-rules.md)
 - **Shared context** [PR review](README.md#review-a-pull-request)
 
@@ -107,4 +107,8 @@ For [Q-15](README.md#immediate-discussion-decision), interrupt a private questio
 
 December 8, 2026 · The owner revised [Q-43](README.md#designing-pr-review) to keep unrelated pending reviews on GitHub. This removes combined submission while preserving recovery across devices. Test both paths before delivery.
 
-December 7, 2026 · [The PR decisions](README.md#designing-pr-review) extend Q-10, Q-15 and [the ACP decision](README.md#planning-agent-decision). A busy original conversation and a distinct plan conversation both need tests. No implementation or real GitHub write is authorized by this design. After authorization and 04b, verify read pagination and anchor mapping first. Record each result, any outstanding live trial and publication here.
+December 7, 2026 · [The PR decisions](README.md#designing-pr-review) extend Q-10, Q-15 and [the ACP decision](README.md#planning-agent-decision). A busy original conversation and a distinct plan conversation both need tests.
+
+[Implementation and verification](https://github.com/kyleve/Stuff/pull/691) cover private saves, selected comments and replies, delivery recovery and explicit thread actions. The [disposable PR](https://github.com/kyleve/Stuff/pull/688) exercised two real pending reviews, submission and resolve/reopen under one account. The branch is gone and the PR is closed. The affected suite passed, including 94 simulator tests and four snapshot suites. A paired client separately previewed and discarded a private file draft on #687. Still exercise the installed reader and interrupted handoff on real devices.
+
+**Resume at [8282dfd09](https://github.com/kyleve/Stuff/commit/8282dfd09d31b6f48c1450c2b247aa80627c0630).** Before the rebase, `mise exec -- ./test --base codex/mr-review-diff-rules` ran the affected suite. On #688 the first review held a file comment, an old-side comment and a multiline comment. The second held a reply and another comment. The owner authorized this disposable trial. Each set stayed pending until explicit submission. The adapter verified the published IDs and links using one account. Independent visibility from a second account was outside this trial. CI also caught Python formatting in the adapter test. The corrected layer inherits the shutdown fix. Check the [submission preview](https://github.com/kyleve/Stuff/pull/691#discussion_r4845234601), interrupted delivery and the separation of local questions from published feedback on the installed reader.
