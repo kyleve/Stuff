@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570" viewBox="0 0 1100 570" role="img" aria-labelledby="title desc">
   <title id="title">Mr Review opens at the inbox</title>
-  <desc id="desc">Illustrative wide layout. The selected reply opens at the original question in the offline guides plan. Reading it leaves the decision with the owner. Separate groups show a batch awaiting a request, unread work in a PR, an agent answering and a snoozed reminder.</desc>
+  <desc id="desc">Illustrative wide layout. The selected reply opens at the original question in the offline guides plan. Reading it leaves the decision with the owner. Separate groups show a batch awaiting a request, remaining work in a PR, an agent answering and a snoozed reminder.</desc>
   <style>
     text {font: 19px Arial,sans-serif;fill:#1c3541}
     .heading {font:bold 30px Georgia,serif}
@@ -39,7 +39,7 @@
   <text x="510" y="204" class="copy">verification.</text>
   <text x="493" y="268" class="label">YOUR QUESTION</text>
   <text x="493" y="301">What happens if the train goes through a tunnel?</text>
-  <text x="493" y="354" class="label">AGENT   ·   REPLY READ</text>
+  <text x="493" y="354" class="label">AGENT REPLY</text>
   <text x="493" y="387">The old guide stays available if the connection drops.</text>
   <text x="493" y="416">I added that path to the diagram in this revision.</text>
   <path d="M493 453H1043" stroke="#d4dfe5"/>

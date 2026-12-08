@@ -1,6 +1,6 @@
 # Move a review between devices
 
-Start a reply on your laptop. Pick up your phone, tap **Continue reviewing** and finish the same draft on the train. If the connection drops when you send it, the phone keeps your words and checks whether the mini saved them. Retrying that send should show exactly one comment when you return to your desk. If you deliberately send two different versions, the second appears as a follow-up.
+Start a reply on your laptop and let the draft sync. On the train, tap **Continue reviewing** on your phone and open that draft. If the connection drops when you send it, the phone keeps your words and checks whether the mini saved them. Retrying that send should show exactly one comment when you return to your desk. If you deliberately send two different versions, the second appears as a follow-up.
 
 This is the shared v1 design for [R-28 through R-30](README.md#requirements). The [numbered phases](README.md#execution-order) own delivery. Endpoint names, storage choices and the example values below are proposals.
 
@@ -33,7 +33,7 @@ Use separate local [SwiftData containers](https://developer.apple.com/documentat
 
 | Owner | Durable state |
 | --- | --- |
-| Mac service | Selected checkout identities, paired devices, bounded changes and cursor generation. Add operation receipts, shared drafts, private review progress, inbox state and handoff positions as their phases arrive. Keep these outside the checkout. |
+| Mac service | Selected checkout identities, paired devices, bounded changes and cursor generation. Add operation receipts, shared drafts, private review progress, reminders, snoozes and bookmarks as their phases arrive. Keep these outside the checkout. |
 | Each app | Authorized cached content, last consistent inventory and cursor per service and scope. Preserve private drafts and queued operations across cache refresh, eviction and relaunch. |
 | Git checkout | Plan prose, figures, revision history, guidance and thread events. A note or comment counts as saved on the Mac only after its file write succeeds. |
 | GitHub | Submitted code discussions and review outcomes. A local receipt records what was confirmed there. |
@@ -52,7 +52,7 @@ Use separate local [SwiftData containers](https://developer.apple.com/documentat
 
 ## Catch up without a gap
 
-1. **Start.** Fetch an authorized inventory and a cursor for that exact snapshot. A cursor is an opaque bookmark in the service's change history. Bind it to the service, access scope and history generation. A named plan revision or Git SHA alone cannot describe replies, reminders or progress.
+1. **Start.** Fetch an authorized inventory and a cursor for that exact snapshot. A cursor identifies a point in the service’s change history. Keep it separate from the reader’s place in a file. Bind it to the service, access scope and history generation. A named plan revision or Git SHA alone cannot describe replies, reminders or progress.
 2. **Listen and pull.** Establish the socket and pull immediately after subscribing, even if no hint arrives. For example, `GET /api/sync?since=142` might return changed references, removals and the next cursor. Fetch needed content by version. Bound pages to a consistent end point. Catch changes arriving during the pull on the next pass.
 3. **Apply safely.** Serialize refreshes per scope. If signalled during a pull, run again. Commit each page and its cursor together in local storage. Stage related pages until the new inventory is coherent. Keep the last consistent view visible. If required bytes disappear during paging, restart from a fresh snapshot. Keep explicit placeholders for uncached assets. Never mix versions or advance past missing required records. Ignore late responses from a superseded request, pairing or access grant. Reapplying a page is harmless.
 4. **Recover.** Pull on launch, foreground return, manual refresh, reconnect and periodically while active, even with a quiet socket. Retry with bounded backoff. REST alone must converge. After sleep, resume at the last applied cursor. On cursor expiry, a history gap or a forced refresh, replace the authorized cache from a fresh snapshot, preserving pending work separately for reconciliation.
@@ -74,7 +74,7 @@ Two devices can submit the same shared draft with different operation IDs. Seria
 | Two sent versions of a shared plan comment | Follow [03’s shared draft rule](03-discussion.md#save-a-draft-or-queue-a-send). The first accepted send identifies the thread. Each distinct, explicitly sent version appends once there while the original destination and open lifetime remain valid. Recover retries by version. Keep incompatible sends pending. |
 | Two edits to an unsent draft | Keep both versions and offer comparison and a choice. A send or deletion on one device must not silently discard or resend another device’s edits. Syncing draft text never posts it. |
 | Reviewed or skipped | Bind the decision to one complete file or rendered page at the selected version. Include disclosed folds. A saved line position cannot finish a file. Keep changed files outstanding and surface conflicts. |
-| Read or snoozed | Apply only to the event version actually seen. Preserve newer activity and reconcile conflicting choices visibly. |
+| Snooze or reminder | Apply only to the matching reason and version. Keep newer work visible and reconcile conflicting choices. Opening an item needs no shared read receipt. |
 | Resolution | Recheck the latest thread state. If discussion changed, show it and require a fresh decision. Only the owner can resolve local plan threads. |
 | Ask now or a requested batch | Keep unsent intent visible. Distinguish queued locally from accepted by a worker. Recheck scope and request identity. Require a fresh preview if the input changed. |
 | Publish or submit to GitHub | Prepare privately offline. Require explicit online confirmation against current targets. If delivery was interrupted, reconcile actual receipts under [04c](04c-code-discussion.md) before another attempt. Reconnection alone never publishes. |
@@ -83,18 +83,21 @@ Use discussion and guidance durably recorded on the Mac for its [sign-off check]
 
 ## Continue on another device
 
-Offer **Continue reviewing** on [Home](04e-inbox.md) with the source device, last confirmed activity, review name and progress. Open the last synced context on request. A Mac window and phone can remain on different passages indefinitely. A direct chat link wins over the suggestion.
+Suppose you have two Mac windows open on the same PR. You last stopped at line 184 in one window. On the phone, [Home](04e-inbox.md) offers that one Mac bookmark for the PR. Show its device, time, location and last sync alongside the review and current progress. You can return to the line, open a shared draft or [resume remaining work](04d-incremental-review.md). A direct link still opens its own target.
 
-- Save a separate recent position per device or window. Include the plan or PR, pinned revision and comparison, section or file, side, hunk, thread or guidance note and a nearby reading anchor. Carry filters and expanded regions when they still apply. Restore by content across screen sizes. Explain missing context and offer a verified fallback.
-- Update after meaningful navigation or a pause in reading. Keep progress marks independent. A delayed background save must not displace a newer position. Share confirmed activity and label the last sync. Offline-only text and positions cannot appear elsewhere until delivered.
+- Save one bookmark per device per review. Reuse the checked destination for a pinned comparison and a content location, such as a file, side and line, a section or a thread. Verify access and version when opening it. Reveal that target temporarily if folded. Explain missing context and offer a verified fallback.
+- Keep windows independent. Filters, folds, layout and scroll offsets stay local. A new bookmark never moves a reader. Visiting a location never marks it reviewed. Keep the evidence that [04d](04d-incremental-review.md) needs for interrupted files separate from this replaceable shortcut.
+- After navigation or a pause in reading, let the active window update the device bookmark. Order visits on the device before batching saves. Ignore older updates on the mini, including delayed saves from other windows. Offline positions and edits stay on the device until confirmed.
 - Sync private unsent plan and code drafts through the Mac, including their destinations and versions. Keep them outside Git and GitHub until the appropriate send. Distinguish a shared draft from a locally edited copy. Preserve both on conflict. Keep cursor selection, keyboard focus and active scrolling local.
-- Update badges, conversations, progress and temporary rule changes promptly. Keep the active comparison pinned. Offer the newer version without jumping, collapsing a passage under the reader, replacing typed text or moving the other device.
+- Update work counts, conversations, progress and temporary file overrides promptly. Keep the active comparison pinned. Offer the newer version without moving either reader, collapsing the current passage or replacing typed text.
 
 ## What to prove
 
 Start with [read-only recovery](01-reader.md#keep-the-local-reader-current). Add mutation tests as each operation arrives. Run the same interruption with hints enabled, blocked, duplicated and lost. After connectivity returns and edits stop, compare each authorized projection with a fresh REST read. Verify the original Git history, drafts, receipts and absence of duplicate side effects separately.
 
 Use two devices in both directions. Interrupt a page, expire its cursor, restart the service after a durable save but before acknowledgement, and change access during recovery. Try a direct filesystem edit while stopped and a GitHub reply at the same head. Open a draft on the other device, edit both copies offline and reconnect in reverse order. Expect neither edit to post on sync. Under [Q-34](README.md#discussion-and-sign-off-decisions), explicitly send both edited plan versions and expect two messages in one thread, ordered by acceptance on the mini. Also send the same shared version from both devices while losing the first acknowledgement. Expect one post. Repeat with independent identical comments and expect two. Keep unsent text through a full refresh. Verify the reader stays put until handoff is chosen.
+
+Open one PR in two laptop windows and another PR in a third. Deliver the first two bookmark updates out of order. On the phone expect one laptop bookmark for each PR. Follow the newer location through a fold. Check local filters and layout survive, neither laptop window moves, and the phone can offer its own position back. Repeat after losing access to the pinned version.
 
 On disk, interrupt an app save before and after committing a page and cursor, fail the mini’s receipt save after writing the comment and relaunch both processes. Check the old or new complete page, one thread event and one recovered outcome. Race CLI ownership with service startup. Verify a second store writer cannot enter, interrupted ownership is recoverable and a direct checkout write appears on reconnect. Compare in-memory tests with on-disk reopen results.
 
