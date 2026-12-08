@@ -68,6 +68,15 @@ struct PullCodeRow: View {
         Group {
             if let value {
                 Menu {
+                    if let code = reader.code, let index = reader.indices[row.file] {
+                        CodeLineActions(
+                            reader: reader,
+                            code: code,
+                            file: reader.review.diff.files[index],
+                            side: side,
+                            line: value,
+                        )
+                    }
                     if reader.classification(row.file) != nil {
                         Button("Why this rule?") {
                             reader.explaining = .init(file: row.file, side: side, line: value)

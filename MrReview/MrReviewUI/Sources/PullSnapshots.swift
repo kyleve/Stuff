@@ -5,6 +5,10 @@
 
     public enum PullSnapshots: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
+            SnapshotCase(name: "GitHubPreview", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) { CodeExample().sample() }
             SnapshotCase(name: "RulesFolded", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPadFullContent],
                 layoutTraits: [.tabletPortrait],

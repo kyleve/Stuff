@@ -176,6 +176,7 @@ struct ConnectionSettings: View {
     let forget: () async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
+    @State private var queuedCode = [CodeDraft]()
     @State private var problem: String?
 
     var body: some View {
@@ -202,6 +203,16 @@ struct ConnectionSettings: View {
                         }
                     }
                 }
+                if !queuedCode.isEmpty {
+                    Section("Unsent GitHub drafts") {
+                        DisclosureGroup("Saved text") {
+                            ForEach(queuedCode, id: \.version) { draft in
+                                Text(verbatim: draft.anchor.label)
+                                Text(verbatim: draft.publicationBody).textSelection(.enabled)
+                            }
+                        }
+                    }
+                }
                 Button("Forget Mac…", role: .destructive) { confirming = true }
                     .confirmationDialog(
                         "Remove pairing, cached reviews, private drafts and pending sends from this device?",
@@ -219,6 +230,14 @@ struct ConnectionSettings: View {
                     Text(problem)
                 }
                 RecoveryActions(inspect: inspect)
+            }
+            .task(id: session.pullRefresh) {
+                do { queuedCode = try await session.unsentCodeText() }
+                catch {
+                    if !Task.isCancelled {
+                        problem = explanation(error)
+                    }
+                }
             }
             .navigationTitle("Connection")
             .toolbar { Button("Done") { dismiss() } }

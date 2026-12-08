@@ -26,6 +26,14 @@ The mini reads inherited \`.mrreview/review.toml\` settings from the comparison�
 
 Open a file’s level menu for a temporary change across paired devices. **Reset to repository rules** restores the inherited decisions. The app asks before removing critical highlights. Use **Why this rule?** on a file, fold or line number to inspect both sides, then describe a reusable change and copy a request to your agent. The request includes the pinned example. Copying sends nothing. **Preview head rules** compares the base and proposed settings without temporary overrides or changes to the reader.
 
+## Discuss code
+
+Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
+
+Select exact draft versions, preview their targets and choose **Submit to GitHub** to publish a comment review. Finish an unrelated pending review on GitHub. After an interruption, inspect **GitHub delivery** and use **Check GitHub**. Continue only the recorded submission after checking its contents. Resolution and reopening are separate GitHub actions. Rendered plans keep their own Git-backed discussions.
+
+**Ask privately** sends the selected excerpt and conversation context to the configured agent. Select words in a private answer to copy them into a new or existing draft. The editor keeps attribution. Only a later explicit GitHub submission shares the edited draft.
+
 ## Discuss a plan
 
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.

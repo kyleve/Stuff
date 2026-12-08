@@ -6,6 +6,8 @@ import Observation
 final class PullReader {
     let review: PullReview
     let rules: PullRuleService?
+    let code: CodeReader?
+    var linkedThread: PullDestination?
     var rulesEnabled = true
     var lastRuleRefresh: UUID?
     var showEverything = false
@@ -76,7 +78,14 @@ final class PullReader {
         !history.isEmpty
     }
 
-    init(_ review: PullReview, pinned: PullDestination? = nil, rules: PullRuleService? = nil) {
+    init(
+        _ review: PullReview,
+        pinned: PullDestination? = nil,
+        rules: PullRuleService? = nil,
+        discussion: CodeService? = nil,
+    ) {
+        linkedThread = pinned?.threadID == nil ? nil : pinned
+        code = discussion.map { CodeReader(review, service: $0) }
         self.rules = rules
         self.review = review
         let files = review.diff.files

@@ -30,6 +30,12 @@ struct PullDetail: View {
                     },
                 )
                 .id(ObjectIdentifier(reader))
+                .task(id: session.pullRefresh) {
+                    await reader.code?.refresh()
+                    if !Task.isCancelled {
+                        reader.openLinkedThread()
+                    }
+                }
                 .task(id: session.ruleRefresh) {
                     let current = session.ruleRefresh
                     guard reader.lastRuleRefresh != current else { return }
@@ -116,7 +122,12 @@ struct PullDetail: View {
             opened = token
             readAt = Date()
             if reader?.review != value {
-                reader = PullReader(value, pinned: target, rules: .live(session, review: value))
+                reader = PullReader(
+                    value,
+                    pinned: target,
+                    rules: .live(session, review: value),
+                    discussion: .live(session, value),
+                )
             }
         } catch {
             guard !Task.isCancelled, token == request else { return }

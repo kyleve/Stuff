@@ -73,6 +73,9 @@ struct PullFileHeader: View {
             {
                 Button("Expand skim preview") { reader.reveal(file.id) }
             }
+            if let code = reader.code {
+                CodeFileActions(reader: reader, code: code, file: file)
+            }
             ShareLink("Share file", item: reader.destination(file.id).url).font(.subheadline)
         }
         .padding(style.diff.margin)

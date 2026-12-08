@@ -1,0 +1,134 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewUI
+import TestHostSupport
+import Testing
+
+@MainActor
+struct CodeReaderTests {
+    let sample = CodeExample()
+
+    @Test func rangesUseOriginalSourceAcrossFoldsAndLayouts() throws {
+        let example = PullRuleExample(), reader = example.reader()
+        let lines = 9 ... 10
+        let before = try #require(reader.codeAnchor(example.file, side: .old, lines: lines))
+        #expect(before.commit == reader.review.diff.mergeBase)
+        #expect(before.quote == "\"revision\" : \"c1605f10…\",\n\"version\" : \"0.12.0\"")
+        reader.setSplit(true)
+        #expect(reader.codeAnchor(example.file, side: .old, lines: lines) == before)
+        #expect(reader.codeAnchor(example.file, side: .new, lines: 8 ... 10) == nil)
+        #expect(reader.codeAnchor(example.file)?.side == nil)
+    }
+
+    @Test func selectedVersionsMustBeSyncedAndFreeOfOtherPendingReviews() {
+        let code = CodeReader(sample.review, service: sample.service)
+        let draft = sample.draft
+        code.state = sample.state([draft])
+        code.selected = [draft.version]
+        #expect(code.canPreview)
+        code.state = sample.state([draft], pending: true)
+        #expect(!code.canPreview)
+        code.state = sample.state([draft], unsynced: [draft.version])
+        #expect(!code.canPreview)
+        code.state = sample.state([sample.draft])
+        #expect(code.selected.isEmpty)
+    }
+
+    @Test func discussionInsideAFoldStillOpensTheOriginalSide() throws {
+        let example = PullRuleExample()
+        let code = CodeReader(sample.review, service: sample.service)
+        code.state = sample.state([sample.draft])
+        let rules = example.result(.unimportant).classification
+        let projection = PullProjection(
+            patch: example.patch,
+            split: true,
+            focus: [],
+            only: false,
+            target: nil,
+            rules: rules,
+        )
+        let gap = try #require(projection.rows
+            .first(where: { $0.omitted > 0 && $0.after?.new == 10 }))
+        #expect(code.marks(in: gap).count == 2)
+        let anchor = try #require(code.anchor(for: sample.thread))
+        #expect(anchor.side == .new)
+        #expect(anchor.lines == 10 ... 10)
+    }
+
+    @Test func directThreadLinkRevealsTheExactDestinationAfterRefresh() throws {
+        let code = CodeReader(sample.review, service: sample.service)
+        code.state = sample.state([])
+        let link = try #require(PullDestination(url: code.link(sample.thread).url))
+        let reader = PullReader(sample.review, pinned: link, discussion: sample.service)
+        reader.code?.state = sample.state([])
+        reader.openLinkedThread()
+        #expect(reader.code?.path == [.thread(sample.thread.id)])
+        #expect(reader.target?.lines == 10 ... 10)
+        #expect(reader.target?.side == .new)
+        #expect(reader.linkedThread == nil)
+    }
+
+    @Test func excerptPreservesOwnerTextAndAttributionThroughEditing() async throws {
+        let draft = sample.draft
+        var writes = [CodeDraft]()
+        let editor = CodeEditor(anchor: draft.anchor, thread: draft.threadID, saved: draft) {
+            writes.append($0)
+        }
+        editor.append("Just this sentence")
+        try await waitForAsync { !editor.saving }
+        let first = try #require(writes.first)
+        #expect(first.body == draft.body + "\n\nJust this sentence")
+        #expect(first.parent == draft.version)
+        editor.text += " with an edit"
+        try await waitForAsync { !editor.saving }
+        let second = try #require(writes.last)
+        #expect(second.parent == first.version)
+        #expect(second.publicationBody.contains("written by the review agent"))
+    }
+
+    @Test func lostPrivateSaveRetriesSameVersionBeforeNewText() async throws {
+        var writes = [CodeDraft]()
+        let editor = CodeEditor(anchor: sample.anchor, thread: nil, saved: nil) { draft in
+            writes.append(draft)
+            if writes.count == 1 {
+                throw CancellationError()
+            }
+        }
+        editor.text = "First"
+        try await waitForAsync { editor.failure != nil }
+        editor.text = "Second"
+        try await waitForAsync { !editor.saving }
+        try #require(writes.count == 3)
+        #expect(writes[0] == writes[1])
+        #expect(writes[2].parent == writes[0].version)
+        #expect(writes[2].body == "Second")
+    }
+
+    @Test func refreshAndPreviewNeverSubmit() async throws {
+        let draft = sample.draft
+        let state = sample.state([draft])
+        let preview = sample.preview([draft])
+        var writes = [CodeOperation]()
+        let code = CodeReader(
+            sample.review,
+            service: .init(
+                load: { state },
+                change: { operation in writes.append(operation); return state },
+                preview: { _ in preview },
+            ),
+        )
+        await code.refresh()
+        code.selected = [draft.version]
+        code.preview()
+        try await waitForAsync { !code.busy }
+        #expect(writes.isEmpty)
+        guard case let .preview(id, frozen) = code.path.last else {
+            Issue.record("Missing frozen preview")
+            return
+        }
+        #expect(try frozen.matchesExactly(preview))
+        code.perform(.submit(id, frozen))
+        try await waitForAsync { !code.busy }
+        #expect(writes.count == 1)
+    }
+}

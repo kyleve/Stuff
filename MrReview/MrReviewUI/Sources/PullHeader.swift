@@ -35,6 +35,19 @@ struct PullHeader: View {
             if let issue = metadata.issue {
                 Text(issue).font(.callout)
             }
+            if let code = reader.code {
+                Button {
+                    code.open()
+                } label: {
+                    if let feedback = code.feedback {
+                        Text(
+                            "GitHub · \(feedback.threads.count) threads · \(code.drafts.count) private drafts",
+                        )
+                    } else {
+                        Text("Code discussion · GitHub status unavailable")
+                    }
+                }
+            }
             stack
             plans
             if !reader.review.focus.isEmpty {

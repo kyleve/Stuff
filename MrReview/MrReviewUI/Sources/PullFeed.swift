@@ -44,6 +44,7 @@ struct PullFeed: View {
         .onChange(of: reader.splitPreferred) { _, enabled in reader.setSplit(wide && enabled) }
         .safeAreaInset(edge: .top, spacing: 0) { strip }
         .toolbar { PullToolbar(reader: reader, wide: wide) }
+        .modifier(CodePanel(reader: reader))
         .sheet(item: $reader.explaining) { PullRuleExplanation(reader: reader, target: $0) }
         .sheet(isPresented: $reader.previewing) { PullRulePreviewView(reader: reader) }
         .alert(
@@ -77,6 +78,15 @@ struct PullFeed: View {
 
     private var strip: some View {
         VStack(spacing: 0) {
+            if let code = reader.code {
+                if let start = code.rangeStart {
+                    Button("Range starts at \(start.label) · Cancel") { code.rangeStart = nil }
+                }
+                if let issue = code.issue ?? code.state?.issue {
+                    Button("Discussion needs attention · \(issue)") { code.open() }.lineLimit(2)
+                        .font(.caption)
+                }
+            }
             if let warning = reader.warning {
                 Text(warning).font(.caption)
                 if let target = reader.target, let id = target.fileID,
@@ -124,6 +134,9 @@ struct PullFeed: View {
                         ) }
                     }
             case let .line(row):
+                if let code = reader.code {
+                    CodeMarks(code: code, row: row)
+                }
                 if row.omitted > 0 {
                     PullGap(reader: reader, file: file, row: row)
                 } else {
@@ -141,6 +154,10 @@ private struct PullToolbar: ToolbarContent {
             if reader.canGoBack {
                 Button("Previous location", systemSymbol: .arrowUturnBackward, action: reader.back)
                     .keyboardShortcut("[")
+            }
+            if let code = reader.code {
+                Button("Code discussion", systemSymbol: .bubbleLeft) { code.open() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
             }
             Button("Files", systemSymbol: .listBullet) { reader.filesOpen = true }
                 .keyboardShortcut("j")
