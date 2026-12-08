@@ -33,6 +33,15 @@ struct ReaderView: View {
                 proxy.scrollTo(request.block, anchor: .top)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let location = reader.planMap.location(reader.position) {
+                ReviewStrip(
+                    map: reader.planMap.map,
+                    index: location.index,
+                    fraction: location.fraction,
+                ) { reader.show($0) }
+            }
+        }
         .navigationTitle(reader.page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ReaderToolbar(reader: reader) }

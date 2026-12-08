@@ -35,6 +35,7 @@ enum DiscussionItem: Hashable, Identifiable {
             from: page.from,
             thread: thread,
             note: note,
+            association: page.association,
         ).url
     }
 }

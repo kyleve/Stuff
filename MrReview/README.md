@@ -1,6 +1,18 @@
 # Mr Review
 
-Read and discuss plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. Keep review on that Mac or [connect a laptop over Tailscale](Tools/Tailscale.md). The service sends refresh hints over a WebSocket. Closing the app leaves the service running.
+Read GitHub pull requests and discuss Git-backed plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. Keep review on that Mac or [connect a laptop over Tailscale](Tools/Tailscale.md). The service sends refresh hints over a WebSocket. Closing the app leaves the service running.
+
+## Read a pull request
+
+Use a matching app and service build. On the mini, sign in to GitHub with `gh` and explicitly enable each repository. This gives **every paired device** access to its PR descriptions, comparisons and requested snapshots. Run the commands from the served checkout.
+
+```sh
+./mr-review repository enable kyleve/Stuff
+./mr-review plan register kyleve/Stuff Plans/2026-12-06-plan-review
+./mr-review pull read kyleve/Stuff 687
+```
+
+Registration is optional. It connects a PR to an existing writable plan in that checkout. Opening a PR never switches the branch. In the app, choose an open PR or paste its GitHub URL. The file menu and position strip navigate the pinned comparison. A wide window also offers a split diff. See [service setup](Tools/README.md) for registration, recovery and the private Git store.
 
 ## Try a local review
 

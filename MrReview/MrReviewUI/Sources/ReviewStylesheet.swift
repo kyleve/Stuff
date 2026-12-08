@@ -45,6 +45,19 @@ struct MrReviewStylesheet: BStylesheet {
         var spacing: CGFloat = 18
     }
 
+    struct Diff: Equatable {
+        var track: CGFloat = 6
+        var marker = Color.blue
+        var touchHeight: CGFloat = 34
+        var minimumSplitWidth: CGFloat = 820
+        var imageHeight: CGFloat = 380
+        var added = Color.green.opacity(0.13)
+        var removed = Color.red.opacity(0.13)
+        var gutter: CGFloat = 48
+        var margin: CGFloat = 14
+    }
+
+    var diff = Diff()
     var reader = Reader()
     var mark = Mark()
     var discussion = Discussion()
@@ -63,6 +76,8 @@ struct MrReviewStylesheet: BStylesheet {
             mark.tint = .primary
         }
         if traits.contentSizeCategory.isAccessibilitySize {
+            diff.minimumSplitWidth = .infinity
+            diff.gutter = 84
             reader.inset = 13
             mark.inset = min(mark.inset, 9)
         }

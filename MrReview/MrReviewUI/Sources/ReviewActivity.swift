@@ -127,6 +127,7 @@ extension DiscussionReader {
                 id: UUID().uuidString.lowercased(),
                 discussionDigest: permission.discussionDigest,
                 agentID: permission.agent.id,
+                association: association,
             )
             activity.retries[job.assignmentID] = retry
         }

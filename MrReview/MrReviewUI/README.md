@@ -10,6 +10,16 @@ Expand **Changed inputs** in a version’s notes to see which paths changed agai
 
 The focus list includes unplaced questions. **Focus Only** keeps marked blocks and their ancestor headings. Open an individual gap to restore context. The toolbar changes to **Show Full Plan** while filtering. Keyboard shortcuts include ⌘O for a pasted link, ⌘R to refresh the library, ⇧⌘F for the filter, ⇧⌘J for the focus list and ⌥⌘↑ or ⌥⌘↓ to step between marks.
 
+## Read a pull request
+
+Choose a PR from an enabled repository or paste its GitHub or Mr Review link with ⌘O. The mini must already allow the repository. The window pins one comparison. Refresh deliberately to open newer work. Use **Stack** to visit another member and Back to return. **Plans** opens verified references in the registered plan reader. An ordinary Markdown diff remains available without a registration. Shared links and private drafts from an embedded plan retain the PR and the original registration. The reader rechecks that registration on refresh. If it is retired, recover the saved text in Connection and choose a destination before sending it elsewhere.
+
+Read straight down the unified patch. Open **Files** (⌘J) to search or jump. A wide window also offers **Side by side**. Share a file from its header or a source line from its number. A linked comparison can become unavailable when the mini no longer has its objects.
+
+The strip follows the visible passage. Its width estimates changed lines per file or source length per plan section. Drag to preview and release to jump. Use the title menu or ⇧⌘↑ and ⇧⌘↓ for precise stops. This indicates location only. **Focus only** (⇧⌘F) keeps the author’s marked changes and allows you to reveal context. Unplaced questions remain in **Review focus**.
+
+For a static snapshot, compare both images at the same scale, flip between them or move the overlay divider. Pinch or use the zoom buttons, then drag either enlarged image to pan both. **Fit** restores the original framing. In the overlay, ⌥− and ⌥= adjust the divider. **Pixel difference** compares 16-bit premultiplied sRGB pixels at native size. The reader flags matching translucent pixels because ImageIO can round their colors before comparison. Bright pixels changed, stripes mark areas present on only one side and unchanged pixels are dim. A missing side cannot establish equality. Rotated, animated or oversized images can be unavailable.
+
 ## Discuss a plan
 
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.

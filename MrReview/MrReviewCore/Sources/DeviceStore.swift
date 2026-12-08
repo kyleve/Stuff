@@ -81,6 +81,7 @@ public enum ReviewStorage {
     public static var modelTypes: [any PersistentModel.Type] {
         [
             LibraryCheckpoint.self,
+            CachedPull.self,
             CachedRead.self,
             CachedImage.self,
             CachedHistory.self,
@@ -241,6 +242,7 @@ actor DeviceStore {
 
     func clear() throws {
         try transaction {
+            try modelContext.delete(model: CachedPull.self)
             for row in try modelContext
                 .fetch(FetchDescriptor<PrivateQueue>())
             {
@@ -420,6 +422,16 @@ actor DeviceStore {
             \.saved,
             order: .reverse,
         )])) {
+            if row.byteCount > remaining {
+                modelContext.delete(row)
+            } else {
+                remaining -= row.byteCount
+            }
+        }
+        for row in try modelContext.fetch(FetchDescriptor<CachedPull>(sortBy: [SortDescriptor(
+            \.saved,
+            order: .reverse,
+        )])) where row.registration != nil {
             if row.byteCount > remaining {
                 modelContext.delete(row)
             } else {

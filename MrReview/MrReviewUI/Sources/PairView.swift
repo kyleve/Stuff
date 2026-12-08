@@ -149,7 +149,7 @@ struct PasteReviewLink: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("mrreview://plan/…", text: $text, axis: .vertical)
+                TextField("Mr Review or GitHub PR link", text: $text, axis: .vertical)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }

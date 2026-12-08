@@ -68,6 +68,9 @@ private struct DraftLabel: View {
     var body: some View {
         VStack(alignment: .leading) {
             if let form = try? JSONDecoder().decode(DiscussionDraft.self, from: draft.payload) {
+                if let association = form.association {
+                    Text(verbatim: association.reviewLabel).font(.caption)
+                }
                 Text(form.title + " · " + (form.anchor?.page ?? form.scope.label))
                 Text(verbatim: String(form.body.prefix(100)))
             } else {

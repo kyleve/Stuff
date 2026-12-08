@@ -9,6 +9,14 @@ struct DiscussionForm: View {
 
     var body: some View {
         Form {
+            if let association = reader.association {
+                Section("Save to the registered plan") {
+                    Text(verbatim: association.reviewLabel)
+                    Text(
+                        "Registration \(association.binding.uuidString.prefix(8)) · Plan discussion on the Mac mini",
+                    )
+                }
+            }
             AttachmentFields(reader: reader, editor: editor)
             switch editor.form.purpose {
                 case .comment:

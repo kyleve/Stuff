@@ -143,6 +143,8 @@ extension ReviewSession {
     func synchronizeDiscussion(_ grant: Grant, epoch: UUID) async throws -> Bool {
         var published = false
         for review in reviews {
+            // A maintenance pause preserves the registration and queued work until reads resume.
+            guard !review.paused else { continue }
             let id = review.id
             try check(epoch, id)
             do {

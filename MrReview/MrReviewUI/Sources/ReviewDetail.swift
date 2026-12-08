@@ -22,6 +22,7 @@ struct ReviewDetail: View {
             session: session,
             reviewID: summary.id,
             model: model,
+            association: navigation.request?.target.association,
         ))
     }
 
@@ -42,7 +43,12 @@ struct ReviewDetail: View {
                 reading(display)
                     .id(ObjectIdentifier(display))
                     .toolbar {
-                        RevisionToolbar(model: model, display: display, reviewID: summary.id)
+                        RevisionToolbar(
+                            model: model,
+                            display: display,
+                            reviewID: summary.id,
+                            association: discussion.association,
+                        )
                     }
                     .safeAreaInset(edge: .top) { status(display) }
             } else if let issue = model.problem {
@@ -161,6 +167,9 @@ struct ReviewDetail: View {
 
     private func status(_ display: DisplayedReview) -> some View {
         VStack {
+            if let association = discussion.association {
+                Text(verbatim: association.reviewLabel).font(.footnote)
+            }
             if case .interrupted = session.connection {
                 ConnectionStatus(session: session)
             }

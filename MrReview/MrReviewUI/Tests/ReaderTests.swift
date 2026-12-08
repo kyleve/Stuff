@@ -7,9 +7,9 @@ import Testing
 struct ReaderTests {
     @Test func invalidLinkDoesNotReplaceSelection() throws {
         let navigation = ReviewNavigation()
-        navigation.selection = "first"
+        navigation.selection = .plan("first")
         try navigation.open(#require(URL(string: "mrreview://plan/other/page?host=untrusted")))
-        #expect(navigation.selection == "first")
+        #expect(navigation.selection == .plan("first"))
         #expect(navigation.message != nil)
     }
 }

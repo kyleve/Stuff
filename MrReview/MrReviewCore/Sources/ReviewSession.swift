@@ -30,6 +30,9 @@ public final class ReviewSession {
     var queues: [String: ReviewOutbox] = [:]
     public private(set) var connection = Connection.unpaired
     public private(set) var generation = UUID()
+    public internal(set) var pullRegistrations: Set<UUID>?
+    public internal(set) var pullRefresh = UUID()
+    var sourceRead = UUID()
     public private(set) var changingPairing = false
     public var paired: Bool {
         grant != nil
@@ -86,6 +89,7 @@ public final class ReviewSession {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
+        pullRegistrations = try await Set(store.pullSources(scope: saved.scope).map(\.registration))
         grant = Grant(endpoint: saved.endpoint, scope: saved.scope, transport: connect(saved))
         connection = .checking
     }
@@ -150,6 +154,8 @@ public final class ReviewSession {
 
     private func retire() {
         generation = UUID()
+        pullRegistrations = nil
+        pullRefresh = UUID()
         grant = nil
         library = Library()
         queues.removeAll()
@@ -225,10 +231,11 @@ public final class ReviewSession {
                     guard generation == epoch else { return }
                     library = next
                     pruneQueues()
-                    connection = .current
                     if try await synchronizeDiscussion(grant, epoch: epoch) {
                         needsAnotherPull = true
                     }
+                    try await refreshPullSources(grant, epoch: epoch)
+                    connection = .current
                 } catch {
                     guard generation == epoch else { return }
                     await handle(error)

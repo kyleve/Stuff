@@ -1,0 +1,116 @@
+import MrReviewAPI
+import SFSafeSymbols
+import SwiftUI
+
+struct PullFileList: View {
+    let reader: PullReader
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            List(reader.review.diff.files
+                .filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query)
+                }) { file in
+                    Button(file.path) { reader.go(reader.destination(file.id)) }
+                }
+                .searchable(text: $query, prompt: "Find a changed file")
+                .navigationTitle("Changed files")
+                .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+}
+
+struct PullFileHeader: View {
+    let reader: PullReader
+    let file: PullFile
+    @Environment(\.reviewStyle) private var style
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(verbatim: file.path).font(.headline.monospaced()).textSelection(.enabled)
+            if file.old?.mode == "160000" || file.new?.mode == "160000" {
+                Text([file.old?.oid, file.new?.oid].compactMap(\.self).joined(separator: " → "))
+                    .textSelection(.enabled)
+            }
+            if let old = file.old, old.path != file.path {
+                Text("From \(old.path)")
+            }
+            Text(detail).font(.subheadline.monospacedDigit())
+            ForEach(
+                (reader.focus[file.id] ?? []).filter { $0.issue == nil && $0.lines == nil },
+                id: \.self,
+            ) { mark in
+                Label(mark.reason, systemSymbol: .scope).padding(style.mark.inset)
+                    .background(style.mark.fill)
+            }
+            ShareLink("Share file", item: reader.destination(file.id).url).font(.subheadline)
+        }
+        .padding(style.diff.margin)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(style.reader.codeFill)
+        .padding(.top, style.diff.margin)
+    }
+
+    private var detail: String {
+        let names = [
+            "M": "Modified",
+            "A": "Added",
+            "D": "Deleted",
+            "R": "Renamed",
+            "C": "Copied",
+            "T": "Type changed",
+        ]
+        var values = [names[file.status] ?? file.status]
+        if let added = file.additions {
+            values.append("+\(added)")
+        }
+        if let removed = file.deletions {
+            values.append("−\(removed)")
+        }
+        if file.old?.mode != file.new?.mode {
+            values
+                .append([file.old?.mode, file.new?.mode].compactMap(\.self)
+                    .joined(separator: " → "))
+        }
+        return values.joined(separator: " · ")
+    }
+}
+
+struct PullPatchStatus: View {
+    let reader: PullReader
+    let file: PullFile
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            if let problem = reader.errors[file.id] ?? reader.patches[file.id]?.issue {
+                Text(verbatim: problem)
+                if let url = reader.source(file, side: .old) {
+                    Link(
+                        "Before on GitHub",
+                        destination: url,
+                    )
+                }
+                if let url = reader.source(file, side: .new) {
+                    Link(
+                        "After on GitHub",
+                        destination: url,
+                    )
+                }
+                Button("Retry") { reader.retry(file.id) }
+            } else if reader.patches[file.id] == nil {
+                ProgressView("Loading changes").frame(minHeight: 100)
+            } else if reader.projections[file.id]?.rows.isEmpty == true {
+                Text("No text edits in this file.")
+            }
+            if let reasons = reader.projections[file.id]?.missing, !reasons.isEmpty {
+                Text("Focus outside loaded context").bold()
+                Text(verbatim: reasons.joined(separator: "\n"))
+            }
+            if reader.patches[file.id] != nil {
+                Button("Load more context") { reader.retry(file.id, more: true) }
+                    .disabled((reader.contexts[file.id] ?? 3) >= 100_000)
+            }
+        }.padding().font(.callout)
+    }
+}

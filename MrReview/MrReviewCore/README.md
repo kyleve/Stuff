@@ -27,3 +27,7 @@ Refresh before confirming a batch or sharing a question with Codex. Replay the s
 The reader uses private store format 3. Before changing from an older format, save unsynced work with the old app. Choose **Reset Local Data** in the new app, restart and pair again.
 
 Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different loopback certificate at the same address must fail until paired explicitly.
+
+## Pull requests
+
+The session validates every page against the selected comparison before exposing the inventory. SwiftData stores previously fetched listings, complete comparisons, patches and requested images under the pairing and repository registration. Only connection failures can fall back to these copies. An offline comparison labels its age and omits plan shortcuts until the mini can verify them. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.

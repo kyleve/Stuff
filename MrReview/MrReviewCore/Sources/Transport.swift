@@ -4,6 +4,7 @@ import MrReviewAPI
 import Security
 
 protocol ReviewTransport: Sendable {
+    func pull(_ query: PullQuery) async throws -> Data
     func changes(since cursor: String?) async throws -> ReviewChanges
     func content(reviewID: String, digest: String, revision: String?) async throws -> ReviewContent
     func image(reviewID: String, digest: String, assetID: String, revision: String?) async throws
@@ -143,6 +144,19 @@ final class PairedTransport: ReviewTransport {
         request.setValue("Bearer " + pairing.token, forHTTPHeaderField: "Authorization")
         request.setValue(ReviewBuild.id, forHTTPHeaderField: "X-Mr-Review-Build")
         return request
+    }
+
+    func pull(_ query: PullQuery) async throws -> Data {
+        var outgoing = try request(["pulls"], query: [], socket: false)
+        outgoing.httpMethod = "POST"
+        outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        outgoing.httpBody = try JSONEncoder().encode(query)
+        return try await Self.receive(
+            outgoing,
+            session: session,
+            server: pairing.server,
+            operation: .read,
+        ).data
     }
 
     private func exchange(

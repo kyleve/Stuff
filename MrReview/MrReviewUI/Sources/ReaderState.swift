@@ -106,6 +106,7 @@ struct PageProjection {
 
 @MainActor @Observable
 final class ReaderState {
+    let planMap: PlanMap
     let content: ReviewContent
     let marks: [FocusMark]
     let placed: [FocusMark]
@@ -135,7 +136,13 @@ final class ReaderState {
     var selectedMark: String?
     private(set) var focusOnly = false
     private var expanded: [String: Set<String>] = [:]
-    private var previous: [Passage] = []
+    private struct ReturnPoint {
+        let position: Passage
+        let expanded: [String: Set<String>]
+        let focusOnly: Bool
+    }
+
+    private var previous: [ReturnPoint] = []
     var canReturn: Bool {
         !previous.isEmpty
     }
@@ -149,6 +156,7 @@ final class ReaderState {
     }
 
     init(content: ReviewContent, page: ReviewDocument) {
+        planMap = PlanMap(content.pages)
         self.content = content
         let marks = content.focus.enumerated().map { FocusMark(
             number: $0.offset + 1,
@@ -200,7 +208,11 @@ final class ReaderState {
         }
         folded = nil
         if remembering, position != target {
-            previous.append(position)
+            previous.append(ReturnPoint(
+                position: position,
+                expanded: expanded,
+                focusOnly: focusOnly,
+            ))
         }
         if document.id != page.id {
             projection = PageProjection(page: document, marks: marks)
@@ -235,7 +247,11 @@ final class ReaderState {
 
     func back() {
         if let last = previous.popLast() {
-            show(last, remembering: false)
+            show(last.position, remembering: false)
+            expanded = last.expanded
+            focusOnly = last.focusOnly
+            top = last.position.block
+            requestScroll()
         }
     }
 

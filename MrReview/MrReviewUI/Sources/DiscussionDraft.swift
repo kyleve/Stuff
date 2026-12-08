@@ -52,6 +52,9 @@ struct DiscussionDraft: Codable, Equatable {
     var source = ""
     var reason = ""
     var replacement: String?
+    /// Reopening in the standalone library must never remove the registration
+    /// that the reviewer saw when starting this draft.
+    var association: PullAssociation?
 
     var destination: String {
         switch purpose {

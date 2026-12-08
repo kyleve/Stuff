@@ -11,7 +11,10 @@ struct DiscussionDetail: View {
     var body: some View {
         List {
             if let display = reader.display,
-               let page = ReviewDestination(url: display.link(reader.reviewID))
+               let page = ReviewDestination(url: display.link(
+                   reader.reviewID,
+                   association: reader.association,
+               ))
             {
                 if reader.index[item] != nil || reader.earlierIndex[item] != nil {
                     Button("Show passage") {

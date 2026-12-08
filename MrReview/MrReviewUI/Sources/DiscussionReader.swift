@@ -47,6 +47,7 @@ final class DiscussionReader {
     let session: any DiscussionSession
     let reviewID: String
     let model: ReviewDetailModel
+    let association: PullAssociation?
     let activity = ReviewActivity()
 
     var summary: ReviewSummary? {
@@ -103,7 +104,13 @@ final class DiscussionReader {
         restore != nil
     }
 
-    init(session: any DiscussionSession, reviewID: String, model: ReviewDetailModel) {
+    init(
+        session: any DiscussionSession,
+        reviewID: String,
+        model: ReviewDetailModel,
+        association: PullAssociation? = nil,
+    ) {
+        self.association = association
         self.session = session
         self.reviewID = reviewID
         self.model = model
@@ -278,6 +285,16 @@ final class DiscussionReader {
 
     func compose(_ form: DiscussionDraft, saved: ReviewDraft? = nil) {
         guard summary != nil else { return }
+        var form = form
+        if saved == nil {
+            form.association = association
+        }
+        guard form.association == association else {
+            error = DiscussionError.conflict(
+                "This draft belongs to a different review. Reopen the original review or copy the saved text from Connection and choose a new destination.",
+            )
+            return
+        }
         closeEditor()
         let editor = DiscussionComposer(form: form, saved: saved) { [session, reviewID] in
             try await session.saveDraft($0, reviewID: reviewID)
@@ -330,6 +347,9 @@ final class DiscussionReader {
         permission: AnswerAuthorization? = nil,
     ) {
         guard summary != nil, !sending, editor == nil || editor?.current != nil else { return }
+        if let editor, editor.form.association != association {
+            return
+        }
         if let permission, !accepts(permission) {
             return
         }
@@ -342,14 +362,16 @@ final class DiscussionReader {
                 viewed: editor?.form.viewed,
                 authorizingDigest: permission?.discussionDigest,
                 agentID: permission?.agent.id,
+                association: association,
             )
         } else if let draft {
-            DiscussionMutation(id: draft.versionID, action: action)
+            DiscussionMutation(id: draft.versionID, action: action, association: association)
         } else {
             DiscussionMutation(
                 action: action,
                 authorizingDigest: permission?.discussionDigest,
                 agentID: permission?.agent.id,
+                association: association,
             )
         }
         sending = true

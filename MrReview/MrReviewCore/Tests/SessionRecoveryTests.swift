@@ -16,6 +16,11 @@ private final class TestVault: PairingVault {
 }
 
 private actor Script: ReviewTransport {
+    func pull(_ query: PullQuery) async throws -> Data {
+        guard case .sources = query else { throw ReviewClientError.unavailable }
+        return try JSONEncoder().encode([PullRepository]())
+    }
+
     var pages: [Result<ReviewChanges, ReviewClientError>] = []
     private(set) var cursors: [String?] = []
     private var pause = false
@@ -251,6 +256,58 @@ struct SessionRecoveryTests {
         )
         try await test(url, store, vault, transport, session)
         await session.shutdown()
+    }
+
+    @Test func retiredRepositoryCannotRecoverOldFilesOrLateResponses() async throws {
+        try await withStore { url, store, _, _, _ in
+            let first = PullRepository(
+                id: "node",
+                name: "owner/repo",
+                account: "owner",
+                registration: UUID(),
+            )
+            let next = PullRepository(
+                id: first.id,
+                name: first.name,
+                account: first.account,
+                registration: UUID(),
+            )
+            let key = PullCacheKey.patch("pinned", "file", 3)
+            let data = Data("private patch".utf8)
+            try await store.savePullSources([first], scope: "one")
+            try await store.savePull(data, key: key, scope: "one", registration: first.registration)
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let restored = try await reopened.savedPull(
+                key,
+                scope: "one",
+                registration: first.registration,
+            )
+            #expect(restored?.bytes == data)
+            let other = try await reopened.savedPull(
+                key,
+                scope: "two",
+                registration: first.registration,
+            )
+            #expect(other == nil)
+            try await reopened.savePullSources([next], scope: "one")
+            let retired = try await reopened.savedPull(
+                key,
+                scope: "one",
+                registration: first.registration,
+            )
+            #expect(retired == nil)
+            await #expect(throws: ReviewClientError.superseded) {
+                try await reopened.savePull(
+                    data,
+                    key: key,
+                    scope: "one",
+                    registration: first.registration,
+                )
+            }
+            try await reopened.clear()
+            let remaining = try await reopened.pullSources(scope: "one")
+            #expect(remaining.isEmpty)
+        }
     }
 
     @Test func offlineRestartResendsTheSameOperationAndKeepsSiblingDraft() async throws {

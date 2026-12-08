@@ -126,7 +126,7 @@ final class DisplayedReview {
         return reader.page.blocks[...index].last(where: { $0.anchor != nil })?.anchor
     }
 
-    func link(_ reviewID: String) -> URL {
+    func link(_ reviewID: String, association: PullAssociation? = nil) -> URL {
         ReviewDestination(
             reviewID: reviewID,
             pageID: pageID,
@@ -134,6 +134,7 @@ final class DisplayedReview {
             digest: revision == nil ? reader.content.digest : nil,
             revision: revision?.id,
             from: showingChanges ? earlier?.id : nil,
+            association: association,
         ).url
     }
 }

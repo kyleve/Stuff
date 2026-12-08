@@ -67,6 +67,51 @@ struct DiscussionRevisionTests {
         #expect(thread.events.last?.viewedLabel == "Draft 93d4ac32b115")
     }
 
+    @Test func embeddedDraftAndShareLinkKeepTheOriginalRegistration() async throws {
+        let fixture = DiscussionFixture()
+        let standalone = fixture.reader()
+        let association = PullAssociation(
+            id: .init(repository: "owner/repo", number: 31),
+            registration: UUID(),
+            comparison: "comparison",
+            binding: UUID(),
+            series: "Plans/example",
+            checksum: nil,
+            revision: nil,
+        )
+        let embedded = DiscussionReader(
+            session: fixture,
+            reviewID: standalone.reviewID,
+            model: standalone.model,
+            association: association,
+        )
+        try embedded.reply(to: #require(fixture.value.threads.first))
+        let editor = try #require(embedded.composer)
+        editor.form.body = "Preserve this question"
+        try await waitForAsync { editor.current != nil }
+        let saved = try #require(editor.current)
+        embedded.closeEditor()
+        standalone.resume(saved)
+        #expect(standalone.error != nil)
+        #expect(standalone.composer == nil)
+        embedded.resume(saved)
+        let restored = try #require(embedded.composer)
+        #expect(restored.form.association == association)
+        try embedded.submit(#require(restored.action(.batch)), from: restored)
+        try await waitForAsync { fixture.submissions.count == 1 }
+        #expect(fixture.submissions.first?.association == association)
+
+        let display = try #require(embedded.display)
+        let page = try #require(ReviewDestination(url: display.link(
+            embedded.reviewID,
+            association: association,
+        )))
+        let link = DiscussionItem.thread("thread").link(from: page)
+        let navigation = ReviewNavigation()
+        navigation.open(link)
+        #expect(navigation.request?.target.association == association)
+    }
+
     @Test func refusedActionsKeepRetryAndReturnDistinct() async throws {
         let fixture = DiscussionFixture()
         let reader = fixture.reader()

@@ -45,6 +45,7 @@ struct RevisionToolbar: ToolbarContent {
     let model: ReviewDetailModel
     let display: DisplayedReview
     let reviewID: String
+    var association: PullAssociation?
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
@@ -83,7 +84,8 @@ struct RevisionToolbar: ToolbarContent {
                 .disabled(!display.showingChanges && model.timeline
                     .bases(for: display.revision?.id).isEmpty)
                 Button("Copy Review Link", systemSymbol: .link) {
-                    UIPasteboard.general.string = display.link(reviewID).absoluteString
+                    UIPasteboard.general.string = display.link(reviewID, association: association)
+                        .absoluteString
                 }
             } label: { Label("Review Versions", systemSymbol: .clock) }
                 .disabled(model.loading)
