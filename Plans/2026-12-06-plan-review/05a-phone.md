@@ -33,16 +33,11 @@ After 04e, use real laptop review sessions to refine the handoff. Verify develop
 
 ## First phone download
 
-The owner requested distribution before the full phone trial. The existing app already targets iPhone, iPad and Mac Catalyst. Use the same source for all three. The iOS archive needs iOS 27.1 or later. Downloading can proceed while the mini and laptop still use 0006. Pairing requires both ends to use the same service build.
+Open the [PR #696 install page](https://kyleve.github.io/Stuff/apps/mrreview/pr-696/) in Safari on a registered iPhone running iOS 27.1 or later. The homepage lists main builds. This PR channel follows later pushes while the PR stays open and labeled.
 
-1. Land the [trusted InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) on main. Verify the explicit Apple identifier `com.stuff.mrreview` and the phone registration on the distribution team.
-2. From the updated main checkout on the signing Mac, run `./signing setup --app mrreview --pr 696 --dry-run`, then the same command without `--dry-run`. Keep the Team key and Match password local. This prepares the profile and enables distribution. The shared label also requests builds of other enabled apps present on the PR.
-3. Check **App Dev Distribution** against the current head of [the app PR](https://github.com/kyleve/Stuff/pull/696). After **App Install Site** succeeds, verify the signed identity and commit in the [shared catalog](https://kyleve.github.io/Stuff/updates.json). Open the [PR channel](https://kyleve.github.io/Stuff/apps/mrreview/pr-696/) in Safari on the registered phone. Verify install and cold launch. The homepage lists main builds. The PR channel follows later pushes while the PR stays open and labeled.
-4. Schedule the [mini and laptop upgrade](https://github.com/kyleve/Stuff/blob/ea9d7879ca7acb5104795fb380a7bf85dcc908aa/MrReview/Tools/Upgrade0011.md) separately. Preserve drafts and the old installation. Verify the matching private service and Mac update, then pair the phone over Tailscale. Keep private connection details out of public release metadata. Record the installation, upgrade and physical trial separately.
+On December 8 the [InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) merged. The owner ran signing setup on the laptop. We followed the published manifest, downloaded the IPA and verified its signature, bundle ID and source. The [first release](https://github.com/kyleve/Stuff/actions/runs/48138064064) is version 1.0 (1) from [ea9d7879c](https://github.com/kyleve/Stuff/commit/ea9d7879ca7acb5104795fb380a7bf85dcc908aa). It shares service build 0011 with Mac build 3 and the [installed mini](05-tailscale.md#installed-service). InstallerKit and Sparkle number their downloads independently.
 
-### Preparation evidence
-
-At `ea9d7879c`, the unsigned device archive carried the expected InstallerKit metadata and excluded Sparkle. The unsigned Mac build retained Sparkle. `./test MrReviewTests` passed architecture checks and both app tests. A temporary profile setting selected manual distribution signing only for a physical iOS build. The registration passed 132 installer tests, four profile tests and twelve Ruby workflow tests. These checks leave signed publication, device launch and the upgrade unverified.
+Connect Tailscale. Run `~/.local/bin/mr-review pair` privately on the mini for each device in turn. Finish pairing one before requesting the next code. Each grants owner access. Keep the address and codes private. Open the plan and a PR, then quit and reopen to verify saved pairing.
 
 ## Resume point
 

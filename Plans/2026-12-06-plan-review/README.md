@@ -742,6 +742,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **December 8 · Move the mini and both downloads to 0011.** The owner requested the upgrade so the laptop and phone can review the same work. The [installed service](05-tailscale.md#installed-service) kept the checkout and retired the old pairing. The [phone rollout](05a-phone.md#first-phone-download) records what shipped and what still needs a device.
+
 - **Prepare the first phone download.** The owner asked to publish the existing 0011 app ahead of the full phone trial. The [delivery checkpoint](05a-phone.md#first-phone-download) separates public installation from the later private service upgrade. The trial and acceptance criteria stay open.
 
 - **Implement PR review.** The owner moved installed trials to acceptance so implementation could proceed in order. Each phase now links its PR, checks and remaining trials. The proposal is still revision twelve. These edits record execution without changing the requested behavior.
@@ -792,9 +794,9 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
-**Next, verify the first iPhone download.** The owner chose the same GitHub Pages publisher as Where and Throw. [Follow the signing and publication checks](05a-phone.md#first-phone-download) for [#696](https://github.com/kyleve/Stuff/pull/696). The phone can install before it can pair. Keep the running mini and laptop on 0006 until the [coordinated upgrade](https://github.com/kyleve/Stuff/blob/ea9d7879ca7acb5104795fb380a7bf85dcc908aa/MrReview/Tools/Upgrade0011.md). This is preparation for 05a. The physical trial still needs refinement and evidence.
+**Next, check the installed apps.** The mini runs 0011. Install Mac build 3 through Sparkle and [iPhone build 1](05a-phone.md#first-phone-download) through InstallerKit. Pair each device separately. Open this plan and PR #696 on both, quit and reopen. Record the results before continuing the phone trial.
 
-**PR review implementation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The five review features come together in [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted. No running installation was upgraded.
+**PR review implementation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The five review features come together in [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted.
 
 | Read in order | What to verify | Evidence and remaining trials |
 | --- | --- | --- |
@@ -804,7 +806,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 | [#692](https://github.com/kyleve/Stuff/pull/692) | Resume after a push or an interrupted review | [Progress](04d-incremental-review.md#progress-and-resume) |
 | [#693](https://github.com/kyleve/Stuff/pull/693) | Find work across plans, PRs and devices | [Home](04e-inbox.md#progress-and-resume) |
 
-**Keep acceptance open.** Pairing and relaunch worked on the previous installation. The owner deferred the remaining [laptop trials](05-tailscale.md#resume-point), including off-LAN use, logout, reboot and recovery. For an isolated trial, use a separate service directory and pairing. Before replacing the existing installation, [follow the recovery guide](https://github.com/kyleve/Stuff/blob/944c9982ac662d9199624d891a85d218091ce8c6/MrReview/Tools/README.md#continuity-and-recovery). Copy unsent device text and export server drafts with the old tools before any reset. Install matching `mr-review-0011` builds on both ends, enable the intended repositories and register the plan checkout. Exercise the phase checklists on the laptop. Carry phone checks into 05a.
+**Keep acceptance open.** The earlier laptop pairing and relaunch passed on 0006. Repeat those checks on 0011 and finish the [laptop trials](05-tailscale.md#resume-point), including off-LAN use, logout, reboot and recovery. Exercise the phase checklists on the laptop. Carry phone checks into 05a.
 
 The paired checkout reported twelve revisions and no local threads or guidance at this check. GitHub still had three answered threads awaiting resolution on [#665](https://github.com/kyleve/Stuff/pull/665) and an open hosting thread on [#686](https://github.com/kyleve/Stuff/pull/686). Only the owner resolves review threads. Check every linked review again before sign-off, including the implementation screenshots and any new feedback. No clearance or completion was claimed.
 

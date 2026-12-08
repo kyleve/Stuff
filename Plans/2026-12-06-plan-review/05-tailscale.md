@@ -117,11 +117,15 @@ We revoked the test devices, stopped the disposable service and verified the tem
 
 ### Installed service
 
-The mini now runs build `mr-review-0006` as a per-user LaunchAgent. A pinned installation serves a separate, durable checkout of [the phase 05 branch](https://github.com/kyleve/Stuff/pull/685). Put edits and review replies in that checkout. Changes to main or another worktree do not appear automatically. Keep the branch and checkout stable while devices have pending work. The original local reader remains separate.
+The mini runs build `mr-review-0011` as a per-user LaunchAgent. A pinned installation serves a separate, durable checkout of [the phase 05 branch](https://github.com/kyleve/Stuff/pull/685). Put edits and review replies in that checkout. Changes to main or another worktree do not appear automatically. Keep the branch and checkout stable while devices have pending work. The original local reader remains separate.
 
 Serve now persists across sessions. A temporary installation read the live inventory of 30 plans through private HTTPS, opened this plan and rendered its architecture figure. We revoked that credential and checked the refusal. The owner chose to keep the existing policy for a personal tailnet after checking device membership and sharing. Recheck who can reach the service before adding users or sharing the mini.
 
-The first laptop pairing attempt left no credential on the mini. Tailscale showed the laptop offline. Once the owner connected Tailscale on the laptop, pairing succeeded and the mini listed one installation. The owner quit Mr Review, reopened it and read this plan without entering another code.
+On 0006 the first laptop pairing attempt left no credential on the mini. Tailscale showed the laptop offline. Once the owner connected Tailscale on the laptop, pairing succeeded and the mini listed one installation. The owner quit Mr Review, reopened it and read this plan without entering another code.
+
+On December 8 the owner confirmed the laptop was ready to switch. We stopped 0006, verified private copies of the checkout and service storage, found no pending server drafts and revoked the old laptop grant. The [upgrade and rollback guide](https://github.com/kyleve/Stuff/blob/ea9d7879ca7acb5104795fb380a7bf85dcc908aa/MrReview/Tools/Upgrade0011.md) explains how to preserve the old installation. Restoring the backup can restore that grant.
+
+The new login job uses fresh storage and a separate socket. It found the same 30 plans. We enabled Stuff, registered this plan and opened the five-file diff for #696 through the running job. The private HTTPS probe returned 401 with the expected 0011 header. We verified Mac build 3 against the previous Sparkle key and checked the served ZIP byte for byte. Its profile covers every Mac in build 2.
 
 The owner chose review and batches. Ask now is off. Copy a batch request into the planning conversation when ready. After a reboot, sign in and check the [runtime directory and service](../../MrReview/Tools/Supervision.md#install-and-verify).
 
