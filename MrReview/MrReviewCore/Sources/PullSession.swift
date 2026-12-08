@@ -49,6 +49,10 @@ extension ReviewSession {
             return data
         } catch {
             if (error as? ReviewClientError) == .server(403) {
+                // A standalone plan can lose access independently of every GitHub repository.
+                if case .progress = query, registration == nil {
+                    throw error
+                }
                 try await deny(registration, grant: grant, epoch: epoch)
             }
             if generation == epoch,

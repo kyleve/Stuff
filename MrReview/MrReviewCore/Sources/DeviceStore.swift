@@ -83,6 +83,7 @@ public enum ReviewStorage {
             LibraryCheckpoint.self,
             CachedPull.self,
             PendingCodeText.self,
+            DeviceProgress.self,
             CachedRead.self,
             CachedImage.self,
             CachedHistory.self,
@@ -243,6 +244,7 @@ actor DeviceStore {
 
     func clear() throws {
         try transaction {
+            try modelContext.delete(model: DeviceProgress.self)
             try modelContext.delete(model: CachedPull.self)
             try modelContext.delete(model: PendingCodeText.self)
             for row in try modelContext

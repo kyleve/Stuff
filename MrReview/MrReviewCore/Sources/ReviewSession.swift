@@ -33,6 +33,11 @@ public final class ReviewSession {
     public internal(set) var pullRegistrations: Set<UUID>?
     public internal(set) var pullRefresh = UUID()
     public internal(set) var ruleRefresh = UUID()
+    @ObservationIgnored var bookmarkMoves = BookmarkMoves()
+    public internal(set) var progressRefresh = UUID()
+    public internal(set) var pendingProgress = [ProgressWrite]()
+    public internal(set) var progressIssues = [UUID: String]()
+    var sendingProgress = false
     var sendingCode = false
     var anotherCodeDrain = false
     var sourceRead = UUID()
@@ -92,6 +97,9 @@ public final class ReviewSession {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
+        let progress = try await store.progressQueue(saved.scope)
+        pendingProgress = progress.writes
+        progressIssues = progress.problems
         pullRegistrations = try await Set(store.pullSources(scope: saved.scope).map(\.registration))
         grant = Grant(endpoint: saved.endpoint, scope: saved.scope, transport: connect(saved))
         connection = .checking
@@ -157,6 +165,10 @@ public final class ReviewSession {
 
     private func retire() {
         generation = UUID()
+        bookmarkMoves = BookmarkMoves()
+        pendingProgress = []
+        progressIssues = [:]
+        progressRefresh = UUID()
         pullRegistrations = nil
         pullRefresh = UUID()
         grant = nil
@@ -239,6 +251,7 @@ public final class ReviewSession {
                     }
                     try await refreshPullSources(grant, epoch: epoch)
                     try await drainCode(grant, epoch: epoch)
+                    try await refreshProgress(grant, epoch: epoch)
                     connection = .current
                 } catch {
                     guard generation == epoch else { return }

@@ -35,3 +35,5 @@ The session validates every page against the selected comparison before exposing
 Rule results apply only to the requested comparison and settings tree. A shared version change prompts visible files to reload. Changing an override requires an online response. If classification is unavailable, the reader keeps the underlying patch accessible.
 
 The code editor journals private changes on the device before waiting for the mini. Show queued versions until acknowledged. Only an explicit user action may submit a preview, resolve a thread or reopen it. After an interruption, read the [delivery journal](../Tools/CodeDelivery.md) on the mini before offering another action.
+
+Queue file decisions, visits and device bookmarks before sending. A failed mark stays available for retry with its original ID while unrelated files continue syncing. The mini owns the confirmed count and saved comparisons. The device caches the last 16 inventories for offline reading. Dismissing an uncertain request only forgets the local copy.

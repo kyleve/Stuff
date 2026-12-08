@@ -112,3 +112,16 @@ extension ReviewSessionTests {
         #expect(restored.destination == original.destination)
     }
 }
+
+@Test func delayedBookmarkCannotReplaceAnotherWindowsNewerMove() {
+    var moves = BookmarkMoves()
+    let first = ProgressReview.plan(.init(reviewID: "plan", pageID: "one", section: "ten"))
+    let second = ProgressReview.plan(.init(reviewID: "plan", pageID: "two", section: "hundred"))
+    let separate = ProgressReview.plan(.init(reviewID: "other", pageID: "one"))
+    let a = moves.reserve(first)
+    let other = moves.reserve(separate)
+    let b = moves.reserve(second)
+    #expect(moves.current(b, for: second))
+    #expect(!moves.current(a, for: first))
+    #expect(moves.current(other, for: separate))
+}

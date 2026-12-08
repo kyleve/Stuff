@@ -21,10 +21,25 @@ private actor Script: ReviewTransport {
         source = value
     }
 
+    private(set) var progressAttempts = [UUID]()
     func pull(_ query: PullQuery) async throws -> Data {
+        if case let .progress(.write(write)) = query {
+            progressAttempts.append(write.id)
+            if progressAttempts.count == 1 {
+                throw ReviewClientError.server(503)
+            }
+            return try JSONEncoder().encode(ProgressReceipt(
+                id: write.id,
+                applied: write.action != .opened,
+                version: UUID(),
+            ))
+        }
         if case .code = query {
             await pauseIfRequested()
             throw URLError(.notConnectedToInternet)
+        }
+        if case .progress(.version) = query {
+            return try JSONEncoder().encode(UUID())
         }
         if case .ruleVersion = query {
             return try JSONEncoder().encode(UUID())
@@ -460,6 +475,38 @@ struct SessionRecoveryTests {
         }
     }
 
+    @Test func oneUncertainMarkDoesNotBlockOtherFilesOrDuplicateVisits() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let review = ProgressReview.plan(.init(reviewID: first.id, pageID: "one"))
+            func action(_ file: String, _ action: ProgressAction) -> ProgressWrite {
+                .init(
+                    target: .init(
+                        review: review,
+                        fileID: file,
+                        fingerprint: "a",
+                        generation: UUID(),
+                    ),
+                    action: action,
+                )
+            }
+            let held = action("large", .review)
+            let next = action("small", .review)
+            let visit = action("small", .opened)
+            let unknown = try await session.mark(held)
+            #expect(unknown == nil)
+            #expect(session.progressIssues[held.id] != nil)
+            let accepted = try await session.mark(next)
+            #expect(accepted?.applied == true)
+            _ = try await session.mark(visit)
+            #expect(session.pendingProgress.map(\.id) == [held.id])
+            try await session.retryProgress(held.id)
+            #expect(session.pendingProgress.isEmpty)
+            #expect(await script.progressAttempts == [held.id, next.id, visit.id, held.id])
+        }
+    }
+
     @Test func refusalSurvivesRefreshAndRemovalPurgesPrivateState() async throws {
         try await withStore { _, store, vault, script, session in
             let review = ReviewSummary(
@@ -792,4 +839,35 @@ struct SessionRecoveryTests {
     #expect(try await restored.pendingCode("two").isEmpty)
     try await restored.deliveredCode(draft.version, scope: "one")
     #expect(try await restored.pendingCode("one").isEmpty)
+}
+
+@Test func pendingMarksAndBookmarkSequenceSurviveDeviceRestart() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appending(path: "progress.store")
+    let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+    let review = ProgressReview.plan(ReviewDestination(
+        reviewID: "review",
+        pageID: "page",
+        digest: "one",
+    ))
+    let target = ProgressTarget(
+        review: review,
+        fileID: "page",
+        fingerprint: "first",
+        generation: UUID(),
+    )
+    let write = ProgressWrite(target: target, action: .review)
+    _ = try await store.updateProgress("one") { queue in
+        queue.sequence = 42
+        queue.writes = [write]
+        queue.problems[write.id] = "Changed"
+    }
+    let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+    let recovered = try await reopened.progressQueue("one")
+    #expect(recovered.sequence == 42)
+    #expect(recovered.writes == [write])
+    #expect(recovered.problems[write.id] == "Changed")
+    #expect(try await reopened.progressQueue("other").writes.isEmpty)
 }
