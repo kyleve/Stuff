@@ -742,6 +742,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **Prepare the first phone download.** The owner asked to publish the existing 0011 app ahead of the full phone trial. The [delivery checkpoint](05a-phone.md#first-phone-download) separates public installation from the later private service upgrade. The trial and acceptance criteria stay open.
+
 - **Implement PR review.** The owner moved installed trials to acceptance so implementation could proceed in order. Each phase now links its PR, checks and remaining trials. The proposal is still revision twelve. These edits record execution without changing the requested behavior.
 
 - **2026-12-08 · Keep common decisions in the reader.** Q-47 removes a second plan loader, settings editor, combined GitHub submission, window replication and unread tracking. Extend the mini’s commands so an agent can prepare changes and show their effects. Updated the phone trials and inbox illustration to match.
@@ -790,7 +792,9 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
-**Next, review the stack and arrange a matching test installation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The latest combined code is [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted. No running installation was upgraded.
+**Next, verify the first iPhone download.** The owner chose the same GitHub Pages publisher as Where and Throw. [Follow the signing and publication checks](05a-phone.md#first-phone-download) for [#696](https://github.com/kyleve/Stuff/pull/696). The phone can install before it can pair. Keep the running mini and laptop on 0006 until the [coordinated upgrade](https://github.com/kyleve/Stuff/blob/ea9d7879ca7acb5104795fb380a7bf85dcc908aa/MrReview/Tools/Upgrade0011.md). This is preparation for 05a. The physical trial still needs refinement and evidence.
+
+**PR review implementation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The five review features come together in [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted. No running installation was upgraded.
 
 | Read in order | What to verify | Evidence and remaining trials |
 | --- | --- | --- |
