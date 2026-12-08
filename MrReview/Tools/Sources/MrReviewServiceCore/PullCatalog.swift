@@ -304,7 +304,7 @@ extension Library {
         }
     }
 
-    private func lostAccess(_ source: PullRepository) {
+    func lostAccess(_ source: PullRepository) {
         guard enabledSources.contains(where: { $0.source == source }) else { return }
         pullObservations[source.registration]?.pending?.cancel()
         // Hide the source immediately, including when saving the durable
@@ -381,6 +381,24 @@ extension Library {
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         switch command {
             case let .rules(command): return try await performRules(command)
+            case let .recover(id, discarded): return try await recoverCode(id, discarded: discarded)
+            case let .origin(id, thread):
+                let source = try pullSource(id: id, token: nil)
+                let name = Self.codeKey(source, id.number)
+                let bindings = AgentBindings(installation)
+                if let thread {
+                    _ = try await verifyPullAccess(id: id, token: nil)
+                    guard try pullSource(id: id, token: nil) == source else { throw Access.stale }
+                    _ = try bindings.bind(
+                        name,
+                        identity: source.registration.uuidString,
+                        thread: thread,
+                    )
+                } else {
+                    try bindings.unbind(name)
+                }
+                notify(changed: true)
+                return try encoder.encode(id)
             case .list:
                 return try encoder.encode(enabledSources.map(\.source))
             case let .enable(name):
@@ -543,6 +561,8 @@ enum PullCatalogCommand: Codable, Sendable {
     case list
     case enable(String)
     case retire(String)
+    case recover(PullID, UUID?)
+    case origin(PullID, String?)
     case rules(PullRuleCommand)
     case read(PullID)
     case plan(PlanAction, String, String, String?)
@@ -550,7 +570,7 @@ enum PullCatalogCommand: Codable, Sendable {
     var needsScan: Bool {
         switch self {
             case .list, .retire, .enable, .plan(.retire, _, _, _): false
-            case .rules: false
+            case .rules, .origin, .recover: false
             case .read, .plan: true
         }
     }

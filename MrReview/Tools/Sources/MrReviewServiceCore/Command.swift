@@ -30,6 +30,25 @@ public enum HostCommand {
         let command: LocalCommand
         switch args.first {
             case "repository", "plan", "pull": command = try .catalog(PullCatalogCommand(args))
+            case "code-recover":
+                guard args
+                    .count == 3 ||
+                    (args
+                        .count == 5 && args[3] == "--discarded" && UUID(uuidString: args[4]) !=
+                        nil),
+                    PullID.validRepository(args[1]), let number = Int(args[2]),
+                    number > 0 else { throw Access.invalid }
+                command = .catalog(.recover(
+                    PullID(repository: args[1], number: number),
+                    args.count == 5 ? UUID(uuidString: args[4]) : nil,
+                ))
+            case "code-origin":
+                guard args.count == 4, PullID.validRepository(args[1]), let number = Int(args[2]),
+                      number > 0 else { throw Access.invalid }
+                command = .catalog(.origin(
+                    PullID(repository: args[1], number: number),
+                    args[3] == "remove" ? nil : args[3],
+                ))
             case "rules": command = try .catalog(.rules(PullRuleCommand(args)))
             case "maintenance": command = try .maintenance(MaintenanceCommand(args))
             case "agent": return try await AgentCommand.run(args, installation: installation)

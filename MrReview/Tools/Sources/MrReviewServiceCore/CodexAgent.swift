@@ -56,10 +56,25 @@ struct CodexAgent: AnswerModel {
         try await run(prompt, origin: route.thread, batch: false, authorize: authorize)
     }
 
+    func codeAnswer(
+        _ prompt: String,
+        route: AgentRoute,
+        authorize: @escaping @Sendable () async throws -> Void,
+    ) async throws -> String {
+        try await run(
+            prompt,
+            origin: route.thread,
+            batch: false,
+            excerptOnly: true,
+            authorize: authorize,
+        )
+    }
+
     func run(
         _ prompt: String,
         origin: String?,
         batch: Bool,
+        excerptOnly: Bool = false,
         authorize: @escaping @Sendable () async throws -> Void,
     ) async throws -> String {
         let inherited = ProcessInfo.processInfo.environment
@@ -79,7 +94,11 @@ struct CodexAgent: AnswerModel {
         let batchWrapper = wrapper.deletingLastPathComponent().appending(path: "batch-codex")
         environment["CODEX_PATH"] = batch ? batchWrapper.path : wrapper.path
         environment["MR_REVIEW_CODEX"] = codex.path
-        environment["MR_REVIEW_CHECKOUT"] = installation.checkout.path
+        if excerptOnly {
+            environment["MR_REVIEW_EXCERPT_ONLY"] = "1"
+        } else {
+            environment["MR_REVIEW_CHECKOUT"] = installation.checkout.path
+        }
         environment["INITIAL_AGENT_MODE"] = batch ? "workspace-write" : "permission-profile:mr-review"
         // Codex discovers project tools and instructions from its working directory.
         // Only the restricted file reader needs the actual checkout for a question.

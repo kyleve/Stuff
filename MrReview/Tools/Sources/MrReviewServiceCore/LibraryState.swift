@@ -123,6 +123,7 @@ struct InventoryHistory: Codable, Equatable {
 }
 
 struct LibraryState: Codable, Equatable {
+    var code: [String: CodeJournal]?
     var proposals: Set<ProposalEvidence>?
     let checkout: String
     var port: Int

@@ -9,6 +9,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
     public let fileID: String?
     public let side: PullSide?
     public let lines: ClosedRange<Int>?
+    public let threadID: String?
 
     public init(
         id: PullID,
@@ -17,6 +18,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
         fileID: String?,
         side: PullSide?,
         lines: ClosedRange<Int>?,
+        threadID: String? = nil,
     ) {
         self.id = id
         self.registration = registration
@@ -24,6 +26,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
         self.fileID = fileID
         self.side = side
         self.lines = lines
+        self.threadID = threadID
     }
 
     public var url: URL {
@@ -32,6 +35,9 @@ public struct PullDestination: Hashable, Codable, Sendable {
             URLQueryItem(name: "review", value: registration.uuidString),
             URLQueryItem(name: "comparison", value: comparison),
         ]
+        if let threadID {
+            fields.append(.init(name: "thread", value: threadID))
+        }
         if let fileID {
             fields.append(.init(name: "file", value: fileID))
         }
@@ -54,7 +60,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
         else { return nil }
         var values = [String: String]()
         for field in parts.queryItems ?? [] {
-            guard ["review", "comparison", "file", "side", "lines"].contains(field.name),
+            guard ["review", "comparison", "file", "side", "lines", "thread"].contains(field.name),
                   values[field.name] == nil, let value = field.value, !value.isEmpty,
                   value.utf8.count <= 256,
                   value
@@ -85,6 +91,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
             fileID: file,
             side: side,
             lines: lines,
+            threadID: values["thread"],
         )
     }
 }
@@ -93,6 +100,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
 /// state.
 public enum PullQuery: Codable, Sendable {
     case validate(PullAssociation, reviewID: String)
+    case code(PullDestination, CodeOperation)
     case ruleVersion
     case rules(PullRead, preview: Bool)
     case override(PullRead, level: PullCriticality?, version: UUID)

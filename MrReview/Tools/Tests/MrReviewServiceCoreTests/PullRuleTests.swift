@@ -7,7 +7,7 @@ import Testing
 
 private let config = ".mrreview/review.toml"
 
-private final class RuleFixture {
+final class RuleFixture {
     struct Snapshot {
         var base: String
         var head: String
@@ -33,7 +33,7 @@ private final class RuleFixture {
         catalog.token
     }
 
-    init() async throws {
+    init(model: (any AnswerModel)? = nil) async throws {
         let git = try GitFixture()
         try FileManager.default.createDirectory(
             at: git.tree.checkout.appending(path: ".mrreview"),
@@ -63,6 +63,7 @@ private final class RuleFixture {
         }
         catalog = try await CatalogFixture(
             github: github,
+            model: model,
             transfer: FixtureTransfer(source: git.tree.checkout, media: Data()),
         )
         self.git = git

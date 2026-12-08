@@ -143,6 +143,12 @@ class ReviewPolicy(unittest.TestCase):
         self.assertNotIn("shell_tool", result.stderr)
 
     def test_wrapper_denies_client_actions_and_extra_model_turns(self):
+        self.exercise_wrapper(False)
+
+    def test_code_excerpt_cannot_read_the_plan_checkout(self):
+        self.exercise_wrapper(True)
+
+    def exercise_wrapper(self, excerpt):
         workspace = self.home / "empty"
         workspace.mkdir(mode=0o700)
         executable = self.home / "fixture"
@@ -153,13 +159,17 @@ if args==["--version"]:
     print("codex-cli 0.174.0-alpha.17")
 elif args[-3:]==["mcp","list","--json"]:
     if "mcp_servers.extra.enabled=false" in args:
-        print('[{"name":"extra","enabled":false},{"name":"mr_review"}]')
+        entries = [{"name": "extra", "enabled": False}]
+        if any(s.startswith("mcp_servers.mr_review=") for s in args):
+            entries.append({"name": "mr_review"})
+        print(json.dumps(entries))
     else:
         print('[{"name":"extra"}]')
 elif args[-3:]==["debug","models","--bundled"]:
     print('{"models":[{"slug":"fixture","apply_patch_tool_type":"freeform"}]}')
 elif args[-1]=="app-server":
     assert "PRIVATE_PARENT_PIPE" not in os.environ
+    assert any(s.startswith("mcp_servers.mr_review=") for s in args) == READ_PLAN
     path=json.loads(next(s.split("=",1)[1] for s in args if s.startswith("model_catalog_json=")))
     with open(path) as source:
         model=json.load(source)["models"][0]
@@ -173,6 +183,7 @@ elif args[-1]=="app-server":
     print(json.dumps({"id":turn["id"],"result":{}}),flush=True)
     input()
 """)
+        executable.write_text(executable.read_text().replace("READ_PLAN", str(not excerpt)))
         executable.chmod(0o700)
         self.env.update(
             MR_REVIEW_AGENT_CWD=str(workspace),
@@ -182,6 +193,9 @@ elif args[-1]=="app-server":
             CODEX_CONFIG=(HERE / "policy.json").read_text(),
             PRIVATE_PARENT_PIPE="never forward",
         )
+        if excerpt:
+            self.env.pop("MR_REVIEW_CHECKOUT")
+            self.env["MR_REVIEW_EXCERPT_ONLY"] = "1"
         # A checkout can acquire project tools when the adapter marks its
         # directory trusted. Refuse the checkout itself as the session root.
         refused = self.invoke([str(WRAPPER), "app-server"], check=False)

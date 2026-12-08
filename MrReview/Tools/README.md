@@ -157,7 +157,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0008`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0009`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 
@@ -244,3 +244,9 @@ Write a UTF-8 explanation in `$private_dir/reasons.md`. Mention every changed lo
 The library advertises a separate history digest. Fetch the timeline from `GET /api/reviews/id/history?digest=historyDigest`. When the response includes `X-Mr-Review-Next`, pass that ID as `after` and keep the same digest. On a conflict refresh the inventory and start over. Each page keeps complete explanations. Add `revision=ID` alongside the expected digest on review and asset requests to read captured inputs. The host never substitutes a live file for a missing archived one.
 
 History catch-up includes the logical paths and before and after hashes of changed inputs against each parent. Fetch the selected revision and its assets when opening a comparison. A history warning means the app can show only independently verified entries. Open an intact revision by its explicit ID. Repair the archive and run `check` before relying on a complete timeline. A repaired archive is rediscovered on refresh.
+
+## Code conversations
+
+[Delivery and recovery](CodeDelivery.md) explains private drafts, selected GitHub submission and the journal on the mini. Opening a PR or syncing drafts never sends feedback. After an uncertain write, inspect the recorded review before continuing. A pending review created elsewhere must be finished on GitHub.
+
+For private questions start the service with its trusted ACP adapter as described in [Codex setup](Codex.md). Use **code-origin OWNER/REPO NUMBER THREAD_UUID** on the mini to link a conversation, or replace the final argument with **remove**. A registered plan can also supply its own labeled conversation. The provider receives the selected excerpt and question in a read-only fork. The code worker has no checkout reader. Answers remain private until the owner deliberately copies text into a draft and submits it.

@@ -109,7 +109,7 @@ struct ProposalEvidence: Codable, Hashable, Sendable {
 }
 
 extension Library {
-    private func files(_ source: PullRepository) -> PullFiles {
+    func files(_ source: PullRepository) -> PullFiles {
         let root = installation.generation.appending(path: "pulls")
             .appending(path: source.registration.uuidString)
         return PullFiles(
@@ -203,7 +203,7 @@ extension Library {
         return bytes
     }
 
-    private func verified(
+    func verified(
         _ proposal: RegisteredProposal,
         source: PullRepository,
         number: Int,

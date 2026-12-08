@@ -27,6 +27,8 @@ module MrReviewLauncher
     plan retire OWNER/REPO Plans/SERIES
                                      Remove the association and keep the standalone plan
     pull read OWNER/REPO NUMBER      Open a verified PR and print its review as JSON
+    code-recover OWNER/REPO NUMBER [--discarded OPERATION_UUID]    Check a retired delivery without posting
+    code-origin OWNER/REPO NUMBER THREAD_UUID|remove    Link or unlink the private PR conversation
     rules explain PINNED_FILE_URL    Explain active settings and any temporary file override
     rules preview PINNED_URL --base SHA [--head]
                                      Compare candidate JSON from stdin or settings on the pinned head

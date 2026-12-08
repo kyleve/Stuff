@@ -191,6 +191,12 @@ struct Listener: Sendable {
                 ))
             case let .preview(destination):
                 return try await Self.json(library.previewRules(destination, token: token))
+            case let .code(destination, operation):
+                return try await Self.reply(
+                    library.code(destination, operation: operation, token: token),
+                    type: "application/json",
+                    status: .ok,
+                )
             case .sources: return try await Self.json(library.pullSources(token: token))
             case .listings: return try await Self.json(library.pullCatalog(token: token))
             case let .open(id): return try await Self.json(PullReviewStart(library.pullReview(
@@ -234,7 +240,7 @@ struct Listener: Sendable {
                     _ = try await library.authorize(token)
                     let query: PullQuery
                     do {
-                        let bytes = try await request.body.collect(upTo: 16384)
+                        let bytes = try await request.body.collect(upTo: 4 * 1024 * 1024)
                         query = try JSONDecoder().decode(
                             PullQuery.self,
                             from: Data(bytes.readableBytesView),

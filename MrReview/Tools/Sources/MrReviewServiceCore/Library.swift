@@ -22,6 +22,10 @@ actor Library {
     }
 
     nonisolated let diagnostics: Diagnostics
+    let codeWork = PullWork()
+    var codeTasks = [UUID: Task<Void, Never>]()
+    var codeBusy = Set<String>()
+    let discussionClient: GitHubDiscussion
     let pullWork: PullWork
     let documents: PlanLibrary
     let store: Checkpoints
@@ -52,9 +56,11 @@ actor Library {
         remote: ReviewServer? = nil,
         diagnostics: Diagnostics = .system,
         model: (any AnswerModel)? = nil,
+        discussionClient: GitHubDiscussion = GitHubDiscussion(writesEnabled: true),
         github: GitHubPulls = GitHubPulls(),
         transfer: any PullGitTransfer = GitHubTransfer(),
     ) throws {
+        self.discussionClient = discussionClient
         self.diagnostics = diagnostics
         self.model = model
         pullWork = PullWork(transfer: transfer)
@@ -84,6 +90,9 @@ actor Library {
     }
 
     func shutdown() {
+        for task in codeTasks.values {
+            task.cancel()
+        }
         stopped = true
         pullObservations.values.forEach { $0.pending?.cancel() }
         pullObservations.removeAll()

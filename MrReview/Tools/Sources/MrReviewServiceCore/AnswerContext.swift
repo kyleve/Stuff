@@ -4,6 +4,11 @@ import MrReviewAPI
 /// Setting up a fork can take time. Check the exact assignment again
 /// after setup and immediately before sending any review text.
 protocol AnswerModel: Sendable {
+    func codeAnswer(
+        _ prompt: String,
+        route: AgentRoute,
+        authorize: @escaping @Sendable () async throws -> Void,
+    ) async throws -> String
     func route(series: String, identity: String) -> AgentRoute?
     func answer(
         _ prompt: String,
@@ -89,5 +94,15 @@ struct AnswerContext: Encodable {
 
         Asked about \(page) (\(source)). Codex answered in \(origin).
         """
+    }
+}
+
+extension AnswerModel {
+    func codeAnswer(
+        _: String,
+        route _: AgentRoute,
+        authorize _: @escaping @Sendable () async throws -> Void,
+    ) async throws -> String {
+        throw Access.unavailable
     }
 }

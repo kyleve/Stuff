@@ -64,6 +64,10 @@ def servers(command, root):
         name = server["name"]
         require(name != "mr_review" and re.fullmatch(r"[A-Za-z0-9_-]+", name))
         command.extend(["-c", f"mcp_servers.{name}.enabled=false"])
+    if root is None:
+        effective = json.loads(inspect(command, "mcp", "list", "--json"))
+        require(not any(s.get("enabled", True) for s in effective))
+        return
     reader = ["/usr/bin/python3", "-I", str(HERE / "checkout.py")]
     expected = inspect(reader, "identity", root).strip()
     args = json.dumps([*reader[1:], root, expected], ensure_ascii=False)
@@ -182,9 +186,10 @@ def run():
     require(sys.argv[1:] == ["app-server"])
     require(json.loads(os.environ["CODEX_CONFIG"]) == POLICY)
     require(os.environ["INITIAL_AGENT_MODE"] == "permission-profile:mr-review")
-    root = str(absolute("MR_REVIEW_CHECKOUT"))
+    root = None if os.environ.get("MR_REVIEW_EXCERPT_ONLY") == "1" else str(absolute("MR_REVIEW_CHECKOUT"))
     executable = str(absolute("MR_REVIEW_CODEX"))
-    require((Path(root) / ".git").exists())
+    if root is not None:
+        require((Path(root) / ".git").exists())
     # The adapter marks its working directory trusted. A checkout can supply
     # additional MCP commands at that point, after the CLI listed its servers.
     # Keep the entire session outside that tree, including the initial handshake.

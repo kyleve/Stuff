@@ -80,7 +80,28 @@ enum ReviewProcess {
         try run(arguments, checkPullAccess: true)
     }
 
-    private static func run(_ arguments: [String], checkPullAccess: Bool) throws -> Data {
+    /// Pass review text through stdin. A private, unlinked file avoids both
+    /// argv disclosure and a pipe deadlock on a large body or early gh exit.
+    static func discussion(_ payload: Data) throws -> Data {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Installation.secureDirectory(directory)
+        let file = directory.appending(path: "input")
+        try payload.write(to: file, options: .withoutOverwriting)
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { handle.closeFile() }
+        try FileManager.default.removeItem(at: directory)
+        return try run(
+            ["gh", "api", "--hostname", "github.com", "graphql", "--input", "-"],
+            checkPullAccess: true,
+            input: handle,
+        )
+    }
+
+    private static func run(
+        _ arguments: [String],
+        checkPullAccess: Bool,
+        input: FileHandle? = nil,
+    ) throws -> Data {
         let process = Process()
         try Task.checkCancellation()
         if arguments.first == "git" {
@@ -111,7 +132,7 @@ enum ReviewProcess {
             process.arguments = arguments
         }
         let output = Pipe()
-        process.standardInput = FileHandle.nullDevice
+        process.standardInput = input ?? FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         try process.run()
@@ -140,6 +161,15 @@ enum ReviewProcess {
         else {
             if checkPullAccess, GitHubPulls.denied(data) {
                 throw Access.denied
+            }
+            // A missing GraphQL node can have a structured NOT_FOUND result
+            // alongside a nonzero gh exit. Only the discussion decoder handles
+            // this case. All mutation responses still reject every GraphQL error.
+            if input != nil, process.terminationReason == .exit,
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let errors = object["errors"] as? [[String: Any]], !errors.isEmpty
+            {
+                return data
             }
             throw HostProblem(
                 "Could not verify \(arguments.first ?? "review") data. Check access and retry.",

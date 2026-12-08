@@ -53,7 +53,7 @@ In a second terminal with the same variables, start a **foreground** [Serve rout
 Run this on the mini first, then on the laptop. Substitute the mini’s DNS name on both machines. This separates forwarding problems on the mini from laptop connectivity. The first TLS handshake can take longer while Serve obtains the certificate. This probe carries no credential.
 
 ```sh
-curl -i -H 'X-Mr-Review-Build: mr-review-0008' https://mini.example.ts.net/api/sync
+curl -i -H 'X-Mr-Review-Build: mr-review-0009' https://mini.example.ts.net/api/sync
 ```
 
 Expect **401** with the matching Mr Review build header. That proves the request reached the authentication check. A certificate failure, redirect, proxy error, different build or missing header needs investigation before entering a code. Never skip TLS verification. Check `./mr-review status`, the exact DNS name, the socket directory, Serve status and Tailscale policy. Serve must forward the original host and HTTPS scheme and use the Unix backend’s `localhost` authority. Older releases may lack Unix forwarding. If the installed extension cannot reach the socket, stop sharing and use loopback while investigating.

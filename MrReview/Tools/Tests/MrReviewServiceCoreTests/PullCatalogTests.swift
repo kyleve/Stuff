@@ -155,7 +155,11 @@ struct CatalogFixture {
     let library: Library
     let token: String
 
-    init(github: GitHubPulls, transfer: any PullGitTransfer = GitHubTransfer()) async throws {
+    init(
+        github: GitHubPulls,
+        model: (any AnswerModel)? = nil,
+        transfer: any PullGitTransfer = GitHubTransfer(),
+    ) async throws {
         root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         checkout = root.appending(path: "checkout")
         let page = checkout.appending(path: "Plans/\(Fixture.series)/README.md")
@@ -177,6 +181,7 @@ struct CatalogFixture {
             installation: installation,
             identity: identity,
             initialPort: 8787,
+            model: model,
             github: github,
             transfer: transfer,
         )

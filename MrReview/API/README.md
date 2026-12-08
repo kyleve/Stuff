@@ -23,3 +23,5 @@ Run `swift test --package-path MrReview/API` for route checks.
 ## Review rules
 
 Paired devices read a versioned classification for one pinned file and can set or clear a temporary override with its expected version. An independent head preview ignores overrides. The mini reads only bounded Git blobs. See [the supported settings and matcher](../Portable/ReviewRules.md). The service broadcasts changes and the app compares the aggregate rule version on refresh.
+
+Code review uses the same paired endpoint. A private save, a preview and a submission are separate requests. Keep the exact preview for confirmation, including the target comparison, selected versions and published wording. An interrupted submission needs [reconciliation](../Tools/CodeDelivery.md) before any further write.
