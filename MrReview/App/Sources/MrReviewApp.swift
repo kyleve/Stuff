@@ -59,6 +59,7 @@ private final class RegularRuntime: ApplicationRuntime {
 
     init(inspect: (() -> Void)?) {
         self.inspect = inspect
+        ReviewSession.installAlertDelivery()
         launch.start()
     }
 

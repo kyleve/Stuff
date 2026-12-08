@@ -20,6 +20,11 @@ public final class ReviewSession {
         let transport: any ReviewTransport
     }
 
+    @ObservationIgnored var notices: ReviewNotices?
+    @ObservationIgnored var notificationFailure: (any Error)?
+    public internal(set) var notificationsEnabled = false
+    public var notificationIssue: String?
+    public var inboxTarget: InboxDelivery?
     let store: DeviceStore
     private let vault: any PairingVault
     typealias Redeem = @Sendable (ReviewServer, ReviewPairRequest) async throws -> ReviewPairing
@@ -38,6 +43,13 @@ public final class ReviewSession {
     public internal(set) var pendingProgress = [ProgressWrite]()
     public internal(set) var progressIssues = [UUID: String]()
     var sendingProgress = false
+    public internal(set) var pendingInbox = [InboxRequest]()
+    public internal(set) var inboxIssues = [UUID: String]()
+    public internal(set) var recoveredText = [UUID: String]()
+    public internal(set) var inboxAccess = UUID()
+    var inboxRead = UUID()
+    var sendingInbox = false
+    @ObservationIgnored var readingInbox: Task<InboxPage, Error>?
     var sendingCode = false
     var anotherCodeDrain = false
     var sourceRead = UUID()
@@ -86,6 +98,7 @@ public final class ReviewSession {
             connect: { PairedTransport($0) },
         )
         try await session.restore()
+        ReviewNotices.live.attach(session)
         return session
     }
 
@@ -97,6 +110,8 @@ public final class ReviewSession {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
+        try await presentQueue(store.inboxQueue(saved.scope), epoch: generation)
+        recoveredText = try await store.recovered(saved.scope)
         let progress = try await store.progressQueue(saved.scope)
         pendingProgress = progress.writes
         progressIssues = progress.problems
@@ -123,6 +138,7 @@ public final class ReviewSession {
                 transport: connect(pairing),
             )
             generation = UUID()
+            notices?.attach(self)
             connection = .checking
             startIfNeeded()
         } catch {
@@ -149,6 +165,7 @@ public final class ReviewSession {
     public func setActive(_ value: Bool) {
         active = value
         if value {
+            notices?.foreground(self)
             startIfNeeded()
         } else {
             stopObservers()
@@ -164,8 +181,14 @@ public final class ReviewSession {
     }
 
     private func retire() {
+        notices?.retire(self)
         generation = UUID()
         bookmarkMoves = BookmarkMoves()
+        inboxAccess = UUID()
+        invalidateInbox()
+        pendingInbox = []
+        inboxIssues = [:]
+        recoveredText = [:]
         pendingProgress = []
         progressIssues = [:]
         progressRefresh = UUID()
@@ -244,7 +267,14 @@ public final class ReviewSession {
                     guard generation == epoch else { return }
                     try await store.save(next, scope: grant.scope)
                     guard generation == epoch else { return }
+                    let lost = !Set(reviews.map(\.id)).isSubset(of: Set(next.reviews.map(\.id)))
                     library = next
+                    if lost {
+                        try await restrictInbox(grant, epoch: epoch)
+                    }
+                    let recovered = try await store.recovered(grant.scope)
+                    guard generation == epoch else { return }
+                    recoveredText = recovered
                     pruneQueues()
                     if try await synchronizeDiscussion(grant, epoch: epoch) {
                         needsAnotherPull = true
@@ -252,6 +282,10 @@ public final class ReviewSession {
                     try await refreshPullSources(grant, epoch: epoch)
                     try await drainCode(grant, epoch: epoch)
                     try await refreshProgress(grant, epoch: epoch)
+                    // Home refreshes independently of which window is visible.
+                    // A failed projection must not disable the plan reader.
+                    _ = try? await freshInbox()
+                    guard generation == epoch else { return }
                     connection = .current
                 } catch {
                     guard generation == epoch else { return }
@@ -271,7 +305,13 @@ public final class ReviewSession {
         guard reviews.contains(where: { ids.contains($0.id) }) else { return }
         library.reviews.removeAll { ids.contains($0.id) }
         pruneQueues()
+        if let grant {
+            try await restrictInbox(grant, epoch: epoch)
+        }
         try await store.save(library, scope: scope)
+        let recovered = try await store.recovered(scope)
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        recoveredText = recovered
     }
 
     private nonisolated static func collect(

@@ -84,6 +84,8 @@ public enum ReviewStorage {
             CachedPull.self,
             PendingCodeText.self,
             DeviceProgress.self,
+            DeviceInbox.self,
+            RecoveredProse.self,
             CachedRead.self,
             CachedImage.self,
             CachedHistory.self,
@@ -147,6 +149,7 @@ public enum ReviewStorage {
 
     @MainActor public static func finishPendingReset() throws {
         guard UserDefaults.standard.bool(forKey: resetKey) else { return }
+        ReviewNotices.live.reset()
         try KeychainVault().replace(with: nil)
         if FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
@@ -217,6 +220,15 @@ actor DeviceStore {
             for row in try modelContext.fetch(FetchDescriptor<PrivateQueue>())
                 where row.scope != scope || !permitted.contains(row.reviewID)
             {
+                if row.scope == scope {
+                    let queue = try JSONDecoder().decode(ReviewOutbox.self, from: row.bytes)
+                    for text in queue.recoverable {
+                        modelContext.insert(RecoveredProse(
+                            scope: scope,
+                            text: text,
+                        ))
+                    }
+                }
                 modelContext.delete(row)
             }
             for row in try modelContext.fetch(FetchDescriptor<CachedDiscussion>())
@@ -245,6 +257,8 @@ actor DeviceStore {
     func clear() throws {
         try transaction {
             try modelContext.delete(model: DeviceProgress.self)
+            try modelContext.delete(model: DeviceInbox.self)
+            try modelContext.delete(model: RecoveredProse.self)
             try modelContext.delete(model: CachedPull.self)
             try modelContext.delete(model: PendingCodeText.self)
             for row in try modelContext

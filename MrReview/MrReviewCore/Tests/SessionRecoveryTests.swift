@@ -21,8 +21,40 @@ private actor Script: ReviewTransport {
         source = value
     }
 
+    private var failReminder = false
+    func failNextReminder() {
+        failReminder = true
+    }
+
+    private(set) var reminderAttempts = [UUID]()
+    var allowInbox = false
+    func connectInbox() {
+        allowInbox = true
+    }
+
+    func dropInbox() {
+        allowInbox = false
+    }
+
     private(set) var progressAttempts = [UUID]()
     func pull(_ query: PullQuery) async throws -> Data {
+        if case let .inbox(request) = query {
+            if case let .save(change) = request {
+                reminderAttempts.append(change.id)
+                if failReminder {
+                    failReminder = false; throw ReviewClientError.server(503)
+                }
+            }
+            guard allowInbox else { throw URLError(.notConnectedToInternet) }
+            return try JSONEncoder().encode(InboxPage(
+                revision: "one",
+                next: nil,
+                rows: [],
+                refreshed: .now,
+                issues: [],
+                emptySelection: false,
+            ))
+        }
         if case let .progress(.write(write)) = query {
             progressAttempts.append(write.id)
             if progressAttempts.count == 1 {
@@ -325,6 +357,40 @@ struct SessionRecoveryTests {
         }
     }
 
+    @Test func noticePermissionAndDeviceRetirement() async throws {
+        try await withStore { _, _, _, _, session in
+            try await pair(session)
+            let key = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: key))
+            defer { defaults.removePersistentDomain(forName: key) }
+            let center = FakeNoticeCenter()
+            let driver = ReviewNotices(
+                center: center,
+                defaults: defaults,
+                read: { _ in noticePage([]) },
+            )
+            driver.attach(session)
+            await #expect(throws: ReviewClientError.unavailable) {
+                try await session.enableNotifications(true)
+            }
+            #expect(!session.notificationsEnabled)
+            center.allowed = true
+            try await session.enableNotifications(true)
+            let epoch = session.generation
+            let page = noticePage([noticeRow("due", fire: .distantFuture)])
+            await session.reconcileAlerts(page, epoch: epoch)
+            await session.reconcileAlerts(page, epoch: epoch)
+            #expect(center.scheduled.count == 1)
+            session.invalidateAlerts()
+            #expect(center.scheduled.isEmpty)
+            await session.reconcileAlerts(page, epoch: epoch)
+            #expect(center.scheduled.count == 1)
+            try await session.disconnect()
+            await session.reconcileAlerts(page, epoch: epoch)
+            #expect(!session.notificationsEnabled && center.scheduled.isEmpty)
+        }
+    }
+
     private func pair(_ session: ReviewSession) async throws {
         try await session.pair(
             server: ReviewServer(address: "mini.example.ts.net"),
@@ -472,6 +538,92 @@ struct SessionRecoveryTests {
             #expect(next.outbox("one").drafts == [b])
             #expect(next.outbox("one").localVersionIDs.isEmpty)
             await next.shutdown()
+        }
+    }
+
+    @Test func anUncertainReminderDoesNotBlockAnotherRow() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.connectInbox()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let a = InboxChange(rowID: "a", version: "one", expected: nil, due: .now)
+            let b = InboxChange(rowID: "b", version: "two", expected: nil, due: .now)
+            await script.failNextReminder()
+            _ = try await session.inbox(.save(a))
+            _ = try await session.inbox(.save(b))
+            #expect(session.inboxIssues[a.id] != nil)
+            #expect(session.pendingInbox.count == 1)
+            try await session.retryInboxIssue(a.id)
+            #expect(session.pendingInbox.isEmpty)
+            #expect(await script.reminderAttempts == [a.id, b.id, a.id])
+        }
+    }
+
+    @Test func offlineReminderSurvivesRestartAndRetriesTheSameID() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.connectInbox()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.inbox()
+            await script.dropInbox()
+            let change = InboxChange(rowID: "reply", version: "observed", expected: nil, due: .now)
+            let cached = try await session.inbox(.save(change))
+            #expect(!cached.issues.isEmpty)
+            let next = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: { _, _ in throw ReviewClientError.unavailable },
+                connect: { _ in script },
+            )
+            try await next.restore()
+            #expect(next.pendingInbox.count == 1)
+            await script.connectInbox()
+            _ = try await next.inbox()
+            #expect(next.pendingInbox.isEmpty)
+            #expect(await script.reminderAttempts == [change.id, change.id])
+        }
+    }
+
+    @Test func losingAnEmptySourceAlsoPurgesCachedDiagnostics() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let scope = try #require(vault.load()?.scope)
+            _ = try await store.updateInbox(scope) { queue in
+                queue.page = InboxPage(
+                    revision: "old",
+                    next: nil,
+                    rows: [],
+                    refreshed: .now,
+                    issues: ["Private source"],
+                    emptySelection: false,
+                )
+            }
+            let access = session.inboxAccess
+            await script.enqueue(.init(reviews: [], removed: [first.id], cursor: "2", reset: false))
+            await session.refresh()
+            #expect(session.inboxAccess != access)
+            #expect(try await store.inboxQueue(scope).page == nil)
+        }
+    }
+
+    @Test func retiredPlanKeepsOnlyPendingProseForManualRecovery() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let bytes = Data(#"{"body":"My unsent question","anchor":"old remote context"}"#.utf8)
+            try await session.saveDraft(
+                .init(draftID: "draft", versionID: "v", parentVersionID: nil, payload: bytes),
+                reviewID: first.id,
+            )
+            await script.enqueue(.init(reviews: [], removed: [first.id], cursor: "2", reset: false))
+            await session.refresh()
+            let scope = try #require(vault.load()?.scope)
+            #expect(try await store.queues(scope: scope).isEmpty)
+            #expect(Array(session.recoveredText.values) == ["My unsent question"])
+            let id = try #require(session.recoveredText.keys.first)
+            try await session.discardRecoveredText(id)
+            #expect(try await store.recovered(scope).isEmpty)
         }
     }
 

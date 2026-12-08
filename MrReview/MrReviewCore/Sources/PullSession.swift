@@ -11,7 +11,11 @@ extension ReviewSession {
         let sources = try JSONDecoder().decode([PullRepository].self, from: bytes)
         // Hide retired sources immediately, even if persisting the purge fails.
         let current = Set(sources.map(\.registration))
+        let lost = !(pullRegistrations ?? []).isSubset(of: current)
         pullRegistrations = pullRegistrations?.intersection(current)
+        if lost {
+            try await restrictInbox(grant, epoch: epoch)
+        }
         try await store.savePullSources(sources, scope: grant.scope)
         guard generation == epoch else { throw ReviewClientError.superseded }
         guard sourceRead == read else { return }
@@ -32,6 +36,7 @@ extension ReviewSession {
         } else {
             pullRegistrations = []
         }
+        try await restrictInbox(grant, epoch: epoch)
         try await store.removePullSource(registration, scope: grant.scope)
     }
 
@@ -50,6 +55,12 @@ extension ReviewSession {
         } catch {
             if (error as? ReviewClientError) == .server(403) {
                 // A standalone plan can lose access independently of every GitHub repository.
+                if case .inbox = query {
+                    throw error
+                }
+                if case .verifyAlert = query {
+                    throw error
+                }
                 if case .progress = query, registration == nil {
                     throw error
                 }
