@@ -8,6 +8,7 @@
 
 ## Review focus
 
+- [Follow the proposal behind the code](04a-pr-reader.md#follow-a-plan-through-a-stack). Can a reader revisit an old decision and leave a comment in the right place after the planning PR merges?
 - [Open a stack](04a-pr-reader.md#open-a-review-on-the-laptop). Can you read straight through one PR and return to the same line after visiting its parent?
 - [Inspect a mixed change](04b-diff-rules.md#read-a-mixed-hunk). Does the version stay visible when the hash folds?
 - [Recover a GitHub submission](04c-code-discussion.md#if-the-connection-drops). Can you tell what reached GitHub before trying again?
@@ -186,6 +187,8 @@ A plan can predate its PR and appear in several PRs. Give it its own destination
 
 Open a listed PR or paste its link. Scroll from the summary straight through the unified patch. On a wide screen you can switch to side by side. Jump between individual stack members or open **Plans** for the proposal, diagrams, revisions and conversations. Return to the same line without losing a draft comment. A PR can have several plans or none. A plan can start before its first PR and outlive it. Keep direct plan links working in all three cases.
 
+Keep plans in their own PRs. An implementation PR identifies its phase, planning PR and exact named proposal. A later proposal can sit above earlier code without changing what that code was meant to deliver. The planning agent registers one durable checkout for discussion across the series and handles Git reconciliation when requested. [Follow a plan through a stack](04a-pr-reader.md#follow-a-plan-through-a-stack) shows what opens. A PR without a plan reference still gets the full code reader.
+
 Consider [PR #539](https://github.com/kyleve/Stuff/pull/539). You want to understand two dependency upgrades before looking at the refreshed accessibility images. Open the plan to read the trial results. The example rules fold image files and lockfile hashes, highlight one upgrade and offer a compact view of the manifest. Both version changes stay visible even though each sits directly beside a changed hash.
 
 The composer tells you where your words will go. **Comment on plan** opens the Git-backed conversation with both choices above. On a code line, **Ask now** starts a private conversation outside Git. You can copy a selected passage into a private review draft, edit it, then explicitly submit it to GitHub. **Comment on GitHub** also lets you draft feedback directly. A PR that changes a plan can offer both. Closing one conversation never closes the other.
@@ -280,7 +283,7 @@ After 07, refine 08 against the shipped review surfaces. Use its real format and
 
 ### How to build and check each PR phase
 
-Give each delivery its own implementation PR above its prerequisite. Keep later plan changes above earlier code. Check the dependency’s recorded acceptance and the actual source before starting. Record the commands, revision, observations, recovery attempts and remaining limits on the numbered page. Revisit a decision here if the preceding delivery disproves it.
+Give each delivery its own implementation PR above its prerequisite. Keep later plan changes above earlier code. Check the dependency’s recorded acceptance and the actual source before starting. Record the commands, revision, observations, recovery attempts and remaining limits on the numbered page in the registered plan checkout. Publish those notes through the planning workflow separately from code. Revisit a decision here if the preceding delivery disproves it.
 
 Start at [Mr Review](../../MrReview/README.md). Keep the service and CLI in [Tools](../../MrReview/Tools/README.md), shared wire types in `MrReview/API`, deterministic document work in `Portable`, device state in `MrReviewCore` and presentation in `MrReviewUI`. Keep the app entry thin. Extend the existing [sync and recovery rules](SYNC.md) for every new read and save. Check owner access before work and again before returning slow results. Use matching app and server builds. Follow the [reset policy](#pre-release-updates) if private storage changes incompatibly.
 
@@ -314,7 +317,7 @@ The owner reads on a laptop. The Mac mini stays home with the checkout, service 
 
 The Mac service controls app access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
-Start with one checkout. Each paired installation has full owner access to the entire configured library, including future additions. [05](05-tailscale.md) pairs the laptop. [04a](04a-pr-reader.md) adds enabled repositories and managed plan checkouts. [04e](04e-inbox.md) adds more selected standalone worktrees under the same service identity. [05a](05a-phone.md) pairs the phone. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+Start with one checkout. Each paired installation has full owner access to the entire configured library, including future additions. [05](05-tailscale.md) pairs the laptop. [04a](04a-pr-reader.md) adds enabled repositories and explicit references to registered plans. [04e](04e-inbox.md) adds more selected standalone worktrees under the same service identity. [05a](05a-phone.md) pairs the phone. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
 ## Mac service structure
 
@@ -443,7 +446,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05a](05a-phone.md), [07](07-ios.md) |
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | List open PRs from enabled repositories and accept links. Read each stack member separately in one continuous patch. Start unified and offer side by side on wide screens. Show the actual base, head, changed files, source lines and gaps. Zoom, flip, overlay and compare snapshot pixels. | 07 | [04a](04a-pr-reader.md) |
-| R-14 | Embed the same plan review for associated series. Share a designated conversation across a verified stack lineage. Prepare its checkout on first save and follow safe advances. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
+| R-14 | Embed the same plan review for associated series. Keep plans in separate PRs. Pin the phase and named proposal in each associated implementation PR. Share one agent-registered conversation across PRs. Leave branch preparation and reconciliation to the planning agent. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
 | R-15 | Let reviewers collapse by file name or path and by changed content. Use committed regex rules with temporary per-PR overrides. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
 | R-16 | Distinguish folded, unavailable and reviewed changes. Preserve discussion reachability and original coordinates. Reevaluate on refresh. | 07, 08 | [04b](04b-diff-rules.md) |
 | R-17 | Read and reply to GitHub threads in context, including outdated ones. Submit selected feedback explicitly. Inspect and opt into an existing pending review. Let the owner resolve or reopen separately when permitted. Preserve local plan discussion. | 07, 08 | [04c](04c-code-discussion.md) |
@@ -514,6 +517,8 @@ The earlier [Mobius plan and prototype](https://github.com/kyleve/Stuff/blob/8a1
 
 ### What already works on the mini
 
+At the ninth proposal (`8b2a3f917`), ten of the eleven PRs in stack #679 touched this plan directory. Seven of those also touched other paths. These counts compare each member against its own base. A changed path alone gives the reader no reliable destination for the next comment. [Q-41](#designing-pr-review) now uses an explicit reference. It also reuses the draft and named targets already understood by the discussion writer.
+
 Source checked at `4e41c2fe9` on December 7. [Checkout](../../MrReview/Portable/Sources/MrReviewDocuments/Checkout.swift) includes the symbolic Git HEAD in the registration. Switching a served worktree to read another PR can break a paired reader. Use a separate Git object store for browsing. Bind each writable conversation to a designated checkout. Keep this distinction in links, pending work and recovery.
 
 [Library](../../MrReview/Tools/Sources/MrReviewServiceCore/Library.swift) owns one library today. Give the service a stable identity and keep separate registrations beneath it. Preserve the first checkout’s valid destinations when adding another source. Scope reads, receipts, worker selection, drafts and clearance by registration. Reusing a path cannot inherit authority. Keep large comparison data outside the inventory checkpoint. A brief history of refresh cursors cannot preserve yesterday’s review.
@@ -563,7 +568,7 @@ WhereUI resolves its own stylesheet from Broadway and tests propagation through 
 
 ### Ordering and recovery
 
-For 04a–04e use a single cooperating writer for each managed checkout, one durable submission at a time per account and PR, and version checks for personal actions. Exercise competing first saves, every interrupted update boundary and lost remote responses explicitly. The service must preserve local bytes and never blindly repeat an uncertain GitHub write. A model cannot settle which pending content GitHub actually exposed. Verify that with the authorized trial. These steps assume no concurrent unmanaged edits during checkout updates. If the implementation needs multiple writers or cannot enforce exclusive handoff, stop automatic updates and revisit the protocol assessment before proceeding.
+In 04a the agent handles Git outside the reader. Keep the existing checked discussion writes. Exercise a save during publication, interrupted handoff and retirement with an offline draft. No service transaction now spans a Git branch update. In 04c serialize submissions per account and PR. Never blindly repeat an uncertain GitHub write. A model cannot settle which pending content GitHub actually exposed. Verify that with the authorized trial. Keep version checks for personal actions in 04d and 04e.
 
 A lost final socket hint can leave a client stale forever if it waits only for another hint. A crash after saving a cursor but before saving its page can skip an update permanently. These two direct counterexamples settle the initial design. Poll periodically and commit each page with its cursor. Exercise both orderings in 01. The Mac remains the sole authority for accepted writes. Reassess modeling at 03 if independent queues or the eventual storage boundaries leave duplicate delivery, revocation or recovery uncertain.
 
@@ -698,10 +703,10 @@ The owner answered these four questions in the December 6, 2026 review of phases
 
 ### Designing PR review
 
-The owner requested the full PR review design on December 7, 2026. Decisions here come from that chat. Each choice blocked its linked behavior until the [two reviews](#review-of-the-pr-workflow) below. The implementation steps and test budgets are engineering proposals.
+The owner requested the full PR review design on December 7, 2026. Decisions here come from that chat and the December 8 follow-up. Each choice blocked its linked behavior until review. See the [original review](#review-of-the-pr-workflow) and the [revised convention](#review-of-the-pr-convention). The implementation steps and test budgets are engineering proposals.
 
 - **Q-40 · Closed.** Automatically list open PRs in enabled repositories and accept links. Keep each stack member separate. Start with a summary and continuous unified patch, with optional split on wide screens. Include flip, zoom, overlay and pixel differences. See [04a](04a-pr-reader.md#open-a-review-on-the-laptop) and [04e](04e-inbox.md#which-reviews-can-appear).
-- **Q-41 · Closed.** [Save the first comment](04a-pr-reader.md#save-the-first-plan-comment) in one retained checkout per verified plan lineage. Share across the stack. Ask on ambiguity. Follow safe fast-forwards, preserve local discussion and pause for agent reconciliation on conflicts or rewrites.
+- **Q-41 · Reopened and closed December 8.** On December 7 the owner chose automatic checkout creation and safe advances. After reviewing the cost, the owner replaced that design in chat. Keep one conversation across PRs. The agent registers its checkout and reconciles Git. Separate planning PRs carry proposals and delivery records. Associated code PRs reference named revisions explicitly. [04a](04a-pr-reader.md#follow-a-plan-through-a-stack) owns the proposed Markdown format and workflow changes. [04e](04e-inbox.md#which-reviews-can-appear) groups by registration. This supersedes the earlier checkout design for R-14 and R-27.
 - **Q-42 · Closed.** Preview reusable [rules](04b-diff-rules.md#change-a-rule-from-the-app) and copy a patch for the agent. Save temporary overrides directly. Q-19 still owns levels and storage.
 - **Q-43 · Closed.** Stage replies with new comments. Submit any subset of private drafts. Let the owner inspect and explicitly [include an existing GitHub review](04c-code-discussion.md#include-an-existing-pending-review). Offer separate permitted resolve and reopen actions.
 - **Q-44 · Closed.** [One action](04d-incremental-review.md#what-comes-back-into-view) marks a complete hunk with its folded count visible. After a push resume remaining work. Show each changed review against its own baseline and unseen items in full.
@@ -709,6 +714,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Q-46 · Closed.** Limit optional [alerts](04e-inbox.md#notifications-in-v1) to direct replies, decisions or failures needing the owner, and due reminders. Ordinary pushes stay quiet.
 
 ## Change log
+
+- **2026-12-08 · Give each plan one conversation.** Revised Q-41 so the agent handles branch changes during a requested pass. The reader can open the exact proposal from any associated code PR without maintaining its own writable copy. Earlier mixed PRs stay intact. Incremental review remains a separate discussion.
 
 - **2026-12-07 · Design the full PR workflow.** The laptop now reopens a plan. The owner asked to work through all five PR deliveries before implementation. [Q-40 onward](#designing-pr-review) connect the choice of patch, destination for a comment, personal marks and what comes back on Home. The original discussion phase stays in progress.
 
@@ -750,6 +757,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
+- **December 8 · PR convention ready for review.** The owner accepted a structured PR workflow in chat. Revised Q-41 to replace automatic checkout management with agent registration. Both design reviews are complete. [#687](https://github.com/kyleve/Stuff/pull/687) owns this revision. The planning skill changes belong to 04a implementation. Next discuss simplifying incremental review. Keep 04d unchanged pending that conversation.
+
 - **December 7 · Design ready for owner review.** The owner requested refinement of 04a through 04e in chat. The laptop reopened the library, which let us design the whole journey. The [seven decisions](#designing-pr-review) are integrated. Ready means the steps are specified. Implementation awaits a separate request, acceptance of 05 and each preceding delivery.
 - **Where to review** · Publish this proposal above [#686](https://github.com/kyleve/Stuff/pull/686) on `codex/mr-review-pr-plan`. At the owner’s request copy the same pages and named history to the paired [#685 checkout](05-tailscale.md#installed-service) without committing there. Reconcile new comments from that checkout onto the planning branch before any later publication. Keep the pairing on its registered branch. Local discussion and guidance were empty at the start of this pass.
 - **Earlier execution stays open.** Continue the [installed discussion review](03-discussion.md#implementation-and-review-evidence), [batch checks](04-review.md#implementation-and-review-evidence) and [laptop checks](05-tailscale.md#resume-point). The earlier plan review is [#672](https://github.com/kyleve/Stuff/pull/672). Implementation reviews are [#676](https://github.com/kyleve/Stuff/pull/676), [#677](https://github.com/kyleve/Stuff/pull/677), [#678](https://github.com/kyleve/Stuff/pull/678), [#684](https://github.com/kyleve/Stuff/pull/684) and [#685](https://github.com/kyleve/Stuff/pull/685). Keep Ask now off unless the owner opts into the [Codex walkthrough](04-review.md#codex-integration-evidence).
@@ -757,6 +766,12 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+### Review of the PR convention
+
+December 8, 2026 · Reviewed the change to 04a and 04e against `8b2a3f917`. The independent readability pass found that today’s PR description could be mistaken for historical intent. We now label the reference and verify its source separately. The technical pass checked the revised design against the batch and clearance commands. Both need the registered inputs and publication parent together. We kept those checks in one checkout and added a divergent-head trial. A results-only follow-up links the original proposal in prose.
+
+This supersedes the automatic checkout and recovery steps in the earlier review. The phone trial still tests independent revocation and stale destinations. The stack figure was checked at 360 and 960 pixels. Registration, authoring integration and publication trials remain implementation work.
 
 ### Review of the PR workflow
 

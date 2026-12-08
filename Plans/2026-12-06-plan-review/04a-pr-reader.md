@@ -10,7 +10,8 @@ Open a PR and see what changed, what the author intended and what is still being
 
 - [Open a review](#open-a-review-on-the-laptop). Can you read the full patch without clicking through GitHub’s file limits, then switch stack members and return to the same line?
 - [Compare a snapshot](#compare-a-snapshot). Would a missing side or a size change be obvious enough to prevent a false match?
-- [Save the first plan comment](#save-the-first-plan-comment). When two PRs share a plan, is it clear where the conversation lives and what happens after a rebase?
+- [Follow a plan through a stack](#follow-a-plan-through-a-stack). When the next proposal opens, can you still see exactly what the earlier code was meant to implement?
+- [Save the first plan comment](#save-the-first-plan-comment). Can you tell where it lands if the implementation PR has moved?
 
 - [Find your place](#find-your-place). Can you jump to a small change inside a folded file without losing your place or mistaking distance for work completed?
 
@@ -98,52 +99,86 @@ Label these reasons with the PR body source and refresh time. Recheck on a body 
 
 Highlight placed targets in the ordinary diff with reasons one action away. Label focus separately from discussion, importance and additions or deletions. Offer the same **Focus only** toggle as the plan reader. Keep file headings, reasons and both sides of a replacement together in diff order. Show reversible folds with counts elsewhere. Leave unplaced reasons, missing content and all thread navigation accessible. If nothing is placed, explain why there is nothing to isolate. In [04b](04b-diff-rules.md#when-focus-meets-criticality), show focused targets with the necessary context even inside a **Skim** preview or **Unimportant** fold. Explicit reveals always win.
 
+## Follow a plan through a stack
+
+You open an implementation PR after the team has revised the design. **Implemented plan** should still show the proposal that guided this patch. Choose **Live draft** to see where the discussion has gone since. Either view can reach the same conversation. The raw diff and GitHub threads stay with the PR.
+
+![Illustrative stack. Two code PRs point to revision A. A later proposal B governs the next code PR. Both revisions share one registered conversation.](illustrations/plan-stack.svg)
+
+### How the agent opens PRs
+
+1. **Open a planning PR.** Keep the proposal, illustrations, named history, discussion, guidance and execution record together. Name the proposal before handing it over. The planning PR can merge as soon as it is ready.
+2. **Stack implementation above its prerequisites.** Keep code, tests and ordinary module documentation in the implementation PR. Reference the exact named plan and phase in the description. If the planning PR already merged, use the normal current base. An unrelated PR needs no plan.
+3. **Keep later design work separately reviewable.** Keep refining the current proposal in its open planning PR while it has no dependents. When the design moves beyond the code under review or substantially revises a proposal that other work relies on, open a new planning PR above the relevant lower work. Keep existing code references pinned. If code deliberately adopts a new design, update the reference and record why.
+4. **Record delivery back on the plan.** Include code PR links, tested revisions, results and remaining work at the owning phase. Publish that record through the appropriate planning PR or a follow-up if the earlier one merged. A progress note or a batch of comments alone needs no new named revision. Never reopen an old proposal just to keep its conversation alive.
+
+Keep earlier mixed PRs readable. Apply this convention going forward without rewriting existing stacks. Review ordinary PRs in any enabled repository, including PRs that omit the convention entirely.
+
+### What connects the code to the plan?
+
+Propose this small Markdown section in the PR description. This illustrative implementation targets the ninth Mr Review proposal. Each field stays readable on GitHub.
+
+```md
+## Plan
+
+- Plan: Plans/2026-12-06-plan-review
+- Phase: 04a
+- Revision: 9598f16c-a993-4168-88ca-bc2071c83d72
+- Planning PR: #687
+```
+
+Use one list per association, separated by an explanatory paragraph when there are several. Use one phase per list on an implementation PR. A PR proposing a named revision identifies itself and uses a comma-separated list of phase IDs, opening the overview when there are several. Fill in its own number after creation. Before the first named proposal, use standalone draft review. If a follow-up only records evidence or discussion, omit the structured section. Link the original proposal and standalone conversation in ordinary prose. Open the normal patch with its read-only preview. Record the follow-up for clearance. The original planning PR retains credit for the revision.
+
+Keep the reference separate from **Review focus**. Update it without disturbing the owner’s prose.
+
+Check the full revision ID and phase against the named inventory in the authorized repository. The plan path locates the series. The planning PR gives the proposal’s provenance and a way back. Use the captured bytes, including reused figures. A squash or restack changes Git commits without changing that revision. Remember the reference alongside the PR body version. A changed description must prompt a fresh lookup, even with the same head. Keep an open view pinned and disclose the change.
+
+Verify the planning PR separately. Check its number in the same repository and evidence that it published the named entry, such as its recorded changes or a previously verified publication. If it now proposes B, retain the verified earlier link to A. If unrelated or inaccessible, flag the link and keep independently verified bytes readable. A PR merely inheriting an archive proves nothing about who proposed it.
+
+Apply the [historical description rule](#highlight-what-the-author-wants-checked) to plan references too. When only today’s description survives, label the reference as current and leave the earlier intent unknown. A changed reference cannot move existing comments.
+
 ## Embed the existing plan reader
 
-| PR contents | What opens |
+| What Mr Review can verify | What opens |
 | --- | --- |
-| No associated plan | A normal diff. No empty plan workflow to complete. |
-| One or more changed series | Discover the owning series from both sides of the complete path list before filtering. Group changed pages, assets, history, guidance and threads under their overview. List each series once. |
-| Relevant plan lives elsewhere in the repository | Allow an explicit association. Label its source and revision. Never guess by date or title. |
-| Moved, deleted or incomplete plan | Offer the original side when available. Identify missing context. Do not silently display a similarly named plan. |
+| Implementation reference | Open the named phase, even when the patch has no plan files. Offer the original proposal, later revisions, the live draft when registered and a way back to the same diff line. |
+| Planning reference | Open the named proposal with its explanation and parent comparison. Keep direct links to the ongoing discussion and the raw patch. |
+| Several references | List each verified plan and phase. Keep valid ones usable when another fails. |
+| No reference | Open the normal diff. For changed plan files offer a read-only preview from the pinned tree, including the old side for deletions. Keep history copies grouped under their series. |
+| Missing, conflicting or invalid reference | Explain the failed check, keep available sources readable and offer the GitHub link. Never substitute the latest draft or infer a writable destination from filenames, stack position or ancestry. |
 
-A **Plans** view opens the same reader, comparison controls and discussion identities used outside the PR. Start at the PR head, or label the original side for a deletion. Resolve unchanged siblings and figures from that tree. Keep the raw Markdown diff available. Never treat an archived copy as another live series.
-
-Offer **Live draft** separately when the designated checkout exists. Label the source of the current conversation even beside historical content. A local comment on the PR version retains its original target and goes through the same checked writer and completion gate as standalone review. If a writer cannot be prepared safely, keep the pinned content readable and the unsent text recoverable.
-
-Carry [R-19](README.md#requirements) into that same plan composer. Default each message to **Add to batch**. **Ask now** requests one contextual answer in the plan thread, including when the question concerns a historical figure. Keep it open for the owner. Edits and publication wait for a separate request. Questions on raw code follow [04c](04c-code-discussion.md#ask-about-code-in-private).
-
-For [guidance](03-discussion.md#leave-guidance), distinguish notes in the pinned tree from the current checkout’s notes. Verify that a PR touching only a note still opens its plan. A proposed change to a requirement in the diff cannot replace the owner’s decision. Require separate access for live guidance and any linked private context.
+A verified local archive or the authorized pinned repository can supply the named bytes. Verify the inventory, phase and assets together. Report disagreement or missing inputs. A preview of arbitrary Git bytes can still receive a GitHub code comment in 04c. To leave a Git-backed plan comment, open a verified named version or live draft. This reuses the two target types already supported by the plan reader. Show which guidance belongs to the selected revision and which notes apply today.
 
 ## Save the first plan comment
 
-Imagine the reader PR and its child both change this plan. You select a sentence on the child and choose **Add to batch**. Show the source revision and the conversation destination. Reading alone creates no checkout. On the first save, reuse the designated conversation or let the mini prepare a private, persistent checkout automatically. Reopening the parent shows the same discussion beside its own older text.
+When the planning agent creates or resumes a plan for this library, it prepares or reuses **one durable checkout on the mini** and registers it through trusted local setup. Keep the directory and branch stable across PR changes. Several plans may share a checkout. One plan has one active conversation. The registration can exist before a PR and survive its merge.
 
-The **writer** is the one checkout where this plan’s live conversation is saved. In this example it follows the child PR. If the child adds a test, the mini can advance and keep your unpublished comment. If the child is rebased, you can still read the new patch. The saved comment stays in the old checkout and unsent text stays in drafts while the agent reconciles the two histories.
+An implementation PR supplies a reference. Only local registration determines where files may be written. Match the enabled repository and series to that registration, then verify the exact named revision there before attaching a historical comment. Bind the save to the registration, target and original selection. Show the destination before sending. Open the same thread through another PR or a standalone link, retaining its original passage or figure.
 
-**Find the conversation.** Treat a plan and its continuous history as one lineage. Start with explicit associations. Otherwise require the same authorized repository, verified stack relationship, an unbroken series path across the relevant ancestry and compatible history and discussion records. Shared titles or paths alone are insufficient. If there are competing writers, missing history, a move or a fork, show candidates with branch, source and pending work. Ask the owner to link or separate them. Never merge conversations automatically. Remember the decision. A new answer cannot redirect an old queued send.
+Use the existing checked discussion writer, including retries and stale checks. Default to **Add to batch**. Offer **Ask now** only for a separately connected conversation under [R-19](README.md#requirements). A plan link never grants access or chooses the agent. Private questions on code follow [04c](04c-code-discussion.md#ask-about-code-in-private).
 
-**Create once.** Reserve one writer per lineage in the service before materializing anything. Recheck competing first saves under that reservation. Use the verified PR head as the starting tree for a new writer. For a deletion, require an explicit surviving destination or leave the text unsent with the original side attached. Keep a stable private local branch and registration, with the chosen upstream PR recorded separately. Expose only the designated series from a managed checkout. Never switch the owner’s working branch, follow a fork’s remote instructions, enable ACP or push as a side effect.
+If registration is absent, ambiguous, retired or missing the revision, keep the text as an unsent draft. Explain what the planning agent needs to register or reconcile. Require a fresh choice before moving a draft to a different destination. Opening or commenting never creates a branch, switches a checkout, pulls changes, rebases or publishes.
 
-Use an isolated Git store with trusted configuration. Materialize only safe regular plan inputs. Reject unsafe paths, case collisions, symlink traversal, filters, hooks and submodules. Keep excluded paths outside the working set without staging deletions. Validate the series before registering it. Write through the existing checked discussion transaction. Record the target and operation ID before acknowledging the saved file. If interrupted, find the reserved writer and existing event before resuming. Keep the original draft on any failure. Show where the agent can find the checkout and which PR a later requested publication would target.
+### When the PR moves
 
-**Follow one upstream.** A visit to a sibling never retargets the writer. Advance only a managed checkout, along the designated PR’s verified ancestry. A separately registered human checkout stays under its owner’s control. The pinned view can always show a newer comparison independently. On retarget, deletion, rewritten history, unexpected local commits or overlapping changes, pause with both revisions, unpublished paths and an agent handoff. Keep the old discussion readable. Require reconciliation and an explicit destination before resuming. Never auto-stash, discard, merge, force push or copy an event into two conversations.
+The mini can refresh a read-only patch independently. A push, merge or rebase leaves the conversation in place. The agent reconciles Git during an authorized review or publication pass.
 
-**Check the history even on a clean branch.** A push could drop a published thread or append a plausible resolution under the owner’s name. On import verify the provenance of owner decisions before relying on them. On advance also check that prior validated revisions, events and guidance survive intact as established history. A missing record, divergent history or unverified decision pauses reconciliation and withholds clearance. Retain both sources and ask the owner to verify disputed actions.
+- Inspect the registered checkout, including unpublished files and outstanding sends, before changing anything. Distinguish the checkout serving comments from the branch that will publish them. Keep the existing pairing and series directory intact.
+- Use the existing discussion locks, checked writes and history validation. A separate worktree can prepare ordinary plan edits. Reconcile those edits with the registered copy before handing off. If the registered files themselves need a multi-file repair, take the series out of service first. Use a persistent maintenance flag checked under the same lock by both the CLI and service. Keep drafts, report unavailable reads and reject ordinary saves until the agent verifies the repair and explicitly resumes. Never attempt Git repair on restart. Apply the pause to all affected series before changing a shared checkout.
+- Compare both histories and recheck for new arrivals before publication. Preserve unselected work. Stop on a fork, missing events, disputed owner decisions or conflicting edits. Show both sources and request reconciliation. An apparent owner resolution in a PR cannot establish authority.
+- A rename, replacement or transfer needs an explicit local decision. Recheck the source, retain outstanding work and retire the old binding without redirecting pending writes. After a private reset, re-register and verify the preserved Git files before resuming.
 
-**Protect local saves.** Serialize managed updates with CLI and service writes using a stable lock outside the changing files. Pause during an agent editing handoff. Check local branch, index and working bytes, including untracked events. Stage the candidate privately. Permit only a fast-forward that preserves every local change, or finds its exact published bytes already present. Validate the resulting plan, history and discussion together.
+### Publish a batch or a decision
 
-Keep the registered root, physical series directory and symbolic branch stable. Replacing the series directory changes the identity used in links and receipts. Journal old and proposed tips, changed paths and verified recovery bytes privately before installing. Serve no mixed state. Recheck before each replacement and before committing the tip. On restart complete a proven transition or stop for reconciliation with both sets of bytes intact. External edits the service cannot exclude require a paused handoff.
+The [batch check](../../MrReview/Tools/Sources/MrReviewServiceCore/BatchCommand.swift) and [clearance check](../../MrReview/Tools/Sources/MrReviewServiceCore/ClearanceCommand.swift) inspect the live discussion, index and HEAD in one checkout. Running them in a clean copy could miss an unpublished objection.
 
-**Recover before reading.** A sparse working tree can still list other indexed plans. Restrict enumeration, asset reads and CLI operations to the registered series. Make both service and CLI discover the same managed registration from trusted local state. Even with the listener stopped, enter the recovery check before reading or writing. Follow the [shared lock order](SYNC.md#what-swiftdata-stores) whenever both store and series are needed. A pending install must finish or remain visibly paused before a reader can see the result.
+For a requested batch publication or decision, the agent must bring those inputs together in the registered checkout. Use a dedicated stable local branch for new registrations. Preserve unpublished work and reconcile to the exact reviewed publication parent there, keeping the branch name and directory identities intact. Never reset away local work. If safe alignment is impossible, withhold publication and arrange an explicit handoff. Keep private proof with the original registration.
 
-Keep managed checkouts and unfinished recovery records outside disposable caches. Before a [private reset](06-api.md#reset-private-state), finish or reconcile pending installs and preserve the writer mapping, unpublished inputs and obligations. Never abandon a half-installed tree.
-
-**Retain the writer.** Closing or merging a PR ends automatic tracking of that upstream. Keep the checkout, standalone link, pending work and obligations. Let the owner explicitly choose a successor or retire the registration after inspecting unpublished work. The mini can explain where a batch belongs even when the intended upstream is read-only. Publication still requires the normal authorized branch and PR workflow.
+After reconciliation, resume normal checked operations. Stage only authorized inputs there. Run the applicable batch check or [decision procedure](../../MrReview/Tools/Clearance.md). Publish the very same checked commit through the planning PR branch and stack workflow. Verify the remote result against that commit. If a new arrival, rebase or moving parent invalidates evidence, repeat the affected checks. Merely copying reviewed files between worktrees establishes no clearance.
 
 ## Which PRs count toward plan sign-off?
 
-Extend [04’s check](04-review.md#when-can-the-agent-declare-success) from a linked PR to the full set associated with the series. Include existing links, changed series and explicit associations, even when the plan itself was unchanged. Keep confirmed associations discoverable in the series handoff across checkouts. Record discovered obligations privately until the next authorized handoff carries them into Git. Reconcile both sources before clearance. An incomplete discovery pass or missing handoff blocks a clear result. Track their provenance. A navigation preference, filter, closed window or later push that drops the plan file must never remove a review obligation. Record corrections to mistaken associations and why they no longer apply.
+Keep [04’s check](04-review.md#when-can-the-agent-declare-success) across the whole series. The planning agent records planning and implementation PRs in the tracked handoff, including the governing revisions, before sign-off. Reconcile that list with earlier records, existing links, observed references and relevant changes to plan files. The current stack alone misses merged or retargeted work. Preserve earlier obligations when a description changes, a filter hides work or a registration retires. Record corrections and their reasons. Missing coverage blocks clearance.
 
 Discovery creates a possible obligation. It grants no authority to read another repository. Use the [operator-approved sources](../../MrReview/Tools/Clearance.md) for authenticated lookups. Withhold clearance for a candidate needing classification or access. Show a generic blocker when details are outside the paired library.
 
@@ -156,7 +191,8 @@ Refresh every authorized linked review for relevant feedback before sign-off. Re
 3. **Serve the whole patch.** Build a paged manifest from NUL-separated Git records between merge base and head. Preserve raw path bytes, modes, blob IDs and both names. Give paths opaque handles so unusual names cannot alias. Keep rendering order stable. Fetch bounded file slices, context and image pairs by comparison and handle. Disable hooks, replacement objects, external diff, text conversion, filters and implicit network reads. Isolate trusted fetch from these local reads. Report incomplete inventory independently of individual blob failures.
 4. **Keep a stable target.** Return the comparison ID, file handle, old or new side, original range and context digest with each selection. Keep canonical hunk boundaries independent of wrapping, extra context, layout and folds. Pin objects with private refs before exposing a comparison. On restart reconcile refs with saved records. Retain inputs for active readers, pending writes and later review baselines. Bound unused history, show expired destinations and never redirect an old link to today’s lines.
 5. **Wire up the reader.** Extend the shared destination type, transport, cached reads and per-window navigation. Build the header, virtualized patch, images, focus, map and accessible destination list on that same manifest. Test adding and cancelling slow reads while switching PRs. Keep scroll and focus out of shared review marks. Use changed-line counts for text, one stop for non-text items, and the destination list for collisions. For plans count source characters once per owning section and include figures. Check the estimates at both widths.
-6. **Open the plan and preserve its target.** Extend the portable series loader to read bounded, verified tree blobs for Markdown, history and assets. Add a Git revision target alongside draft and named revision targets in discussion validation, evidence, replay and agent context. Persist repository, commit, path, original excerpt or figure digest and the evidence needed after Git cleanup. Recheck the designated writer on every save. Test replay after losing the original commit. Extend the existing linked-review check with durable association sources and explicit corrections.
+6. **Connect the existing reader.** Extend local CLI registration and the service catalog with a unique active destination per authorized repository and series. Scope private data, links and receipts to its registration. Preserve existing standalone links. Parse the optional reference as inert Markdown outside examples and comments. Resolve named archives through the portable inventory reader. Read arbitrary PR previews from bounded tree blobs. Keep previews read-only. Recheck the binding and authority on save.
+7. **Teach the workflow.** In this delivery update the [planning skill](../../.agents/skills/planning/SKILL.md), [plan contract](../AGENTS.md) and [PR writing guide](../../.agents/skills/github-workflow/references/pr-writing.md) together. Cover registration, publication from a separate branch, the reference format and recording all associated reviews. Keep the template optional for ordinary PRs. Follow [guidance ownership](../../.agents/AGENTS.md) and retain the existing stack, authorization and clearance checks. Exercise authoring and parsing with the same fixture.
 
 ## Acceptance and verification
 
@@ -168,9 +204,13 @@ Check [stories 07, 10 and 19](README.md#user-stories) against [R-13, R-14, R-22 
 
 Exercise a code-only PR, a plan-only PR, multiple series, a deleted page and a PR with an unchanged linked plan. Switch from a pinned figure to a different dirty draft and back. A direct plan link and the embedded view must show the same saved thread. Preserve diff position through the round trip. Opening a plan from a chat link must still reach the precise review when its PR has closed.
 
-Race the first save from two devices on adjacent stack members. For independent comments expect one writer and two separately anchored threads visible from both PRs after restart. Repeat with two versions of one shared draft on a compatible target. Expect both messages once in one thread. Repeat with an unrelated same-name series and an ambiguous fork. Verify the owner chooses before either ambiguous save. Advance the designated upstream past a disjoint local comment. Interrupt creation and update at each durable boundary, including just after saving the event. Reopen and check comment bytes, identity, pending sends and unchanged pairing. Try an overlap, history rewrite, closed PR, unsafe checkout path and a competing agent edit. Verify a visible pause, intact recovery inputs and no push. Reconcile and resume deliberately. Stop the listener mid-update. Try a CLI read and a replay with the old operation ID, with one sibling present only in the index and another on disk. Verify recovery runs first, both siblings stay inaccessible and the original app link and receipt still work.
+Reproduce the illustrated stack. Merge the first proposal, open a results-only follow-up, restack its code and publish a later proposal. Check that the follow-up links the original without claiming a new revision. Open each reference and compare the exact phase and figure. Edit only the description. Verify an open reader stays pinned. Reopen an old comparison without its historical body. Try a correct revision with an unrelated, inaccessible or subsequently revised planning PR. Check the source labels independently. Remove the reference, duplicate it inconsistently, put a fake one inside a code fence and point another at an unauthorized source. Check the network log, displayed warning and absence of write access.
 
-On a clean writer, try dropping an open thread, forging an owner resolution and replacing an old revision during an otherwise valid advance. Verify the evidence survives and sign-off stays blocked. Interrupt an install and request a private reset. Verify the recovery record and unpublished work survive. Inject a reference outside the allowed sources and retire a previously allowed PR. Check the network log and paired response for unauthorized reads or disclosure.
+Save independent comments from two PRs on different named versions. Expect two anchored threads in one checkout. Repeat with two versions of one shared draft on a compatible target. Expect both messages once in one thread. Verify a missing registration preserves unsent work. Try a registration replacement while an old device is offline. No stale send may land in the replacement.
+
+Simulate preparing a proposal in a separate worktree with unpublished comments and a late arrival. Interrupt a paused reconciliation, restart and try a CLI save. Verify the pause survives, the agent can reconcile explicitly and every event survives exactly once. Try a dropped thread, forged resolution, conflicting revision and private reset. Check the old link and pairing after ordinary publication. Inspect refs, index and worktree during browsing, commenting and a force push. Only authorized discussion files may change in the registered checkout. No service operation advances its branch.
+
+Start with different registered and publication heads. Verify the decision is withheld. Align the parent safely in a disposable registered checkout. Run the real batch check and exercise claim, prepare-push and verify with controlled remote responses. Inject a late objection and a changed parent separately. Require fresh evidence. Check that an unrelated pending event survives and cannot ride along in the outgoing commit.
 
 Link the same series to two PRs, leaving a relevant unresolved thread only on the second. Verify that sign-off stays blocked from either entry point, including after filtering, reopening the checkout or losing access to that PR. Exercise an unrelated thread and a private draft separately.
 
@@ -183,5 +223,7 @@ Compare the complete file inventory with Git in a disposable stacked repository.
 ## Progress and resume
 
 December 7, 2026 · The owner selected discovery, layout, stack jumps and snapshot comparison in [the PR design discussion](README.md#designing-pr-review). This extends the earlier [compact map](README.md#compact-review-map-decision) and [independent reader](README.md#pr-review-decisions). Keep progress marks in 04d.
+
+December 8, 2026 · The owner revised [Q-41](README.md#designing-pr-review). Explicit named references and agent registration replace ancestry matching, automatic checkout creation and service-driven Git updates. The example is a proposed authoring format.
 
 No implementation yet. After authorization and the 05 checks, start with repository discovery and verify stack metadata. Record results for each step, then run acceptance and publish as described in the shared checks.
