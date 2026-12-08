@@ -706,8 +706,7 @@ Both `RegionSummaryCard` sizes ask the root-owned `RegionOutlinePathCache` for
 region artwork. The watermark uses a medium path, and the stamp seal uses a
 small path. A separate micro path is repeated as a tangent-aligned microprint
 border around the card's inner perimeter. [RegionKit](../RegionKit/README.md#precomputed-artwork)
-owns the resolutions and reads the requested rings and projection from the
-bundled artwork archive. Full detail and fallback use the original boundaries.
+owns the resolutions. It reads one display file and uses its original frame from the catalog. Full detail and fallback use the original boundaries.
 WhereUI builds a SwiftUI path and caches it alongside the matching projection. Compact cards share the watermark, stamp silhouette, and border
 while retaining their smaller typography, spacing, and stamp size.
 Elsewhere uses that compact geometry on white paper, with neutral dark

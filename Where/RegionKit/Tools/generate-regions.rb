@@ -15,6 +15,7 @@ require "fileutils"
 require "tmpdir"
 require_relative "../../../Tools/file_transaction"
 require_relative "tiny_wkb"
+require_relative "region_artwork"
 
 # Source inputs (not bundled) live next to this script; generated output goes
 # into the bundled Resources directory.
@@ -45,15 +46,14 @@ class RegionGenerator
   YEARS = { "censusTIGER" => "usYear", "censusCartographic" => "usDisplayYear",
             "statcanDigital" => "caYear", "statcanCartographic" => "caYear" }.freeze
 
-  def self.geometry_file(id, parent, purpose)
-    group = { "united-states" => "us", "canada" => "ca" }.fetch(parent)
-    "#{group}/#{id}.#{purpose}.twkb"
+  def self.geometry_file(id, purpose, shared: false)
+    purpose == "tracking" && !shared ? "#{id}/tracking.twkb" : "#{id}/display/full.twkb"
   end
 
   def initialize(source: SOURCE, resources: RESOURCES)
     @source = source
     @resources = resources
-    @regions_directory = File.join(resources, "regions")
+    @regions_directory = File.join(resources, "Regions")
   end
 
   def run(release: File.join(@source, "release"))
@@ -104,7 +104,7 @@ class RegionGenerator
 
     FileUtils.mkdir_p(@resources)
     Dir.mktmpdir(".region-generator-", @resources) do |staging|
-      staged_regions = File.join(staging, "regions")
+      staged_regions = File.join(staging, "Regions")
       staged_manifest = File.join(staging, "regions.json")
       FileUtils.mkdir(staged_regions)
       features.zip(manifest).each do |feature, entry|
@@ -120,6 +120,7 @@ class RegionGenerator
           File.binwrite(path, boundary["bytes"] || TinyWKB.encode(boundary.fetch("geometry")))
         end
       end
+      RegionArtwork.generate(staged_regions, manifest)
       File.write(staged_manifest, JSON.pretty_generate(manifest) + "\n")
       transaction = FileTransaction.new
       transaction.replace(target: @regions_directory, staged: staged_regions)
@@ -127,7 +128,7 @@ class RegionGenerator
       transaction.commit
     end
 
-    files = manifest.flat_map { |entry| entry.fetch("geometry", {}).values.map { |descriptor| descriptor.fetch("file") } }.uniq.size
+    files = Dir.glob("**/*.twkb", base: @regions_directory).size
     puts "Wrote #{files} geometry files and #{manifest.length} catalog nodes to #{@resources}"
     manifest
   end
@@ -203,14 +204,15 @@ class RegionGenerator
       entry["geometry"] = boundaries.to_h do |purpose, boundary|
         if kind == "country"
           raise ArgumentError, "Unknown country #{id}" unless EUROPE_IDS.include?(id) && parent_id.nil?
-          file = boundary.fetch("file")
+          shared = boundaries.fetch("tracking").fetch("file") == boundaries.fetch("display").fetch("file")
         else
           geometry = boundary.fetch("geometry")
           unless geometry && %w[Polygon MultiPolygon].include?(geometry["type"]) && !geometry.fetch("coordinates").empty?
             raise ArgumentError, "Missing #{purpose} polygon geometry for #{id}"
           end
-          file = RegionGenerator.geometry_file(id, parent_id, purpose)
+          shared = false
         end
+        file = RegionGenerator.geometry_file(id, purpose, shared: shared)
         descriptor = { "file" => file, "product" => boundary.fetch("product"), "year" => boundary.fetch("year") }
         [purpose, descriptor]
       end

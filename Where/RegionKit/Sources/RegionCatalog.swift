@@ -29,6 +29,25 @@ public struct RegionCatalog: Sendable {
         }
     }
 
+    struct Artwork: Decodable, Hashable {
+        struct Frame: Decodable, Hashable {
+            let sizes: [String]
+            let projection: RegionArtworkProjection
+        }
+
+        let frames: [Frame]
+
+        init(from decoder: any Decoder) {
+            // Drawing metadata is recoverable from full.twkb. A damaged entry
+            // must never prevent tracking from loading the catalog.
+            frames = (try? [Frame](from: decoder)) ?? []
+        }
+
+        func projection(for size: String) -> RegionArtworkProjection? {
+            frames.first { $0.sizes.contains(size) }?.projection
+        }
+    }
+
     /// A geographic unit, including countries used to group subdivisions.
     public struct Node: Identifiable, Decodable, Hashable, Sendable {
         public struct ID: RawRepresentable, Codable, Hashable, Sendable {
@@ -49,6 +68,7 @@ public struct RegionCatalog: Sendable {
         fileprivate let localizationKey: String?
         private let aliases: [String]?
         let geometry: Geometry?
+        let artwork: Artwork?
 
         public var localizedName: String {
             if let localizationKey {
@@ -113,8 +133,6 @@ public struct RegionCatalog: Sendable {
     /// Decode the same wire representation used by the bundled catalog.
     init(manifest: Data) throws {
         let nodes = try JSONDecoder().decode([Node].self, from: manifest)
-        // Each resource lives in one group directory under regions/.
-        let geometryPath = #/[a-z0-9][a-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:geojson|twkb)/#
         var byID: [Node.ID: Node] = [:]
         func invalid(_ description: String) -> DecodingError {
             .dataCorrupted(.init(codingPath: [], debugDescription: description))
@@ -137,9 +155,15 @@ public struct RegionCatalog: Sendable {
                 throw invalid("Country cannot have a parent: \(node.id.rawValue)")
             }
             if let geometry = node.geometry {
+                let id = node.id.rawValue
+                guard id.wholeMatch(of: #/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/#) != nil else {
+                    throw invalid("Invalid geometry directory for \(id)")
+                }
+                let full = "\(id)/display/full.twkb"
                 for purpose in RegionGeometryPurpose.allCases {
                     let boundary = geometry[purpose]
-                    guard boundary.file.wholeMatch(of: geometryPath) != nil,
+                    let tracking = purpose == .tracking && boundary.file == "\(id)/tracking.twkb"
+                    guard boundary.file == full || tracking,
                           boundary.product.purposes.contains(purpose)
                     else {
                         throw invalid("Invalid \(purpose) descriptor for \(node.id.rawValue)")
@@ -227,7 +251,7 @@ public struct RegionCatalog: Sendable {
         return Bundle.module.url(
             forResource: path.lastPathComponent,
             withExtension: nil,
-            subdirectory: "regions/\(path.deletingLastPathComponent)",
+            subdirectory: "Regions/\(path.deletingLastPathComponent)",
         )
     }
 }

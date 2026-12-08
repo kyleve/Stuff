@@ -29,7 +29,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   stable `rawValue` id. The set of available regions and their metadata live in
   the bundled `regions.json` manifest, read by `RegionCatalog`. Adding a region
   is a data change (regenerate via `Tools/generate-regions.rb`), never a new
-  case — see [README](README.md#adding-a-region). `regions/` + `regions.json`
+  case — see [README](README.md#adding-a-region). `Regions/` and `regions.json`
   are generated. Never hand-edit them.
 - **Keep geographic nodes and tracking eligibility explicit.** Use each
   subdivision’s `parentID` for ancestry and its parent’s child index to enumerate
@@ -39,6 +39,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 - **A GPS observation credits one region.** Preserve caller order when
   publishers' boundaries overlap. Resolve confidence against the same
   tracked set, including an earlier region whose edge can change the match.
+- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment
@@ -55,7 +56,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   resolves a manifest entry's optional `localizationKey` from the string catalog,
   then the locale’s country name for trackable countries, then the manifest’s English `name`. Dynamic ids cost static string-catalog
   extraction for region names.
-- **Missing or corrupt bundled geometry (or manifest) is a programmer error.**
+- **Missing or corrupt original geometry (or manifest) is a programmer error.**
   The loader logs a `fault` via `RegionLog` *and* `assertionFailure`s (debug).
   In release it degrades to `.other`/an empty catalog rather than crashing.
 - **Logging goes through `RegionLog`.** That is RegionKit's own `"RegionKit"`

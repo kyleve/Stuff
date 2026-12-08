@@ -3,10 +3,12 @@ import Testing
 
 struct WherePackagingTests {
     @Test(arguments: [
-        "regions/ca/ca-NU.display.twkb",
-        "regions/europe/fr.tracking.twkb",
-        "regions/europe/at.both.twkb",
-        "region-artwork.bin",
+        "Regions/ca-NU/display/full.twkb",
+        "Regions/fr/tracking.twkb",
+        "Regions/at/display/full.twkb",
+        "Regions/us-HI/display/small-main-islands.twkb",
+        "Regions/pt/display/medium-wide.twkb",
+        "Regions/fr/display/micro.twkb",
     ])
     func shipsRegionGeometryOnceInTheEmbeddedFramework(path: String) throws {
         let app = Bundle.main
@@ -26,7 +28,7 @@ struct WherePackagingTests {
         for case let url as URL in contents {
             if url.pathExtension == "xctest" {
                 contents.skipDescendants()
-            } else if url.lastPathComponent == expected.lastPathComponent {
+            } else if url.path.hasSuffix("/" + path) {
                 copies.append(url.standardizedFileURL)
             }
         }

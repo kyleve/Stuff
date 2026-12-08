@@ -18,7 +18,7 @@ struct RegionGeometryCatalogTests {
         let outlines = try await cache.outlines(for: .newYork)
         #expect(!outlines.isEmpty && outlines.allSatisfy { $0.region == .newYork })
         #expect(try await cache.outlines(for: .newYork) == outlines)
-        #expect(reads.withLock { $0 } == ["us/us-NY.display.twkb"])
+        #expect(reads.withLock { $0 } == ["us-NY/display/full.twkb"])
     }
 
     @Test func missingDisplayFileCannotAffectTracking() throws {

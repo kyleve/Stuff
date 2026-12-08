@@ -178,8 +178,7 @@ let package = Package(
             resources: [
                 .process("Resources/Localizable.xcstrings"),
                 .process("Resources/regions.json"),
-                .copy("Resources/region-artwork.bin"),
-                .copy("Resources/regions"),
+                .copy("Resources/Regions"),
             ],
         ),
         .target(

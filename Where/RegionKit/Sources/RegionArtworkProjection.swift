@@ -3,12 +3,36 @@ import Foundation
 /// Projects region geometry and recorded coordinates into the same local space.
 /// The longitude span is antimeridian-aware and longitude is corrected at the
 /// region's mid-latitude so silhouettes and GPS constellations stay aligned.
-public struct RegionArtworkProjection: Equatable, Sendable {
+public struct RegionArtworkProjection: Hashable, Sendable, Codable {
     let centerLongitude: Double
     let midLatitude: Double
     let longitudeCorrection: Double
     let width: Double
     let height: Double
+
+    private enum CodingKeys: CodingKey {
+        case centerLongitude
+        case midLatitude
+        case width
+        case height
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let longitude = try values.decode(Double.self, forKey: .centerLongitude)
+        let latitude = try values.decode(Double.self, forKey: .midLatitude)
+        let width = try values.decode(Double.self, forKey: .width)
+        let height = try values.decode(Double.self, forKey: .height)
+        guard (-180 ... 180).contains(longitude), (-90 ... 90).contains(latitude),
+              width > 0, width <= 360, height > 0, height <= 180
+        else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Invalid artwork extent",
+            ))
+        }
+        self.init(centerLongitude: longitude, midLatitude: latitude, width: width, height: height)
+    }
 
     public var minimum: CGPoint {
         CGPoint(x: -maximum.x, y: -maximum.y)

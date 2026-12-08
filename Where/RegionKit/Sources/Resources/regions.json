@@ -7,16 +7,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-AL.tracking.twkb",
+        "file": "us-AL/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-AL.display.twkb",
+        "file": "us-AL/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -86.6811535,
+          "height": 4.784694000000002,
+          "midLatitude": 32.615681,
+          "width": 3.5841469999999873
+        }
+      }
+    ]
   },
   {
     "id": "us-AK",
@@ -26,16 +41,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-AK.tracking.twkb",
+        "file": "us-AK/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-AK.display.twkb",
+        "file": "us-AK/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -158.75625,
+          "height": 20.172248000000003,
+          "midLatitude": 61.301691000000005,
+          "width": 57.564166
+        }
+      }
+    ]
   },
   {
     "id": "us-AZ",
@@ -45,16 +75,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-AZ.tracking.twkb",
+        "file": "us-AZ/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-AZ.display.twkb",
+        "file": "us-AZ/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -111.9308665,
+          "height": 5.672083000000001,
+          "midLatitude": 34.1682185,
+          "width": 5.771287000000001
+        }
+      }
+    ]
   },
   {
     "id": "us-AR",
@@ -64,16 +109,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-AR.tracking.twkb",
+        "file": "us-AR/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-AR.display.twkb",
+        "file": "us-AR/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -92.12946099999999,
+          "height": 3.495308999999999,
+          "midLatitude": 34.751945500000005,
+          "width": 4.976916000000003
+        }
+      }
+    ]
   },
   {
     "id": "us-CA",
@@ -84,16 +144,31 @@
     "localizationKey": "region.california",
     "geometry": {
       "tracking": {
-        "file": "us/us-CA.tracking.twkb",
+        "file": "us-CA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-CA.display.twkb",
+        "file": "us-CA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -119.27040099999999,
+          "height": 9.475049999999996,
+          "midLatitude": 37.27196,
+          "width": 10.278380000000013
+        }
+      }
+    ]
   },
   {
     "id": "us-CO",
@@ -103,16 +178,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-CO.tracking.twkb",
+        "file": "us-CO/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-CO.display.twkb",
+        "file": "us-CO/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -105.5508885,
+          "height": 4.011018,
+          "midLatitude": 38.997935,
+          "width": 7.0187290000000075
+        }
+      }
+    ]
   },
   {
     "id": "us-CT",
@@ -122,16 +212,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-CT.tracking.twkb",
+        "file": "us-CT/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-CT.display.twkb",
+        "file": "us-CT/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -72.7573845,
+          "height": 1.0704429999999974,
+          "midLatitude": 41.5153655,
+          "width": 1.940780999999987
+        }
+      }
+    ]
   },
   {
     "id": "us-DE",
@@ -141,16 +246,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-DE.tracking.twkb",
+        "file": "us-DE/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-DE.display.twkb",
+        "file": "us-DE/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -75.41879850000001,
+          "height": 1.3878109999999992,
+          "midLatitude": 39.1451015,
+          "width": 0.7397189999999938
+        }
+      }
+    ]
   },
   {
     "id": "us-DC",
@@ -160,16 +280,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-DC.tracking.twkb",
+        "file": "us-DC/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-DC.display.twkb",
+        "file": "us-DC/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -77.014577,
+          "height": 0.20346499999999423,
+          "midLatitude": 38.8933775,
+          "width": 0.21036399999999844
+        }
+      }
+    ]
   },
   {
     "id": "us-FL",
@@ -179,16 +314,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-FL.tracking.twkb",
+        "file": "us-FL/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-FL.display.twkb",
+        "file": "us-FL/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -83.83315,
+          "height": 6.479583999999999,
+          "midLatitude": 27.761096000000002,
+          "width": 7.603576000000004
+        }
+      }
+    ]
   },
   {
     "id": "us-GA",
@@ -198,16 +348,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-GA.tracking.twkb",
+        "file": "us-GA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-GA.display.twkb",
+        "file": "us-GA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -83.2227715,
+          "height": 4.643393,
+          "midLatitude": 32.6795475,
+          "width": 4.764786999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-HI",
@@ -217,16 +382,42 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-HI.tracking.twkb",
+        "file": "us-HI/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-HI.display.twkb",
+        "file": "us-HI/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -166.57074275000002,
+          "height": 9.491763200000001,
+          "midLatitude": 23.6562379,
+          "width": 23.52793030000001
+        }
+      },
+      {
+        "sizes": [
+          "small-main-islands"
+        ],
+        "projection": {
+          "centerLongitude": -157.67586975,
+          "height": 3.3222427000000003,
+          "midLatitude": 20.57147765,
+          "width": 5.7381843
+        }
+      }
+    ]
   },
   {
     "id": "us-ID",
@@ -236,16 +427,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-ID.tracking.twkb",
+        "file": "us-ID/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-ID.display.twkb",
+        "file": "us-ID/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -114.1432955,
+          "height": 7.012702000000004,
+          "midLatitude": 45.49456,
+          "width": 6.199462999999994
+        }
+      }
+    ]
   },
   {
     "id": "us-IL",
@@ -255,16 +461,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-IL.tracking.twkb",
+        "file": "us-IL/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-IL.display.twkb",
+        "file": "us-IL/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -89.50413900000001,
+          "height": 5.538183000000004,
+          "midLatitude": 39.7393895,
+          "width": 4.017880000000005
+        }
+      }
+    ]
   },
   {
     "id": "us-IN",
@@ -274,16 +495,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-IN.tracking.twkb",
+        "file": "us-IN/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-IN.display.twkb",
+        "file": "us-IN/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -86.4412355,
+          "height": 3.9888499999999993,
+          "midLatitude": 39.766167,
+          "width": 3.313313000000008
+        }
+      }
+    ]
   },
   {
     "id": "us-IA",
@@ -293,16 +529,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-IA.tracking.twkb",
+        "file": "us-IA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-IA.display.twkb",
+        "file": "us-IA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -93.389341,
+          "height": 3.1255370000000013,
+          "midLatitude": 41.9384275,
+          "width": 6.498559999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-KS",
@@ -312,16 +563,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-KS.tracking.twkb",
+        "file": "us-KS/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-KS.display.twkb",
+        "file": "us-KS/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -98.3200785,
+          "height": 3.010146000000006,
+          "midLatitude": 38.498089,
+          "width": 7.463330999999997
+        }
+      }
+    ]
   },
   {
     "id": "us-KY",
@@ -331,16 +597,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-KY.tracking.twkb",
+        "file": "us-KY/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-KY.display.twkb",
+        "file": "us-KY/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -85.76824,
+          "height": 2.6503289999999993,
+          "midLatitude": 37.8222935,
+          "width": 7.6065380000000005
+        }
+      }
+    ]
   },
   {
     "id": "us-LA",
@@ -350,16 +631,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-LA.tracking.twkb",
+        "file": "us-LA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-LA.display.twkb",
+        "file": "us-LA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -91.430082,
+          "height": 4.090848000000001,
+          "midLatitude": 30.974033000000002,
+          "width": 5.226129999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-ME",
@@ -369,16 +665,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-ME.tracking.twkb",
+        "file": "us-ME/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-ME.display.twkb",
+        "file": "us-ME/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -69.0169095,
+          "height": 4.481921999999997,
+          "midLatitude": 45.218725,
+          "width": 4.134028999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-MD",
@@ -388,16 +699,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MD.tracking.twkb",
+        "file": "us-MD/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MD.display.twkb",
+        "file": "us-MD/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -77.268295,
+          "height": 1.811325999999994,
+          "midLatitude": 38.81738,
+          "width": 4.438711999999995
+        }
+      }
+    ]
   },
   {
     "id": "us-MA",
@@ -407,16 +733,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MA.tracking.twkb",
+        "file": "us-MA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MA.display.twkb",
+        "file": "us-MA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -71.7182675,
+          "height": 1.6486250000000027,
+          "midLatitude": 42.062276499999996,
+          "width": 3.5797490000000067
+        }
+      }
+    ]
   },
   {
     "id": "us-MI",
@@ -426,16 +767,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MI.tracking.twkb",
+        "file": "us-MI/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MI.display.twkb",
+        "file": "us-MI/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -86.415805,
+          "height": 6.542681999999999,
+          "midLatitude": 44.967459,
+          "width": 8.00466200000001
+        }
+      }
+    ]
   },
   {
     "id": "us-MN",
@@ -445,16 +801,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MN.tracking.twkb",
+        "file": "us-MN/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MN.display.twkb",
+        "file": "us-MN/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -93.366593,
+          "height": 5.884988999999997,
+          "midLatitude": 46.4418635,
+          "width": 7.7452320000000014
+        }
+      }
+    ]
   },
   {
     "id": "us-MS",
@@ -464,16 +835,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MS.tracking.twkb",
+        "file": "us-MS/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MS.display.twkb",
+        "file": "us-MS/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -89.87644850000001,
+          "height": 4.820679999999999,
+          "midLatitude": 32.585712,
+          "width": 3.5571210000000093
+        }
+      }
+    ]
   },
   {
     "id": "us-MO",
@@ -483,16 +869,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MO.tracking.twkb",
+        "file": "us-MO/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MO.display.twkb",
+        "file": "us-MO/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -92.4367735,
+          "height": 4.617956999999997,
+          "midLatitude": 38.304661499999995,
+          "width": 6.675860999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-MT",
@@ -502,16 +903,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-MT.tracking.twkb",
+        "file": "us-MT/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-MT.display.twkb",
+        "file": "us-MT/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -110.044359,
+          "height": 4.643428,
+          "midLatitude": 46.679676,
+          "width": 12.009591999999998
+        }
+      }
+    ]
   },
   {
     "id": "us-NE",
@@ -521,16 +937,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NE.tracking.twkb",
+        "file": "us-NE/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NE.display.twkb",
+        "file": "us-NE/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -99.680902,
+          "height": 3.0017100000000028,
+          "midLatitude": 41.500853,
+          "width": 8.745224000000007
+        }
+      }
+    ]
   },
   {
     "id": "us-NV",
@@ -540,16 +971,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NV.tracking.twkb",
+        "file": "us-NV/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NV.display.twkb",
+        "file": "us-NV/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -117.02305150000001,
+          "height": 7.000349999999997,
+          "midLatitude": 38.502032,
+          "width": 5.966807000000003
+        }
+      }
+    ]
   },
   {
     "id": "us-NH",
@@ -559,16 +1005,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NH.tracking.twkb",
+        "file": "us-NH/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NH.display.twkb",
+        "file": "us-NH/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -71.583934,
+          "height": 2.608485999999999,
+          "midLatitude": 44.001233,
+          "width": 1.946626000000009
+        }
+      }
+    ]
   },
   {
     "id": "us-NJ",
@@ -578,16 +1039,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NJ.tracking.twkb",
+        "file": "us-NJ/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NJ.display.twkb",
+        "file": "us-NJ/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -74.7265825,
+          "height": 2.4289039999999957,
+          "midLatitude": 40.142971,
+          "width": 1.6659089999999992
+        }
+      }
+    ]
   },
   {
     "id": "us-NM",
@@ -597,16 +1073,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NM.tracking.twkb",
+        "file": "us-NM/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NM.display.twkb",
+        "file": "us-NM/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -106.02606850000001,
+          "height": 5.667930999999996,
+          "midLatitude": 34.1662665,
+          "width": 6.048209
+        }
+      }
+    ]
   },
   {
     "id": "us-NY",
@@ -617,16 +1108,31 @@
     "localizationKey": "region.newYork",
     "geometry": {
       "tracking": {
-        "file": "us/us-NY.tracking.twkb",
+        "file": "us-NY/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NY.display.twkb",
+        "file": "us-NY/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -75.80931749999999,
+          "height": 4.519747000000002,
+          "midLatitude": 42.7559765,
+          "width": 7.905669000000003
+        }
+      }
+    ]
   },
   {
     "id": "us-NC",
@@ -636,16 +1142,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-NC.tracking.twkb",
+        "file": "us-NC/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-NC.display.twkb",
+        "file": "us-NC/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -79.891245,
+          "height": 2.745801,
+          "midLatitude": 35.2152165,
+          "width": 8.861248000000003
+        }
+      }
+    ]
   },
   {
     "id": "us-ND",
@@ -655,16 +1176,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-ND.tracking.twkb",
+        "file": "us-ND/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-ND.display.twkb",
+        "file": "us-ND/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -100.3017035,
+          "height": 3.0655199999999994,
+          "midLatitude": 47.467814000000004,
+          "width": 7.494393000000002
+        }
+      }
+    ]
   },
   {
     "id": "us-OH",
@@ -674,16 +1210,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-OH.tracking.twkb",
+        "file": "us-OH/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-OH.display.twkb",
+        "file": "us-OH/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -82.66942499999999,
+          "height": 3.5739620000000016,
+          "midLatitude": 40.190183000000005,
+          "width": 4.301463999999996
+        }
+      }
+    ]
   },
   {
     "id": "us-OK",
@@ -693,16 +1244,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-OK.tracking.twkb",
+        "file": "us-OK/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-OK.display.twkb",
+        "file": "us-OK/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -98.7166135,
+          "height": 3.386372999999999,
+          "midLatitude": 35.309019500000005,
+          "width": 8.571903000000006
+        }
+      }
+    ]
   },
   {
     "id": "us-OR",
@@ -712,16 +1278,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-OR.tracking.twkb",
+        "file": "us-OR/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-OR.display.twkb",
+        "file": "us-OR/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -120.51487399999999,
+          "height": 4.299039999999998,
+          "midLatitude": 44.141313999999994,
+          "width": 8.102739999999997
+        }
+      }
+    ]
   },
   {
     "id": "us-PA",
@@ -731,16 +1312,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-PA.tracking.twkb",
+        "file": "us-PA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-PA.display.twkb",
+        "file": "us-PA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -77.6047035,
+          "height": 2.550060000000002,
+          "midLatitude": 40.99483,
+          "width": 5.830375000000004
+        }
+      }
+    ]
   },
   {
     "id": "us-PR",
@@ -750,16 +1346,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-PR.tracking.twkb",
+        "file": "us-PR/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-PR.display.twkb",
+        "file": "us-PR/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -66.58324049999999,
+          "height": 0.6327430000000014,
+          "midLatitude": 18.1996515,
+          "width": 2.7243270000000024
+        }
+      }
+    ]
   },
   {
     "id": "us-RI",
@@ -769,16 +1380,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-RI.tracking.twkb",
+        "file": "us-RI/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-RI.display.twkb",
+        "file": "us-RI/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -71.491671,
+          "height": 0.8724589999999992,
+          "midLatitude": 41.582568499999994,
+          "width": 0.742202000000006
+        }
+      }
+    ]
   },
   {
     "id": "us-SC",
@@ -788,16 +1414,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-SC.tracking.twkb",
+        "file": "us-SC/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-SC.display.twkb",
+        "file": "us-SC/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -80.950617,
+          "height": 3.1778089999999963,
+          "midLatitude": 33.6264975,
+          "width": 4.806585999999996
+        }
+      }
+    ]
   },
   {
     "id": "us-SD",
@@ -807,16 +1448,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-SD.tracking.twkb",
+        "file": "us-SD/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-SD.display.twkb",
+        "file": "us-SD/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -100.24723399999999,
+          "height": 3.465814999999999,
+          "midLatitude": 44.2125425,
+          "width": 7.621290000000002
+        }
+      }
+    ]
   },
   {
     "id": "us-TN",
@@ -826,16 +1482,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-TN.tracking.twkb",
+        "file": "us-TN/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-TN.display.twkb",
+        "file": "us-TN/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -85.9786765,
+          "height": 1.6951460000000012,
+          "midLatitude": 35.830545,
+          "width": 8.663552999999993
+        }
+      }
+    ]
   },
   {
     "id": "us-TX",
@@ -845,16 +1516,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-TX.tracking.twkb",
+        "file": "us-TX/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-TX.display.twkb",
+        "file": "us-TX/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -100.07696899999999,
+          "height": 10.663326999999999,
+          "midLatitude": 31.1690405,
+          "width": 13.137354000000002
+        }
+      }
+    ]
   },
   {
     "id": "us-UT",
@@ -864,16 +1550,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-UT.tracking.twkb",
+        "file": "us-UT/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-UT.display.twkb",
+        "file": "us-UT/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -111.54701,
+          "height": 5.0037340000000015,
+          "midLatitude": 39.499835000000004,
+          "width": 5.011903999999987
+        }
+      }
+    ]
   },
   {
     "id": "us-VT",
@@ -883,16 +1584,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-VT.tracking.twkb",
+        "file": "us-VT/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-VT.display.twkb",
+        "file": "us-VT/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -72.4511475,
+          "height": 2.2898059999999987,
+          "midLatitude": 43.871756,
+          "width": 1.9731850000000009
+        }
+      }
+    ]
   },
   {
     "id": "us-VA",
@@ -902,16 +1618,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-VA.tracking.twkb",
+        "file": "us-VA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-VA.display.twkb",
+        "file": "us-VA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -79.458932,
+          "height": 2.9252740000000017,
+          "midLatitude": 38.003375,
+          "width": 8.432925999999995
+        }
+      }
+    ]
   },
   {
     "id": "us-WA",
@@ -921,16 +1652,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-WA.tracking.twkb",
+        "file": "us-WA/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-WA.display.twkb",
+        "file": "us-WA/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -120.8395285,
+          "height": 3.458953000000001,
+          "midLatitude": 47.273017499999995,
+          "width": 7.847079000000008
+        }
+      }
+    ]
   },
   {
     "id": "us-WV",
@@ -940,16 +1686,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-WV.tracking.twkb",
+        "file": "us-WV/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-WV.display.twkb",
+        "file": "us-WV/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -80.182129,
+          "height": 3.4373179999999977,
+          "midLatitude": 38.920142,
+          "width": 4.925219999999996
+        }
+      }
+    ]
   },
   {
     "id": "us-WI",
@@ -959,16 +1720,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-WI.tracking.twkb",
+        "file": "us-WI/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-WI.display.twkb",
+        "file": "us-WI/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -89.8467645,
+          "height": 4.588638000000003,
+          "midLatitude": 44.786302,
+          "width": 6.082699000000005
+        }
+      }
+    ]
   },
   {
     "id": "us-WY",
@@ -978,16 +1754,31 @@
     "parentID": "united-states",
     "geometry": {
       "tracking": {
-        "file": "us/us-WY.tracking.twkb",
+        "file": "us-WY/tracking.twkb",
         "product": "censusTIGER",
         "year": 2026
       },
       "display": {
-        "file": "us/us-WY.display.twkb",
+        "file": "us-WY/display/full.twkb",
         "product": "censusCartographic",
         "year": 2025
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -107.553358,
+          "height": 4.011068999999999,
+          "midLatitude": 43.0002805,
+          "width": 7.0023960000000045
+        }
+      }
+    ]
   },
   {
     "id": "canada",
@@ -1004,16 +1795,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-AB.tracking.twkb",
+        "file": "ca-AB/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-AB.display.twkb",
+        "file": "ca-AB/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -115.0021951,
+          "height": 11.0037193,
+          "midLatitude": 54.49856195,
+          "width": 9.998376399999998
+        }
+      }
+    ]
   },
   {
     "id": "ca-BC",
@@ -1023,16 +1829,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-BC.tracking.twkb",
+        "file": "ca-BC/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-BC.display.twkb",
+        "file": "ca-BC/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -126.55297965,
+          "height": 11.704515200000003,
+          "midLatitude": 54.1491118,
+          "width": 24.9984427
+        }
+      }
+    ]
   },
   {
     "id": "ca-MB",
@@ -1042,16 +1863,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-MB.tracking.twkb",
+        "file": "ca-MB/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-MB.display.twkb",
+        "file": "ca-MB/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -95.49573305,
+          "height": 11.001128600000001,
+          "midLatitude": 54.4994357,
+          "width": 13.023681699999997
+        }
+      }
+    ]
   },
   {
     "id": "ca-NB",
@@ -1061,16 +1897,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-NB.tracking.twkb",
+        "file": "ca-NB/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-NB.display.twkb",
+        "file": "ca-NB/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -66.41181689999999,
+          "height": 3.5048837000000006,
+          "midLatitude": 46.32010565,
+          "width": 5.282353200000003
+        }
+      }
+    ]
   },
   {
     "id": "ca-NL",
@@ -1080,16 +1931,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-NL.tracking.twkb",
+        "file": "ca-NL/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-NL.display.twkb",
+        "file": "ca-NL/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -60.220525800000004,
+          "height": 13.7666969,
+          "midLatitude": 53.49439555,
+          "width": 15.202318999999996
+        }
+      }
+    ]
   },
   {
     "id": "ca-NT",
@@ -1099,16 +1965,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-NT.tracking.twkb",
+        "file": "ca-NT/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-NT.display.twkb",
+        "file": "ca-NT/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -119.23433655,
+          "height": 18.8063815,
+          "midLatitude": 69.40131165,
+          "width": 34.468706299999994
+        }
+      }
+    ]
   },
   {
     "id": "ca-NS",
@@ -1118,16 +1999,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-NS.tracking.twkb",
+        "file": "ca-NS/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-NS.display.twkb",
+        "file": "ca-NS/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -63.028348750000006,
+          "height": 3.8399962999999957,
+          "midLatitude": 45.30774565,
+          "width": 6.7340625
+        }
+      }
+    ]
   },
   {
     "id": "ca-NU",
@@ -1137,16 +2033,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-NU.tracking.twkb",
+        "file": "ca-NU/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-NU.display.twkb",
+        "file": "ca-NU/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -90.88606145,
+          "height": 31.8840126,
+          "midLatitude": 67.1950801,
+          "width": 59.589491900000006
+        }
+      }
+    ]
   },
   {
     "id": "ca-ON",
@@ -1156,16 +2067,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-ON.tracking.twkb",
+        "file": "ca-ON/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-ON.display.twkb",
+        "file": "ca-ON/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -84.74958749999999,
+          "height": 15.1803843,
+          "midLatitude": 49.27151245,
+          "width": 20.812231600000004
+        }
+      }
+    ]
   },
   {
     "id": "ca-PE",
@@ -1175,16 +2101,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-PE.tracking.twkb",
+        "file": "ca-PE/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-PE.display.twkb",
+        "file": "ca-PE/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -63.1921727,
+          "height": 1.1108097000000043,
+          "midLatitude": 46.50352135,
+          "width": 2.442804599999995
+        }
+      }
+    ]
   },
   {
     "id": "ca-QC",
@@ -1194,16 +2135,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-QC.tracking.twkb",
+        "file": "ca-QC/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-QC.display.twkb",
+        "file": "ca-QC/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -68.43419415,
+          "height": 17.591092500000002,
+          "midLatitude": 53.78690595,
+          "width": 22.657415500000006
+        }
+      }
+    ]
   },
   {
     "id": "ca-SK",
@@ -1213,16 +2169,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-SK.tracking.twkb",
+        "file": "ca-SK/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-SK.display.twkb",
+        "file": "ca-SK/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -105.6861464,
+          "height": 11.001179800000003,
+          "midLatitude": 54.4994101,
+          "width": 8.64849319999999
+        }
+      }
+    ]
   },
   {
     "id": "ca-YT",
@@ -1232,16 +2203,31 @@
     "parentID": "canada",
     "geometry": {
       "tracking": {
-        "file": "ca/ca-YT.tracking.twkb",
+        "file": "ca-YT/tracking.twkb",
         "product": "statcanDigital",
         "year": 2026
       },
       "display": {
-        "file": "ca/ca-YT.display.twkb",
+        "file": "ca-YT/display/full.twkb",
         "product": "statcanCartographic",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -132.4133108,
+          "height": 9.646894000000003,
+          "midLatitude": 64.82326,
+          "width": 17.209524799999997
+        }
+      }
+    ]
   },
   {
     "id": "united-states",
@@ -1256,16 +2242,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/at.both.twkb",
+        "file": "at/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/at.both.twkb",
+        "file": "at/display/full.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 13.34575435,
+          "height": 2.6482261999999963,
+          "midLatitude": 47.6964118,
+          "width": 7.630043299999999
+        }
+      }
+    ]
   },
   {
     "id": "be",
@@ -1274,16 +2275,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/be.display.twkb",
+        "file": "be/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/be.tracking.twkb",
+        "file": "be/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 4.47681815,
+          "height": 2.008132400000001,
+          "midLatitude": 50.501048299999994,
+          "width": 3.8625576999999995
+        }
+      }
+    ]
   },
   {
     "id": "fr",
@@ -1292,16 +2308,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/fr.display.twkb",
+        "file": "fr/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/fr.tracking.twkb",
+        "file": "fr/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 2.2093679499999994,
+          "height": 9.755515099999997,
+          "midLatitude": 46.21120355,
+          "width": 14.7012891
+        }
+      }
+    ]
   },
   {
     "id": "de",
@@ -1310,16 +2341,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/de.display.twkb",
+        "file": "de/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/de.tracking.twkb",
+        "file": "de/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 10.4541231,
+          "height": 7.788429600000001,
+          "midLatitude": 51.1643262,
+          "width": 9.1756156
+        }
+      }
+    ]
   },
   {
     "id": "ie",
@@ -1328,16 +2374,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/ie.display.twkb",
+        "file": "ie/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/ie.tracking.twkb",
+        "file": "ie/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -8.3285605,
+          "height": 4.0152201000000005,
+          "midLatitude": 53.42765315,
+          "width": 4.668112799999999
+        }
+      }
+    ]
   },
   {
     "id": "it",
@@ -1346,16 +2407,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/it.display.twkb",
+        "file": "it/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/it.tracking.twkb",
+        "file": "it/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 12.57305135,
+          "height": 11.599146500000003,
+          "midLatitude": 41.29257525,
+          "width": 11.8915711
+        }
+      }
+    ]
   },
   {
     "id": "lu",
@@ -1364,16 +2440,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/lu.both.twkb",
+        "file": "lu/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/lu.both.twkb",
+        "file": "lu/display/full.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 6.13347345,
+          "height": 0.734940200000004,
+          "midLatitude": 49.8153288,
+          "width": 0.7955493000000002
+        }
+      }
+    ]
   },
   {
     "id": "nl",
@@ -1382,16 +2473,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/nl.display.twkb",
+        "file": "nl/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/nl.tracking.twkb",
+        "file": "nl/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 5.29294125,
+          "height": 2.803120800000002,
+          "midLatitude": 52.1519262,
+          "width": 3.8691145000000002
+        }
+      }
+    ]
   },
   {
     "id": "pt",
@@ -1400,16 +2506,42 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/pt.display.twkb",
+        "file": "pt/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/pt.tracking.twkb",
+        "file": "pt/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -7.85316865,
+          "height": 5.193353800000004,
+          "midLatitude": 39.557634300000004,
+          "width": 3.3280186999999994
+        }
+      },
+      {
+        "sizes": [
+          "medium-wide"
+        ],
+        "projection": {
+          "centerLongitude": -18.72898735,
+          "height": 12.121977800000003,
+          "midLatitude": 36.0933223,
+          "width": 25.0796561
+        }
+      }
+    ]
   },
   {
     "id": "es",
@@ -1418,16 +2550,42 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/es.display.twkb",
+        "file": "es/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/es.tracking.twkb",
+        "file": "es/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -2.4858182999999996,
+          "height": 8.619083199999999,
+          "midLatitude": 39.4808086,
+          "width": 13.627688599999999
+        }
+      },
+      {
+        "sizes": [
+          "medium-wide"
+        ],
+        "projection": {
+          "centerLongitude": -6.914367499999999,
+          "height": 16.1526113,
+          "midLatitude": 35.71404455,
+          "width": 22.484787
+        }
+      }
+    ]
   },
   {
     "id": "ch",
@@ -1436,16 +2594,31 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/ch.both.twkb",
+        "file": "ch/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/ch.both.twkb",
+        "file": "ch/display/full.twkb",
         "product": "overture",
         "year": 2026
       }
-    }
+    },
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": 8.22403665,
+          "height": 1.990495799999998,
+          "midLatitude": 46.8132064,
+          "width": 4.536269300000001
+        }
+      }
+    ]
   },
   {
     "id": "gb",
@@ -1454,12 +2627,12 @@
     "isLoggable": true,
     "geometry": {
       "display": {
-        "file": "europe/gb.display.twkb",
+        "file": "gb/display/full.twkb",
         "product": "overture",
         "year": 2026
       },
       "tracking": {
-        "file": "europe/gb.tracking.twkb",
+        "file": "gb/tracking.twkb",
         "product": "overture",
         "year": 2026
       }
@@ -1468,6 +2641,21 @@
       "UK",
       "U.K.",
       "Great Britain"
+    ],
+    "artwork": [
+      {
+        "sizes": [
+          "medium",
+          "micro",
+          "small"
+        ],
+        "projection": {
+          "centerLongitude": -3.44340435,
+          "height": 10.973190599999995,
+          "midLatitude": 55.369777,
+          "width": 10.413205699999999
+        }
+      }
     ]
   }
 ]
