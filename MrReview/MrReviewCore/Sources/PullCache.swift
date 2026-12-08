@@ -24,6 +24,7 @@ final class CachedPull {
 }
 
 enum PullCacheKey: Codable, Sendable {
+    case code(Int)
     case sources
     case listing
     case latest(Int)

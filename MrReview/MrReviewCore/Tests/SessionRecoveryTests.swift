@@ -16,12 +16,21 @@ private final class TestVault: PairingVault {
 }
 
 private actor Script: ReviewTransport {
+    var source: PullRepository?
+    func enable(_ value: PullRepository) {
+        source = value
+    }
+
     func pull(_ query: PullQuery) async throws -> Data {
+        if case .code = query {
+            await pauseIfRequested()
+            throw URLError(.notConnectedToInternet)
+        }
         if case .ruleVersion = query {
             return try JSONEncoder().encode(UUID())
         }
         guard case .sources = query else { throw ReviewClientError.unavailable }
-        return try JSONEncoder().encode([PullRepository]())
+        return try JSONEncoder().encode([source].compactMap(\.self))
     }
 
     var pages: [Result<ReviewChanges, ReviewClientError>] = []
@@ -225,6 +234,81 @@ private actor Script: ReviewTransport {
 struct SessionRecoveryTests {
     private let first = ReviewSummary(id: "one", title: "First", series: "first", digest: "a")
     private let second = ReviewSummary(id: "two", title: "Second", series: "second", digest: "b")
+
+    @Test(.timeLimit(
+        .minutes(1),
+    )) func typingSurvivesRestartWhileFirstPrivateSaveIsWaiting() async throws {
+        try await withStore { url, _, _, script, session in
+            let source = PullRepository(
+                id: "r",
+                name: "a/b",
+                account: "owner",
+                registration: UUID(),
+            )
+            await script.enable(source)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let scope = try #require(session.grant?.scope)
+            let id = PullID(repository: source.name, number: 1)
+            let summary = PullSummary(
+                id: id,
+                title: "PR",
+                baseRef: "main",
+                headRef: "topic",
+                base: "b",
+                head: "h",
+                draft: false,
+                state: "OPEN",
+            )
+            let review = PullReview(
+                repository: source,
+                metadata: PullMetadata(summary: summary, body: nil, stack: [], issue: nil),
+                diff: PullDiff(id: "pin", base: "b", mergeBase: "b", head: "h", files: []),
+                focus: [],
+                plans: [],
+            )
+            let target = PullRead(
+                id: id,
+                registration: source.registration,
+                comparison: "pin",
+                fileID: "file",
+            )
+            let anchor = CodeAnchor(
+                target: target,
+                commit: "h",
+                path: "file",
+                side: nil,
+                lines: nil,
+                quote: "",
+            )
+            let first = CodeDraft(
+                id: UUID(),
+                version: UUID(),
+                parent: nil,
+                anchor: anchor,
+                threadID: nil,
+                body: "A",
+                includesAgentText: false,
+            )
+            let second = CodeDraft(
+                id: first.id,
+                version: UUID(),
+                parent: first.version,
+                anchor: anchor,
+                threadID: nil,
+                body: "A complete question",
+                includesAgentText: false,
+            )
+            await script.pauseNext()
+            _ = try await session.changeCode(review, .save(first))
+            await script.waitUntilPaused()
+            let workspace = try await session.changeCode(review, .save(second))
+            #expect(workspace.drafts == [second])
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            #expect(try await reopened.pendingCode(scope).last == second)
+            await script.resume()
+        }
+    }
 
     private func pair(_ session: ReviewSession) async throws {
         try await session.pair(
@@ -670,4 +754,42 @@ struct SessionRecoveryTests {
             #expect(await script.attempts() == Array(repeating: pending.id, count: failures.count))
         }
     }
+}
+
+@Test func privateCodeSavesRemainScopedAcrossRestart() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appending(path: "test.store")
+    let store = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+    let read = PullRead(
+        id: PullID(repository: "a/b", number: 2),
+        registration: UUID(),
+        comparison: "pin",
+        fileID: "f",
+    )
+    let anchor = CodeAnchor(
+        target: read,
+        commit: "head",
+        path: "f",
+        side: nil,
+        lines: nil,
+        quote: "",
+    )
+    let draft = CodeDraft(
+        id: UUID(),
+        version: UUID(),
+        parent: nil,
+        anchor: anchor,
+        threadID: nil,
+        body: "private",
+        includesAgentText: false,
+    )
+    try await store.queueCode(draft, scope: "one")
+    try await store.queueCode(draft, scope: "one")
+    let restored = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+    #expect(try await restored.pendingCode("one") == [draft])
+    #expect(try await restored.pendingCode("two").isEmpty)
+    try await restored.deliveredCode(draft.version, scope: "one")
+    #expect(try await restored.pendingCode("one").isEmpty)
 }

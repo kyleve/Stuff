@@ -60,14 +60,14 @@ extension ReviewSession {
         }
     }
 
-    private func validPull(_ source: UUID, epoch: UUID) throws {
+    func validPull(_ source: UUID, epoch: UUID) throws {
         try Task.checkCancellation()
         guard generation == epoch,
               pullRegistrations?.contains(source) == true
         else { throw ReviewClientError.superseded }
     }
 
-    private func offline(_ error: any Error) -> Bool {
+    func offline(_ error: any Error) -> Bool {
         guard let error = error as? URLError else { return false }
         return [
             .notConnectedToInternet,

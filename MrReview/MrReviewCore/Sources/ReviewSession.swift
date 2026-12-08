@@ -33,6 +33,8 @@ public final class ReviewSession {
     public internal(set) var pullRegistrations: Set<UUID>?
     public internal(set) var pullRefresh = UUID()
     public internal(set) var ruleRefresh = UUID()
+    var sendingCode = false
+    var anotherCodeDrain = false
     var sourceRead = UUID()
     public private(set) var changingPairing = false
     public var paired: Bool {
@@ -236,6 +238,7 @@ public final class ReviewSession {
                         needsAnotherPull = true
                     }
                     try await refreshPullSources(grant, epoch: epoch)
+                    try await drainCode(grant, epoch: epoch)
                     connection = .current
                 } catch {
                     guard generation == epoch else { return }
