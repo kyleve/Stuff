@@ -21,6 +21,8 @@ Use the request and existing authorization to select creation, revision, executi
 Planning or revision alone does not authorize implementation. A request to plan and implement authorizes both without another confirmation.
 If the target is ambiguous, inspect the request, branch, and linked PR before asking. Do not select an unrelated plan by date or filename.
 
+For proposal and execution PRs follow [Keep proposals reviewable](../../../Plans/AGENTS.md#keep-proposals-reviewable). Verify the exact named reference before publishing. Record delivery in the planning checkout separately from the implementation.
+
 ## Maintain the checkpoint
 
 Maintain the overview's [checkpoint](../../../Plans/AGENTS.md#planning-checkpoint) throughout the operation.

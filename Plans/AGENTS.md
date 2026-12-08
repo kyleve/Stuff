@@ -20,6 +20,14 @@ Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, revise,
 - Link selected work and work deferred outside the series to Linear issues under [BACKLOG.md](../BACKLOG.md).
   Plans describe execution of selected work, not a second backlog.
 
+## Keep proposals reviewable
+
+Keep the proposal, named history, figures, discussion and execution evidence in planning PRs. Put code, tests and ordinary module docs in implementation PRs. Follow the [PR reference format](../.agents/skills/github-workflow/references/pr-writing.md#link-a-plan) so reviewers can open the proposal that guided each change. Track the actual PRs and governing revisions in the series.
+
+Refine an open proposal in place while it has no dependents. When planning moves beyond the code under review or changes a design that lower PRs already implement, stack a new planning PR above them. Leave their references intact unless the code deliberately adopts the revision. Record that choice. A merged planning PR stays the source of its proposal. Publish later progress or discussion separately and link the original.
+
+For a series shared through Mr Review, the planning agent maintains one designated checkout for discussion. Verify the [local handoff](../.agents/skills/planning/references/local-review.md) before associating a PR, moving a branch or publishing. An ordinary checkout and PR review can proceed without registering a library.
+
 ## Status
 
 Use `outline`, `draft`, `ready`, `executing`, `blocked`, `complete`, or `superseded`.

@@ -2,6 +2,16 @@
 
 Use the [checkout commands](../../../../MrReview/Tools/README.md) from a trusted installation. Identify the designated checkout and branch before acting. Check pending disk changes and the linked PRs. If a different checkout may hold unpublished work, reconcile it or obtain the owner’s confirmation of transfer. Preserve its work before switching branches or resetting private state.
 
+## Share one plan across a stack
+
+Use the [local commands](../../../../MrReview/Tools/README.md) on the mini when this series belongs in a paired library. Inspect the enabled repository and existing plan lookup. Register the intended series in the served checkout only when authorized. Check the named target, pairing scope and app link. A missing or conflicting association needs explicit setup. Never switch the live checkout to match a PR or infer the destination from a branch name.
+
+Before reconciliation, inspect both checkouts, pending sends and complete histories. Keep new arrivals, original event identities and unselected changes. Stop on disagreement, missing records or a disputed decision. A separate worktree may prepare edits. For multi-file repair, pause each affected series through the maintenance command before changing shared files. Preserve the directory, pairing and branch identity. Verify the result and resume explicitly. Check again for late arrivals.
+
+Run publication and clearance checks in the registered checkout against its actual index and parent. If a separate branch will carry that commit, first reconcile the exact intended parent safely. Withhold the decision if that cannot be done. Verify the published commit. Copying files elsewhere does not carry a clearance claim.
+
+Track proposal, implementation and follow-up PRs across merges and retargeting. Reconcile the recorded set with observed references and plan file changes before sign-off. Explain exclusions and retain earlier obligations. Unknown coverage or an inaccessible candidate blocks the decision. Discovery never grants new access.
+
 ## Connect the originating conversation
 
 For an owner who requests [Codex integration](../../../../MrReview/Tools/Codex.md) in a trusted checkout, inspect `agent show Plans/SERIES`. Bind from the originating conversation with `agent bind Plans/SERIES --current` when authorized. Preserve an existing association unless the owner chooses to change it. Never bind a delegate or a read-only fork as the origin. Keep private IDs out of Git. Explain how to ask in a fork, submit a reviewed batch to the original and recover a busy or uncertain handoff. An ACP batch carries the same scope and verification duties as a pasted reference.
