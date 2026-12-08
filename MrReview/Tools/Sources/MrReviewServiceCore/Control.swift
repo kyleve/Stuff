@@ -5,6 +5,8 @@ import MrReviewAPI
 /// Only the local operator can issue pairing codes. Keep this protocol entirely off
 /// the paired listener, even for requests from loopback.
 enum LocalCommand: Codable, Sendable {
+    case maintenance(MaintenanceCommand)
+    case catalog(PullCatalogCommand)
     case status
     case list
     case read(String)
@@ -177,6 +179,18 @@ final class Control: Sendable {
         defer { close(fd) }
         guard withAddress(path, operation: { connect(fd, $0, $1) }) == 0 else { throw unavailable }
         try authenticate(fd)
+        // A cold PR read may need a Git fetch before replying. Keep the short
+        // timeout on the server side when receiving local requests.
+        if case .catalog = command {
+            var timeout = timeval(tv_sec: 300, tv_usec: 0)
+            guard setsockopt(
+                fd,
+                SOL_SOCKET,
+                SO_RCVTIMEO,
+                &timeout,
+                socklen_t(MemoryLayout<timeval>.size),
+            ) == 0 else { throw unavailable }
+        }
         let request = Envelope(build: ReviewBuild.id, command: command)
         try send(JSONEncoder().encode(request), to: fd)
         switch try JSONDecoder().decode(
@@ -189,39 +203,51 @@ final class Control: Sendable {
     }
 
     func run(library: Library) async throws {
-        while !Task.isCancelled {
-            var pending = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
-            let count = poll(&pending, 1, 0)
-            if count == 0 {
-                try await Task.sleep(for: .milliseconds(80))
-                continue
-            }
-            if count < 0, errno == EINTR {
-                continue
-            }
-            guard count > 0 else { throw Self.unavailable }
-            let fd = accept(descriptor, nil, nil)
-            guard fd >= 0 else { throw Self.unavailable }
-            defer { close(fd) }
-            do {
-                try Self.authenticate(fd)
-                let reply: Reply
-                do {
-                    let data = try Self.receive(from: fd, limit: 16384)
-                    let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-                    guard envelope.build == ReviewBuild.id else {
-                        throw HostProblem(
-                            "Build mismatch. Service \(ReviewBuild.id), command \(envelope.build). Install matching builds.",
-                        )
-                    }
-                    reply = try await .success(library.perform(envelope.command))
-                } catch {
-                    reply = .failure(explanation(error))
+        // Serving a slow local pull request inline would prevent the owner
+        // from revoking a device until the entire remote fetch finished.
+        try await withThrowingDiscardingTaskGroup { group in
+            while !Task.isCancelled {
+                var pending = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+                let count = poll(&pending, 1, 0)
+                if count == 0 {
+                    try await Task.sleep(for: .milliseconds(80))
+                    continue
                 }
-                try Self.send(JSONEncoder().encode(reply), to: fd)
-            } catch {
-                library.diagnostics.record(.commandFailed, .zero)
+                if count < 0, errno == EINTR {
+                    continue
+                }
+                guard count > 0 else { throw Self.unavailable }
+                let fd = accept(descriptor, nil, nil)
+                guard fd >= 0 else { throw Self.unavailable }
+                do { try Self.authenticate(fd) }
+                catch {
+                    close(fd)
+                    continue
+                }
+                group.addTask { await Self.handle(fd, library: library) }
             }
+        }
+    }
+
+    private static func handle(_ fd: Int32, library: Library) async {
+        defer { close(fd) }
+        do {
+            let reply: Reply
+            do {
+                let data = try Self.receive(from: fd, limit: 16384)
+                let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+                guard envelope.build == ReviewBuild.id else {
+                    throw HostProblem(
+                        "Build mismatch. Service \(ReviewBuild.id), command \(envelope.build). Install matching builds.",
+                    )
+                }
+                reply = try await .success(library.perform(envelope.command))
+            } catch {
+                reply = .failure(explanation(error))
+            }
+            try Self.send(JSONEncoder().encode(reply), to: fd)
+        } catch {
+            library.diagnostics.record(.commandFailed, .zero)
         }
     }
 }

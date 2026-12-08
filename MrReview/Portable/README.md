@@ -42,6 +42,10 @@ Bound individual messages to 64 KiB. The reader accepts up to 4,096 discussion a
 
 New revision inventories use format 2. They capture the exact length, digest and last event of each guidance file. The recorder rechecks them before installing. A later append leaves that prefix intact. An exact retry can recover the installed revision even after advice changes. The reader revalidates those prefixes and their figures on every history check. When opening an older entry, distinguish an empty captured list from format 1's missing record.
 
+## Pause a multi-file repair
+
+The [local maintenance commands](../Tools/README.md#pause-a-registered-plan-for-repair) share the series lock with discussion, history and decision writes. A durable pause in the worktree’s Git administration directory protects the checked record set even if the service restarts. Only an explicit resume for that pause and registration can clear it. Repair the draft and preserve existing records before resuming. Pausing never takes a Git action or grants permission to publish.
+
 ## Recover an interrupted discussion write
 
 The checkout command and service lock the series directory. They stage and sync validated bytes under the worktree's Git administration directory. An exclusive rename installs a new file. An exchange keeps the previous file available until both sides are verified. A durable `mr-review-intent-*` records the expected digests, directory identity, registration and staging ID before either operation. Normal reads and writes reconcile an intact pair under the same lock. Keep Git administration storage across private resets.
@@ -99,3 +103,7 @@ A clear local result requires closed discussions, reconciled interruptions, mapp
 ## Independent publication check
 
 Build `swift build --package-path MrReview/Portable --product mr-review-check` from the trusted installation. Run `mr-review-check check-all CHECKOUT` on an export of the exact Git tree to publish. Include every series overview and everything under `review/versions/`, `review/threads/`, `review/guidance/`, `review/evidence/` and `review/checks/`, including series without a named revision. No Git metadata, private store, live assets or running service is needed. The validator allows an unadopted repository. For each newly introduced claim, also export the live series pages, figures and supplemental inputs and run `mr-review-check check-claim CHECKOUT SERIES ID`. This checks the claim against that tree. Current GitHub feedback, human evidence review and confirmation of publication remain live checks. Separately compare immutable entries with prior published trees to detect whole-entry deletion or a coordinated rewrite.
+
+## Pull request descriptions
+
+`PullDescription` reads top-level Plan and Review focus sections. The service supplies a pinned comparison and bounded source reads. Only exact paths and verified source coordinates produce placements. At most 64 targets are inspected and long reasons are abbreviated. The reader keeps the full description. `PlanLibrary.proposal` verifies local named content and returns the inventory digest for separate publication verification.

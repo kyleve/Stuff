@@ -37,7 +37,7 @@ extension PlanLibrary {
                 .compactMap { $0.note(in: content, revision: revision) }
             }
         } else {
-            content = try read(series: series).content
+            content = try readLocked(series: series).content
         }
         try transaction.verify()
         return index.discussion(in: content, revision: revision, earlier: earlier)
@@ -140,7 +140,7 @@ extension PlanLibrary {
         let preserved = try preservedTarget()
         func source() throws -> SeriesSnapshot? {
             if case let .guide(_, _, _, .page(page), _, _, _, _, _) = action {
-                guard try read(series: series).content.pages
+                guard try readLocked(series: series).content.pages
                     .contains(where: { $0.path.utf8.elementsEqual(page.utf8) })
                 else {
                     throw DiscussionError.conflict("Choose a current guidance scope.")
@@ -150,7 +150,7 @@ extension PlanLibrary {
             if let revision = anchor.revision {
                 return try Archive(series: transaction.root, name: series).read(revision)
             }
-            return try read(series: series)
+            return try readLocked(series: series)
         }
         let viewed = mutation.messageVersion
         func verifyVersion() throws {
@@ -184,7 +184,7 @@ extension PlanLibrary {
                         try Archive(series: transaction.root, name: series).read(revision).content
                             .digest
                     } else {
-                        try read(series: series).content.digest
+                        try readLocked(series: series).content.digest
                     }
                     guard viewed.digest == actual else {
                         throw DiscussionError

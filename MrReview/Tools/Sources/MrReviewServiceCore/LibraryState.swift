@@ -33,7 +33,9 @@ extension ReviewSummary {
             draftsDigest: draftsDigest,
             discussionIssue: discussionIssue.map(preview),
             seriesIdentity: seriesIdentity,
+            answersDigest: answersDigest,
             clearanceDigest: clearanceDigest,
+            paused: paused,
         )
     }
 }
@@ -81,6 +83,7 @@ struct InventoryHistory: Codable, Equatable {
                 seriesIdentity: summary.seriesIdentity,
                 answersDigest: answers[summary.id],
                 clearanceDigest: summary.clearanceDigest,
+                paused: summary.paused,
             )
         }
         guard history.last?.reviews != reviews else { return }
@@ -120,8 +123,10 @@ struct InventoryHistory: Codable, Equatable {
 }
 
 struct LibraryState: Codable, Equatable {
+    var proposals: Set<ProposalEvidence>?
     let checkout: String
     var port: Int
+    var pulls: PullCatalog?
     var registrations: [String: Registration] = [:]
     var inventory = InventoryHistory()
     var grants: [DeviceGrant] = []

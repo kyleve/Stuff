@@ -3,7 +3,7 @@ import Foundation
 /// Stamp one coordinated set of app and host artifacts. This stays independent of the checkout
 /// being read.
 public enum ReviewBuild {
-    public static let id = "mr-review-0006"
+    public static let id = "mr-review-0007"
 }
 
 public enum BlockKind: String, Codable, Sendable {
@@ -189,6 +189,11 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
     public let discussionIssue: String?
     public let seriesIdentity: String?
     public let answersDigest: String?
+    private let maintenance: Bool?
+    public var paused: Bool {
+        maintenance == true
+    }
+
     public let clearanceDigest: String?
 
     public init(
@@ -206,6 +211,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
         seriesIdentity: String? = nil,
         answersDigest: String? = nil,
         clearanceDigest: String? = nil,
+        paused: Bool = false,
     ) {
         self.id = id
         self.title = title
@@ -220,6 +226,7 @@ public struct ReviewSummary: Codable, Hashable, Sendable, Identifiable {
         self.discussionIssue = discussionIssue
         self.seriesIdentity = seriesIdentity
         self.answersDigest = answersDigest
+        maintenance = paused ? true : nil
         self.clearanceDigest = clearanceDigest
     }
 }

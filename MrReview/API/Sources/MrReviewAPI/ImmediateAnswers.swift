@@ -61,6 +61,7 @@ public struct ImmediateAnswers: Codable, Hashable, Sendable {
 /// Retry grants permission for the one assignment the owner just inspected.
 /// An operation ID makes a lost response safe to retry after a later failure.
 public struct ImmediateRetry: Codable, Hashable, Sendable {
+    public let association: PullAssociation?
     public let threadID: String
     public let requestID: String
     public let assignmentID: String
@@ -77,6 +78,7 @@ public struct ImmediateRetry: Codable, Hashable, Sendable {
         id: String,
         discussionDigest: String,
         agentID: String? = nil,
+        association: PullAssociation? = nil,
     ) {
         self.threadID = threadID
         self.requestID = requestID
@@ -84,6 +86,7 @@ public struct ImmediateRetry: Codable, Hashable, Sendable {
         self.openingID = openingID
         self.id = id
         self.discussionDigest = discussionDigest
+        self.association = association
         self.agentID = agentID
     }
 }

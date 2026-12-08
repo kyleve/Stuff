@@ -9,6 +9,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
     public let revision: String?
     public let from: String?
     public let thread: String?
+    public let association: PullAssociation?
     public let note: String?
 
     public init(
@@ -20,6 +21,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
         from: String? = nil,
         thread: String? = nil,
         note: String? = nil,
+        association: PullAssociation? = nil,
     ) {
         self.reviewID = reviewID
         self.pageID = pageID
@@ -28,6 +30,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
         self.revision = revision
         self.from = from
         self.thread = thread
+        self.association = association
         self.note = note
     }
 
@@ -36,7 +39,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
         parts.scheme = "mrreview"
         parts.host = "plan"
         parts.path = "/\(reviewID)/\(pageID)"
-        let fields = [
+        var fields = [
             ("revision", revision),
             ("from", from),
             ("thread", thread),
@@ -44,6 +47,13 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
             ("section", section),
             ("digest", digest),
         ].compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
+        if let association {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            // The association contains only strings, UUIDs and a PR number.
+            let encoded = try! encoder.encode(association)
+            fields.append(URLQueryItem(name: "association", value: encoded.base64EncodedString()))
+        }
         parts.queryItems = fields.isEmpty ? nil : fields
         // Components here have a fixed authority and Foundation encodes all dynamic values.
         return parts.url!
@@ -60,16 +70,24 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
               Self.validID(String(ids[2])) else { return nil }
         var values: [String: String] = [:]
         for item in parts.queryItems ?? [] {
-            guard ["section", "digest", "revision", "from", "thread", "note"].contains(item.name),
-                  values[item.name] == nil, let value = item.value, !value.isEmpty,
-                  value.utf8.count <= 512,
-                  value.rangeOfCharacter(from: .controlCharacters) == nil,
-                  item.name == "section" || Self.validID(value)
+            guard ["section", "digest", "revision", "from", "thread", "note", "association"]
+                .contains(item.name),
+                values[item.name] == nil, let value = item.value, !value.isEmpty,
+                value.utf8.count <= (item.name == "association" ? 2048 : 512),
+                value.rangeOfCharacter(from: .controlCharacters) == nil,
+                item.name == "section" || item.name == "association" || Self.validID(value)
             else { return nil }
             values[item.name] = value
         }
         guard values["revision"] == nil || values["digest"] == nil,
               values["thread"] == nil || values["note"] == nil else { return nil }
+        var association: PullAssociation?
+        if let encoded = values["association"] {
+            guard let bytes = Data(base64Encoded: encoded),
+                  let value = try? JSONDecoder().decode(PullAssociation.self, from: bytes)
+            else { return nil }
+            association = value
+        }
         self.init(
             reviewID: String(ids[1]),
             pageID: String(ids[2]),
@@ -79,6 +97,7 @@ public struct ReviewDestination: Hashable, Codable, Sendable {
             from: values["from"],
             thread: values["thread"],
             note: values["note"],
+            association: association,
         )
     }
 

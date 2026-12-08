@@ -31,6 +31,18 @@ class CommandTest
     File.symlink(directory, alias_path)
     @env = { 'MR_REVIEW_HOME' => File.join(alias_path, 'private') }
     @port = TCPServer.open('127.0.0.1', 0) { |socket| socket.addr[1] }
+    # Keep these tests offline, including when the service handles the
+    # forwarded command using its own executable search path.
+    bin = File.join(directory, 'bin')
+    FileUtils.mkdir_p(bin)
+    github = File.join(bin, 'gh')
+    File.write(github, <<~'SH')
+      #!/bin/sh
+      [ "$1 $2 $3 $4" = "api --hostname github.com graphql" ] || exit 1
+      echo '{"data":{"viewer":{"id":"user1","login":"reviewer"},"repository":{"id":"repo1","nameWithOwner":"Example/Reader"}}}'
+    SH
+    File.chmod(0o755, github)
+    @env['PATH'] = "#{bin}:#{ENV.fetch('PATH')}"
     @marker = File.join(directory, 'executed')
     @draft = File.join(@checkout, 'Plans', PLAN, 'README.md')
     other = File.join(@checkout, 'Plans', OTHER, 'README.md')
@@ -293,7 +305,7 @@ class CommandTest
 
   def run
     help, _, status = Open3.capture3({ 'PATH' => '/usr/bin:/bin' }, WRAPPER, '--help', chdir: @checkout)
-    check(status.success? && help.include?('serve'), 'Early help failed')
+    check(status.success? && help.include?('serve') && help.include?('repository enable'), 'Early help failed')
     first_home = @env.fetch('MR_REVIEW_HOME')
     @env['MR_REVIEW_HOME'] = "#{first_home}-port-test"
     command('pair', success: false)
@@ -323,11 +335,24 @@ class CommandTest
     inventory = JSON.parse(command('list'))
     check(inventory.length == 2, 'Expected two plans')
     first, other = inventory
+    repo = 'Example/Reader'
+    source = JSON.parse(command('repository', 'enable', repo, wrapper: true))
+    check(source['name'] == repo && source['account'] == 'reviewer', 'Repository identity mismatch')
+    command('repository', 'enable', 'Example/../Reader', success: false)
+    association = [repo, "Plans/#{PLAN}"]
+    lookup = JSON.parse(command('plan', 'lookup', *association))
+    check(lookup['registered'] == false, 'Standalone discovery implicitly bound a plan')
+    bound = JSON.parse(command('plan', 'register', *association))
+    check(bound['registration'] == first['id'], 'The PR used a different standalone conversation')
+    check(bound['link'] == command('link', "Plans/#{PLAN}/README.md"), 'The registered link is incorrect')
     read = JSON.parse(command('read', PLAN))
     check(read.dig('inputs', 'README.md') == Digest::SHA256.file(@draft).hexdigest, 'Input inventory mismatch')
     link = command('link', "Plans/#{PLAN}/README.md", '--section', 'decision')
     check(link.start_with?("mrreview://plan/#{first['id']}/") && !link.include?(@token), 'Bad destination')
     command('link', "Plans/#{PLAN}/README.md", '--section', 'missing', success: false)
+    request('/api/pulls', status: 401, token: nil, post: { sources: {} })
+    request('/api/pulls', status: 426, build: 'wrong', post: { sources: {} })
+    check(request('/api/pulls', post: { sources: {} }) == [source], 'Paired sources differ from the mini')
     request('/api/sync', status: 401, token: nil)
     request('/api/sync', status: 403, host: 'example.test')
     request('/api/sync', status: 403, headers: ['Origin: https://example.test'])
@@ -366,12 +391,20 @@ class CommandTest
     stop('INT')
     b.close
     check(command('status').start_with?('stopped'), 'Stopped registration unreadable')
+    check(JSON.parse(command('repository', 'list')) == [source], 'Restart lost the repository')
+    archived = JSON.parse(command('plan', 'lookup', *association, '--revision', @revision['id']))
+    check(archived['link'] == command('link', "Plans/#{PLAN}/README.md", '--revision', @revision['id']),
+          'The stopped CLI failed to verify the named plan')
+    command('plan', 'retire', *association)
+    command('repository', 'retire', repo)
+    check(JSON.parse(command('repository', 'list')).empty?, 'Retirement lost across restart')
     record(@drifting, success: false)
     second = record(prepare('second'), explanation: 'README.md retires the diagram.')
     check(record(@retry) == @revision, 'Retry after later changes lost its original receipt')
     link = command('link', "Plans/#{PLAN}/README.md", '--revision', second['id'], '--from', @revision['id'])
     check(link.include?("revision=#{second['id']}") && link.include?("from=#{@revision['id']}"), 'Invalid comparison link')
     start
+    check(request('/api/pulls', post: { listings: {} }).empty?, 'Retired repository remains visible')
     catchup = request("/api/sync?since=#{delta['cursor']}")
     check(!catchup['reset'] && catchup['reviews'].length == 1, 'Restart missed stopped capture')
     check(request("#{path}/history") == [@revision, second], 'Timeline changed after restart')
@@ -430,6 +463,7 @@ class CommandTest
     @logs.each do |log|
       check([@token, PLAN, 'Private fixture', @checkout].none? { |value| File.read(log).include?(value) }, 'Private log output')
     end
+    pause = JSON.parse(command('maintenance', 'pause', "Plans/#{PLAN}")).fetch('pauseID')
     command('reset', '--confirm')
     check(File.read(@draft) == "# Revised\n", 'Reset damaged the checkout')
     start
@@ -439,6 +473,16 @@ class CommandTest
     request('/api/sync', status: 401, token: sibling)
     request('/api/sync', status: 401, token: @token)
     check(request('/api/sync', token: replacement)['reviews'].none? { |r| r['id'] == first['id'] }, 'Reused retired link')
+    paused = JSON.parse(command('maintenance', 'status', "Plans/#{PLAN}"))
+    check(paused['paused'] && paused['pauseID'] == pause, 'Reset silently resumed a partial repair')
+    listing = request('/api/sync', token: replacement).fetch('reviews').find { |row| row['series'] == PLAN }
+    check(listing['issue'].include?('Paused'), 'The paused plan looked available')
+    request("/api/reviews/#{listing['id']}/discussion", status: 503, token: replacement)
+    command('read', PLAN, success: false)
+    command('discussion', 'list', "Plans/#{PLAN}", success: false)
+    command('maintenance', 'resume', "Plans/#{PLAN}", '--pause', SecureRandom.uuid, success: false)
+    command('maintenance', 'resume', "Plans/#{PLAN}", '--pause', pause)
+    check(JSON.parse(command('read', PLAN)).dig('content', 'pages', 0, 'title') == 'Revised', 'Resume failed')
     check(!File.exist?(@marker), 'Untrusted checkout executable ran')
     puts 'Mr Review command and transport checks passed.'
   ensure

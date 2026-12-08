@@ -9,8 +9,17 @@ extension PlanLibrary {
         else {
             throw DocumentError.invalid("Git metadata cannot be a review source.")
         }
+        let parts = try FileTree.components(path)
+        let series = parts.count > 1 && parts[0].lowercased() == "plans" && Checkout
+            .isSeries(parts[1]) ? parts[1] : nil
         try checkout.verify()
+        if let series {
+            try requireAvailable(series: series)
+        }
         let bytes = try checkout.directory.read(path, limit: SeriesMap.maxFile)
+        if let series {
+            try requireAvailable(series: series)
+        }
         try checkout.verify()
         return bytes
     }

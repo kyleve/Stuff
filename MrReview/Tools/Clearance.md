@@ -42,6 +42,16 @@ Inspect that private snapshot, including detached conversations, latest events, 
 - List **all** linked PRs, including merged and earlier planning PRs. Use canonical github.com URLs. The checker also looks for links in plan inputs, discussion and prior checks. Explain unrelated examples by URL in `exclusions`. Only the operator’s explicit list initiates GitHub reads. Reconcile associations missing from the files yourself. For a genuinely unlinked series use an empty list, omit `publicationPR` and give an `unlinkedReason`.
 - Stage the exact intended files. The command compares them to the live series. Keep private requests, responses and credentials outside the checkout.
 
+## Reconcile PRs found while browsing
+
+When you open a PR, Mr Review remembers possible associations for each plan already registered in that repository. A structured reference adds both the current PR and its named planning PR. A changed plan path adds the current PR, including a deleted or renamed path. A later description edit, a merge, repository retirement or a device reset cannot clear those observations. The mini keeps them in a private `observed-reviews` directory for the designated checkout. They grant no permission to fetch feedback.
+
+When `clearance inputs` includes `observed`, inspect the URLs and reasons alongside the tracked handoff. Include each relevant URL in `links` and explain each unrelated URL in `exclusions`. Copy `observedDigest` into the private request after reconciling them. A newly observed association invalidates the dated result and requires a fresh reconciliation, even if a watch already excluded that URL for another reason. If a check is in progress, retry opening the PR after it finishes.
+
+Keep recording every planning and implementation PR and its governing revision in the tracked handoff. The mini can miss reviews it never opened, references removed before registration and activity from other checkouts. Reconcile those before a transfer or a decision.
+
+For a series with observed PRs, paired readers show decision status and direct you to the mini for details. A private report may name repositories no longer available to those devices. Inspect the local result for the specific blockers. Check the public suitability of every association and explanation before publishing a claim.
+
 ## Read the result
 
 ```sh

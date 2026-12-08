@@ -73,6 +73,14 @@ struct RemoteEvidence: Codable, Equatable, Sendable {
 /// pass a checkout-provided URL, executable, Git alias or gh extension.
 enum ReviewProcess {
     static func run(_ arguments: [String]) throws -> Data {
+        try run(arguments, checkPullAccess: false)
+    }
+
+    static func pullRequest(_ arguments: [String]) throws -> Data {
+        try run(arguments, checkPullAccess: true)
+    }
+
+    private static func run(_ arguments: [String], checkPullAccess: Bool) throws -> Data {
         let process = Process()
         try Task.checkCancellation()
         if arguments.first == "git" {
@@ -130,6 +138,9 @@ enum ReviewProcess {
         guard process.terminationReason == .exit, process.terminationStatus == 0,
               data.count <= 32 * 1024 * 1024
         else {
+            if checkPullAccess, GitHubPulls.denied(data) {
+                throw Access.denied
+            }
             throw HostProblem(
                 "Could not verify \(arguments.first ?? "review") data. Check access and retry.",
             )

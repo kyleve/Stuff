@@ -29,6 +29,8 @@ public enum HostCommand {
     static func execute(_ args: [String], installation: Installation) async throws -> Data? {
         let command: LocalCommand
         switch args.first {
+            case "repository", "plan", "pull": command = try .catalog(PullCatalogCommand(args))
+            case "maintenance": command = try .maintenance(MaintenanceCommand(args))
             case "agent": return try await AgentCommand.run(args, installation: installation)
             case "clearance": return try ClearanceCommand.run(args, installation: installation)
             case "batch": return try BatchCommand.run(args, checkout: installation.checkout)
@@ -206,8 +208,18 @@ public enum HostCommand {
                     }
                 } catch is CancellationError {}
             }
+            let pulls = ClosureService {
+                do {
+                    try await cancelWhenGracefulShutdown {
+                        while !Task.isCancelled {
+                            try await Task.sleep(for: .seconds(10))
+                            await library.observePulls()
+                        }
+                    }
+                } catch is CancellationError {}
+            }
             let group = ServiceGroup(
-                services: listeners + [local, observation, clearance, ready],
+                services: listeners + [local, observation, pulls, clearance, ready],
                 logger: logger,
             )
             do {

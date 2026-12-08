@@ -76,7 +76,7 @@ extension DiscussionIndex {
 
 extension PlanLibrary {
     func scope(series: String, transaction: DiscussionTransaction) throws -> ReviewScope {
-        let snapshot = try read(series: series)
+        let snapshot = try readLocked(series: series)
         let scope = try ReviewScope(
             series: series,
             registration: transaction.registration,

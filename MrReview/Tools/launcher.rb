@@ -15,6 +15,18 @@ module MrReviewLauncher
                                      Serve HTTPS on 127.0.0.1 (default 8787)
                                      Optionally accept Tailscale Serve on a private Unix socket
     launch-agent [serve options]     Print a per-user launchd plist. See MrReview/Tools/Supervision.md
+    maintenance pause|status Plans/SERIES
+                                     Pause before a multi-file repair or inspect its pause ID
+    maintenance resume Plans/SERIES --pause UUID
+                                     Verify saved records and explicitly resume this pause
+    repository list                  List repositories shared with every paired device
+    repository enable|retire OWNER/REPO
+                                     Add or remove a GitHub source on this mini
+    plan register|lookup OWNER/REPO Plans/SERIES [--revision ID]
+                                     Associate a served plan with a repository or inspect its link
+    plan retire OWNER/REPO Plans/SERIES
+                                     Remove the association and keep the standalone plan
+    pull read OWNER/REPO NUMBER      Open a verified PR and print its review as JSON
     status                           Show local readiness and registration
     pair [--local]                   Replace the five-minute owner code. Prefer Serve unless --local
     devices                          List paired devices and their IDs
@@ -103,6 +115,16 @@ module MrReviewLauncher
       port = flags['--port']
       (!flags['--acp'] || flags['--acp'].start_with?('/')) &&
         (!port || (port.match?(/\A[1-9]\d{0,4}\z/) && (1024..65_535).cover?(port.to_i)))
+    when 'maintenance'
+      (rest.length == 2 && %w[pause status].include?(rest.first)) ||
+        (rest.length == 4 && rest.first == 'resume' && rest[2] == '--pause')
+    when 'repository'
+      rest == ['list'] || (rest.length == 2 && %w[enable retire].include?(rest.first))
+    when 'plan'
+      (rest.length == 3 && rest.first == 'retire') ||
+        (rest.length >= 3 && %w[register lookup].include?(rest.first) && options?(rest.drop(2), ['--revision'], []))
+    when 'pull'
+      rest.length == 3 && rest.first == 'read' && rest.last.match?(/\A[1-9][0-9]*\z/)
     when 'agent'
       case rest.first
       when 'show', 'unbind'

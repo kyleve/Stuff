@@ -22,6 +22,7 @@ struct ReviewRequest: Codable, Sendable {
     let exclusions: [String: String]
     let unlinkedReason: String?
     let publicationPR: String?
+    var observedDigest: String?
 
     /// A new comment needs a new disposition. Keep the original publication
     /// proof usable while the owner assesses that feedback against the same work.
@@ -128,7 +129,12 @@ struct ClearanceCommand {
         )
         let mode = args[1]
         if mode == "inputs" {
-            return try command.library.withReviewScope(series: parts[1]) { try reviewJSON($0) }
+            return try command.files.exclusive {
+                let observed = try command.files.observations()
+                return try command.library.withReviewScope(series: parts[1]) {
+                    try reviewJSON(ClearanceInputs(scope: $0, observed: observed))
+                }
+            }
         }
         if mode == "stop" {
             try command.files.exclusive { try command.files.stop() }
@@ -216,7 +222,19 @@ struct ClearanceCommand {
               urls.isDisjoint(with: request.exclusions.keys) else { throw Access.invalid }
         var claims = try library.claimInventory(series: tree.series)
         let previousLinks = Set(witness?.comparisons.map(\.url) ?? [])
-        for link in try tree.linked(in: initial).union(previousLinks).subtracting(urls).sorted() {
+        let observed = try files.observations()
+        if try observed.observationDigest() != request.observedDigest {
+            unknowns
+                .append(
+                    "Review observed PR associations in clearance inputs and confirm their current digest.",
+                )
+        }
+        for item in observed {
+            evidence.append("Observed \(item.url) — \(item.reason)")
+        }
+        let candidates = try tree.linked(in: initial).union(previousLinks)
+            .union(observed.map(\.url))
+        for link in candidates.subtracting(urls).sorted() {
             guard let reason = request.exclusions[link],
                   !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else {

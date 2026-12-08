@@ -24,6 +24,55 @@ Use one of those commands. If another process occupies the port, leave it runnin
 - Share the output of `link` with a [source fallback](../../Plans/README.md). The app resolves the opaque target only inside an authorized pairing. A stopped registration can still verify a link. An unregistered checkout, missing page or unknown anchor fails without guessing.
 - Stop with Ctrl-C. Closing the app leaves the service running. Restart in the same checkout on the same port to reconnect. After changing ports issue a new pairing and revoke the old one. A port match alone never proves server identity.
 
+## Enable pull request review
+
+On the mini, run these from the trusted installation. As with `serve`, put `--checkout /absolute/path` before the command when the shared checkout is elsewhere. Authenticate `gh` for github.com as the account you intend to use. Enabling a repository lets **every paired device** read its PRs, including private code. Inspect the current devices before adding a source.
+
+```sh
+./mr-review devices
+./mr-review repository enable OWNER/REPO
+./mr-review repository list
+./mr-review pull read OWNER/REPO NUMBER
+```
+
+Replace the placeholders with the actual GitHub owner, repository and PR number. The app discovers open PRs, including drafts. You can also open an individual PR by link. The CLI prints JSON. Check each issue before relying on a result. A stack with missing members or changing references leaves the selected PR readable on its own. A failed inventory read leaves the number of open PRs unknown. Retry after the short backoff.
+
+While a reader is connected, the mini checks open PRs about every 30 seconds. REST refreshes share the same inventory. Changes to titles, descriptions, base or head notify connected readers without moving a pinned comparison. After a failed check the inventory reports an issue and retries after a minute. Opening a PR verifies it separately. A scroll through pinned files can reuse the same GitHub access check for up to 30 seconds. Local device and repository revocation still apply to each read.
+
+A network failure leaves the last authorized registration intact. If GitHub denies access or the account changes, the mini withdraws the registration. Connected readers discard its cached comparisons. To recover, restore access for the original account and run `./mr-review repository enable OWNER/REPO` again. Open the PR again to get a new comparison link. The fresh registration also invalidates pins on a device that missed the interruption. Existing plan bindings and review obligations survive.
+
+Each source records the verified repository and account identities. Keep the mini signed into that account. To stop sharing a repository, run `./mr-review repository retire OWNER/REPO`. Retire the old registration before changing identities. Adding a repository again creates a fresh registration. A disconnected device may retain cached material until it learns of removal.
+
+### Connect a plan
+
+A plan that appears in the standalone library can also receive comments from linked PRs. With the owner’s authorization, associate its existing conversation with one enabled repository. Use the checkout that the mini already serves. Repeating setup preserves the destination.
+
+```sh
+./mr-review plan lookup OWNER/REPO Plans/SERIES
+./mr-review plan register OWNER/REPO Plans/SERIES
+./mr-review plan lookup OWNER/REPO Plans/SERIES --revision REVISION_ID
+```
+
+Discovery remembers the PR and planning PR named by each valid Plan section, even before anyone opens the comparison. Registration carries those earlier observations into the plan’s clearance checks. A later description edit or closed PR cannot silently remove an obligation. Inspect the candidates in clearance inputs and explain any unrelated ones.
+
+An unbound lookup sets `registered` to false. A successful lookup returns the registration and a verified standalone link. Without a revision the link targets the current draft. Use `pull read` to check the PR’s actual plan reference separately. Review the source and comparison before commenting.
+
+Use `./mr-review plan retire OWNER/REPO Plans/SERIES` to remove the association. Retiring a repository removes its associations too. Both leave the standalone plan, its discussion and existing standalone access intact. Never switch a served checkout under queued work. A replacement series needs a deliberate new association.
+
+### Pause a registered plan for repair
+
+Before a multi-file reconciliation, inspect both copies and pending drafts. Pause **every affected series** in the served checkout before changing files. Keep the branch and series directory identities stable. Use the same installation and checkout for these local commands.
+
+```sh
+./mr-review maintenance pause Plans/SERIES
+./mr-review maintenance status Plans/SERIES
+./mr-review maintenance resume Plans/SERIES --pause PAUSE_ID
+```
+
+Substitute the returned pause ID in the last command **only after** inspecting the repaired draft and verifying that the intended changes are present. A pause keeps the existing registration and drafts available for recovery. Ordinary reader and CLI operations report the series unavailable. The pause survives a restart and a private reset in the worktree’s Git administration directory. A reset still loses private state as described below. If a response is lost, check status before retrying.
+
+Resume checks the same registration and pause, validates the draft and history, and requires every earlier revision, discussion record, referenced evidence file and decision to remain intact. You can bring in a new verified revision. If another branch also changed discussion or decisions, preserve both copies, restore the registered records and handle new requests through the ordinary checked workflow. Never copy an apparent resolution into the registered conversation. A conflicting repair stays paused. After resuming, refresh both devices and reconcile any interrupted requests.
+
 ## Discuss a plan
 
 Adding a comment saves it to a readable file in the working checkout. Ask for an immediate answer or request a batch when you are ready. Neither posting nor answering commits, pushes or resolves the thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
@@ -85,7 +134,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0006`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0007`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 

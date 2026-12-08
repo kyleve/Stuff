@@ -12,7 +12,7 @@ extension PlanLibrary {
             throw DocumentError.invalid("Reconciliation requires divergent tips.")
         }
         let id = UUID().uuidString.lowercased()
-        let draft = try read(series: series)
+        let draft = try readLocked(series: series)
         try draft.requireComplete()
         let inputs = archive.inventory(id: id, draft: draft)
         return try archive.request(id: id, registration: registration, draft: draft, inputs: inputs)
@@ -58,7 +58,7 @@ extension PlanLibrary {
         }
         _ = try archive.loadAll(requireSingleTip: false)
         let choices = try archive.choices(parents: request.parents, order: order, base: base)
-        let draft = try read(series: series)
+        let draft = try readLocked(series: series)
         try draft.requireComplete()
         let inputs = archive.inventory(id: request.id, draft: draft)
         guard try archive.request(
@@ -128,7 +128,7 @@ extension PlanLibrary {
         )
         let current = try Archive(series: root, name: series)
         _ = try current.loadAll(requireSingleTip: false)
-        let latest = try read(series: series)
+        let latest = try readLocked(series: series)
         guard try current.currentGuidance() == request.guidance,
               current.checksums == checksums, latest.content.digest == request.digest,
               try seriesIdentity(series: series) == request.registration,

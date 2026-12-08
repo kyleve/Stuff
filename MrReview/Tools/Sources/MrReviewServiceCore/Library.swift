@@ -22,11 +22,14 @@ actor Library {
     }
 
     nonisolated let diagnostics: Diagnostics
+    let pullWork: PullWork
     let documents: PlanLibrary
     let store: Checkpoints
     let model: (any AnswerModel)?
     var runningAnswer: RunningAnswer?
-    private let installation: Installation
+    let installation: Installation
+    let pullDiscovery: PullDiscovery
+    var pullObservations: [UUID: PullObservation] = [:]
     private let fingerprint: String
     private let remote: ReviewServer?
     private var pairing = PairingWindow()
@@ -48,9 +51,13 @@ actor Library {
         remote: ReviewServer? = nil,
         diagnostics: Diagnostics = .system,
         model: (any AnswerModel)? = nil,
+        github: GitHubPulls = GitHubPulls(),
+        transfer: any PullGitTransfer = GitHubTransfer(),
     ) throws {
         self.diagnostics = diagnostics
         self.model = model
+        pullWork = PullWork(transfer: transfer)
+        pullDiscovery = PullDiscovery(github: github)
         self.remote = remote
         self.installation = installation
         hosting = initialPort != nil
@@ -77,6 +84,8 @@ actor Library {
 
     func shutdown() {
         stopped = true
+        pullObservations.values.forEach { $0.pending?.cancel() }
+        pullObservations.removeAll()
         runningAnswer?.task.cancel()
         for subscription in subscriptions.values {
             subscription.continuation.finish()
@@ -104,7 +113,27 @@ actor Library {
             runningAnswer?.task.cancel()
             throw error
         }
-        for (series, listing) in listings.sorted(by: { $0.key < $1.key }) {
+        // A repair can temporarily remove even README.md. Keep the exact old
+        // registration in the inventory so clients retain pending drafts. The
+        // pause outlives both the service and its disposable private store.
+        for series in Set(listings.keys).union(state.registrations.keys).sorted() {
+            if try documents.isPaused(series: series) {
+                guard let retained = state.registrations[series] ?? listings[series].map({
+                    Registration(identity: $0.identity, id: UUID().uuidString)
+                }) else { continue }
+                registrations[series] = retained
+                inventory.append(ReviewSummary(
+                    id: retained.id,
+                    title: series,
+                    series: series,
+                    digest: "",
+                    issue: PlanLibrary.pausedMessage,
+                    seriesIdentity: retained.identity,
+                    paused: true,
+                ))
+                continue
+            }
+            guard let listing = listings[series] else { continue }
             let registration: Registration = if let old = state.registrations[series],
                                                 old.identity == listing.identity
             {
@@ -181,11 +210,20 @@ actor Library {
         var next = proposed
         let digests = try answerDigests(proposed, inventory: inventory)
         next.inventory.observe(inventory, drafts: proposed.drafts, answers: digests)
-        let changed = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor
+        let changed = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor ||
+            next.pulls?.version != state.pulls?.version
         try store.save(next)
         summaries = inventory
+        notify(changed: changed)
+    }
+
+    var hasSubscribers: Bool {
+        !subscriptions.isEmpty
+    }
+
+    func notify(changed: Bool) {
         for subscription in subscriptions.values {
-            if !next.grants.contains(where: { $0.id == subscription.grantID }) {
+            if !state.grants.contains(where: { $0.id == subscription.grantID }) {
                 subscription.continuation.finish()
             } else if changed {
                 subscription.continuation.yield()
@@ -252,6 +290,9 @@ actor Library {
         else {
             throw Access.missing
         }
+        if try documents.isPaused(series: series) {
+            throw DiscussionError.damaged(PlanLibrary.pausedMessage)
+        }
         let identity: String
         do { identity = try documents.seriesIdentity(series: series) }
         catch {
@@ -277,6 +318,15 @@ actor Library {
         mutation: DiscussionMutation,
     ) throws -> DiscussionReceipt {
         let series = try selected(id, token: token)
+        if let association = mutation.association {
+            do { try checkAssociation(association, reviewID: id, token: token) }
+            catch {
+                throw DiscussionError
+                    .conflict(
+                        "The PR no longer verifies this plan. Keep your text and reopen the review before sending.",
+                    )
+            }
+        }
         var next = state
         if case let .post(_, _, _, draftID, versionID, _, _) = mutation.action {
             try next.drafts[id, default: PrivateDrafts()].apply(.remove(
@@ -446,17 +496,26 @@ actor Library {
         }
     }
 
-    func perform(_ command: LocalCommand) throws -> Data {
+    func perform(_ command: LocalCommand) async throws -> Data {
         guard hosting || state.port != 0
         else { throw HostProblem("No successful registration. Start ./mr-review serve first.") }
         guard !stopped,
               !hosting || listening
         else { throw HostProblem("Service starting or stopping. Retry shortly.") }
         switch command {
-            case .status, .devices, .revoke: break
+            case .status, .devices, .revoke, .maintenance: break
+            case let .catalog(action) where !action.needsScan: break
             default: try refresh()
         }
         switch command {
+            case let .maintenance(action):
+                let result = try action.perform(documents)
+                if case .status = action {
+                    return result
+                }
+                try refresh()
+                return result
+            case let .catalog(action): return try await performCatalog(action)
             case .status:
                 let status = listening ?
                     (stale ? "degraded (checkout reconciliation failed, retrying)" : "ready") : "stopped"
@@ -512,46 +571,65 @@ actor Library {
                 scheduleAnswer()
                 return Data("Device revoked.".utf8)
             case let .link(path, section, revision, from, thread, note):
-                let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-                guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
-                let series = String(parts[1])
-                guard let registration = state.registrations[series] else { throw Access.missing }
-                if let from, from == revision {
-                    throw Access.invalid
-                }
-                if thread != nil || note != nil {
-                    guard thread == nil || note == nil else { throw Access.invalid }
-                    let discussion = try documents.discussion(series: series, revision: revision)
-                    if let thread, !discussion.threads.contains(where: { $0.id == thread }) {
-                        throw Access.missing
-                    }
-                    if let note, !discussion.guidance.contains(where: { $0.id == note }) {
-                        throw Access.missing
-                    }
-                }
-                let previous = try from.map { try snapshot(series: series, revision: $0).content }
-                let content = try snapshot(series: series, revision: revision).content
-                let logicalPath = parts.dropFirst(2).joined(separator: "/")
-                // A deletion has a page only on the earlier side of a comparison.
-                let target = content.pages.first { $0.path == logicalPath }
-                    ?? previous?.pages.first { $0.path == logicalPath }
-                guard try documents.seriesIdentity(series: series) == registration.identity,
-                      let page = target,
-                      section == nil || page.blocks.contains(where: { $0.anchor == section })
-                else { throw Access.missing }
-                let link = ReviewDestination(
-                    reviewID: registration.id,
-                    pageID: page.id,
+                let url = try planLink(
+                    path: path,
                     section: section,
-                    digest: revision == nil ? content.digest : nil,
                     revision: revision,
                     from: from,
                     thread: thread,
                     note: note,
                 )
-                guard ReviewDestination(url: link.url) == link else { throw Access.invalid }
-                return Data(link.url.absoluteString.utf8)
+                return Data(url.absoluteString.utf8)
         }
+    }
+
+    func planLink(
+        path: String,
+        section: String?,
+        revision: String?,
+        from: String?,
+        thread: String?,
+        note: String?,
+    ) throws -> URL {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count >= 3, parts[0] == "Plans" else { throw Access.invalid }
+        let series = String(parts[1])
+        guard let registration = state.registrations[series] else { throw Access.missing }
+        if let from, from == revision {
+            throw Access.invalid
+        }
+        if thread != nil || note != nil {
+            guard thread == nil || note == nil else { throw Access.invalid }
+            let discussion = try documents.discussion(series: series, revision: revision)
+            if let thread, !discussion.threads.contains(where: { $0.id == thread }) {
+                throw Access.missing
+            }
+            if let note, !discussion.guidance.contains(where: { $0.id == note }) {
+                throw Access.missing
+            }
+        }
+        let previous = try from.map { try snapshot(series: series, revision: $0).content }
+        let content = try snapshot(series: series, revision: revision).content
+        let logicalPath = parts.dropFirst(2).joined(separator: "/")
+        // A deletion has a page only on the earlier side of a comparison.
+        let target = content.pages.first { $0.path == logicalPath }
+            ?? previous?.pages.first { $0.path == logicalPath }
+        guard try documents.seriesIdentity(series: series) == registration.identity,
+              let page = target,
+              section == nil || page.blocks.contains(where: { $0.anchor == section })
+        else { throw Access.missing }
+        let link = ReviewDestination(
+            reviewID: registration.id,
+            pageID: page.id,
+            section: section,
+            digest: revision == nil ? content.digest : nil,
+            revision: revision,
+            from: from,
+            thread: thread,
+            note: note,
+        )
+        guard ReviewDestination(url: link.url) == link else { throw Access.invalid }
+        return link.url
     }
 }
 

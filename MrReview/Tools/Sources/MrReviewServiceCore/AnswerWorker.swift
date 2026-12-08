@@ -63,6 +63,13 @@ extension Library {
     }
 
     func retry(id: String, token: String, request: ImmediateRetry) throws -> ImmediateAnswers {
+        if let association = request.association {
+            try checkAssociation(
+                association,
+                reviewID: id,
+                token: token,
+            )
+        }
         let series = try selected(id, token: token)
         guard UUID(uuidString: request.id)?.uuidString.lowercased() == request.id
         else { throw Access.invalid }

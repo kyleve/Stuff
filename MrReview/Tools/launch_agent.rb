@@ -22,16 +22,17 @@ module MrReviewLaunchAgent
     end
     # Retaining the whole interactive PATH would keep transient shell and
     # workspace directories in the search path after logout. The renderer
-    # needs node and optional clearance uses gh. Codex has an explicit path.
+    # needs node. GitHub review uses gh and optional LFS image reads use
+    # git-lfs. Codex has an explicit path.
     tools = {}
-    %w[node gh].each do |name|
+    %w[node gh git-lfs].each do |name|
       dir = paths.find do |candidate|
         file = File.join(candidate, name)
         File.file?(file) && File.executable?(file)
       end
       tools[name] = dir if dir
     end
-    # One directory may contain both tools. Reordering by tool name can
+    # One directory may contain several tools. Reordering by tool name can
     # silently select a different gh from the one used in the foreground.
     selected = paths & tools.values
     if checkout != root

@@ -12,6 +12,7 @@ private struct SavedReport: Codable {
     let claims: String
     let head: String
     let proof: String?
+    let observedDigest: String?
 }
 
 private struct Watch: Codable {
@@ -110,6 +111,7 @@ struct ClearanceFiles {
                 claims: claims,
                 head: head,
                 proof: retainedProof(tree: tree),
+                observedDigest: observations().observationDigest(),
             ),
             as: "report",
         )
@@ -148,10 +150,12 @@ enum ClearanceReports {
         let tree = ReviewTree(checkout: checkout, series: series)
         let library = try PlanLibrary(root: checkout)
         return try library.withReviewScope(series: series) { current in
+            let observed = try files.observations()
             let saved = saved?.registration == current.registration ? saved : nil
             let time = saved?.report.checkedAt.flatMap { ISO8601DateFormatter().date(from: $0) }
             if let saved, saved.registration == current.registration,
                saved.fingerprint == current.fingerprint,
+               try saved.observedDigest == observed.observationDigest(),
                let time, (0 ... 300).contains(Date().timeIntervalSince(time)),
                !saved.report.publication.hasPrefix("Verified ") || saved.proof != nil,
                (try? files.retainedProof(tree: tree)) == saved.proof,
@@ -162,7 +166,9 @@ enum ClearanceReports {
                    .allSatisfy({ path, hash in
                        (try? MrReviewServiceCore.digest(tree.source(path))) == hash })
             {
-                return saved.report
+                // A dated private report can name an inaccessible or retired
+                // repository in any evidence, disposition or failure message.
+                return observed.isEmpty ? saved.report : saved.report.privateSummary
             }
             let open = current.discussion.threads.filter { !$0.resolved }
                 .map { "Resolve thread " + $0.id }
@@ -219,5 +225,26 @@ enum ClearanceReports {
             }
             do { try await Task.sleep(for: .seconds(120)) } catch { return }
         }
+    }
+}
+
+extension ReviewClearance {
+    fileprivate var privateSummary: ReviewClearance {
+        let message = "Inspect linked reviews and the full clearance report on the mini."
+        func summary(_ result: ClearanceResult) -> ClearanceResult {
+            ClearanceResult(
+                status: result.status,
+                blockers: result.blockers.isEmpty ? [] : [message],
+                unknowns: result.unknowns.isEmpty ? [] : [message],
+            )
+        }
+        return ReviewClearance(
+            checkedAt: checkedAt,
+            scope: scope,
+            signOff: summary(signOff),
+            completion: summary(completion),
+            publication: publication,
+            evidence: [message],
+        )
     }
 }

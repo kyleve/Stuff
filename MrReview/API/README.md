@@ -16,4 +16,6 @@ For Ask now, require an available `ImmediateAnswers.agent`. Show whether Codex w
 
 Owner requests pin the assignment and conversation the reviewer saw. A batch reference identifies an exact private preview. Clearance is a dated report that can expire while the app is open. Only the trusted command configures GitHub reads. See the [service routes](../Tools/README.md).
 
+A pull request opens with `PullReviewStart`. Its first page pins the repository registration, PR and comparison. Follow `PullInventory.next` with the files query until it returns nil. A changed comparison, repeated file, missing page or lost authorization leaves the review incomplete. Only expose the assembled inventory after the final page. Request text and images separately by file handle. Git paths can contain arbitrary bytes or differ only in Unicode normalization.
+
 Run `swift test --package-path MrReview/API` for route checks.

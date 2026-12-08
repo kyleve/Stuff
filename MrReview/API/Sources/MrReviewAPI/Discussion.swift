@@ -141,6 +141,7 @@ public struct DiscussionMutation: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let authorizingDigest: String?
     /// Private consent binding. Never copy the agent selection into Git events.
+    public let association: PullAssociation?
     public let agentID: String?
     public let viewed: DiscussionVersion?
     public let action: DiscussionAction
@@ -151,9 +152,11 @@ public struct DiscussionMutation: Codable, Hashable, Sendable, Identifiable {
         viewed: DiscussionVersion? = nil,
         authorizingDigest: String? = nil,
         agentID: String? = nil,
+        association: PullAssociation? = nil,
     ) {
         self.id = id
         self.authorizingDigest = authorizingDigest
+        self.association = association
         self.agentID = agentID
         self.viewed = viewed
         self.action = action

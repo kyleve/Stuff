@@ -20,15 +20,16 @@ def generate(env, *args)
 end
 
 Dir.mktmpdir('review & data') do |directory|
-  checkout, first, second = %w[checkout first second].map { |name| File.join(directory, name) }
-  [checkout, first, second].each { |path| Dir.mkdir(path) }
+  checkout, first, second, images = %w[checkout first second images].map { |name| File.join(directory, name) }
+  [checkout, first, second, images].each { |path| Dir.mkdir(path) }
   # The first directory supplies gh. The second has node and another gh.
   # Neither tool needs to run while generating a job.
   File.symlink('/usr/bin/true', File.join(first, 'gh'))
   File.symlink('/usr/bin/true', File.join(second, 'node'))
   File.symlink('/usr/bin/false', File.join(second, 'gh'))
+  File.symlink('/usr/bin/true', File.join(images, 'git-lfs'))
   env = {
-    'PATH' => "#{checkout}:#{first}/:#{second}:#{ENV.fetch('PATH')}",
+    'PATH' => "#{checkout}:#{first}/:#{second}:#{images}:#{ENV.fetch('PATH')}",
     'MR_REVIEW_HOME' => "#{checkout}-state",
     'MR_REVIEW_CODEX' => '/usr/bin/true',
     'CODEX_HOME' => '/trusted tools/chat',
@@ -48,7 +49,7 @@ Dir.mktmpdir('review & data') do |directory|
 
   paths = remote.fetch('EnvironmentVariables')
   raise 'Retained unrelated search directory' if paths['PATH'].split(':').include?(checkout)
-  raise 'Changed tool priority' unless paths['PATH'].split(':').first(2) == ["#{first}/", second]
+  raise 'Changed tool priority' unless paths['PATH'].split(':').first(3) == ["#{first}/", second, images]
   raise 'Lost storage selection' unless paths['MR_REVIEW_HOME'] == env['MR_REVIEW_HOME']
   raise 'Lost agent configuration' unless paths['MR_REVIEW_CODEX'] == env['MR_REVIEW_CODEX'] &&
                                           paths['CODEX_HOME'] == env['CODEX_HOME'] &&
@@ -72,6 +73,12 @@ Dir.mktmpdir('review & data') do |directory|
   decoy = File.join(checkout, 'decoy')
   File.write(decoy, "#!/bin/sh\nexit 1\n")
   File.chmod(0o755, decoy)
+  File.unlink(File.join(images, 'git-lfs'))
+  File.symlink(decoy, File.join(images, 'git-lfs'))
+  output, _, result = Open3.capture3(env, *command)
+  raise 'Retained checkout LFS helper' if result.success? || !output.empty?
+
+  File.unlink(File.join(images, 'git-lfs'))
   File.unlink(File.join(first, 'gh'))
   File.symlink(decoy, File.join(first, 'gh'))
   output, _, result = Open3.capture3(env, *command)

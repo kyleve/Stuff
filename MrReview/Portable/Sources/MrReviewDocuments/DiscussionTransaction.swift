@@ -67,7 +67,7 @@ final class DiscussionTransaction {
     let registration: String
     let journal: String
 
-    init(library: PlanLibrary, series: String) throws {
+    init(library: PlanLibrary, series: String, maintenance: Bool = false) throws {
         self.library = library
         self.series = series
         root = try library.directory(series: series)
@@ -75,6 +75,9 @@ final class DiscussionTransaction {
         registration = try Identity.key([library.checkoutIdentity, series, root.identity()])
         journal = "mr-review-intent-" + Identity.key([series])
         try root.lockSeries()
+        if !maintenance {
+            try library.requireAvailable(series: series)
+        }
         try verify()
         if try admin.exists(journal, directory: false) {
             let data = try admin.read(journal, limit: 8192)

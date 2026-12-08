@@ -1,3 +1,4 @@
+import CArchive
 import Foundation
 import MrReviewAPI
 import Synchronization
@@ -134,6 +135,9 @@ public struct PlanLibrary: Sendable {
             guard try root.isRegular("README.md") else { continue }
             let identity = try Identity.key([checkoutIdentity, name, root.identity()])
             do {
+                try root.lockSeries()
+                defer { mr_unlock_directory(root.descriptor) }
+                try requireAvailable(series: name)
                 let current: PreviousRead
                 if let entry = previous[name], entry.paths.samePaths(as: paths),
                    entry.identity == identity,
@@ -173,6 +177,19 @@ public struct PlanLibrary: Sendable {
     }
 
     public func read(series: String) throws -> SeriesSnapshot {
+        let root = try directory(series: series)
+        try root.lockSeries()
+        defer { mr_unlock_directory(root.descriptor) }
+        try requireAvailable(series: series)
+        let value = try readLocked(series: series)
+        guard try directory(series: series).identity() == root.identity() else {
+            throw DocumentError.invalid("The series moved during this read.")
+        }
+        return value
+    }
+
+    /// A caller already holding the series lock must not take it a second time.
+    func readLocked(series: String) throws -> SeriesSnapshot {
         let root = try directory(series: series)
         let paths = try livePaths().files(in: series) ?? []
         let snapshot = try SeriesMap.read(paths: paths) { path, limit in

@@ -170,6 +170,37 @@ struct Listener: Sendable {
         } catch is DecodingError { throw Access.invalid }
     }
 
+    private func pull(_ query: PullQuery, token: String) async throws -> Response {
+        switch query {
+            case let .validate(association, reviewID):
+                try await library.checkAssociation(association, reviewID: reviewID, token: token)
+                return try Self.json(true)
+            case .sources: return try await Self.json(library.pullSources(token: token))
+            case .listings: return try await Self.json(library.pullCatalog(token: token))
+            case let .open(id): return try await Self.json(PullReviewStart(library.pullReview(
+                    id: id,
+                    token: token,
+                )))
+            case let .pinned(destination): return try await Self
+            .json(PullReviewStart(library.pinnedReview(
+                destination,
+                token: token,
+            )))
+            case let .files(request): return try await Self.json(library.pullFiles(
+                    request,
+                    token: token,
+                ))
+            case let .patch(target, context): return try await Self.json(library.pullPatch(
+                    target,
+                    context: context,
+                    token: token,
+                ))
+            case let .image(target, side):
+                let bytes = try await library.pullImage(target, side: side, token: token)
+                return Self.reply(bytes, type: "application/octet-stream", status: .ok)
+        }
+    }
+
     private func respond(_ request: Request) async -> Response {
         do {
             let token = try credentials(request.head)
@@ -181,6 +212,20 @@ struct Listener: Sendable {
             let query = url.queryItems ?? []
             if request.head.method == .post {
                 guard query.isEmpty else { throw Access.invalid }
+                if path == ["", "api", "pulls"] {
+                    guard request.headers[.contentType]?.lowercased() == "application/json"
+                    else { throw Access.invalid }
+                    _ = try await library.authorize(token)
+                    let query: PullQuery
+                    do {
+                        let bytes = try await request.body.collect(upTo: 16384)
+                        query = try JSONDecoder().decode(
+                            PullQuery.self,
+                            from: Data(bytes.readableBytesView),
+                        )
+                    } catch { throw Access.invalid }
+                    return try await pull(query, token: token)
+                }
                 return try await write(request, path: path, token: token)
             }
             guard request.head.method == .get else { throw Access.denied }
@@ -264,6 +309,7 @@ struct Listener: Sendable {
     ) throws -> some Service {
         let router = Router()
         router.post("/api/pair") { request, _ in await pair(request) }
+        router.post("/api/pulls") { request, _ in await respond(request) }
         router.get("/api/sync") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/answers") { request, _ in await respond(request) }
         router.post("/api/reviews/:id/answers") { request, _ in await respond(request) }
