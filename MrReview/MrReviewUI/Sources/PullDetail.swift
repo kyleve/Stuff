@@ -8,6 +8,9 @@ struct PullDetail: View {
     let id: PullID
     let pinned: PullDestination?
     let latest: PullSummary?
+    var requiredRegistration: UUID?
+    var inboxCode: InboxCodeTarget?
+    @State private var revealedInbox = false
     var resumeOnOpen: UUID?
     @State private var resumeIntent: UUID?
     @State private var resumeAfterRefresh = false
@@ -43,6 +46,12 @@ struct PullDetail: View {
                     await reader.code?.refresh()
                     if !Task.isCancelled {
                         reader.openLinkedThread()
+                        if let inboxCode,!revealedInbox,
+                           reader.code?.state != nil || reader.code?.issue != nil
+                        {
+                            revealedInbox = true
+                            reader.revealInbox(inboxCode)
+                        }
                     }
                 }
                 .task(id: session.ruleRefresh) {
@@ -128,6 +137,12 @@ struct PullDetail: View {
                 try await session.pullReview(id)
             }
             guard !Task.isCancelled, token == request else { return }
+            if let requiredRegistration,
+               requiredRegistration != value.repository
+                   .registration
+            {
+                throw InboxRouteError.missing
+            }
             if resumeAfterRefresh {
                 resumeIntent = UUID()
                 resumeAfterRefresh = false

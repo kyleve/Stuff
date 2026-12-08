@@ -63,3 +63,9 @@ In **Review batch**, choose the requests to handle or select **Publication only*
 ## Verification
 
 Run `./test MrReviewUITests` and `./test --snapshots --only MrReviewUISnapshotTests`. The reader preview shares its fixtures with SnapshotKit. Check scrolling, selection, link handoff and real window behavior separately.
+
+## Starting at Home
+
+Each window starts in the inbox. Switch to **All reviews** to open quiet plans and pull requests. Home keeps distinct reasons separate, groups ready stack members in parent order and shows saved drafts and device positions. A ready review asks the reader to resume. A reply, draft or handoff opens its own target. Missing versions stay explicit. An embedded plan draft retains its registered checkout when opened from Home.
+
+Set or cancel a reminder from the row menu. The mini checks the exact reason version and previous choice. Copying a batch records only that the request reached the clipboard. It cannot start work or establish delivery. If a checkout retires with unsent plan text on this device, open **Connection → Recovered text**. Copy or discard it there. The app never resends recovered prose. Notifications are optional on each device. New activity can wait until the app refreshes.

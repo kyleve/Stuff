@@ -1,3 +1,4 @@
+import MrReviewAPI
 import SwiftUI
 import UIKit
 
@@ -70,6 +71,7 @@ private struct BatchDelivery: View {
     let reader: DiscussionReader
     let preview: BatchPreview
     @State private var copiedRequest: String?
+    @State private var copyIssue: String?
 
     var body: some View {
         Section("Deliver the request") {
@@ -89,9 +91,22 @@ private struct BatchDelivery: View {
                           preview.request(current: reader.batchInputs) == request else { return }
                     UIPasteboard.general.string = request
                     copiedRequest = request
+                    copyIssue = nil
+                    let copy = InboxCopy(
+                        reviewID: reader.reviewID,
+                        batchID: preview.batch.id,
+                        requests: preview.batch.requestIDs,
+                    )
+                    Task {
+                        do { try await reader.session.copied(copy) }
+                        catch { copyIssue = explanation(error) }
+                    }
                 }
                 if copiedRequest == request {
-                    Text("Batch request copied.")
+                    Text("Batch request copied. Check the conversation for delivery.")
+                    if let copyIssue {
+                        Text("The inbox could not confirm the copy. " + copyIssue)
+                    }
                 }
             } else {
                 Text("Refresh and preview again before copying.")

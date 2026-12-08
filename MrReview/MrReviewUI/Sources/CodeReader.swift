@@ -40,6 +40,9 @@ final class CodeReader {
     private(set) var marks = [String: [CodeMark]]()
     var issue: String?
     var operationIssue: String?
+    var deliveryFocus: UUID?
+    var messageFocus: String?
+    var pendingFocus: URL?
     var presented = false
     var path = [Page]()
     var selected = Set<UUID>()

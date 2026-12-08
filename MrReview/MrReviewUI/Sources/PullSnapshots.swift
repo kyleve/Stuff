@@ -5,6 +5,10 @@
 
     public enum PullSnapshots: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
+            SnapshotCase(name: "Inbox", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) { InboxExample() }
             SnapshotCase(name: "ReviewProgress", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

@@ -35,7 +35,7 @@ struct CodeDeliveryList: View {
                                 )) }
                             }
                         }
-                    }.disabled(code.busy).buttonStyle(.borderless)
+                    }.id(item.id).disabled(code.busy).buttonStyle(.borderless)
                 }
             }
             .confirmationDialog("Confirm discard on GitHub?", isPresented: Binding(
@@ -73,7 +73,7 @@ struct CodeDeliveryList: View {
                         {
                             Link("Inspect on GitHub", destination: url)
                         }
-                    }
+                    }.id(action.id)
                 }
             }
         }

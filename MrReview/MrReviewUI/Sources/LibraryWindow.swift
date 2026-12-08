@@ -1,7 +1,9 @@
+import Combine
 import MrReviewAPI
 import MrReviewCore
 import SFSafeSymbols
 import SwiftUI
+import UIKit
 
 enum LibrarySelection: Hashable {
     case plan(String)
@@ -23,6 +25,7 @@ final class ReviewNavigation {
     var selection: LibrarySelection? {
         didSet {
             if oldValue != selection {
+                clearInboxRoute()
                 resumeOnOpen = nil
                 request = nil
                 pinned = nil
@@ -35,6 +38,13 @@ final class ReviewNavigation {
     var column = NavigationSplitViewColumn.sidebar
     var request: Request?
     var pinned: PullDestination?
+    var observedAccess: UUID?
+    var fromInbox = false
+    var openOutbox = false
+    var inboxPlan: InboxTarget?
+    var inboxCode: InboxCodeTarget?
+    var draftAssociation: PullAssociation?
+    var inboxRegistration: UUID?
     var resumeOnOpen: UUID?
     var opening = UUID()
     var message: String?
@@ -55,6 +65,7 @@ final class ReviewNavigation {
             message = "Check the plan, pull request, version or discussion link."
             return
         }
+        clearInboxRoute()
         resumeOnOpen = nil
         opening = UUID()
         path = []
@@ -69,6 +80,10 @@ struct LibraryWindow: View {
     @Bindable var navigation: ReviewNavigation
     let inspect: (() -> Void)?
     let forget: () async throws -> Void
+    @Environment(\.scenePhase) private var scene
+    @State private var sceneID: String?
+    @State private var home = InboxModel()
+    @State private var all = false
     @State private var query = ""
     @State private var listings: [PullListing] = []
     @State private var pullFailure: String?
@@ -111,52 +126,125 @@ struct LibraryWindow: View {
         ) {
             Button("OK") {}
         } message: { Text(navigation.message ?? "") }
+        .onChange(of: session.inboxAccess, initial: true) { _, access in
+            let previous = navigation.observedAccess
+            navigation.observedAccess = access
+            guard let previous, previous != access else { return }
+            // Source failures and a pending reminder may identify a removed
+            // checkout even when that checkout contributed no visible row.
+            home = InboxModel()
+            listings = []
+            pullFailure = nil
+            refreshed = nil
+            navigation.retireInbox(
+                plans: Set(session.reviews.map(\.id)),
+                registrations: session.pullRegistrations ?? [],
+            )
+            if session.paired {
+                home.requestRefresh(session)
+            }
+        }
+        .onChange(of: session.paired) { _, paired in
+            if !paired {
+                home = InboxModel()
+            }
+        }
+        .background(ReviewSceneID(id: $sceneID).frame(width: 0, height: 0))
+        .onChange(of: sceneID) { deliver() }
+        .onChange(of: scene) { deliver() }
+        .onChange(of: session.inboxTarget) { deliver() }
+        .onReceive(NotificationCenter.default
+            .publisher(for: UIScene.didDisconnectNotification)) { _ in deliver() }
+        .sheet(item: $home.reminder) { row in
+            if home.rows(session).contains(row) {
+                InboxReminder(
+                    row: row,
+                    blocked: home.reminderBlocked(row, pending: session.pendingInbox),
+                ) { home.save(session, row, due: $0) }
+            } else {
+                Text("This item changed. Check the inbox before setting a reminder.")
+            }
+        }
+        .sheet(isPresented: $home.alerts) { InboxAlerts(session: session) }
         .sheet(isPresented: $navigation.pasting) { PasteReviewLink(navigation: navigation) }
         .sheet(isPresented: $navigation.settings) {
             ConnectionSettings(session: session, inspect: inspect, forget: forget)
         }
     }
 
+    private func deliver() {
+        guard scene == .active, let sceneID, let delivery = session.inboxTarget else { return }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.map {
+            ReviewRecipient(
+                id: $0.session.persistentIdentifier,
+                active: $0.activationState == .foregroundActive,
+                key: $0.windows.contains(where: \.isKeyWindow),
+            )
+        }
+        guard ReviewRecipient.choose(delivery.sceneID, among: windows) == sceneID else { return }
+        session.inboxTarget = nil
+        home.reminder = nil
+        home.alerts = false
+        navigation.open(delivery.target, session: session)
+    }
+
     private var library: some View {
         NavigationSplitView(preferredCompactColumn: $navigation.column) {
             List(selection: $navigation.selection) {
+                Picker("Browse", selection: $all) {
+                    Text("Home").tag(false)
+                    Text("All reviews").tag(true)
+                }.pickerStyle(.segmented)
                 ConnectionStatus(session: session)
-                if let pullFailure {
-                    Text(pullFailure).font(.caption)
-                }
-                if let refreshed, !authorized.isEmpty {
-                    Text("Last pull request check \(refreshed.formatted())").font(.caption)
-                }
-                ForEach(authorized, id: \.repository.registration) { listing in
-                    PullSection(listing: listing, query: query)
-                }
-                Section("Plans") {
-                    ForEach(reviews) { review in
-                        NavigationLink(value: LibrarySelection.plan(review.id)) {
-                            VStack(alignment: .leading) {
-                                Text(review.title).font(.headline)
-                                Text(review.series).font(.caption).foregroundStyle(.secondary)
-                                if let issue = review.issue {
-                                    Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                        .font(.caption)
-                                }
-                                if let issue = review.historyIssue {
-                                    Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                        .font(.caption)
+                if !all {
+                    HomeInbox(session: session, model: home, query: query, open: { row in
+                        navigation.open(row.target, session: session)
+                    }, outbox: { id, association in navigation.showOutbox(
+                        id,
+                        association: association,
+                    ) }, all: { query = ""; all = true })
+                } else {
+                    if let pullFailure {
+                        Text(pullFailure).font(.caption)
+                    }
+                    if let refreshed, !authorized.isEmpty {
+                        Text("Last pull request check \(refreshed.formatted())").font(.caption)
+                    }
+                    ForEach(authorized, id: \.repository.registration) { listing in
+                        PullSection(listing: listing, query: query)
+                    }
+                    Section("Plans") {
+                        ForEach(reviews) { review in
+                            NavigationLink(value: LibrarySelection.plan(review.id)) {
+                                VStack(alignment: .leading) {
+                                    Text(review.title).font(.headline)
+                                    Text(review.series).font(.caption).foregroundStyle(.secondary)
+                                    if let issue = review.issue {
+                                        Label(issue, systemSymbol: .exclamationmarkTriangle)
+                                            .font(.caption)
+                                    }
+                                    if let issue = review.historyIssue {
+                                        Label(issue, systemSymbol: .exclamationmarkTriangle)
+                                            .font(.caption)
+                                    }
                                 }
                             }
                         }
-                    }
-                    if reviews.isEmpty, session.checked != nil {
-                        Text(query
-                            .isEmpty ? "No plans found." : "No matching plans.")
+                        if reviews.isEmpty, session.checked != nil {
+                            Text(query
+                                .isEmpty ? "No plans found." : "No matching plans.")
+                        }
                     }
                 }
             }
-            .navigationTitle("Reviews")
+            .navigationTitle(all ? "All reviews" : "Inbox")
             .searchable(text: $query, prompt: "Find a plan or pull request")
-            .refreshable { await session.refresh() }
+            .refreshable { await session.refresh(); home.requestRefresh(session) }
+            .task(id: session.pullRefresh) { home.requestRefresh(session) }
+            .onChange(of: session.pullRegistrations) { _, _ in home.prune(session) }
+            .onChange(of: session.reviews.map(\.id)) { _, _ in home.prune(session) }
             .toolbar {
+                Button("Inbox notifications", systemSymbol: .bell) { home.alerts = true }
                 Button("Open Review Link", systemSymbol: .link) { navigation.pasting = true }
                     .keyboardShortcut("o")
                 Button("Refresh", systemSymbol: .arrowClockwise) { Task { await session.refresh() }
@@ -181,28 +269,34 @@ struct LibraryWindow: View {
         .task(id: session.pullRefresh) {
             guard session.pullRegistrations != nil else { return }
             listings = authorized
+            let access = session.inboxAccess
             do {
                 let result = try await session.pullListings()
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, access == session.inboxAccess else { return }
                 listings = result
                 refreshed = Date()
                 pullFailure = nil
             } catch {
-                if !Task
-                    .isCancelled
-                {
+                if !Task.isCancelled, access == session.inboxAccess {
                     pullFailure = "Couldn’t refresh pull requests. " + explanation(error)
                 }
             }
         }
     }
 
-    private func pull(_ id: PullID, pinned: PullDestination?, resume: UUID? = nil) -> some View {
+    private func pull(
+        _ id: PullID,
+        pinned: PullDestination?,
+        resume: UUID? = nil,
+        inbox: Bool = false,
+    ) -> some View {
         PullDetail(
             session: session,
             id: id,
             pinned: pinned,
             latest: authorized.flatMap(\.pulls).first { $0.id == id },
+            requiredRegistration: inbox ? navigation.inboxRegistration : nil,
+            inboxCode: inbox ? navigation.inboxCode : nil,
             resumeOnOpen: resume,
         )
     }
@@ -210,11 +304,12 @@ struct LibraryWindow: View {
     @ViewBuilder private var selected: some View {
         switch navigation.selection {
             case let .pull(id):
-                pull(id, pinned: navigation.pinned, resume: navigation.resumeOnOpen)
+                pull(id, pinned: navigation.pinned, resume: navigation.resumeOnOpen, inbox: true)
                     .id(navigation.opening).id(id)
             case let .plan(id):
                 if let review = session.reviews.first(where: { $0.id == id }) {
-                    AvailablePlan(session: session, summary: review, navigation: navigation).id(id)
+                    AvailablePlan(session: session, summary: review, navigation: navigation)
+                        .id(navigation.opening).id(id)
                 } else if case .checking = session.connection {
                     ProgressView("Finding your plan")
                 } else {
@@ -325,7 +420,7 @@ private struct AvailablePlan: View {
             } actions: {
                 Button("Refresh") { Task { await session.refresh() } }
             }
-        } else if let association = navigation.request?.target.association {
+        } else if let association = navigation.association {
             RegisteredPlan(
                 session: session,
                 summary: summary,
@@ -393,5 +488,43 @@ private struct RegisteredPlan: View {
             Button("Refresh") { Task { await session.refresh() } }
             Link("Open on GitHub", destination: association.id.url)
         }
+    }
+}
+
+struct ReviewRecipient {
+    let id: String
+    let active: Bool
+    let key: Bool
+
+    static func choose(_ preferred: String?, among windows: [Self]) -> String? {
+        // A targeted scene can still be activating after a cold launch.
+        // Leave its tap pending even if another reader is already active.
+        if let preferred, let target = windows.first(where: { $0.id == preferred }) {
+            return target.active ? preferred : nil
+        }
+        let active = windows.filter(\.active)
+        return active.filter(\.key).map(\.id).min() ?? active.map(\.id).min()
+    }
+}
+
+private struct ReviewSceneID: UIViewRepresentable {
+    @Binding var id: String?
+
+    final class Probe: UIView {
+        var report: ((String?) -> Void)?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            Task { @MainActor [weak self] in
+                self?.report?(self?.window?.windowScene?.session.persistentIdentifier)
+            }
+        }
+    }
+
+    func makeUIView(context _: Context) -> Probe {
+        Probe()
+    }
+
+    func updateUIView(_ view: Probe, context _: Context) {
+        view.report = { id = $0 }
     }
 }

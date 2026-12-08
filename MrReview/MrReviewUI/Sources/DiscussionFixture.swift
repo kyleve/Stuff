@@ -5,6 +5,7 @@
 
     @MainActor
     final class DiscussionFixture: DiscussionSession {
+        func copied(_: InboxCopy) async throws {}
         let reviews = [ReviewSummary(
             id: "review",
             title: "Retry policy",

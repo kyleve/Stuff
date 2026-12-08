@@ -21,6 +21,7 @@ struct BatchInputs: Equatable {
 
     let discussionDigest: String
     let guidanceDigest: String
+    let worktree: UUID?
     let series: String
     let registration: String?
     let draft: String
@@ -32,6 +33,7 @@ struct BatchInputs: Equatable {
     let records: [Record]
 
     init(summary: ReviewSummary, discussion: ReviewDiscussion) {
+        worktree = summary.worktree
         series = summary.series
         registration = summary.seriesIdentity
         draft = summary.digest
@@ -140,7 +142,14 @@ struct BatchPreview: Identifiable {
     }
 
     func request(current: BatchInputs?) -> String? {
-        guard current == inputs, problems.isEmpty else { return nil }
-        return batch.handoff(series: inputs.series)
+        guard current == inputs, problems.isEmpty,
+              let text = batch.handoff(series: inputs.series) else { return nil }
+        return Self.handoff(text, worktree: inputs.worktree)
+    }
+
+    static func handoff(_ text: String, worktree: UUID?) -> String {
+        guard let worktree else { return text }
+        return "Use worktree \(worktree.uuidString) on the mini. Run mr-review worktree list there to find its checkout path.\n\n" +
+            text
     }
 }

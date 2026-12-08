@@ -22,7 +22,7 @@ struct ReviewDetail: View {
             session: session,
             reviewID: summary.id,
             model: model,
-            association: navigation.request?.target.association,
+            association: navigation.association,
         ))
     }
 
@@ -128,6 +128,14 @@ struct ReviewDetail: View {
                 discussion.changedVersion()
                 if let link = selection.link, let item = DiscussionItem(link: link) {
                     discussion.pendingLink = item
+                }
+                if navigation.openOutbox {
+                    navigation.openOutbox = false
+                    discussion.browse(.drafts)
+                }
+                if let target = navigation.inboxPlan {
+                    navigation.inboxPlan = nil
+                    discussion.openInbox(target)
                 }
                 draftAtSelection = summary.digest
             }

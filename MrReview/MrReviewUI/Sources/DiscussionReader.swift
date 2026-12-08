@@ -19,10 +19,15 @@ protocol DiscussionSession: AnyObject {
     func retry(_ retry: ImmediateRetry, reviewID: String) async throws -> ImmediateAnswers
     func clearance(_ reviewID: String) async throws -> ReviewClearance
     func previewBatch(_ reviewID: String, requestIDs: [String]) async throws -> ReviewBatch
+    func copied(_ batch: InboxCopy) async throws
     func refresh() async
 }
 
-extension ReviewSession: DiscussionSession {}
+extension ReviewSession: DiscussionSession {
+    func copied(_ batch: InboxCopy) async throws {
+        _ = try await inbox(.copied(batch))
+    }
+}
 
 extension EnvironmentValues {
     @Entry var discussionReader: DiscussionReader?

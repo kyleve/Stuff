@@ -8,14 +8,23 @@ struct CodeDiscussionView: View {
 
     var body: some View {
         NavigationStack(path: $code.path) {
-            List {
-                status
-                CodeDraftList(code: code)
-                privateQuestions
-                if let state = code.state {
-                    CodeDeliveryList(code: code, state: state)
+            ScrollViewReader { proxy in
+                List {
+                    status
+                    CodeDraftList(code: code)
+                    privateQuestions
+                    if let state = code.state {
+                        CodeDeliveryList(code: code, state: state)
+                    }
+                    discussions
                 }
-                discussions
+                .onAppear {
+                    if let id = code
+                        .deliveryFocus
+                    {
+                        proxy.scrollTo(id, anchor: .top); code.deliveryFocus = nil
+                    }
+                }
             }
             .navigationTitle("Code discussion")
             .refreshable { await code.refresh() }
@@ -66,7 +75,11 @@ struct CodeDiscussionView: View {
                 if !feedback.pending.isEmpty {
                     Link(
                         "Finish pending review on GitHub",
-                        destination: feedback.pending.first?.summary.url ?? id.url,
+                        destination: code.pendingFocus
+                            .flatMap { url in
+                                feedback.pending.contains { $0.summary.url == url } ? url : nil
+                            } ??
+                            feedback.pending.first?.summary.url ?? id.url,
                     )
                     Text(
                         "A review started elsewhere stays on GitHub. For a submission started here, inspect its delivery status below.",

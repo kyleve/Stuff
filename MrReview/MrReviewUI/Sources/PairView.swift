@@ -1,6 +1,7 @@
 import MrReviewAPI
 import MrReviewCore
 import SwiftUI
+import UIKit
 
 struct PairView: View {
     let connection: ReviewSession.Connection
@@ -203,11 +204,33 @@ struct ConnectionSettings: View {
                         }
                     }
                 }
+                if !session.recoveredText.isEmpty {
+                    Section("Recovered text") {
+                        Text(
+                            "These private copies came from checkouts that are no longer available. Copy anything you want to keep. Nothing here will be resent.",
+                        )
+                        ForEach(
+                            session.recoveredText.keys.sorted { $0.uuidString < $1.uuidString },
+                            id: \.self,
+                        ) { id in
+                            if let value = session.recoveredText[id] {
+                                RecoveredCopy(value: value) {
+                                    do { try await session.discardRecoveredText(id) }
+                                    catch { problem = explanation(error) }
+                                }
+                            }
+                        }
+                    }
+                }
                 if !queuedCode.isEmpty {
                     Section("Unsent GitHub drafts") {
                         DisclosureGroup("Saved text") {
                             ForEach(queuedCode, id: \.version) { draft in
-                                Text(verbatim: draft.anchor.label)
+                                if session.pullRegistrations?
+                                    .contains(draft.anchor.target.registration) == true
+                                {
+                                    Text(verbatim: draft.anchor.label)
+                                }
                                 Text(verbatim: draft.publicationBody).textSelection(.enabled)
                             }
                         }
@@ -242,6 +265,27 @@ struct ConnectionSettings: View {
             .navigationTitle("Connection")
             .toolbar { Button("Done") { dismiss() } }
         }
+    }
+}
+
+private struct RecoveredCopy: View {
+    let value: String
+    let discard: () async -> Void
+    @State private var confirming = false
+
+    var body: some View {
+        DisclosureGroup("Unsent text") {
+            Text(verbatim: value).textSelection(.enabled)
+            Button("Copy text") { UIPasteboard.general.string = value }
+            Button("Discard…", role: .destructive) { confirming = true }
+                .confirmationDialog(
+                    "Discard this local copy?",
+                    isPresented: $confirming,
+                    titleVisibility: .visible,
+                ) {
+                    Button("Discard text", role: .destructive) { Task { await discard() } }
+                }
+        }.buttonStyle(.borderless)
     }
 }
 

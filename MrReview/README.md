@@ -1,6 +1,14 @@
 # Mr Review
 
-Read GitHub pull requests and discuss Git-backed plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. A Swift service on the Mac reads one checkout. Keep review on that Mac or [connect a laptop over Tailscale](Tools/Tailscale.md). The service sends refresh hints over a WebSocket. Closing the app leaves the service running.
+Read GitHub pull requests and discuss Git-backed plans in a native iOS or Mac Catalyst app while the agent edits Markdown in Git. The Swift service on the mini reads the primary checkout and any additional standalone plans you choose to share. Keep review on that Mac or [connect a laptop over Tailscale](Tools/Tailscale.md). The service sends refresh hints over a WebSocket. Closing the app leaves the service running.
+
+## Start at Home
+
+Home groups work by who needs to act. Open a reply, request a batch, continue a stack or snooze one reason until later. **All reviews** also includes quiet reviews. See [how Home decides what to show](Tools/Inbox.md).
+
+Alerts are optional on each device. Enable them for direct replies, decisions, failures and due reminders. New activity waits for the next successful refresh when the app is closed or offline. A previously scheduled reminder can still fire offline. Open the app to check the current destination.
+
+The mini can [share another standalone checkout](Tools/README.md#share-another-standalone-checkout). Inspect the paired devices first. Each gets owner access to every selected plan. If a checkout disappears, copy unsent text from the recovery list before resetting the app.
 
 ## Read a pull request
 
@@ -57,7 +65,7 @@ For edits or publication, inspect the batch and send the approved reference to t
 
 Follow [the capture guide](../Plans/README.md#name-a-review-revision) to name a proposal. Open its timeline in the app, read the reason and compare any earlier version. The Mac resolves each requested version and its figures independently. The app aligns the two pinned sets of blocks by source and asset digest. An edit between unchanged passages stays together when a more precise pairing would be a guess. Large rewrites retain the full changed middle. You can always return to the draft.
 
-For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision ID --from BASE`. Omit the base for clean reading. A fresh checkout needs its own registration and pairing. The original Git entry and immutable IDs survive.
+For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision ID --from BASE`. Omit the base for clean reading. Register a separate checkout to keep its drafts and links distinct. The original Git entry and immutable IDs survive.
 
 ## Update and recover
 
