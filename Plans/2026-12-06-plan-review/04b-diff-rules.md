@@ -1,12 +1,17 @@
 # 04b — Set review criticality with inherited repository rules
 
-- **Status** outline
+- **Status** ready
 - **Depends on** [04a — Read a PR](04a-pr-reader.md)
 - **Shared context** [Matched before and after](README.md#review-a-pull-request) and [owner decision](README.md#configuration-decision)
 
 You are halfway through a diff. A dependency change deserves close inspection, the next edit needs an ordinary read, a manifest only needs a skim and a generated hash can wait. Keep them in place so the surrounding code still makes sense.
 
 [US-08, US-10 and US-12](README.md#user-stories) need [R-15, R-16, R-22 and R-25](README.md#requirements). Q-19 updates Q-12. Commit every reusable rule. Keep only temporary PR overrides local. Preserve the [scope boundaries](README.md#not-required-and-explicitly-avoided).
+
+## Review focus
+
+- [Keep light and dark](#keep-light-and-dark). Would the proposed exception leave the ordinary snapshots you expect to inspect?
+- [Read a mixed hunk](#read-a-mixed-hunk). Can you see why the version stayed open and recover exactly what folded?
 
 ## What the reviewer sees
 
@@ -21,7 +26,7 @@ Never sort or group files, hunks or lines by criticality. A mixed file can conta
 
 ## Which rules apply?
 
-Use the same directory convention throughout the repository. Propose one declarative `review.toml` per `.mrreview` directory. A missing file inherits. No repository setup is required to see a normal diff. The examples below illustrate possible preferences for #539.
+Use the same directory convention throughout the repository. Use one declarative `review.toml` per `.mrreview` directory. A missing file inherits. No repository setup is required to see a normal diff. The examples below illustrate possible preferences for #539.
 
 ### Repository defaults
 
@@ -54,6 +59,24 @@ path = '^Package\.swift$'
 criticality = "skim"
 ```
 
+### Keep light and dark
+
+For a different policy, fold snapshot PNGs first, then reopen the standard light and dark variants. Here is an independent example for Stuff’s iPhone and iPad filenames. An ordinary light snapshot often has **no** appearance suffix. The optional size class in this example covers the phone and tablet spellings in the checkout.
+
+```toml
+[[rules]]
+name = "Other snapshot variants"
+path = '(^|/)__Snapshots__/.*\.png$'
+criticality = "unimportant"
+
+[[rules]]
+name = "Inspect the standard pair"
+path = '(^|/)__Snapshots__/.*_(iPhone|iPad)(_(phone-compact-regular|tablet-regular-regular))?(_dark)?\.png$'
+criticality = "regular"
+```
+
+A file ending in `_iPhone.png` or `_iPhone_dark.png` stays open. Both `_iPhone_ax5.png` and `_iPhone_dark_ax3_contrast.png` fold. New naming conventions may need another exception. Show representative matches **and misses** before adopting the rule. These examples install no defaults. At `4e41c2fe9`, applying just these two patterns to the 990 tracked PNG paths under `__Snapshots__` would leave 563 open and fold 427. Reproduce by listing paths with `git ls-tree -r --name-only 4e41c2fe9` and counting the last matching rule per snapshot PNG. This measures filenames across the repository. The smaller #539 example uses different rules and counts only changed files.
+
 ### A narrower exception
 
 Suppose Where changes how it draws accessibility annotations. For future reviews, commit this file at `Where/WhereUI/SnapshotTests/.mrreview/review.toml`. It applies only within that subtree. The illustration above excludes this extra rule.
@@ -77,6 +100,12 @@ Applied to the same 105 files, this changes 88 Where images from folded to highl
 
 For example, a Where image can inherit **unimportant**, become **critical** in the nested file and be temporarily set to **skim** in one PR. Resetting that override restores **critical**. It never edits the shared file.
 
+## Read a mixed hunk
+
+![The version remains visible when its adjacent hash is folded. Expanding the hash reveals two more lines in the same change.](illustrations/mixed-hunk.svg)
+
+These are the AccessibilitySnapshot values at lines 9–10 in the [landed example](#reproduce-the-example), with shortened hashes and simplified labels. The two views have identical source coordinates. Keep one stable hunk for [progress](04d-incremental-review.md#what-comes-back-into-view) even when a rule opens just the version.
+
 ## Match files and individual edits
 
 Treat `path` and `content` as regular expressions. Search case-sensitively by default. Paths use forward slashes relative to the directory containing `.mrreview`. A path pattern can match a basename anywhere in that relative path. A leading `^` anchors at that scope. Require at least one pattern per rule. A path alone covers the file, including binary changes. Content narrows the match to changed source lines within the path scope. Strip diff markers, preserve source indentation and ignore unchanged context.
@@ -92,7 +121,7 @@ This choice affects presentation at the original position. Leave ambiguous repla
 
 ## Read the rules from a known revision
 
-Propose using the pinned PR **base tip** for configuration, including the actual parent of a stacked PR. The merge base still defines the patch. The head contains proposed changes. Read config blobs from the selected Git tree even when there is no checkout. Ignore dirty settings and other branches. Show which base supplied the active rules.
+Use the pinned PR **base tip** for configuration, including the actual parent of a stacked PR. The merge base still defines the patch. The head contains proposed changes. Read config blobs from the selected Git tree even when there is no checkout. Ignore dirty settings and other branches. Show which base supplied the active rules.
 
 Always show changes to root and nested `.mrreview` files in full, including deletions and renames. Label them as settings even in a filtered view. A PR adding a rule that hides itself must never silently change its own review. Offer a clearly labeled preview of the proposed settings, with the affected counts and examples. Leaving preview restores the active rules. If the reviewer cannot trust the selected base, allow reviewing with rules off. Never execute configuration, follow symlinks, fetch includes or let a setting change credentials, pairing, permissions, agent scope or publication.
 
@@ -103,7 +132,7 @@ Bound file size and matching work off the UI thread. For missing required input,
 Offer **Set criticality** on a file or selection. Prefill an escaped pattern, show its scope, preview matches and inspect the inheritance chain. Keep rule editing in a native sheet. Distinguish a temporary reveal of one fold from changing how matching edits are classified.
 
 - **Only this PR** saves a temporary override on the Mac. It can survive an app restart during that review. Clear it on reset or when the PR closes. Never promote it to a reusable private profile. Opening a fold in one window changes only that view.
-- **Repository rule** prepares a reviewable edit to the chosen root or nested file. Support adding, changing and removing rules while preserving unrelated settings. Show the exact path and proposed diff. Hand it to the ordinary authorized Git workflow for a commit. Without a writable checkout, offer a copyable patch. Distinguish proposed, committed and active settings. A preview or a local override never publishes anything.
+- **Repository rule** prepares a reviewable edit to the chosen root or nested file. Support adding, changing and removing rules while preserving unrelated settings. Show the exact path and proposed diff. Offer **Copy patch** with the expected source revision for the agent to check and apply through the ordinary authorized Git workflow. Even with a writable checkout, the app never writes the proposed settings. Distinguish proposed, committed and active settings. A preview or a local override never publishes anything.
 
 Propagate temporary overrides and resets through [sync](SYNC.md). Recompute both views even when Git tips are unchanged. Preserve the active reading anchor and explicit reveals. Test a stale offline override racing a reset. Require a fresh choice on conflict.
 
@@ -132,15 +161,22 @@ git diff -U0 e19c63f77^ e19c63f77 -- Package.resolved Package.swift
 
 With just the root rules, 99 of 105 files fold. Five files stay expanded. One file, `Package.swift`, gets a skim preview of both dependency declarations. Its two removals and two additions remain readable. In the lockfile, three hash replacements fold six changed lines. The two pre-1.0 version lines at line 10 are critical. Both version lines at line 82 stay regular. The pattern matches the version text regardless of package name.
 
-## Refinement and proof
+## Build in this order
 
-After 04a, refine the format, supported regex dialect, resource bounds and API against real comparisons. Document the convention and safe defaults in the tool guidance. Use small fixtures alongside #539. Retain matched captures with keyboard, VoiceOver and touch evidence.
+1. **Parse the pinned files on the mini.** Document a small TOML schema with the fields in the examples. Require unique names, a known level and at least one selector per rule. Reject unsupported fields or versions with a file and location. Use a data-only parser. Keep user comments and unknown text intact when proposing a change. If round-tripping is unsafe, explain the problem and offer the isolated snippet.
+2. **Bound the matcher.** Start with a regular expression subset supporting literals, classes, anchors, grouping, alternation, escapes in the examples and ordinary repetition. Reject backreferences and lookaround. Use a bounded non-backtracking engine or a killable worker with a hard deadline including compilation. Cancelling a Swift task alone cannot stop a synchronous match. Start trials at 64 KiB per file, 256 rules per file, 1 KiB per pattern and a one-second worker budget per changed file. Measure the large fixture and tune before release. On exhaustion or an undecodable path or line, keep affected material visible with a reason. Publish the exact dialect and budgets.
+3. **Project the original patch.** Pair replacement lines only within a uniquely aligned edit, including equal-length substitutions with unambiguous neighbors. Otherwise expose both runs. Return source intervals, reasons, original totals and failures keyed by comparison, settings tree, preview mode and override version. Cache by those inputs. Stream large results without applying a partial fold that might cover a later exception. Reuse the same intervals for search reveals, the map and later discussion.
+4. **Apply and explain.** Build the native controls above. Save overrides through a version-checked service operation. Keep a reset or close generation so a delayed write cannot recreate a deleted override. Disable rules and discard derived results to recover from a broken classifier. Preserve review state, explicit reveals and original data.
+
+## Acceptance and verification
+
+Run the [shared checks](README.md#how-to-build-and-check-each-pr-phase). Verify both TOML examples against actual 04a paths, including the standard light and dark pair and excluded variants. Use small fixtures alongside #539. Retain matched captures with keyboard, VoiceOver and touch evidence.
 
 - Compare the complete ordered path and line identities before classification and after expanding every fold. Exercise all four levels in one hunk and all pairs of old and new levels. Include a critical edit late in it and an open thread in omitted skim context. Verify nothing moves and regular neighbors retain their ordinary presentation.
 - Exercise no config, root only, the nested example, a deeper explicit reset, an unaffected sibling, overlapping rules and an override on just one of two PRs. Inspect the explanation on both devices. Reset, close and reopen. Delay a folded result until after reset without changing either commit. Verify it cannot reinstate the override and that no reusable settings remain outside Git.
 - Include a removed-only change, one matching side of a replacement, a cross-boundary rename, Unicode paths, a binary, a hidden open thread, an all-folded result and malformed or expensive rules. Preserve full access and sign-off blockers.
-- Change the base without moving the head, then propose a self-hiding rule on the head. Verify preview isolation, visible config changes, override invalidation and rejection of late responses. Inspect the proposed config patch before and after an authorized commit.
+- Change the base without moving the head, then propose a self-hiding rule on the head. Verify preview isolation, visible config changes, override invalidation and rejection of late responses. Copy a proposed patch with comments and unrelated settings present. Verify a clean checkout stays clean. Apply it in a disposable fixture and confirm that only the intended rule changes. Show the new behavior in preview and then as active when it reaches the base.
 
-## Resume point
+## Progress and resume
 
-December 6, 2026 · [Q-19](README.md#configuration-decision) sets the levels, original ordering and storage. The TOML shape and pinned-base policy are proposals. Expand after 04a supplies real comparison coordinates. No repository preferences or implementation are installed by this plan.
+December 7, 2026 · The mixed hunk and snapshot exception make [Q-19](README.md#configuration-decision) testable. See the [PR design decisions](README.md#designing-pr-review) for editing. No implementation or repository settings yet. After authorization and 04a, start with the parser and measure the matcher before shipping folds. Record each result, recovery check and publication here.
