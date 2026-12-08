@@ -107,3 +107,5 @@ Build `swift build --package-path MrReview/Portable --product mr-review-check` f
 ## Pull request descriptions
 
 `PullDescription` reads top-level Plan and Review focus sections. The service supplies a pinned comparison and bounded source reads. Only exact paths and verified source coordinates produce placements. At most 64 targets are inspected and long reasons are abbreviated. The reader keeps the full description. `PlanLibrary.proposal` verifies local named content and returns the inventory digest for separate publication verification.
+
+See [Review rules](ReviewRules.md) for the supported settings, limits and examples.
