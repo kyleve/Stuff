@@ -101,6 +101,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
 public enum PullQuery: Codable, Sendable {
     case validate(PullAssociation, reviewID: String)
     case code(PullDestination, CodeOperation)
+    case progress(ProgressQuery)
     case ruleVersion
     case rules(PullRead, preview: Bool)
     case override(PullRead, level: PullCriticality?, version: UUID)

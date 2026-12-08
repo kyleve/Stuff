@@ -71,7 +71,7 @@ extension PullGit {
     }
 }
 
-private enum UnifiedPatch {
+enum UnifiedPatch {
     // Limit the decoded response as well as input bytes. A tiny file with a
     // newline per byte can otherwise turn into millions of separate JSON rows.
     private static let maxRows = 25000

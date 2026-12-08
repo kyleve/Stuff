@@ -422,6 +422,22 @@ struct CatalogFixture {
     let association = try #require(plan.association)
     #expect(ReviewDestination(url: plan.url) == plan)
     try await library.checkAssociation(association, reviewID: plan.reviewID, token: token)
+    let documents = await library.documents
+    let revision = try documents.record(
+        series: Fixture.series,
+        request: documents.prepare(series: Fixture.series),
+        title: "Named review",
+        author: "Reviewer",
+        explanation: "Capture README.md before the next edit.",
+    )
+    let historical = ProgressReview.plan(ReviewDestination(
+        reviewID: plan.reviewID,
+        pageID: plan.pageID,
+        revision: revision.id,
+        association: association,
+    ))
+    #expect(try await !library.progress(historical, token: token).current)
+    #expect(try await library.progress(.plan(plan), token: token).current)
     let file = try #require(first.diff.files.first)
     let link = PullDestination(
         id: Fixture.id,
@@ -455,6 +471,9 @@ struct CatalogFixture {
         .boundPlan(repository: Fixture.repository, series: Fixture.series) == plan.reviewID)
     await #expect(throws: Access.stale) {
         try await library.checkAssociation(association, reviewID: plan.reviewID, token: token)
+    }
+    await #expect(throws: Access.stale) {
+        try await library.progress(historical, token: token)
     }
     let delayed = DiscussionMutation(
         action: .resolve(threadID: "old", expected: "old"),

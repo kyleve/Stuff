@@ -185,7 +185,7 @@ extension Library {
         return enabledSources.map(\.source).filter { !denied($0) }
     }
 
-    private func denied(_ source: PullRepository) -> Bool {
+    func denied(_ source: PullRepository) -> Bool {
         state.pulls?.denied?.contains(source.registration) == true ||
             pullObservations[source.registration]?.latest?.denied == true
     }

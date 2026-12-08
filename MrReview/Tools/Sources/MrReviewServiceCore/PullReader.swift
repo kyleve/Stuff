@@ -145,8 +145,11 @@ extension Library {
         let source = try pullSource(id: id, token: token)
         let metadata = try await pullMetadata(id: id, token: token)
         let pin = try await checkedPull(id, source, token) { try $0.capture(metadata) }
-        guard try await pullMetadata(id: id, token: token) == metadata else { throw Access.stale }
         let comparison = try await checkedPull(id, source, token) { try $0.save(pin) }
+        // Only the complete, freshly verified manifest can withdraw files.
+        // Opening a saved comparison must never move the current inventory.
+        guard try await pullMetadata(id: id, token: token) == metadata else { throw Access.stale }
+        try observePullProgress(pin, source: source, comparison: comparison)
         try await reconcileRuleChoices(pin, comparison: comparison, source: source, token: token)
         return try await present(pin, comparison: comparison, source: source, token: token)
     }

@@ -33,6 +33,9 @@ actor Library {
     var runningAnswer: RunningAnswer?
     let installation: Installation
     let pullDiscovery: PullDiscovery
+    let progressChecks = ProgressChecks()
+    var progressOperations = 0
+    var nextProgressSweep: Date?
     var ruleCache = RuleResultCache()
     var pullObservations: [UUID: PullObservation] = [:]
     private let fingerprint: String
@@ -81,6 +84,7 @@ actor Library {
         var next = state
         next.port = port
         try store.save(next)
+        try auditProgress(now: Date())
         listening = true
         try refresh()
     }
@@ -194,6 +198,7 @@ actor Library {
         if listening {
             reconcileAnswers(&next)
         }
+        try observePlanProgress(inventory, in: &next)
         try publish(next, inventory: inventory)
         scheduleAnswer()
         lastRefresh = Date()
@@ -221,6 +226,7 @@ actor Library {
         let digests = try answerDigests(proposed, inventory: inventory)
         next.inventory.observe(inventory, drafts: proposed.drafts, answers: digests)
         let changed = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor ||
+            next.progress?.version != state.progress?.version ||
             next.pulls?.version != state.pulls?.version
         try store.save(next)
         summaries = inventory
@@ -425,7 +431,7 @@ actor Library {
         return try HistoryPage(history.revisions, after: after)
     }
 
-    private func snapshot(series: String, revision: String?) throws -> SeriesSnapshot {
+    func snapshot(series: String, revision: String?) throws -> SeriesSnapshot {
         guard let revision else { return try documents.read(series: series) }
         do { return try documents.read(series: series, revision: revision) }
         catch { throw Access.missing }
@@ -493,7 +499,7 @@ actor Library {
         return asset
     }
 
-    private func preview(_ data: Data, metadata: ReviewAsset) async throws -> Asset {
+    func preview(_ data: Data, metadata: ReviewAsset) async throws -> Asset {
         switch metadata.mediaType {
             case "image/png", "image/jpeg", "image/gif", "image/webp", "image/heic":
                 try Raster.validate(data, mediaType: metadata.mediaType)

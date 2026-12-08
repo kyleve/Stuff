@@ -96,6 +96,20 @@ Substitute the returned pause ID in the last command **only after** inspecting t
 
 Resume checks the same registration and pause, validates the draft and history, and requires every earlier revision, discussion record, referenced evidence file and decision to remain intact. You can bring in a new verified revision. If another branch also changed discussion or decisions, preserve both copies, restore the registered records and handle new requests through the ordinary checked workflow. Never copy an apparent resolution into the registered conversation. A conflicting repair stays paused. After resuming, refresh both devices and reconcile any interrupted requests.
 
+## Resume a review
+
+The mini shares one owner’s whole-file decisions across paired devices. Only an explicit decision finishes a file or page. Marks, skips, bookmarks and one undo per review live in private service storage. They never change GitHub, plan comments or clearance. Reopening a file or editing a display rule leaves the decision intact.
+
+For code, the service compares both original paths, modes and complete Git blob identities. An identical rebase carries a decision forward. A change outside the displayed context can conservatively return a file to Remaining. A personal comparison shows changes to the old and new sides separately. Use the actual PR patch when commenting. For a plan, each page includes its Markdown and referenced figures. A named page can share a decision with its live counterpart when the inputs match. The raw Markdown patch has separate progress.
+
+After an interrupted read, inspect the full changed file. The last completed version remains available when its inputs are intact. An older visit arriving offline can reopen work only within that decision’s lifetime. Each device publishes one ordered bookmark per review. A newer location supersedes an older one independently of interruption evidence. Reopen the latest review if an earlier target is unavailable.
+
+### Retention and recovery
+
+The service deduplicates private evidence by SHA-256. Active decisions, undo and outstanding withdrawals keep their evidence. On startup it checks retained hashes, then rechecks changed files during use. Missing evidence returns work to Remaining. Inspect and mark the file again after restoring the necessary inputs. If storage is full, free space outside the service and retry. A failed save cannot establish a new decision.
+
+A sweep runs on startup and periodically during progress requests. It waits at least 30 days from observing that a private evidence blob has no remaining reference before removing it. Existing Git pins and drafts have separate lifetimes. A deliberate private registration reset erases decisions, undo, device positions and saved comparisons along with other private state. Preserve anything needed before resetting.
+
 ## Discuss a plan
 
 Adding a comment saves it to a readable file in the working checkout. Ask for an immediate answer or request a batch when you are ready. Neither posting nor answering commits, pushes or resolves the thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.
@@ -157,7 +171,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0009`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0010`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 

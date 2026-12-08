@@ -175,6 +175,30 @@ struct Listener: Sendable {
             case let .validate(association, reviewID):
                 try await library.checkAssociation(association, reviewID: reviewID, token: token)
                 return try Self.json(true)
+            case let .progress(action):
+                switch action {
+                    case .version: return try await Self.json(library.progressVersion(token: token))
+                    case let .read(review): return try await Self.json(library.progress(
+                            review,
+                            token: token,
+                        ))
+                    case let .write(request): return try await Self.json(library.writeProgress(
+                            request,
+                            token: token,
+                        ))
+                    case let .compare(target): return try await Self.json(library.compareProgress(
+                            target,
+                            token: token,
+                        ))
+                    case let .image(target, part, side):
+                        let asset = try await library.progressImage(
+                            target,
+                            part: part,
+                            side: side,
+                            token: token,
+                        )
+                        return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
+                }
             case .ruleVersion: return try await Self.json(library.ruleVersion(token: token))
             case let .rules(target, preview):
                 return try await Self.json(library.pullRules(
