@@ -44,6 +44,21 @@ struct PullFeed: View {
         .onChange(of: reader.splitPreferred) { _, enabled in reader.setSplit(wide && enabled) }
         .safeAreaInset(edge: .top, spacing: 0) { strip }
         .toolbar { PullToolbar(reader: reader, wide: wide) }
+        .sheet(item: $reader.explaining) { PullRuleExplanation(reader: reader, target: $0) }
+        .sheet(isPresented: $reader.previewing) { PullRulePreviewView(reader: reader) }
+        .alert(
+            "File override",
+            isPresented: Binding(
+                get: { reader.overrideFailure != nil },
+                set: {
+                    if !$0 {
+                        reader.overrideFailure = nil
+                    }
+                },
+            ),
+        ) {
+            Button("OK") { reader.overrideFailure = nil }
+        } message: { Text(reader.overrideFailure ?? "") }
         .sheet(isPresented: $reader.filesOpen) { PullFileList(reader: reader) }
         .sheet(isPresented: $reader.focusOpen) {
             NavigationStack {
@@ -91,8 +106,12 @@ struct PullFeed: View {
         switch entry.kind {
             case .header:
                 PullFileHeader(reader: reader, file: file)
+            case .checking:
+                ProgressView("Checking review rules")
+                    .padding()
+                    .task { await reader.readRules(file.id) }
             case .hidden:
-                Button("Show file outside focus") { reader.reveal(file.id) }.padding(.horizontal)
+                PullGap(reader: reader, file: file, row: nil)
             case .image:
                 SnapshotComparison(reader: reader, file: file) { try await image(file.id, $0) }
                     .padding()
@@ -106,8 +125,7 @@ struct PullFeed: View {
                     }
             case let .line(row):
                 if row.omitted > 0 {
-                    Button("Show \(row.omitted) rows outside focus") { reader.reveal(file.id) }
-                        .padding()
+                    PullGap(reader: reader, file: file, row: row)
                 } else {
                     PullCodeRow(reader: reader, row: row)
                 }
@@ -135,6 +153,19 @@ private struct PullToolbar: ToolbarContent {
                     .disabled(!reader.only && !reader.review.focus
                         .contains { $0.fileID != nil && $0.issue == nil })
                     .keyboardShortcut("f", modifiers: [.command, .shift])
+                if reader.rules != nil {
+                    Section("Base rules · \(reader.review.diff.base.prefix(8))") {
+                        Button(
+                            reader.showEverything ? "Restore folds" : "Show everything",
+                            action: reader.toggleEverything,
+                        )
+                        Button(
+                            reader.usingRules ? "Turn rules off" : "Turn rules on",
+                            action: reader.toggleRules,
+                        )
+                        Button("Preview head rules") { reader.previewing = true }
+                    }
+                }
                 ShareLink("Share this comparison", item: reader.destination().url)
                 Link("Open on GitHub", destination: reader.review.metadata.summary.id.url)
             } label: { Label("Review options", systemSymbol: .ellipsisCircle) }

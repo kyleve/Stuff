@@ -29,6 +29,7 @@ actor Library {
     var runningAnswer: RunningAnswer?
     let installation: Installation
     let pullDiscovery: PullDiscovery
+    var ruleCache = RuleResultCache()
     var pullObservations: [UUID: PullObservation] = [:]
     private let fingerprint: String
     private let remote: ReviewServer?

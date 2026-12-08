@@ -234,7 +234,7 @@ final class Control: Sendable {
         do {
             let reply: Reply
             do {
-                let data = try Self.receive(from: fd, limit: 16384)
+                let data = try Self.receive(from: fd, limit: 384 * 1024)
                 let envelope = try JSONDecoder().decode(Envelope.self, from: data)
                 guard envelope.build == ReviewBuild.id else {
                     throw HostProblem(

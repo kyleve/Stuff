@@ -30,6 +30,16 @@ struct PullDetail: View {
                     },
                 )
                 .id(ObjectIdentifier(reader))
+                .task(id: session.ruleRefresh) {
+                    let current = session.ruleRefresh
+                    guard reader.lastRuleRefresh != current else { return }
+                    if reader.lastRuleRefresh != nil {
+                        await reader.invalidateRules()
+                    }
+                    if !Task.isCancelled {
+                        reader.lastRuleRefresh = current
+                    }
+                }
                 .safeAreaInset(edge: .top) { status(reader) }
             } else if loading || (reader == nil && failure == nil) {
                 ProgressView("Opening pull request")
@@ -106,7 +116,7 @@ struct PullDetail: View {
             opened = token
             readAt = Date()
             if reader?.review != value {
-                reader = PullReader(value, pinned: target)
+                reader = PullReader(value, pinned: target, rules: .live(session, review: value))
             }
         } catch {
             guard !Task.isCancelled, token == request else { return }

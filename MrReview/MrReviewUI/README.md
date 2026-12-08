@@ -20,6 +20,12 @@ The strip follows the visible passage. Its width estimates changed lines per fil
 
 For a static snapshot, compare both images at the same scale, flip between them or move the overlay divider. Pinch or use the zoom buttons, then drag either enlarged image to pan both. **Fit** restores the original framing. In the overlay, ⌥− and ⌥= adjust the divider. **Pixel difference** compares 16-bit premultiplied sRGB pixels at native size. The reader flags matching translucent pixels because ImageIO can round their colors before comparison. Bright pixels changed, stripes mark areas present on only one side and unchanged pixels are dim. A missing side cannot establish equality. Rotated, animated or oversized images can be unavailable.
 
+## Review criticality
+
+The mini reads inherited \`.mrreview/review.toml\` settings from the comparison’s base. A critical edit has a label and highlight. Regular edits keep their context, skim previews trim context, and unimportant edits fold in place. Focus questions, unavailable inputs and settings changes stay discoverable. Open one fold locally or use **Show everything** to reveal the comparison. **Turn rules off** drops the classifications in this window.
+
+Open a file’s level menu for a temporary change across paired devices. **Reset to repository rules** restores the inherited decisions. The app asks before removing critical highlights. Use **Why this rule?** on a file, fold or line number to inspect both sides, then describe a reusable change and copy a request to your agent. The request includes the pinned example. Copying sends nothing. **Preview head rules** compares the base and proposed settings without temporary overrides or changes to the reader.
+
 ## Discuss a plan
 
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.

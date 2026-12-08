@@ -6,6 +6,7 @@ import MrReviewDocuments
 /// the library actor. Retirement and device revocation must work during a fetch.
 final class PullWork: Sendable {
     private let queue = DispatchQueue(label: "com.stuff.mrreview.git")
+    let ruleTrees = RuleTreeCache()
     let transfer: any PullGitTransfer
 
     init(transfer: any PullGitTransfer = GitHubTransfer()) {
@@ -44,7 +45,8 @@ struct PinnedPull: Codable, Sendable {
     }
 }
 
-private struct PullFiles: Sendable {
+struct PullFiles: Sendable {
+    let ruleTrees: RuleTreeCache
     let directory: URL
     let git: PullGit
 
@@ -111,6 +113,7 @@ extension Library {
         let root = installation.generation.appending(path: "pulls")
             .appending(path: source.registration.uuidString)
         return PullFiles(
+            ruleTrees: pullWork.ruleTrees,
             directory: root.appending(path: "reviews"),
             git: PullGit(
                 root: root.appending(path: "objects.git"),
@@ -122,7 +125,7 @@ extension Library {
 
     /// Recheck even a failed operation. Its error can disclose information
     /// about a repository that was retired while the caller was suspended.
-    private func checkedPull<T: Sendable>(
+    func checkedPull<T: Sendable>(
         _ id: PullID,
         _ source: PullRepository,
         _ token: String?,
@@ -144,6 +147,7 @@ extension Library {
         let pin = try await checkedPull(id, source, token) { try $0.capture(metadata) }
         guard try await pullMetadata(id: id, token: token) == metadata else { throw Access.stale }
         let comparison = try await checkedPull(id, source, token) { try $0.save(pin) }
+        try await reconcileRuleChoices(pin, comparison: comparison, source: source, token: token)
         return try await present(pin, comparison: comparison, source: source, token: token)
     }
 

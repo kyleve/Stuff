@@ -20,6 +20,8 @@ actor PullDiscovery {
         let number: Int
     }
 
+    private var ruleChecks: [Target: Task<GitHubPulls.RuleStatus, Error>] = [:]
+    private var ruleSnapshots: [Target: (GitHubPulls.RuleStatus, ContinuousClock.Instant)] = [:]
     private var probes: [Target: Task<Void, Error>] = [:]
     private var verifiedUntil: [Target: ContinuousClock.Instant] = [:]
     private let github: GitHubPulls
@@ -56,6 +58,10 @@ actor PullDiscovery {
     }
 
     private func invalidate(_ registration: UUID) {
+        ruleSnapshots = ruleSnapshots.filter { $0.key.registration != registration }
+        for (key, task) in ruleChecks where key.registration == registration {
+            task.cancel()
+        }
         verifiedUntil = verifiedUntil.filter { $0.key.registration != registration }
         for (key, task) in probes where key.registration == registration {
             task.cancel()
@@ -90,9 +96,53 @@ actor PullDiscovery {
         verifiedUntil[target] = .now.advanced(by: .seconds(30))
     }
 
+    func ruleStatus(
+        _ enabled: EnabledRepository,
+        number: Int,
+        fresh: Bool,
+    ) async throws -> GitHubPulls.RuleStatus {
+        let key = Target(registration: enabled.source.registration, number: number)
+        if !fresh, let (status, deadline) = ruleSnapshots[key], deadline > .now {
+            return status
+        }
+        if !fresh, let task = ruleChecks[key] {
+            let status = try await task.value
+            guard !task.isCancelled else { throw Access.stale }
+            return status
+        }
+        ruleChecks[key]?.cancel()
+        ruleSnapshots[key] = nil
+        let task = Task { [github] in try await Self.run { try github.ruleStatus(
+            enabled,
+            number: number,
+        ) } }
+        ruleChecks[key] = task
+        defer {
+            if ruleChecks[key] == task {
+                ruleChecks[key] = nil
+            }
+        }
+        do {
+            let status = try await task.value
+            guard !task.isCancelled else { throw Access.stale }
+            ruleSnapshots[key] = (status, .now.advanced(by: .seconds(30)))
+            return status
+        } catch {
+            if !task.isCancelled {
+                invalidate(enabled.source.registration)
+            }
+            throw error
+        }
+    }
+
     func listing(_ enabled: EnabledRepository) async throws -> GitHubPulls.Inventory {
         do {
-            return try await Self.run { [github] in try github.open(enabled) }
+            let inventory = try await Self.run { [github] in try github.open(enabled) }
+            // An inventory can span many pages. Do not install an earlier
+            // page over a newer, targeted check made while fetching the rest.
+            ruleSnapshots = ruleSnapshots
+                .filter { $0.key.registration != enabled.source.registration }
+            return inventory
         } catch {
             invalidate(enabled.source.registration)
             throw error
@@ -145,7 +195,7 @@ extension Library {
             .sorted { $0.source.name < $1.source.name }
     }
 
-    private func enabled(_ name: String) throws -> EnabledRepository {
+    func enabled(_ name: String) throws -> EnabledRepository {
         guard !isStopped, PullID.validRepository(name),
               let source = state.pulls?.repositories[name.lowercased()]
         else { throw Access.missing }
@@ -212,9 +262,11 @@ extension Library {
         }
         let pending = Task {
             do {
+                let before = state.ruleOverrides ?? [:]
                 let result = try await pullDiscovery.listing(enabled)
                 // Retirement or a failed permission check can supersede this read.
                 guard !Task.isCancelled else { return }
+                try reconcileRuleLifetimes(result, source: enabled.source, before: before)
                 try rememberPullAssociations(result.associations, source: enabled.source)
                 record(PullListing(repository: enabled.source, pulls: result.pulls, issue: nil))
             } catch {
@@ -239,7 +291,7 @@ extension Library {
         notify(changed: previous != listing)
     }
 
-    private func handleDenial(_ error: any Error, source: PullRepository) {
+    func handleDenial(_ error: any Error, source: PullRepository) {
         guard let current = enabledSources.first(where: { $0.source == source }) else { return }
         if error is GitHubPulls.AccountChanged {
             // Every registration using the old account is affected, including
@@ -316,6 +368,11 @@ extension Library {
         catalog.version = UUID()
         var next = state
         next.pulls = catalog
+        let active = Set(catalog.repositories.values.map(\.source.registration))
+        next.ruleOverrides = next.ruleOverrides?.filter { active.contains($0.key.registration) }
+        if next.ruleOverrides != state.ruleOverrides {
+            next.ruleVersion = UUID()
+        }
         try publish(next, inventory: summaries)
     }
 
@@ -323,6 +380,7 @@ extension Library {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         switch command {
+            case let .rules(command): return try await performRules(command)
             case .list:
                 return try encoder.encode(enabledSources.map(\.source))
             case let .enable(name):
@@ -485,12 +543,14 @@ enum PullCatalogCommand: Codable, Sendable {
     case list
     case enable(String)
     case retire(String)
+    case rules(PullRuleCommand)
     case read(PullID)
     case plan(PlanAction, String, String, String?)
 
     var needsScan: Bool {
         switch self {
             case .list, .retire, .enable, .plan(.retire, _, _, _): false
+            case .rules: false
             case .read, .plan: true
         }
     }

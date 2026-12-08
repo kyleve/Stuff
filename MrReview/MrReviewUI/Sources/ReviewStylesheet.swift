@@ -51,6 +51,8 @@ struct MrReviewStylesheet: BStylesheet {
         var touchHeight: CGFloat = 34
         var minimumSplitWidth: CGFloat = 820
         var imageHeight: CGFloat = 380
+        var critical = Color.orange.opacity(0.2)
+        var thumbnailHeight: CGFloat = 120
         var added = Color.green.opacity(0.13)
         var removed = Color.red.opacity(0.13)
         var gutter: CGFloat = 48

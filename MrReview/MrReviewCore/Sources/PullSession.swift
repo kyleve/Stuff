@@ -17,6 +17,9 @@ extension ReviewSession {
         guard sourceRead == read else { return }
         pullRegistrations = current
         pullRefresh = UUID()
+        let data = try await grant.transport.pull(.ruleVersion)
+        guard generation == epoch, sourceRead == read else { return }
+        ruleRefresh = try JSONDecoder().decode(UUID.self, from: data)
     }
 
     private func deny(_ registration: UUID?, grant: Grant, epoch: UUID) async throws {
@@ -32,7 +35,7 @@ extension ReviewSession {
         try await store.removePullSource(registration, scope: grant.scope)
     }
 
-    private func pullBytes(_ query: PullQuery, registration: UUID?) async throws -> Data {
+    func pullBytes(_ query: PullQuery, registration: UUID?) async throws -> Data {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
         do {
@@ -303,7 +306,7 @@ extension ReviewSession {
 }
 
 extension PullReview {
-    fileprivate func target(_ fileID: String) -> PullRead {
+    func target(_ fileID: String) -> PullRead {
         PullRead(
             id: metadata.summary.id,
             registration: repository.registration,

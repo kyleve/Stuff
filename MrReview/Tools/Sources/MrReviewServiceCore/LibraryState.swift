@@ -127,6 +127,8 @@ struct LibraryState: Codable, Equatable {
     let checkout: String
     var port: Int
     var pulls: PullCatalog?
+    var ruleVersion: UUID?
+    var ruleOverrides: [RuleScope: RuleOverrides]?
     var registrations: [String: Registration] = [:]
     var inventory = InventoryHistory()
     var grants: [DeviceGrant] = []

@@ -67,6 +67,12 @@ struct GitHubPulls: Sendable {
         let headRefOid: String
         let body: String
         let stack: Stack?
+        struct Timeline: Decodable {
+            struct Event: Decodable { let id: String }
+            let nodes: [Event]
+        }
+
+        let timelineItems: Timeline?
 
         func summary(in source: PullRepository) throws -> PullSummary {
             guard repository.id == source.id, number > 0, !baseRefName.isEmpty,
@@ -216,7 +222,30 @@ struct GitHubPulls: Sendable {
         }
     }
 
+    /// The latest close survives a close/reopen between polls, even when both
+    /// tips are identical. Never accept an edit from the previous lifetime.
+    private static let closure = "timelineItems(last:1,itemTypes:[CLOSED_EVENT]) { nodes { ... on ClosedEvent { id } } }"
+
+    struct RuleStatus: Equatable, Sendable {
+        let summary: PullSummary
+        let closure: String?
+    }
+
+    func ruleStatus(_ enabled: EnabledRepository, number: Int) throws -> RuleStatus {
+        guard number > 0 else { throw Access.invalid }
+        let fields = "pullRequest(number:\(number)) { \(Self.fields) \(Self.closure) }"
+        let result = try request(name: enabled.source.name, expected: enabled, fields: fields)
+        guard let pull = result.repository.pullRequest, pull.number == number,
+              let timeline = pull.timelineItems,
+              timeline.nodes.count <= 1 else { throw Access.unavailable }
+        return try RuleStatus(
+            summary: pull.summary(in: enabled.source),
+            closure: timeline.nodes.first?.id,
+        )
+    }
+
     struct Inventory: Sendable {
+        let lifetimes: [Int: RuleStatus]
         let pulls: [PullSummary]
         let associations: PullAssociations
     }
@@ -224,7 +253,7 @@ struct GitHubPulls: Sendable {
     func open(_ enabled: EnabledRepository) throws -> Inventory {
         let fields = """
         pullRequests(first:100,after:$after,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}) {
-          \(Self.pagination) nodes { \(Self.fields) }
+          \(Self.pagination) nodes { \(Self.fields) \(Self.closure) }
         }
         """
         let pulls: [Pull] = try collect { cursor in
@@ -245,7 +274,13 @@ struct GitHubPulls: Sendable {
         for (pull, row) in zip(pulls, rows) {
             associations.merge(PullDescription(pull.body).associations(id: row.id)) { $0.union($1) }
         }
-        return Inventory(pulls: rows, associations: associations)
+        var lifetimes = [Int: RuleStatus]()
+        for (pull, row) in zip(pulls, rows) {
+            if let events = pull.timelineItems?.nodes {
+                lifetimes[pull.number] = RuleStatus(summary: row, closure: events.first?.id)
+            }
+        }
+        return Inventory(lifetimes: lifetimes, pulls: rows, associations: associations)
     }
 
     private struct Membership: Equatable {

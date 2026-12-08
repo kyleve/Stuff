@@ -19,3 +19,7 @@ Owner requests pin the assignment and conversation the reviewer saw. A batch ref
 A pull request opens with `PullReviewStart`. Its first page pins the repository registration, PR and comparison. Follow `PullInventory.next` with the files query until it returns nil. A changed comparison, repeated file, missing page or lost authorization leaves the review incomplete. Only expose the assembled inventory after the final page. Request text and images separately by file handle. Git paths can contain arbitrary bytes or differ only in Unicode normalization.
 
 Run `swift test --package-path MrReview/API` for route checks.
+
+## Review rules
+
+Paired devices read a versioned classification for one pinned file and can set or clear a temporary override with its expected version. An independent head preview ignores overrides. The mini reads only bounded Git blobs. See [the supported settings and matcher](../Portable/ReviewRules.md). The service broadcasts changes and the app compares the aggregate rule version on refresh.

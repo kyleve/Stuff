@@ -1,0 +1,180 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewUI
+import Testing
+
+@MainActor
+struct PullRuleReaderTests {
+    let example = PullRuleExample()
+
+    @Test func mixedHunkFoldsOnlyTheHashAndRestoresOriginalCoordinates() throws {
+        let reader = example.reader()
+        let file = example.file.id
+        reader.setSplit(true)
+        let split = try #require(reader.projections[file]?.rows)
+        let gap = try #require(split.first { $0.omitted > 0 })
+        #expect(gap.hiddenEdits == 2)
+        #expect(split.last?.level == .critical)
+        reader.reveal(gap)
+        reader.setSplit(false)
+        let expanded = try #require(reader.projections[file]?.rows)
+        #expect(expanded.allSatisfy { $0.omitted == 0 })
+        #expect(expanded.map(\.id) == PullRow.aligned(example.patch, split: false).map(\.id))
+    }
+
+    @Test func focusedHashRevealsItsPairAndCountsCriticalVersionsOutsideFocus() {
+        let focus = PullFocus(
+            reason: "Why did this hash change?",
+            fileID: example.file.id,
+            side: .new,
+            lines: 9 ... 9,
+            issue: nil,
+        )
+        let result = PullProjection(
+            patch: example.patch,
+            split: false,
+            focus: [focus],
+            only: true,
+            target: nil,
+            rules: example.result().classification,
+        )
+        #expect(result.rows.contains { $0.before?.old == 9 && $0.omitted == 0 })
+        #expect(result.rows
+            .contains { $0.after?.new == 9 && $0.focused && $0.level == .unimportant })
+        #expect(result.rows.reduce(0) { $0 + $1.hiddenCritical } == 2)
+    }
+
+    @Test func settingsAndExplicitRevealSurviveFiltering() throws {
+        let reader = example.reader()
+        let file = example.file.id
+        reader.toggleFocus()
+        #expect(reader.isHidden(file))
+        reader.toggleEverything()
+        #expect(!reader.isHidden(file))
+        reader.toggleEverything()
+        #expect(reader.isHidden(file))
+        reader.install(example.result(.unimportant, settings: true), file: file)
+        #expect(!reader.isHidden(file))
+        let rows = try #require(reader.projections[file]?.rows)
+        #expect(rows.allSatisfy { $0.omitted == 0 })
+    }
+
+    @Test func staleOverrideChoiceAndLateReadCannotUndoReset() async throws {
+        let reader = example.reader()
+        let file = example.file.id
+        let base = try #require(reader.decisions[file])
+        await reader.saveLevel(.unimportant, file: file, expected: base.version)
+        #expect(reader.isHidden(file))
+        let applied = try #require(reader.decisions[file])
+        await reader.saveLevel(nil, file: file, expected: applied.version)
+        await reader.saveLevel(.unimportant, file: file, expected: applied.version)
+        #expect(reader.overrideFailure != nil)
+        #expect(!reader.isHidden(file))
+        let fresh = example.result()
+        var late: PullReader?
+        let service = PullRuleService(read: { _ in
+            late?.install(fresh, file: file)
+            return example.result(.unimportant)
+        }, write: { _, _, _ in fresh }, preview: { .init() })
+        let delayed = PullReader(example.review, rules: service)
+        late = delayed
+        await delayed.readRules(file)
+        #expect(delayed.decisions[file] == fresh)
+        late = nil
+    }
+
+    @Test func skimKeepsTheEditAndNearestContextOnBothSides() {
+        let lines = (1 ... 7).map { n in
+            PullLine(
+                kind: n == 4 ? .addition : .context,
+                old: n == 4 ? nil : n,
+                new: n,
+                text: String(n),
+            )
+        }
+        let source = PullPatch(file: example.file, lines: lines, issue: nil)
+        let result = PullProjection(
+            patch: source,
+            split: false,
+            focus: [],
+            only: false,
+            target: nil,
+            rules: example.result(.skim).classification,
+        )
+        #expect(result.rows.filter { $0.omitted == 0 }.compactMap { $0.after?.new } == [3, 4, 5])
+        #expect(result.rows.filter { $0.omitted != 0 }.map(\.omitted) == [2, 2])
+    }
+
+    @Test func loweringAndResettingCountOnlyHighlightsThatDisappear() {
+        let result = example.result()
+        #expect(result.highlightCount(nil) == 2)
+        #expect(result.highlightCount(.critical) == 4)
+        #expect(result.highlightCount(.skim) == 0)
+    }
+
+    @Test func overlappingRefreshRetainsBothPendingFiles() async {
+        let current = example.result()
+        let stale = example.result(.unimportant)
+        var interrupt: PullReader?
+        let service = PullRuleService(read: { _ in
+            if let reader = interrupt {
+                interrupt = nil
+                await reader.invalidateRules()
+                return stale
+            }
+            return current
+        }, write: { _, _, _ in current }, preview: { .init() })
+        let reader = PullReader(PullReaderTests().review, rules: service)
+        interrupt = reader
+        for file in reader.review.diff.files {
+            reader.reads[file.id] = UUID()
+        }
+        await reader.invalidateRules()
+        for file in reader.review.diff.files {
+            #expect(reader.decisions[file.id] == current)
+            #expect(!reader.rulesPending(file.id))
+        }
+    }
+
+    @Test func contentOnlyFoldExplainsTheHashEvenWhenItsPathIsRegular() throws {
+        let source = example.result().classification
+        let hash = try #require(source.ranges.first)
+        let rules = PullClassification(
+            level: .unimportant,
+            file: source.file,
+            ranges: [hash],
+            settings: false,
+            warnings: [],
+            criticalCount: 0,
+            foldedCount: 1,
+            changedCount: 1,
+        )
+        #expect(rules.file.presentation == .regular)
+        #expect(rules.foldReason == "Generated revision identifiers")
+        #expect(rules.examples == [hash])
+    }
+
+    @Test func requestIncludesOriginalCoordinateAndRuleWithoutChangingTheReader() throws {
+        let reader = example.reader()
+        let file = example.file
+        let result = try #require(reader.decisions[file.id])
+        let target = PullRuleTarget(file: file.id, side: .old, line: 9)
+        let text = target.request(
+            "Keep this variant",
+            review: reader.review,
+            file: file,
+            result: result,
+        )
+        #expect(text.contains("Package.resolved · old line 9"))
+        #expect(text.contains(".mrreview/review.toml line 4"))
+        #expect(text.contains("Lockfile hashes"))
+        let route = try #require(text.split(separator: "\n").last)
+        let url = try #require(URL(string: String(route)))
+        #expect(PullDestination(url: url) == reader.destination(
+            file.id,
+            side: .old,
+            lines: 9 ... 9,
+        ))
+        #expect(reader.decisions[file.id] == result)
+    }
+}

@@ -5,6 +5,18 @@
 
     public enum PullSnapshots: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
+            SnapshotCase(name: "RulesFolded", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPadFullContent],
+                layoutTraits: [.tabletPortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) {
+                PullRuleExample().sample(expanded: false)
+            }
+            SnapshotCase(name: "RulesExpanded", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPadFullContent],
+                layoutTraits: [.tabletPortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) {
+                PullRuleExample().sample(expanded: true)
+            }
             SnapshotCase(name: "Unified", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

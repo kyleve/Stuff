@@ -17,6 +17,9 @@ private final class TestVault: PairingVault {
 
 private actor Script: ReviewTransport {
     func pull(_ query: PullQuery) async throws -> Data {
+        if case .ruleVersion = query {
+            return try JSONEncoder().encode(UUID())
+        }
         guard case .sources = query else { throw ReviewClientError.unavailable }
         return try JSONEncoder().encode([PullRepository]())
     }

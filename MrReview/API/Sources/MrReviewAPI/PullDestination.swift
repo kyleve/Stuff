@@ -89,9 +89,14 @@ public struct PullDestination: Hashable, Codable, Sendable {
     }
 }
 
-/// The paired endpoint accepts only these reads. Setup stays on the local command socket.
+/// Repository setup stays on the local command socket. Paired devices may change private review
+/// state.
 public enum PullQuery: Codable, Sendable {
     case validate(PullAssociation, reviewID: String)
+    case ruleVersion
+    case rules(PullRead, preview: Bool)
+    case override(PullRead, level: PullCriticality?, version: UUID)
+    case preview(PullDestination)
     case sources
     case listings
     case open(PullID)
@@ -128,5 +133,27 @@ public struct PullAssociation: Codable, Hashable, Sendable {
         self.series = series
         self.checksum = checksum
         self.revision = revision
+    }
+}
+
+public struct PullRuleResult: Codable, Hashable, Sendable {
+    public let classification: PullClassification
+    public let tree: String
+    public let version: UUID
+    public let override: PullCriticality?
+    public let suspended: String?
+
+    public init(
+        classification: PullClassification,
+        tree: String,
+        version: UUID,
+        override: PullCriticality?,
+        suspended: String?,
+    ) {
+        self.classification = classification
+        self.tree = tree
+        self.version = version
+        self.override = override
+        self.suspended = suspended
     }
 }

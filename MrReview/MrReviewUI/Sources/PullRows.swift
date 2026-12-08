@@ -18,6 +18,11 @@ struct PullRow: Identifiable {
     var focused = false
     var selected = false
     var omitted = 0
+    var omission: String?
+    var reveals = Set<PullPosition>()
+    var hiddenEdits = 0
+    var hiddenCritical = 0
+    var level: PullCriticality?
 
     var id: PullPosition {
         if let n = before?.old {
@@ -93,7 +98,16 @@ struct PullProjection {
     let jump: PullPosition?
     let byID: [PullPosition: Int]
 
-    init(patch: PullPatch, split: Bool, focus: [PullFocus], only: Bool, target: PullDestination?) {
+    init(
+        patch: PullPatch,
+        split: Bool,
+        focus: [PullFocus],
+        only: Bool,
+        target: PullDestination?,
+        rules: PullClassification? = nil,
+        expanded: Bool = false,
+        revealed: Set<PullPosition> = [],
+    ) {
         var all = PullRow.aligned(patch, split: split)
         total = all.count
         hunks = all.last?.hunk ?? 0
@@ -143,40 +157,14 @@ struct PullProjection {
         } else {
             self.jump = jump
         }
-        var visible: [PullRow] = []
-        if only, !whole {
-            var keep = Set(all.indices.filter { all[$0].focused || all[$0].selected })
-            // In unified mode a replacement spans consecutive deletions
-            // and additions. Keep both sides without widening the mark.
-            var i = 0
-            while i < all.count {
-                let start = i
-                while i < all.count,
-                      all[i].before?.kind == .deletion || all[i].after?.kind == .addition
-                {
-                    i += 1
-                }
-                if i == start {
-                    i += 1; continue
-                }
-                if (start ..< i).contains(where: keep.contains) {
-                    keep.formUnion(start ..< i)
-                }
-            }
-            for row in all {
-                if !keep.contains(row.ordinal) {
-                    if visible.last?.omitted == 0 || visible.isEmpty {
-                        visible.append(row)
-                    }
-                    visible[visible.count - 1].omitted += 1
-                } else {
-                    visible.append(row)
-                }
-            }
-        } else {
-            visible = all
-        }
-        rows = visible
+        rows = PullRow.presented(
+            all,
+            rules: rules,
+            only: only,
+            whole: whole,
+            expanded: expanded,
+            revealed: revealed,
+        )
         byID = Dictionary(
             rows.enumerated().map { ($0.element.id, $0.offset) },
             uniquingKeysWith: { a, _ in a },

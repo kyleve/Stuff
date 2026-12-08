@@ -13,6 +13,10 @@ struct PullCodeRow: View {
                     .padding(.vertical, style.mark.inset)
                     .padding(.horizontal, style.diff.margin).foregroundStyle(style.mark.tint)
             }
+            if row.level == .critical {
+                Button("Critical · Why this rule?") { reader.explaining = row.coordinate }
+                    .font(.callout.bold()).padding(.horizontal, style.diff.margin)
+            }
             if row.before?.kind == .header || row.before?.kind == .note {
                 Text(verbatim: row.before?.text ?? "").foregroundStyle(.secondary)
                     .padding(.horizontal)
@@ -29,7 +33,8 @@ struct PullCodeRow: View {
         .font(style.reader.code)
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(!row.focused ? Color.clear : style.mark.fill)
+        .background(row.level == .critical ? style.diff.critical : row.focused ? style.mark
+            .fill : Color.clear)
         .overlay(alignment: .leading) {
             if row.selected || row.focused {
                 Rectangle().fill(row.selected ? style.diff.marker : style.mark.tint)
@@ -63,6 +68,11 @@ struct PullCodeRow: View {
         Group {
             if let value {
                 Menu {
+                    if reader.classification(row.file) != nil {
+                        Button("Why this rule?") {
+                            reader.explaining = .init(file: row.file, side: side, line: value)
+                        }
+                    }
                     ShareLink(
                         "Share this line",
                         item: reader.destination(row.file, side: side, lines: value ... value).url,

@@ -11,6 +11,7 @@ struct SnapshotViewer: View {
 
     let before: SnapshotImage?
     let after: SnapshotImage?
+    var compact = false
     @State private var mode = Mode.pair
     @State private var old = false
     @State private var split = 0.5
@@ -23,7 +24,9 @@ struct SnapshotViewer: View {
     var body: some View {
         VStack(alignment: .leading) {
             dimensions
-            controls
+            if !compact {
+                controls
+            }
             if mode == .wipe {
                 Slider(value: $split, in: 0 ... 1) { Text("Before width") }
                     .accessibilityValue(Text(split, format: .percent))
@@ -41,7 +44,7 @@ struct SnapshotViewer: View {
                     )
                 }.font(.caption)
             }
-            canvas.frame(height: style.diff.imageHeight)
+            canvas.frame(height: compact ? style.diff.thumbnailHeight : style.diff.imageHeight)
             if mode == .difference {
                 legend
             }

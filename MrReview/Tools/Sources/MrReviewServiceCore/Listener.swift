@@ -175,6 +175,22 @@ struct Listener: Sendable {
             case let .validate(association, reviewID):
                 try await library.checkAssociation(association, reviewID: reviewID, token: token)
                 return try Self.json(true)
+            case .ruleVersion: return try await Self.json(library.ruleVersion(token: token))
+            case let .rules(target, preview):
+                return try await Self.json(library.pullRules(
+                    target,
+                    preview: preview,
+                    token: token,
+                ))
+            case let .override(target, level, version):
+                return try await Self.json(library.overrideRules(
+                    target,
+                    level: level,
+                    version: version,
+                    token: token,
+                ))
+            case let .preview(destination):
+                return try await Self.json(library.previewRules(destination, token: token))
             case .sources: return try await Self.json(library.pullSources(token: token))
             case .listings: return try await Self.json(library.pullCatalog(token: token))
             case let .open(id): return try await Self.json(PullReviewStart(library.pullReview(

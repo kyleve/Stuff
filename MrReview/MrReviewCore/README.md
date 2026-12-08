@@ -31,3 +31,5 @@ Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library
 ## Pull requests
 
 The session validates every page against the selected comparison before exposing the inventory. SwiftData stores previously fetched listings, complete comparisons, patches and requested images under the pairing and repository registration. Only connection failures can fall back to these copies. An offline comparison labels its age and omits plan shortcuts until the mini can verify them. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.
+
+Rule results apply only to the requested comparison and settings tree. A shared version change prompts visible files to reload. Changing an override requires an online response. If classification is unavailable, the reader keeps the underlying patch accessible.

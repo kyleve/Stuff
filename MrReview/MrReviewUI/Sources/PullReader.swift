@@ -5,12 +5,25 @@ import Observation
 @MainActor @Observable
 final class PullReader {
     let review: PullReview
+    let rules: PullRuleService?
+    var rulesEnabled = true
+    var lastRuleRefresh: UUID?
+    var showEverything = false
+    var returnPosition: PullPosition?
+    var decisions = [String: PullRuleResult]()
+    var ruleFailures = [String: String]()
+    @ObservationIgnored var reads = [String: UUID]()
+    var saving = Set<String>()
+    var overrideFailure: String?
+    var explaining: PullRuleTarget?
+    var previewing = false
     let map: ReviewMap<String>
     let indices: [String: Int]
     let focus: [String: [PullFocus]]
     struct Entry: Identifiable {
         enum Kind {
             case header
+            case checking
             case hidden
             case image
             case status
@@ -29,6 +42,7 @@ final class PullReader {
     private(set) var contexts: [String: Int] = [:]
     private(set) var requests: [String: UUID] = [:]
     private(set) var expanded: Set<String> = []
+    private var revealed = [String: Set<PullPosition>]()
     private(set) var only = false
     private(set) var split = false
     private(set) var target: PullDestination?
@@ -53,6 +67,7 @@ final class PullReader {
         let position: PullPosition?
         let only: Bool
         let expanded: Set<String>
+        let revealed: [String: Set<PullPosition>]
         let target: PullDestination?
     }
 
@@ -61,7 +76,8 @@ final class PullReader {
         !history.isEmpty
     }
 
-    init(_ review: PullReview, pinned: PullDestination? = nil) {
+    init(_ review: PullReview, pinned: PullDestination? = nil, rules: PullRuleService? = nil) {
+        self.rules = rules
         self.review = review
         let files = review.diff.files
         indices = Dictionary(uniqueKeysWithValues: files.enumerated().map { (
@@ -147,6 +163,7 @@ final class PullReader {
                 position: top,
                 only: only,
                 expanded: expanded,
+                revealed: revealed,
                 target: target,
             ))
         }
@@ -159,7 +176,7 @@ final class PullReader {
         if let previous, previous != file {
             project(previous)
         }
-        if only, next.lines == nil {
+        if next.lines == nil, only || classification(file)?.level == .unimportant {
             expanded.insert(file)
         }
         scroll = Scroll(position: .init(file: file))
@@ -174,13 +191,33 @@ final class PullReader {
         waiting = false
         only = saved.only
         expanded = saved.expanded
+        revealed = saved.revealed
         rebuild()
         restore(saved.position ?? .init(file: ""))
     }
 
+    /// Even with rules turned off, Focus only must keep configuration changes
+    /// visible. Check both paths so moving a file cannot hide its old settings.
+    func isSettings(_ file: String) -> Bool {
+        guard let index = indices[file] else { return false }
+        let change = review.diff.files[index]
+        return [change.old, change.new]
+            .contains { $0?.path.split(separator: "/").contains(".mrreview") == true }
+    }
+
     func isHidden(_ file: String) -> Bool {
-        only && !expanded.contains(file) && target?.fileID != file &&
-            !(focus[file]?.contains { $0.issue == nil } ?? false)
+        let result = classification(file)
+        guard !showEverything, !isSettings(file), !expanded.contains(file), target?.fileID != file,
+              result?.settings != true, result?.warnings.isEmpty != false,
+              ruleFailures[file] == nil,
+              !(focus[file]?.contains { $0.issue == nil } ?? false) else { return false }
+        return only || result?.level == .unimportant
+    }
+
+    func reveal(_ row: PullRow) {
+        revealed[row.file, default: []].formUnion(row.reveals)
+        project(row.file)
+        compose()
     }
 
     func reveal(_ file: String) {
@@ -264,6 +301,25 @@ final class PullReader {
         compose()
     }
 
+    func rulesChanged(_ file: String) {
+        let position = top
+        if target?.fileID == file, target?.lines == nil,
+           classification(file)?.level == .unimportant
+        {
+            expanded.insert(file)
+        }
+        project(file)
+        compose()
+        if scroll == nil, position?.file == file {
+            restore(position)
+        }
+    }
+
+    func rebuildRules() {
+        rebuild()
+        restore(top)
+    }
+
     private func rebuild() {
         for file in patches.keys {
             project(file)
@@ -278,7 +334,9 @@ final class PullReader {
         for file in review.diff.files {
             result.append(Entry(id: .init(file: file.id), file: file, kind: .header))
             let status = PullPosition(file: file.id, ordinal: -2)
-            if isHidden(file.id) {
+            if rulesPending(file.id) {
+                result.append(Entry(id: status, file: file, kind: .checking))
+            } else if isHidden(file.id) {
                 result.append(Entry(id: status, file: file, kind: .hidden))
             } else if file.isImage {
                 result.append(Entry(id: status, file: file, kind: .image))
@@ -300,6 +358,10 @@ final class PullReader {
             focus: focus[file] ?? [],
             only: only && !expanded.contains(file),
             target: target?.fileID == file ? target : nil,
+            rules: classification(file),
+            expanded: expanded
+                .contains(file) || showEverything || isSettings(file) || ruleFailures[file] != nil,
+            revealed: revealed[file] ?? [],
         )
         projections[file] = value
         guard waiting, target?.fileID == file else { return }

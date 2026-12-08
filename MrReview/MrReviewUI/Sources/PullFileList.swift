@@ -10,9 +10,29 @@ struct PullFileList: View {
     var body: some View {
         NavigationStack {
             List(reader.review.diff.files
-                .filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query)
+                .filter {
+                    query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) || $0.old?.path
+                        .localizedCaseInsensitiveContains(query) == true
                 }) { file in
-                    Button(file.path) { reader.go(reader.destination(file.id)) }
+                    Button {
+                        reader.filesOpen = false
+                        reader.go(reader.destination(file.id))
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: file.path)
+                            if let old = file.old?.path, old != file.path {
+                                Text("From \(old)")
+                            }
+                            if let result = reader.classification(file.id) {
+                                Text(result.settings ? "Review settings" : result.level.rawValue
+                                    .capitalized)
+                                    .font(.subheadline.bold())
+                            } else if reader.ruleFailures[file.id] != nil {
+                                Text("Rules unavailable")
+                            }
+                        }
+                    }
+                    .task(id: reader.usingRules) { await reader.readRules(file.id) }
                 }
                 .searchable(text: $query, prompt: "Find a changed file")
                 .navigationTitle("Changed files")
@@ -43,6 +63,15 @@ struct PullFileHeader: View {
             ) { mark in
                 Label(mark.reason, systemSymbol: .scope).padding(style.mark.inset)
                     .background(style.mark.fill)
+            }
+            if reader.isSettings(file.id), reader.classification(file.id)?.settings != true {
+                Label("Review settings · Always visible", systemSymbol: .gearshape)
+            }
+            PullRuleControls(reader: reader, file: file)
+            if reader.classification(file.id)?.level == .skim, !reader.expanded.contains(file.id),
+               !reader.showEverything
+            {
+                Button("Expand skim preview") { reader.reveal(file.id) }
             }
             ShareLink("Share file", item: reader.destination(file.id).url).font(.subheadline)
         }

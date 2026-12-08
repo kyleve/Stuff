@@ -30,6 +30,7 @@ public enum HostCommand {
         let command: LocalCommand
         switch args.first {
             case "repository", "plan", "pull": command = try .catalog(PullCatalogCommand(args))
+            case "rules": command = try .catalog(.rules(PullRuleCommand(args)))
             case "maintenance": command = try .maintenance(MaintenanceCommand(args))
             case "agent": return try await AgentCommand.run(args, installation: installation)
             case "clearance": return try ClearanceCommand.run(args, installation: installation)

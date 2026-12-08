@@ -32,6 +32,7 @@ public final class ReviewSession {
     public private(set) var generation = UUID()
     public internal(set) var pullRegistrations: Set<UUID>?
     public internal(set) var pullRefresh = UUID()
+    public internal(set) var ruleRefresh = UUID()
     var sourceRead = UUID()
     public private(set) var changingPairing = false
     public var paired: Bool {

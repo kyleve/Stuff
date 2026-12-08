@@ -17,8 +17,14 @@ struct SnapshotComparison: View {
     var body: some View {
         VStack(alignment: .leading) {
             if before != nil || after != nil {
-                SnapshotViewer(before: before, after: after)
-                    .id(attempt)
+                SnapshotViewer(
+                    before: before,
+                    after: after,
+                    compact: reader.classification(file.id)?.level == .skim && !reader.expanded
+                        .contains(file.id) && !reader.showEverything && reader.focus[file.id]?
+                        .isEmpty != false,
+                )
+                .id(attempt)
             }
             if file.old != nil, before == nil {
                 status(.old, oldFailure)

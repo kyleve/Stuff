@@ -27,6 +27,9 @@ module MrReviewLauncher
     plan retire OWNER/REPO Plans/SERIES
                                      Remove the association and keep the standalone plan
     pull read OWNER/REPO NUMBER      Open a verified PR and print its review as JSON
+    rules explain PINNED_FILE_URL    Explain active settings and any temporary file override
+    rules preview PINNED_URL --base SHA [--head]
+                                     Compare candidate JSON from stdin or settings on the pinned head
     status                           Show local readiness and registration
     pair [--local]                   Replace the five-minute owner code. Prefer Serve unless --local
     devices                          List paired devices and their IDs
@@ -118,6 +121,10 @@ module MrReviewLauncher
     when 'maintenance'
       (rest.length == 2 && %w[pause status].include?(rest.first)) ||
         (rest.length == 4 && rest.first == 'resume' && rest[2] == '--pause')
+    when 'rules'
+      (rest.length == 2 && rest.first == 'explain') ||
+        (rest.first == 'preview' && rest[2] == '--base' && rest[3]&.match?(/\A[0-9a-f]{40}\z/) &&
+          (rest.length == 4 || (rest.length == 5 && rest.last == '--head')))
     when 'repository'
       rest == ['list'] || (rest.length == 2 && %w[enable retire].include?(rest.first))
     when 'plan'

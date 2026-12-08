@@ -43,6 +43,29 @@ A network failure leaves the last authorized registration intact. If GitHub deni
 
 Each source records the verified repository and account identities. Keep the mini signed into that account. To stop sharing a repository, run `./mr-review repository retire OWNER/REPO`. Retire the old registration before changing identities. Adding a repository again creates a fresh registration. A disconnected device may retain cached material until it learns of removal.
 
+### Explain and preview review settings
+
+The mini reads each ancestor’s `.mrreview/review.toml` from the pinned **base tip**. The merge base still supplies the old code. Settings edits remain visible. A preview compares the same patch using proposed rules and sets temporary overrides aside on both passes. See the [document reader](../Portable/README.md) for syntax and limits.
+
+A temporary file choice belongs to the paired owner and the open PR. Both devices see it. Changing or resetting it advances the version, so a delayed save asks for a fresh choice. A changed file or newly critical edit can suspend an earlier choice. Check the inherited result before reapplying it. Closing the PR expires its choices, even if it reopens between checks. Turn rules off in the reader to inspect the original diff.
+
+Use a quoted pinned Mr Review link from the app. For `explain`, include the file and optionally its side and lines. The JSON includes the original link, comparison, settings commit and decisions for the whole file. Look up the selected lines in the matching side’s ranges. Other lines inherit the file decision. Each side lists its matches in application order.
+
+```sh
+./mr-review rules explain "$FILE_LINK"
+./mr-review rules preview "$PR_LINK" --base "$BASE_SHA" --head
+./mr-review rules preview "$PR_LINK" --base "$BASE_SHA" <<'JSON'
+[
+  {"path":".mrreview/review.toml","content":"criticality = \"regular\"\n"},
+  {"path":"Where/.mrreview/review.toml","remove":true}
+]
+JSON
+```
+
+Use the full pinned base commit. Without `--head`, supply a JSON array of up to 64 replacements or removals, at most 256 KiB in total. Each path must name a different repository-relative settings file. Send replacement text directly. The service accepts no local file paths and follows no symlinks. Other settings inherit from the base. The candidate identifier is the pinned head commit or the SHA-256 of the supplied JSON bytes.
+
+Check incomplete counts and warnings before relying on totals. Compare representative changes and misses, then review the actual TOML diff before publishing it through the usual Git workflow. These commands leave repository files, review progress and GitHub untouched. If the PR has moved, reopen it and copy a current link.
+
 ### Connect a plan
 
 A plan that appears in the standalone library can also receive comments from linked PRs. With the owner’s authorization, associate its existing conversation with one enabled repository. Use the checkout that the mini already serves. Repeating setup preserves the destination.
@@ -134,7 +157,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0007`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0008`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 

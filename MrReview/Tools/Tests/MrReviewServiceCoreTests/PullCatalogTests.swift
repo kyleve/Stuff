@@ -4,7 +4,7 @@ import MrReviewAPI
 import Synchronization
 import Testing
 
-private enum Fixture {
+enum Fixture {
     static let repository = "Example/Reader"
     static let series = "2026-01-01-example"
     static let id = PullID(repository: repository, number: 2)
@@ -149,7 +149,7 @@ private enum Fixture {
     ) }
 }
 
-private struct CatalogFixture {
+struct CatalogFixture {
     let root: URL
     let checkout: URL
     let library: Library
