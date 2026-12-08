@@ -3,6 +3,19 @@ import Foundation
 import Testing
 
 struct MrReviewBundleTests {
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+        @Test func localBuildIdentifiesItsInstallerChannel() throws {
+            let info = try #require(Bundle.main.infoDictionary)
+            #expect(info["InstallerAppID"] as? String == "mrreview")
+            #expect(info["InstallerFeedURL"] as? String ==
+                "https://kyleve.github.io/Stuff/updates.json")
+            #expect(info["InstallerRepositoryURL"] as? String == "https://github.com/kyleve/Stuff")
+            #expect(info["InstallerChannel"] as? String == "local")
+            #expect(info["InstallerRun"] as? String == "unknown")
+            #expect(info["InstallerAttempt"] as? String == "unknown")
+        }
+    #endif
+
     @Test func appBundleHasCreditsAndReviewScenes() throws {
         let bundle = Bundle.main
         #if os(iOS) && !targetEnvironment(macCatalyst)
