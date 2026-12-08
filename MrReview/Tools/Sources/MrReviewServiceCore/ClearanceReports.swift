@@ -50,6 +50,10 @@ struct ClearanceFiles {
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0
         else { throw HostProblem("Another check is running. Retry when it finishes.") }
+        // A concurrent process launch can briefly share the open description
+        // until exec closes it. Release the lock when our check finishes even
+        // if that child still has a descriptor.
+        defer { _ = flock(fd, LOCK_UN) }
         return try body()
     }
 
