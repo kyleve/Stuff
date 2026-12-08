@@ -347,7 +347,7 @@ Start with one checkout. Each paired installation has full owner access to the e
 
 Give the Mac mini its own small entry point and service library, following Where’s separation of startup from day-to-day operations. The proposed `MrReviewServiceCore` serves both the CLI and the API. It owns review behavior on the Mac. The app’s `MrReviewCore` owns the client session. Both use the same portable rules and API values.
 
-![Proposed Mr Review service structure. The app reaches the running Mac service. Local commands share its operations. Only one process can own the private store. Checkout commands can run independently.](illustrations/service-structure.svg)
+![Proposed Mr Review service structure. The app reaches the running Mac service. Local commands share its operations. One process owns private storage. Phase 06 keeps pairing across review resets. Checkout commands can run independently.](illustrations/service-structure.svg)
 
 For example, an agent can record a named revision while the phone is reading the draft. That command needs the checkout and its series lock. The service notices the revision and the phone can fetch it. Looking up a private delivery receipt needs the Mac store. The local command asks the running service or, when stopped, takes exclusive ownership for the duration of the command.
 
@@ -367,13 +367,17 @@ This choice fits the always-on Mac mini. Plan on replacing SwiftData and Mac-spe
 
 For now one person updates the Mac mini, desktop and iPhone together. Require the **same Mr Review build** from the first connection. On mismatch, show both build IDs and which component to update. Stop before exchanging review data or replaying work. A mismatch alone changes no stored data.
 
-| Situation | What to expect |
+This is the [phase 06 target](06-api.md). **Build 0011 still removes pairing on reset.** Follow the [current recovery instructions](../../MrReview/Tools/README.md#continuity-and-recovery) until that changes.
+
+| Situation | What to expect in phase 06 |
 | --- | --- |
 | A connection drops, an app quits or the service crashes | Recover drafts, queued sends and receipts under the [ordinary sync rules](SYNC.md). |
-| A breaking change needs fresh storage | Allow an explicit reset of the affected private stores. Warn that drafts, unsent comments, pending submissions, receipts, progress and pairing can be lost. Start fresh and pair again where needed. |
+| The laptop and mini update together | Keep the existing pairing. If their review stores still work, resume normally. |
+| A breaking change needs fresh review storage | Explain which drafts, queued actions, receipts and progress a reset can lose. Ask before clearing them. Keep valid pairings and fetch a fresh snapshot. Hold old sends for reconciliation. |
+| The owner forgets a Mac, revokes a device or replaces the service identity | Explain which connections will stop working. Request a new code only where trust has ended or cannot be verified. |
 | A review was saved to the checkout or submitted to GitHub | Keep the checkout, including uncommitted work, and all remote records intact. Rebuild from those sources. Verify uncertain outcomes before deliberately resubmitting anything. |
 
-Skip mixed-build operation and private store migrations. [Phase 06](06-api.md) tests this on the owner’s devices. Revisit compatibility before distributing more broadly.
+We can skip general review store migrations. Revisit compatibility before distributing more broadly.
 
 ## What goes into Git
 
@@ -467,7 +471,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-07 | On request the skill handles a batch, updates affected plans and history, answers pending batch items and commits and pushes the reviewed files. | 02, 03 | [04](04-review.md) |
 | R-08 | Only the owner resolves local plan threads. Check local and GitHub review before sign-off and completion. Automatically recheck rebases. Relevant unresolved threads still need the owner. Preserve independent authorized work and existing acceptance rules. | 04 | [03](03-discussion.md), [04](04-review.md) |
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout first from the laptop and later from the phone, pair each owner installation with a single-use code, allow individual revocation and retain standalone local operation. | 05 | [05](05-tailscale.md), [05a](05a-phone.md) |
-| R-10 | Authenticate the API and require matching builds from the first read. Explain mismatches. Permit an explicit [private reset](#pre-release-updates) for breaking changes. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
+| R-10 | Authenticate the API and require matching builds from the first read. Explain mismatches. Preserve valid owner pairings through updates and explicit [review data resets](#pre-release-updates). Honor revocations. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05a](05a-phone.md), [07](07-ios.md) |
 | R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | List open PRs from enabled repositories and accept links. Read each stack member separately in one continuous patch. Start unified and offer side by side on wide screens. Show the actual base, head, changed files, source lines and gaps. Zoom, flip, overlay and compare snapshot pixels. | 07 | [04a](04a-pr-reader.md) |
@@ -704,6 +708,8 @@ Both decisions are integrated in the [execution order](#execution-order) and [re
 
 **Q-32 · Closed, December 6, 2026.** The owner accepts exact build matching and loss of private state on breaking changes for personal installations. The [pre-release policy](#pre-release-updates) supersedes the earlier migration and independent upgrade proposals. Explicit local reset with a loss warning is the proposed interaction. Keep ordinary offline recovery and durable review records.
 
+**Q-32 amendment · December 8, 2026.** After the 0006 to 0011 upgrade required another code, the owner kept exact build matching and made pairing independent of disposable review data. Implement this in [06](06-api.md). Earlier releases retain their original reset behavior.
+
 ### Discussion and sign-off decisions
 
 The owner answered these four questions in the December 6, 2026 review of phases 03 and 04. Each answer is integrated below. None blocks the first placement exercise.
@@ -741,6 +747,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Q-47 · Closed December 8.** The owner accepted all five simplifications in chat and suggested a CLI or MCP. Limit rich PR plan reading to registrations (Q-41), delegate reusable edits (Q-42), separate outside submissions (Q-43), share one bookmark per device and review (Q-22) and derive Home from outstanding work without read flags (Q-45). Keep Q-46 alerts. These decisions govern 04a–04e and R-14–17, R-25, R-27 and R-30. The [proposal to start with the CLI](#tools-for-agents) for R-38 is an engineering choice. MCP can wait without blocking v1.
 
 ## Change log
+
+- **December 8 · Keep devices paired through a review data reset.** The owner wants to change pre-release storage without reconnecting every device. Q-32 now separates trust from review data. Phase 06 must show that a phone can reconnect without replaying a reply the mini already accepted.
 
 - **December 8 · Move the mini and both downloads to 0011.** The owner requested the upgrade so the laptop and phone can review the same work. The [installed service](05-tailscale.md#installed-service) kept the checkout and retired the old pairing. The [phone rollout](05a-phone.md#first-phone-download) records what shipped and what still needs a device.
 
@@ -793,6 +801,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Owner pairing** · The owner requested implementation after revising 05. One code enrolls one installation with full access. Dropping roles simplifies recovery and makes it especially important to warn the owner before connecting a new device.
 
 ## Planning checkpoint
+
+**Phase 06 policy revision.** The owner requested planning and upgrade guidance now. Implement pairing preservation in 06 after the phone trial. Earlier implementation PRs keep their original proposal references. The installed 0011 reset commands still remove pairing.
 
 **Next, check the installed apps.** The mini runs 0011. Install Mac build 3 through Sparkle and [iPhone build 1](05a-phone.md#first-phone-download) through InstallerKit. Pair each device separately. Open this plan and PR #696 on both, quit and reopen. Record the results before continuing the phone trial.
 

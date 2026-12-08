@@ -64,7 +64,7 @@ Check the actual bundled resource in an [app-hosted test](../../Where/Where/Test
 
 Keep the [single target](README.md#product-name-and-identifiers) in [Apps/Project.swift](../../Apps/Project.swift). The proposal uses `MrReview` and base bundle ID `com.stuff.mrreview`. Check the generated identifiers, signing, entitlements, API connectivity and scheme registration on each installed product. [RegionViewer](../../Where/RegionViewer/README.md#running-it) demonstrates opting into Catalyst per target and documents an SDK mismatch that can break launch. Launch on the intended Mac even when compilation succeeds.
 
-Use [target and distribution guidance](../../.agents/references/targets.md) to select private installation and update steps. Verify any existing installer against this product and destination before promising support. Keep a working local Mac installation independent of Tailscale. Document how to install matching builds, identify a mismatch and reconnect. Rehearse [reset and re-pairing](06-api.md#reset-private-state) for a breaking store change. Include removal steps. No public store release is required.
+Use [target and distribution guidance](../../.agents/references/targets.md) to select private installation and update steps. Verify any existing installer against this product and destination before promising support. Keep a working local Mac installation independent of Tailscale. Document how to install matching builds, identify a mismatch and reconnect. Rehearse a [review data reset](06-api.md#reset-private-state) on both devices without entering another code. Separately revoke one device and verify that only it needs to pair again. Include removal steps. No public store release is required.
 
 ## Resume point
 
