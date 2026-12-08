@@ -69,11 +69,13 @@ struct WhereStylesheet: BStylesheet {
             adaptivePane.panes = .multiple
         }
 
-        regionPicker.iconSize = BScaledDimension.value(
-            regionPicker.iconSize,
+        let pickerIconSize = BScaledDimension.value(
+            regionPicker.icon.size,
             relativeTo: .body,
             category: traits.contentSizeCategory,
         )
+        // At accessibility sizes the native toggle reserves a narrow label column.
+        regionPicker.icon.size = min(pickerIconSize, 48)
 
         developerOverlay.launcher.diameter = BScaledDimension.value(
             developerOverlay.launcher.diameter,
@@ -136,7 +138,7 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
-            regionPicker.inkContrast = 0.45
+            regionPicker.backgroundDarkening = 0.25
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
             plannedStayWarningStamp.ink = .increasedContrast
@@ -1878,13 +1880,12 @@ extension WhereStylesheet {
     /// Selection motion for the primary-region picker, plus the swatches
     /// and glyph tiles in the appearance editor.
     struct RegionPickerStyle: Equatable {
-        var iconSize: CGFloat = 22
-        // Pull pale region colors toward the label color on either background.
-        var inkContrast: Double = 0.22
+        var icon = RowIconStyle()
+        var backgroundDarkening: Double = 0
         var silhouette = CardStyle.RegionShape.Artwork(
             center: CGPoint(x: 0.5, y: 0.5),
             extent: CGSize(width: 1, height: 1),
-            scale: 0.95,
+            scale: 0.72,
             fillOpacity: 1,
             stroke: .init(opacity: 1, width: 0.5),
         )
@@ -2238,17 +2239,23 @@ extension WhereStylesheet {
     }
 }
 
-// MARK: - Settings
+// MARK: - List icons and Settings
 
 extension WhereStylesheet {
+    struct RowIconStyle: Equatable {
+        private static let standardSize: CGFloat = 29
+        var size = standardSize
+
+        var shape: RoundedRectangle {
+            RoundedRectangle(cornerRadius: size * 7 / Self.standardSize, style: .continuous)
+        }
+    }
+
     /// Appearance and resolved motion for the Settings list. Per-section icon
     /// colors live on `SettingsDestination`; semantic system roles stay inline.
     struct SettingsStyle: Equatable {
         var iconForeground = Color.white
-        /// Edge of the colored rounded-square icon chip on each top-level row.
-        var iconSize: CGFloat
-        /// Corner radius of that chip (continuous corners for the squircle look).
-        var iconCornerRadius: CGFloat
+        var icon = RowIconStyle()
         /// Point size of the SF Symbol glyph inside the chip.
         var iconSymbolSize: CGFloat
         /// The animation used for both the scroll and the flash fade.
@@ -2257,8 +2264,6 @@ extension WhereStylesheet {
         var flashDuration: Duration
 
         static let standard = SettingsStyle(
-            iconSize: 29,
-            iconCornerRadius: 7,
             iconSymbolSize: 15,
             flashAnimation: .easeInOut(duration: 0.4),
             flashDuration: .seconds(1),

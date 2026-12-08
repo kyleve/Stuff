@@ -4,7 +4,7 @@
 - Depends on the implemented catalog and artwork cache in [02](02-country-support.md). Its device and distribution checks can proceed separately.
 - [STU-366](https://linear.app/kve/issue/STU-366) · [Overview and Q-11](README.md#questions-and-resolutions) · Parent [PR #655](https://github.com/kyleve/Stuff/pull/655)
 
-When someone opens Europe, twelve identical pins give them little help scanning the names. Show each mapped choice as a small filled silhouette in its region color. The same shape should follow a row from browse or search into the selection.
+When someone opens Europe, twelve identical pins give them little help scanning the names. Show each mapped choice as a white silhouette on a rounded square in its region color. The same shape should follow a row from browse or search into the selection.
 
 ## Scope and checks
 
@@ -31,3 +31,9 @@ Where computes missing paths asynchronously for mounted rows and displays a map 
 `./test --skip-architecture --skip-host-tests --no-generate WhereUITests` passed 730 tests including all 77 paths and hosted search and selection. Reviewed 38 changed references across four suites. After recording, `./test --skip-architecture --skip-host-tests --no-generate WhereUISnapshotTests --record never` passed 80 tests. Architecture, repository lint, tracked Swift formatting and catalogs passed. Simulator annotations keep one labeled control per choice. Spoken VoiceOver and physical scrolling remain device checks alongside 02. STU-366 stays in review pending merge.
 
 December 5. Restacked on the revised #655. The owner chose About and interactive maps for boundary attribution. Removed picker notices and restored the original explanatory footers. Reviewed 30 refreshed references and replayed all five picker and onboarding suites with recording disabled.
+
+December 8. After #655 merged, the owner requested the rounded tiles used in Settings. Mixing the old silhouettes toward the label color darkened them in light mode. The new 29-point tiles use the region color behind a white silhouette of about 21 points. Both appearances use the light palette because some dark-mode colors are too pale behind white. Increase Contrast darkens the tile. The checkmark still adapts to the surrounding list.
+
+At the largest text size an uncapped tile crowded the toggle label. Tiles now stop growing at 48 points while text continues to scale. Review caught the same risk for the temporary map symbol, which now fits the same bounds as the silhouette. The group headings reserve the same width so their labels line up with the regions below.
+
+Reviewed 41 changed references. Three onboarding captures include the new group alignment. Settings kept its existing references. All six affected snapshot suites passed with recording disabled. The updated path test checks all 77 regions against the tile bounds. All 742 WhereUI tests passed, along with architecture, lint, Swift formatting and whitespace checks.

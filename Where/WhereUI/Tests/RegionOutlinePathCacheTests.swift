@@ -27,7 +27,7 @@ struct RegionOutlinePathCacheTests {
     @Test func everyMappedChoiceFitsItsPickerSlot() async throws {
         let cache = RegionOutlinePathCache()
         let style = WhereStylesheet.default.regionPicker
-        let size = CGSize(width: style.iconSize, height: style.iconSize)
+        let size = CGSize(width: style.icon.size, height: style.icon.size)
         for region in RegionCatalog.shared.all {
             let path = await cache.pickerPath(for: region)
             #expect(cache.cachedPickerPath(for: region) == path)

@@ -188,6 +188,7 @@ private struct RegionPickerCountryRow: View {
                         default: Image(systemSymbol: .globe)
                     }
                 }
+                .frame(minWidth: stylesheet.regionPicker.icon.size)
                 .accessibilityHidden(true)
                 LabeledContent(name) { Text(count) }
             }

@@ -73,8 +73,14 @@ struct WhereStylesheetTests {
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility3)
         context.traitOverrides.accessibility = BAccessibility(isDarkerSystemColorsEnabled: true)
         let accessible = try context.stylesheets.get(WhereStylesheet.self).regionPicker
-        #expect(accessible.iconSize > regular.iconSize)
-        #expect(accessible.inkContrast > regular.inkContrast)
+        #expect(regular.icon == style.settings.icon)
+        #expect(regular.backgroundDarkening == 0)
+        #expect(accessible.icon.size > regular.icon.size)
+        #expect(accessible.backgroundDarkening > regular.backgroundDarkening)
+
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
+        let largest = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        #expect(largest.icon.size == accessible.icon.size)
     }
 
     @Test func interactiveTargetsMeetMinimumSize() {

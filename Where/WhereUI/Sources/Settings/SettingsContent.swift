@@ -313,11 +313,8 @@ private struct SettingsIcon: View {
         Image(systemSymbol: systemSymbol)
             .font(.system(size: settings.iconSymbolSize, weight: .semibold))
             .foregroundStyle(settings.iconForeground)
-            .frame(width: settings.iconSize, height: settings.iconSize)
-            .background(
-                color,
-                in: RoundedRectangle(cornerRadius: settings.iconCornerRadius, style: .continuous),
-            )
+            .frame(width: settings.icon.size, height: settings.icon.size)
+            .background(color, in: settings.icon.shape)
             // Decorative: the row's text carries the accessibility label.
             .accessibilityHidden(true)
     }
