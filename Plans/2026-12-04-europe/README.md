@@ -10,9 +10,7 @@ On December 4, 2026 the owner requested a plan and a comparison following [Canad
 
 The owner authorized [03 — Picker silhouettes](03-picker-outlines.md) as a separate stacked implementation on December 4. [PR #657](https://github.com/kyleve/Stuff/pull/657) delivers that step above #655. Plan 02 still owns device and distribution checks. See [STU-366](https://linear.app/kve/issue/STU-366).
 
-On December 8 the owner requested a single generator for per-region tracking and display files in #664. The migration is executing. See plan 04 for the layout, verification and distribution handoff.
-
-On December 5 the owner approved [04 — Precompute artwork](04-precomputed-artwork.md) above #657. [PR #664](https://github.com/kyleve/Stuff/pull/664) delivers [STU-367](https://linear.app/kve/issue/STU-367). The remaining acceptance work is in the [plan 02 handoff](02-country-support.md#verification-handoff).
+On December 5 the owner approved [04 — Precompute artwork](04-precomputed-artwork.md) above #657. On December 8 the owner requested a single generator for per-region tracking and display files. [PR #664](https://github.com/kyleve/Stuff/pull/664) implements and verifies that layout for [STU-367](https://linear.app/kve/issue/STU-367). See plan 04 for the measurements and public download. Device and distribution acceptance remain in the [plan 02 handoff](02-country-support.md#verification-handoff).
 
 ## Coverage
 
