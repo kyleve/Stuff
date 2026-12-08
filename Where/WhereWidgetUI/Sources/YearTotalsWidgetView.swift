@@ -102,7 +102,7 @@ private struct YearTotalsWidgetRow: View {
                         .california: 132,
                         .newYork: 41,
                         .ontario: 9,
-                        .europeanUnion: 4,
+                        .france: 4,
                         .other: 2,
                     ],
                 ))

@@ -1,4 +1,4 @@
-# Where backup format v11
+# Where backup format v12
 
 `BackupArchive` is the authoritative manifest schema. A ZIP contains its JSON
 manifest and the referenced evidence assets. The production `BackupService`
@@ -25,6 +25,7 @@ Current imports require the current schema, including its required collections.
 | 9 | Requires a capture installation on every GPS observation and an author on every sample-attribution revision. | [Version 9 contents](#version-9-contents) |
 | 10 | Moves the current nickname and raw model identifier onto each device profile. | [Version 10 contents](#version-10-contents) |
 | 11 | Identifies the device behind each retained manual entry, evidence item, assertion, dismissal, forecast revision and primary region. | [Version 11 contents](#version-11-contents) |
+| 12 | Admits European country IDs. | [Version 12 contents](#version-12-contents) |
 
 The device feature also used prototype versions 4–7 before its merge.
 Those versions described recording assignments, registration epochs, causal parents, and merge barriers.
@@ -222,7 +223,7 @@ known, the ID-only selection works even before its profile arrives. When a
 profile is added, its matching existing model event can supply the identifier.
 
 ```sh
-ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb v10.zip v11.zip --source-profile original-phone.json --device-models models.json
+ruby .agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb v10.zip v12.zip --source-profile original-phone.json --device-models models.json
 ```
 
 The converter checks each input against the roles required by its version.
@@ -232,8 +233,12 @@ preserves original attachments, record values and the order of authored edits.
 Older exports could serialize the default primary-region list just like an
 explicit selection. They carry no marker that distinguishes the two. During
 upgrade, each exported region retains its order and appearance and acquires the
-original installation’s ID. New v11 exports include the persisted choices and
+original installation’s ID. Since v11, exports include the persisted choices and
 leave the list empty when the picker is showing its synthesized defaults. A
 nonempty Merge preserves those defaults on the destination. The importing
 device authors only the extra default choices that the merge materializes.
 An archived choice retains its original author even when it overlaps a default.
+
+## Version 12 contents
+
+The field layout is unchanged. Even a manual-only day can contain a country such as `fr` that an older reader would drop. Export always writes version 12. Upgrade older archives externally.

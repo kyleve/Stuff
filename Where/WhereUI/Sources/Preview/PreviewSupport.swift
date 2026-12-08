@@ -49,7 +49,7 @@
             RegionDays(region: .california, days: 148),
             RegionDays(region: .newYork, days: 96),
             RegionDays(region: .ontario, days: 21),
-            RegionDays(region: .europeanUnion, days: 13),
+            RegionDays(region: .france, days: 13),
             RegionDays(region: .other, days: 7),
         ]
 

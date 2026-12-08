@@ -23,6 +23,7 @@ feature [`Where/AGENTS.md`](../AGENTS.md). This file is the human-facing tour.
 Append each incompatible version to the version history with its user-facing reason from the WhereCore string catalog. The last entry sets `current`.
 Version 2 admits Canadian province and territory IDs in existing region fields. A
 version-1 reader can discard an unfamiliar ID when it reads a stored manual day.
+Version 6 admits individual European country IDs. Update every installation before using new IDs. An offline older installation cannot observe a newly published floor until it reconnects.
 The private CloudKit control record lives outside SwiftData's zone. Conditional saves only advance its version.
 Only a locally enabled installation with Always location permission can advance the version. A known removed installation cannot advance it.
 Other devices wait for their recording device when the shared version is older. Any device can use an equal version.
@@ -72,7 +73,7 @@ one it belongs to rather than to a god-object:
   `setTrackedRegion(_:id:)`, plus `primaryRegions()` / `setPrimaryRegions(_:)`
   which surface and persist each region's picked `RegionAppearance` — color
   token, emoji, typed `RegionSymbol` — and pick order alongside the synced rows) — one row
-  per region, defaulting to California, New York and the EU until the user chooses in the onboarding /
+  per region, defaulting to California and New York until the user chooses in the onboarding /
   Settings region picker. Recording identity and synced status are split into
   installation profiles, append-only removal tombstones and target-owned advisory check-ins.
   The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
@@ -344,7 +345,7 @@ one it belongs to rather than to a god-object:
   that did not reach disk without offering the same archive again.
   Check-ins are deliberately neither exported nor restored because they are live advisory status.
   Device profiles carry the raw hardware identifier and current nickname.
-  Backup format **v11** carries the original author of manual days, asserted coordinates,
+  Backup format **v12** carries the original author of manual days, asserted coordinates,
   evidence, dismissals, stay and home revisions, and saved region choices. An untouched
   region picker exports no choices. A nonempty Merge retains the active destination defaults.
   The importing installation authors only defaults that the merge turns into new saved choices.

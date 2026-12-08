@@ -2,7 +2,8 @@ import Foundation
 import Testing
 
 struct WherePackagingTests {
-    @Test func shipsRegionGeometryOnceInTheEmbeddedFramework() throws {
+    @Test(arguments: ["ca/ca-NU.display.twkb", "europe/fr.tracking.twkb", "europe/at.both.twkb"])
+    func shipsRegionGeometryOnceInTheEmbeddedFramework(path: String) throws {
         let app = Bundle.main
         let frameworks = try #require(app.privateFrameworksURL)
         let regionKit =
@@ -10,9 +11,8 @@ struct WherePackagingTests {
         let manifest = regionKit.url(forResource: "regions", withExtension: "json")
         #expect(manifest != nil)
 
-        let sampleName = "ca-NU.display.twkb"
         let expected = try #require(regionKit.resourceURL)
-            .appendingPathComponent("regions/ca/\(sampleName)").standardizedFileURL
+            .appendingPathComponent("regions/\(path)").standardizedFileURL
         let contents = try #require(FileManager.default.enumerator(
             at: app.bundleURL,
             includingPropertiesForKeys: nil,
@@ -21,7 +21,7 @@ struct WherePackagingTests {
         for case let url as URL in contents {
             if url.pathExtension == "xctest" {
                 contents.skipDescendants()
-            } else if url.lastPathComponent == sampleName {
+            } else if url.lastPathComponent == expected.lastPathComponent {
                 copies.append(url.standardizedFileURL)
             }
         }

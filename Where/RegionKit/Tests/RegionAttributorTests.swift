@@ -57,21 +57,76 @@ struct RegionAttributorTests {
         #expect(tracked.region(at: montreal) == quebec)
     }
 
-    // MARK: - European Union
-
-    @Test func paris_isEuropeanUnion() {
+    @Test func countriesRequireSelectionAndUseTerritorialWaterOnlyForTracking() async throws {
         let paris = Coordinate(latitude: 48.8566, longitude: 2.3522)
-        #expect(attributor.region(at: paris) == .europeanUnion)
+        #expect(attributor.region(at: paris) == .other)
+        let all = RegionAttributor.all
+        #expect(all.region(at: paris) == .france)
+        let sea = Coordinate(latitude: 43.66, longitude: 7.27)
+        #expect(all.region(at: sea) == .france)
+        let display = try await RegionGeometryCatalog.displayGeometry(for: [.france])
+        #expect(display.region(containing: paris) == .france)
+        #expect(display.region(containing: sea) == nil)
     }
 
-    @Test func berlin_isEuropeanUnion() {
-        let berlin = Coordinate(latitude: 52.5200, longitude: 13.4050)
-        #expect(attributor.region(at: berlin) == .europeanUnion)
+    @Test func bundledCountryInteriorsIslandsAndExclusions() async throws {
+        let probes: [(String?, Double, Double)] = [
+            ("at", 48.21, 16.37),
+            ("be", 50.85, 4.35),
+            ("ch", 46.95, 7.45),
+            ("de", 52.52, 13.405),
+            ("es", 40.42, -3.70),
+            ("fr", 41.92, 8.74),
+            ("gb", 51.51, -0.13),
+            ("gb", 54.60, -5.93),
+            ("ie", 53.35, -6.26),
+            ("it", 38.12, 13.36),
+            ("lu", 49.61, 6.13),
+            ("nl", 52.37, 4.90),
+            ("pt", 38.72, -9.14),
+            ("pt", 37.74, -25.67),
+            ("pt", 32.65, -16.91),
+            ("es", 28.12, -15.43),
+            ("es", 39.57, 2.65),
+            ("es", 35.889, -5.316),
+            ("es", 35.292, -2.938),
+            (nil, 41.9033, 12.4534),
+            (nil, 43.936, 12.447),
+            (nil, 49.21, -2.13),
+            (nil, 4.94, -52.33),
+            (nil, 36.14, -5.35),
+        ]
+        let source = try #require(RegionDataSource.europeanBoundaries)
+        let display = try await RegionGeometryCatalog.displayGeometry(for: source.regions)
+        for (id, latitude, longitude) in probes {
+            let point = Coordinate(latitude: latitude, longitude: longitude)
+            #expect(RegionAttributor.all.region(at: point).rawValue == (id ?? "other"))
+            #expect(display.region(containing: point)?.rawValue == id)
+        }
     }
 
-    @Test func london_isOutsideEuropeanUnion() {
-        let london = Coordinate(latitude: 51.5074, longitude: -0.1278)
-        #expect(attributor.region(at: london) != .europeanUnion)
+    @Test func frenchBelgianBorderHasOneWinnerAndNearbyUncertaintyOnEachSide() throws {
+        let belgium = try #require(Region(rawValue: "be"))
+        let tracker = RegionAttributor(for: [.france, belgium])
+        // At 3.25° E the November territorial line crosses 50.636452° N.
+        for (latitude, expected) in [(50.6363, Region.france), (50.6366, belgium)] {
+            let point = Coordinate(latitude: latitude, longitude: 3.25)
+            let match = try #require(tracker.matchWithBoundaryDistance(at: point))
+            #expect(match.region == expected)
+            #expect(match.boundaryDistance > 0 && match.boundaryDistance < 25)
+        }
+    }
+
+    @Test func overlappingClaimsUseTheFirstTrackedCountryAndItsBoundary() throws {
+        let italy = try #require(Region(rawValue: "it"))
+        let point = Coordinate(latitude: 45.830125, longitude: 6.867341)
+        for order in [[Region.france, italy], [italy, .france], [.france], [italy]] {
+            let tracker = RegionAttributor(for: order)
+            let match = try #require(tracker.matchWithBoundaryDistance(at: point))
+            #expect(match.region == order.first)
+            #expect(match.boundaryDistance > 200)
+            #expect(tracker.region(at: point) == match.region)
+        }
     }
 
     // MARK: - Other

@@ -1100,7 +1100,9 @@ extension WhereStylesheet {
             static let standard = RegionShape(
                 watermark: .init(
                     center: CGPoint(x: 0.7, y: 0.57),
-                    extent: CGSize(width: 0.72, height: 0.78),
+                    // The Azores put mainland Portugal at the far right of its bounds.
+                    // Keep even a width-limited watermark inside the card at this center and scale.
+                    extent: CGSize(width: 0.64, height: 0.78),
                     scale: 0.88,
                     fillOpacity: 0.13,
                     stroke: .init(opacity: 0.28, width: 1.5),

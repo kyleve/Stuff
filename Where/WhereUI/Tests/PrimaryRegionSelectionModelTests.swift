@@ -7,7 +7,7 @@ import Testing
 import WherePresentation
 @testable import WhereUI
 
-/// The primary-region picker model: North American options, the pick cap, ordered
+/// The primary-region picker model: catalog options, the pick cap, ordered
 /// selection, and appearance drafts.
 @MainActor
 struct PrimaryRegionSelectionModelTests {
@@ -15,11 +15,11 @@ struct PrimaryRegionSelectionModelTests {
         try #require(Region(rawValue: id))
     }
 
-    @Test func offersNorthAmericanLoggingChoicesInCatalogOrder() throws {
+    @Test func offersLoggingChoicesInCatalogOrder() throws {
         let model = PrimaryRegionDraft()
         let available = model.available
-        #expect(available == RegionCatalog.shared.all.filter { $0 != .europeanUnion })
-        #expect(available.count == 65)
+        #expect(available == RegionCatalog.shared.all)
+        #expect(available.count == 77)
         #expect(PrimaryRegionDraft.usRegions.count == 52)
         #expect(PrimaryRegionDraft.usRegions == available
             .filter { $0.rawValue.hasPrefix("us-") })
@@ -35,9 +35,30 @@ struct PrimaryRegionSelectionModelTests {
         #expect(model.selectedRegions.isEmpty)
     }
 
+    @Test func countryAliasesAndPostalPriority() throws {
+        let model = RegionPickerModel(draft: PrimaryRegionDraft())
+        let uk = try region("gb")
+        #expect(model.code(for: uk) == nil)
+        for query in ["UK", "Great Britain", "United Kingdom", "GB"] {
+            model.searchText = query
+            guard case let .available(matches) = model.searchResults else {
+                Issue.record("Missing UK match")
+                continue
+            }
+            #expect(matches.contains(uk))
+        }
+        model.searchText = "DE"
+        guard case let .available(matches) = model.searchResults else {
+            Issue.record("Missing Delaware")
+            return
+        }
+        #expect(matches.first?.rawValue == "us-DE")
+        #expect(matches.contains { $0.rawValue == "de" })
+    }
+
     @Test func browseGroupsKeepOfferedRegionsTogetherInOrder() {
         let draft = PrimaryRegionDraft(
-            available: [.newYork, .ontario, .other, .california, .europeanUnion],
+            available: [.newYork, .ontario, .other, .california, .france],
         )
         let model = RegionPickerModel(draft: draft)
         let groups = model.browse.countryGroups
@@ -45,7 +66,7 @@ struct PrimaryRegionSelectionModelTests {
         #expect(groups.map(\.regions) == [
             [.newYork, .california],
             [.ontario],
-            [.other, .europeanUnion],
+            [.other, .france],
         ])
     }
 

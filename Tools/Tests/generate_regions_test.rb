@@ -25,8 +25,10 @@ class GenerateRegionsTest < Minitest::Test
       country = normalized("united-states", "country", false)
       state = normalized("us-CA", "state", true, "united-states")
       canada = normalized("canada", "country", false)
-      capture_io { generator.generate([state, country, canada]) }
+      features = [state, country, canada]
+      capture_io { generator.generate(features, aliases: { "us-CA" => ["Golden State"] }) }
       manifest = JSON.parse(File.read(File.join(resources, "regions.json")))
+      assert_equal ["Golden State"], manifest.first.fetch("aliases")
       assert_equal %w[us-CA united-states canada], manifest.map { |entry| entry.fetch("id") }
       assert_equal "united-states", manifest.first.fetch("parentID")
       refute manifest[1].fetch("isLoggable")
@@ -42,6 +44,11 @@ class GenerateRegionsTest < Minitest::Test
       refute manifest.last.key?("geometry")
 
       previous = generated_files(resources)
+      assert_raises(KeyError) { generator.generate(features, aliases: { "typo" => ["Alias"] }) }
+      ["Alias", [" "], [42]].each do |invalid|
+        assert_raises(ArgumentError) { generator.generate(features, aliases: { "us-CA" => invalid }) }
+        assert_equal previous, generated_files(resources)
+      end
       [
         [state], [state, country, country], [normalized("other", "country", false)],
         [state, normalized("united-states", "country", false, "us-CA")],
@@ -52,7 +59,7 @@ class GenerateRegionsTest < Minitest::Test
         assert_raises(ArgumentError) { generator.generate(invalid) }
         assert_equal previous, generated_files(resources)
       end
-      assert_raises(KeyError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
+      assert_raises(ArgumentError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
       assert_equal previous, generated_files(resources)
     end
   end

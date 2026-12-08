@@ -2,7 +2,7 @@ import Foundation
 
 /// A geographic region we track presence in for purposes like state-residency
 /// audits. Available regions include Canadian provinces and territories, US
-/// jurisdictions and the European Union.
+/// jurisdictions and European countries.
 ///
 /// A `Region` is a thin `Hashable` value wrapping a **stable string id**
 /// (`rawValue`, e.g. `"us-CA"`, `"ca-ON"`) — the identifier used by SwiftData,
@@ -72,6 +72,14 @@ extension Region {
         RegionCatalog.shared.localizedName(for: self)
     }
 
+    /// Search by displayed name, catalog name, country code or alias.
+    public func matchesName(_ query: String) -> Bool {
+        guard let node = RegionCatalog.shared.node(for: self) else {
+            return localizedName.localizedStandardContains(query)
+        }
+        return node.matchesName(query)
+    }
+
     /// Stable `region://regions/<id>` identity, built with ``RegionURL``, for
     /// logging/tooling correlation (e.g. a Periscope `LogEvent.externalID`) so
     /// every event about one region shares a namespaced key. Distinct from the
@@ -93,7 +101,7 @@ extension Region {
     public static let california = Region(unchecked: "us-CA")
     public static let newYork = Region(unchecked: "us-NY")
     public static let ontario = Region(unchecked: "ca-ON")
-    public static let europeanUnion = Region(unchecked: "european-union")
+    public static let france = Region(unchecked: "fr")
 }
 
 // MARK: - CaseIterable compatibility

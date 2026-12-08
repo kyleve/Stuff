@@ -9,13 +9,12 @@ public struct RegionCatalog: Sendable {
         case territory
         case province
         case country
-        case bloc
     }
 
     struct Boundary: Decodable, Hashable {
         let file: String
         let product: RegionDataSource.Product
-        let year: Int?
+        let year: Int
     }
 
     struct Geometry: Decodable, Hashable {
@@ -48,13 +47,25 @@ public struct RegionCatalog: Sendable {
         public let name: String
         public let isLoggable: Bool
         fileprivate let localizationKey: String?
+        private let aliases: [String]?
         let geometry: Geometry?
 
         public var localizedName: String {
             if let localizationKey {
                 return String(localized: String.LocalizationValue(localizationKey), bundle: .module)
             }
+            if kind == .country, isLoggable {
+                return Locale.current
+                    .localizedString(forRegionCode: id.rawValue.uppercased()) ?? name
+            }
             return name
+        }
+
+        func matchesName(_ query: String) -> Bool {
+            localizedName.localizedStandardContains(query)
+                || name.localizedStandardContains(query)
+                || (kind == .country && id.rawValue == query.lowercased())
+                || (aliases ?? []).contains { $0.localizedStandardContains(query) }
         }
 
         public var region: Region? {
@@ -115,27 +126,28 @@ public struct RegionCatalog: Sendable {
             else {
                 throw invalid("Invalid region identifier or name: \(node.id.rawValue)")
             }
-            guard (node.kind == .country) == (node.geometry == nil) else {
+            guard node.isLoggable == (node.geometry != nil),
+                  node.isLoggable || node.kind == .country
+            else {
                 throw invalid(
                     "Unexpected geometry file presence for node: \(node.id.rawValue)",
                 )
             }
-            guard node.kind != .country || !node.isLoggable else {
-                throw invalid("Country cannot be a tracking choice: \(node.id.rawValue)")
+            guard node.kind != .country || node.parentID == nil else {
+                throw invalid("Country cannot have a parent: \(node.id.rawValue)")
             }
             if let geometry = node.geometry {
                 for purpose in RegionGeometryPurpose.allCases {
                     let boundary = geometry[purpose]
                     guard boundary.file.wholeMatch(of: geometryPath) != nil,
-                          boundary.product.purposes.contains(purpose),
-                          (boundary.year == nil) == (boundary.product == .original)
+                          boundary.product.purposes.contains(purpose)
                     else {
                         throw invalid("Invalid \(purpose) descriptor for \(node.id.rawValue)")
                     }
-                    if let year = boundary.year, let previous = vintages.updateValue(
-                        year,
+                    if let previous = vintages.updateValue(
+                        boundary.year,
                         forKey: boundary.product,
-                    ), year != previous {
+                    ), boundary.year != previous {
                         throw invalid("Conflicting vintages for \(boundary.product)")
                     }
                 }

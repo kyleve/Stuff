@@ -1,0 +1,272 @@
+{
+  "countries": {
+    "at": {
+      "geometry": {
+        "display": {
+          "area": "2a0e60c1-1e67-4a09-84a3-603bd8124c5c",
+          "file": "at.both.twkb",
+          "sha256": "f6d67f2ea9175b681096b64b78d7e5f47830ad5eed86a76d32618d4652a1809a"
+        },
+        "tracking": {
+          "area": "2a0e60c1-1e67-4a09-84a3-603bd8124c5c",
+          "file": "at.both.twkb",
+          "sha256": "f6d67f2ea9175b681096b64b78d7e5f47830ad5eed86a76d32618d4652a1809a"
+        }
+      },
+      "name": "Austria",
+      "trackingAccuracy": {
+        "sha256": "f6d67f2ea9175b681096b64b78d7e5f47830ad5eed86a76d32618d4652a1809a",
+        "sourceSHA256": {
+          "2a0e60c1-1e67-4a09-84a3-603bd8124c5c": "3467a720c85029d74082f09a856d9e8659b10151831d381e0014d1f5a406d937"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "be": {
+      "geometry": {
+        "display": {
+          "area": "3ecc80d6-c29d-4e2c-924c-923a832fe985",
+          "file": "be.display.twkb",
+          "sha256": "925fc10934fb0339c8742de7a6cd5d0467846246558fb7fff4fed6a1a146568e"
+        },
+        "tracking": {
+          "area": "c052271a-8812-4c0a-8ddc-12ba015fbad5",
+          "file": "be.tracking.twkb",
+          "sha256": "951cc5720860a75ab8e2424a89e32df1d5a94699b3c36d288649d314313d0f53"
+        }
+      },
+      "name": "Belgium",
+      "trackingAccuracy": {
+        "sha256": "951cc5720860a75ab8e2424a89e32df1d5a94699b3c36d288649d314313d0f53",
+        "sourceSHA256": {
+          "c052271a-8812-4c0a-8ddc-12ba015fbad5": "dc51a328efc6c14b51777b80786d359142f4ad6c63ef71501c60ba93f32b2806"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "ch": {
+      "geometry": {
+        "display": {
+          "area": "508f8d1f-2491-437c-b857-f44ccc0446ad",
+          "file": "ch.both.twkb",
+          "sha256": "ac8c7aa893670a2e8f9bb0a2a21b0e16c846d97f82526ebff6863eda3d36a6fb"
+        },
+        "tracking": {
+          "area": "508f8d1f-2491-437c-b857-f44ccc0446ad",
+          "file": "ch.both.twkb",
+          "sha256": "ac8c7aa893670a2e8f9bb0a2a21b0e16c846d97f82526ebff6863eda3d36a6fb"
+        }
+      },
+      "name": "Switzerland",
+      "trackingAccuracy": {
+        "sha256": "ac8c7aa893670a2e8f9bb0a2a21b0e16c846d97f82526ebff6863eda3d36a6fb",
+        "sourceSHA256": {
+          "508f8d1f-2491-437c-b857-f44ccc0446ad": "d186dd5490d5e6b9e0f453beedb51fd8a923be7ba6f64094e64f35d6c777ad0e"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "de": {
+      "geometry": {
+        "display": {
+          "area": "cb304648-1138-4527-a0e0-00bbe7c872a9",
+          "file": "de.display.twkb",
+          "sha256": "c7ea92976db40b67a0158a49e13a1e3152c9c39d8d496b02b070cdd85e888117"
+        },
+        "tracking": {
+          "area": "d95d3f8a-a2f4-4436-b0e4-a3a86d15008e",
+          "file": "de.tracking.twkb",
+          "sha256": "588ab6269336a331ddb9cba8de78c0a61359e22c01f066d1bebeae5d01ded291"
+        }
+      },
+      "name": "Germany",
+      "trackingAccuracy": {
+        "sha256": "588ab6269336a331ddb9cba8de78c0a61359e22c01f066d1bebeae5d01ded291",
+        "sourceSHA256": {
+          "d95d3f8a-a2f4-4436-b0e4-a3a86d15008e": "fadb039b2c60525e95042ec24b05a79c1da95f5dc4c74c5fffe8d5a43049d9ca"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "es": {
+      "geometry": {
+        "display": {
+          "area": "d7c5e5ff-be46-455a-a6b6-965760e3a336",
+          "file": "es.display.twkb",
+          "sha256": "d3579571d635d4225ace3fece9d92e22e2acaefaa39b3ca14ddbf76b8c698abf"
+        },
+        "tracking": {
+          "area": "673f13eb-704d-4d7b-b855-6e414920a19e",
+          "file": "es.tracking.twkb",
+          "sha256": "a062a83969ff1e36fa8188aad93bc8e31afb5849393eacb1c4120602514a372f"
+        }
+      },
+      "name": "Spain",
+      "trackingAccuracy": {
+        "sha256": "a062a83969ff1e36fa8188aad93bc8e31afb5849393eacb1c4120602514a372f",
+        "sourceSHA256": {
+          "673f13eb-704d-4d7b-b855-6e414920a19e": "5063ebec3ed295051f34aae271e251e2a18b964b40fb9d739b9ae85ebfe18a5c"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "fr": {
+      "geometry": {
+        "display": {
+          "area": "166e386a-2b15-45b0-9b23-fb0260657b7b",
+          "file": "fr.display.twkb",
+          "sha256": "22607e07dd362c4b5259807f34e4762dcd098dbb0e2952f22254127d2ba418ec"
+        },
+        "tracking": {
+          "area": "51bc7545-7602-435d-8b11-90117246a387",
+          "file": "fr.tracking.twkb",
+          "sha256": "eb52764bde5eb00436cf02decfbabfbf33d9eea19aaec64a316b7e507e63747a"
+        }
+      },
+      "name": "France",
+      "trackingAccuracy": {
+        "sha256": "eb52764bde5eb00436cf02decfbabfbf33d9eea19aaec64a316b7e507e63747a",
+        "sourceSHA256": {
+          "51bc7545-7602-435d-8b11-90117246a387": "038a8614646efa01d811b73fe5070fc7296b9412b87fef4801c5608de4a679dd"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "gb": {
+      "geometry": {
+        "display": {
+          "area": "652da101-1a39-425a-bcae-f979d9ef8290",
+          "file": "gb.display.twkb",
+          "sha256": "50f0ab2107994e406cf419732995ddfb47aac861655ea1bcd14b29848ac59ed3"
+        },
+        "tracking": {
+          "area": "b1831b6d-1a3f-4941-abca-0b9418a0d6db",
+          "file": "gb.tracking.twkb",
+          "sha256": "557ac9ee7411db81f6be05b2562c02ee72ce9147d547d394c8c193903e2609bb"
+        }
+      },
+      "name": "United Kingdom",
+      "trackingAccuracy": {
+        "sha256": "557ac9ee7411db81f6be05b2562c02ee72ce9147d547d394c8c193903e2609bb",
+        "sourceSHA256": {
+          "b1831b6d-1a3f-4941-abca-0b9418a0d6db": "decdd4e108e7bd70398112a51525a32b543c835a18f9b94fda56591be0130345"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "ie": {
+      "geometry": {
+        "display": {
+          "area": "b3665adc-160f-4e7d-b05f-0b9a973dd04c",
+          "file": "ie.display.twkb",
+          "sha256": "f881546b966a8ecf8080991a65d1d1f3b00e4ce50d57c0ef5265650cac809544"
+        },
+        "tracking": {
+          "area": "13937e60-4589-483f-b6c6-5c563eae356f",
+          "file": "ie.tracking.twkb",
+          "sha256": "ead0bf8921e1a54cbd272001c61a0e21c0a23a71bd063f8f0e7811ba7546181a"
+        }
+      },
+      "name": "Ireland",
+      "trackingAccuracy": {
+        "sha256": "ead0bf8921e1a54cbd272001c61a0e21c0a23a71bd063f8f0e7811ba7546181a",
+        "sourceSHA256": {
+          "13937e60-4589-483f-b6c6-5c563eae356f": "b81c6e9b1f0c3bab77f3a3d43d29cdd3f9b1c6d022e6e5efae4a882c27b6fcb4"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "it": {
+      "geometry": {
+        "display": {
+          "area": "678c68ad-ae0d-4aeb-aa7c-03c413b5d32c",
+          "file": "it.display.twkb",
+          "sha256": "48b8f444a5b73b7eb705025075390f457b2fdbedf02abb92fd5335c13815fca4"
+        },
+        "tracking": {
+          "area": "b08b431b-cfa6-4bdb-8959-1d9980739ff8",
+          "file": "it.tracking.twkb",
+          "sha256": "5b02ea4f2ed9afa8c6723c7d3d956d92dd1dec224d8e8139fbe4c96243c905f5"
+        }
+      },
+      "name": "Italy",
+      "trackingAccuracy": {
+        "sha256": "5b02ea4f2ed9afa8c6723c7d3d956d92dd1dec224d8e8139fbe4c96243c905f5",
+        "sourceSHA256": {
+          "b08b431b-cfa6-4bdb-8959-1d9980739ff8": "a4b949967b059a45eae1597dd7458d68b4380f268542ed90a2519f83492b6222"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "lu": {
+      "geometry": {
+        "display": {
+          "area": "2eb59c99-97e6-4885-aa69-d2692025757b",
+          "file": "lu.both.twkb",
+          "sha256": "46d36101a30d357f1b2984239e7433836628e9f8e4970227c202baa789ef9901"
+        },
+        "tracking": {
+          "area": "2eb59c99-97e6-4885-aa69-d2692025757b",
+          "file": "lu.both.twkb",
+          "sha256": "46d36101a30d357f1b2984239e7433836628e9f8e4970227c202baa789ef9901"
+        }
+      },
+      "name": "Luxembourg",
+      "trackingAccuracy": {
+        "sha256": "46d36101a30d357f1b2984239e7433836628e9f8e4970227c202baa789ef9901",
+        "sourceSHA256": {
+          "2eb59c99-97e6-4885-aa69-d2692025757b": "9f8b8d02067c8ae3dc53d4f6bf5501935d18bb4b0f9baa828fcc067052fd4e41"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "nl": {
+      "geometry": {
+        "display": {
+          "area": "acba3187-ea68-4a70-9fe3-5fb102000afc",
+          "file": "nl.display.twkb",
+          "sha256": "94ca08165731647f646067c684fbeb0c76ad5dc6b8ee422d16d563701a8a3ae5"
+        },
+        "tracking": {
+          "area": "0d105a92-e7bc-4f14-8ea2-8f111f338e36",
+          "file": "nl.tracking.twkb",
+          "sha256": "e6ffd909eefde8b4887f38865323ba4e579b06bcef803ebe459b5dbd04e59add"
+        }
+      },
+      "name": "Netherlands",
+      "trackingAccuracy": {
+        "sha256": "e6ffd909eefde8b4887f38865323ba4e579b06bcef803ebe459b5dbd04e59add",
+        "sourceSHA256": {
+          "0d105a92-e7bc-4f14-8ea2-8f111f338e36": "86d5afbd48b72deb90a007a4005036e41489eb3380d11f47b080eb261ea19792"
+        },
+        "upperBoundMetres": 0.0
+      }
+    },
+    "pt": {
+      "geometry": {
+        "display": {
+          "area": "c9e0e11a-7348-46ed-96ff-e1fe21120d48",
+          "file": "pt.display.twkb",
+          "sha256": "b922344e8131332fc9a86dfa4a5bfacb5087181ab8f686e85ad91bb7bc93b48c"
+        },
+        "tracking": {
+          "area": "b254ddae-9b0d-4c0f-84a6-c68371ed73bd",
+          "file": "pt.tracking.twkb",
+          "sha256": "0fb3134a67ff6dbfb3a41c1eadc31d138ae5545ff517728885d21280a4e173dc"
+        }
+      },
+      "name": "Portugal",
+      "trackingAccuracy": {
+        "sha256": "0fb3134a67ff6dbfb3a41c1eadc31d138ae5545ff517728885d21280a4e173dc",
+        "sourceSHA256": {
+          "b254ddae-9b0d-4c0f-84a6-c68371ed73bd": "656789f02de0fff93a45c8921c3fd4acecf244cc827c64d9705a42fb62cee134"
+        },
+        "upperBoundMetres": 0.0
+      }
+    }
+  },
+  "format": 1,
+  "geojson": "a377ca809b1597dc0253e943cc7d13285022505623f937e549ed824704c87535",
+  "inputs": "1fb13a6ddab4ed614455d3f83e33b553b8f82082dd1bd5536b21b4f5ca5615ee",
+  "release": "2026-11-18.0"
+}

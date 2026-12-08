@@ -110,8 +110,6 @@ public enum RegionAppearanceCatalog {
             RegionAppearance(color: .orange, emoji: "🌴", symbolName: .sunMaxFill),
         Region.newYork.rawValue:
             RegionAppearance(color: .indigo, emoji: "🗽", symbolName: .building2Fill),
-        Region.europeanUnion.rawValue:
-            RegionAppearance(color: .blue, emoji: "🇪🇺", symbolName: .starFill),
         // `.other` keeps its original catch-all look; `location.magnifyingglass`
         // isn't in the pickable `symbols` catalog, but a fallback default isn't
         // constrained to the picker's options.
