@@ -5331,6 +5331,94 @@
         }
       }
     },
+    "onboarding.location.always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Why “Always”?"
+          }
+        }
+      }
+    },
+    "onboarding.location.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where uses your location to count the days you spend in each region. If you cross a state line, that day can count in both states."
+          }
+        }
+      }
+    },
+    "onboarding.location.finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Finish Setup"
+          }
+        }
+      }
+    },
+    "onboarding.location.manual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "After setup, you can also add or correct days by hand."
+          }
+        }
+      }
+    },
+    "onboarding.location.request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“Always” lets Where record visits in the background. Your device may ask about “While Using the App” first and “Always” later."
+          }
+        }
+      }
+    },
+    "onboarding.location.restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Restore Backup"
+          }
+        }
+      }
+    },
+    "onboarding.location.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where needs “Always” access to record visits in the background. You can review your choice in Settings under Location Services."
+          }
+        }
+      }
+    },
+    "onboarding.location.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Location access"
+          }
+        }
+      }
+    },
     "onboarding.next" : {
       "extractionState" : "manual",
       "localizations" : {

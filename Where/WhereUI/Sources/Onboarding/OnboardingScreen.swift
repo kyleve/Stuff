@@ -1,3 +1,4 @@
+import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 
@@ -26,6 +27,26 @@ struct OnboardingScreen<Content: View, Actions: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             OnboardingFooter { actions }
         }
+    }
+}
+
+struct OnboardingSymbol: View {
+    let symbol: SFSymbol
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        Image(systemSymbol: symbol)
+            .font(stylesheet.typography.onboardingIcon)
+            .foregroundStyle(Color.accentColor)
+            .padding(stylesheet.onboarding.padding)
+            .background {
+                if stylesheet.onboarding.usesOpaqueSurfaces {
+                    Circle().fill(stylesheet.onboarding.controlBackgroundColor)
+                } else {
+                    Circle().fill(.regularMaterial)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 

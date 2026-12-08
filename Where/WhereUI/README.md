@@ -228,7 +228,8 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   unavailable, or failed with the actual error.
   **Onboarding Preview** opens the production flow in a full-screen cover with
   a fresh in-memory model, preferences, installation identity, and store.
-  It reuses demo's scripted location and no-op system collaborators. Finishing or
+  It shows the location step without asking for system permission, then uses
+  demo's scripted location and no-op system collaborators. Finishing or
   choosing Demo shows the completion welcome, then reveals the existing app.
   Close cancels pending setup or demo work before releasing the preview scope.
 - **App icons** — `AppIcons.json` catalogs asset names, while the host injects
@@ -391,12 +392,16 @@ journal intent.
   US and Canadian subdivisions or European countries, then confirms this installation's name and
   automatic-recording choice. Setup suggests the model name and uses the hardware identifier
   for unknown models. A custom name can be changed or cleared later in Devices.
-  After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
+  After compatibility verification, the recording page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
-  recommend Off. Only an enabled confirmation requests location permission. A restored device can
-  inherit the backed-up onboarding flag but not the installation sidecar, so it
-  skips straight to that final page. Finishing logs in to the real scope. The
+  recommend Off. A restored device can inherit the backed-up onboarding flag but
+  not the installation sidecar, so it skips straight to the recording page.
+  With recording enabled, a separate page explains why Where needs Always access.
+  Setup skips it when Always is already granted. Denied or restricted access goes
+  straight to guidance about Settings. Otherwise, Continue requests permission.
+  The system can defer the Always prompt, so Where waits for a separate tap to
+  finish setup or start the restore. Finishing logs in to the real scope. The
   app promotes that same store into its one real scope — and commits the picks as the tracked-region set +
   appearances before resolving the gate. The intro also offers **Restore from
   a backup**, which skips the manual pick/customize steps, verifies this
