@@ -198,7 +198,7 @@ For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. I
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0011`**, keep the old matching tools and app available. Finish pending sends, copy unsent device text and export server drafts with the old tools as described below. Revoke old devices there and forget the old connection. Use the old tools for a deliberate reset of incompatible private state. Install matching builds together, reset incompatible local app data and pair afresh. Never copy an earlier credential into the new format. A separate checkout, private home and port let you test the service without replacing a working registration. The app still has one active pairing.
+**Before moving to `mr-review-0011`**, follow the [coordinated upgrade and rollback guide](Upgrade0011.md). Preserve the matching old tools, app and private home. Finish pending sends, copy unsent device text and export server drafts with the old tools. A separate private home keeps the previous installation available for rollback without resetting it. Never copy an earlier credential into the new format. The app has one active pairing.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 

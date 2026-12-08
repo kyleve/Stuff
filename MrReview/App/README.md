@@ -2,6 +2,14 @@
 
 The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the signed app, macOS 27 or later and Tailscale. The mini owns the checkout, service and agent. See [service setup](../README.md) for private access.
 
+## Install on iPhone or iPad
+
+Open [Mr Review on the install site](https://kyleve.github.io/Stuff/apps/mrreview/) in Safari on a registered device. Choose the open PR channel for the build you want and tap Install. The shared homepage shows main builds. Return to the app page for later builds on the same PR.
+
+Connect Tailscale before pairing. Check the service and app use the same Mr Review build. For the first phone rollout, follow the [coordinated upgrade guide](../Tools/Upgrade0011.md). The install site is public. Keep the private service address and pairing codes off the site.
+
+For publication, follow the [InstallerKit setup](../../Tools/InstallerKit/README.md#automated-signing-setup) from the trusted controller on main. Use app ID `mrreview`. The `installable` label also publishes other enabled apps on the same PR. Only the iOS development build uses the distribution profile and installer metadata. Mac updates continue through Sparkle.
+
 ## Install updates on Mac
 
 For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. Replace an older manual build in Applications and keep its pairing. Ordinary Catalyst builds compile and embed the updater. Only a published build has a trusted feed and shows the update command. iOS omits the plug-in entirely.
