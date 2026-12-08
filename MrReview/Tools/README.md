@@ -204,7 +204,16 @@ Private state lives under Application Support in `Mr Review`, keyed by the canon
 
 The service binds review IDs to the installation, checkout, branch and series identity. Replacing a series retires its previous ID and every paired device can see the replacement. After changing the checkout or branch restore the original or deliberately establish a fresh registration. Select and pair again when continuity is lost.
 
-Install matching builds first on a version error. Never erase state just to recover from a dropped connection. For an incompatible private store or an intentional identity change stop the owner, preserve anything needed, then use `./mr-review reset --confirm`. This discards the identity, device credentials, review IDs and cursors. Old app links stop resolving. Checkout files remain intact.
+### Choose the smallest recovery step
+
+- **App update or connection failure.** Install matching builds and retry with the saved pairing. Check connectivity, the selected checkout, the original private home and Keychain access. Leave credentials and pending sends alone. A mismatch or unknown credential alone cannot confirm revocation.
+- **Coordinated upgrade.** Check the release instructions before stopping the old installation. Preserve its home, checkout and unsent work. Keep the registration if supported. If the next service rejects the old build stamp, stop and use the matching tools to preserve work. Never rewrite the stamp or copy individual credentials into a different registration.
+- **Review storage must change.** The [phase 06 plan](../../Plans/2026-12-06-plan-review/06-api.md#upgrade-guidance) will carry valid owner pairings forward and reject work from discarded stores. Before a future upgrade, verify that both ends support that path. The 0011 tools have no pairing-preserving reset.
+- **Trust has ended.** Revoke a lost device with `./mr-review revoke ID`. Leave other devices connected. Forgetting a connection on a device clears local work and cannot revoke its grant on the mini. Replacing the service identity requires fresh pairing on every device. Never restore old access from a backup without checking subsequent revocations. If you cannot establish which grants remain valid, keep the route closed and establish trust again.
+
+### Full reset in 0011
+
+Only proceed if you intend to lose pairing. Save work on every affected device first. **Reset Local Data** also removes that app’s Keychain pairing. On the service, stop the owner, follow the draft export steps below and confirm the loss before running `./mr-review reset --confirm`. This discards the identity, device credentials, review IDs and cursors. Old app links stop resolving. Checkout files remain intact.
 
 Private drafts live outside Git. A stopped service refuses ordinary reset when it finds drafts or cannot verify them. Preserve them first, including any unsynced copies still on devices.
 

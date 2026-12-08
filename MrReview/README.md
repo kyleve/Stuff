@@ -43,7 +43,7 @@ Enter the address, six digits and a recognizable device name. The local address 
 
 **Every paired app acts as the owner.** It can read every plan, including unpublished edits and future additions, see shared drafts, leave comments, adopt guidance and resolve threads. Pair only your devices. Use `./mr-review devices` and `./mr-review revoke ID` on the Mac to remove one installation. Stop with Ctrl-C and restart in the same checkout to reconnect.
 
-Upgrading from an earlier reader? Preserve pending work with the old build first. [Follow the reset procedure](Tools/README.md#continuity-and-recovery). Old credentials never become owner credentials.
+Upgrading from an earlier reader? Preserve pending work with the old build first. [Check the recovery options](Tools/README.md#continuity-and-recovery). Never promote an older restricted credential to owner access.
 
 Open a plan in the library or use `./mr-review link Plans/2026-12-06-plan-review/README.md`. A link can navigate within the paired library. It cannot grant access. See [planning conventions](../Plans/README.md#illustrate-a-decision) for drawings, focus questions and supplemental inputs.
 
@@ -73,7 +73,9 @@ On Mac, use **Mr Review → Check for Updates…** in a [packaged build](Tools/M
 
 Install the matching set of app and service builds. Keep the build ID in [the shared API](API/README.md) in sync. On mismatch, update and reconnect. Ordinary interruptions and expired sync cursors do not require a private reset.
 
-For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke its credential on the Mac. Revoke the old device there.
+**Keep the existing pairing whenever the installed builds support it.** A Sparkle update alone needs no new code. Keep the same service registration and private home. Check the release instructions before a coordinated upgrade. If the service rejects its stored build or format, stop and preserve the original installation. Never edit its build marker to force it open.
+
+**Build 0011 still clears pairing on reset.** [Phase 06](../Plans/2026-12-06-plan-review/06-api.md#upgrade-guidance) plans to separate pairing from review data. Until that ships, follow [continuity and recovery](Tools/README.md#continuity-and-recovery). For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke its credential on the Mac. Revoke the old device there.
 
 ## Test a change
 
