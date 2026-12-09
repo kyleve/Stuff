@@ -132,11 +132,17 @@ struct HomeInbox: View {
                     Button("Dismiss notification issue") { session.notificationIssue = nil }
                 }
             }
-            if let problem = model.problem {
+            if let problem = model.problem ?? session.inboxFailure.map({ explanation($0) }) {
                 Text("Inbox refresh incomplete. " + problem)
-                Button("Retry") { model.requestRefresh(session) }
+                Button("Retry") {
+                    model.problem = nil
+                    Task { await session.refresh() }
+                }
             }
-            if let page = model.page {
+            if let page = session.inboxPage {
+                if session.showingSavedInbox {
+                    Text("Saved inbox. Waiting for an update from the mini.").font(.caption)
+                }
                 if !page.pendingDiscussions.isEmpty {
                     Text("Discussion checks pending · \(page.pendingDiscussions.count)")
                         .font(.caption)
@@ -156,7 +162,8 @@ struct HomeInbox: View {
                         )
                         Button("All reviews", action: all)
                     } else if page.issues.isEmpty, page.pendingDiscussions.isEmpty,
-                              model.problem == nil
+                              model.problem == nil, session.inboxFailure == nil,
+                              !session.showingSavedInbox
                     {
                         Text("Nothing due. You can still open any review in All reviews.")
                     } else {
@@ -171,7 +178,7 @@ struct HomeInbox: View {
                 {
                     Text("No matching inbox items.")
                 }
-            } else if model.problem == nil {
+            } else if model.problem == nil, session.inboxFailure == nil {
                 ProgressView("Checking the inbox")
             }
             let pending = max(0, session.pendingInbox.count - session.inboxIssues.count)

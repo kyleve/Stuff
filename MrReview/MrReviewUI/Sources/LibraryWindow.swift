@@ -85,11 +85,11 @@ struct LibraryWindow: View {
     @State private var home = InboxModel()
     @State private var all = false
     @State private var query = ""
-    @State private var listings: [PullListing] = []
     @State private var pullFailure: String?
     @State private var refreshed: Date?
     private var authorized: [PullListing] {
-        listings.filter { session.pullRegistrations?.contains($0.repository.registration) == true }
+        session.savedListings
+            .filter { session.pullRegistrations?.contains($0.repository.registration) == true }
     }
 
     private var reviews: [ReviewSummary] {
@@ -133,16 +133,12 @@ struct LibraryWindow: View {
             // Source failures and a pending reminder may identify a removed
             // checkout even when that checkout contributed no visible row.
             home = InboxModel()
-            listings = []
             pullFailure = nil
             refreshed = nil
             navigation.retireInbox(
                 plans: Set(session.reviews.map(\.id)),
                 registrations: session.pullRegistrations ?? [],
             )
-            if session.paired {
-                home.requestRefresh(session)
-            }
         }
         .onChange(of: session.paired) { _, paired in
             if !paired {
@@ -239,10 +235,10 @@ struct LibraryWindow: View {
             }
             .navigationTitle(all ? "All reviews" : "Inbox")
             .searchable(text: $query, prompt: "Find a plan or pull request")
-            .refreshable { await session.refresh(); home.requestRefresh(session) }
-            .task(id: session.pullRefresh) { home.requestRefresh(session) }
-            .onChange(of: session.pullRegistrations) { _, _ in home.prune(session) }
-            .onChange(of: session.reviews.map(\.id)) { _, _ in home.prune(session) }
+            .refreshable { await session.refresh() }
+            .task(id: [session.pullRefresh, session.inboxAccess, session.localCodeRefresh]) {
+                await home.loadLocalDrafts(session)
+            }
             .toolbar {
                 Button("Inbox notifications", systemSymbol: .bell) { home.alerts = true }
                 Button("Open Review Link", systemSymbol: .link) { navigation.pasting = true }
@@ -268,12 +264,10 @@ struct LibraryWindow: View {
         }
         .task(id: session.pullRefresh) {
             guard session.pullRegistrations != nil else { return }
-            listings = authorized
             let access = session.inboxAccess
             do {
-                let result = try await session.pullListings()
+                _ = try await session.pullListings()
                 guard !Task.isCancelled, access == session.inboxAccess else { return }
-                listings = result
                 refreshed = Date()
                 pullFailure = nil
             } catch {

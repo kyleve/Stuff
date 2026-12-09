@@ -23,7 +23,35 @@ final class CachedPull {
     }
 }
 
-enum PullCacheKey: Codable, Sendable {
+enum PullPayload: Sendable {
+    case image(Data)
+    case patch(PullPatch)
+
+    @concurrent static func decode(_ bytes: Data, for query: PullQuery) async throws -> Self {
+        switch query {
+            case .image: return .image(bytes)
+            case let .patch(read, _):
+                let patch = try JSONDecoder().decode(PullPatch.self, from: bytes)
+                guard patch.file.id == read.fileID else { throw ReviewClientError.invalidResponse }
+                return .patch(patch)
+            default: throw ReviewClientError.invalidResponse
+        }
+    }
+
+    var reusable: Bool {
+        if case let .patch(patch) = self {
+            return patch.issue == nil
+        }
+        return true
+    }
+}
+
+struct FileRead: Hashable, Sendable {
+    let registration: UUID
+    let key: PullCacheKey
+}
+
+enum PullCacheKey: Codable, Sendable, Hashable {
     case code(Int)
     case sources
     case listing
@@ -61,6 +89,24 @@ extension DeviceStore {
     func pullSources(scope: String) throws -> [PullRepository] {
         guard let row = try pullRow(.sources, scope: scope, registration: nil) else { return [] }
         return try JSONDecoder().decode([PullRepository].self, from: row.bytes)
+    }
+
+    func savedListings(scope: String) throws -> [PullListing] {
+        try pullSources(scope: scope).compactMap { source in
+            guard let cached = try savedPull(
+                .listing,
+                scope: scope,
+                registration: source.registration,
+            )
+            else { return nil }
+            let value = try JSONDecoder().decode(PullListing.self, from: cached.bytes)
+            guard value.repository == source else { return nil }
+            return PullListing(
+                repository: source,
+                pulls: value.pulls,
+                issue: "Saved \(cached.saved.formatted()). Waiting for an update from the mini.",
+            )
+        }
     }
 
     func removePullSource(_ registration: UUID?, scope: String) throws {

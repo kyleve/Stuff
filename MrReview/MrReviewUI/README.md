@@ -14,7 +14,9 @@ The focus list includes unplaced questions. **Focus Only** keeps marked blocks a
 
 Choose a PR from an enabled repository or paste its GitHub or Mr Review link with ⌘O. The mini must already allow the repository. The window pins one comparison. Refresh deliberately to open newer work. Use **Stack** to visit another member and Back to return. **Plans** opens verified references in the registered plan reader. An ordinary Markdown diff remains available without a registration. Shared links and private drafts from an embedded plan retain the PR and the original registration. The reader rechecks that registration on refresh. If it is retired, recover the saved text in Connection and choose a destination before sending it elsewhere.
 
-Read straight down the unified patch. Open **Files** (⌘J) to search or jump. A wide window also offers **Side by side**. Share a file from its header or a source line from its number. A linked comparison can become unavailable when the mini no longer has its objects.
+On return, read the saved comparison while the app checks for changes. If the head moved, choose **Open current comparison** when you are ready to switch. On a first visit to a large PR, the preview shows the first page and an excerpt of the first or linked text patch if available. Wait for the complete file list before marking anything reviewed.
+
+Read straight down the unified patch. Text can appear before its fold rules arrive. The reader can fetch the next text patch as you read. Images load on demand. Open **Files** (⌘J) to search or jump. A wide window also offers **Side by side**. Share a file from its header or a source line from its number. A linked comparison can become unavailable when the mini no longer has its objects.
 
 The strip follows the visible passage. Its width estimates changed lines per file or source length per plan section. Drag to preview and release to jump. Use the title menu or ⇧⌘↑ and ⇧⌘↓ for precise stops. This indicates location only. **Focus only** (⇧⌘F) keeps the author’s marked changes and allows you to reveal context. Unplaced questions remain in **Review focus**.
 
@@ -66,6 +68,6 @@ Run `./test MrReviewUITests` and `./test --snapshots --only MrReviewUISnapshotTe
 
 ## Starting at Home
 
-Each window starts in the inbox. Switch to **All reviews** to open quiet plans and pull requests. Home keeps distinct reasons separate, groups ready stack members in parent order and shows saved drafts and device positions. A ready review asks the reader to resume. A reply, draft or handoff opens its own target. Missing versions stay explicit. An embedded plan draft retains its registered checkout when opened from Home.
+Each window starts in the inbox. A saved inbox shows when it was checked while the app refreshes it. Switch to **All reviews** to open quiet plans and pull requests. Home keeps distinct reasons separate, groups ready stack members in parent order and shows saved drafts and device positions. A ready review asks the reader to resume. A reply, draft or handoff opens its own target. Missing versions stay explicit. An embedded plan draft retains its registered checkout when opened from Home.
 
 Set or cancel a reminder from the row menu. The mini checks the exact reason version and previous choice. Copying a batch records only that the request reached the clipboard. It cannot start work or establish delivery. If a checkout retires with unsent plan text on this device, open **Connection → Recovered text**. Copy or discard it there. The app never resends recovered prose. Notifications are optional on each device. New activity can wait until the app refreshes.

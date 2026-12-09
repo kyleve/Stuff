@@ -15,6 +15,8 @@ struct PullDetail: View {
     @State private var resumeIntent: UUID?
     @State private var resumeAfterRefresh = false
     @State private var reader: PullReader?
+    @State private var preview: PullReviewStart?
+    @State private var changed = false
     @State private var failure: String?
     @State private var request = UUID()
     @State private var current = false
@@ -65,6 +67,16 @@ struct PullDetail: View {
                     }
                 }
                 .safeAreaInset(edge: .top) { status(reader) }
+            } else if let preview,
+                      session.pullRegistrations?.contains(preview.repository.registration) == true
+            {
+                PullPreview(
+                    session: session,
+                    start: preview,
+                    target: current ? nil : pinned?.fileID,
+                    failure: failure,
+                )
+                .id(preview.page.request)
             } else if loading || (reader == nil && failure == nil) {
                 ProgressView("Opening pull request")
             } else {
@@ -89,10 +101,12 @@ struct PullDetail: View {
                 .disabled(loading)
         }
         .onChange(of: session.pullRegistrations) { _, sources in
-            if let registration = reader?.review.repository.registration,
+            if let registration = reader?.review.repository.registration ?? preview?.repository
+                .registration,
                sources?.contains(registration) != true
             {
                 reader = nil
+                preview = nil
                 opened = nil
                 failure = "This repository is no longer enabled."
             }
@@ -113,11 +127,25 @@ struct PullDetail: View {
         if let failure {
             Text(failure).font(.caption)
         }
-        if let latest, latest != reader.review.metadata.summary {
+        if changed || (latest != nil && latest != reader.review.metadata.summary) {
             Button("Pull request changed · Open current comparison", action: refresh)
         } else if pinned != nil, !current {
             Text("Linked comparison").font(.caption)
         }
+    }
+
+    private func permits(_ source: UUID) -> Bool {
+        (requiredRegistration == nil || requiredRegistration == source)
+            && session.pullRegistrations?.contains(source) == true
+    }
+
+    private func makeReader(_ review: PullReview, _ target: PullDestination?) -> PullReader {
+        PullReader(
+            review,
+            pinned: target,
+            rules: .live(session, review: review),
+            discussion: .live(session, review),
+        )
     }
 
     private func refresh() {
@@ -130,19 +158,38 @@ struct PullDetail: View {
         loading = true
         failure = nil
         let target = current ? nil : pinned
+        preview = nil
+        if reader == nil, !current,
+           let saved = try? await session.savedPullReview(id, pinned: target),
+           permits(saved.repository.registration)
+        {
+            guard !Task.isCancelled, token == request else { return }
+            resumeIntent = resumeOnOpen
+            reader = makeReader(saved, target)
+        }
         do {
-            let value: PullReview = if let target {
-                try await session.pullReview(target)
-            } else {
-                try await session.pullReview(id)
+            let value = try await session.pullReview(id, pinned: target) { start in
+                guard !Task.isCancelled, token == request, reader == nil,
+                      permits(start.repository.registration) else { return }
+                preview = start
             }
             guard !Task.isCancelled, token == request else { return }
-            if let requiredRegistration,
-               requiredRegistration != value.repository
-                   .registration
-            {
-                throw InboxRouteError.missing
+            guard permits(value.repository.registration) else { throw InboxRouteError.missing }
+            preview = nil
+            if let reader, !reader.update(value) {
+                // The owner may already be typing in the saved comparison.
+                // Only an explicit switch can replace it.
+                if !current {
+                    changed = true
+                    opened = token
+                    loading = false
+                    return
+                }
+                self.reader = makeReader(value, target)
+            } else if reader == nil {
+                reader = makeReader(value, target)
             }
+            changed = false
             if resumeAfterRefresh {
                 resumeIntent = UUID()
                 resumeAfterRefresh = false
@@ -151,14 +198,6 @@ struct PullDetail: View {
             }
             opened = token
             readAt = Date()
-            if reader?.review != value {
-                reader = PullReader(
-                    value,
-                    pinned: target,
-                    rules: .live(session, review: value),
-                    discussion: .live(session, value),
-                )
-            }
         } catch {
             guard !Task.isCancelled, token == request else { return }
             failure =

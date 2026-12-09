@@ -177,6 +177,9 @@ extension ReviewSession {
                   draft.anchor.target.comparison == destination.comparison
             else { throw ReviewClientError.changed }
             try await store.queueCode(draft, scope: grant.scope)
+            if generation == epoch {
+                localCodeRefresh = UUID()
+            }
             queued = true
         } else {
             queued = false

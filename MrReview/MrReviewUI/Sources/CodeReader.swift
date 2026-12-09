@@ -27,7 +27,7 @@ final class CodeReader {
         case preview(UUID, CodePreview)
     }
 
-    let review: PullReview
+    var review: PullReview
     let paths: [Data: [PullFile]]
     let service: CodeService
     var state: CodeWorkspace? {

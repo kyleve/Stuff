@@ -55,7 +55,6 @@ extension InboxRow {
 
 @MainActor @Observable
 final class InboxModel {
-    private(set) var page: InboxPage?
     private var privateCode: [CodeDraft] = []
     var problem: String?
     var saving = false
@@ -63,14 +62,15 @@ final class InboxModel {
     var reminder: InboxRow?
     var alerts = false
     private var reading = UUID()
-    private var refreshing = false
-    private var again = false
 
     func rows(_ session: ReviewSession) -> [InboxRow] {
         guard session.paired else { return [] }
         let plans = Set(session.reviews.map(\.id))
         let registrations = session.pullRegistrations ?? []
-        let shared = (page?.rows ?? []).filter { $0.target.permitted(registrations, plans: plans) }
+        let shared = (session.inboxPage?.rows ?? []).filter { $0.target.permitted(
+            registrations,
+            plans: plans,
+        ) }
         let existing = Set(shared.map(\.target))
         var local: [InboxRow] = []
         for review in session.reviews where !review.paused {
@@ -134,54 +134,17 @@ final class InboxModel {
         return local + shared
     }
 
-    func prune(_ session: ReviewSession) {
-        reading = UUID()
-        let registrations = session.pullRegistrations ?? []
-        let plans = Set(session.reviews.map(\.id))
-        privateCode.removeAll { !registrations.contains($0.anchor.target.registration) }
-        if let page,
-           page.rows.contains(where: { !$0.target.permitted(registrations, plans: plans) })
-        {
-            self.page = nil
-            reminder = nil
-        }
-        requestRefresh(session)
-    }
-
-    /// A slow GitHub read can span several hints. Let it finish and coalesce
-    /// later hints into one follow-up instead of cancelling each page forever.
-    func requestRefresh(_ session: ReviewSession) {
-        guard !refreshing else { again = true; return }
-        refreshing = true
-        Task {
-            defer { refreshing = false }
-            repeat {
-                again = false
-                await refresh(session)
-            } while again && session.paired
-        }
-    }
-
-    private func refresh(_ session: ReviewSession) async {
-        let id = UUID()
-        reading = id
+    func loadLocalDrafts(_ session: ReviewSession) async {
+        let token = UUID()
+        reading = token
         do {
             let local = try await session.unsentCodeText()
-            guard !Task.isCancelled, reading == id else { return }
+            guard !Task.isCancelled, reading == token else { return }
             privateCode = local
         } catch {
-            guard !Task.isCancelled, reading == id else { return }
+            guard !Task.isCancelled, reading == token else { return }
             privateCode = []
-        }
-        do {
-            let next = try await session.inbox()
-            guard !Task.isCancelled, reading == id else { return }
-            page = next
-            problem = nil
-        } catch {
-            if !Task.isCancelled, reading == id {
-                problem = explanation(error)
-            }
+            problem = explanation(error)
         }
     }
 
@@ -204,7 +167,7 @@ final class InboxModel {
                 } else {
                     try await session.dismissInboxIssue(id)
                 }
-                requestRefresh(session)
+                problem = nil
             } catch { problem = explanation(error) }
         }
     }
@@ -215,9 +178,7 @@ final class InboxModel {
         Task {
             defer { saving = false }
             do {
-                let next = try await session.inbox(.save(row.reminder(due)))
-                reading = UUID()
-                page = next
+                _ = try await session.inbox(.save(row.reminder(due)))
                 problem = nil
             } catch { problem = explanation(error) }
         }

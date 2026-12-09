@@ -30,7 +30,9 @@ Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library
 
 ## Pull requests
 
-The session validates every page against the selected comparison before exposing the inventory. SwiftData stores previously fetched listings, complete comparisons, patches and requested images under the pairing and repository registration. Only connection failures can fall back to these copies. An offline comparison labels its age and omits plan shortcuts until the mini can verify them. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.
+The app restores Home and listings for the last authorized pairing before contacting the mini. Windows share Home and concurrent reads of the same listing or file. Closing the last interested window cancels that file request. SwiftData keeps complete comparisons, patches and requested images under the pairing and repository registration. Large payloads can use external storage within the same cache budget. An exact patch or image can be read again without a network round trip.
+
+A saved comparison labels its age and omits plan shortcuts until the mini verifies them. The first page of a large comparison can be previewed while the rest loads. Only a complete, validated inventory supports review actions. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.
 
 Rule results apply only to the requested comparison and settings tree. A shared version change prompts visible files to reload. Changing an override requires an online response. If classification is unavailable, the reader keeps the underlying patch accessible.
 

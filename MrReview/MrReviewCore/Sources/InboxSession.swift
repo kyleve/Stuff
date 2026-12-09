@@ -216,9 +216,21 @@ extension ReviewSession {
     /// A poll and several windows can ask for Home at once. They share one
     /// complete read. A save or an access change invalidates an older answer.
     func invalidateInbox() {
+        inboxPage = nil
+        inboxFailure = nil
+        showingSavedInbox = false
         inboxRead = UUID()
         readingInbox?.cancel()
         readingInbox = nil
+    }
+
+    /// Diagnostics can mention a source even when it contributed no rows.
+    /// Reuse a saved page only while its entire access set is still present.
+    func retainedInbox(_ queue: InboxQueue) -> InboxPage? {
+        guard let page = queue.page,
+              queue.sources.isSubset(of: pullRegistrations ?? []),
+              queue.plans.isSubset(of: Set(reviews.map(\.id))) else { return nil }
+        return allowedInbox(page, offline: false)
     }
 
     func freshInbox() async throws -> InboxPage {
@@ -251,13 +263,24 @@ extension ReviewSession {
             }
             guard generation == epoch,
                   ticket == inboxRead else { throw ReviewClientError.superseded }
+            inboxPage = value
+            inboxFailure = nil
+            showingSavedInbox = false
             await reconcileAlerts(value, epoch: epoch)
             guard generation == epoch,
                   ticket == inboxRead else { throw ReviewClientError.superseded }
             return value
         }
         readingInbox = task
-        return try await task.value
+        do {
+            return try await task.value
+        } catch {
+            if generation == epoch, inboxRead == ticket {
+                inboxFailure = error
+                showingSavedInbox = inboxPage != nil
+            }
+            throw error
+        }
     }
 
     public func inbox(_ request: InboxRequest = .read(after: nil)) async throws -> InboxPage {
@@ -287,15 +310,14 @@ extension ReviewSession {
         } catch {
             guard offline(error) else { throw error }
             let queue = try await store.inboxQueue(grant.scope)
-            guard generation == epoch, let saved = queue.page,
-                  queue.sources.isSubset(of: pullRegistrations ?? []),
-                  queue.plans.isSubset(of: Set(reviews.map(\.id))) else { throw error }
+            guard generation == epoch, let saved = retainedInbox(queue) else { throw error }
             return allowedInbox(saved, offline: true)
         }
     }
 
     func restrictInbox(_ grant: Grant, epoch: UUID) async throws {
         guard generation == epoch else { throw ReviewClientError.superseded }
+        savedListings.removeAll { pullRegistrations?.contains($0.repository.registration) != true }
         inboxAccess = UUID()
         invalidateInbox()
         invalidateAlerts()

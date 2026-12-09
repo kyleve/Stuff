@@ -65,6 +65,45 @@ struct PullReaderTests {
         )
     }
 
+    @Test func cachedTextIsReadableWhileRulesLoadAndRevalidationPreservesPosition() {
+        let example = PullRuleExample()
+        let rules = PullRuleService(
+            read: { _ in example.result() },
+            write: { _, _, _ in example.result() },
+            preview: { .init() },
+        )
+        let value = review
+        let reader = PullReader(value, rules: rules)
+        #expect(reader.nextPatch == nil)
+        reader.display(patch)
+        #expect(reader.rulesPending(file.id))
+        #expect(reader.entries.contains {
+            if case .line = $0.kind {
+                true
+            } else {
+                false
+            }
+        })
+        #expect(reader.nextPatch == second.id)
+        let position = PullPosition(file: file.id, side: .new, line: 1)
+        reader.top = position
+        let checked = PullReview(
+            repository: value.repository,
+            metadata: value.metadata,
+            diff: value.diff,
+            focus: value.focus,
+            plans: [.init(series: "plan", phase: nil, destination: nil, issue: nil)],
+        )
+        #expect(reader.update(checked))
+        #expect(reader.review.plans == checked.plans)
+        #expect(reader.top == position)
+        #expect(reader.patches[file.id] == patch)
+        #expect(!reader.update(review)) // Different registration, even with identical files.
+        #expect(reader.review == checked)
+        reader.top = .init(file: second.id)
+        #expect(reader.nextPatch == nil)
+    }
+
     @Test func pinnedLinkAndBackAcrossIndependentWindows() {
         let first = ReviewNavigation(), other = ReviewNavigation()
         let target = PullReader(review).destination(file.id, side: .new, lines: 1 ... 1)

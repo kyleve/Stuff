@@ -39,6 +39,13 @@ private actor Script: ReviewTransport {
         source = value
     }
 
+    private var comparison: PullReview?
+    private(set) var patches = 0
+    func publishPull(_ value: PullReview) {
+        source = value.repository
+        comparison = value
+    }
+
     private var failReminder = false
     func failNextReminder() {
         failReminder = true
@@ -56,6 +63,23 @@ private actor Script: ReviewTransport {
 
     private(set) var progressAttempts = [UUID]()
     func pull(_ query: PullQuery) async throws -> Data {
+        if let comparison {
+            switch query {
+                case .open, .pinned:
+                    return try JSONEncoder().encode(PullReviewStart(comparison))
+                case let .files(request):
+                    await pauseIfRequested()
+                    return try JSONEncoder().encode(PullFilePage(
+                        request: request,
+                        manifest: comparison.diff.files,
+                    ))
+                case let .patch(read, _):
+                    patches += 1
+                    let file = try #require(comparison.diff.files.first { $0.id == read.fileID })
+                    return try JSONEncoder().encode(PullPatch(file: file, lines: [], issue: nil))
+                default: break
+            }
+        }
         if case let .inbox(request) = query {
             inboxReads += 1
             if case let .save(change) = request {
@@ -445,6 +469,117 @@ struct SessionRecoveryTests {
         await session.shutdown()
     }
 
+    @Test func firstPagePrecedesCompletionAndLateOpenCannotReplaceNewerSavedComparison(
+    ) async throws {
+        try await withStore { _, store, vault, script, session in
+            let id = PullID(repository: "owner/project", number: 42)
+            let source = PullRepository(
+                id: "node",
+                name: id.repository,
+                account: "owner",
+                registration: UUID(),
+            )
+            func comparison(_ head: String, count: Int) -> PullReview {
+                let summary = PullSummary(
+                    id: id,
+                    title: head,
+                    baseRef: "main",
+                    headRef: "topic",
+                    base: "base",
+                    head: head,
+                    draft: true,
+                    state: "OPEN",
+                )
+                let files = (0 ..< count).map { index in
+                    PullFile(id: "\(index)", status: "A", old: nil, new: .init(
+                        path: "\(index).swift",
+                        mode: "100644",
+                        oid: "blob",
+                    ), additions: 1, deletions: 0)
+                }
+                return PullReview(
+                    repository: source,
+                    metadata: .init(summary: summary, body: nil, stack: [], issue: nil),
+                    diff: .init(
+                        id: head,
+                        base: "base",
+                        mergeBase: "base",
+                        head: head,
+                        files: files,
+                    ),
+                    focus: [],
+                    plans: [.init(series: "private", phase: nil, destination: nil, issue: nil)],
+                )
+            }
+            let old = comparison("old", count: 257)
+            let new = comparison("new", count: 1)
+            await script.publishPull(old)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            await script.pauseNext()
+            var preview: PullReviewStart?
+            let opening = Task { try await session.pullReview(id) { preview = $0 } }
+            await script.waitUntilPaused()
+            #expect(preview?.page.files.count == 256)
+            #expect(preview?.page.total == 257)
+            let before = try await session.savedPullReview(id, pinned: nil)
+            #expect(before == nil)
+            await script.publishPull(new)
+            let opened = try await session.pullReview(id)
+            await script.resume()
+            #expect(try await opening.value == old)
+            #expect(opened == new)
+            let patch = try await session.pullPatch(new, fileID: "0")
+            let restarted = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await restarted.restore()
+            let saved = try await restarted.savedPullReview(id, pinned: nil)
+            #expect(saved?.diff == new.diff)
+            #expect(saved?.plans.isEmpty == true)
+            #expect(saved?.metadata.issue?.contains("Saved") == true)
+            #expect(try await restarted.pullPatch(new, fileID: "0") == patch)
+            #expect(await script.patches == 1)
+            let other = PullDestination(
+                id: id,
+                registration: source.registration,
+                comparison: "old",
+                fileID: nil,
+                side: nil,
+                lines: nil,
+            )
+            #expect(try await restarted.savedPullReview(id, pinned: other) == nil)
+            await restarted.shutdown()
+        }
+    }
+
+    @Test func sharedReadsCancelOneWindowWithoutInterruptingAnother() async throws {
+        let reads = SharedReads<String, Int>()
+        let gate = Script()
+        await gate.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+        await gate.pauseNext()
+        let first = Task {
+            try await reads.value("file") {
+                _ = try? await gate.changes(since: nil)
+                try Task.checkCancellation()
+                return 1
+            }
+        }
+        await gate.waitUntilPaused()
+        // Immediate execution registers the second waiter before cancellation.
+        let other = Task.immediate {
+            try await reads.value("file") { 2 }
+        }
+        first.cancel()
+        await #expect(throws: CancellationError.self) { try await first.value }
+        await gate.resume()
+        #expect(try await other.value == 1)
+        #expect(try await reads.value("file") { 3 } == 3)
+    }
+
     @Test func retiredRepositoryCannotRecoverOldFilesOrLateResponses() async throws {
         try await withStore { url, store, _, _, _ in
             let first = PullRepository(
@@ -596,9 +731,12 @@ struct SessionRecoveryTests {
             )
             try await next.restore()
             #expect(next.pendingInbox.count == 1)
+            #expect(next.inboxPage?.revision == "one")
+            #expect(next.showingSavedInbox)
             await script.connectInbox()
             _ = try await next.inbox()
             #expect(next.pendingInbox.isEmpty)
+            #expect(!next.showingSavedInbox)
             #expect(await script.reminderAttempts == [change.id, change.id])
         }
     }
@@ -622,6 +760,7 @@ struct SessionRecoveryTests {
             await script.enqueue(.init(reviews: [], removed: [first.id], cursor: "2", reset: false))
             await session.refresh()
             #expect(session.inboxAccess != access)
+            #expect(session.inboxPage == nil)
             #expect(try await store.inboxQueue(scope).page == nil)
         }
     }

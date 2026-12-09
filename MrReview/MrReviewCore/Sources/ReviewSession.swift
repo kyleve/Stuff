@@ -53,6 +53,14 @@ public final class ReviewSession {
     var sendingCode = false
     var anotherCodeDrain = false
     var sourceRead = UUID()
+    public internal(set) var inboxPage: InboxPage?
+    public internal(set) var inboxFailure: (any Error)?
+    public internal(set) var showingSavedInbox = false
+    public internal(set) var localCodeRefresh = UUID()
+    public internal(set) var savedListings = [PullListing]()
+    @ObservationIgnored var openReads = [PullID: UUID]()
+    @ObservationIgnored let listingReads = SharedReads<UUID, [PullListing]>()
+    @ObservationIgnored let fileReads = SharedReads<FileRead, PullPayload>()
     public private(set) var changingPairing = false
     public var paired: Bool {
         grant != nil
@@ -115,12 +123,19 @@ public final class ReviewSession {
         guard let saved = try vault.load() else { return }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
-        try await presentQueue(store.inboxQueue(saved.scope), epoch: generation)
+        let inbox = try await store.inboxQueue(saved.scope)
+        try presentQueue(inbox, epoch: generation)
         recoveredText = try await store.recovered(saved.scope)
         let progress = try await store.progressQueue(saved.scope)
         pendingProgress = progress.writes
         progressIssues = progress.problems
         pullRegistrations = try await Set(store.pullSources(scope: saved.scope).map(\.registration))
+        if let page = retainedInbox(inbox) {
+            inboxPage = page
+            showingSavedInbox = true
+        }
+        // A malformed disposable listing must not prevent pairing recovery.
+        savedListings = await (try? store.savedListings(scope: saved.scope)) ?? []
         grant = Grant(endpoint: saved.endpoint, scope: saved.scope, transport: connect(saved))
         connection = .checking
     }
@@ -202,6 +217,9 @@ public final class ReviewSession {
         progressIssues = [:]
         progressRefresh = UUID()
         pullRegistrations = nil
+        listingReads.cancel()
+        fileReads.cancel()
+        savedListings = []
         pullRefresh = UUID()
         grant = nil
         library = Library()

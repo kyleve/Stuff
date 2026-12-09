@@ -42,6 +42,13 @@ struct PullFeed: View {
             wide = value
             reader.setSplit(value && reader.splitPreferred)
         }
+        .task(id: reader.nextPatch, priority: .utility) {
+            if let next = reader.nextPatch {
+                // Share the device cache with other windows. Keep speculative
+                // content and any transient failure out of this reader.
+                _ = try? await patch(next, 3)
+            }
+        }
         .onChange(of: reader.splitPreferred) { _, enabled in reader.setSplit(wide && enabled) }
         .safeAreaInset(edge: .top, spacing: 0) { strip }
         .toolbar { PullToolbar(reader: reader, wide: wide) }

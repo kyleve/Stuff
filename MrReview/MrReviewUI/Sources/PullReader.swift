@@ -5,7 +5,7 @@ import Observation
 @MainActor @Observable
 final class PullReader {
     private(set) var navigationID = UUID()
-    let review: PullReview
+    private(set) var review: PullReview
     let rules: PullRuleService?
     let code: CodeReader?
     var linkedThread: PullDestination?
@@ -22,7 +22,7 @@ final class PullReader {
     var previewing = false
     let map: ReviewMap<String>
     let indices: [String: Int]
-    let focus: [String: [PullFocus]]
+    private(set) var focus: [String: [PullFocus]]
     struct Entry: Identifiable {
         enum Kind {
             case header
@@ -110,6 +110,35 @@ final class PullReader {
         if let pinned, pinned.fileID != nil {
             go(pinned, remember: false)
         }
+    }
+
+    /// The service closures address an immutable comparison. Refresh mutable
+    /// metadata in place so an editor, selection or pending jump survives.
+    func update(_ next: PullReview) -> Bool {
+        guard next.repository == review.repository,
+              next.metadata.summary.id == review.metadata.summary.id,
+              next.diff == review.diff else { return false }
+        let changed = next.focus != review.focus
+        review = next
+        code?.review = next
+        if changed {
+            focus = Dictionary(grouping: next.focus.filter { $0.fileID != nil }, by: { $0.fileID! })
+            rebuildRules()
+        }
+        return true
+    }
+
+    var nextPatch: String? {
+        // A jump can cross hundreds of files. Wait for the visible text
+        // before speculating and never request full images in the background.
+        let files = review.diff.files
+        guard files.indices.contains(current + 1),
+              patches[files[current].id] != nil || files[current]
+                  .isImage || isHidden(files[current].id)
+        else { return nil }
+        let next = files[current + 1]
+        guard !next.isImage, !isHidden(next.id), patches[next.id] == nil else { return nil }
+        return next.id
     }
 
     var current: Int {
@@ -346,9 +375,19 @@ final class PullReader {
         for file in review.diff.files {
             result.append(Entry(id: .init(file: file.id), file: file, kind: .header))
             let status = PullPosition(file: file.id, ordinal: -2)
+            // Text stays readable without folds while mutable rules load.
+            // Wait before requesting expensive images that may stay hidden.
             if rulesPending(file.id) {
-                result.append(Entry(id: status, file: file, kind: .checking))
-            } else if isHidden(file.id) {
+                result.append(Entry(
+                    id: .init(file: file.id, ordinal: -3),
+                    file: file,
+                    kind: .checking,
+                ))
+                if file.isImage {
+                    continue
+                }
+            }
+            if isHidden(file.id) {
                 result.append(Entry(id: status, file: file, kind: .hidden))
             } else if file.isImage {
                 result.append(Entry(id: status, file: file, kind: .image))

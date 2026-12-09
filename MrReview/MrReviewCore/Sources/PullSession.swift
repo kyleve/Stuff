@@ -11,16 +11,20 @@ extension ReviewSession {
         let sources = try JSONDecoder().decode([PullRepository].self, from: bytes)
         // Hide retired sources immediately, even if persisting the purge fails.
         let current = Set(sources.map(\.registration))
+        let changed = pullRegistrations != current
         let lost = !(pullRegistrations ?? []).isSubset(of: current)
         pullRegistrations = pullRegistrations?.intersection(current)
         if lost {
             try await restrictInbox(grant, epoch: epoch)
         }
+        guard generation == epoch, sourceRead == read else { return }
         try await store.savePullSources(sources, scope: grant.scope)
         guard generation == epoch else { throw ReviewClientError.superseded }
         guard sourceRead == read else { return }
         pullRegistrations = current
-        pullRefresh = UUID()
+        if changed {
+            pullRefresh = UUID()
+        }
         let data = try await grant.transport.pull(.ruleVersion)
         guard generation == epoch, sourceRead == read else { return }
         ruleRefresh = try JSONDecoder().decode(UUID.self, from: data)
@@ -30,12 +34,15 @@ extension ReviewSession {
         guard generation == epoch else { throw ReviewClientError.superseded }
         // Invalidate inventory reads started before the denial. The service
         // assigns a fresh registration when the owner restores the account.
-        sourceRead = UUID()
+        let previous = pullRegistrations
         if let registration {
             pullRegistrations?.remove(registration)
         } else {
             pullRegistrations = []
         }
+        guard previous != pullRegistrations else { return }
+        sourceRead = UUID()
+        pullRefresh = UUID()
         try await restrictInbox(grant, epoch: epoch)
         try await store.removePullSource(registration, scope: grant.scope)
     }
@@ -95,6 +102,17 @@ extension ReviewSession {
     }
 
     public func pullListings() async throws -> [PullListing] {
+        let epoch = generation
+        let refresh = pullRefresh
+        let rows = try await listingReads.value(refresh) { try await self.readListings() }
+        try Task.checkCancellation()
+        guard generation == epoch,
+              refresh == pullRefresh else { throw ReviewClientError.superseded }
+        savedListings = rows.filter { !$0.denied }
+        return rows
+    }
+
+    private func readListings() async throws -> [PullListing] {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
         var result = [PullListing]()
@@ -102,6 +120,7 @@ extension ReviewSession {
             let data = try await pullBytes(.listings, registration: nil)
             let rows = try JSONDecoder().decode([PullListing].self, from: data)
             for row in rows {
+                try Task.checkCancellation()
                 let registration = row.repository.registration
                 if row.denied {
                     try await deny(registration, grant: grant, epoch: epoch)
@@ -158,71 +177,77 @@ extension ReviewSession {
         else { throw ReviewClientError.changed }
     }
 
-    public func pullReview(_ id: PullID) async throws -> PullReview {
-        try await openPull(.open(id), id: id, registration: nil)
-    }
-
-    public func pullReview(_ destination: PullDestination) async throws -> PullReview {
-        let value = try await openPull(
-            .pinned(destination),
-            id: destination.id,
-            registration: destination.registration,
+    /// A saved comparison can be read before a service round trip. Plan
+    /// associations can change independently and require a fresh lookup.
+    public func savedPullReview(
+        _ id: PullID,
+        pinned: PullDestination?,
+    ) async throws -> PullReview? {
+        guard let grant else { return nil }
+        let epoch = generation
+        guard let source = try await store.pullSources(scope: grant.scope)
+            .first(where: { $0.name.lowercased() == id.repository.lowercased() })
+        else { return nil }
+        let comparison: String
+        if let pinned {
+            guard pinned.id == id, pinned.registration == source.registration else { return nil }
+            comparison = pinned.comparison
+        } else {
+            guard let pointer = try await store.savedPull(
+                .latest(id.number),
+                scope: grant.scope,
+                registration: source.registration,
+            ) else { return nil }
+            comparison = String(decoding: pointer.bytes, as: UTF8.self)
+        }
+        guard let cached = try await store.savedPull(
+            .comparison(comparison),
+            scope: grant.scope,
+            registration: source.registration,
+        ) else { return nil }
+        try validPull(source.registration, epoch: epoch)
+        let old = try JSONDecoder().decode(PullReview.self, from: cached.bytes)
+        guard old.metadata.summary.id.number == id.number,
+              old.metadata.summary.id.repository.lowercased() == id.repository.lowercased(),
+              old.repository == source, old.diff.id == comparison else { return nil }
+        let metadata = PullMetadata(
+            summary: old.metadata.summary,
+            body: old.metadata.body,
+            stack: old.metadata.stack,
+            issue: "Saved \(cached.saved.formatted()). Plan links need a fresh check.",
         )
-        guard value.diff.id == destination.comparison else { throw ReviewClientError.changed }
-        return value
+        return PullReview(
+            repository: source,
+            metadata: metadata,
+            diff: old.diff,
+            focus: old.focus,
+            plans: [],
+        )
     }
 
-    private func openPull(
-        _ query: PullQuery,
-        id: PullID,
-        registration: UUID?,
+    public func pullReview(
+        _ id: PullID,
+        pinned: PullDestination? = nil,
+        preview: (PullReviewStart) -> Void = { _ in },
     ) async throws -> PullReview {
         if pullRegistrations == nil {
             await refresh()
         }
         let epoch = generation
         guard let grant else { throw ReviewClientError.unavailable }
-        let data: Data
-        do { data = try await pullBytes(query, registration: registration) }
-        catch {
-            guard offline(error),
-                  let source = try await store.pullSources(scope: grant.scope)
-                      .first(where: { $0.name.lowercased() == id.repository.lowercased() }),
-                  registration == nil || source.registration == registration else { throw error }
-            let key: PullCacheKey
-            if case let .pinned(target) = query {
-                key = .comparison(target.comparison)
-            } else {
-                guard let pointer = try await store.savedPull(
-                    .latest(id.number),
-                    scope: grant.scope,
-                    registration: source.registration,
-                ) else { throw error }
-                key = .comparison(String(decoding: pointer.bytes, as: UTF8.self))
+        let registration = pinned?.registration
+        guard pinned == nil || pinned?.id == id else { throw ReviewClientError.changed }
+        let query: PullQuery = pinned.map(PullQuery.pinned) ?? .open(id)
+        // Different windows may finish out of order. Each can read its
+        // requested comparison, but only the newest lookup updates the cache.
+        let ticket = UUID()
+        openReads[id] = ticket
+        defer {
+            if openReads[id] == ticket {
+                openReads[id] = nil
             }
-            guard let cached = try await store.savedPull(
-                key,
-                scope: grant.scope,
-                registration: source.registration,
-            ) else { throw error }
-            try validPull(source.registration, epoch: epoch)
-            let old = try JSONDecoder().decode(PullReview.self, from: cached.bytes)
-            guard old.metadata.summary.id.number == id.number,
-                  old.repository == source else { throw ReviewClientError.changed }
-            let metadata = PullMetadata(
-                summary: old.metadata.summary,
-                body: old.metadata.body,
-                stack: old.metadata.stack,
-                issue: "Offline. Saved \(cached.saved.formatted()). Reconnect to verify plan associations.",
-            )
-            return PullReview(
-                repository: source,
-                metadata: metadata,
-                diff: old.diff,
-                focus: old.focus,
-                plans: [],
-            )
         }
+        let data = try await pullBytes(query, registration: registration)
         let start = try JSONDecoder().decode(PullReviewStart.self, from: data)
         let source = start.repository.registration
         guard start.metadata.summary.id.number == id.number,
@@ -235,6 +260,9 @@ extension ReviewSession {
             throw ReviewClientError.changed
         }
         var inventory = try PullInventory(start)
+        if inventory.next != nil {
+            preview(start)
+        }
         while let next = inventory.next {
             let page = try await pullBytes(.files(next), registration: source)
             guard generation == epoch else { throw ReviewClientError.superseded }
@@ -242,13 +270,14 @@ extension ReviewSession {
         }
         let review = try inventory.review()
         try validPull(source, epoch: epoch)
+        guard openReads[id] == ticket else { return review }
         try await store.savePull(
             JSONEncoder().encode(review),
             key: .comparison(review.diff.id),
             scope: grant.scope,
             registration: source,
         )
-        if case .open = query {
+        if case .open = query, openReads[id] == ticket {
             try await store.savePull(
                 Data(review.diff.id.utf8),
                 key: .latest(id.number),
@@ -260,34 +289,39 @@ extension ReviewSession {
         return review
     }
 
-    private func pinnedBytes(
+    private func payload(
         _ query: PullQuery,
         registration: UUID,
         key: PullCacheKey,
-    ) async throws -> Data {
+    ) async throws -> PullPayload {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
         try validPull(registration, epoch: epoch)
-        let bytes: Data
-        do {
-            let fresh = try await pullBytes(query, registration: registration)
-            try await store.savePull(
-                fresh,
-                key: key,
-                scope: grant.scope,
-                registration: registration,
-            )
-            bytes = fresh
-        } catch {
-            guard offline(error), let saved = try await store.savedPull(
+        let value = try await fileReads.value(FileRead(registration: registration, key: key)) {
+            if let saved = try await self.store.savedPull(
                 key,
                 scope: grant.scope,
                 registration: registration,
-            ) else { throw error }
-            bytes = saved.bytes
+            ), let value = try? await PullPayload.decode(saved.bytes, for: query), value.reusable {
+                return value
+            }
+            try self.validPull(registration, epoch: epoch)
+            let fresh = try await self.pullBytes(query, registration: registration)
+            let value = try await PullPayload.decode(fresh, for: query)
+            try self.validPull(registration, epoch: epoch)
+            // A temporary failure must still offer a real retry.
+            if value.reusable {
+                try await self.store.savePull(
+                    fresh,
+                    key: key,
+                    scope: grant.scope,
+                    registration: registration,
+                )
+            }
+            return value
         }
         try validPull(registration, epoch: epoch)
-        return bytes
+        return value
     }
 
     public func pullPatch(
@@ -295,14 +329,30 @@ extension ReviewSession {
         fileID: String,
         context: Int = 3,
     ) async throws -> PullPatch {
-        let read = review.target(fileID)
-        let data = try await pinnedBytes(
+        try await pullPatch(review.target(fileID), context: context)
+    }
+
+    public func previewPatch(_ start: PullReviewStart, file: PullFile) async throws -> PullPatch {
+        guard start.page.files.contains(file) else { throw ReviewClientError.changed }
+        let read = PullRead(
+            id: start.metadata.summary.id,
+            registration: start.repository.registration,
+            comparison: start.page.request.comparison,
+            fileID: file.id,
+        )
+        let patch = try await pullPatch(read, context: 3)
+        guard patch.file == file else { throw ReviewClientError.invalidResponse }
+        return patch
+    }
+
+    private func pullPatch(_ read: PullRead, context: Int) async throws -> PullPatch {
+        let fileID = read.fileID
+        let value = try await payload(
             .patch(read, context: context),
             registration: read.registration,
             key: .patch(read.comparison, fileID, context),
         )
-        let patch = try JSONDecoder().decode(PullPatch.self, from: data)
-        guard patch.file.id == fileID else { throw ReviewClientError.invalidResponse }
+        guard case let .patch(patch) = value else { throw ReviewClientError.invalidResponse }
         return patch
     }
 
@@ -312,11 +362,13 @@ extension ReviewSession {
         side: PullSide,
     ) async throws -> Data {
         let read = review.target(fileID)
-        return try await pinnedBytes(
+        let value = try await payload(
             .image(read, side: side),
             registration: read.registration,
             key: .image(read.comparison, fileID, side),
         )
+        guard case let .image(bytes) = value else { throw ReviewClientError.invalidResponse }
+        return bytes
     }
 }
 
