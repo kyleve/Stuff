@@ -1,6 +1,21 @@
 import Foundation
 import MrReviewAPI
 
+extension PullFile {
+    var textPatchIssue: String? {
+        if isImage {
+            return "Open the image comparison for this file."
+        }
+        if old?.mode == "160000" || new?.mode == "160000" {
+            return "Submodule reference changed. Inspect the old and new commit IDs."
+        }
+        if additions == nil || deletions == nil {
+            return "Binary content. Inspect the original file in Git."
+        }
+        return nil
+    }
+}
+
 extension PullGit {
     /// Clients pass a handle. Only the service supplies the checked manifest.
     func patch(diff: PullDiff, fileID: String, context: Int = 3) throws -> PullPatch {
@@ -9,14 +24,8 @@ extension PullGit {
         func unavailable(_ reason: String) -> PullPatch {
             PullPatch(file: file, lines: [], issue: reason)
         }
-        if file.isImage {
-            return unavailable("Open the image comparison for this file.")
-        }
-        if file.old?.mode == "160000" || file.new?.mode == "160000" {
-            return unavailable("Submodule reference changed. Inspect the old and new commit IDs.")
-        }
-        if file.additions == nil || file.deletions == nil {
-            return unavailable("Binary content. Inspect the original file in Git.")
+        if let issue = file.textPatchIssue {
+            return unavailable(issue)
         }
         do {
             let old = try file.old.map { try textBlob($0.oid) }

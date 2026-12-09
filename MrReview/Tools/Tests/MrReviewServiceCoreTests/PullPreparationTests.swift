@@ -7,6 +7,7 @@ import Testing
 private final class Remote: PullGitTransfer {
     struct State {
         var head: String
+        var secondHead: String?
         var body = "Summary"
         var calls = 0
         var transfers = 0
@@ -26,18 +27,42 @@ private final class Remote: PullGitTransfer {
         self.git = Mutex(git)
     }
 
+    func addSecondPull() throws -> String {
+        let head = try git.withLock { git in
+            try git.write("another", "another PR\n")
+            return try git.commit("refs/pull/3/head")
+        }
+        state.withLock { $0.secondHead = head }
+        return head
+    }
+
     var github: GitHubPulls {
         GitHubPulls { args in
             let snapshot = self.state.withLock { $0.calls += 1; return $0 }
-            let item = Fixture.pull(2, extra: #","timelineItems":{"nodes":[]},"outline":null"#)
+            func item(_ number: Int, head: String) -> String {
+                Fixture.pull(
+                    number,
+                    base: "branch-1",
+                    extra: #","timelineItems":{"nodes":[]},"outline":null"#,
+                )
                 .replacingOccurrences(of: String(repeating: "a", count: 40), with: self.base)
-                .replacingOccurrences(of: String(repeating: "b", count: 40), with: snapshot.head)
+                .replacingOccurrences(of: String(repeating: "b", count: 40), with: head)
                 .replacingOccurrences(of: "Summary", with: snapshot.body)
+            }
+            let first = item(2, head: snapshot.head)
             if args.contains(where: { $0.contains("pullRequests(") }) {
-                let page = Fixture.page(item, more: false, total: 1)
+                var items = [first]
+                if let head = snapshot.secondHead {
+                    items.append(item(3, head: head))
+                }
+                let page = Fixture.page(
+                    items.joined(separator: ","),
+                    more: false,
+                    total: items.count,
+                )
                 return Fixture.response(",\"pullRequests\":\(page)")
             }
-            return Fixture.response(",\"pullRequest\":\(item)")
+            return Fixture.response(",\"pullRequest\":\(first)")
         }
     }
 
@@ -54,7 +79,32 @@ private final class Remote: PullGitTransfer {
     }
 }
 
+extension CatalogFixture {
+    fileprivate func reopen(remote: Remote) async throws -> Library {
+        let installation = Installation(
+            checkout: checkout,
+            parent: root.appending(path: "private"),
+        )
+        let lock = try #require(try installation.lock())
+        let reopened = try Library(
+            installation: installation,
+            identity: installation.open(holding: lock, register: false),
+            initialPort: 8787,
+            github: remote.github,
+            transfer: remote,
+        )
+        try await reopened.start(port: 8787)
+        return reopened
+    }
+}
+
 extension Library {
+    /// Start on the library actor so the reader reaches the in-flight
+    /// capture before the test releases the transfer.
+    fileprivate func startOpening(token: String) -> Task<PullReview, Error> {
+        Task.immediate { try await pullReview(id: Fixture.id, token: token) }
+    }
+
     fileprivate func completePreparation() async {
         await preparation.worker?.value
     }
@@ -85,24 +135,106 @@ extension Library {
     #expect(remote.state.withLock { $0.transfers } == 1)
     await library.shutdown()
 
-    let installation = Installation(
-        checkout: fixture.checkout,
-        parent: fixture.root.appending(path: "private"),
-    )
-    let lock = try #require(try installation.lock())
-    let reopened = try Library(
-        installation: installation,
-        identity: installation.open(holding: lock, register: false),
-        initialPort: 8787,
-        github: remote.github,
-        transfer: remote,
-    )
-    try await reopened.start(port: 8787)
+    let reopened = try await fixture.reopen(remote: remote)
     let restored = try await reopened.pullReview(id: Fixture.id, token: token)
     #expect(restored.diff.id == revised.diff.id)
     #expect(remote.state.withLock { $0.calls } == initialCalls + 2)
     #expect(remote.state.withLock { $0.transfers } == 1)
     await reopened.shutdown()
+}
+
+@Test func directOpenSharesTheInitialFetchWithDiscovery() async throws {
+    let remote = try Remote()
+    let head = try remote.addSecondPull()
+    let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+
+    // PR 2 is listed first. Fetching PR 3 brings in its ancestor PR 2 as well.
+    let selected = PullID(repository: Fixture.repository, number: 3)
+    let opened = try await library.pullReview(id: selected, token: fixture.token)
+    #expect(opened.diff.head == head)
+    await library.completePreparation()
+    #expect(await library.preparation.ready.count == 2)
+    #expect(remote.state.withLock { $0.transfers } == 1)
+    await library.shutdown()
+}
+
+@Test(.timeLimit(.minutes(1)))
+func openingAnotherPullFinishesWhileTheSpeculativeTransferIsBlocked() async throws {
+    let remote = try Remote()
+    let head = try remote.addSecondPull()
+    let (began, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    remote.state.withLock {
+        $0.beforeFetch = {
+            signal.finish()
+            guard release.wait(timeout: .now() + 20) == .success else {
+                Issue.record("Opening PR 3 waited for the speculative fetch of PR 2")
+                throw Access.unavailable
+            }
+        }
+    }
+    let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    await library.observePulls()
+    for await _ in began {}
+    remote.state.withLock { $0.beforeFetch = {} }
+    let selected = PullID(repository: Fixture.repository, number: 3)
+    let opened = try await library.pullReview(id: selected, token: fixture.token)
+    #expect(opened.diff.head == head)
+    release.signal()
+    await library.completePreparation()
+    #expect(remote.state.withLock { $0.transfers } == 2)
+    await library.shutdown()
+}
+
+@Test func discoveryWarmsOnlyTheFirstTextPatchIncludingAfterRestart() async throws {
+    let remote = try Remote()
+    let head = try remote.git.withLock { git in
+        try git.write("a.png", "image")
+        try git.write("binary", "binary\0bytes")
+        try git.write("empty", "")
+        try git.write("last", "later text\n")
+        return try git.commit("refs/pull/2/head")
+    }
+    remote.state.withLock { $0.head = head }
+    let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+    func check(_ library: Library) async throws {
+        await library.observePulls()
+        await library.completePreparation()
+        let source = try await library.pullSource(id: Fixture.id, token: fixture.token)
+        let files = await library.files(source)
+        let comparison = try #require(await library.preparation.ready.values.first)
+        let pin = try files.read(comparison, id: Fixture.id)
+        #expect(pin.diff.files.map(\.path) == ["a.png", "binary", "empty", "file", "last"])
+        for file in pin.diff.files {
+            let target = PullRead(
+                id: Fixture.id,
+                registration: source.registration,
+                comparison: comparison,
+                fileID: file.id,
+            )
+            // A miss must be observable without accidentally warming the cache.
+            func cached() throws -> PullPatch {
+                try files.patches.read(target, context: 3) { throw Access.missing }
+            }
+            if file.path == "file" {
+                #expect(try cached().lines.map(\.kind) == [.header, .deletion, .addition])
+            } else {
+                #expect(throws: Access.missing) { try cached() }
+            }
+        }
+        await library.shutdown()
+    }
+    try await check(fixture.library)
+    let reopened = try await fixture.reopen(remote: remote)
+    try await check(reopened)
+    #expect(remote.state.withLock { $0.transfers } == 1)
 }
 
 @Test(.timeLimit(.minutes(1)))
@@ -217,9 +349,10 @@ func aLateTransferCannotSelectAnOlderDescriptionAfterRediscovery() async throws 
     for await _ in began {}
     remote.state.withLock { $0.body = "New description"; $0.beforeFetch = {} }
     await library.observePulls(now: .now.advanced(by: .seconds(120)))
+    let opening = await library.startOpening(token: fixture.token)
     release.signal()
+    let current = try await opening.value
     await library.completePreparation()
-    let current = try await library.pullReview(id: Fixture.id, token: fixture.token)
     #expect(current.metadata.body == "New description")
     #expect(remote.state.withLock { $0.transfers } == 1)
     await library.shutdown()
@@ -262,8 +395,8 @@ func currentOpenRepairsDamagedComparisonsWithoutRedirectingPinnedReads(remove: B
 }
 
 @Test(.timeLimit(.minutes(1)))
-func cancellationWhileWaitingForIncomingRefsPreventsTheNextTransfer() async throws {
-    let captures = PullCaptures()
+func cancellationWhileWaitingForACaptureLanePreventsTheNextTransfer() async throws {
+    let captures = PullCaptures(label: "test")
     let (began, signal) = AsyncStream<Void>.makeStream()
     let release = DispatchSemaphore(value: 0)
     defer { release.signal() }

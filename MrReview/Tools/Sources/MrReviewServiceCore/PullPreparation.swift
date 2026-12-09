@@ -7,17 +7,19 @@ struct PreparedPull: Sendable {
     let comparison: String
 }
 
+extension PullSummary {
+    /// Both lanes must agree on which requests can write the same disk index.
+    fileprivate var comparisonKey: [String] {
+        [String(id.number), baseRef, base, head]
+    }
+}
+
 extension PullFiles {
     /// The index locates an immutable comparison for an exact Git input.
     /// Only the current inventory selects a head. A late capture can add an
     /// entry for an old commit without moving a reader back to it.
     private func index(_ summary: PullSummary) throws -> URL {
-        let key = try JSONEncoder().encode([
-            String(summary.id.number),
-            summary.baseRef,
-            summary.base,
-            summary.head,
-        ])
+        let key = try JSONEncoder().encode(summary.comparisonKey)
         return directory.appending(path: "git-" + digest(key))
     }
 
@@ -59,11 +61,16 @@ extension PullFiles {
     }
 }
 
-/// Preserve the calling task while it waits for the shared incoming refs.
+/// Preserve the calling task while it waits for a capture lane.
 /// An ordinary Dispatch closure loses task cancellation and could start a
 /// queued transfer after the registration was retired or the service stopped.
 actor PullCaptures {
-    private nonisolated let queue = DispatchSerialQueue(label: "com.stuff.mrreview.captures")
+    private nonisolated let queue: DispatchSerialQueue
+
+    init(label: String) {
+        queue = DispatchSerialQueue(label: "com.stuff.mrreview.captures." + label)
+    }
+
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }
@@ -80,18 +87,26 @@ struct PullPreparation {
         let metadata: PullMetadata
     }
 
-    // Fetch mutates shared incoming refs. Keep it serial, on a different
-    // queue from reads of pinned objects so scrolling never queues behind it.
-    let captures = PullCaptures()
+    struct Transfer: Hashable {
+        let registration: UUID
+        let comparisonKey: [String]
+    }
+
+    // One transfer per lane. A slow speculative fetch leaves room for the
+    // PR the reader picked, and pinned reads use their own queue.
+    let foreground = PullCaptures(label: "foreground")
+    let background = PullCaptures(label: "background")
     var ready = [Request: String]()
-    var active = [Request: Task<PreparedPull, Error>]()
+    var active = [Transfer: Task<PreparedPull, Error>]()
+    var opening = [UUID: Int]()
     var waiting = [Request]()
     var worker: Task<Void, Never>?
 
     mutating func retire(_ registration: UUID) {
+        opening[registration] = nil
         waiting.removeAll { $0.source.registration == registration }
         ready = ready.filter { $0.key.source.registration != registration }
-        for (key, task) in active where key.source.registration == registration {
+        for (key, task) in active where key.registration == registration {
             task.cancel()
         }
     }
@@ -107,19 +122,38 @@ extension Library {
         let queued = Set(preparation.waiting)
         preparation.waiting += requests
             .filter { !queued.contains($0) && preparation.ready[$0] == nil }
+        // A direct open can trigger the initial discovery. Start with that
+        // PR so both lanes share the first download into an empty repository.
+        if let number = preparation.opening[source.registration],
+           let index = preparation.waiting.firstIndex(where: {
+               $0.source == source && $0.metadata.summary.id.number == number
+           })
+        {
+            let selected = preparation.waiting.remove(at: index)
+            preparation.waiting.insert(selected, at: 0)
+        }
         guard preparation.worker == nil, !preparation.waiting.isEmpty else { return }
 
-        // Queue just one speculative transfer at a time. An interactive
-        // miss can then jump ahead of the rest of a large repository.
+        // Warm at most one file before advancing to the next comparison.
+        // Even on restart this fills the memory cache from a saved pin.
+        // Readers join the capture only and never wait for speculative text.
         preparation.worker = Task(priority: .utility) {
             defer { preparation.worker = nil }
             while !Task.isCancelled, !isStopped, !preparation.waiting.isEmpty {
                 let request = preparation.waiting.removeFirst()
                 do {
-                    _ = try await prepare(request)
+                    let prepared = try await prepare(request, on: preparation.background)
+                    guard preparation.ready[request] == prepared.comparison else { continue }
+                    let storage = files(request.source)
+                    try await preparation.background.run {
+                        try storage.warmFirstPatch(
+                            prepared,
+                            registration: request.source.registration,
+                        )
+                    }
                 } catch {
-                    // Keep the previous immutable comparison available by
-                    // its own ID. The next observation retries this current one.
+                    // Discovery retries missing comparisons. A failed warm
+                    // leaves the comparison usable and the reader can retry.
                     if !Task.isCancelled {
                         diagnostics.record(.scanFailed, .zero)
                     }
@@ -130,37 +164,51 @@ extension Library {
 
     /// Shared jobs never carry a device token. Each caller verifies its own
     /// grant and registration after waiting, including for a failed read.
-    private func prepare(_ request: PullPreparation.Request) async throws -> PreparedPull {
-        let id = request.metadata.summary.id
-        guard try pullSource(id: id, token: nil) == request.source else { throw Access.stale }
+    private func prepare(
+        _ request: PullPreparation.Request,
+        on queue: PullCaptures,
+    ) async throws -> PreparedPull {
+        let summary = request.metadata.summary
+        let transfer = PullPreparation.Transfer(
+            registration: request.source.registration,
+            comparisonKey: summary.comparisonKey,
+        )
+        while let active = preparation.active[transfer] {
+            let result = try await active.value
+            if result.pin.metadata == request.metadata {
+                return result
+            }
+            // A description edit can arrive mid-fetch. Reuse the completed
+            // Git input but capture the new focus and description separately.
+        }
+        try Task.checkCancellation()
+        guard !isStopped, try pullSource(id: summary.id, token: nil) == request.source
+        else { throw Access.stale }
         let files = files(request.source)
         let known = preparation.ready[request]
-        if let task = preparation.active[request] {
-            return try await task.value
-        }
         let reads = pullWork
-        let queue = preparation.captures
         let task = Task {
+            defer { preparation.active[transfer] = nil }
             try Task.checkCancellation()
+            let result: PreparedPull
             if let prepared = try await reads
                 .run({ files.cached(request.metadata, comparison: known) }),
                prepared.pin.metadata == request.metadata
             {
-                return prepared
+                result = prepared
+            } else {
+                preparation.ready[request] = nil
+                result = try await queue.run { try files.prepare(request.metadata) }
             }
-            preparation.ready[request] = nil
             try Task.checkCancellation()
-            let result = try await queue.run { try files.prepare(request.metadata) }
-            try Task.checkCancellation()
+            let current = pullObservations[transfer.registration]?.metadata[summary.id.number]
+            if current == request.metadata {
+                preparation.ready[request] = result.comparison
+            }
             return result
         }
-        preparation.active[request] = task
-        defer { preparation.active[request] = nil }
-        let result = try await task.value
-        if pullObservations[request.source.registration]?.metadata[id.number] == request.metadata {
-            preparation.ready[request] = result.comparison
-        }
-        return result
+        preparation.active[transfer] = task
+        return try await task.value
     }
 
     /// For unlisted or incomplete stacks keep the targeted reader. An older
@@ -170,6 +218,12 @@ extension Library {
         source: PullRepository,
         token: String?,
     ) async throws -> PreparedPull {
+        preparation.opening[source.registration] = id.number
+        defer {
+            if preparation.opening[source.registration] == id.number {
+                preparation.opening[source.registration] = nil
+            }
+        }
         try await discoverForRead(id, source: source, token: token)
         let observation = pullObservations[source.registration]
         let observed = observation?.comparisonMetadata(id.number)
@@ -181,7 +235,8 @@ extension Library {
         guard try pullSource(id: id, token: token) == source else { throw Access.stale }
         let result: Result<PreparedPull, Error>
         do {
-            result = try await .success(prepare(.init(source: source, metadata: metadata)))
+            let request = PullPreparation.Request(source: source, metadata: metadata)
+            result = try await .success(prepare(request, on: preparation.foreground))
         } catch {
             result = .failure(error)
         }

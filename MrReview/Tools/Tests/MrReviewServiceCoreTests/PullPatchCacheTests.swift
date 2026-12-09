@@ -112,3 +112,16 @@ private let patchFile = PullFile(
     }
     #expect(count == 2)
 }
+
+@Test func overlappingWarmAndReadUseOneCacheEntry() throws {
+    let cache = PullPatchCache(limit: 2)
+    let target = PullRead(id: Fixture.id, registration: UUID(), comparison: "one", fileID: "a")
+    let patch = PullPatch(file: patchFile, lines: [], issue: nil)
+    _ = cache.read(target, context: 10) { patch }
+    _ = cache.read(target, context: 3) {
+        // Finish a reader's miss before the speculative load returns.
+        cache.read(target, context: 3) { patch }
+    }
+    // A duplicate entry would evict the expanded patch.
+    #expect(try cache.read(target, context: 10) { throw Access.missing } == patch)
+}

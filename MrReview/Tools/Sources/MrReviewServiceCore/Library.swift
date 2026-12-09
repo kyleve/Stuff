@@ -125,8 +125,9 @@ actor Library {
         // installation lock until the worker has left those directories.
         _ = await pendingScan?.result
 
-        // Keep the installation lock until a running Git transfer has
-        // finished updating the bare repository's shared incoming refs.
+        // Keep the installation lock until both transfer lanes and any
+        // speculative patch read have left the bare repository.
+        await preparation.worker?.value
         for task in preparation.active.values {
             _ = await task.result
         }
