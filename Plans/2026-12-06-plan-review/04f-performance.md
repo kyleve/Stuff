@@ -63,4 +63,46 @@ Measure tap to useful content separately on a laptop and phone. Aim below 100 ms
 
 ## Progress and resume
 
-Implementation is authorized. Record each delivered slice, the before and after results and remaining device trials here. Keep acceptance open until both device evidence and owner review are available. Coordinate any installed upgrade separately. The 0011 pairing reset behavior remains in force.
+The implementation is ready for review against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). The live mini and released apps still use 0011. Keep acceptance open until the owner has reviewed the changes and tried both devices.
+
+### What to review in the stack
+
+| Change | What to check |
+| --- | --- |
+| [Private HTTP reads](https://github.com/kyleve/Stuff/pull/703) | Common reads have GET addresses. An authenticated 304 can reuse the exact body and continuation in the pairing’s bounded memory cache. Large JSON can travel compressed. Commands and oversized selectors stay in POST bodies. |
+| [Plan index](https://github.com/kyleve/Stuff/pull/704) | Background scans publish verified Home facts. A deliberate refresh still checks disk. A delayed alert check revisits the plan after GitHub returns. |
+| [Prepare open comparisons](https://github.com/kyleve/Stuff/pull/705) | Discovery runs without an open reader. One speculative Git transfer runs at a time. Concurrent requests share work. A damaged current comparison can be rebuilt. An explicit old link must still identify exactly those bytes. |
+| [Selective refresh](https://github.com/kyleve/Stuff/pull/706) | The socket wakes the app. REST versions sampled before reading recover missed changes. A 15-second foreground poll also checks pending delivery. A full check each minute catches due reminders, expired access and failed window reads. An unchanged poll usually skips Home, whose check time changes on each read. |
+| [Share text patches](https://github.com/kyleve/Stuff/pull/707) | Two devices or a rule read can reuse the same successful patch after checking access and the pinned manifest. The mini keeps up to 64 entries and 16 MiB of encoded content. A later request retries a failed read. |
+| [Read saved content](https://github.com/kyleve/Stuff/pull/708) | Show saved Home and comparisons while checking for changes. Keep windows independent. Offer a newer comparison without moving the reader. Show a read-only preview while later pages load. Fetch text alongside rules and prefetch at most one nearby text patch per reader. Images stay on demand. |
+
+The first response already includes the summary and a page of files. Keep patch bytes separate so a large first file cannot hold up that response or force a download on a jump elsewhere. The app reuses the existing bounded SwiftData store. Unsent work has its own retention rules.
+
+### What the mini measured
+
+![Local HTTPS timings for the same five-file comparison. Reopening through the first patch fell from 5.02 seconds to 8 milliseconds. The first uncached open still took seconds.](illustrations/read-times.svg)
+
+| Request | Shipped 0011 | Candidate 0012 |
+| --- | ---: | ---: |
+| First open by number, one trial | 8.95 s | 7.28 s |
+| First text patch immediately afterwards | 58 ms | 127 ms |
+| Reopen by number | 4,966 ms | 4.5 ms |
+| Reopen through first text patch | 5,022 ms (4,876–5,046) | 8.2 ms (7.8–9.2) |
+| Read the pinned comparison | 4.3 ms | 3.9 ms |
+| Read Home | 3,669 ms (3,198–5,933) | 14.9 ms (14.8–16.3) |
+| List sources while idle | 2.9 ms | 2.8 ms |
+| List sources 25 ms after starting Home | 3,174 ms (3.6–3,637) | 3.8 ms (3.6–3.9) |
+
+Each repeated row gives the median of three. Home on 0012 had already finished by the time the second request started. A separate deterministic test holds the scan open and verifies that other reads can finish.
+
+For the matched run, use debug services at `ea9d7879c` and `7c8c6f092` on the same Apple M5 Pro running macOS 27. Give each a fresh private home and an isolated copy of the same 30-plan checkout. Pair over pinned loopback HTTPS, enable Stuff and immediately open [#696](https://github.com/kyleve/Stuff/pull/696). Both returned five files at base `1e6772f6b60b2cf58e79b8e5b5800e580376dc80` and head `ea9d7879ca7acb5104795fb380a7bf85dcc908aa`. Fetch the first file with three lines of context. Repeat the pair of reads three times. Then read the pin, idle sources and overlapping Home and sources three times each. Each request includes a new TLS connection and full transfer. Use the original POST calls on 0011 and ordinary GETs with gzip on 0012. The pin probe uses POST on both. These measurements exclude app rendering and Tailscale.
+
+The summary and patch together transferred 27,109 body bytes on 0011 and 8,833 on 0012. A matching version check and a matching comparison each returned 304 with zero body bytes. Counting `gh` launches during each repeated open showed eight on 0011 and zero on 0012. Background work can overlap the measurement. A blocked-transfer test separately checks sharing. Cold timings vary with GitHub, machine load and which work discovery has started. An earlier candidate took 9.33 seconds on first open. A fresh miss can still be slow.
+
+### Verification and next trial
+
+- `mise exec -- ./test --base codex/mr-review-upgrade-guidance` passed at `4b97c48ad`. It ran 11 API, 68 document and 122 service tests, the paired HTTPS, WebSocket and process checks, 132 simulator tests and four snapshot tests. The last change at `13f514e5f` lets a saved comparison retry verification in place. All 94 tests passed again with `./test MrReviewUITests`. Built the unsigned Debug Mac Catalyst app after regenerating the workspace. No build was installed.
+- The [Home publication model](../../MrReview/Tools/Specifications/InboxPublication/README.md) exhausted 926 and 4,427 distinct states with two and three reads. Removing the final identity check exposed a retired page. The reachability run exercised rejection after replacement and retry. This covers publication after the app observes invalidation. Separate tests cover persisted ordering across relaunch and the mini rejecting old work after source retirement.
+- Independent review found several timing bugs. The tests now cover cancellation before a request starts, delayed alert verification, stale stack results, retry after patch failure, recovery after a missed hint, direct discussion changes, and overlapping pinned and latest reads. The simulator snapshots use synthetic content. They cover the [interrupted Home message](https://github.com/kyleve/Stuff/pull/708#discussion_r4865029630) and a [partial comparison](https://github.com/kyleve/Stuff/pull/708#discussion_r4865029901).
+
+**Next trial.** Schedule a coordinated upgrade before measuring the installed laptop and phone against the targets above. Keep 0011 running until then. The [plan review](https://linear.app/kve/issue/STU-368) and [PR review](https://linear.app/kve/issue/STU-369) work remain open. Build 0012 requires matching clients and still rejects the 0011 private home. Preserve that home and unsent work. If retaining pairing is required for rollout, first implement the compatible upgrade in [06](06-api.md#upgrade-guidance). Never edit the installation stamp. Try a deep jump while rules are arriving, two windows, reconnect after expiry, a real push, offline drafts and a cold unprepared PR. Record tap-to-readable and time-to-current separately, including memory, energy and storage observations. Resolve review feedback before acceptance.

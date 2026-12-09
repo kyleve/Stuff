@@ -4,6 +4,8 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
+**Start with the [performance results and device trial](04f-performance.md#progress-and-resume).** Reopening the test PR through its first patch took 8 ms on the mini. A first visit can still take seconds. Both devices still need a timed trial.
+
 **PR review is implemented in five draft PRs.** Start with [Home](04e-inbox.md) to try the whole flow. To review the code, begin with [#689](https://github.com/kyleve/Stuff/pull/689) and move up the stack. The [checkpoint](#planning-checkpoint) lists what still needs an installed trial. The paired laptop and mini are still on the earlier release.
 
 ## Review focus
@@ -754,6 +756,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **December 9 · Measure the implemented reader.** The [04f results](04f-performance.md#what-the-mini-measured) separate cold GitHub work, prepared reads and device checks. Sharing exact patches also removes repeated Git work when two readers open the same file.
+
 - **December 9 · Open saved reviews immediately.** Q-48 adds 04f before the phone trial. The mini can prepare the same comparison once for both devices. Keep the shipped phases tied to their original revisions.
 
 - **December 8 · Keep devices paired through a review data reset.** The owner wants to change pre-release storage without reconnecting every device. Q-32 now separates trust from review data. Phase 06 must show that a phone can reconnect without replaying a reply the mini already accepted.
@@ -810,7 +814,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
-**Execute 04f.** The owner requested a performance phase and implementation. Start with the [reading experience, measurements and acceptance checks](04f-performance.md). The coordinating agent owns the plan, transport, integration, publication and reporting in the PR reader worktree above #699. The Home, PR and client workers use isolated perfhome, perfpull and perfclient checkouts from that base. Integrate and test their commits before reporting results. Leave the installed 0011 service and apps in place until a coordinated upgrade. Continue the earlier device checks separately.
+**Review 04f and schedule the installed trial.** The owner requested implementation against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). Codex integrated the Home, PR and client workers’ changes, verified the stack and recorded the [implementation PRs, timings and remaining checks](04f-performance.md#progress-and-resume). The app changes end at [#708](https://github.com/kyleve/Stuff/pull/708). Keep the installed 0011 service and apps together until the owner schedules an upgrade. Continue earlier device checks separately. Acceptance still needs review and real laptop and phone measurements.
 
 **Phase 06 policy revision.** The owner requested planning and upgrade guidance now. Implement pairing preservation in 06 after the phone trial. Earlier implementation PRs keep their original proposal references. The installed 0011 reset commands still remove pairing.
 
