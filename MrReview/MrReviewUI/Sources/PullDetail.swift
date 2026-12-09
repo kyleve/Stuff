@@ -165,6 +165,7 @@ struct PullDetail: View {
         }
         if let failure {
             Text(failure).font(.caption)
+            Button("Retry") { request = UUID() }
         }
         if changed || (latest != nil && latest != reader.review.metadata.summary) {
             Button("Pull request changed · Open current comparison", action: refresh)
