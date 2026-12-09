@@ -7,7 +7,6 @@ struct PullDetail: View {
     let session: ReviewSession
     let id: PullID
     let pinned: PullDestination?
-    let latest: PullSummary?
     var requiredRegistration: UUID?
     var inboxCode: InboxCodeTarget?
     @State private var revealedInbox = false
@@ -23,6 +22,32 @@ struct PullDetail: View {
     @State private var loading = false
     @State private var opened: UUID?
     @State private var readAt: Date?
+    @Environment(\.reviewStyle) private var style
+
+    private var latest: PullSummary? {
+        Self.listedSummary(
+            id,
+            registration: reader?.review.repository
+                .registration ?? requiredRegistration ?? pinned?.registration,
+            listings: session.savedListings,
+            allowed: session.pullRegistrations ?? [],
+        )
+    }
+
+    static func listedSummary(
+        _ id: PullID,
+        registration: UUID?,
+        listings: [PullListing],
+        allowed: Set<UUID>,
+    ) -> PullSummary? {
+        let matches = listings.filter {
+            !$0.denied && allowed.contains($0.repository.registration)
+                && (registration == nil || registration == $0.repository.registration)
+                && $0.repository.name.lowercased() == id.repository.lowercased()
+        }
+        guard matches.count == 1 else { return nil }
+        return matches[0].pulls.first { $0.id == id }
+    }
 
     var body: some View {
         Group {
@@ -75,10 +100,24 @@ struct PullDetail: View {
                     start: preview,
                     target: current ? nil : pinned?.fileID,
                     failure: failure,
+                    retry: { request = UUID() },
                 )
                 .id(preview.page.request)
             } else if loading || (reader == nil && failure == nil) {
-                ProgressView("Opening pull request")
+                if pinned == nil, let latest {
+                    VStack(alignment: .leading, spacing: style.reader.spacing) {
+                        Text(verbatim: latest.title).font(.title2.bold())
+                        Text(
+                            "Last listed · \(latest.headRef) (\(latest.head.prefix(8))) → \(latest.baseRef)",
+                        )
+                        .font(.caption)
+                        ProgressView("Preparing comparison")
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    ProgressView("Opening pull request")
+                }
             } else {
                 ContentUnavailableView {
                     Label("Pull request unavailable", systemSymbol: .exclamationmarkTriangle)

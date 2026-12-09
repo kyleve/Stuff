@@ -42,6 +42,13 @@ struct PullFeed: View {
             wide = value
             reader.setSplit(value && reader.splitPreferred)
         }
+        // A cached patch can scroll its header off screen before the rules
+        // arrive. Keep a waiter for the visible file outside the lazy stack.
+        .task(id: reader.visibleRuleFile) {
+            if let file = reader.visibleRuleFile {
+                await reader.readRules(file)
+            }
+        }
         .task(id: reader.nextPatch, priority: .utility) {
             if let next = reader.nextPatch {
                 // Share the device cache with other windows. Keep speculative

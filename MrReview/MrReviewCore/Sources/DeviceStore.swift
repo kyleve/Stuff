@@ -190,6 +190,9 @@ struct Library: Equatable, Sendable {
 @ModelActor
 actor DeviceStore {
     private static let byteLimit = 128 * 1024 * 1024
+    var nextPullRead = 0
+    var activePullReads = Set<Int>()
+    var recentPullWrites = [PullRowKey: Int]()
 
     func load(scope: String) throws -> Library {
         guard let record = try modelContext.fetch(FetchDescriptor<LibraryCheckpoint>()).first,

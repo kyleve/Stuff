@@ -288,7 +288,6 @@ struct LibraryWindow: View {
             session: session,
             id: id,
             pinned: pinned,
-            latest: authorized.flatMap(\.pulls).first { $0.id == id },
             requiredRegistration: inbox ? navigation.inboxRegistration : nil,
             inboxCode: inbox ? navigation.inboxCode : nil,
             resumeOnOpen: resume,

@@ -30,7 +30,9 @@ Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library
 
 ## Pull requests
 
-The app restores Home and listings for the last authorized pairing before contacting the mini. Windows share Home and concurrent reads of the same listing or file. Closing the last interested window cancels that file request. SwiftData keeps complete comparisons, patches and requested images under the pairing and repository registration. Large payloads can use external storage within the same cache budget. An exact patch or image can be read again without a network round trip.
+The app restores Home and listings for the last authorized pairing before contacting the mini. Windows share Home and concurrent reads of the same listing, file or rule version. Closing the last interested window cancels that file request. SwiftData keeps complete comparisons, patches and requested images under the pairing and repository registration. Large payloads can use external storage within the same cache budget. An exact patch or image can be read again without a network round trip.
+
+The store orders overlapping writes separately for each cache entry. Opening an older link preserves its exact comparison. Only opens by PR number update the saved latest pointer.
 
 A saved comparison labels its age and omits plan shortcuts until the mini verifies them. The first page of a large comparison can be previewed while the rest loads. Only a complete, validated inventory supports review actions. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.
 

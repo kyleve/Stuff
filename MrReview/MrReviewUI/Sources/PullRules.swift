@@ -27,6 +27,12 @@ extension PullReader {
         usingRules ? decisions[file]?.classification : nil
     }
 
+    var visibleRuleFile: String? {
+        guard let file = top.flatMap({ indices[$0.file] == nil ? nil : $0.file }) ?? target?.fileID,
+              rulesPending(file) else { return nil }
+        return file
+    }
+
     func rulesPending(_ file: String) -> Bool {
         usingRules && decisions[file] == nil && ruleFailures[file] == nil
     }

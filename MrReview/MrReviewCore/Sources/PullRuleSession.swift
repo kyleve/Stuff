@@ -1,6 +1,12 @@
 import Foundation
 import MrReviewAPI
 
+struct RuleRead: Hashable, Sendable {
+    let target: PullRead
+    let preview: Bool
+    let refresh: UUID
+}
+
 extension ReviewSession {
     public func pullRules(
         _ review: PullReview,
@@ -8,11 +14,17 @@ extension ReviewSession {
         preview: Bool = false,
     ) async throws -> PullRuleResult {
         let target = review.target(fileID)
-        let data = try await pullBytes(
-            .rules(target, preview: preview),
-            registration: target.registration,
-        )
-        let result = try JSONDecoder().decode(PullRuleResult.self, from: data)
+        let epoch = generation
+        let key = RuleRead(target: target, preview: preview, refresh: ruleRefresh)
+        let result = try await ruleReads.value(key) {
+            let data = try await self.pullBytes(
+                .rules(target, preview: preview),
+                registration: target.registration,
+            )
+            return try JSONDecoder().decode(PullRuleResult.self, from: data)
+        }
+        try validPull(target.registration, epoch: epoch)
+        guard key.refresh == ruleRefresh else { throw ReviewClientError.superseded }
         guard result.tree == (preview ? review.diff.head : review.diff.base)
         else { throw ReviewClientError.changed }
         return result

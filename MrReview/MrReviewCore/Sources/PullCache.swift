@@ -46,7 +46,8 @@ enum PullPayload: Sendable {
     }
 }
 
-struct FileRead: Hashable, Sendable {
+struct PullRowKey: Hashable, Sendable {
+    let scope: String
     let registration: UUID
     let key: PullCacheKey
 }
@@ -145,7 +146,33 @@ extension DeviceStore {
         return SavedPull(bytes: row.bytes, saved: row.saved)
     }
 
-    func savePull(_ bytes: Data, key: PullCacheKey, scope: String, registration: UUID) throws {
+    /// Order overlapping reads at the store. Separate comparisons can finish
+    /// in either order. Only responses writing the same row can supersede one
+    /// another, including its mutable metadata or the unpinned latest pointer.
+    func beginPullRead() -> Int {
+        nextPullRead += 1
+        activePullReads.insert(nextPullRead)
+        return nextPullRead
+    }
+
+    func finishPullRead(_ read: Int) {
+        activePullReads.remove(read)
+        // Keep ordering only while an earlier callback could still arrive.
+        let oldest = activePullReads.min() ?? nextPullRead
+        recentPullWrites = recentPullWrites.filter { $0.value > oldest }
+    }
+
+    func savePull(
+        _ bytes: Data,
+        key: PullCacheKey,
+        scope: String,
+        registration: UUID,
+        read: Int? = nil,
+    ) throws {
+        let row = PullRowKey(scope: scope, registration: registration, key: key)
+        if let read, let newer = recentPullWrites[row], newer > read {
+            return
+        }
         guard try pullSources(scope: scope).contains(where: { $0.registration == registration })
         else {
             throw ReviewClientError.superseded
@@ -161,6 +188,9 @@ extension DeviceStore {
                 bytes: bytes,
             ))
             try trim()
+        }
+        if let read {
+            recentPullWrites[row] = read
         }
     }
 }

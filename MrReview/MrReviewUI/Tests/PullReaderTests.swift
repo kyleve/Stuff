@@ -87,6 +87,8 @@ struct PullReaderTests {
         #expect(reader.nextPatch == second.id)
         let position = PullPosition(file: file.id, side: .new, line: 1)
         reader.top = position
+        // The lazy header may now disappear. The feed still owns this visible file.
+        #expect(reader.visibleRuleFile == file.id)
         let checked = PullReview(
             repository: value.repository,
             metadata: value.metadata,
@@ -101,6 +103,7 @@ struct PullReaderTests {
         #expect(!reader.update(review)) // Different registration, even with identical files.
         #expect(reader.review == checked)
         reader.top = .init(file: second.id)
+        #expect(reader.visibleRuleFile == second.id)
         #expect(reader.nextPatch == nil)
     }
 

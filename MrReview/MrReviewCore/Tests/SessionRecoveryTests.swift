@@ -71,6 +71,14 @@ private actor Script: ReviewTransport {
     func pull(_ query: PullQuery) async throws -> Data {
         if let comparison {
             switch query {
+                case .listings:
+                    await pauseIfRequested()
+                    return try JSONEncoder().encode([PullListing(
+                        repository: comparison.repository,
+                        pulls: [comparison.metadata
+                            .summary],
+                        issue: nil,
+                    )])
                 case .open, .pinned:
                     return try JSONEncoder().encode(PullReviewStart(comparison))
                 case let .files(request):
@@ -479,50 +487,93 @@ struct SessionRecoveryTests {
         await session.shutdown()
     }
 
-    @Test func firstPagePrecedesCompletionAndLateOpenCannotReplaceNewerSavedComparison(
-    ) async throws {
-        try await withStore { _, store, vault, script, session in
-            let id = PullID(repository: "owner/project", number: 42)
-            let source = PullRepository(
-                id: "node",
-                name: id.repository,
-                account: "owner",
-                registration: UUID(),
+    private func fixture(_ head: String, count: Int = 1, registration: UUID) -> PullReview {
+        let id = PullID(repository: "owner/project", number: 42)
+        let source = PullRepository(
+            id: "node",
+            name: id.repository,
+            account: "owner",
+            registration: registration,
+        )
+        let summary = PullSummary(
+            id: id,
+            title: head,
+            baseRef: "main",
+            headRef: "topic",
+            base: "base",
+            head: head,
+            draft: true,
+            state: "OPEN",
+        )
+        let files = (0 ..< count).map { index in
+            PullFile(id: "\(index)", status: "A", old: nil, new: .init(
+                path: "\(index).swift",
+                mode: "100644",
+                oid: "blob",
+            ), additions: 1, deletions: 0)
+        }
+        return PullReview(
+            repository: source,
+            metadata: .init(summary: summary, body: nil, stack: [], issue: nil),
+            diff: .init(
+                id: head,
+                base: "base",
+                mergeBase: "base",
+                head: head,
+                files: files,
+            ),
+            focus: [],
+            plans: [.init(series: "private", phase: nil, destination: nil, issue: nil)],
+        )
+    }
+
+    @Test func oldListingCannotOverwriteNewerResultsOnDisk() async throws {
+        try await withStore { url, _, vault, script, session in
+            let registration = UUID()
+            let old = fixture("old", registration: registration)
+            let new = fixture("new", registration: registration)
+            await script.publishPull(old)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            await script.pauseNext()
+            let slow = Task { try await session.pullListings() }
+            await script.waitUntilPaused()
+            session.pullRefresh = UUID()
+            await script.publishPull(new)
+            _ = try await session.pullListings()
+            await script.resume()
+            await #expect(throws: ReviewClientError.superseded) { try await slow.value }
+            #expect(session.savedListings.first?.pulls == [new.metadata.summary])
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let restarted = ReviewSession(
+                store: reopened,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
             )
-            func comparison(_ head: String, count: Int) -> PullReview {
-                let summary = PullSummary(
+            try await restarted.restore()
+            #expect(restarted.savedListings.first?.pulls == [new.metadata.summary])
+            await restarted.shutdown()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func firstPagePrecedesCompletionAndOnlyUnpinnedOpensMoveLatest(pinnedSecond: Bool) async throws {
+        try await withStore { _, store, vault, script, session in
+            let registration = UUID()
+            let old = fixture("old", count: 257, registration: registration)
+            let new = fixture("new", registration: registration)
+            let id = old.metadata.summary.id
+            func pin(_ comparison: String) -> PullDestination {
+                PullDestination(
                     id: id,
-                    title: head,
-                    baseRef: "main",
-                    headRef: "topic",
-                    base: "base",
-                    head: head,
-                    draft: true,
-                    state: "OPEN",
-                )
-                let files = (0 ..< count).map { index in
-                    PullFile(id: "\(index)", status: "A", old: nil, new: .init(
-                        path: "\(index).swift",
-                        mode: "100644",
-                        oid: "blob",
-                    ), additions: 1, deletions: 0)
-                }
-                return PullReview(
-                    repository: source,
-                    metadata: .init(summary: summary, body: nil, stack: [], issue: nil),
-                    diff: .init(
-                        id: head,
-                        base: "base",
-                        mergeBase: "base",
-                        head: head,
-                        files: files,
-                    ),
-                    focus: [],
-                    plans: [.init(series: "private", phase: nil, destination: nil, issue: nil)],
+                    registration: registration,
+                    comparison: comparison,
+                    fileID: nil,
+                    side: nil,
+                    lines: nil,
                 )
             }
-            let old = comparison("old", count: 257)
-            let new = comparison("new", count: 1)
             await script.publishPull(old)
             await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
             try await pair(session)
@@ -535,7 +586,7 @@ struct SessionRecoveryTests {
             let before = try await session.savedPullReview(id, pinned: nil)
             #expect(before == nil)
             await script.publishPull(new)
-            let opened = try await session.pullReview(id)
+            let opened = try await session.pullReview(id, pinned: pinnedSecond ? pin("new") : nil)
             await script.resume()
             #expect(try await opening.value == old)
             #expect(opened == new)
@@ -548,20 +599,14 @@ struct SessionRecoveryTests {
             )
             try await restarted.restore()
             let saved = try await restarted.savedPullReview(id, pinned: nil)
-            #expect(saved?.diff == new.diff)
+            #expect(saved?.diff == (pinnedSecond ? old.diff : new.diff))
             #expect(saved?.plans.isEmpty == true)
             #expect(saved?.metadata.issue?.contains("Saved") == true)
             #expect(try await restarted.pullPatch(new, fileID: "0") == patch)
             #expect(await script.patches == 1)
-            let other = PullDestination(
-                id: id,
-                registration: source.registration,
-                comparison: "old",
-                fileID: nil,
-                side: nil,
-                lines: nil,
-            )
-            #expect(try await restarted.savedPullReview(id, pinned: other) == nil)
+            #expect(try await restarted.savedPullReview(id, pinned: pin("old"))?.diff == old.diff)
+            #expect(try await restarted.savedPullReview(id, pinned: pin("new"))?.diff == new.diff)
+            #expect(try await restarted.savedPullReview(id, pinned: pin("missing")) == nil)
             await restarted.shutdown()
         }
     }

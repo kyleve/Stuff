@@ -104,7 +104,8 @@ extension ReviewSession {
     public func pullListings() async throws -> [PullListing] {
         let epoch = generation
         let refresh = pullRefresh
-        let rows = try await listingReads.value(refresh) { try await self.readListings() }
+        let rows = try await listingReads
+            .value(refresh) { try await self.readListings(refresh: refresh) }
         try Task.checkCancellation()
         guard generation == epoch,
               refresh == pullRefresh else { throw ReviewClientError.superseded }
@@ -112,9 +113,13 @@ extension ReviewSession {
         return rows
     }
 
-    private func readListings() async throws -> [PullListing] {
+    private func readListings(refresh: UUID) async throws -> [PullListing] {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
+        let read = await store.beginPullRead()
+        defer { Task { await store.finishPullRead(read) } }
+        guard generation == epoch,
+              refresh == pullRefresh else { throw ReviewClientError.superseded }
         var result = [PullListing]()
         do {
             let data = try await pullBytes(.listings, registration: nil)
@@ -128,12 +133,14 @@ extension ReviewSession {
                     continue
                 }
                 try validPull(registration, epoch: epoch)
+                guard refresh == pullRefresh else { throw ReviewClientError.superseded }
                 if row.issue == nil {
                     try await store.savePull(
                         JSONEncoder().encode(row),
                         key: .listing,
                         scope: grant.scope,
                         registration: registration,
+                        read: read,
                     )
                     result.append(row)
                 } else {
@@ -238,15 +245,9 @@ extension ReviewSession {
         let registration = pinned?.registration
         guard pinned == nil || pinned?.id == id else { throw ReviewClientError.changed }
         let query: PullQuery = pinned.map(PullQuery.pinned) ?? .open(id)
-        // Different windows may finish out of order. Each can read its
-        // requested comparison, but only the newest lookup updates the cache.
-        let ticket = UUID()
-        openReads[id] = ticket
-        defer {
-            if openReads[id] == ticket {
-                openReads[id] = nil
-            }
-        }
+        let read = await store.beginPullRead()
+        defer { Task { await store.finishPullRead(read) } }
+        guard generation == epoch else { throw ReviewClientError.superseded }
         let data = try await pullBytes(query, registration: registration)
         let start = try JSONDecoder().decode(PullReviewStart.self, from: data)
         let source = start.repository.registration
@@ -270,19 +271,21 @@ extension ReviewSession {
         }
         let review = try inventory.review()
         try validPull(source, epoch: epoch)
-        guard openReads[id] == ticket else { return review }
         try await store.savePull(
             JSONEncoder().encode(review),
             key: .comparison(review.diff.id),
             scope: grant.scope,
             registration: source,
+            read: read,
         )
-        if case .open = query, openReads[id] == ticket {
+        if case .open = query {
+            try validPull(source, epoch: epoch)
             try await store.savePull(
                 Data(review.diff.id.utf8),
                 key: .latest(id.number),
                 scope: grant.scope,
                 registration: source,
+                read: read,
             )
         }
         try validPull(source, epoch: epoch)
@@ -297,7 +300,11 @@ extension ReviewSession {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
         try validPull(registration, epoch: epoch)
-        let value = try await fileReads.value(FileRead(registration: registration, key: key)) {
+        let value = try await fileReads.value(PullRowKey(
+            scope: grant.scope,
+            registration: registration,
+            key: key,
+        )) {
             if let saved = try await self.store.savedPull(
                 key,
                 scope: grant.scope,

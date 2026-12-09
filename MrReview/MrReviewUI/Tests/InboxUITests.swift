@@ -5,6 +5,48 @@ import MrReviewCore
 import Testing
 
 @MainActor struct InboxUITests {
+    @Test func interruptedSyncNeedsRetryEvenBeforeTheInboxRequestStarts() {
+        let offline = InboxStatus(
+            connection: .interrupted(URLError(.notConnectedToInternet)),
+            showingSaved: false,
+            problem: false,
+        )
+        #expect(offline.retry && !offline.current)
+        let starting = InboxStatus(connection: .checking, showingSaved: true, problem: false)
+        #expect(!starting.retry && !starting.current)
+        let failed = InboxStatus(connection: .current, showingSaved: true, problem: true)
+        #expect(failed.retry && !failed.current)
+        let fresh = InboxStatus(connection: .current, showingSaved: false, problem: false)
+        #expect(!fresh.retry && fresh.current)
+    }
+
+    @Test func preparingTitleRequiresOneMatchingAuthorizedListing() {
+        let review = PullReaderTests().review
+        let registration = review.repository.registration
+        let summary = review.metadata.summary
+        let listing = PullListing(repository: review.repository, pulls: [summary], issue: nil)
+        func title(_ source: UUID?, _ allowed: Set<UUID>, _ rows: [PullListing]) -> String? {
+            PullDetail.listedSummary(
+                summary.id,
+                registration: source,
+                listings: rows,
+                allowed: allowed,
+            )?.title
+        }
+        #expect(title(nil, [registration], [listing]) == summary.title)
+        #expect(title(registration, [registration], [listing]) == summary.title)
+        #expect(title(UUID(), [registration], [listing]) == nil)
+        #expect(title(nil, [], [listing]) == nil)
+        #expect(title(nil, [registration], [listing, listing]) == nil)
+        let denied = PullListing(
+            repository: review.repository,
+            pulls: [summary],
+            issue: nil,
+            denied: true,
+        )
+        #expect(title(nil, [registration], [denied]) == nil)
+    }
+
     @Test func copiedBatchIdentifiesOnlySecondaryCheckouts() {
         let worktree = UUID()
         #expect(BatchPreview.handoff("Request", worktree: nil) == "Request")

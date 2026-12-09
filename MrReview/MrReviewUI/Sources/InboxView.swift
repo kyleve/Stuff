@@ -110,6 +110,25 @@ struct InboxRows: View {
     }
 }
 
+struct InboxStatus {
+    let retry: Bool
+    let current: Bool
+
+    init(connection: ReviewSession.Connection, showingSaved: Bool, problem: Bool) {
+        switch connection {
+            case .interrupted:
+                retry = true
+                current = false
+            case .current:
+                retry = problem
+                current = !showingSaved && !problem
+            case .checking, .unpaired:
+                retry = problem
+                current = false
+        }
+    }
+}
+
 struct HomeInbox: View {
     let session: ReviewSession
     @Bindable var model: InboxModel
@@ -120,6 +139,12 @@ struct HomeInbox: View {
 
     var body: some View {
         let rows = model.rows(session)
+        let problem = model.problem ?? session.inboxFailure.map { explanation($0) }
+        let status = InboxStatus(
+            connection: session.connection,
+            showingSaved: session.showingSavedInbox,
+            problem: problem != nil,
+        )
         Group {
             if !session.recoveredText.isEmpty {
                 Text(
@@ -132,15 +157,19 @@ struct HomeInbox: View {
                     Button("Dismiss notification issue") { session.notificationIssue = nil }
                 }
             }
-            if let problem = model.problem ?? session.inboxFailure.map({ explanation($0) }) {
-                Text("Inbox refresh incomplete. " + problem)
+            if status.retry {
+                if let problem {
+                    Text("Inbox refresh incomplete. " + problem)
+                } else {
+                    Text("Inbox refresh interrupted.")
+                }
                 Button("Retry") {
                     model.problem = nil
                     Task { await session.refresh() }
                 }
             }
             if let page = session.inboxPage {
-                if session.showingSavedInbox {
+                if !status.current {
                     Text("Saved inbox. Waiting for an update from the mini.").font(.caption)
                 }
                 if !page.pendingDiscussions.isEmpty {
@@ -156,14 +185,13 @@ struct HomeInbox: View {
                     systemSymbol: .exclamationmarkTriangle,
                 ) }
                 if rows.allSatisfy({ $0.section == .activity }) {
-                    if page.emptySelection {
+                    if page.emptySelection, status.current {
                         Text(
                             "Choose a review on the Mac mini. Register a plan checkout or enable a GitHub repository, then refresh here.",
                         )
                         Button("All reviews", action: all)
                     } else if page.issues.isEmpty, page.pendingDiscussions.isEmpty,
-                              model.problem == nil, session.inboxFailure == nil,
-                              !session.showingSavedInbox
+                              status.current
                     {
                         Text("Nothing due. You can still open any review in All reviews.")
                     } else {
@@ -178,7 +206,7 @@ struct HomeInbox: View {
                 {
                     Text("No matching inbox items.")
                 }
-            } else if model.problem == nil, session.inboxFailure == nil {
+            } else if !status.retry {
                 ProgressView("Checking the inbox")
             }
             let pending = max(0, session.pendingInbox.count - session.inboxIssues.count)

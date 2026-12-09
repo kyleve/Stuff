@@ -58,9 +58,9 @@ public final class ReviewSession {
     public internal(set) var showingSavedInbox = false
     public internal(set) var localCodeRefresh = UUID()
     public internal(set) var savedListings = [PullListing]()
-    @ObservationIgnored var openReads = [PullID: UUID]()
+    @ObservationIgnored let ruleReads = SharedReads<RuleRead, PullRuleResult>()
     @ObservationIgnored let listingReads = SharedReads<UUID, [PullListing]>()
-    @ObservationIgnored let fileReads = SharedReads<FileRead, PullPayload>()
+    @ObservationIgnored let fileReads = SharedReads<PullRowKey, PullPayload>()
     public private(set) var changingPairing = false
     public var paired: Bool {
         grant != nil
@@ -217,6 +217,7 @@ public final class ReviewSession {
         progressIssues = [:]
         progressRefresh = UUID()
         pullRegistrations = nil
+        ruleReads.cancel()
         listingReads.cancel()
         fileReads.cancel()
         savedListings = []

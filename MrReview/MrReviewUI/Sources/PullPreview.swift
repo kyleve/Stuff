@@ -9,6 +9,7 @@ struct PullPreview: View {
     let start: PullReviewStart
     let target: String?
     let failure: String?
+    let retry: () -> Void
     @State private var text: String?
     @Environment(\.reviewStyle) private var style
 
@@ -26,6 +27,7 @@ struct PullPreview: View {
                 Text("Preview · \(start.page.files.count) of \(start.page.total) files loaded")
                 if let failure {
                     Text(failure)
+                    Button("Retry", action: retry)
                 } else {
                     ProgressView("Loading the rest of the comparison")
                 }

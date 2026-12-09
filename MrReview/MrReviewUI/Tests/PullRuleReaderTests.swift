@@ -7,6 +7,31 @@ import Testing
 struct PullRuleReaderTests {
     let example = PullRuleExample()
 
+    @Test func visibleTextCanFinishClassificationAfterItsLazyHeaderDisappears() async throws {
+        let result = example.result()
+        let file = example.file.id
+        var suspended: CheckedContinuation<Void, Never>?
+        let rules = PullRuleService(read: { _ in
+            if suspended == nil {
+                await withCheckedContinuation { suspended = $0 }
+            }
+            return result
+        }, write: { _, _, _ in result }, preview: { .init() })
+        let reader = PullReader(example.review, rules: rules)
+        let header = Task.immediate { await reader.readRules(file) }
+        let waiting = try #require(suspended)
+        reader.display(example.patch)
+        reader.top = .init(file: file, side: .new, line: 9)
+        header.cancel()
+        waiting.resume()
+        await header.value
+        #expect(reader.decisions[file] == nil)
+        let visible = try #require(reader.visibleRuleFile)
+        await reader.readRules(visible)
+        #expect(reader.decisions[file] == result)
+        #expect(reader.visibleRuleFile == nil)
+    }
+
     @Test func mixedHunkFoldsOnlyTheHashAndRestoresOriginalCoordinates() throws {
         let reader = example.reader()
         let file = example.file.id
