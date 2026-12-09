@@ -1,10 +1,9 @@
 # Modeling checklist
 
-## Source correspondence
+## Design and source correspondence
 
-- Record the represented commit and source files.
-- Map each variable to one authoritative production fact.
-- Map each action to an atomic source region.
+- Cite the represented revision and files. Label proposed mappings until checked against code.
+- Map each variable to one authoritative fact and each action to an atomic region.
 - Split actions at awaits, callbacks, lock release, task creation, actor hops,
   persistence completion, and cancellation observation.
 - Put an explicit PlusCal label at every modeled atomicity boundary.
@@ -49,7 +48,7 @@
 - Configurations, constant values, bounds, fairness, and state constraints.
 - Generated and distinct states, graph depth, deadlock result, and property
   results.
-- A source-level rendering of each counterexample.
+- An event timeline for each counterexample, tied to the design or source.
 - A deterministic regression test for any implementation-faithful trace.
 
 Use only **falsified**, **verified for these model bounds and assumptions**, or

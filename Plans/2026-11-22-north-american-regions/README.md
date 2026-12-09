@@ -1,91 +1,97 @@
-# US and Canadian regions in Where
+# How Where counts visits to US and Canadian regions
 
-Where supports Canada's ten provinces and three territories and the existing 50 US states, Washington, DC, and Puerto Rico. Each subdivision identifies its country through its parent ID. Both countries serve as catalog parents. A maintainer can refresh the boundaries from their publishers for use offline.
+A traveler who tracks Ontario can earn an Ontario day in Toronto. If they cross into untracked Quebec, Where can still name Quebec in Elsewhere from the saved coordinates. Neither observation adds a second day to a Canada total. Canada groups the provinces and territories in the catalog.
+
+A ferry trip explains why each subdivision has two outlines. North of Port Jefferson, a fix in Long Island Sound can count toward New York. Drawing that same boundary would fill the water around Long Island. Where uses the administrative boundary to count the visit and the shoreline to draw the card. [Plan 06 shows the same stretch of water in both views](06-tracking-and-display-boundaries.md#boundary-products).
 
 ## Planning checkpoint
 
-- **Operation.** On November 25 the owner approved applying the US tracking algorithm and its 25 m displacement cap to Canada and future publisher sources (Q-08). The implementation owner completed [plan 07](07-tracking-accuracy.md) on `codex/north-american-regions` for [STU-348](https://linear.app/kve/issue/STU-348) and [PR #563](https://github.com/kyleve/Stuff/pull/563).
-- **Current horizon.** Plans 01–07 are complete on the implementation branch. [Plan 06](06-tracking-and-display-boundaries.md#execution-evidence) delivered separate tracking and display boundaries. The shared tracking verifier now covers the US and Canadian releases. [Plan 07’s verification](07-tracking-accuracy.md#execution-evidence) records the full-precision results, reproducible bundle and simulator checks.
-- **Earlier delivery.** The November 18 research covered the US, Canada and EU. The November 22 request selected North America and plan publication. [Planning PR #560](https://github.com/kyleve/Stuff/pull/560) recorded the November 24 decision to store both country outlines. Plans [01](01-region-hierarchy.md), [02](02-boundary-updater.md) and [03](03-ship-regions.md) were verified on PR #563 in `522a032df`, `0cb45316f`, `a6e0bea86` and `c94ce9640`. Their 68-file release, 1,754 executed unit tests and 438 image references across 27 suites are the baseline for this revision.
+All seven plans are **complete**. The owner selected North America from the November 18 research, requested a review on November 22 and authorized implementation on November 24. [Planning PR #560](https://github.com/kyleve/Stuff/pull/560) and [implementation PR #563](https://github.com/kyleve/Stuff/pull/563) merged on November 25, 2026. The latter brought the work from `codex/north-american-regions` into main at [`6cd90d1ee`](https://github.com/kyleve/Stuff/commit/6cd90d1ee68c008558faeddb1470b24373a6a682). [STU-348](https://linear.app/kve/issue/STU-348) owns issue tracking.
 
-## User stories
+The December 2 documentation review checked the merged result against `e7f6b738b`. The generated resources still match the merge. The numbered records distinguish trials on the implementation branch from the result on main. Their simulator results and timings belong to those revisions. No implementation step remains in this series.
 
-| ID | Outcome |
-| --- | --- |
-| S-01 | A traveler can select Ontario and Quebec separately. A Toronto GPS fix credits Ontario when tracked. Unselected provinces can be identified from saved coordinates in Elsewhere. |
-| S-02 | A RegionKit consumer can look up the country of California or Nunavut and enumerate the subdivisions of either country from metadata. |
-| S-03 | A maintainer can reproduce the checked-in catalog or evaluate a new publisher release, see what changed and retry a failed refresh safely. The installed app works offline. |
-| S-04 | Someone taking a ferry can receive credit for the tracked state or province whose published boundary contains their GPS fix. The same traveler sees Long Island’s shoreline in cards and on maps. |
+Two later changes matter when reading the records.
 
-## Requirements
+- [PR #569](https://github.com/kyleve/Stuff/pull/569) replaced the flat primary picker and its map with [country groups and search](../../Where/WhereUI/Sources/Regions/RegionPickerModel.swift). Expanding Canada reveals choices such as Ontario. Canada itself remains ineligible. The developer map still compares boundaries.
+- The Canadian IDs entered shared accounts at version 2 and portable backups at format 8. Later work advanced [account data](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) to 5 and [backups](../../Where/WhereCore/Sources/Backup/BackupArchive.swift) to 11 at the reviewed revision.
 
-| ID | Required behavior | Story | Deliverable |
-| --- | --- | --- | --- |
-| R-01 | Resolve each subdivision’s country from its parent ID and enumerate the parent’s direct children. The US has 52 catalog children and Canada has 13. Both countries are metadata-only. | S-02 | [05](05-country-parents.md) |
-| R-02 | Attribute each fix to one tracked region with caller priority for overlaps. Use the resulting boundary for live confidence. Offer the supported subdivisions in the existing flat workflows. | S-01, S-02 | [05](05-country-parents.md) |
-| R-03 | Provide one documented, version-aware maintainer entry point with deterministic generation, cached/offline replay, explicit upstream refresh and failure recovery. | S-03 | [02](02-boundary-updater.md), [04](04-country-geometry.md) |
-| R-04 | Use official WGS84-transformed boundary data, stable source-to-app ID mapping, traceable licences and reproducible inputs. Validate geographic detail, size and runtime cost before bundling. | S-01, S-03 | [02](02-boundary-updater.md), [03](03-ship-regions.md), [04](04-country-geometry.md) |
-| R-05 | Offer 66 file-backed regions and retain the separate Other sentinel. Country relationships come from subdivision metadata. Credit each bundled geometry. | S-01, S-02, S-03 | [05](05-country-parents.md) |
-| R-06 | Carry a tracking boundary and a display boundary for each North American subdivision. Use tracking for coordinate attribution, distances and confidence. Draw the shoreline in the app and use its polygons for picker taps. | S-01, S-04 | [06](06-tracking-and-display-boundaries.md) |
-| R-07 | Match each product to stable region IDs, credit it by use and reproduce the entire paired release offline. Select display detail for the sizes Where renders. | S-03, S-04 | [06](06-tracking-and-display-boundaries.md) |
-| R-08 | Keep each generated tracking boundary within 25 m of the original publisher geometry in both directions. Restore source vertices where needed, preserve shared edges and certify each encoded file on every release. Apply the same rule when adding a tracking source. | S-01, S-03 | [06 for TIGER](06-tracking-and-display-boundaries.md#us-tracking-accuracy), [07 for all generated sources](07-tracking-accuracy.md) |
-
-## Scope boundaries
-
-| ID | Boundary |
-| --- | --- |
-| X-01 | Preserve existing EU bloc behavior and geometry. Keep US tracking limited to the current 52 jurisdictions. The four additional Census records (AS, GU, MP and VI) stay outside the app catalog. Other remains the sentinel. |
-| X-02 | Keep existing lists, search, maps and manual entry. Hierarchical browsing, breadcrumbs and parent/child labels are excluded. |
-| X-03 | A single GPS fix earns one region. This work excludes automatic ancestor day totals, assigning subdivisions to historic manual entries or corrections, and rewriting raw observations. Existing read-time GPS attribution still uses the current tracked set and geometry. |
-| X-04 | Source downloads happen on a maintainer's machine. Runtime downloads, location lookups against a server and scheduled update jobs are outside scope. |
-| X-05 | The display product is a generalized shoreline. Survey-grade coastlines, an exact mask of every inland waterway and inferred ownership of water outside the tracking sources are outside scope. |
-
-## Findings at the start of planning
-
-- The original catalog contained 54 geometry files totaling 2,156,498 bytes. The default attributor loaded four regions. The decoder discarded interior rings. The live resolver used distance to the boundary when testing GPS accuracy. [RegionKit](../../Where/RegionKit/README.md), [GeoJSON reader](../../Where/RegionKit/Sources/GeoJSON.swift), [live resolver](../../Where/WhereCore/Sources/Location/CurrentRegionResolver.swift)
-- RegionKit's public raw-value initializer validates input. Its Codable representation is a bare string. Some store and forecasting reads still validate against the installed catalog, so an older build can discard a newly introduced ID even though the wire shape is identical. Plan 03 addresses mixed-version access before the first new ID is written. [Region](../../Where/RegionKit/Sources/Region.swift), [store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift), [account compatibility version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift)
-- The original primary picker filtered IDs by `us-`. The Settings editor could drop a saved Canada selection, and forecasting used the same US list. Plan 03 supplied flat US and Canadian choices to these workflows. [Primary picker](../../Where/WhereUI/Sources/Regions/PrimaryRegionSelectionModel.swift), [forecast picker](../../Where/WhereUI/Sources/Forecasting/PlanningRegionSelectionModel.swift)
-- US Census publishes a versioned national state/equivalent ZIP. Use its 2026 TIGER/Line release and postal codes to carry existing IDs forward. StatCan's 2026 detailed cartographic layer supplies land and coastal islands, English and French names, and all 13 PRUIDs. Map those IDs explicitly to `ca-ON`, `ca-NT`, etc. Its service assigns the Open Government Licence – Canada. These are the selected sources from the research. The Canadian choice follows the land-based logging recommendation. Boats in coastal waters can fall outside that layer. [US archive](https://www2.census.gov/geo/tiger/TIGER2026/STATE/), [Canadian product definitions](https://www150.statcan.gc.ca/n1/daily-quotidien/261118/dq261118f-eng.htm), [province and territory layer](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0), [licence](https://open.canada.ca/en/open-government-licence-canada/)
-- The selected Census source contains 56 state and equivalent records, including American Samoa, Guam, the Northern Mariana Islands and the US Virgin Islands. Only the existing 52 US jurisdictions become catalog children. The US Minor Outlying Islands are outside this source's coverage. [Census geographic coverage](https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2026/TGRSHP2025_TechDoc_Ch2.pdf)
-- Plan 04 originally treated Canada as both a tracking choice and a parent. [Plan 05](05-country-parents.md) supersedes that behavior.
-- November 25 follow-up. The point north of Port Jefferson is inside New York in both the raw 2026 TIGER file and the PR’s bundled polygon. The previous 2010 artwork and the 2025 Census cartographic file both exclude it. A point in the Strait of Georgia similarly distinguishes the two 2026 Canadian services. Q-06 replaces land-based Canadian logging in the original source selection. [Snapshot discussion](https://github.com/kyleve/Stuff/pull/563#discussion_r4700250594) · [Sources and sample coordinates](06-tracking-and-display-boundaries.md#boundary-products)
+For a new data release, follow [RegionKit’s regeneration guide](../../Where/RegionKit/README.md#regenerating) and the [final accuracy checks](07-tracking-accuracy.md#execution-evidence). Before distributing to synced installations, verify the [CloudKit rollout](../../Where/Where/README.md#cloudkit-rollout-and-device-validation), including the optional `WhereStoreCompatibility.changeReason` field in Production. The implementation checks did not establish production deployment or physical-device Spotlight behavior.
 
 ## Execution order and planning horizon
 
-| Order | Plan | Outcome |
-| --- | --- | --- |
-| 1 | [Catalog relationships and attribution](01-region-hierarchy.md) | Completed November 24. Fixtures demonstrated parent links, stored country outlines and single-region lookup. The existing production IDs retain their order. |
-| 2 | [Reusable boundary updater](02-boundary-updater.md) | A maintainer can produce a verified candidate from official vintages, without activating new app regions. |
-| 3 | [Ship and verify the catalog](03-ship-regions.md) | The app consumes the approved resources, credits their sources and supports the new regions in its existing workflows. |
-| 4 | [Derive country behavior from subdivisions](04-country-geometry.md) | Replace both stored country files while retaining the existing regional and country-level workflows. |
-| 5 | [Countries as catalog parents](05-country-parents.md) | Retire standalone country tracking and simplify attribution to file-backed regions. |
-| 6 | [Tracking and display boundaries](06-tracking-and-display-boundaries.md) | Use administrative boundaries for GPS and cartographic shorelines for drawing and picker interaction. |
-| 7 | [Tracking accuracy across sources](07-tracking-accuracy.md) | Apply the same 25 m cap and selective vertex restoration to every generated tracking source. |
+The first three plans answered whether Where could add provinces while keeping Canada selectable. Review then changed both country handling and the meaning of an outline. Only the final combination reached main in #563.
 
-The first two deliverables supplied the fixture results and repeatable source release used to qualify the third. Plan 03 records the accepted simplification settings, file sizes, topology checks and measured lookup costs.
+| Step | What changed on the branch | What survived the merge |
+| --- | --- | --- |
+| [01. Link subdivisions to countries](01-region-hierarchy.md) | Fixtures separated catalog membership from tracking eligibility. | Parent lookup needs no polygon reads. A fix has one winner. |
+| [02. Rebuild the boundaries](02-boundary-updater.md) | Maintainers could compare and replay a candidate before installation. | The same command manages the newer four publisher products. |
+| [03. Try the catalog in the app](03-ship-regions.md) | A 68-file candidate included two national outlines and selectable Canada. | Subdivision IDs, polygon holes, credits and compatibility checks survived. |
+| [04. Remove duplicate outlines](04-country-geometry.md) | Canada temporarily used its children for coverage. | Neither country owns a file. |
+| [05. Retire country tracking](05-country-parents.md) | Only individual provinces and territories could earn Canadian visits. | Both countries serve as parents. The EU remains a separate bloc. |
+| [06. Separate tracking and drawing](06-tracking-and-display-boundaries.md) | Each subdivision gained a shoreline. US tracking gained a displacement limit. | GPS and artwork can disagree over water by design. |
+| [07. Verify every tracking source](07-tracking-accuracy.md) | The updater applied the same limit to Canada and required proof for future sources. | The format-4 release certifies 65 tracking files against publisher coordinates. |
+
+## User stories
+
+| ID | What someone can do |
+| --- | --- |
+| S-01 | Track Ontario and Quebec separately. Identify a visit outside the tracked set in Elsewhere when saved coordinates allow it. |
+| S-02 | Find the parent of California or Nunavut, or list either country’s subdivisions without opening a map. |
+| S-03 | Rebuild the offline catalog, inspect changes from a publisher and recover an interrupted update. |
+| S-04 | Count a ferry crossing where the publisher assigns water to a tracked region and still recognize the coast in the artwork. |
+
+## Requirements
+
+These are the decisions at the merge. Earlier experiments explain how they changed.
+
+| ID | Outcome | Stories | Evidence |
+| --- | --- | --- | --- |
+| R-01 | Index direct children by parent ID. The US has 52 and Canada has 13. Neither country is trackable. | S-02 | [01](01-region-hierarchy.md), [05](05-country-parents.md) |
+| R-02 | Credit one tracked region per fix, use caller order on overlaps and account for that order when judging live confidence. Offer the subdivisions in existing workflows. | S-01, S-02 | [03](03-ship-regions.md), [05](05-country-parents.md) |
+| R-03 | Give maintainers one command for dated refresh, offline replay, installation, recovery and drift checks. | S-03 | [02](02-boundary-updater.md) |
+| R-04 | Map official features to stable IDs and WGS84 coordinates. Record licences, inputs, fidelity, size and lookup costs. | S-01, S-03 | [02](02-boundary-updater.md), [03](03-ship-regions.md), [04](04-country-geometry.md) |
+| R-05 | Keep 66 regions with geometry, plus the separate Other fallback. Credit every use. | S-01, S-02, S-03 | [05](05-country-parents.md), [06](06-tracking-and-display-boundaries.md) |
+| R-06 | Use administrative polygons for attribution, distance and confidence. Draw the shorelines and use the drawn shapes for taps in the map picker that shipped in #563. | S-01, S-04 | [06](06-tracking-and-display-boundaries.md) |
+| R-07 | Join and credit products by region and purpose. Reproduce both sets offline and check detail at actual drawing sizes. | S-03, S-04 | [06](06-tracking-and-display-boundaries.md) |
+| R-08 | Keep each encoded tracking boundary within 25 m of the original publisher boundary in both directions. Preserve shared edges and verify every generated file, including future sources. | S-01, S-03 | [06](06-tracking-and-display-boundaries.md#us-tracking-accuracy), [07](07-tracking-accuracy.md) |
+
+## Scope boundaries
+
+| ID | Limit on this series |
+| --- | --- |
+| X-01 | Keep the EU outline and Other fallback. The US choices remain the 50 states, DC and Puerto Rico. Census also lists AS, GU, MP and VI. Those four stay outside the catalog. The US Minor Outlying Islands have no record in this source. |
+| X-02 | Reuse the existing lists, search, map and manual entry. Country browsing, breadcrumbs and parent labels were outside #563. The later picker change had separate scope. |
+| X-03 | Add no automatic country totals. Leave raw observations intact. Reading coordinates against today’s tracked set can change a result. Never guess a province for an old manual entry or correction. |
+| X-04 | Maintainers download sources explicitly. The app works offline without a lookup service, runtime boundary downloads or scheduled refreshes. |
+| X-05 | Show generalized shorelines. Inland lakes vary by product. Where makes no survey claim and assigns no additional waters. |
+
+## Findings at the start of planning
+
+At `acdae322d`, 54 files occupied 2,156,498 bytes. The default tracker opened four. The decoder discarded interior rings, which could credit a point inside an excluded area. The primary and forecast choices assumed US IDs, and saving Settings could drop Canada. Older readers could discard an unfamiliar region even though its stored representation was still a string. These findings drove the geography and compatibility work in [03](03-ship-regions.md).
+
+The initial research covered the US, Canada and the EU. [Census coverage](https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2026/TGRSHP2025_TechDoc_Ch2.pdf) and [Statistics Canada’s product definitions](https://www150.statcan.gc.ca/n1/daily-quotidien/261118/dq261118f-eng.htm) explained the different treatment of water. The first Canadian candidate used land boundaries for everything. The Long Island review showed why the same distinction mattered on both coasts.
 
 ## Questions and resolutions
 
-| ID | Status | Resolution and source | Impact and integration |
-| --- | --- | --- | --- |
-| Q-01 | closed | On November 22 the user chose the most specific tracked region. A Toronto fix earns Ontario alone if Ontario and Canada are tracked. | Plans 01/03 originally supported tracking Canada. Q-05 retires standalone Canada tracking and supersedes this example. |
-| Q-02 | closed | On November 22 the user chose an internal United States parent and the current set of US tracking choices. | Integrated in R-01, R-05, X-01 and all three plans. The US node is ineligible for selection. Q-04 records the change to metadata-only US behavior. |
-| Q-03 | closed | On November 22 the user chose to publish the plan for review first. | Planning review was published first. The owner authorized execution on November 24. |
-| Q-04 | closed | On November 24 the owner required consistent country handling. The first delivery stored both outlines. On November 25 the owner withdrew that choice because the separate geometry is redundant. | [04](04-country-geometry.md) replaces the former design in R-01, R-04 and R-05. Country relationships come from child metadata. At that revision the US was internal and Canada remained selectable. Q-05 supersedes its tracking eligibility. |
-| Q-05 | closed | November 25. The owner approved deriving countries from subdivisions. No country-specific manual entries, home, stays or explicit corrections need to be retained. | Plan 05 supersedes the Canada tracking assumptions in Q-01 and Q-04. Existing GPS coordinates still support Elsewhere enrichment. |
-| Q-06 | closed | On November 25 the owner selected administrative boundaries for tracking and accepted simplified land boundaries for rendering after reviewing the Long Island snapshots. The verified Canadian pair was part of the same recommendation. | Integrated into S-04, R-06, R-07, X-05 and [plan 06](06-tracking-and-display-boundaries.md). The picker keeps its existing convention of selecting the shape it draws. [Card](https://github.com/kyleve/Stuff/pull/563#discussion_r4700193764) · [Full map](https://github.com/kyleve/Stuff/pull/563#discussion_r4700250594) |
-| Q-07 | closed | November 25. The owner initially selected 50 m for US tracking, requested a comparison, then chose 25 m with the same local edge restoration. | R-08 and [plan 06](06-tracking-and-display-boundaries.md#us-tracking-accuracy) replace the earlier instruction to retain the existing US tracking bytes. The 25 m run supplies feasibility evidence for the selected cap. |
-| Q-08 | closed | November 25. After comparing the same restoration algorithm on Canadian digital boundaries, the owner selected it for Canada and future sources. | [Plan 07](07-tracking-accuracy.md) extends R-08 to each publisher-backed tracking release, including proof against the original Canadian input. |
+All eight questions are closed. The owner’s later choices below supersede the indicated earlier ones. None blocks further verification.
+
+| ID | Owner decision in November 2026 | Effect |
+| --- | --- | --- |
+| Q-01 | On the 22nd, let the most specific tracked match win. Ontario originally beat Canada in Toronto. | Plans 01 and 03 tested this. Q-05 removed the competing country match. |
+| Q-02 | On the 22nd, keep the US internal and retain its existing tracking choices. | R-01, R-05 and X-01 hold through every outline change. |
+| Q-03 | On the 22nd, publish planning for review first. On the 24th, proceed with execution. | #560 records the plan. #563 contains the implementation. |
+| Q-04 | On the 24th, [handle both country outlines consistently](https://github.com/kyleve/Stuff/pull/560#discussion_r4685927230). On the 25th, remove the duplicate national data. | Plans 01–03 stored both outlines. Plan 04 derived Canadian coverage while keeping the US internal. |
+| Q-05 | On the 25th, use countries only as parents. No migration of country-specific manual days, home, stays or corrections was required. | Plan 05 retired Canada tracking. Saved GPS can still inform Elsewhere. |
+| Q-06 | On the 25th, after reviewing the [card](https://github.com/kyleve/Stuff/pull/563#discussion_r4700193764) and [map](https://github.com/kyleve/Stuff/pull/563#discussion_r4700250594), count assigned water and draw land in both countries. | Plan 06 separated the products and kept map taps aligned with the drawn shapes. |
+| Q-07 | On the 25th, compare the initial 50 m US cap with 25 m. Choose 25 m and restore detail locally. | Plan 06 replaced the earlier intent to retain US tracking bytes. |
+| Q-08 | On the 25th, apply the measured US approach to Canada and future sources. | Plan 07 extended R-08 to every generated tracking file. |
 
 ## Plan review and delivery
 
-- November 22, 2026, `acdae322d`. Review identified tracked-child accuracy on both sides of a border, interrupted adoption, and compatibility for older backup and account readers. Plans 01 and 02 supplied the fixture and release evidence used to refine 03. [Planning PR #560](https://github.com/kyleve/Stuff/pull/560)
-- November 24, 2026. The owner requested a consistent country-outline policy. The original execution produced national files from the full source memberships. The three completed plans preserve that decision, implementation, measurements and checks. [Original review comment](https://github.com/kyleve/Stuff/pull/560#discussion_r4685927230)
-- November 25, 2026, starting at `c94ce9640`. Reviewed the revised data flow and inventory against the current consumers, the stable IDs and Q-01 through Q-04. All four Mermaid diagrams rendered and all local plan targets resolved. The direct request replaces the previous US outline lookup and both national resources. [Plan 04](04-country-geometry.md) owns the repeat verification for country confidence, drawings, physical resources and update replay.
-- November 25, 2026, starting at `ab28552e5`. [Plan 05](05-country-parents.md) retired standalone country tracking, kept the 66 boundary files intact and verified subdivision attribution, picker behavior, Spotlight cleanup and the embedded app and extension resources. All five iOS test bundles and the full WhereUI snapshot suite passed. [Implementation PR #563](https://github.com/kyleve/Stuff/pull/563)
-- November 25, 2026, `6425c8ec6`. Reviewed the scope of plans 01–06 and traced the follow-up from both updater adapters through tracking, artwork, map taps, diagnostics and source credits. Independent review identified duplicate batch requests that could collide on outline IDs, the undated EU source and the per-region credit rule. Plan 06 incorporates all three. All six Mermaid diagrams rendered and local links and anchors resolved. These are design checks. Implementation, bundle measurements and visual acceptance remain pending.
-- November 25, 2026, `5a6d137e8`. Reviewed R-08 against the updater and both US tracking prototypes. Independent verification checked the decoded files against the entire original boundary in both directions for all 52 jurisdictions. Plan 06 records the 50 m decision, the 25 m comparison, and how offline adoption verifies the displacement report belongs to the exact bundle. All six diagrams rendered. Production adoption remains pending.
-- November 25, 2026, `f69ad364d`. After reviewing the measured accuracy and cost, the owner chose 25 m for US tracking. Reviewed the source selection, restoration settings, diagram and release acceptance criterion against the verified 25 m candidate. Production adoption remains pending.
-- November 25, 2026, starting at `03b6c5bca`. [Plan 06](06-tracking-and-display-boundaries.md#execution-evidence) shipped paired tracking and display products on PR #563. The complete TIGER tracking boundary stayed within 24.00 m of the source. That release retained Canadian tracking at publisher resolution. Its 45 m display geometry preserved Maritime tidal channels lost by the 180 m trial. All five iOS unit bundles and the full WhereUI snapshot suite passed.
-- November 25, 2026, starting at `7a63c76a2`. Reviewed [plan 07](07-tracking-accuracy.md) against the Canadian prototype, the US release verifier and offline adoption. The prototype compared against already repaired Canadian geometry. Production acceptance requires original publisher input and the final decoded tracking files.
-- November 25, 2026. The format-4 release certified all 65 publisher-backed tracking files. The verified upper bounds were 24.008 m for Canada and 24.000 m for the US. Canadian tracking uses 357,139 bytes. [Release checks and review handoff](07-tracking-accuracy.md#execution-evidence)
+The [original implementation records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-22-north-american-regions) include the publisher research, trial commands and intermediate checks for each version of the boundaries.
+
+The November 22 review at `acdae322d` called out confidence on both sides of a border, interruption during installation and old account and backup readers. The November 24 fixtures and first app candidate answered those concerns. Reviews on November 25 revisited country storage at `c94ce9640` and eligibility at `ab28552e5`.
+
+The paired design review at `6425c8ec6` caught repeated requests that could collide on outline IDs. It also clarified how to credit both uses of the undated EU file. The accuracy comparisons at `5a6d137e8`, `f69ad364d` and `03b6c5bca` led to the US release. Review at `7a63c76a2` required comparison against original Canadian data because the prototype already included a seam repair.
+
+The [merged verification record](07-tracking-accuracy.md#execution-evidence) covers the final bundle. The [catalog](../../Where/RegionKit/Sources/Resources/regions.json), [source lock](../../Where/RegionKit/Tools/source/release/sources.lock.json), [accuracy report](../../Where/RegionKit/Tools/source/release/report.json) and [geographic tests](../../Where/RegionKit/Tests/NorthAmericanRegionTests.swift) let a reader check the result independently.

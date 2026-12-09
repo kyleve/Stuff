@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener
 import zipfile
 
 from Tools.circleci_pipeline import (
+    ArchiveTimeout,
     ArtifactRedirects,
     CircleCI,
     artifact_url,
@@ -128,6 +129,9 @@ def main(arguments=None) -> int:
             os.environ["GITHUB_RUN_ID"],
             os.environ["GITHUB_RUN_ATTEMPT"],
         )
+    except ArchiveTimeout as error:
+        error.report()
+        return 1
     except (
         OSError,
         ValueError,

@@ -34,7 +34,9 @@ jobs:
       statuses: read
     outputs:
       skip_validation: ${{ steps.classify.outputs.skip_validation }}
+      mr_review_only: ${{ steps.classify.outputs.mr_review_only }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
+      run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +59,12 @@ jobs:
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
             --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
             --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
+      # Merge validation requires a positive record of why two workers skipped.
+      - name: Validate Mr Review scope
+        if: steps.classify.outputs.mr_review_only == 'true'
+        run: |
+          test "${{ github.event_name }}" = pull_request
+          test "${{ steps.classify.outputs.skip_validation }}" = false
       - uses: jdx/mise-action@v3
         with:
           install_args: ruby
@@ -82,9 +90,10 @@ jobs:
       - name: ShellCheck
         run: ./shellcheck
       - name: Python, TypeScript, and CSS lint
-        run: |
-          mise exec -- npm run lint
-          mise exec -- npm run test:lint
+        run: mise exec -- npm run lint
+      - name: Test lint rules
+        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
+        run: mise exec -- npm run test:lint
       - run: ./swiftformat --lint
       - name: SF Symbol lint
         run: ./sf-symbols --lint
@@ -104,7 +113,7 @@ jobs:
 
   test-tools:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true')) }}
     name: Tool Tests
     runs-on: xcode-27
     timeout-minutes: 20
@@ -129,13 +138,12 @@ jobs:
           mise exec -- "$venv/bin/python" -B -m unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
       - name: CircleCI helper tests and snapshot plan
         run: |
-          python3 .circleci/Tests/test_xcresult_to_junit.py
-          python3 .circleci/Tests/test_test_artifacts.py
+          python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
           ./snapshot-shards check
 
   test-web:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true')) }}
     name: Web Checks & Tests
     runs-on: xcode-27
     timeout-minutes: 20
@@ -183,7 +191,7 @@ jobs:
           path: .build
           key: ${{ runner.os }}-${{ runner.arch }}-bumper-${{ env.BUMPER_RUNNER_BUILD_CONFIGURATION }}-${{ hashFiles('Package.swift', 'Package.resolved', 'BumperBowling.swift', '.bumper/Sources/**/*.swift', '.bumper/Tests/**/*.swift') }}
       - name: Validate and enforce architecture
-        run: ./test --architecture-only
+        run: ./test --architecture-only ${{ needs.changes.result == 'success' && needs.changes.outputs.mr_review_only == 'true' && '--skip-rule-tests' || '' }}
       # Lint builds and populates the cached Bumper consumer runner. Save only
       # after the complete architecture pass so a cold run does not cache a
       # half-populated .build directory.
@@ -201,17 +209,58 @@ jobs:
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@v3
       - name: Install site dependencies
         run: mise exec -- npm ci
       # This invocation includes Flyover, attribution, and backup-upgrader checks.
       # Keep all host checks in this required job, alongside the iOS builder.
       - name: Host-side regression tests
+        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
+      - name: Test Mr Review on the Mac
+        if: hashFiles('MrReview/Tools/test.rb') != ''
+        run: mise exec -- ruby MrReview/Tools/test.rb
+      - name: Build the shared Mr Review app for Mac Catalyst
+        if: hashFiles('MrReview/Tools/test.rb') != ''
+        run: |
+          ./ide --no-open
+          mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+      # Distribution runs main's controller against the exact source SHA.
+      - name: Check out installer source
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: installer-source
+          persist-credentials: false
+      - name: Check out the deployed signing controller
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: installer-controller
+          persist-credentials: false
+      - name: Generate the installer source project
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        working-directory: installer-source
+        run: |
+          mise trust .mise.toml
+          mise install
+          ./ide --no-open
+      - name: Verify the unsigned installer handoff
+        if: env.RUN_INSTALLER_PREFLIGHT == 'true'
+        run: |
+          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
+          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
       # Tests can crash the host process on CI without leaving any error in
       # Tuist's summarized log. On failure, capture crash reports + the .xcresult
       # bundle (which holds the per-test crash backtraces) and upload them.

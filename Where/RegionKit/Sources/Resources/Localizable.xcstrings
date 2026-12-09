@@ -23,17 +23,6 @@
         }
       }
     },
-    "region.europeanUnion" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "European Union"
-          }
-        }
-      }
-    },
     "region.newYork" : {
       "extractionState" : "manual",
       "localizations" : {

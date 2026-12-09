@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 struct RegionColorButton: View {
     @Binding var appearance: RegionAppearance

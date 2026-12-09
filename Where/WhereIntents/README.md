@@ -88,7 +88,7 @@ Budgets live on `WhereIntentsLog.IntentName` beside the name.
 
 `WhereIntents` is an SPM library target in [`Package.swift`](../../Package.swift) (`Where/WhereIntents/Sources`) depending on **WhereCore**, **RegionKit**, **PeriscopeCore**, and **WhereUI** (for the snippet cards).
 The **Where** app links it.
-The hosted `WhereIntentsTests` bundle is wired in [`Project.swift`](../../Project.swift) via the `unitTests` helper.
+The hosted `WhereIntentsTests` bundle is wired in [`Tests/Project.swift`](../../Tests/Project.swift) via the `unitTests` helper.
 
 ## Testing
 

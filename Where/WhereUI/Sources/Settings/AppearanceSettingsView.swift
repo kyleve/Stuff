@@ -6,16 +6,17 @@ import WhereCore
 /// Settings drill-in for presentation choices: theme, Locations-card overlays
 /// and alternate app icon.
 struct AppearanceSettingsView: View {
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
     let report: YearReportModel
-    var focus: SettingsFocus?
+    let focus: SettingsFocus?
+    let iconModel: AppIconModel
 
     @State private var showAppIcon = false
     @State private var estimatedTimeSettings: EstimatedTimeAndPlanningSettingsModel
 
-    init(report: YearReportModel, focus: SettingsFocus? = nil) {
+    init(report: YearReportModel, focus: SettingsFocus? = nil, iconModel: AppIconModel) {
         self.report = report
         self.focus = focus
+        self.iconModel = iconModel
         _estimatedTimeSettings = State(initialValue: EstimatedTimeAndPlanningSettingsModel(
             report: report,
         ))
@@ -42,7 +43,7 @@ struct AppearanceSettingsView: View {
         .navigationTitle(String(localized: .settingsAppearanceGroup))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showAppIcon) {
-            AppIconView(primaryAppIconName: primaryAppIconName)
+            AppIconView(model: iconModel)
         }
         .alert(
             String(localized: .settingsAppearanceLocationForecastsDisableErrorTitle),
@@ -210,7 +211,10 @@ private struct AppearanceAppIconSection: View {
                 let model = PreviewSupport.loadedModel()
                 model.previewTheme(.alternate)
                 return NavigationStack {
-                    AppearanceSettingsView(report: PreviewSupport.loadedYearReportModel())
+                    AppearanceSettingsView(
+                        report: PreviewSupport.loadedYearReportModel(),
+                        iconModel: .preview(),
+                    )
                 }
                 .environment(model)
                 .environment(\.cardDesignerModel, CardDesignerModel(configuration: .standard))
@@ -232,7 +236,10 @@ private struct AppearanceAppIconSection: View {
                 },
             ) {
                 NavigationStack {
-                    AppearanceSettingsView(report: PreviewSupport.loadedYearReportModel())
+                    AppearanceSettingsView(
+                        report: PreviewSupport.loadedYearReportModel(),
+                        iconModel: .preview(),
+                    )
                 }
                 .environment(PreviewSupport.loadedModel())
                 .environment(
@@ -260,7 +267,7 @@ private struct AppearanceAppIconSection: View {
                 .push(to: RankingAnimationLabView.flyoverID),
             ],
         ) { world in
-            AppearanceSettingsView(report: world.report)
+            AppearanceSettingsView(report: world.report, iconModel: .preview())
         }
     }
 #endif

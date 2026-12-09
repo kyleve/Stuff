@@ -215,6 +215,17 @@
         }
       }
     },
+    "compatibility.version6.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where now tracks individual European countries. Update Where to read and edit these regions."
+          }
+        }
+      }
+    },
     "dataIssues.notification.body" : {
       "extractionState" : "manual",
       "localizations" : {

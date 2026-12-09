@@ -1,5 +1,6 @@
 import RegionKit
 import Testing
+import WherePresentation
 @testable import WhereUI
 
 struct LocationsBackgroundArtworkTests {

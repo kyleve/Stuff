@@ -8,15 +8,15 @@ With **Merge**, Where should import compatible changes and flag any day where it
 
 ## Why a region can disappear during Merge
 
-Export already reads saved regions through `persistedPrimaryRegions()`. Merge also skips its region write when the archive contains no regions. The dangerous case is a **nonempty** archive. Merge builds a list using `primaryRegions()`, which can omit IDs this version of Where cannot display. The setter then deletes rows missing from that list. Even merging an unrelated region can lose one of those unfamiliar IDs. [Backup coordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) · [Store reads and writes](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [v11 contract](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+Export already reads saved regions through `persistedPrimaryRegions()`. Merge also skips its region write when the archive contains no regions. The dangerous case is a **nonempty** archive. Merge builds a list using `primaryRegions()`, which can omit IDs this version of Where cannot display. The setter then deletes rows missing from that list. Even merging an unrelated region can lose one of those unfamiliar IDs. [Backup coordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) · [Store reads and writes](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Current backup format](../../Where/WhereCore/BACKUP_FORMAT.md)
 
 Merge each archived region by ID against the raw destination rows. The same targeted write may serve the picker in phase 01.
 
 - Preserve omitted and unfamiliar rows, untouched fields and the existing order. Append genuinely new active choices in archive order and keep their archived authors. An empty archive list still writes zero region records.
-- If the archive supplies an appearance for an overlapping known region, use that appearance and its saved author, as v11 does today. If it omits the appearance, preserve the phone’s styling.
+- If the archive supplies an appearance for an overlapping known region, use that appearance and its saved author, as Merge does today. If it omits the appearance, preserve the phone’s styling.
 - Use the membership history from phase 02. A known later removal wins over an old active copy. If every region is inactive, the primary list stays empty until a genuine addition or demonstrably later reactivation arrives.
 
-There is one intentional exception for defaults. When someone has **never configured** regions and merges a nonempty list, v11 also saves the extra display defaults under the importing phone’s authorship. Inspect raw membership before applying this rule. An empty list after deliberate deselections can look identical in the UI.
+There is one intentional exception for defaults. When someone has **never configured** regions and merges a nonempty list, Where also saves the extra display defaults under the importing phone’s authorship. Inspect raw membership before applying this rule. An empty list after deliberate deselections can look identical in the UI.
 
 ## How to decide what happened on Friday
 

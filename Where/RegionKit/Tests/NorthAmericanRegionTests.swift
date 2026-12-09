@@ -125,7 +125,7 @@ struct NorthAmericanRegionTests {
             #expect(RegionCatalog.geometryURL(for: us, purpose: purpose) == nil)
             #expect(RegionCatalog.geometryURL(for: canada, purpose: purpose) == nil)
         }
-        #expect(catalog.nodes.compactMap(\.geometry).count == 66)
+        #expect(catalog.nodes.compactMap(\.geometry).count == 77)
         let countries = [us, canada].map { Region(unchecked: $0.id.rawValue) }
         #expect(canada.region == nil)
         #expect(RegionAttributor(for: countries).loadedRegions.isEmpty)

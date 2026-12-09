@@ -76,7 +76,7 @@ Test processes, Beta, and App Store builds have no update model.
 
 ## Build & run
 
-The target is declared once in [`Project.swift`](../../Project.swift), with
+The target is declared once in [`Apps/Project.swift`](../../Apps/Project.swift), with
 three audience schemes: **Where Development** (`Debug`, isolated bundle/App
 Group, local-only data), **Where Beta** (`Beta`, production identity and
 CloudKit), and **Where App Store** (`Release`, production identity and

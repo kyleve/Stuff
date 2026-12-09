@@ -13,7 +13,13 @@ final class OnboardingFlowModel {
         case theme
         case pickRegions
         case customize
-        case location
+        case recording
+        case locationAccess(LocationStep)
+    }
+
+    enum LocationStep: Hashable {
+        case request
+        case review
     }
 
     enum DeviceDiscovery: Equatable {
@@ -51,7 +57,7 @@ final class OnboardingFlowModel {
         self.gate = gate
         self.installationContext = installationContext
         deviceName = installationContext.initialDisplayName
-        phase = startsAtRecordingChoice ? .location : .intro
+        phase = startsAtRecordingChoice ? .recording : .intro
         theme = initialTheme
         recordingEnabled = installationContext.automaticRecordingEnabled
             ?? installationContext.recommendedRecordingEnabled
@@ -77,7 +83,7 @@ final class OnboardingFlowModel {
     }
 
     func continueAfterThemeSelection() {
-        phase = restoreSelection.readyImport == nil ? .pickRegions : .location
+        phase = restoreSelection.readyImport == nil ? .pickRegions : .recording
     }
 
     func discoverRecordingDevices(using model: WhereModel) async {
@@ -96,103 +102,136 @@ final class OnboardingFlowModel {
         }
     }
 
-    func finish(using model: WhereModel) {
-        guard !isFinishing else { return }
-        let readyImport = restoreSelection.readyImport
-        if restoreSelection.selectedURL != nil {
-            guard readyImport != nil else {
-                assertionFailure("An onboarding restore must have an explicit import strategy.")
-                discardPendingRestore()
-                return
+    func continueSetup(from displayedPhase: Phase, using model: WhereModel) {
+        // A second tap on an outgoing button must not accept the next screen’s action.
+        guard displayedPhase == phase, !isFinishing else { return }
+        model.performOnboarding { [self] in
+            switch phase {
+                case .recording:
+                    if recordingEnabled {
+                        let status = await model.installationLocation.authorization()
+                        guard !Task.isCancelled else { return }
+                        switch status {
+                            case .notDetermined, .whenInUse:
+                                phase = .locationAccess(.request)
+                                return
+                            case .denied, .restricted:
+                                phase = .locationAccess(.review)
+                                return
+                            case .always:
+                                break
+                        }
+                    }
+                case .locationAccess(.request):
+                    do { try await model.installationLocation.requestPermission() }
+                    catch { Self.logger.locationPermissionDenied() }
+                    guard !Task.isCancelled else { return }
+                    // The Always request can return while its dialog is still on screen.
+                    // Wait for another tap before committing the choice or showing import progress.
+                    phase = .locationAccess(.review)
+                    return
+                case .locationAccess(.review):
+                    break
+                case .intro, .theme, .pickRegions, .customize:
+                    return
             }
-            intro.activity = .restoringBackup(.preparing)
-            phase = .intro
+            await finish(using: model)
+        }
+    }
+
+    private func finish(using model: WhereModel) async {
+        let readyImport = restoreSelection.readyImport
+        guard restoreSelection.selectedURL == nil || readyImport != nil else {
+            assertionFailure("An onboarding restore must have an explicit import strategy.")
+            discardPendingRestore()
+            return
         }
         confirmationError = nil
         isFinishing = true
-        model.performOnboarding { [self] in
-            do {
-                let context = try model.confirmInitialRecordingChoice(
-                    isEnabled: recordingEnabled,
-                    name: deviceName.split(whereSeparator: \.isNewline).joined(separator: " "),
-                )
-                installationContext = context
-                deviceName = context.initialDisplayName
-                guard context.automaticRecordingEnabled != nil else {
-                    preconditionFailure("A confirmed installation context must carry its choice.")
-                }
-            } catch {
-                Self.logger.installationContextWriteFailed(
-                    error: .restricted(.errorDetails, error),
-                )
-                confirmationError = error.localizedDescription
-                intro.activity = .browsing
-                phase = .location
-                isFinishing = false
-                return
+        do {
+            let context = try model.confirmInitialRecordingChoice(
+                isEnabled: recordingEnabled,
+                name: deviceName.split(whereSeparator: \.isNewline).joined(separator: " "),
+            )
+            installationContext = context
+            deviceName = context.initialDisplayName
+            guard context.automaticRecordingEnabled != nil else {
+                preconditionFailure("A confirmed installation context must carry its choice.")
             }
-
-            if recordingEnabled {
-                do { try await model.installationLocation.requestPermission() }
-                catch { Self.logger.locationPermissionDenied() }
-            }
-            guard !Task.isCancelled else { return }
-            let scope: WhereScope
-            do {
-                scope = try await model.resolveScope()
-            } catch is DataCompatibilityFailure {
-                isFinishing = false
-                return
-            } catch is CancellationError {
-                isFinishing = false
-                return
-            } catch {
-                Self.logger.scopeCreationFailed(
-                    error: .restricted(.errorDetails, error),
-                )
-                gate.fail(error)
-                return
-            }
-
-            if let readyImport {
-                guard await importBackup(readyImport, into: scope, using: model) else { return }
-            }
-            guard !Task.isCancelled else { return }
-
-            do {
-                try await configureRecording(in: scope)
-            } catch {
-                guard !Task.isCancelled else { return }
-                Self.logger.recordingConfigurationFailed(
-                    error: .restricted(.errorDetails, error),
-                )
-                if let summary = restoreSelection.committedSummary {
-                    gate.fail(OnboardingCommittedImportSetupError(
-                        summary: summary,
-                        underlying: error,
-                    ))
-                } else {
-                    gate.fail(error)
-                }
-                return
-            }
-
-            if selection.hasSelection {
-                do {
-                    try await selection.commit(using: scope)
-                } catch {
-                    Self.logger.regionCommitFailed(
-                        error: .restricted(.errorDetails, error),
-                    )
-                }
-            }
-            guard !Task.isCancelled else { return }
-            if !model.hasOnboarded {
-                model.completeOnboarding()
-            }
-            model.onboardingWelcome.present()
-            gate.complete()
+        } catch {
+            Self.logger.installationContextWriteFailed(
+                error: .restricted(.errorDetails, error),
+            )
+            confirmationError = error.localizedDescription
+            intro.activity = .browsing
+            phase = .recording
+            isFinishing = false
+            return
         }
+
+        if readyImport != nil {
+            intro.activity = .restoringBackup(.preparing)
+            phase = .intro
+        }
+        let scope: WhereScope
+        do {
+            scope = try await model.resolveScope()
+        } catch is DataCompatibilityFailure {
+            isFinishing = false
+            return
+        } catch is CancellationError {
+            isFinishing = false
+            return
+        } catch {
+            Self.logger.scopeCreationFailed(
+                error: .restricted(.errorDetails, error),
+            )
+            gate.fail(error)
+            return
+        }
+
+        if let readyImport {
+            guard await importBackup(readyImport, into: scope, using: model) else { return }
+        }
+        guard !Task.isCancelled else { return }
+
+        do {
+            let authorization = await scope.services.ingestor.authorizationStatus()
+            try await scope.services.recording.registerForOnboarding(
+                desiredEnabled: recordingEnabled,
+                authorization: authorization,
+            )
+        } catch {
+            guard !Task.isCancelled else { return }
+            Self.logger.recordingConfigurationFailed(
+                error: .restricted(.errorDetails, error),
+            )
+            if let summary = restoreSelection.committedSummary {
+                gate.fail(OnboardingCommittedImportSetupError(
+                    summary: summary,
+                    underlying: error,
+                ))
+            } else {
+                gate.fail(error)
+            }
+            return
+        }
+
+        if selection.hasSelection {
+            do {
+                try await selection.commit(using: scope)
+            } catch {
+                Self.logger.regionCommitFailed(
+                    error: .restricted(.errorDetails, error),
+                )
+            }
+        }
+        guard !Task.isCancelled else { return }
+        if !model.hasOnboarded {
+            model.completeOnboarding()
+        }
+        model.onboardingWelcome.present()
+        gate.complete()
     }
 
     func enterDemoMode(using model: WhereModel) {
@@ -325,20 +364,6 @@ final class OnboardingFlowModel {
                 error: .restricted(.errorDetails, error),
             )
             return false
-        }
-    }
-
-    private func configureRecording(in scope: WhereScope) async throws {
-        let authorization = await scope.services.ingestor.authorizationStatus()
-        try await scope.services.recording.registerForOnboarding(
-            desiredEnabled: recordingEnabled,
-            authorization: authorization,
-        )
-        guard recordingEnabled else { return }
-        do {
-            try await scope.services.ingestor.requestPermission()
-        } catch {
-            Self.logger.locationPermissionDenied()
         }
     }
 }

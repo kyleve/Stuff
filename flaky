@@ -25,8 +25,8 @@ set -euo pipefail
 # Report only: like `./profile`, flaky/failing tests never make this script
 # exit non-zero — only a genuine *build* failure does. It builds once
 # (`build-for-testing`) and reuses that build for every run via
-# `test-without-building`, and it runs `tuist generate --no-open` first so it
-# never steals focus by opening Xcode.
+# `test-without-building`. The IDE wrapper installs the native package graph
+# before generating the workspace on a fresh checkout.
 #
 # macOS only (Tuist + iOS Simulator), matching CI on the xcode-27 image.
 
@@ -83,7 +83,7 @@ done
 
 cd "$(dirname "$0")"
 
-WORKSPACE="Stuff.xcworkspace"
+WORKSPACE="StuffApps.xcworkspace"
 # Boot the target up front and address it by UDID. This matters most here: a
 # name-based `simctl`/destination can hit a same-named device on another
 # runtime, and a device shared with another checkout can be installed to or
@@ -113,25 +113,8 @@ mkdir -p "$WORKDIR" "$SUITE_DIR" "$TIGHT_DIR"
 
 rule() { printf '%s\n' "============================================================"; }
 
-echo "==> Regenerating project (tuist generate --no-open)"
-mise exec -- tuist generate --no-open >/dev/null
-
-# Xcode does not expand the scheme's $(BUILT_PRODUCTS_DIR) environment value
-# for command-line test runs. Resolve the concrete package-resource location,
-# matching ./test and ./profile, so Bundle.module works in every test process.
-TEST_RUN_ENV=()
-BUILT_PRODUCTS_DIR="$(xcodebuild -showBuildSettings \
-    -workspace "$WORKSPACE" \
-    -scheme "$SCHEME" \
-    -destination "$DESTINATION" \
-    -derivedDataPath "$DERIVED" 2>/dev/null \
-    | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{print $2; exit}')"
-if [ -n "$BUILT_PRODUCTS_DIR" ]; then
-    TEST_RUN_ENV+=("TEST_RUNNER_PACKAGE_RESOURCE_BUNDLE_PATH=$BUILT_PRODUCTS_DIR")
-else
-    echo "warning: could not resolve BUILT_PRODUCTS_DIR; package resource" \
-        "bundle lookups will fall back to the linker's placement" >&2
-fi
+echo "==> Regenerating project (./ide --no-open)"
+./ide --no-open >/dev/null
 
 echo "==> Building for testing ($SCHEME) on $DEVICE / iOS $OS"
 set +e
@@ -162,8 +145,7 @@ for i in $(seq 1 "$SUITE_RUNS"); do
     # Test failures are the whole point here, so don't let a non-zero exit abort
     # the loop — we read the truth out of the .xcresult regardless.
     set +e
-    env ${TEST_RUN_ENV[@]+"${TEST_RUN_ENV[@]}"} \
-        xcodebuild test-without-building \
+    xcodebuild test-without-building \
         -workspace "$WORKSPACE" \
         -scheme "$SCHEME" \
         -destination "$DESTINATION" \
@@ -205,8 +187,7 @@ if [ "$SUSPECT_COUNT" -gt 0 ]; then
         echo "  - [$i/$SUSPECT_COUNT] $id"
         printf '%s\n' "$id" >"$TIGHT_DIR/tight_$i.id"
         set +e
-        env ${TEST_RUN_ENV[@]+"${TEST_RUN_ENV[@]}"} \
-            xcodebuild test-without-building \
+        xcodebuild test-without-building \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
             -destination "$DESTINATION" \

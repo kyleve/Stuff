@@ -1,84 +1,124 @@
 # Where region welcomes and Settings
 
-Where should welcome a traveler when the device confirms a stop in a new region. A traveler who tracks New York can choose whether Ontario qualifies, and whether Where sends a local notification when the app is in the background. The same confirmed stop drives the card and the notification.
+Imagine tracking days in New York and taking a trip to Toronto.
+You might like a welcome to Ontario without adding a province to your yearly totals.
+Even if you only want greetings in places you track, Where needs to notice the stop in Ontario.
+Otherwise, when you get home, the last place it remembers is still New York.
 
-## Planning checkpoint
-
-The owner requested planning, review and execution on November 29, 2026. The reviewed plan is at `c9ba19e51`, based on `a55869134`. All three steps are complete. The Settings changes landed on the feature branch in `6fe97c6b2`, the shared stop and card in `8365d27cd`, and opt-in arrival notifications in `a0552d72b`. After integrating the onboarding redesign from main at `f2a197cb6`, independent review, all 1,708 Where unit tests and all 78 Where UI snapshot tests across 70 suites passed. The numbered plans record the checks for each step.
-
-The implementation is ready for review. The linked issue is In Review. The owner reserved background wake and delivery timing during physical travel for field testing. [PR #624](https://github.com/kyleve/Stuff/pull/624) · [STU-354](https://linear.app/kve/issue/STU-354/add-region-welcome-choices-and-arrival-notifications-in-where-settings)
-
-## User stories
-
-| ID | Outcome |
-| --- | --- |
-| US-01 | As a traveler, I can choose which regions welcome me, including a province outside my tracked list, without changing my day counts. |
-| US-02 | As a traveler with Where in the background, I can opt into an arrival alert and see the card when I next open Where there. Flying over a region stays quiet. |
-| US-03 | As someone configuring Where, I can find region choices, alerts, data quality tools, storage and privacy where I expect them, including through search. |
-
-## Requirements
-
-| ID | Behavior | Story | Owner |
-| --- | --- | --- | --- |
-| R-01 | Put **Region welcome cards** in Settings → Regions with **All regions**, **My regions** and **None**. Fresh installs and previously enabled cards use All regions. Explicit Off becomes None. A saved new choice wins. Move the DEBUG card reset with the control. | US-01, US-03 | [02](02-region-welcome-cards.md) |
-| R-02 | All regions includes every identifiable region with catalog geometry. My regions greets only tracked destinations. A confirmed stop outside the tracked set still makes a subsequent return to New York a new arrival. None silences both channels. An unknown location never gets a named greeting. | US-01, US-02 | [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
-| R-03 | Use one confirmed change of stop for both channels. A lone fix, border uncertainty, overflight, duplicate observation or elapsed time without observations cannot establish a stop. Quietly seed missing history. Show a card for an eligible stop in an active scene or when the user next opens Where there. | US-01, US-02 | [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
-| R-04 | Add an on/off **Arrival notifications** setting under Alerts. Start Off. When enabled and authorized, send one local “Welcome to X” notification for an eligible background arrival. Showing a foreground card suppresses the banner. A background notification leaves the card available on next open in that region. | US-02, US-03 | [03](03-arrival-notifications.md) |
-| R-05 | Split **Alerts & Data Resolution** into **Alerts** and a single **Data resolution** page immediately below it. Move the drift threshold and Find issues there. Keep issue-alert preferences with the other notifications. | US-03 | [01](01-settings-navigation.md) |
-| R-06 | Place **Data** and **Privacy & Diagnostics**, in that order, immediately above **Explore Features**. Moved controls remain reachable through Settings search, and guides, accessibility, snapshots and Flyover reflect the destinations. | US-03 | [01](01-settings-navigation.md), [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
+The old card checked the current tracked region when Where opened.
+That missed the trip above and gave the app little evidence that the traveler had actually stopped.
+[PR #624](https://github.com/kyleve/Stuff/pull/624) gave the card and an optional background notification a common starting point.
+Where first confirms a stop, remembers it on this device, then applies the traveler's choice of regions to the greeting.
 
 ## What the traveler sees
 
-Assume this installation has already established New York as its baseline, New York is tracked and Ontario is not. The alert column assumes Where is in the background with recording and iOS notifications authorized.
+Start with a confirmed stop in tracked New York.
+Ontario is outside the tracked list.
+The table assumes the traveler opens Where at each stop and the device can verify the location.
+The last column shows which background arrivals can also trigger a local alert if the traveler opts in and grants permission.
 
-| Card picker | Confirmed stop in Ontario | Confirmed stop back in New York | Arrival alerts with the switch On |
+| Settings → Regions → Region welcome cards | Card in Ontario | Card back in New York | Eligible background alerts |
 | --- | --- | --- | --- |
-| All regions | Ontario card | New York card | Ontario, then New York |
-| My regions | Quiet | New York card | New York only |
-| None | Quiet | Quiet | Quiet |
+| All regions | Ontario | New York | Both stops |
+| My regions | None | New York | New York only |
+| None | None | None | Neither |
 
-Turning alerts Off leaves the card behavior in the table. With alerts On, opening Where after the Ontario notification still shows the Ontario card if Ontario is the current stop. A later confirmed stop supersedes an unseen card from an earlier destination.
+With Where open, the card gives the welcome.
+With Where in the background, an alert can arrive first.
+The traveler can still see the card on reopening there.
+If the traveler goes straight home, a newly confirmed New York stop replaces the unseen Ontario card.
 
-## Scope boundaries
+## Planning checkpoint
 
-| ID | Boundary |
-| --- | --- |
-| X-01 | Welcome eligibility is device-local presentation. Preserve tracked-region membership, attribution, day totals, manual assertions, Elsewhere reports, widget data and the backup format. Use bundled geometry for named regions. |
-| X-02 | Use the installation’s authorized location stream, bounded foreground acquisition and at most one coalesced corroborating fix per ongoing visit in the background. Continuous tracking, new geofences, remote push and a guaranteed delivery time are outside scope. Imports, other devices and historical reviews cannot generate local arrivals. |
-| X-03 | Preserve existing reminders, issue scans, recording consent, Settings save/cancel behavior and the card’s visual treatment. The only new notification control is the on/off switch. |
+The owner requested planning, review and implementation on November 29, 2026 for [STU-354](https://linear.app/kve/issue/STU-354/add-region-welcome-choices-and-arrival-notifications-in-where-settings).
+All three steps are complete.
+GitHub merged [#624](https://github.com/kyleve/Stuff/pull/624) as [`1de847312`](https://github.com/kyleve/Stuff/commit/1de847312be56e9f513e2e6076fd76cc21806e60).
+The step records identify the original branch commits and the checks that ran before the squash merge.
 
-## Research and design decisions
+The December 2 documentation review compared that merge with the code and tests at `e7f6b738b`.
 
-| Observed at `a55869134` | Design consequence |
-| --- | --- |
-| [MainTabs](../../Where/WhereUI/Sources/MainTabs.swift) starts a foreground lookup. [CurrentRegionResolver](../../Where/WhereCore/Sources/Location/CurrentRegionResolver.swift) checks recording authority, fix age, accuracy and distance inside tracked geometry. [LocationWelcomeModel](../../Where/WhereUI/Sources/Primary/LocationWelcomeModel.swift) seeds the first region quietly and records a subsequent card on dismissal. | Keep confidence and access recovery. Add positive stop evidence and a transition identity distinct from card dismissal. The old saved region can seed the new device-local baseline. |
-| [RegionAttribution](../../Where/WhereCore/Sources/RegionAttribution.swift) swaps immutable tracked geometry after commits. [ElsewhereResolver](../../Where/WhereCore/Sources/Reporting/ElsewhereResolver.swift) lazily loads the catalog for display. Ontario is identifiable from a Toronto coordinate in this catalog. [RegionKit coverage](../../Where/RegionKit/README.md#per-region-geometry) | Reuse catalog geometry and boundary confidence on demand. A confirmed stop and eligibility are separate decisions. The new lookup never credits Ontario as a tracked day. |
-| [CoreLocationSource](../../Where/WhereCore/Sources/Location/CoreLocationSource.swift) currently folds arrival and departure visit callbacks into the same sample source. [Ground inference](../../Where/WhereCore/Sources/DataResolution/Flights/FlightGroundInference.swift) includes both stationary and moving-ground modes. | Preserve live visit phase for stop detection, or confirm a bounded stationary cluster. Moving slowly alone is insufficient. An ongoing visit has an arrival and no known departure. [Apple arrival date](https://developer.apple.com/documentation/corelocation/clvisit/arrivaldate) · [Apple departure date](https://developer.apple.com/documentation/corelocation/clvisit/departuredate) |
-| [LocationIngestor](../../Where/WhereCore/Sources/Location/LocationIngestor.swift) distinguishes generation-checked live commits from restored backlog. [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift) receives that distinction. The [runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift) owns aggregate scene activity. The [notification delegate](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) currently banners every foreground notification. | Keep stop recognition in WhereCore, snapshot its current state for foreground consumers and deliver notifications only from a live, authorized real scope. Isolate arrival-specific banner handling. |
-| [SettingsSearch](../../Where/WhereUI/Sources/Settings/SettingsSearch.swift) owns section order and typed search. [RegionsSettingsView](../../Where/WhereUI/Sources/Regions/RegionsSettingsView.swift) stages edits until Done. The [Settings root](../../Where/WhereUI/Sources/Settings/SettingsView.swift) currently opens Regions as a sheet. | Carry focus into the loaded Regions sheet and stage the picker. Keep the new Data resolution route a pushed page. |
+**The timing of real alerts remains unverified.** The owner reserved a trip to check when iOS wakes the app and delivers an alert.
+No implementation step waits on that check.
 
 ## Execution order and horizon
 
-1. [Settings navigation](01-settings-navigation.md) moved the controls and updated their search destinations.
-2. [Region welcome cards and confirmed stops](02-region-welcome-cards.md) added the picker, recognition of stops outside tracked regions, and the shared event.
-3. [Arrival notifications](03-arrival-notifications.md) used the Alerts destination from step 1 and the confirmed stop from step 2 to deliver optional background notifications.
+1. [Separate Alerts and Data resolution](01-settings-navigation.md) gave notification choices and manual scans distinct destinations. This step could ship independently.
+2. [Recognize stops and show welcome cards](02-region-welcome-cards.md) added the Regions picker and the shared record of a confirmed stop. It could also stand alone.
+3. [Send arrival notifications](03-arrival-notifications.md) needed both the Alerts page and a way to identify one particular arrival. Its final design followed the first two implementations.
 
-The numbered plans contain the Mermaid flows and Swift sketches. Each step owns its progress and execution evidence.
+## User stories
+
+| ID | What the traveler wants |
+| --- | --- |
+| US-01 | Choose where I get a welcome without changing the places I count days in. |
+| US-02 | Hear about a stop while Where is in the background, see the card when I open it there and stay undisturbed when I fly over. |
+| US-03 | Find regional preferences, alerts, data quality tools, storage and privacy by browsing Settings or searching for a control. |
+
+## Requirements
+
+| ID | Agreed behavior | Story | Step |
+| --- | --- | --- | --- |
+| R-01 | Move the picker and DEBUG reset into Regions. Prefer a saved choice. Upgrade explicit Off to None and default everyone else to All regions. | US-01, US-03 | [02](02-region-welcome-cards.md) |
+| R-02 | Apply the trip table to both greetings. All regions covers confidently identifiable places in the bundled catalog. Unknown locations stay quiet. | US-01, US-02 | [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
+| R-03 | Without history, establish the first stop quietly. Require positive evidence of a changed stop. Show its card while active or on the next verified opening there. | US-01, US-02 | [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
+| R-04 | Start Arrival notifications Off in Alerts. Allow one local request per eligible background arrival. Keep its card available and suppress a duplicate foreground banner. | US-02, US-03 | [03](03-arrival-notifications.md) |
+| R-05 | Follow Alerts with Data resolution. Move the drift threshold and manual scan there. Keep Issue alerts with notifications. | US-03 | [01](01-settings-navigation.md) |
+| R-06 | Place Data and Privacy & Diagnostics just above Explore Features. Keep search, guides, accessibility, snapshots and Flyover in sync with each move. | US-03 | [01](01-settings-navigation.md), [02](02-region-welcome-cards.md), [03](03-arrival-notifications.md) |
+
+## Scope boundaries
+
+- **X-01.** A greeting belongs to this installation. Looking up Ontario leaves tracked membership, journal attribution, totals, manual assertions, Elsewhere reports, widgets and the backup format alone.
+- **X-02.** Use authorized local observations, the bounded foreground lookup and at most one extra request to check an ongoing visit. Imports, replay, other devices and historical reviews cannot announce arrivals. This work added no continuous tracking, geofences, remote push or delivery deadline.
+- **X-03.** Preserve recording consent, existing reminders and scans, Settings save and cancel behavior, and the card's appearance. One switch controls arrival notifications. The card wording changed so a welcome outside the tracked list makes no claim about day totals.
+
+## Research and design decisions
+
+At the [planning baseline](https://github.com/kyleve/Stuff/tree/a5586913417e58da246dd9b8033096735a9cb7c8/Where), the foreground lookup already checked permission, fix quality and distance from a border.
+The reporting code already knew how to name places outside tracked geometry.
+Combining those capabilities let Where recognize Toronto without changing how reports credit a day.
+[RegionKit documents the available geometry](../../Where/RegionKit/README.md#per-region-geometry).
+
+The harder question was whether the traveler had stopped.
+The flight analyzer can classify a slow drive as travel on the ground.
+Reusing that conclusion would welcome people driving through.
+The implementation borrows only its stationary tests and checks intermediate motion.
+It also preserves the distinction between a live visit beginning and ending, using Apple's [arrival date](https://developer.apple.com/documentation/corelocation/clvisit/arrivaldate) and [departure date](https://developer.apple.com/documentation/corelocation/clvisit/departuredate).
+Either route needs a fresh confirming observation.
+
+The original foreground model remembered the last region when the traveler dismissed the card.
+A background alert could arrive before a scene even existed, so the recording service became the owner of the stop.
+It remembers the arrival, card dismissal and notification attempt separately.
+That also gives the app a way to reject a late dismissal from a previous trip.
 
 ## Questions and resolutions
 
-| ID | Status | Decision, source and integration |
-| --- | --- | --- |
-| Q-01 | closed | On November 29 the owner chose to expand existing On to All regions. Fresh and implicitly enabled installations also default to All regions, and explicit Off maps to None. Integrated into R-01 and plan 02. |
-| Q-02 | closed | The owner confirmed on November 29 that a background alert leaves the card available on next open. R-03/R-04 and plans 02/03 separate the two delivery records. |
-| Q-03 | closed | The owner clarified on November 29 that evidence of a stop drives **both** surfaces. R-03 and plan 02 require positive evidence and include overflight and single-fix regressions. |
-| Q-04 | closed | The owner confirmed on November 29 that My regions welcomes the traveler back to New York after an untracked Ontario stop. R-02 and the trip matrix retain this transition even though Ontario gets no greeting. |
-| Q-05 | closed | November 29 execution refinement found that 02 persists a stable arrival ID and independent channel acknowledgements. Plan 03 will claim that ID before submitting to iOS and skip retries after an interruption. The card remains available if the alert is missed. The delivery plan integrates this decision and the independent review covers foreground/background and opt-in changes during delivery. |
+The owner settled Q-01 through Q-04 on November 29.
+Q-05 came from refining delivery against the implemented stop record that day.
+All five decisions are incorporated and none blocks a step.
 
-Starting arrival notifications Off and using the in-app card when Where is active follow the opt-in behavior proposed in the preceding product discussion. With None selected, disable the arrival switch in its saved On or Off position and explain how to enable it in Regions. Changing a setting alone does not announce an arrival.
+| ID | Status | Decision and effect |
+| --- | --- | --- |
+| Q-01 | closed | Existing On expands to All regions, including when On was implicit. Preserve explicit Off on upgrade (R-01). |
+| Q-02 | closed | Receiving an alert leaves the matching card available on next open (R-03, R-04). |
+| Q-03 | closed | Both greetings require evidence of a stop. One fix, a repeated fix or time passing in silence cannot establish one (R-03). |
+| Q-04 | closed | My regions remembers an untracked stop quietly so returning home counts as a new arrival (R-02). |
+| Q-05 | closed | Record the attempt before asking iOS to deliver. An interruption can cost one alert. Retrying could duplicate it (R-04). |
 
 ## Plan review and delivery
 
-November 29 review at `a55869134` covered all six requirements, exclusions, dependencies and proposed checks. Independent review identified gaps in Settings saves, delivery routing and state ownership. Plan 02 now allows a scope-only save when picks are empty or fail to load. Plan 03 depends on the new Alerts destination and distinguishes a confirmed background wake from foreground-inactive or undetermined activity. Plan 02 also tests slow motion within the existing flight-ground radius and schedules visit corroboration outside the ingest hook. Pending arrivals are scoped to the backup-excluded installation identity as well as the data generation.
+The [original implementation notes](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-29-region-welcomes) give the commands and intermediate results for the checks run on each part of the welcome flow.
 
-At planning review, plans 01 and 02 were ready and plan 03 awaited refinement. The implementation now uses the shared arrival actor and the Settings destination tested in steps 01 and 02. Notification refinement closed Q-05 and included a second review of authorization and foreground races. See the numbered execution records for simulator evidence and field-validation limits. [Implementation PR](https://github.com/kyleve/Stuff/pull/624)
+The November 29 review covered dependencies, all six requirements, exclusions and checks at `a55869134`.
+The reviewed plan was `c9ba19e51`.
+The first two steps were ready.
+Review clarified how to save the picker when membership fails to load, reject slow travel and request a second fix without holding up ingestion.
+It also tied saved stops to the installation and the current version of its data.
+
+The final notification design waited for the shared arrival ID.
+Review then checked what happens if permission, app activity or the switch changes during delivery.
+The [notification record](03-arrival-notifications.md) includes the combined test runs and the later fixes in the merged PR.
+
+Since the merge, [#636](https://github.com/kyleve/Stuff/pull/636) added flight banner duration to Data resolution.
+[#573](https://github.com/kyleve/Stuff/pull/573) strengthened how recording identifies the device behind a fix.
+The December 2 review found the trip table and independent delivery rules unchanged at `e7f6b738b`.
+The review checked the stop diagram against the source and rendered it locally with Mermaid.

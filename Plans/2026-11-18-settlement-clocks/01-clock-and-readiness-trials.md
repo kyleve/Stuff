@@ -1,125 +1,200 @@
 # Compare settlement clocks and explicit readiness
 
-Status: complete. Published in [PR 532](https://github.com/kyleve/Stuff/pull/532). Depends on the [completed measurement baseline](../2026-11-18-comparison-sheets/README.md). See [scope and review](README.md) for R-01 through R-03 and X-01.
+A snapshot of a scrolling screen has to answer two questions. How tall should the image be? Once the view has that much room, has it finished drawing what we want to test? In the original renderer each question could cost several draws and at least 250 ms. Across 935 captures, waiting for views to settle took more than seven minutes locally.
+
+We tried advancing the UI faster, checking size without drawing and skipping the final wait for components that already had their data. **Only the Calendar change shipped from these trials.** It removed 32 waits and saved about eight seconds in the focused suite.
+
+Status: complete
+
+This step covers [R-01 through R-03 and X-01](README.md) and depends on the [comparison sheet measurements](../2026-11-18-comparison-sheets/README.md). [PR 532](https://github.com/kyleve/Stuff/pull/532) records the trials. [PR 535](https://github.com/kyleve/Stuff/pull/535) merged the implementation.
+
+## What a pass proves
+
+The diagram follows an intrinsically sized view through the [baseline renderer](https://github.com/kyleve/Stuff/blob/956c210ee1ea360570a1d95927d7ff76f445ce85/Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift). A host is the wrapper that puts the content controller on screen.
+
+The renderer first asked how much space the content needed, including anything below the visible part of a scroll view. It then moved the same controller into a new wrapper at the chosen size. That move could trigger appearance callbacks or restart work.
 
 ```mermaid
-flowchart LR
-    Mount[Mount measurement host if needed] --> Hook[Await measurement hook]
-    Hook --> Proof[Apply measurement policy]
-    Proof --> Size[Converge geometry and detach]
-    Size --> Final[Mount final host and prepare]
-    Final --> Observe[Suspend, lay out, render, compare with anchor]
-    Observe --> Floor{Quiet proof and floor met?}
-    Floor -->|No| Observe
-    Floor -->|Yes| Capture[Handle inset, action or accessibility stages and capture]
+flowchart TD
+    Mount[Mount in the measurement wrapper] --> Ready[Run any measurement hook and apply the measurement wait]
+    Ready --> Fit[Resize until the content fits]
+    Fit --> Move[Move the controller into the final wrapper]
+    Move --> Prepare[Prepare the view and apply the final wait]
+    Prepare --> Finish[Handle any inset changes, actions or accessibility work]
+    Finish --> Draw[Capture the image]
 ```
 
-These stages exist. The experiments change one clock at a time. In Swift the candidates are a 10ms asynchronous poll, a temporary `window.layer.speed = 100`, and `settle: .immediate` for components whose supplied content and layout are synchronous.
+At either wait, a case could ask for immediate layout or for evidence that the pixels had stopped changing. Immediate layout yields to other tasks once, checks cancellation and lays out the view with implicit animations disabled. It suits a view whose inputs are already available.
 
-1. Reconcile the PR 531 local and CI traces by reason, clock budget, passes and first/later changes. Time wall-clock floors separately from the overlapping sample work. Explain why a settled measurement host is insufficient as a general final-frame guarantee.
-2. Run a bounded main-actor pump versus suspend probe and a real hosted Core Animation versus delayed Swift task probe. Compare the 10ms async cadence and 100× layer speed separately on Calendar, Settings and Root using fresh hosts, equivalent exports, ordinary references and `./test --no-generate --review --timings --record never`. Retain a global change only with repeated elapsed gains, correct delayed and animated endpoints, and stable capture behavior. A passing microbenchmark alone cannot select the shared policy.
-3. Compare final immediate layout for standalone Calendar months and badges to standard and 500ms-later fresh-host controls. Retain it only with matching full pixels, geometry, test coverage and a repeated focused benefit. Keep the loading, scrolling and native chrome cases as controls. Record the headroom and missing proof for other measurement approaches. Remove temporary switches, then check affected suites, format, review and publish the supported result. Negative findings can complete either clock trial.
+For a sampled wait, the [settle loop](../../Shared/SnapshotKitTesting/Sources/SnapshotRenderingSupport.swift) suspends for 16 ms so other work can run on the main actor. It then lays out the view and draws the hierarchy with pending screen updates at 0.25 pixels per point. The draw itself averaged 55 ms locally and 112 ms in CI. The 16 ms sleep is only part of the interval between samples.
 
-The traces identify 246 captures with separate sampled measurement and content waits. To investigate R-01 and R-03, also run a measurement-only prototype on Settings, Root and Resolution. Poll the existing intrinsic sizing function with the same minimum elapsed time and quiet period, then perform the ordinary final pixel check. Log initial, resized and final geometry in both arms. Exercise a fixture that paints progress before a late height change. Reject global use if the final frame can have the right color in a clipped viewport. This prototype has no production API.
+The [pixel check](../../Shared/SnapshotKitTesting/Sources/SnapshotPixelStability.swift) converts samples to premultiplied sRGB. Two more samples must match the first across at least 120 ms, allowing one unit per eight-bit channel. Comparing each sample with the first catches a slow fade that changes by just one level per frame. A larger change starts the interval over.
+
+A sampled wait also has a minimum elapsed time, normally 250 ms. A case can raise it for a late update. Persistent motion can time out. A slow machine that has seen no change gets a bounded extension to collect enough samples.
+
+Only 41 successful waits locally and 45 in CI observed any changed sample. It would be easy to conclude most waits were wasted. In one Root measurement, though, the samples met the quiet criterion at 607 ms and changed again at 1.031 s. Silence so far tells us little about work that has yet to start.
 
 ## Where the time goes
 
-The [PR 531 baseline](../2026-11-18-comparison-sheets/01-sheet-composition.md) captured 935 images on the iPhone 17 simulator. The local run took 734.851s. CI times below sum elapsed work on four workers and cannot be subtracted directly from the duration of the slowest job.
+The [PR 531 baseline](../2026-11-18-comparison-sheets/01-sheet-composition.md) took 734.851 s locally. The CI column below adds work across four workers. A second saved on one worker can overlap a second spent on another, so those totals cannot predict when the job will finish.
 
-| Settle work | Local | CI, summed |
+| Work inside settlement | Local | CI, summed |
 | --- | ---: | ---: |
-| All calls, including immediate layout and retries | 443.204s | 618.345s |
-| Draw hierarchy for stability samples | 321.405s | 501.976s |
-| Actual asynchronous sleeps | 109.415s | 98.711s |
-| Layout before samples | 3.952s | 5.753s |
-| Normalize and compare pixels | 1.596s | 1.928s |
-| Samples | 5,829 | 4,495 |
+| All calls, including immediate layout and retries | 443.204 s | 618.345 s |
+| Drawing the hierarchy | 321.405 s | 501.976 s |
+| Time actually asleep | 109.415 s | 98.711 s |
+| Layout before sampling | 3.952 s | 5.753 s |
+| Normalizing and comparing pixels | 1.596 s | 1.928 s |
+| Number of samples | 5,829 | 4,495 |
 
-Both runs completed 1,193 sampled waits and 625 immediate waits. CI also timed out once. The minimum durations for those 1,193 waits add up to **376.750s**. Rendering and sleeping already use that time. The successful waits took 439.776s locally and 605.667s in CI. Even zero-cost samples would therefore save at most 63.026s locally and 228.917 summed CI seconds on those waits with the same floors.
+Both runs completed 1,193 sampled waits and 625 immediate waits. CI also had one timeout. The successful sampled waits took 439.776 s locally and 605.667 worker-seconds in CI. Their minimum durations alone totaled **376.750 s**. Drawing and sleeping count toward that minimum. Even free samples could save at most 63.026 s locally and 228.917 worker-seconds in CI with the same minimums.
 
-| Reason, including immediate calls | Local | CI, summed |
+The [earlier profile and measurement trials](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md) illustrate the limit. Time Profiler attributed 1.740 of 3.793 sampled CPU seconds to color conversion. Wall-clock samples also caught waits on the render server. A cheaper bitmap format let the loop fit more samples into the same wait. A [trial that skipped some draws](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/10-deadline-aware-sampling.md) also failed to save elapsed time consistently.
+
+Grouping the same calls by purpose suggested a better question. Could we remove a whole wait?
+
+| Why the renderer waited | Local | CI, summed |
 | --- | ---: | ---: |
-| Final content | 324.528s | 452.453s |
-| Measurement | 82.027s | 115.369s |
-| Native insets | 13.465s | 15.181s |
-| After an action | 14.136s | 23.076s |
-| Accessibility preparation | 9.048s | 12.266s |
+| Final content | 324.528 s | 452.453 s |
+| Measurement | 82.027 s | 115.369 s |
+| Native inset changes | 13.465 s | 15.181 s |
+| Effects of an action | 14.136 s | 23.076 s |
+| Accessibility preparation | 9.048 s | 12.266 s |
 
-### What a pass proves
+Of 808 measurement calls, 562 already used immediate layout. The other 246 captures sampled twice, once before sizing and again before the final draw. Those waits took 78.680 s and 82.991 s locally, respectively. In CI they took 109.492 and 113.283 worker-seconds.
 
-1. The [settle loop](../../Shared/SnapshotKitTesting/Sources/SnapshotRenderingSupport.swift) suspends the task for 16ms, which lets other main-actor work run. On resumption it flushes layout with implicit animations disabled, then draws the visible hierarchy with pending screen updates into a bitmap at 0.25 pixels per point. An average draw took 55ms locally and 112ms in CI. The suspension adds to the draw time.
-2. The [pixel check](../../Shared/SnapshotKitTesting/Sources/SnapshotPixelStability.swift) normalizes the bitmap to premultiplied sRGB. Every channel must stay within one unit of the fixed anchor for two more samples spanning at least 120ms. A different image starts a new anchor. The call also needs 250ms elapsed by default. Individual cases can declare a longer minimum. A moving view eventually times out. A slow renderer that has yet to see motion gets a bounded extension to collect evidence.
-3. Intrinsic measurement mounts the content controller inside a temporary wrapper, runs its measurement hook, applies its measurement policy, then converges the viewport using fitting size and scroll extents. The renderer detaches the controller and mounts it in the final wrapper. A resize, a new appearance callback or a restarted task can change the frame again. Of 808 measurement calls, 562 already used immediate layout. The other 246 spent 78.680s locally settling before sizing and another 82.991s settling the final content. CI spent 109.492s and 113.283s on those same stages. [Renderer and sizing implementation](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift)
+## Which clocks can move
 
-Only 41 successful waits locally and 45 in CI observed any changed sample. Silence during a sample interval gives limited evidence about a future update. In one local Root measurement the images met the quiet criterion after 607ms and changed again at 1.031s. In an earlier Settings trial, immediate measurement produced a height error in **all 16** references, typically 52pt. [Controlled measurement trials](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md)
+We tested one change at a time. A shared change needed to let delayed tasks and animations finish, preserve captures and save time repeatedly in real suites. The hosted trials used the pinned iPhone 17 simulator on iOS 27.2, ordinary references and recording disabled.
 
-The bitmap is small. Producing its pixels still goes through UIKit hierarchy drawing, compositing and color conversion. An earlier simulator Time Profiler run attributed 1.740s of its 3.793s of sampled settle-render CPU time to color conversion. Wall-stack samples also caught render-server waits. Changing the sampling format reduced rendering work, but more samples then fit inside the floor. A later trial that skipped some draws inside longer floors also failed to show a repeatable elapsed gain. [Renderer profile](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md) · [Sampling cadence experiment](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/10-deadline-aware-sampling.md)
+### A timer can fire while a Swift task is blocked
 
-### Which clocks can move
+The synchronous [test helper](../../Shared/TestHostSupport/Sources/TestHostSupport.swift) `waitFor` runs the default run loop in 1 ms slices. Inside a main-actor job that can service a timer or commit a transaction while the queued task that loads the view is still waiting for its turn.
 
-The synchronous `waitFor` runs the default run loop in 1ms slices. It can service a timer or a transaction. A nested run loop entered from a main-actor job can also keep the queued main-actor job that produces the desired UI from running. A host-side probe reproduced this six times. Each 80ms pump delivered the timer and left both the queued dispatch callback and the queued actor task pending. Suspending delivered both. The asynchronous `waitForAsync` sleeps 10ms between checks of a caller-supplied predicate. Settlement similarly releases the actor but has to obtain its predicate by drawing. [Test support](../../Shared/TestHostSupport/Sources/TestHostSupport.swift) · [Existing red-to-green SwiftUI task regression](../../Shared/SnapshotKitTesting/Tests/AsyncContentCaptureTests.swift)
+In six host probes an 80 ms pump delivered the timer every time. Both the dispatch callback and the actor task stayed queued until the caller suspended. On the simulator an 84 ms pump likewise fired the timer and left the actor task pending. The [SwiftUI regression test](../../Shared/SnapshotKitTesting/Tests/AsyncContentCaptureTests.swift) makes this visible. Its view stays red until a task turns it green.
 
-The snapshot host disables UIView animations, clears the SwiftUI transaction's animation, sets `disablesAnimations` and suppresses implicit actions during layout. Test support's 100× layer speed belongs to its separate window-presentation helper. A faster window layer advances animations in its timing tree. Application tasks, wall-clock deadlines and settlement's minimum and quiet intervals keep their own clocks. [Snapshot hosting controller](../../Shared/SnapshotKitTesting/Sources/SnapshotHostingController.swift) · [Apple's layer timing guide](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreAnimation_guide/AdvancedAnimationTricks/AdvancedAnimationTricks.html)
+The asynchronous helper `waitForAsync` releases the actor by sleeping 10 ms between checks. Its caller supplies a condition to test. The snapshot loop needs a draw each time to find out whether the picture has changed.
 
-On the iOS simulator the synchronous pump ran 84ms, fired its timer, and left its queued main-actor task pending until the asynchronous wait. A second probe put a real 600ms explicit opacity animation and a 160ms application task in the same capture. At 1× the animation finished in 602ms and was about 27% complete when the task woke. At 100× it finished in 20ms and was already fully opaque when the task woke. The application task took 164–167ms at both speeds. All four captures reached both expected green endpoints.
+### Speeding up the layer only helped the animation
 
-Each row below compares two runs of the same instrumented binary on one simulator. Calendar, Settings and Root supplied 86 captures per run. Each run recorded ten changed samples. Both clock candidates matched the normal reference assertions.
+A separate window presentation helper sets `window.layer.speed = 100`. That advances animations in the [layer timing tree](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreAnimation_guide/AdvancedAnimationTricks/AdvancedAnimationTricks.html). A Swift task and the renderer's minimum and quiet intervals still measure elapsed time. The [snapshot host](../../Shared/SnapshotKitTesting/Sources/SnapshotHostingController.swift) already clears SwiftUI transaction animations. The renderer also disables UIView animations and suppresses implicit layout actions.
 
-| Policy | Swift Testing elapsed, runs 1 / 2 | All settle calls, runs 1 / 2 | Sample draws, runs 1 / 2 |
+To check that the speed change actually worked, we paired a 600 ms explicit opacity animation with a task delayed by 160 ms. All four captures reached both green endpoints. The task woke after 164–167 ms at either speed.
+
+| Window layer | Animation finished | Progress when the task woke |
+| --- | ---: | ---: |
+| 1× | 602 ms | About 27% |
+| 100× | 20 ms | Fully opaque |
+
+### Polling more often bought a small local gain
+
+We ran Calendar, Settings and Root twice per policy with the same instrumented binary, fresh hosts and equivalent exports. Each run made 86 captures, recorded ten changed samples and passed the ordinary reference assertions. The command used `./test --no-generate --review --timings --record never`. Each pair below gives the first and second run.
+
+| Sleep and layer speed | Swift Testing elapsed (s) | All waits (s) | Draws |
 | --- | ---: | ---: | ---: |
-| Ordinary 16ms, 1× | 72.373 / 72.480s | 50.701 / 50.801s | 579 / 581 |
-| 16ms, 100× window layer | 71.893 / 72.664s | 50.516 / 50.786s | 581 / 581 |
-| 10ms, 1× | 71.447 / 71.406s | 50.192 / 50.212s | 637 / 640 |
+| 16 ms, 1× (control) | 72.373 / 72.480 | 50.701 / 50.801 | 579 / 581 |
+| 16 ms, 100× | 71.893 / 72.664 | 50.516 / 50.786 | 581 / 581 |
+| 10 ms, 1× | 71.447 / 71.406 | 50.192 / 50.212 | 637 / 640 |
 
-The 100× result changes direction on repeat. Polling at 10ms consistently saved about 1.0s out of 72.4s locally (1.4%), with 10% more draws. Mean sleep fell 1.76s and mean render time rose 1.15s. Calendar and Root got faster while Settings took slightly longer in both pairs. Keep the shared cadence. The loaded CI baseline already spent 502 worker-seconds drawing samples, and this experiment measures neither a CI gain for 10ms nor a suite-wide gain.
+The faster layer helped once and lost time on repeat. The shorter sleep saved about one second out of 72.4 s locally (1.4%) at the cost of 10% more draws. Mean sleep time fell by 1.76 s while mean drawing time rose by 1.15 s. Calendar and Root improved, but Settings slowed slightly both times.
 
-### Which Calendar waits can be removed
+We kept the shared 16 ms sleep and ordinary layer speed. The shorter interval had no full-suite or CI evidence, and drawing already consumed about 502 worker-seconds on the loaded CI machines.
 
-The standalone month grid constructs its contents synchronously from the loaded report. The badge fixture receives literal day values. Both already allowed immediate measurement. For the final draw, `.immediate` yields once, checks cancellation and flushes layout with implicit animations disabled. It skips the sample renders and minimum wait. The ordinary scrolling Calendar has a task and an initial scroll position to resolve. That screen stayed on the normal policy throughout the trial.
+## Can the two waits be combined?
 
-Two serial controls took 38.909s and 39.134s for the Calendar suite. Setting all 40 standalone captures to immediate layout took 28.156s and 27.967s. All ordinary references passed, but full-resolution RGBA comparison gave a more discriminating result.
+Suppose the image looks stable when we measure it. Could we trust it at capture time? We logged the initial, resized and final geometry for 38 Resolution, Root and Settings captures. Of the 36 that sampled at both stages, 22 changed viewport dimensions. All 14 that kept their dimensions changed effective safe-area insets when mounted again. None kept the same layout inputs throughout.
 
-| Full-resolution comparison | Exact | Largest channel delta |
+We also tried a narrower change. For measurement only, we polled the actual intrinsic size until it held steady for the usual quiet interval and the minimum time had elapsed. We still ran the ordinary final pixel check. This would save repeated draws if layout alone could tell us how tall to make the image.
+
+### A green image can be too short
+
+A test view painted progress every 40 ms. After 18 ticks it grew from 80 to 240 points and turned green. Ordinary pixel sampling saw the progress and waited long enough to measure 240 points. Height polling saw a steady 80 points and chose that height. Both final images were green. The second one lost two thirds of the view.
+
+The real screens exposed the same risk. An [earlier trial](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md) had measured all 16 Settings images incorrectly when it skipped the wait. Even with 721 observations across the 36 measured cases, height polling accepted stable sizes and still clipped **every Settings image**. The default iPhone image cut off the last About row. Fifteen images lost 156 pixels (52 points) each. The AX5 large-text case lost 219 pixels (73 points). All 18 Resolution and four Root images matched exactly.
+
+### What did drawing change?
+
+Once height appeared stable and the minimum time had passed, we drew the low-resolution hierarchy once with `afterScreenUpdates: true`. We read the height again and required another quiet interval if it changed. All 16 Settings heights changed on the very first read after drawing.
+
+To isolate elapsed time, we replaced each draw with an asynchronous sleep of that draw's measured duration. The 36 sleeps took 3.283 s against 3.161 s requested. Every export matched its counterpart from the trial without a draw, down to the clipped Settings images.
+
+| Measurement policy | Time for 36 waits | Real images matching the ordinary capture | Height of the late-growing test view |
+| --- | ---: | ---: | ---: |
+| Ordinary pixel samples | 15.198 s | 38/38 (control) | 240 pt |
+| Poll height only | 14.237 s | 22/38 | 80 pt |
+| Poll height, draw once, recheck | 19.611 s | 38/38 | 80 pt |
+| Substitute a matched sleep for that draw | Not recorded here | 22/38 | 80 pt |
+
+Polling replaced 10.069 s of sample drawing with just 0.250 s of layout and size reads, yet the minimum waits left less than a second of savings. The single draw restored all 38 real PNGs byte for byte. Waiting until the minimum to draw and then checking height again cost an extra 4.413 s over the ordinary measurement.
+
+On this runtime, drawing affected the state Settings used for sizing. The experiment could not identify a particular UIKit function or row responsible. It also showed why even a correctly timed draw might miss later content. Neither shortcut shipped.
+
+One idea left with [STU-121](https://linear.app/kve/issue/STU-121) was to draw earlier and let the mounted content signal when work that can change its height has finished. Any such trial should compare both the chosen size and the final image, including the late-growing view. The [later single-mount design](#what-changed-afterward) addressed a different part of the cost by avoiding the move between wrappers.
+
+## Which Calendar waits can be removed
+
+A standalone month builds its grid synchronously from a loaded report. The badge example gets literal day values. Both already allowed immediate measurement. We tried `settle: .immediate` for the final draw too. The scrolling Calendar still had to run a task and find its initial position. Both scroll-position controls changed pixels during settlement.
+
+Two ordinary Calendar runs took 38.909 s and 39.134 s. With immediate layout for all 40 standalone captures they took 28.156 s and 27.967 s. Every ordinary comparison passed.
+
+We then compared identities, dimensions and full-resolution decoded RGBA pixels, including alpha. To catch a repeatable early frame, we also mounted fresh content, let it settle normally and waited an extra 500 ms before capture.
+
+| Comparison | Exact matches | Largest channel difference |
 | --- | ---: | ---: |
-| Control against second control, three suites | 86/86 | 0 |
-| Control against independent host delayed 500ms, Calendar | 66/66 | 0 |
-| Immediate against repeated immediate, Calendar | 66/66 | 0 |
-| All 40 immediate subjects against either settled control or delayed host | 32/40 | 1/255 |
+| Two ordinary runs across all three suites | 86/86 | 0 |
+| Ordinary and delayed Calendar runs | 66/66 | 0 |
+| Two Calendar runs with all 40 shortcuts enabled | 66/66 | 0 |
+| Those 40 standalone captures against either ordinary or delayed output | 32/40 | 1/255 |
 
-The eight differing captures are `Itinerary`, `ItineraryOverlap`, `FocusedPlannedStay` and `MultiRegionPlannedStay` in light and dark. Across all eight, exactly 718 pixels differ by one color level. Alpha and dimensions agree. Pixel overlays locate every difference in the end cell of a hatched segment, on the diagonal strokes or clipped edge. Retain normal settling for those four fixtures and as the default for new months. The 32 exact captures cover the remaining seven standalone month fixtures and the two standalone badge and accessibility fixtures. The other 26 Calendar captures include the scroll-position controls. Both scroll-position captures actually changed during settlement.
+Both immediate runs differed from the controls in the same eight images. In light and dark variants of `Itinerary`, `ItineraryOverlap`, `FocusedPlannedStay` and `MultiRegionPlannedStay`, a total of 718 pixels differed by one color level. Dimensions and alpha matched. Overlays placed every difference on a diagonal stroke or clipped edge in the last cell of a hatched planned stay.
 
-With just those 32 opt-ins, Calendar took **30.910s** compared with the 39.022s control mean, an 8.112s (20.8%) saving. Those 32 final waits had a 250ms minimum each, totaling 8.000s. All 66 exports were byte-identical to the control and the independently delayed host. After rebuilding without the probes, the Calendar suite took 30.804s. On PR 531 the 32 cases spent 8.646s locally and 11.496 summed CI seconds in the final content check alone. Those CI costs are baseline measurements.
+We kept the ordinary policy for those four examples and as the default for new months. The 32 exact variants came from seven other month examples plus `FlightAndEvidenceBadges` and `MonthAccessibility`. The remaining 26 Calendar captures kept their existing behavior.
 
-Independent review found that Flyover also consumes the ordinary Calendar registration. Two shared component cases initially forwarded the shorter wait into an export container with different chrome. Scope their opt-in to `measuredSnapshots` and check the actual two Flyover export policies. The standalone month selections already apply only to the month subject.
+With only those 32 waits removed, all 66 exports matched the ordinary and independently delayed PNGs byte for byte. Calendar took **30.910 s**, saving **8.112 s (20.8%)** against the 39.022 s control mean. That is close to the 8.000 s in minimum waits alone (32 × 250 ms). Rebuilding without the probes gave 30.804 s. In the baseline full runs the same 32 final checks had cost 8.646 s locally and 11.496 worker-seconds in CI.
 
-### Can the two waits be combined?
+### Why Flyover still waits
 
-The measurement experiment used 38 captures from Resolution, Root and Settings. Of the 36 with both active intrinsic measurement and content checks, 22 changed viewport dimensions. The 14 that kept their dimensions all changed effective host safe-area insets between measurement and final mounting. None preserved the observed viewport, bounds and insets throughout. A matching final PNG height cannot establish that the second draw has the same inputs.
+Review caught a second caller. Flyover uses the ordinary Calendar registration and wraps its exports in a different container. The first version passed the shorter wait through to that container for both shared components. We had only compared the standalone images.
 
-For a separate counterexample, a hosted view painted progress every 40ms and grew from 80pt to 240pt after 18 ticks. Normal pixel settlement captured the completed green view at 240pt. Polling the actual intrinsic height with the same floor and quiet proof accepted 80pt. The final pixel settle then reached the same green state, but the exported image was still just 80pt tall. A fully drawn final frame can silently clip content when the earlier size decision was premature.
-
-The real geometry trial reported stable heights for all 36 cases across 721 observations. Resolution (18) and Root (4) matched the ordinary PNGs exactly. **All 16 Settings images were too short**, including the default iPhone's last About row. Fifteen lost 156 pixels (52pt), and AX5 lost 219 pixels (73pt). The measurement wait fell just 15.198s → 14.237s despite reducing 10.069s of sampled drawing to 0.250s of layout and geometry reads. This rejects the default geometry-only path.
-
-To investigate Settings, draw the actual low-resolution hierarchy once when the minimum time and preliminary geometry proof are met. Then read the intrinsic height again and require a new quiet period if it changed. All 16 Settings height estimates changed on the first read following the draw. **All 38 final images matched the ordinary control byte-for-byte.** The synthetic late-loading view still clipped at 80pt. Those 36 individual draws took 3.161s altogether. Waiting until the floor to draw and prove the height again increased measurement time to 19.611s. This late-draw schedule added 4.413s across the 36 measured waits.
-
-The clock-only control replaced each draw with an asynchronous sleep of that particular draw's duration and kept the geometry criteria. The 36 sleeps totaled 3.283s for 3.161s requested. All 38 images matched the zero-draw trial byte-for-byte, including all 16 clipped Settings images. The synthetic fixture again returned 80pt. On this runtime, a draw with `afterScreenUpdates: true` changes state used by Settings' sizing and convergence. Releasing the main actor for the same elapsed time does not reproduce that effect. The experiment does not identify an internal UIKit function or a single row as the cause.
-
-The promising measurement experiment under [STU-121](https://linear.app/kve/issue/STU-121) is an earlier committed draw paired with a signal from the mounted content that height-changing work has finished. Check the converged size and final image against the current path, including the late-growing fixture. The tested one-draw policy by itself misses that update. For component snapshots, the demonstrated saving comes from identifying synchronous subjects at their fixture declarations.
+The [Calendar registrations](../../Where/WhereUI/Sources/Primary/CalendarContentView.swift) now pass immediate settling for those two components through `measuredSnapshots` only. [CalendarSnapshotCases](../../Where/WhereUI/Sources/Primary/CalendarSnapshotCases.swift) applies each month's choice only when showing the standalone grid. The [Flyover regression test](../../Where/WhereUI/Tests/WhereFlyoverDataTests.swift) reads the actual export policies for both shared components. They allow immediate measurement and still request a settled final capture.
 
 ## Verification
 
-All trials used the pinned iPhone 17 simulator with iOS 27.2, ordinary references and recording disabled. Clock control and treatment reused the same built products. Independent image auditing checked identities, dimensions and full decoded pixels, including alpha. The late control mounted fresh content before adding 500ms to the ordinary final settle.
+These are the original branch results, measured against [PR 531](https://github.com/kyleve/Stuff/pull/531) at `956c210ee`. The 16 expected failures in each of the height-only and matched-sleep trials confirmed the clipping. The final implementation removed the probes and switches. It left the shared testing framework byte-identical to the baseline and changed no reference images.
 
-- The final production Calendar and async-content checks passed via `./test --no-generate --timings --review --record never --only WhereUISnapshotTests/CalendarContentViewSnapshotTests --only SnapshotKitTestingTests/AsyncContentCaptureTests`. They exercised 66 captures, the Calendar retry fixture and three async-content tests.
-- All three `WhereUITests/WhereFlyoverDataTests` passed against the clean source, including the guard for shared Calendar cases. The root test command also passed its architecture and host checks. Repository SwiftFormat lint and `git diff --check` passed.
-- The 16 intentionally failing references in each of the zero-draw and matched-delay trials were direct verification of the earlier viewport error. No prototype, experiment toggle or updated reference image is in the production diff. The shared testing framework is byte-identical to PR 531.
+The following focused run passed with the implementation in place. It exercised 66 Calendar captures, the Calendar retry case and three async-content tests.
+
+```sh
+./test --no-generate --timings --review --record never \
+  --only WhereUISnapshotTests/CalendarContentViewSnapshotTests \
+  --only SnapshotKitTestingTests/AsyncContentCaptureTests
+```
+
+All three `WhereUITests/WhereFlyoverDataTests` also passed. The root command's architecture and host checks, repository SwiftFormat lint and `git diff --check` passed.
 
 ### Full-suite results
 
-The complete local snapshot run passed in **727.801s**, compared with 734.851s on PR 531. Calendar itself fell from 38.027s to 29.683s in those full runs. Both exercised 935 captures, 71 suites and 78 test functions with the same 1,014 tiles and 4,797,647,739 captured pixels. Exactly 32 sampled waits became immediate, with zero retries in either run. Total local settlement fell from 443.204s to 435.988s. The paired focused runs provide the more controlled estimate of the Calendar saving.
+| Elapsed time | [PR 531 baseline](https://app.circleci.com/workflow/3d287a3e-6209-463a-b589-f15dbd3ffcbc/job/00ea1ff5-8169-43b1-8e5f-24074338a7cb) | [PR 532 candidate](https://app.circleci.com/workflow/c6b2e8ee-8cb7-46bf-b341-ffdb890c4a68/job/3d10287a-960e-4ff6-aeaf-59ddcbf7dcb9) |
+| --- | ---: | ---: |
+| Local snapshot suite | 734.851 s | 727.801 s |
+| Local settlement across the suite | 443.204 s | 435.988 s |
+| Local Calendar within that run | 38.027 s | 29.683 s |
+| CI snapshot job | 412.730 s | 406.673 s |
+| CI Calendar on the same shard | 76.679 s | 60.596 s |
 
-On the same CI shard, Calendar took **76.679s on PR 531 and 60.596s on PR 532**, a 21.0% reduction. The 32 changed cases spent 11.496s in final content settling on the baseline and 0.231s yielding and laying out on the candidate. That recovered **11.265 worker-seconds and 124 draws**. The other 34 captures also ran faster by 3.978s in summed capture work, so the full 16.083s suite difference includes machine variation. Both initial-position controls still observed changing pixels.
+The runs covered the same 935 captures, 71 suites, 78 test functions, 1,014 tiles and 4,797,647,739 captured pixels. Exactly 32 sampled waits became immediate. Neither local run retried. The candidate had no CI settlement timeouts, and both initial-position controls still saw changing pixels.
 
-The complete snapshot job took 412.730s and 406.673s, respectively. All 935 capture identities, 71 suites, 78 test functions, pixel counts and tile counts matched. Exactly 32 capture policies changed, and every PR 532 wait completed without a timeout. [PR 531 snapshot job](https://app.circleci.com/workflow/3d287a3e-6209-463a-b589-f15dbd3ffcbc/job/00ea1ff5-8169-43b1-8e5f-24074338a7cb) · [PR 532 snapshot job](https://app.circleci.com/workflow/c6b2e8ee-8cb7-46bf-b341-ffdb890c4a68/job/3d10287a-960e-4ff6-aeaf-59ddcbf7dcb9)
+Calendar finished 21.0% sooner on that CI shard. The 32 changed cases went from 11.496 s of final checks to 0.231 s of yielding and layout. That accounts for **11.265 worker-seconds and 124 draws**. The unchanged 34 captures also took 3.978 s less in summed capture work. Machine variation contributed to the overall 16.083 s difference. The focused local runs give the cleaner estimate.
 
-The iOS build, unit tests, audience builds, snapshot job and GitHub checks passed at `61a6df387`. The working implementation is `0484d0016`. Subsequent commits in this PR record the experiments and verification. [CircleCI workflow](https://app.circleci.com/workflow/c6b2e8ee-8cb7-46bf-b341-ffdb890c4a68) · [GitHub Actions](https://github.com/kyleve/Stuff/actions/runs/44329863542)
+The [original verification record](https://github.com/kyleve/Stuff/blob/f12cb58d8940a3e21b74e4d633a7bbe08044cb28/Plans/2026-11-18-settlement-clocks/01-clock-and-readiness-trials.md#full-suite-results) reports that the iOS build, unit tests, audience builds, snapshot job and GitHub checks passed at `61a6df387` on the trial branch. See the [CircleCI workflow](https://app.circleci.com/workflow/c6b2e8ee-8cb7-46bf-b341-ffdb890c4a68) and [GitHub Actions run](https://github.com/kyleve/Stuff/actions/runs/44329863542).
+
+## What changed afterward
+
+[PR 532](https://github.com/kyleve/Stuff/pull/532) closed without a separate merge. The Calendar source and test patch from [`0484d0016`](https://github.com/kyleve/Stuff/commit/0484d001617be4c6d079881f8a51ad938d49b24f) landed unchanged as [`ebe8901f2`](https://github.com/kyleve/Stuff/commit/ebe8901f257e87252df314e06a5e880ea7e458bf) through [PR 535](https://github.com/kyleve/Stuff/pull/535). That PR combined several improvements. The timing pairs above compare the two trial branches.
+
+[PR 541](https://github.com/kyleve/Stuff/pull/541) subsequently let verified cases measure and draw on the same mount. At `e7f6b738b`, the [Calendar assertion](../../Where/WhereUI/SnapshotTests/CalendarContentViewSnapshotTests.swift) still uses the fixture's settle choice. It requests `.immediateComponent` for immediate cases and `.afterMeasurement` for the others. A request alone does not determine which waits run.
+
+- The [renderer](../../Shared/SnapshotKitTesting/Sources/CaptureConfiguredSnapshot.swift) excludes annotated images from direct component capture. Four of the original 32 immediate variants carry accessibility annotations and use the general renderer. That explains the **28** direct Calendar captures in the [rollout results](../2026-11-18-production-snapshot-capture/01-adopt-and-verify.md).
+- The [measured path](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) can keep an eligible wrapper on screen and draw after layout, with checks for inset changes. The eight hatched variants kept their `.settled` declarations and qualified for this separately verified path. Their declaration alone no longer implies a second sampled wait.
+
+When changing a fixture, check the container and the actual capture path before relying on these results. A new async load, scroll adjustment or annotation can change which pixels are ready when layout returns. Compare with a delayed capture and check the full height, especially the last row.

@@ -44,7 +44,9 @@
                 logSystem: Periscope(configuration: Periscope.Configuration(), sinks: []),
                 compatibility: .init(coordinator: .local(version: .current)),
                 installationLocation: .init(makeSource: {
-                    ScriptedLocationSource(authorizationStatus: .always)
+                    // Show the permission step without a system prompt. The disposable
+                    // scope supplies its own already-authorized source after setup.
+                    ScriptedLocationSource(authorizationStatus: .notDetermined)
                 }),
                 effectiveDiagnosticReportingConfiguration: diagnostics,
                 now: now,

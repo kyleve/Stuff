@@ -1,21 +1,28 @@
 # 03. Capture the native safe-area test immediately
 
-Status: complete. Published in [PR 552](https://github.com/kyleve/Stuff/pull/552). Reviewed against main `9dd17d9b5`. This step can land independently of the other test optimizations.
+A UIKit child should receive the safe-area insets requested for its parent. Once layout applies the insets, the test has everything it needs. It discards the captured image. Waiting for successive frames to look alike added about seven seconds to that check.
 
-## Outcome and verification
+Status: complete. [PR 552](https://github.com/kyleve/Stuff/pull/552) merged independently as `299b73b27` ([STU-339](https://linear.app/kve/issue/STU-339)). Independent review compared `62911f814` with `9dd17d9b5` and traced containment, inset adjustment, the readiness callback and teardown.
 
-US-03 / R-03. A developer checking UIKit safe-area propagation should get the result as soon as layout applies the requested insets. The fixture uses plain parent and child view controllers. It reads the child's native insets while mounted, then checks the original frame and detached parent and view after capture.
+## Why immediate capture is sufficient here
 
-1. Select `.immediate` in `fixedViewportPropagatesInsetsToNativeChildren`. The readiness hook only reads geometry and the test discards the image. Keep both inset overrides, three attachment states and two horizontal size classes.
-2. Run `./test --only SnapshotKitTestingTests/SnapshotImageRenderingTests` on the branch. Require all six parameterized cases to pass with both widths. The adjacent native navigation-bar geometry test still exercises its settled capture at both accessibility settings.
-3. Keep production rendering and image references outside this change (X-03). This existing capture-policy argument requires no new interface.
+The [renderer](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) can wait for content to settle before and after a readiness callback. The second wait gives a callback that changes the view time to affect the image. Here the callback only reads geometry from a plain, mounted child controller. Neither wait contributes evidence.
+
+[SnapshotImageRenderingTests](../../Shared/SnapshotKitTesting/Tests/SnapshotImageRenderingTests.swift) now passes `.immediate` in `fixedViewportPropagatesInsetsToNativeChildren`. It still checks the child's insets while mounted, then checks that the host regained its original frame and detached from both its parent and superview.
+
+The faster test still covers all twelve configurations (US-03, R-03). The test requests zero or asymmetric insets with the host unattached, attached as a child controller or attached by view alone. Each of those six cases runs in both compact and regular horizontal size classes.
+
+X-03 kept production rendering and image references unchanged. The neighboring navigation-bar test still waits for stable geometry at both accessibility settings. Its assertion depends on what happens over successive frames.
 
 ## Timing evidence
 
-Four unprofiled runs on the same iPhone 17 simulator with iOS 27.2 bracketed the candidates with two runs of main. The safe-area test took 8.086 and 7.952 seconds with settling and 0.726 and 0.698 seconds with immediate capture. All four runs passed the same 90 selected tests. The means differed by 7.307 seconds per run. The merged-main unit job spent 8.410 seconds on this case. [CI job](https://app.circleci.com/workflow/865a46d1-c504-4ec7-9956-50af96876b4b/job/8c138db7-cde0-41c7-8b4b-28b79719cf1a)
+The [CI baseline](https://app.circleci.com/workflow/865a46d1-c504-4ec7-9956-50af96876b4b/job/8c138db7-cde0-41c7-8b4b-28b79719cf1a) spent 8.410 seconds on the inset test. Locally, two runs with settling bracketed two runs with immediate capture on one iPhone 17 simulator running iOS 27.2. All four unprofiled runs passed the same 90 selected tests.
 
-## Verification on current main
+| Inset test, all twelve configurations | Two local runs | Mean |
+| --- | ---: | ---: |
+| Wait for visual stability | 8.086, 7.952 s | 8.019 s |
+| Capture after layout | 0.726, 0.698 s | 0.712 s |
 
-On a fresh iPhone 17 simulator running iOS 27.2, `./test --skip-architecture --only SnapshotKitTestingTests/SnapshotImageRenderingTests` passed all five tests in 13.143 seconds. The native inset test passed all six cases in 1.035 seconds, exercising both widths in each case. The native bar settlement test passed both accessibility settings in 9.757 seconds. The architecture checks passed on the first invocation. Host checks and SwiftFormat lint also passed.
+The mean saving was **7.307 seconds** per run.
 
-Reviewed implementation `62911f814`. Independent review traced the containment, inset reconciliation, readiness hook and teardown. The five rendering tests passed with the original assertions. [STU-339](https://linear.app/kve/issue/STU-339)
+At review, a fresh simulator of the same configuration passed all five rendering tests in 13.143 seconds with `./test --skip-architecture --only SnapshotKitTestingTests/SnapshotImageRenderingTests`. The inset test took 1.035 seconds and the navigation-bar test took 9.757 seconds. Architecture checks had passed on the first invocation. Host checks and SwiftFormat lint also passed.

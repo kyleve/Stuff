@@ -1,48 +1,57 @@
 # 05. Share a library test host in full iOS runs
 
-Status: complete. Published for review in [PR 554](https://github.com/kyleve/Stuff/pull/554). Reviewed against main `3d33d33f6` on November 21. The owner selected a paired CI trial after reviewing the prototype and its process isolation trade-off. [STU-342](https://linear.app/kve/issue/STU-342)
+Running twelve small libraries used to launch twelve test host processes. That gave each library a clean start, but the launches took longer than much of the work inside them. Sharing a host raised two questions. Could one suite leave behind state that broke another? And if CI reported a failure, could a developer still rerun just that test by its original name?
 
-## Outcome
+Status: complete. [PR 554](https://github.com/kyleve/Stuff/pull/554) merged as `ddb0a8546` ([STU-342](https://linear.app/kve/issue/STU-342)). On November 21 the owner selected a paired CI trial after reviewing the prototype and the loss of process isolation. The implementation and review used `3d33d33f6` as their baseline, after [plans 01–04](README.md#what-merged) had merged.
 
-US-05 / R-05. A full iOS validation runs the same cases with fewer test-host launches. Developers can still select one module, suite or case through `./test`, including with compiled artifacts. Test results retain the owning module for timing history and retries. X-05 limits grouping to the twelve measured library modules. App-host tests, the snapshot renderer regression bundle and image snapshot workers retain their isolation.
+The unit worker saved **58.042 seconds** in its test phase and used **298 fewer credits**. The complete native workflow cost **279 more credits** in that pair. A separate inventory check ran only on the changed builder, so the comparison leaves the recurring workflow cost open.
 
-## Implementation and verification
+## Why try a shared process?
 
-1. Build one full-run target from the twelve original targets' sources, resources and links. Keep standalone targets and their focused selectors. Verify shared build artifacts, filtered reruns and real module-level report identity.
-2. Run the complete unit action on main and on the branch with the same simulator runtime. Compare test identifiers, parameterized results, skips and expected failures. Exercise several serial execution orders in the grouped host, check the observed orders, and investigate any failures. Preserve the host window and shared state for the next test.
-3. Compare a clean CircleCI builder, workspace handoff, unit worker and compute credits against main at the same Xcode and resource classes. Report queue or environment differences separately. Check the normal PR gate and publish the results in the implementation PR.
+The prototype at `9dd17d9b5` ran the same 922 tests in 147 suites twice per configuration. Twelve hosts took 46.83 and 47.61 seconds. One host took 12.48 and 12.42 seconds. Restoring the original project also let us compare full actions. The original took 303.91 seconds and the grouped version took 271.48 seconds. All 3,009 results matched.
+
+That justified trying one serial host for the measured libraries. X-05 kept the group to those twelve. App-hosted tests, the snapshot renderer regression bundle and image snapshot workers kept their own isolation. Even when suites run one at a time, a suite can leave a window or other shared state behind for the next one.
+
+## How a failure keeps its original name
+
+A worker that receives only compiled products still needs to run the same cases, accept focused selectors and preserve retry commands and module timing history (US-05, R-05). [Project.swift](../../Project.swift) keeps each library's standalone target as the owner of its sources, resources and dependencies. It combines those inputs into `GroupedLibraryTests` for the full scheme. Named and change-based runs from source can still select the original targets.
+
+For example, a developer might request `ModuleTests/Views/Nested/works()` from full build products. Xcode needs the grouped bundle name there. The [runner](../../Tools/test_runner.py) translates the selector to `GroupedLibraryTests/Views/Nested/works()`. The [ownership map](../../Tools/grouped_tests.py) in the artifact manifest lets [JUnit export](../../.circleci/xcresult_to_junit.py) and failure reporting translate back. The trial manifest mapped 147 suites to twelve modules. The build derives the map from source, so the count can change.
+
+Independent review caught a failure summary that dropped part of a nested path. Retrying that failure could run a broader suite. The fix preserves the full path. [Runner tests](../../Tools/Tests/test_test_runner.py) cover nested selection and [export tests](../../.circleci/Tests/test_xcresult_to_junit.py) check the original module name.
+
+## Did the same cases run?
+
+On November 21, the two full Xcode actions used the same booted iPhone 17 simulator on iOS 27.2. The original took 262.615 seconds and the grouped action took 247.142 seconds. All 3,009 identifiers and JUnit outcomes matched across 513 suites. Both had 3,003 passes, four expected failures and two skips.
+
+A rerun from the full build artifact selected a whole module, a grouped suite that reads a JSON resource and a separate WhereUI suite together. All 35 selected tests passed. This checked resource lookup as well as filtering.
+
+The [first clean CI build](https://app.circleci.com/workflow/4b6bd235-ec88-4872-8f4c-2fdb35c20ec5/job/d2769107-8c35-402a-8eed-f1c7fd75f7fe) exposed a compilation problem. In the larger module, `LogAttachmentTests` could no longer infer the Periscope macro fixture's inherited `Encodable` conformance. Replaying the same 13-file compiler batch reproduced both diagnostics. Declaring `Codable` explicitly on the [test event](../../Shared/Periscope/PeriscopeCore/Tests/PeriscopeCoreTestSupport.swift) fixed that batch while retaining the production macro and attachment round trip. All 922 grouped tests passed locally after the rebuild.
 
 ## State isolation result
 
-The dedicated CI worker ran the ordinary order and two seeded orders against implementation `6190b4f16`. All 922 tests in all 147 suites passed in each order. Comparing the three chronological logs pairwise, 46.2–46.5% of suite pairs changed relative order. Case IDs, parameter outcomes and repetitions matched across all 2,766 executions. [CircleCI order trial](https://app.circleci.com/workflow/31db980c-cfb6-4500-8be8-6538c4349c63/job/ddb0462f-f628-4a28-aacd-6fc4cb189cc5) · [Recorded suite orders](https://output.circle-artifacts.com/output/job/ddb0462f-f628-4a28-aacd-6fc4cb189cc5/artifacts/0/grouped-order/results.json)
+Requesting random order from Xcode still produced the same chronological suite order. Repeating that run could miss a dependency between suites. A dedicated [CircleCI trial](https://app.circleci.com/workflow/31db980c-cfb6-4500-8be8-6538c4349c63/job/ddb0462f-f628-4a28-aacd-6fc4cb189cc5) at `6190b4f16` therefore compiled byte-identical test files in two seeded orders and compared both with the ordinary order.
 
-## Prototype and control
+The [recorded orders](https://output.circle-artifacts.com/output/job/ddb0462f-f628-4a28-aacd-6fc4cb189cc5/artifacts/0/grouped-order/results.json) confirmed that 46.2–46.5% of suite pairs reversed order in each pairwise comparison. All 922 tests in all 147 suites passed each time. Case identifiers, parameter outcomes and repetitions matched across 2,766 executions.
 
-On the earlier `9dd17d9b5` experiment, twelve independent hosts took 46.83 and 47.61 seconds for 922 tests in 147 suites. Two grouped runs took 12.48 and 12.42 seconds. The full action took 303.91 seconds on the restored project and 271.48 seconds with grouping. All 3,009 results matched. A successful full CI validation exists at the trial's exact parent. [Main control](https://app.circleci.com/workflow/6c61ffb3-475e-4ead-89f5-959d43ffb223)
-
-The target, runner and reporting changes share one branch. The primary agent owns integration, state isolation checks, independent review and CI measurement.
-
-## Implementation and local results
-
-[PR 554](https://github.com/kyleve/Stuff/pull/554) uses one serial test target built from the existing owners' sources, package dependencies and resources. Full artifacts include the mapping of 147 suites to twelve original modules. Named and diff-selected runs use the original targets. A review found that the failure summary widened a slash-nested suite selector; the corrected selector retains the nested path and has focused regression coverage.
-
-On November 21, the main and grouped full Xcode actions took 262.615 and 247.142 seconds on the same booted iPhone 17 / iOS 27.2 simulator. All 3,009 identifiers and JUnit outcomes matched across 513 suites. Both Xcode results contain 3,003 passes, four expected failures and two skips. The real full-build artifact reran a whole module, a grouped suite with a JSON resource and an ungrouped WhereUI suite together, passing all 35 selected tests.
-
-The ordinary serial runner repeated the same 147-suite order even with Xcode random ordering requested. The shipping scheme uses the ordinary ordering. A dedicated CI probe compiles byte-identical copies of the tests with two seeded source-file orders. It checks case and parameter parity, actual chronological suite order, and failures in all three runs. The paired production CI result and separate order verification are recorded in the PR.
-
-The first clean CI builder failed to infer the inherited `Encodable` conformance of the Periscope macro fixture when compiling `LogAttachmentTests` in the larger module. Declaring `Codable` directly on that test event preserves its production macro and the original attachment round-trip assertion. Replaying the same 13-file compiler batch reproduced both diagnostics with the original fixture and succeeded with the explicit conformance. The rebuilt grouped target passed all 922 cases locally. [Initial compiler diagnostic](https://app.circleci.com/workflow/4b6bd235-ec88-4872-8f4c-2fdb35c20ec5/job/d2769107-8c35-402a-8eed-f1c7fd75f7fe)
+Those runs found no order dependence in the tested arrangements. The merged scheme keeps the ordinary order. Adding another library still warrants checking shared state, resources and reporting.
 
 ## Paired CircleCI result
 
-Both workflows passed with the same 3,009 unit test identities, filenames and JUnit outcomes, including all 922 cases from the grouped modules. All 80 snapshot cases also matched. [Main control](https://app.circleci.com/workflow/6c61ffb3-475e-4ead-89f5-959d43ffb223) · [Grouped implementation](https://app.circleci.com/workflow/53d5f3f4-4dae-4334-908c-0b14cbeaf808)
+The [control at the trial's parent](https://app.circleci.com/workflow/6c61ffb3-475e-4ead-89f5-959d43ffb223) and the [grouped implementation](https://app.circleci.com/workflow/53d5f3f4-4dae-4334-908c-0b14cbeaf808) both passed. All 3,009 unit identities, filenames and JUnit outcomes matched, including the grouped cases. All 80 snapshot cases matched too.
 
-| Measurement | Main | Grouped |
+| Measurement | Separate hosts | Shared host |
 | --- | ---: | ---: |
 | Unit worker test phase | 377.051 s | 319.009 s |
 | Unit worker compute | 1,627 credits | 1,329 credits |
 | Builder compute | 1,432 credits | 2,168 credits |
 | Snapshot workers combined | 4,489 credits | 4,330 credits |
-| Complete native workflow | 7,548 credits / 742 s | 7,827 credits / 904 s |
+| Complete native workflow compute | 7,548 credits | 7,827 credits |
+| Complete native workflow duration | 742 s | 904 s |
 | Compressed products passed to workers | 399 MiB | 391 MiB |
 
-The unit test phase was 58.042 seconds faster (15.4%). Summed case durations also varied by 24.778 seconds, and simulator startup and workspace attach times varied separately. The full workflow cost 279 more credits in this pair. The target manifest change triggered an additional snapshot inventory check that ordinary validations skip when snapshot definitions are unchanged. The extra 113.174 seconds on the large builder represent about 755 credits at its nominal rate. A later ordinary validation can establish recurring whole-workflow cost. This trial establishes reduced unit-worker time and compute with preserved coverage.
+The unit test phase was 15.4% faster. The sum of case durations also varied by 24.778 seconds, and simulator startup and workspace attachment times varied separately. We cannot attribute every second to fewer launches.
+
+Changing the target manifest triggered a snapshot inventory check that the control skipped. It took 113.174 seconds on the large builder, about 755 credits at its nominal rate. Simply subtracting that estimate would leave the other differences uncontrolled.
+
+[PR 558](https://github.com/kyleve/Stuff/pull/558) later [moved inventory validation](../2026-11-21-snapshot-inventory/README.md) to the unit worker's booted simulator. A new comparison of grouping costs should hold inventory work and worker placement constant on both sides.

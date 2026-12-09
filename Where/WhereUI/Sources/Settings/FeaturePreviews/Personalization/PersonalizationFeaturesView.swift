@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
+import WherePresentation
 
 /// A feature-marketing gallery for the region appearance and alternate app-icon
 /// systems, with links into their existing editors.
@@ -9,22 +10,8 @@ struct PersonalizationFeaturesView: View {
     let report: YearReportModel
     let focus: SettingsFocus?
 
-    @State private var iconModel: AppIconModel
+    let iconModel: AppIconModel
     @State private var presentedSheet: Sheet?
-
-    @MainActor
-    init(
-        report: YearReportModel,
-        focus: SettingsFocus?,
-        primaryAppIconName: String,
-        iconModel: AppIconModel? = nil,
-    ) {
-        self.report = report
-        self.focus = focus
-        _iconModel = State(initialValue: iconModel ?? AppIconModel(
-            primaryAppIconName: primaryAppIconName,
-        ))
-    }
 
     var body: some View {
         StaggeredRevealScope {
@@ -108,7 +95,6 @@ extension PersonalizationFeaturesView: SettingsSection {
                 PersonalizationFeaturesView(
                     report: PreviewSupport.loadedYearReportModel(),
                     focus: nil,
-                    primaryAppIconName: "AppIcon",
                     iconModel: .preview(activeAlternateIconName: "AppIconPride"),
                 )
             }

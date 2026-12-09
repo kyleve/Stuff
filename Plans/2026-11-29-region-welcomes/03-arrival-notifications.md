@@ -4,70 +4,95 @@
 - Depends on: [01 — Settings navigation](01-settings-navigation.md) and [02 — Region welcome cards](02-region-welcome-cards.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+A traveler who has enabled alerts can receive “Welcome to Ontario” while Where is in the background.
+When the traveler opens Where, a fresh fix in Ontario can still bring up the card.
+If the traveler was already looking at Where, the card is enough.
 
-With **All regions** and arrival notifications enabled, a traveler who stops in Ontario can receive “Welcome to Ontario” while Where is in the background. Opening Where still shows the Ontario card. If Where is active when the stop is confirmed, the card handles the welcome without a second banner.
+The new Alerts page gave the switch a searchable home.
+The shared stop record distinguishes this Ontario arrival from an earlier visit.
+For each arrival, Where remembers whether it tried to notify and whether the traveler dismissed the card.
 
-## Requirements and boundaries
+This completes [US-02 and US-03](README.md#user-stories) through [R-02 to R-04 and R-06](README.md#requirements).
+The existing [scope boundaries](README.md#scope-boundaries) apply to location access, reminders, reporting and the single new switch.
 
-| Story | Requirement | Contribution |
-| --- | --- | --- |
-| [US-02](README.md#user-stories) | [R-02](README.md#requirements) | Apply the scope selected under R-01 to notification eligibility. Unknown destinations stay quiet. |
-| [US-02](README.md#user-stories) | [R-03](README.md#requirements) | Consume the same confirmed stop as the card. A flight crossing a province supplies no welcome by itself. |
-| [US-02, US-03](README.md#user-stories) | [R-04](README.md#requirements) | Add **Arrival notifications** under Alerts, initially Off. Preserve its saved value when None silences welcomes. |
-| [US-03](README.md#user-stories) | [R-06](README.md#requirements) | Make the switch searchable and reflect it in accessibility, the [feature guide](../../Where/WhereUI/Sources/Settings/FeaturePreviews/InsightsAccuracy/InsightsCorrectionAndAlertsSection.swift), snapshots and Flyover. |
+## What turning the switch on means
 
-The arrival work respects [X-01, X-02 and X-03](README.md#scope-boundaries). Report attribution, passive GPS collection and the schedules and foreground presentation of existing alerts keep their own policies.
+**Settings → Alerts → Arrival notifications** starts Off on each device.
+Turning it on can ask iOS for permission.
+If iOS denies permission, [Settings](../../Where/WhereUI/Sources/Settings/ArrivalNotificationsSection.swift) keeps the choice and offers a link to system settings.
+A location callback never prompts.
 
-## Known design and assumptions
+The Regions picker still decides which stops qualify.
+**My regions** can alert on the return to New York after a quiet Ontario stop.
+**None** disables the switch in its saved position and explains how to enable it again.
+Search focuses the switch, and the [Insights & Accuracy guide](../../Where/WhereUI/Sources/Settings/FeaturePreviews/InsightsAccuracy/InsightsCorrectionAndAlertsSection.swift) links to Alerts.
+Existing reminders and [issue alerts](../../Where/WhereCore/Sources/Reminders/DataIssueAlertScheduler.swift) retain their schedules.
 
-Plan 02 owns stop detection, scope migration and card state. Previously enabled cards and new installs use All regions. Previously disabled cards use None. With My regions, a confirmed stop in untracked Ontario advances the trip history quietly, making a subsequent confirmed return to tracked New York eligible.
+## Why delivery checks the same decision twice
 
-```mermaid
-flowchart LR
-    Live["Committed local fix (existing)"] --> Stop["Confirmed stop (plan 02)"]
-    Stop --> Card["Pending card (plan 02)"]
-    Stop --> Alert["Arrival eligibility (proposed)"]
-    Alert --> Center["iOS notification center (existing)"]
-```
+Imagine Where confirms a stop in the background and asks iOS whether notifications are allowed.
+Before iOS answers, the traveler opens Where, sees the card and puts the phone away.
+A simple check for “in the background” would pass both before and after the wait.
+It could still send a redundant welcome.
+Turning the switch Off and back On during that wait creates the same problem.
 
-The app prepares its location source during a headless launch. Background delivery requires a committed live sample from this recording installation in the real, admitted scope. Outbox replay, imported history and remote changes cannot create arrivals. Recording On and Always location access enable background monitoring. iOS controls wake and notification timing. [Launch wiring](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Location ingest](../../Where/WhereCore/Sources/Location/LocationIngestor.swift) · [Recording policy](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift)
+The initial proposal checked activity and permission before claiming the arrival.
+The November 29 refinement and subsequent review made the timing precise.
 
-```swift
-// Proposed routing for a confirmed stop. Plan 02 owns the pending card.
-guard scope.includes(stop.region), arrivalAlertsEnabled else { return }
-guard activity.isConfirmedBackgroundOrLocationWake else { return }
-guard await scheduler.isAuthorized() else { return }
-guard await arrivals.claimNotification(for: stop.id) else { return }
-await scheduler.postWelcome(stop)
-```
+1. **Establish background activity.** The [app runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift) uses the phase across scenes. A location launch can establish a background wake with no visible scene. Otherwise the host must have observed foreground activity or a location wake before it trusts a background phase. Unknown startup, inactive and active phases stay quiet.
+2. **Capture the decision at confirmation.** [RegionArrivals](../../Where/WhereCore/Sources/Location/RegionArrivals.swift) records the current period of background activity and the ID of the user's current opt-in before publishing the card. Only a newly eligible arrival confirmed by a committed live observation can proceed. Foreground lookups, replay and later changes to Settings cannot send a missed alert.
+3. **Check again after asking iOS.** Permission must allow delivery. Both identifiers must still match, along with the recording session revision and current arrival. Leaving the background or switching Off breaks that continuity even if the final values look identical. Cancellation, retirement or selecting None also stops the attempt.
 
-The runtime currently forwards only whether any scene is active. Preserve aggregate phase and positive evidence of a headless location wake at the host boundary. Foreground-inactive or undetermined launch state defers to the pending card. Recheck activity, scope, stop identity, permission and the switch before submission. Handle arrival requests specifically in the foreground notification delegate if activity changes during scheduling. Prompt for iOS notification permission on explicit enable. If permission is denied, retain the user's choice and expose the existing route to system settings. Sending an alert records delivery separately from card dismissal. [Scene activity](../../Where/Where/Sources/RegularApplicationRuntime.swift) · [Alert permission and scheduling](../../Where/WhereCore/Sources/Reminders/DataIssueAlertScheduler.swift) · [Settings conventions](../../Where/WhereUI/Sources/Settings/AGENTS.md)
+The [real app launch](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) supplies this activity and the system scheduler when it builds the recording services.
+[Recording policy](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) still governs monitoring.
+Background monitoring needs recording enabled and Always location access.
+Demo fixtures can use a scheduler that does nothing, and tests can capture requests without posting a notification.
 
-## Steps and acceptance
+## Why a failed request stays claimed
 
-1. Inject a scope-owned arrival notification scheduler into the real bootstrap. Demo and test scopes use explicit no-op or capturing schedulers. Register live-event delivery before opening recording authority. The shared actor already persists a stable arrival ID before publication and maintains a separate pending card.
-2. Add the device-local on/off preference, initially Off. Wire the Alerts switch, localized explanation, permission recovery, typed search, guide and snapshots. When None is selected, disable the switch in its saved position and explain how to enable it in Regions. Enabling notifications can ask for iOS permission. Passive wakes never prompt.
-3. Capture the switch and positive background/headless activity from the regular app runtime **when the stop is confirmed**. A queued foreground stop cannot turn into an alert when the app backgrounds, and switching On later cannot announce an earlier stop. Treat active, inactive and undetermined as ineligible. Check scene activity and permission, then atomically claim the current eligible arrival in its device/generation-bound state. Immediately submit a localized request with a stable arrival-specific identifier. The foreground delegate suppresses only arrival banners.
-4. Use an at-most-once submission policy. The durable claim is written **before** submission. A process exit after the claim can lose that one alert. Reopening Where still shows the pending card. Never replay old deliveries on startup or after permission changes. Log a submission failure without region or coordinate and keep ordinary alert schedules intact.
-5. Run focused Core delivery, UI Settings and host activity tests through `./test`, then `./test --architecture-only` and the Alerts/guide snapshot suites. The owner reserved the real-trip check for field testing on November 29. Verify the decision and request through the simulator and injected center in this PR. Record real-device wake and delivery timing as a field-validation limit.
+The actor saves the arrival ID as attempted before calling the [local notification scheduler](../../Where/WhereCore/Sources/Reminders/RegionArrivalNotificationScheduler.swift).
+The scheduler uses that ID in an immediate, localized request with the default sound and no badge.
+If Where becomes active during submission, its foreground delegate recognizes the arrival identifier and suppresses presentation.
+Other notifications keep their usual behavior.
 
-| Check | Expected result |
+An interruption between saving the claim and submitting can lose one alert.
+After a restart, Where cannot tell whether iOS accepted the request.
+Retrying could greet the traveler twice.
+The decision in [Q-05](README.md#questions-and-resolutions) favors at most one attempt.
+A failed submission logs no region or coordinate.
+The claim leaves the matching card available, and a later return gets a new ID.
+
+## What the tests distinguish
+
+| Scenario | Evidence in the merged implementation |
 | --- | --- |
-| Same stop delivered twice, interrupted submission, process restart and option toggled during authorization | At most one local submission for that arrival. No catch-up alert. A later eligible return has a distinct ID. Test active → background and Off → On between confirmation and handling alongside the inverse changes. |
-| Confirmed Ontario in background, active foreground, foreground-inactive and unknown startup | Only confirmed background or explicit location wake submits. The later foreground card remains available. An arrival delivered during activation has no foreground banner. Other reminder types retain their presentation. |
-| Alerts Off, None, My regions on the return trip, denied iOS permission, scope retirement | Check the saved switch, effective eligibility, request count and pending card independently. A passive update never requests permission. |
-| Settings direct route and search | Toggle and explanation are reachable, reflect system permission, and survive closing Settings. |
+| A visit arrives before recording finishes registration | The [Toronto integration test](../../Where/WhereCore/Tests/CurrentRegionResolverTests.swift) supplies a buffered visit and fresh streamed fix. The captured request and the card still pending on foreground lookup have the same ID. |
+| Permission takes time or submission is interrupted | [Delivery tests](../../Where/WhereCore/Tests/RegionArrivalNotificationTests.swift) pause the operations, change activity or consent, and reopen saved state. They check claim timing, no retry, the remaining card and the localized request. |
+| Foreground activity changes at launch or delivery | [Host tests](../../Where/Where/Tests/WhereRuntimeActivityTests.swift) exercise the launch phases. [Delegate tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) distinguish arrival identifiers from other alerts. |
+| The user chooses None or permission is denied | [Mounted Alerts tests](../../Where/WhereUI/Tests/AlertsSettingsViewTests.swift) cover both saved switch positions and search. [Settings model tests](../../Where/WhereUI/Tests/RemindersSettingsModelTests.swift) cover permission and persistence. |
 
-## Recovery and execution record
+## What the merged PR verified
 
-On restart the next live event is the only possible new submission. The saved claim prevents a duplicate if a process exits at the notification-center boundary. A failed add leaves card state intact. If authorization or the recording scope changes while awaiting the center, recheck before accepting a claim.
+The [#624 merge record](https://github.com/kyleve/Stuff/pull/624) reports several runs on iPhone 17, iOS 27.2.
+Counts refer to the revision and bundles selected for each run.
 
-On November 29, plan 03 was refined against the implemented Alerts destination and the shared `RegionArrivals` actor. Independent review identified a race between confirming a stop and submitting an alert. The scheduler checks activity and opt-in at both points. It claims the arrival before submission (Q-05), which prevents duplicate alerts and leaves the card available on next open.
+| Stage | Recorded result |
+| --- | --- |
+| Notification implementation, `a0552d72b` | `./test WhereCoreTests WhereUITests WhereTests` passed 1,720 tests. Focused runs also passed 84 lifecycle and arrival tests and 16 resolver tests. They covered a buffered wake, sparse observations and loss of When In Use permission. |
+| Images and checks at that stage | `./test --record never WhereUISnapshotTests` passed 75 tests in 67 suites. Review matched 17 Alerts and feature guide images byte for byte, including the disabled saved-On fixture. All 30 architecture tests passed without violations. Swift formatting, nine string catalogs, SF Symbols and `git diff --check` passed. |
+| Onboarding integration from `f2a197cb6` | Demo and developer onboarding each shared their sandbox preferences with their own arrival service. Independent review checked both callers and nine overlapping captures. The combined run passed 1,708 unit tests and 78 snapshot tests in 70 suites. Architecture, formatting, catalogs and symbols passed again. |
+| Subsequent review | The three unit bundles passed 1,712 tests, including saved UUID compatibility, both switch positions and the queued permission race. Four Alerts captures matched byte for byte. |
+| Wider unit and architecture checks | Adding WhereIntentsTests to the three unit bundles gave 1,745 passing tests. A focused run passed 16 checks of preview filtering, Flyover variants and the welcome model. All 32 architecture tests passed without violations. |
+| Final Settings review | All 13 affected snapshot suites passed. Fourteen new accessibility annotations matched exactly and 12 existing gallery images stayed within tolerance. |
 
-- [x] Verify the prerequisite Settings route and shared Core stop, then promote the reviewed plan.
-- [x] Implement delivery and exercise the host, permission, foreground delegate and scope-owned scheduler. At `a0552d72b`, the `./test WhereCoreTests WhereUITests WhereTests` simulator run passed 1,720 tests. Focused runs also passed 84 lifecycle and arrival tests and 16 resolver tests, covering the buffered wake, sparse GPS heartbeats and loss of When In Use permission during a request.
-- [x] Inspect the final Alerts and feature-guide captures. `./test --record never --review` with `AlertsSettingsViewSnapshotTests`, `InsightsAccuracyFeaturesViewSnapshotTests` and `PlacesYearFeaturesViewSnapshotTests` compared all 17 images byte for byte. The None fixture shows the saved On switch and the effective silence.
-- [x] Verify the combined changes at `a0552d72b`. The full `./test --record never WhereUISnapshotTests` run passed all 75 tests in 67 suites on iPhone 17, iOS 27.2. Architecture enforcement passed all 30 tests and found no violations. Swift formatting, all nine string catalogs, SF Symbols and `git diff --check` passed.
-- [x] Independent review covered the shared stop, opt-in, authority and foreground races. Commit `a0552d72b` delivers arrival alerts on [PR #624](https://github.com/kyleve/Stuff/pull/624). The simulator verified the local request and the card on reopening. The owner reserved actual iOS wake and delivery timing on a trip for field testing.
-- [x] Integrate the onboarding redesign from main at `f2a197cb6`. The demo and developer onboarding each share their sandbox preferences with their arrival service. Independent review covered both callers and all nine overlapping screenshots. The combined `./test --record never WhereCoreTests WhereUITests WhereTests WhereUISnapshotTests` run passed 1,708 unit tests and 78 UI snapshot tests in 70 snapshot suites. Architecture, formatting, string catalogs and SF Symbols also passed.
+The merged PR also required production callers to supply service dependencies explicitly.
+Tests and previews can choose named factories.
+This matters for delivery because silently using the demo scheduler in the real app could leave a working card alongside an alert that never sends.
+The [merge record](https://github.com/kyleve/Stuff/commit/1de847312be56e9f513e2e6076fd76cc21806e60) separates that wider audit and an unrelated Flyover browser timing fix from the arrival checks.
+
+## Resume point
+
+Implementation and review are complete.
+The simulator and injected notification center establish when Where makes a request and what happens to the card.
+**Real-trip timing is still unknown.** The owner reserved field testing to observe an actual iOS location wake, delivery and reopening in the same region.
+The app cannot promise when iOS will wake it or present the alert.

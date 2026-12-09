@@ -1,6 +1,7 @@
 import RegionKit
 import SFSafeSymbols
 import SwiftUI
+import WherePresentation
 
 /// The selectable feature list shared by the bounded developer map screen and
 /// its full-content snapshot.

@@ -34,7 +34,7 @@ If Where closes or replaces the store, invalidate pending reads and ignore late 
 
 ## 3. Read the choices the person actually saved
 
-The usual display path can suggest California, New York and the EU on an untouched store. Seeding an editor with those suggestions would make them look like choices the person already made. Use `SwiftDataStore.persistedPrimaryRegions()` instead. It already returns the selections Where can decode, in order, with their optional appearance and author. Main also tests its empty result. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Persisted read](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Existing tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
+The usual display path can suggest California and New York on an untouched store. Seeding an editor with those suggestions would make them look like choices the person already made. Use `SwiftDataStore.persistedPrimaryRegions()` instead. It already returns the selections Where can decode, in order, with their optional appearance and author. Main also tests its empty result. [Display defaults](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Persisted read](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) · [Existing tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
 
 Read the current generation and choices together in one consistent snapshot. A failed fetch should leave Retry available. If the import already completed, retry the read. If an import finishes after a timeout while Retry is visible, that success can satisfy the next attempt on the same open store. Cancellation must also leave the next attempt usable.
 
@@ -46,7 +46,7 @@ Use repeatable tests to control the order of events. The signed trial above esta
 
 - **Early import.** Finish an import into another store first. Setup must keep waiting. Finish B’s import before store construction returns, then repeat with success just before the picker asks. Both readers should proceed after that one matching success.
 - **Recovery.** Fail an import, time out and cancel a wait in separate runs. Keep account data read-only until Retry succeeds. Deliver a late success from the previous account and verify that it cannot release the new reader.
-- **Saved choices.** Give A customized New York and Ontario. Verify the order, appearances and authors on B. Repeat with an unfamiliar ID, an absent appearance, saved choices identical to the display defaults and zero saved choices. An empty or wholly unrepresentable selection can display empty. Offer Retry if a saved row has corrupt authorship or the fetch throws. Inspect the raw rows to verify the read made no changes.
+- **Saved choices.** Give A customized New York and Ontario. Verify the order, appearances and authors on B. Repeat with France to exercise a newly supported country. Separately try an unfamiliar ID, an absent appearance, choices identical to the display defaults and zero saved choices. An empty or wholly unrepresentable selection can display empty. Offer Retry if a saved row has corrupt authorship or the fetch throws. Inspect the raw rows to verify the read made no changes.
 - **Relaunch.** Show on signed hardware that B can finish setup while A stays idle. Change the account, database or generation in turn and verify that stale evidence becomes unusable.
 - **Local or blocked access.** Open a local-only store and read immediately. Trigger a compatibility lockout or retire the store during a read. In either failure case, withhold editable data.
 
@@ -64,4 +64,4 @@ Extend the existing WhereCore and WhereUI suites and add the focused readiness s
 - [ ] Share the verified observation and use the existing saved-region read during launch.
 - [ ] Run the focused checks and record the signed results before personal rollout.
 
-**Resume as of December 2, 2026.** Start with the signed trial in step 1. Main includes account model v5 and the saved-region read. Implementation and device testing are pending.
+**Resume as of December 9, 2026.** Start with the signed trial in step 1 on matching builds that support account model v6. Implementation and device testing are pending.

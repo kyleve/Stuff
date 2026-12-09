@@ -49,7 +49,7 @@ Try delivering the original addition after its removal, duplicating physical row
 
 ## What a backup must preserve
 
-The current shared model is v5. Backup v11 exports persisted choices and their `changedByDeviceID`, but has no field for inactive membership. Extend the strict format and offline upgrader for any new fields, and use the existing compatibility check to keep older incompatible readers out. Keep phone A’s original export, upgrade a copy and load that copy through WhereCore in an isolated store. [Model version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [v11 region contract](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents) · [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
+The current shared model is v6. Backup v12 exports persisted choices and their `changedByDeviceID`, but has no field for inactive membership. Extend the strict format and offline upgrader for any new fields, and use the existing compatibility check to keep older incompatible readers out. Keep phone A’s original export, upgrade a copy and load that copy through WhereCore in an isolated store. [Model version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Region authorship](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents) · [Offline upgrader](../../Where/Tools/upgrade-backup.rb) · [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md)
 
 Treat surviving choices in older supported archives as active. Preserve their IDs, order, appearances and any authors the source recorded. A row that an older build already deleted leaves too little information to reconstruct a selection.
 

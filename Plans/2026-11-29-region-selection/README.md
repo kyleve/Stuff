@@ -20,9 +20,11 @@ Deliberately removing Ontario means something else again. The owner wants it out
 
 ## Planning checkpoint
 
-On December 2, 2026 the device-attribution changes were on main. The account model is v5 and the backup format is v11. The store can already read saved choices and identify the device that made an edit. Only A currently holds personal history. If its export uses an older format, keep the original and verify an upgraded copy before using it. [Reviewed main](https://github.com/kyleve/Stuff/tree/f6c1441650230ff19984891828453a328d26af58) · [Account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+The December 9 review checked the plan against [main at `2f30c37f6`](https://github.com/kyleve/Stuff/tree/2f30c37f6e876a62aa9992fb63ba865a43b6d918). Both phones need to understand the European country IDs introduced in account model v6 and backup v12. The archive still records the same authors. [Account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Backup format](../../Where/WhereCore/BACKUP_FORMAT.md#version-12-contents)
 
-As of December 9, phase 00 is ready to investigate which import Where can trust, including what happens after quitting and reopening setup. Phases 01–06 are outlines. Implementation awaits a separate request. [Phase 00](00-verify-setup-decision.md)
+Only A currently holds personal history. Before syncing an older store, follow the [recovery steps](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery). Save pending GPS fixes before exporting, keep the original and verify an upgraded copy. If the live store needs the upgrade, restore the verified copy with Replace while A is still local.
+
+Phase 00 is ready to investigate which import Where can trust, including what happens after quitting and reopening setup. Phases 01–06 are outlines. Implementation awaits a separate request. [Phase 00](00-verify-setup-decision.md)
 
 ## Backlog and delivery order
 
@@ -94,7 +96,7 @@ The share extension also uses a local compatibility receipt. It ties permission 
 
 If B quits after committing a restore, it needs to resume exactly once. Match B’s pending operation with its own import receipt. Seeing a receipt from A alone should have no effect on setup.
 
-Try both Merge and Replace. An explicitly chosen import may change the data it describes. After Replace starts a new generation, a draft from before the restore must lose permission to save. [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md) · [Launch recovery](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift)
+An explicit restore skips the picker. Keep the recording choice and any required location review ahead of the import. Try both Merge and Replace. An explicitly chosen import may change the data it describes. After Replace starts a new generation, a draft from before the restore must lose permission to save. [Backup contracts](../../Where/WhereCore/Sources/Backup/AGENTS.md) · [Launch recovery](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift)
 
 ### Which records should pass through untouched?
 

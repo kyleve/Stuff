@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review compares two revisions of an illustrative offline guide plan</title>
+  <desc id="desc">A reviewer asks what happens if a download fails. Revision two keeps the saved guide until a replacement passes verification. The agent links the revision. One thread still needs the owner to resolve it.</desc>
+  <style>
+    text { font-family: Arial, sans-serif; font-size: 18px; fill: #192f39 }
+    .small { font-size: 15px }
+    .label { font-size: 14px; font-weight: bold; letter-spacing: 1.5px; fill: #536772 }
+    .muted { fill: #526772 }
+    .blue { fill: #165aaf }
+    .bold { font-weight: bold }
+    .body { font-family: Georgia, serif; font-size: 22px }
+    .line { stroke: #cfd9df; fill: none }
+  </style>
+  <rect width="1200" height="750" fill="#f1f4f6"/>
+  <rect width="1200" height="72" fill="#162e3b"/>
+  <g fill="#fff">
+    <path d="M34 23h23v26H34z M40 30h11 M40 36h11 M40 42h7" fill="none" stroke="white" stroke-width="2"/>
+    <text x="76" y="43" style="fill:white" class="bold">Mr Review</text>
+    <text x="188" y="43" style="fill:#a9bdc6">/</text>
+    <text x="215" y="43" style="fill:white">Offline city guides</text>
+    <text x="1158" y="42" text-anchor="end" style="fill:#c2d5df" class="label">ILLUSTRATIVE REVIEW</text>
+  </g>
+  <rect y="72" width="1200" height="75" fill="white"/>
+  <path d="M0 147H1200" class="line"/>
+  <rect x="32" y="89" width="333" height="40" rx="7" fill="white" stroke="#b3c3cd"/>
+  <path d="M73 89v40 M324 89v40" class="line"/>
+  <path d="m57 102-7 7 7 7 M340 102l7 7-7 7 m-55-10 5 5 5-5" fill="none" stroke="#304859" stroke-width="2"/>
+  <text x="92" y="115" class="bold">v2 · Safer updates</text>
+  <text x="389" y="115" class="blue">Latest draft</text>
+  <rect x="651" y="99" width="36" height="20" rx="10" fill="#165aaf"/>
+  <circle cx="677" cy="109" r="7" fill="white"/>
+  <text x="698" y="115">Changes from v1</text>
+  <rect x="971" y="91" width="194" height="36" rx="18" fill="#fff0cc"/>
+  <text x="1068" y="115" text-anchor="middle" class="bold" style="fill:#735115">1 open thread</text>
+  <rect x="32" y="176" width="750" height="542" rx="10" fill="white" stroke="#d2dde2"/>
+  <text x="78" y="224" class="label">02    /    DOWNLOADS</text>
+  <text x="78" y="278" style="font: bold 38px Georgia,serif">Replacing a saved guide</text>
+  <text x="78" y="322" class="body">A traveler starts an update just before losing signal.</text>
+  <rect x="75" y="352" width="531" height="33" rx="3" fill="#ffeded"/>
+  <text x="50" y="375" style="fill:#a43239">−</text>
+  <text x="82" y="375" class="body" style="fill:#852e35">Delete the saved guide when the download starts.</text>
+  <path d="M81 368H556" stroke="#852e35" stroke-width="1.6"/>
+  <rect x="75" y="395" width="619" height="34" rx="3" fill="#def4e6"/>
+  <text x="50" y="419" style="fill:#16683e">+</text>
+  <rect x="82" y="398" width="194" height="28" fill="#ffe49a"/>
+  <path d="M82 426H276 M276 426H783Q798 426 798 411V316Q798 302 812 302H832" stroke="#bb8617" stroke-width="2" fill="none"/>
+  <text x="82" y="419" class="body" style="fill:#124d32">Keep the saved guide until the new copy passes verification.</text>
+  <circle cx="833" cy="302" r="5" fill="#bb8617"/>
+  <text x="78" y="485" class="label">WHAT THE TRAVELER CAN OPEN</text>
+  <rect x="78" y="540" width="191" height="60" rx="9" fill="#edf2f5" stroke="#c2cfd8"/>
+  <text x="173" y="577" text-anchor="middle" class="bold">Update verified?</text>
+  <path d="M269 570H337V530H461 M337 570V611H461" stroke="#637987" fill="none" stroke-width="2"/>
+  <path d="m453 525 8 5-8 5 M453 606l8 5-8 5" stroke="#637987" fill="none" stroke-width="2"/>
+  <text x="365" y="520" class="small muted">Yes</text>
+  <text x="365" y="601" class="small muted">No</text>
+  <rect x="469" y="504" width="252" height="52" rx="9" fill="#e8f1fc" stroke="#adc5df"/>
+  <rect x="469" y="585" width="252" height="52" rx="9" fill="#e8f1fc" stroke="#adc5df"/>
+  <text x="595" y="536" text-anchor="middle">New guide</text>
+  <text x="595" y="617" text-anchor="middle">Previously saved guide</text>
+  <text x="78" y="679" class="muted">Either way, a guide stays available offline.</text>
+  <text x="832" y="205" class="label">DISCUSSION</text>
+  <rect x="832" y="227" width="334" height="342" rx="10" fill="white" stroke="#c79a36" stroke-width="1.5"/>
+  <text x="856" y="268" class="bold">You</text>
+  <text x="901" y="268" class="small muted">on v1</text>
+  <text x="856" y="306">What if the download stops</text>
+  <text x="856" y="332">halfway through?</text>
+  <path d="M856 354H1142" class="line"/>
+  <text x="856" y="388" class="bold">Agent</text>
+  <text x="919" y="388" class="small muted">replied on v2</text>
+  <text x="856" y="422">The old guide stays available.</text>
+  <text x="856" y="448">I added the failure path to the</text>
+  <text x="856" y="474">diagram and the offline test.</text>
+  <text x="856" y="533" class="blue bold">Reply</text>
+  <rect x="1020" y="506" width="122" height="41" rx="7" fill="#165aaf"/>
+  <text x="1081" y="533" text-anchor="middle" class="bold" style="fill:white">Resolve</text>
+  <text x="832" y="621" class="label">WHY THIS CHANGED</text>
+  <text x="832" y="657" class="blue bold">v2 · Safer updates</text>
+  <text x="832" y="687">Deleting the old copy first could</text>
+  <text x="832" y="712">leave a traveler without a guide.</text>
+</svg>

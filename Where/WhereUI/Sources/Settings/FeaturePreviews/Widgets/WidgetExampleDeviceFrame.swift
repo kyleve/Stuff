@@ -1,5 +1,6 @@
 import BroadwayUI
 import SwiftUI
+import WhereWidgetUI
 
 struct WidgetExampleDeviceFrame: ViewModifier {
     let surface: WidgetExampleSurface
@@ -36,7 +37,7 @@ struct WidgetExampleDeviceFrame: ViewModifier {
 #if DEBUG
     #Preview {
         WidgetExampleFrame(surface: .homeScreen) {
-            TodayWidgetView(snapshot: PreviewSupport.sampleWidgetSnapshot())
+            TodayWidgetView(snapshot: WidgetPreviewData.snapshot())
         }
         .modifier(WidgetExampleDeviceFrame(surface: .homeScreen))
         .whereBroadwayRoot()

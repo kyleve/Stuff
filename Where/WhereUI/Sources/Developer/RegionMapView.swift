@@ -5,6 +5,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Developer tool: draws region boundary polygons on a real map, toggling
 /// between display coastlines and the boundaries used for GPS tracking.
@@ -52,6 +53,15 @@ public struct RegionMapView: View {
                         legendColor: { color(forTitle: $0.title, region: $0.region) },
                         select: select,
                     )
+                    if let url = RegionDataSource.europeanBoundaries?.databaseURL {
+                        Link(destination: url) {
+                            Text(
+                                verbatim: "© OpenStreetMap contributors · Overture Maps · ODbL 1.0",
+                            )
+                        }
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                    }
             }
         }
         .navigationTitle(String(localized: .regionMapTitle))

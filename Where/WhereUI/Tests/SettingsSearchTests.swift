@@ -1,3 +1,6 @@
+import AccessibilitySnapshotParser
+import SwiftUI
+import TestHostSupport
 import Testing
 @testable import WhereUI
 
@@ -5,6 +8,39 @@ import Testing
 /// registered, tokens can't collide, and queries match on title and keywords.
 @MainActor
 struct SettingsSearchTests {
+    @Test func sidebarUsesItsHostsCurrentNavigation() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let session = PreviewSupport.loadedSession()
+        let model = PreviewSupport.loadedModel()
+        @MainActor func sidebar(_ navigation: SettingsView.Navigation) -> some View {
+            NavigationStack {
+                SettingsContent(report: report, navigation: navigation)
+            }
+            .environment(session)
+            .environment(model)
+            .whereBroadwayRoot()
+        }
+        let firstTitle = AlertsSettingsView.Item.dailyReminder.title
+        let replacementTitle = AlertsSettingsView.Item.arrivalNotifications.title
+        let first = SettingsView.Navigation()
+        first.searchText = firstTitle
+        let replacement = SettingsView.Navigation()
+        replacement.searchText = replacementTitle
+        try await show(UIHostingController(rootView: sidebar(first))) { controller in
+            try await waitForHostedState("Show the original result", in: controller.view) {
+                HostedAccessibility.objects(in: controller.view).contains {
+                    $0.accessibilityLabel?.hasPrefix(firstTitle) == true
+                }
+            }
+            controller.rootView = sidebar(replacement)
+            try await waitForHostedState("Show the replacement result", in: controller.view) {
+                HostedAccessibility.objects(in: controller.view).contains {
+                    $0.accessibilityLabel?.hasPrefix(replacementTitle) == true
+                }
+            }
+        }
+    }
+
     @Test func everyDestinationIsRegistered() {
         let registered = Set(SettingsCatalog.results.map(\.destination))
         #expect(registered == Set(SettingsDestination.allCases))

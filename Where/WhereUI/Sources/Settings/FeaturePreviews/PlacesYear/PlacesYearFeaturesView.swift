@@ -2,6 +2,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A read-only walkthrough of your places & your year with explicit actions into existing screens.
 struct PlacesYearFeaturesView: View {

@@ -1,75 +1,125 @@
 # Measure and reduce comparison sheet overhead
 
-Status: complete. Depends on the [PR 530 baseline](../2026-11-18-snapshot-performance/README.md). Requirements R-01 through R-03 and exclusion X-01 are defined in the [overview](README.md).
+Status: complete. This experiment follows the [PR 530 baseline](../2026-11-18-snapshot-performance/README.md) and covers [R-01 through R-03 and X-01](README.md#scope-and-decisions). [PR 531](https://github.com/kyleve/Stuff/pull/531) contains the trial. [PR 535](https://github.com/kyleve/Stuff/pull/535) merged both changes.
+
+Imagine one bad panel on a page of eight. Across the whole page, the changed area may be small enough to pass. The test first checks each new panel against its own crop of the approved PNG. It carries any failure forward when it checks the finished sheet. That second check also catches changes in headings, spacing and panel positions.
+
+The [assertion](../../Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift) still makes both checks. The diagram follows a sheet with an approved reference. We saved time drawing the grid and copying the PNG.
 
 ```mermaid
-flowchart LR
-  Panels[Independently captured panels] --> Compare[Compare each panel]
-  Compare --> Grid[Host SwiftUI grid of images and labels]
-  Grid --> PNG[Normalized PNG and measured panel map]
-  PNG --> Writer[ImageIO metadata writer]
-  Writer --> Verdict[Review and whole-sheet verification]
+flowchart TD
+  Panels[Finished panel images] --> Compare[Check each approved crop]
+  Compare --> Grid[Draw the grid after layout]
+  Grid --> Writer[Copy the PNG with measured panel bounds]
+  Writer --> Sheet[Check the whole sheet and map]
+  Compare -->|Keep any panel failure| Verdict[Final verdict]
+  Sheet --> Verdict
 ```
-
-All stages already exist. The experiment uses `settle: .immediate` for the private fixed-content grid and supplies `capture.pngData` to ImageIO. It compares the existing metadata writer and ImageIO’s lossless copy. The shared renderer still mounts and lays out the grid. Its measured panel geometry must validate before verification or recording.
-
-1. Run `./test --no-generate --record never --timings --review --only-file <six owning suites>` on PR 530 and the final candidate on the same simulator. Separate the five sheet-only suites from Calendar's mixed test body. Compare coverage, elapsed time, summed test bodies and real panel counts.
-2. Use a temporary hosted probe to time composition, encoding and comparisons. Replay both policies with the same immutable inputs, alternating order. Check the normalized pixels of every complete canvas and its decoded panel map. Compare the current metadata writer and reuse of normalized bytes separately. Keep a proposal only if it saves measured work with identical output. Drop any proposal that fails this criterion. Keep temporary instrumentation out of shipping and test code.
-3. Verify with the framework regressions and all six affected image suites. Cover wrapped labels, multiple rows, odd pixel heights, different panel budgets, invalid metadata and recording. Run SwiftFormat and review the final diff before publication. Retain concise results here for future comparisons.
-
-## Metadata writer experiment
-
-The pinned ImageIO SDK also offers `CGImageDestinationCopyImageSource` to attach the map while copying compressed image data. A desktop probe of all 57 reference files found that copying the source metadata before changing Description preserved all decoded ImageIO properties. Include this alternative in the iOS replay alongside reuse with the original writer. Check the existing recording and review paths with real panels. A new serialization of the same map can yield a zero-RGB review diagnostic against old files.
 
 ## Where the assertion spends its time
 
-A temporary probe around the real assertion path timed each stage once for every sheet, before and after the change, on the iPhone 17 simulator, iOS 27.2. These are summed serial seconds after the last panel capture.
+We timed each stage once per sheet on an iPhone 17 simulator running iOS 27.2. These are sums across all 57 sheets, starting after the last panel of each sheet. The control was [PR 530](https://github.com/kyleve/Stuff/pull/530) at `7580962fd`. The candidate was [the trial implementation](https://github.com/kyleve/Stuff/commit/c3f2d24c41d3ab2c3e59d94680ce73509b5946ed). All timing pairs below refer to those branches.
 
-| Stage across all 57 sheets | PR 530 | PR 531 |
+| Work after panel capture | Control | Candidate |
 | --- | ---: | ---: |
-| Compare independent panels against the approved crops | 3.962s | 4.019s |
-| Host, lay out, settle and render the grid | 20.524s | 5.206s |
-| Encode the sheet and write its metadata | 4.581s | 0.045s |
-| Describe differences for `--review` | 7.919s | 7.736s |
-| Run the final whole-sheet verification | 5.855s | 4.924s |
-| Total | 42.840s | 21.930s |
+| Compare panels with approved crops | 3.962 s | 4.019 s |
+| Mount, lay out, wait for and draw the grid | 20.524 s | 5.206 s |
+| Encode the sheet and attach its map | 4.581 s | 0.045 s |
+| Describe differences for `--review` | 7.919 s | 7.736 s |
+| Verify the whole sheet | 5.855 s | 4.924 s |
+| **Total** | **42.840 s** | **21.930 s** |
 
-The five sheet-only test bodies took 78.123s and 58.318s in the two instrumented runs. The same selection took 78.243s and 58.173s with the probes removed. Calendar also runs ordinary captures and owns the other two sheets. The affected selection is `WhereUISnapshotTests` with CalendarContentView, LocationForecastPanel, LocationForecastSummary, PrivacyPassportCard, RegionSummaryCard and RegionWelcomeCard (all suffixed `SnapshotTests`). It executes seven test functions.
+Nearly all the savings came from drawing the grid and writing the file. The five suites that only produced sheets took 78.123 s and 58.318 s with these timers in place. Removing the timers gave nearly the same result in the [normal runner](#normal-runner-results).
 
 ## Fixed-input replay
 
-Reused 114 retained panel PNGs at the simulator's display scale, with the labels and identities from each approved map. The same array went through both compositors. Alternating which ran first gave 29 settled-first and 28 immediate-first pairs. The old grid took 20.718s, including 16.085s in its settle. Immediate layout took 4.989s, including 0.164s in that phase. Each grid had the same dimensions, placements and full normalized RGBA, including headings and spacing, across 203,260,860 pixels.
+Capturing live views twice could hide a difference introduced by the grid itself. We saved the 114 panel PNGs and took the labels and identities from the approved maps. A second investigator fed each set of panels to both versions of the grid at the simulator's display scale. The ordinary wait ran first for 29 sheets and immediate layout ran first for 28.
 
-On the settled grids, encoding and metadata writing took 4.280s with PR 530, 2.422s with the original ImageIO writer reading the normalized PNG directly, and 0.041s with the lossless copy. All 57 panel and whole-image verdicts passed for every combination. The review diagnostics had identical RGB counts, maxima and bounds across methods. Twenty-one sheets had zero changed RGB pixels and 36 had accepted differences from the references. Exact encoded bytes can vary with metadata serialization.
+[SnapshotImageGrid](../../Shared/SnapshotKitTesting/Sources/SnapshotImageGrid.swift) still mounts the SwiftUI grid. That lets SwiftUI wrap labels, arrange rows and report where each image landed. The renderer converts those bounds to pixels and checks that each rectangle fits the canvas and matches the source image's size. Only this private grid of finished images and fixed-font labels changed to `settle: .immediate`. The views that produced the panels still follow their own readiness rules.
 
-The first metadata-only prototype omitted the EXIF ColorSpace tag. Copying the existing source metadata before setting Description preserved it. A second iOS replay of the final writer preserved the source color-space tag and every decoded pixel, panel map and verdict on all 57 sheets. Writing metadata took 4.307s with the old writer and 0.042s with the final copy. Encoded output totaled 90,229,954 and 88,940,279 bytes respectively on these fixed inputs. In two cases one writer reproduced the approved file bytes and the other reported zero RGB differences. Both produced the same image and verdict. The framework regression now checks the captured color-space tag and the decoded whole canvas.
+| Replay across 57 grids | Ordinary wait | Immediate layout |
+| --- | ---: | ---: |
+| Time in the settling step | 16.085 s | 0.164 s |
+| Total time to produce the grids | 20.718 s | 4.989 s |
+
+Dimensions and placements matched. Every one of **203,260,860 normalized RGBA pixels** matched, including the headings and gaps between panels. If the grid starts loading content or moving labels after layout, repeat this comparison before relying on immediate capture.
+
+## Metadata writer experiment
+
+The approved PNG carries a versioned panel map in its Description field. The old writer called `image.pngData()` even though the renderer already had the normalized PNG. We first tried passing those bytes to the old writer. We also tried ImageIO's `CGImageDestinationCopyImageSource`, which can copy the compressed image while changing its metadata.
+
+| Writer applied to the same 57 grids drawn with the ordinary wait | Time |
+| --- | ---: |
+| Encode again, then use the original writer | 4.280 s |
+| Reuse the PNG with the original writer | 2.422 s |
+| Copy the compressed image with ImageIO | 0.041 s |
+
+Every panel and sheet passed with each combination of grid and writer. Review reported the same counts, maximum RGB differences and affected bounds. Compared with the **approved references**, 21 sheets had no changed RGB pixels and 36 had differences within tolerance. The exact match in the grid replay compares the **two implementations** on the same inputs.
+
+### Why the writer copies the original tags
+
+The first copy prototype lost the EXIF ColorSpace tag. Starting with the source metadata and then setting Description preserved all decoded ImageIO properties in a desktop check of the 57 references. [SnapshotImageReference](../../Shared/SnapshotKitTesting/Sources/SnapshotImageReference.swift) now merges that metadata into the destination.
+
+A second iOS replay checked the final writer against the original. All 57 sheets retained the source color-space tag, decoded pixels, panel maps and verdicts.
+
+| Final replay | Original writer | Copy with source tags |
+| --- | ---: | ---: |
+| Time to write the files | 4.307 s | 0.042 s |
+| Total encoded bytes | 90,229,954 | 88,940,279 |
+
+Two sheets illustrated why byte equality alone would be misleading. One writer reproduced the approved file exactly. The other produced different bytes, so review compared the images and reported zero changed RGB pixels. A change in metadata serialization alone can cause this.
 
 ## Normal runner results
 
-Uninstrumented control and candidate ran sequentially on the same worktree simulator with `--no-generate --review --timings --record never` and the six owning suites.
+We removed the temporary probes and ran the two versions in sequence on the same worktree simulator. We used `./test --no-generate --record never --timings --review` with `--only-file` for the six owning suites in `WhereUISnapshotTests`.
 
-| Measurement | PR 530 | Candidate |
+Five suites produced 55 sheets from 110 panels. Their names end in `SnapshotTests` and begin with `LocationForecastPanel`, `LocationForecastSummary`, `PrivacyPassportCard`, `RegionSummaryCard` and `RegionWelcomeCard`. We counted `CalendarContentViewSnapshotTests` separately because it contributed the other two sheets alongside 62 ordinary captures.
+
+| Elapsed time | Control | Candidate |
 | --- | ---: | ---: |
-| Five sheet-only XCTest bodies | 78.243s | 58.173s |
-| Time inside their 110 panel captures | 36.848s | 37.093s |
-| Time outside those panel captures | 41.395s | 21.080s |
-| All seven selected XCTest bodies | 117.438s | 96.756s |
-| Runner test phase including process overhead | 130.751s | 107.561s |
+| Five suites producing only sheets | 78.243 s | 58.173 s |
+| Within their 110 panel captures | 36.848 s | 37.093 s |
+| Remaining time in those suites | 41.395 s | 21.080 s |
+| All seven selected test functions, including Calendar | 117.438 s | 96.756 s |
+| Runner test phase including process overhead | 130.751 s | 107.561 s |
 
-The five pure suites saved 20.070s (25.7%). RegionSummaryCard, which owns 28 sheets, fell from 36.134s to 26.762s. Both runs passed 176 captures with zero retries. The ordinary and panel capture traces reported the same 352 settle calls. The grid is profiled separately. The complete selection includes 114 panels and 62 ordinary captures. Capture identities, image dimensions, tile counts, readiness policies and settle outcomes matched the control.
+The five suites saved **20.070 s (25.7%)**. RegionSummaryCard alone produced 28 sheets and went from 36.134 s to 26.762 s. Panel capture took about the same time, which places the savings after capture.
 
-The full `SnapshotKitTestingTests` framework bundle passed 175 tests in 32 suites, including its expected-failure cases. SwiftFormat, agent guidance and diff checks passed. Independent review compared the final code to PR 530, the baseline stage measurements, replay rows and normal runner results. It found no outstanding correctness issue. Both changes are retained. Temporary probes were removed.
+Both runs passed the same 176 captures with zero retries. Identities, dimensions, tile counts, readiness policies and settle outcomes matched. The 352 recorded settle calls cover ordinary images and panels. The grid's own wait appears only in the separate stage measurements above.
+
+The verification plan also called for recording, invalid metadata, wrapped labels, multiple rows, odd pixel heights and panels with different budgets. The trial's `SnapshotKitTestingTests` bundle passed 175 tests in 32 suites, including expected failures. SwiftFormat, agent guidance and diff checks passed. Independent review compared the patch, stage timings, replay and normal runs against the control and found no outstanding correctness issue.
 
 ## CircleCI
 
-The [PR 530 snapshot job](https://app.circleci.com/workflow/df6d565c-6c0f-450f-a067-ce45ea4fd1f5/job/e2998bf0-229f-4fe0-bb99-367433cb4bab) and the [PR 531 snapshot job](https://app.circleci.com/workflow/3d287a3e-6209-463a-b589-f15dbd3ffcbc/job/00ea1ff5-8169-43b1-8e5f-24074338a7cb) passed on the same shard assignments. JUnit bodies for the five sheet-only suites fell from 98.500s to 74.066s (24.8%). Their panel timings totaled 43.188s and 43.067s. Time outside panel captures fell from 55.312s to 30.999s, a 24.313s reduction.
+The [control job](https://app.circleci.com/workflow/df6d565c-6c0f-450f-a067-ce45ea4fd1f5/job/e2998bf0-229f-4fe0-bb99-367433cb4bab) and [candidate job](https://app.circleci.com/workflow/3d287a3e-6209-463a-b589-f15dbd3ffcbc/job/00ea1ff5-8169-43b1-8e5f-24074338a7cb) used the same shard assignments. The control ran at `62984d360`, before a documentation update with no runtime changes.
 
-Both jobs executed 935 capture identities, 78 functions and 71 suites with the same output dimensions and tile counts. All 57 sheets passed. A MainTabs accessibility capture recovered on its second attempt in the candidate. The complete job went from 484.078s to 412.730s. Worker 0 owned zero sheets and ran its test phase 66.702s faster. The slowest worker changed from 0 to 2. The sheet-only suite durations provide the comparison for attributing the change.
+| Measurement | Control | Candidate |
+| --- | ---: | ---: |
+| Summed JUnit durations for the five suites | 98.500 s | 74.066 s |
+| Within their panel captures | 43.188 s | 43.067 s |
+| Remaining time in those suites | 55.312 s | 30.999 s |
+| Elapsed time for the entire snapshot job | 484.078 s | 412.730 s |
 
-All four CircleCI jobs and six [GitHub checks](https://github.com/kyleve/Stuff/actions/runs/44321033088) passed at the implementation revision `c3f2d24c4`. The PR 530 CI sample tested `62984d360`, which has the same runtime as its final plan checkpoint.
+The five suites took **24.8% less time**, saving 24.313 s outside panel capture. The whole job also finished sooner, but worker 0 ran its test phase 66.702 s faster without owning a single sheet. The slowest worker switched from 0 to 2. We cannot attribute the whole job's improvement to this change.
+
+Both jobs passed all 57 sheets and covered 935 capture identities across 78 functions in 71 suites, with matching dimensions and tile counts. One MainTabs accessibility capture needed a second attempt on the candidate. All four CircleCI jobs and six [GitHub checks](https://github.com/kyleve/Stuff/actions/runs/44321033088) passed at `c3f2d24c4`.
 
 ## Full local run and delivery
 
-The full `./test --no-generate --snapshots --timings --review --record never` test phase took **734.851s**, compared with **757.995s** on PR 530 (23.144s, 3.05% shorter). The summed XCTest bodies fell from 732.122s to 706.943s. Within those runs, the five sheet-only suites took 78.890s and 58.421s. Both full runs passed the same 78 test functions in 71 suites, 935 capture identities, 1,014 tiles, 4,797,647,739 pixels and 1,818 ordinary or panel settle calls with zero retries.
+The complete `./test --no-generate --snapshots --timings --review --record never` run saved **23.144 s (3.05%)** in the test phase.
 
-The two changes are ready for review in [PR 531](https://github.com/kyleve/Stuff/pull/531) at `c3f2d24c4`. All planned verification and publication are complete. The [profiling issue](https://linear.app/kve/issue/STU-123) links to these stage measurements for future work on continuous reports.
+| Full local run | Control | Candidate |
+| --- | ---: | ---: |
+| Test phase | 757.995 s | 734.851 s |
+| Sum of XCTest function durations | 732.122 s | 706.943 s |
+| Five suites producing only sheets | 78.890 s | 58.421 s |
+
+Both runs passed 78 functions in 71 suites without retries. Each covered 935 captures, 1,014 tiles, 4,797,647,739 pixels and 1,818 ordinary or panel settle calls. The [original verification record](https://github.com/kyleve/Stuff/blob/956c210ee1ea360570a1d95927d7ff76f445ce85/Plans/2026-11-18-comparison-sheets/01-sheet-composition.md) preserves the branch results for [STU-123](https://linear.app/kve/issue/STU-123).
+
+### What reached main
+
+[PR 531](https://github.com/kyleve/Stuff/pull/531) closed without a separate merge. [Commit `a558c9a44`](https://github.com/kyleve/Stuff/commit/a558c9a4491e91029223e8b437df33095f5c1a43) brought both changes and their regression tests into [PR 535](https://github.com/kyleve/Stuff/pull/535). That commit applied them to the mainline renderer, which kept comparison on the main actor. The trial branch also contained earlier work on background comparison that the combined PR omitted. Treat the timings above as a comparison between the trial branches.
+
+At `e7f6b738b`, [grid tests](../../Shared/SnapshotKitTesting/Tests/SnapshotImageGridTests.swift) still exercise wrapped headings, multiple rows, an odd pixel height, exact crops and the decoded canvas. [Reference tests](../../Shared/SnapshotKitTesting/Tests/SnapshotImageReferenceTests.swift) check the color-space tag, invalid maps and the case where a panel fails inside an otherwise acceptable sheet. SnapshotTesting still owns recording.
+
+No approved images changed for this experiment. A [later accessibility update](../2026-11-18-snapshot-dependency-settling/02-annotation-refresh.md) deliberately refreshed 11 sheets, including two that grew taller. The new maps let subsequent comparisons find those panels at their new positions. This experiment is complete.

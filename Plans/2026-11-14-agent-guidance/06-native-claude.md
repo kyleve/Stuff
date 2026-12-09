@@ -1,50 +1,41 @@
-# Shared instructions and linked Claude skills
+# Let Claude read the same instructions and skills
 
 Status: complete
+
 Dependencies: [05](05-deduplication.md)
-Requirements: R-01 through R-06 and X-01 through X-04 in the [overview](README.md).
-Authorization: Q-08 and Q-09. Reviewed against `aaae5b0f8` on 2026-11-14.
 
-## Design and acceptance
+Scope: [US-06, R-04, R-06 and exclusions X-01–X-04](README.md#outcome-and-requirements). Preserve the earlier requirements. The user requested the migration and bootstrap rename in [Q-08 and Q-09](README.md#shared-decisions-and-questions). Review baseline `aaae5b0f8`.
 
-Claude Code now reads `AGENTS.md` natively. Project skills still require `.claude/skills/<name>/`, which supports symlinked folders.
-Keep instructions in `AGENTS.md` and skill contents in `.agents/skills/`.
-Create relative links for Claude skills. Stop generating instruction copies.
-Remove only instruction files with the existing generated marker. Preserve other instructions and report their discovery implications.
-Replace only matching skill copies or recognized links. Stop before changes on unknown or conflicting Claude skill content.
-Validate migration inputs before external installation, so updates cannot erase evidence that a copy matched its original source.
-Stage the new directory of links and remove marked instructions through the existing `FileTransaction`.
-Commit approved copy migrations before external installation. Preserve those links if a later fetch fails, so partial updates remain retryable.
-Keep pinned installation behavior and the read-only, offline checker. Missing local links remain valid on clean checkouts.
-Reject legacy copies and incorrect links during checks. Do not follow linked parents outside the checkout.
+With generated copies, editing an instruction left Claude reading yesterday's version until someone ran sync. A locally edited copy posed a harder problem. Replacing it could destroy work, while leaving it beside the shared instructions could change what Claude discovered.
 
-The Tools contract owns mutation safety and command behavior. Existing transaction, installer, checker, and command tests provide the guards.
-Add migration fixtures for fresh setup, idempotence, conflicts, linked paths, updates, and rollback.
-Update active guidance and the monthly skill. Keep completed plans as historical evidence.
-As a separate commit, move the Linux bootstrap to `Tools/setup-linux.sh` and update its Codex caller and documentation.
-Remove the unused Cursor launcher. Preserve the bootstrap's executable body and validate the move with ShellCheck and source comparison.
-Run the affected Ruby suites, command contracts, real migration, checker, and whitespace checks.
-Review the complete change and obtain a fresh independent review before publishing in PR #499.
-No Swift architecture sketch or additional diagram applies to this synchronous filesystem change.
+## Which files Claude reads
 
-## Evidence and recovery
+The design used Anthropic's documentation for [native instruction discovery](https://code.claude.com/docs/en/memory) and [linked skill folders](https://code.claude.com/docs/en/skills#choose-where-skills-load). Instructions stay in `AGENTS.md`. Claude still looks for project skills under `.claude/skills/`, so sync creates an untracked relative link for each installed folder in `.agents/skills/`. Editing the canonical skill then updates what the link exposes immediately.
 
-Sources: [Anthropic instruction discovery](https://code.claude.com/docs/en/memory) and [symlinked skill folders](https://code.claude.com/docs/en/skills#choose-where-skills-load).
-Native instruction loading requires Claude Code 2.1.277+ with its built-in AGENTS plugin enabled. Current releases avoid earlier provider exceptions.
-Local Claude instructions can suppress native discovery under the default selection mode. Preserve these files and explain the condition.
-Offline checks establish paths and content, not live model loading.
+The [maintenance guide](../../.agents/references/agent-maintenance.md) records native support from Claude Code 2.1.277 with its built-in AGENTS plugin enabled. It recommends 2.1.281 or newer to avoid early exceptions. Local Claude instructions, including ancestor files, can suppress discovery under the default setting. Sync preserves manual instructions and warns about that possibility. Anyone keeping both formats can select both in project settings and inspect loaded files with `/context all`.
 
-Migration implementation and focused checks pass: 54 Ruby tests with 396 assertions, 2 CLI contract tests with 130 assertions, and 33 CI tests.
-The Ruby selection covers agent_files, agent_markdown, agent_guidance, agent_compatibility, agent_skill, agent_skill_installer, sync_agents, sync_agents_command, and file_transaction.
-The real checkout migration removed 57 generated instructions and created 18 skill links. A second sync made no changes.
-The checker passes for 57 instruction files and 13 owned skills, with a largest chain of 27,697 bytes.
-Independent review found three defects: interrupted updates blocked retries, nested `.claude/CLAUDE.md` files escaped warnings, and invalid action inputs triggered migration.
-Each is corrected with a regression. The author's check also found inconsistent handling of canonical asset symlinks. Sync and check now share source validation.
-The complete follow-up received independent re-review against `aaae5b0f8`. No actionable findings remain.
-The Linux bootstrap move preserves its executable body and mode. Its new path and Codex caller pass static inspection and pinned ShellCheck.
-Published in [PR #499](https://github.com/kyleve/Stuff/pull/499): migration `31e50ce0d` and bootstrap rename `90fa9ea7c`.
-The PR description contains the final behavior, review findings, and validation. The [naming comment received a reply](https://github.com/kyleve/Stuff/pull/499#discussion_r4576744748).
-Hosted CI is running. Live Claude loading, network installation, and Linux bootstrap execution are outside the verification scope.
-On a migration conflict, keep the originals and report the exact path for reconciliation.
-On apply failure, restore the prior directory and marked instructions. Preserve recovery material if rollback fails.
-Resume with PR feedback.
+## Why migration commits before an update
+
+Suppose an old Claude copy matches version A of a skill. If an update installs version B first, the old copy now differs. On retry the tool cannot tell whether someone edited that copy. [AgentCompatibility](../../Tools/agent_compatibility.rb) checks while the old source is still available.
+
+1. Validate the requested action and inspect local paths before mutation. Linked parent directories, unknown skill entries, and copies with different contents or modes stop migration. Reconcile the reported path while the originals are intact.
+2. When old skill copies match, replace them with a staged directory of relative links before fetching updates. A later fetch failure leaves those links usable. Retry the failed installation under the [per-skill replacement guarantee](02-installation.md).
+3. After installation, validate the canonical tree and reconcile links with the installed skills. When there were no copies to migrate, this is the first time sync applies changes to Claude files.
+
+Each migration uses [FileTransaction](../../Tools/file_transaction.rb). Sync removes only old generated instructions identified by their first-line marker outside `.claude/`. It preserves handwritten instructions and instruction symlinks. If applying changes fails, the transaction restores the old directory and marked files. Keep recovery material if rollback fails.
+
+The offline checker tolerates absent local links on a clean checkout. It rejects legacy copies and incorrect links. It cannot inspect outside ancestors, user settings, or the installed Claude version.
+
+## What testing caught
+
+[Migration fixtures](../../Tools/Tests/agent_compatibility_test.rb) cover fresh setup, matching binary copies, conflicting edits, linked paths, and rollback. Independent review found three more cases. Interrupted multi-skill updates needed a safe retry, nested `.claude/CLAUDE.md` files needed warnings, and invalid action inputs had to fail before migration. [Sync](../../Tools/Tests/sync_agents_test.rb) and [command](../../Tools/Tests/sync_agents_command_test.rb) regressions cover the ordering. The author also aligned sync and check so both reject symlinks in canonical skill assets.
+
+The real migration removed 57 marked instruction copies and created 18 skill links. A second sync changed nothing. The checker passed for 57 instructions and 13 owned skills, with a largest chain of 27,697 bytes. The link count included external installations present then.
+
+The Ruby file inventory, Markdown, guidance, compatibility, skill, installer, sync, command, and transaction suites passed 54 tests and 396 assertions. Public command contracts passed 2 tests and 130 assertions. The Python CI suites passed 33 tests. Independent re-review found no remaining actionable issue. These checks did not exercise live Claude loading or a network install during migration.
+
+## The Linux setup script also had a retired owner
+
+In a [review comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763), the user pointed out that Cursor was no longer used. The separate rename moved the bootstrap to [Tools/setup-linux.sh](../../Tools/setup-linux.sh), updated the [Codex caller](../../.codex/environments/environment.toml), and removed the unused launcher. Source comparison confirmed the executable body and mode survived. Pinned ShellCheck and static inspection passed. This review did not execute the Linux bootstrap.
+
+[PR #499](https://github.com/kyleve/Stuff/pull/499) merged the migration (`31e50ce0d`) and rename (`90fa9ea7c`). The [review reply](https://github.com/kyleve/Stuff/pull/499#discussion_r4576744748) records the rename. No implementation remains. An older checkout with generated files can use ordinary `./sync-agents` to migrate.

@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// One calendar-proportional ribbon track, either combining every region into
 /// per-day lanes or isolating one region for a non-color presentation.

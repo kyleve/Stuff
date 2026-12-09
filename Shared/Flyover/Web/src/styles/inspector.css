@@ -238,6 +238,8 @@
     .image-caption .capture-badge {
         border-color: rgb(255 255 255 / 12%);
         background: rgb(31 32 38 / 74%);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
     }
 
     .inspector-dock {

@@ -1,121 +1,80 @@
-# Complete and focused agent guidance
+# Keep repository instructions small enough to reach local rules
+
+An agent changing how Where saves a day needs to know that `CalendarDay.description` is for diagnostics. Saving that string as a key could break lookups when its formatting changes. At the start of this work, the repository's root instructions alone took 52,692 bytes. That exceeded the 32 KiB project limit described in the [instruction discovery guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md). Adding the rule at the end of a longer chain would do little good if the reader never reached it.
+
+Today the [WhereCore contract](../../Where/WhereCore/AGENTS.md) directs anyone working on day keys, including callers and tests, to the [day rules](../../Where/WhereCore/Sources/Days/AGENTS.md). Someone changing an unrelated feature can skip those details. The same principle guides the skills. Each entry point says when to read the more specific instructions.
 
 ## Planning checkpoint
 
-- Updated: 2026-11-14; baseline `b629d56ac`.
-- Operation: remove duplication and unnecessary detail from guidance loaded together, as requested by the user.
-- Scope: all repository instruction chains; offline validation only.
-- Stage: deliverables 01–07 are complete and published in PR #499.
-- Completed: original implementation, relocation verification, installer repair, offline validation, CI enforcement, focused checks, independent static review, reusable maintenance skill, and monthly schedule.
-- Pending: no remaining guidance work. Linear linking remains unavailable.
-- Next action: PR review; the active monthly audit checks future growth.
-- Publication: user explicitly approved public publication on 2026-11-14. [PR #499](https://github.com/kyleve/Stuff/pull/499) is open and ready for review.
-- Linear: duplicate lookup failed because the local CLI has no usable credentials. Issue search and linking remain unsent.
+All seven plans shipped in [PR #499](https://github.com/kyleve/Stuff/pull/499), merged as [`c954dd31e`](https://github.com/kyleve/Stuff/commit/c954dd31e00b85b7a473ec341d193e188106867e). The user first requested complete coverage with offline checks, then asked for recurring maintenance, shared Claude instructions, and less repetition across files read together.
+
+On 2026-12-02 we reconciled this record with merged history and `e7f6b738b`. No implementation or PR review remains in this series. Future audits use [04](04-monthly-maintenance.md).
+
+The original Linear lookup lacked credentials and the record contains no linked issue. If issue tracking needs reconciliation, search the Stuff team under the [backlog policy](../../BACKLOG.md) before creating or closing anything.
+
+## How much guidance fits?
+
+A chain combines the selected instructions from the repository root down to a directory. The checker counts UTF-8 bytes, including two newline bytes between files. The chain limit leaves 4 KiB below the original default. A skill entry point has its own limit. References read for a particular task do not count toward the chain.
+
+| Repository measure | Initial study `b629d56ac` | Merged #499 | Checked `e7f6b738b` | Limit |
+| --- | ---: | ---: | ---: | ---: |
+| Root bytes | 52,692 | 5,946 | 6,319 | 8,192 |
+| Largest chain in bytes | 99,292 | 24,315 | 24,817 | 28,672 |
+| Largest owned skill entry in bytes | 28,934 | 10,188 | 7,855 | 12,288 |
+| Instruction files | 40 | 57 | 57 | |
+
+The largest chain ran through WhereUI in the study and InstallerKit's Site directory in the later check. Both `github-workflow` and `building-ui` exceeded the skill limit at the start. Splitting files explains how instruction counts could rise as chains shrank.
+
+The user also wanted less total text to maintain. Against its actual parent, #499 removed **30,043 bytes and 491 lines** across the guidance inventory. [07 explains the different comparisons](07-loaded-duplication.md).
+
+The [skill authoring guide](https://learn.chatgpt.com/docs/build-skills) informed the split. As the [evaluation guide](https://developers.openai.com/blog/eval-skills) explains, a structural check can establish which inputs are available. Whether an agent chooses a skill or performs better would need separate evidence.
 
 ## Outcome and requirements
 
-| Story | Requirement | Deliverable |
+The first three plans established the rules, repaired installed skills, and made the checks repeatable. Plans 04–07 followed requests during review. The links are in execution order. Each plan records its own evidence and dependencies.
+
+| Plan | What the user needed | Acceptance |
 | --- | --- | --- |
-| US-01: Agents receive all applicable instructions. | R-01: Root <= 8 KiB; every project chain <= 28 KiB; preserve requirements and exceptions. | [01](01-guidance.md) |
-| US-02: Agents load relevant skill detail. | R-02: Repo-owned skill entry points <= 12 KiB; explicit routes; stable names and invocation policies. | [01](01-guidance.md) |
-| US-03: Maintainers get one valid installed skill. | R-03: Repair duplicate packaging at the same revision; validate before transactional replacement. | [02](02-installation.md) |
-| US-04: Invalid guidance fails repository checks. | R-04: Read-only offline validation of budgets, discovery inputs, and links; CI covers documentation-only changes. Q-08 replaces mirror checks with compatibility checks. | [03](03-validation.md), [06](06-native-claude.md) |
-| US-05: Guidance stays focused as the repository grows. | R-05: Reusable normalization skill and a monthly scheduled audit using the existing guards. | [04](04-monthly-maintenance.md) |
-| US-06: Claude uses the same guidance source. | R-06: Native AGENTS.md loading and linked skills replace copies, with migration that preserves unrecognized local content. | [06](06-native-claude.md) |
+| [01. Move rules to their owners](01-guidance.md) | US-01. Reach local instructions. US-02. Read relevant skill detail. | R-01. Every root and chain fits its limit with exceptions intact. R-02. Owned entries fit, keep their names and invocation policies, and explain when to read references. |
+| [02. Repair installed skills](02-installation.md) | US-03. Get one valid copy of a pinned skill. | R-03. Repair duplicate packaging at the same revision and preserve the previous installation on failure. |
+| [03. Check guidance in CI](03-validation.md) | US-04. Catch broken instructions even in a documentation PR. | R-04. Check budgets, discovery, and links offline without modifying the checkout. Plan 06 updates what counts as valid Claude setup. |
+| [04. Audit monthly](04-monthly-maintenance.md) | US-05. Catch growth and duplication over time. | R-05. Schedule a reusable audit that uses the existing checks. |
+| [05. Consolidate repeated rules](05-deduplication.md) | Keep exceptions visible after moving text. | Preserve R-01 through R-05 and fix routes from the PR template. |
+| [06. Share instructions with Claude](06-native-claude.md) | US-06. Edit guidance in one place. | R-06. Read shared instructions, link skill directories, and preserve unrecognized local content during migration. |
+| [07. Remove repetition across common tasks](07-loaded-duplication.md) | Reduce the total amount a maintainer has to keep consistent. | Preserve R-01 through R-06 and show where each remaining obligation lives. |
 
 ## Exclusions
 
-- X-01: No app APIs, behavior, rendering, or Swift code changes.
-- X-02: No live model evaluations, model credentials, or claims of improved skill activation.
-- X-03: No higher Codex loading limit, external revision upgrades, or weakened engineering/publication policies.
-- X-04: No generated Claude files in Git and no second backlog.
-
-## Discovery and evidence
-
-The baseline has 40 tracked instruction files. Root instructions occupy 52,692 bytes.
-The largest observed chain is 99,292 bytes with separators, through WhereUI.
-GitHub workflow and building-ui entry points exceed the selected skill budget.
-The pinned Swift Testing package includes a nested Claude plugin variant in addition to its standalone entry point.
-The current install command skips every existing root `SKILL.md`, even with that duplicate layout.
-The current CI documentation shortcut skips the required lint job.
-
-[OpenAI instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md) documents a default 32 KiB project limit.
-[Skill guidance](https://learn.chatgpt.com/docs/build-skills) supports focused entry points and conditional references.
-[Evaluation guidance](https://developers.openai.com/blog/eval-skills) distinguishes structural checks from behavioral evidence.
+- **X-01.** Leave Swift, app APIs, rendering, and behavior unchanged.
+- **X-02.** Use offline validation. Exclude model credentials, live evaluations, and claims about improved activation.
+- **X-03.** Keep Codex loading limits, external revisions, and engineering and publication policies intact.
+- **X-04.** Keep generated Claude files out of Git. Linear remains the only backlog.
 
 ## Shared decisions and questions
 
-| ID | Status | Decision and source | Integration |
-| --- | --- | --- | --- |
-| Q-01 | closed | User selected all instruction chains on 2026-11-14. | R-01 and deliverables 01/03 |
-| Q-02 | closed | User selected offline checks only on 2026-11-14. | R-04 and X-02 |
-| Q-03 | closed | User approved the proposed plan and requested implementation. | Deliverables 01–03 and this checkpoint |
-| Q-04 | closed | User explicitly approved public publication on 2026-11-14. | PR #499 |
-| Q-05 | closed | User requested reusable monthly normalization and selected fresh Stuff tasks. | Deliverable 04 |
-| Q-06 | closed | User explicitly approved monthly fresh tasks at the proposed cadence and PRs for fixes, without merging. | Active automation normalize-agent-guidance; deliverable 04 |
-| Q-07 | closed | User approved the independent review's focused cleanup on 2026-11-14. Preserve requirements, checks, and audit evidence. | Deliverable 05; CI-test rewrite excluded |
-| Q-08 | closed | User requested guidance and script changes to stop separate Claude copies. Anthropic documents native AGENTS.md and symlinked skill folders. | R-04/R-06 and deliverable 06; earlier mirror behavior is superseded |
-| Q-09 | closed | The [user's PR comment](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763) requests renaming the Linux bootstrap because Cursor is no longer used. | Deliverable 06 moves the script and its Codex caller, then removes the unused launcher |
-| Q-10 | closed | User clarified that net maintained content is the concern, and requested removal of duplicates, including statements repeated when guidance loads together. | Deliverable 07 preserves useful contracts while deleting redundant and verified stale detail |
+The user made these decisions during implementation and review on 2026-11-14. All ten questions are closed.
 
-Preserve complete existing sections or invariant bullets when moving them. Record their new owners in the [relocation map](relocations.md).
-Use source-scoped instruction files for subsystem invariants and conditional references for procedures or measurement history.
-Use the existing FileTransaction for staged external-skill replacement.
-Keep clean documentation PRs on the Linux fast path; repeat the validator in required lint so classification failure cannot conceal it.
+| ID | User decision and effect |
+| --- | --- |
+| Q-01 | Cover every instruction chain, including directories outside Where. Plans 01 and 03 use that scope. |
+| Q-02 | Restrict evaluation to offline checks. This sets R-04 and X-02. |
+| Q-03 | Approve the initial design and authorize implementation of 01–03. |
+| Q-04 | Explicitly approve public publication after the initial approval check blocked it. The branch reached #499 over SSH because OAuth lacked workflow scope. |
+| Q-05 | Reuse the audit in fresh Stuff project tasks. Plan 04 keeps its procedure in a skill. |
+| Q-06 | Approve the monthly cadence and reviewable PRs for supported fixes. The task must leave them open. |
+| Q-07 | Accept the independent review's focused cleanup in 05. Preserve evidence and leave CI expression tests intact. |
+| Q-08 | Stop maintaining separate Claude copies. Plan 06 replaces the earlier mirror checks under R-04 and adds R-06. |
+| Q-09 | [Rename the Linux bootstrap](https://github.com/kyleve/Stuff/pull/499#discussion_r4576693763) because Cursor was retired. Plan 06 updates its caller too. |
+| Q-10 | Count all maintained guidance and remove rules repeated across files commonly read together. Plan 07 reports both totals and retained owners. |
 
 ## Shared contracts and recovery
 
-Read the root repository contract, the Tools contract for command changes, and the guidance-authoring contract.
-Use planning, skill-creator, running-tests, code-review, and github-workflow as applicable.
-Deliverables 01–05 used generated mirrors. Deliverable 06 replaces them with native instructions and skill links.
-The validator reads canonical inputs and local compatibility state, then returns diagnostics and an exit status.
-External installation flows from the pinned package through exclusions and validation to staged FileTransaction replacement, then skill-link setup.
-No Swift API, actor, or app ownership changes are part of these deliverables.
+For current behavior, start with [guidance ownership](../../.agents/AGENTS.md), [installation and discovery](../../.agents/references/agent-maintenance.md), and the [tool contract](../../Tools/README.md#agent-guidance-tools). Plans 01–05 mention generated copies because that was how Claude worked during those steps. Running sync now migrates those copies.
 
-Use the relocation map for incomplete documentation moves. Keep work on the feature branch.
-Installer failures must retain the prior installation. If rollback fails, preserve transaction recovery material.
-Resume from the recorded pending step and repeat only invalidated checks.
-
-## Execution order and planning horizon
-
-1. [01 — Guidance](01-guidance.md): restructure instructions and skills, update links, synchronize mirrors.
-2. [02 — Installation](02-installation.md): exclusions, layout repair, transactional installation, focused tests.
-3. [03 — Validation](03-validation.md): read-only checker, deterministic tests, and CI integration.
-4. [04 — Monthly maintenance](04-monthly-maintenance.md): follow-up requested after publication; reusable skill and schedule.
-5. [05 — Deduplication](05-deduplication.md): remove confirmed repetition and repair PR-template routes.
-6. [06 — Native Claude discovery](06-native-claude.md): retire generated instruction copies and replace skill copies with links.
-7. [07 — Loaded duplication](07-loaded-duplication.md): remove repeated rules and unnecessary detail across common task contexts.
-
-The original three deliverables were specified together because their interfaces and dependencies were established. Deliverable 04 records the later user request.
-Each deliverable lands as a verified commit on the same feature branch.
+For a disputed deletion, use the [relocation map](relocations.md) to recover the original rule and follow the later consolidations before restoring it. For an interrupted installation, check which migration or skill replacement already committed. Retry after reconciling conflicting local files. Preserve recovery material if rollback itself failed.
 
 ## Plan review
 
-Reviewed 2026-11-14 against `b629d56ac` and the user-approved chat plan.
-Requirements, exclusions, dependencies, and acceptance conditions agree.
-No unresolved technical decision blocks execution. Linear linking remains unavailable.
-This is documentation and synchronous tooling work; no Swift architecture sketch is applicable.
-The numbered plans describe the file and command flows directly; an additional diagram would duplicate those short flows.
-Deliverable 05 was reviewed against `a650676ba`: its bounded cleanup preserves R-01 through R-05 and all exclusions.
-The independent size review and subsequent source check identified its edits. No unresolved decision blocks execution.
-Deliverable 06 was reviewed against `aaae5b0f8` and current Anthropic documentation. Its migration, contracts, and acceptance conditions agree.
-Deliverable 07 was reviewed against `6a52313e8`: its scope is guidance reduction, with retained owners and existing structural checks as acceptance evidence.
+The original review used the user-approved design and `b629d56ac`. [03](03-validation.md) records the independent review of the first three changes. [04](04-monthly-maintenance.md) records the separate review of the skill and schedule. The later reviews compared 05 with `a650676ba`, 06 with `aaae5b0f8`, and 07 with `6a52313e8`. Each plan records corrections and verification limits.
 
-## Review and delivery
-
-Implementation PR: [#499](https://github.com/kyleve/Stuff/pull/499), ready for review.
-Review focus: preserved requirements, installer rollback, byte accounting, Markdown parsing, and documentation-only CI failure propagation.
-A fresh static subagent review is complete. Findings, corrections, coverage, and remaining validation limits are recorded in [03](03-validation.md).
-The follow-up review and its corrections are recorded in [05](05-deduplication.md). No actionable findings remain in the reviewed scope.
-The native Claude migration and bootstrap review are recorded in [06](06-native-claude.md), including four corrected failure cases and regression evidence.
-The loaded-guidance reduction and two corrected review findings are recorded in [07](07-loaded-duplication.md).
-These reviews were not live skill evaluations.
-
-## Outcome
-
-R-01 through R-04 are implemented, verified, and published in [PR #499](https://github.com/kyleve/Stuff/pull/499).
-The newer main-branch Device Layout Lab invariant is preserved in its scoped owner. Native files remain identical to main.
-Deliverables 01–07 are complete. The retained-owner map and measured guidance reduction are recorded in [07](07-loaded-duplication.md).
-The normalization skill is implemented and verified; its monthly schedule is active with explicit user approval.
-The earlier automatic-review publication blocker was resolved by explicit user approval. Publication used the existing SSH credential because the OAuth credential lacked workflow scope.
-The full requirements, decisions, execution order, and review record were restored in deliverable 04 after an earlier publication update truncated this overview.
+The December check compared merged files, tests, CI conditions, and the local schedule with those records. `mise exec ruby -- ./sync-agents --check` passed for 57 instructions and 13 owned skills. [PR #507](https://github.com/kyleve/Stuff/pull/507) and other later edits changed the inventory again. The measurements above identify their revisions so later audits can choose a consistent baseline.

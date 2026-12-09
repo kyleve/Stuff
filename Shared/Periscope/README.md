@@ -23,7 +23,7 @@ It ships in no target and no CI job.
 ## Build & test
 
 Libraries are declared in the root [`Package.swift`](../../Package.swift).
-Their hosted test bundles are in [`Project.swift`](../../Project.swift).
+Their hosted test bundles are in [`Tests/Project.swift`](../../Tests/Project.swift).
 Run `./test PeriscopeMacrosTests` for the host macro suite.
 Run `./test PeriscopeCoreTests`, `./test PeriscopeUITests`, or `./test PeriscopeToolsTests` for the hosted suites.
 

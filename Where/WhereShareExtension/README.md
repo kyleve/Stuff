@@ -24,7 +24,7 @@ Host app Share sheet
 - **`SharedItemLoader`** takes one attachment per `NSItemProvider` that yields bytes (so a multi-item share — the activation rule allows up to 20 — keeps them all), preferring the most preview-friendly representation each registered: PDF → image → concrete file (`.pkpass`, `.eml`, …) → text → URL (kept as its string). A share with nothing loadable still composes as a metadata-only note, with whatever reason the provider gave logged as a warning. The whole load is one Periscope span, since it is what the wait between tapping Share and seeing the compose form is spent on.
 - **`ShareEvidenceModel`** holds the editable fields, classifies each attachment with [`EvidenceContentType.classify`](../WhereCore/Sources/Evidence/EvidenceContentType+Classify.swift), and persists one `Evidence` per attachment (all sharing the form's kind/date/note) in a single transaction.
 - **`ShareEvidenceView`** is the compose form.
-  Kind names/symbols reuse WhereUI's public `EvidenceKind` presentation helpers so they read identically to the in-app "Add evidence" sheet.
+  Kind names/symbols reuse WherePresentation's public `EvidenceKind` presentation helpers so they read identically to the in-app "Add evidence" sheet.
   Extension-only chrome resolves through this target's own catalog via its generated symbols (`String(localized: .shareTitle)`).
 
 ## Why write to the store directly
@@ -42,10 +42,10 @@ The app's CloudKit container picks the write up from the shared store's history.
 ## Installation
 
 `WhereShareExtension` is a Tuist app-extension target in
-[`Project.swift`](../../Project.swift), with a bundle ID and App Group selected
+[`Apps/Project.swift`](../../Apps/Project.swift), with a bundle ID and App Group selected
 by the Where audience (Development is isolated; Beta and App Store share the
 production family),
-depending on **WhereCore**, **WhereUI**, and **PeriscopeCore**. The main **Where** app
+depending on **WhereCore**, **WherePresentation**, and **PeriscopeCore**. The main **Where** app
 embeds the extension with the same audience-selected App Group entitlement so
 both processes open the same SwiftData store.
 

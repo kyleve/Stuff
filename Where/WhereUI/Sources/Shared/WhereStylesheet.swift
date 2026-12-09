@@ -3,6 +3,8 @@ import BroadwayUI
 import CoreGraphics
 import SwiftUI
 import WhereCore
+import WherePresentation
+import WhereWidgetUI
 
 /// The Where app's design tokens, resolved as a Broadway ``BStylesheet``.
 ///
@@ -67,6 +69,14 @@ struct WhereStylesheet: BStylesheet {
             adaptivePane.panes = .multiple
         }
 
+        let pickerIconSize = BScaledDimension.value(
+            regionPicker.icon.size,
+            relativeTo: .body,
+            category: traits.contentSizeCategory,
+        )
+        // At accessibility sizes the native toggle reserves a narrow label column.
+        regionPicker.icon.size = min(pickerIconSize, 48)
+
         developerOverlay.launcher.diameter = BScaledDimension.value(
             developerOverlay.launcher.diameter,
             relativeTo: .title2,
@@ -128,6 +138,7 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            regionPicker.backgroundDarkening = 0.25
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
             plannedStayWarningStamp.ink = .increasedContrast
@@ -1098,7 +1109,9 @@ extension WhereStylesheet {
             static let standard = RegionShape(
                 watermark: .init(
                     center: CGPoint(x: 0.7, y: 0.57),
-                    extent: CGSize(width: 0.72, height: 0.78),
+                    // The Azores put mainland Portugal at the far right of its bounds.
+                    // Keep even a width-limited watermark inside the card at this center and scale.
+                    extent: CGSize(width: 0.64, height: 0.78),
                     scale: 0.88,
                     fillOpacity: 0.13,
                     stroke: .init(opacity: 0.28, width: 1.5),
@@ -1867,7 +1880,17 @@ extension WhereStylesheet {
     /// Selection motion for the primary-region picker, plus the swatches
     /// and glyph tiles in the appearance editor.
     struct RegionPickerStyle: Equatable {
-        // Picker artwork stays inside fixed, tappable tiles at every text size.
+        var icon = RowIconStyle()
+        var backgroundDarkening: Double = 0
+        var silhouette = CardStyle.RegionShape.Artwork(
+            center: CGPoint(x: 0.5, y: 0.5),
+            extent: CGSize(width: 1, height: 1),
+            scale: 0.72,
+            fillOpacity: 1,
+            stroke: .init(opacity: 1, width: 0.5),
+        )
+
+        // Appearance editor tiles stay fixed at every text size.
         var emojiFontSize: CGFloat = 22
         var symbolFontSize: CGFloat = 20
         var selectionAnimation: Animation? = .smooth(duration: 0.4)
@@ -2106,15 +2129,9 @@ extension WhereStylesheet {
     struct Typography: Equatable {
         /// The oversized SF Symbol at the top of each onboarding page.
         var onboardingIcon: Font
-        /// The serif region name on the Today widget's single-region hero.
-        var widgetHeroRegion: Font
-        /// The rounded, bold day-count number on the Year Totals widget.
-        var widgetTotalNumber: Font
 
         static let standard = Typography(
             onboardingIcon: .system(size: 72),
-            widgetHeroRegion: .system(.headline, design: .serif).weight(.semibold),
-            widgetTotalNumber: .system(.body, design: .rounded, weight: .bold),
         )
     }
 }
@@ -2222,34 +2239,34 @@ extension WhereStylesheet {
     }
 }
 
-// MARK: - Settings
+// MARK: - List icons and Settings
 
 extension WhereStylesheet {
+    struct RowIconStyle: Equatable {
+        private static let standardSize: CGFloat = 29
+        var size = standardSize
+
+        var shape: RoundedRectangle {
+            RoundedRectangle(cornerRadius: size * 7 / Self.standardSize, style: .continuous)
+        }
+    }
+
     /// Appearance and resolved motion for the Settings list. Per-section icon
     /// colors live on `SettingsDestination`; semantic system roles stay inline.
     struct SettingsStyle: Equatable {
         var iconForeground = Color.white
-        /// Edge of the colored rounded-square icon chip on each top-level row.
-        var iconSize: CGFloat
-        /// Corner radius of that chip (continuous corners for the squircle look).
-        var iconCornerRadius: CGFloat
+        var icon = RowIconStyle()
         /// Point size of the SF Symbol glyph inside the chip.
         var iconSymbolSize: CGFloat
         /// The animation used for both the scroll and the flash fade.
         var flashAnimation: Animation?
         /// How long the row stays highlighted before it fades back.
         var flashDuration: Duration
-        /// A short wait after the push lands before scrolling, so the row is laid
-        /// out and the scroll reliably lands on it.
-        var scrollSettleDelay: Duration
 
         static let standard = SettingsStyle(
-            iconSize: 29,
-            iconCornerRadius: 7,
             iconSymbolSize: 15,
             flashAnimation: .easeInOut(duration: 0.4),
             flashDuration: .seconds(1),
-            scrollSettleDelay: .milliseconds(350),
         )
     }
 }
@@ -2776,10 +2793,6 @@ enum WhereThemes {
     }
 }
 
-extension WhereTheme: BTheme {
-    public static let defaultValue = WhereTheme.standard
-}
-
 // MARK: - Root
 
 extension View {
@@ -2787,22 +2800,10 @@ extension View {
     /// ``WhereThemes`` — so descendants resolve `@Environment(\.stylesheet)`
     /// against real traits rather than ``WhereStylesheet/default``.
     ///
-    /// Applied once at the app root (`RootView`) and, crucially, by the widget
-    /// extension: `WhereWidgets` has no other Broadway root, so without this its
-    /// views would fall back to `default` and lose the trait-aware tokens (bigger
-    /// day-grid tap targets, flattened card glow under Reduce Transparency).
+    /// Also seeds `\.regionStyles` for the app's region cards, calendar, widget
+    /// gallery, and intent snippets. Apps pass the live resolver from their
+    /// session. Standalone previews can use the default region appearances.
     ///
-    /// Lives here (not called as `broadwayRoot` at each site) so callers only
-    /// need to import `WhereUI`: `WhereWidgets` must not link `BroadwayUI`
-    /// directly — it already gets it through `WhereUI`, and a second copy would
-    /// split Broadway's type-keyed environment metadata (see the root
-    /// `AGENTS.md` "Targets" note).
-    ///
-    /// Also seeds `\.regionStyles` so descendants resolve per-region looks
-    /// (`region` cards, calendar dots, widgets, snippets) from one place. The app
-    /// passes `WhereSession`'s live resolver, the widget process one built from
-    /// its `WidgetSnapshot`, and intents one from their services; the default
-    /// empty resolver yields fallback looks (previews, the region-map viewer).
     /// The root reuses an injected region-outline `Path` cache, or owns one
     /// when none is supplied. Nested roots share render artifacts with their
     /// parent without a process-global UI singleton.

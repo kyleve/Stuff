@@ -9,13 +9,13 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 
 ## Scope & dependencies
 
-- **Tuist app-extension target** ([`Project.swift`](../../Project.swift), with
+- **Tuist app-extension target** ([`Apps/Project.swift`](../../Apps/Project.swift), with
   an audience-specific bundle ID and App Group), depending on **WhereCore**,
-  **WhereUI**, **PeriscopeCore**, and **SFSafeSymbols**. Embedded by the **Where**
+  **WherePresentation**, **PeriscopeCore**, and **SFSafeSymbols**. Embedded by the **Where**
   app. Logs via the `WhereLog` facade (typed `ShareExtensionLog` events); as a
   separate process its
   `Periscope.shared` is OSLog-only (no store).
-- Presentation reuses WhereUI's public `EvidenceKind.symbol`/`displayName`.
+- Presentation reuses WherePresentation's public `EvidenceKind.symbol`/`displayName`.
   Only extension chrome lives in this target's catalog. Reference it through its
   generated `LocalizedStringResource` symbols.
 - No test bundle. The store write contract is covered from **WhereCore** store

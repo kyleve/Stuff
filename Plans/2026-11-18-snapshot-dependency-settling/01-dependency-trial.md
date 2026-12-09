@@ -1,49 +1,65 @@
 # Test the current snapshot releases
 
-Status: complete. Requirements: [R-01 and R-02](README.md#scope-and-questions). The timed runs used the published tracing implementation from [PR 524](https://github.com/kyleve/Stuff/pull/524). The accepted updates are in [PR 539](https://github.com/kyleve/Stuff/pull/539).
+Status: complete. This was the first step for [R-01, R-02 and X-01](README.md#scope-and-questions). The [annotation refresh](02-annotation-refresh.md) records the versions that ultimately merged.
 
-1. Compare tagged changes with the calls made by SnapshotKitTesting. Check the versions Xcode actually built for both treatments.
-2. Run Settings, Developer Overlay, Planning Region Picker and the Installer Update Failure Card serially on the same simulator. Enable timings and pixel review and disable recording. These fixtures cover intrinsic measurement, native chrome, delayed content, accessibility annotations and a small component.
-3. Test both latest stable releases together. If a new annotation design changes reference pixels, isolate the maintenance update that retains the existing design. Keep usable bug fixes if they pass compatibility checks. Regenerate attribution for accepted packages and check full image coverage before retaining a shared rendering change.
-4. Compare measurement and content settling, retries and visual differences separately from accessibility parsing and reference comparison. Repeat a matched treatment before attributing a speedup. Document a negative result if the package code and run do not support a settling improvement.
-
-Restore rejected pins after each trial. Keep the analysis and accepted package updates together on the independent branch.
-
-The fixed-reference trial exposed the regression addressed by Cash App's [tiled accessibility fix](https://github.com/cashapp/AccessibilitySnapshot/pull/357). In the 3,426-point Day Relabel screen, the reference collapses the numbered highlights at the origin, while the maintenance release places them on the controls. The paired ordinary view still passes. Record only this verified correction in a separate run, repeat its assertion, and leave all other references in place.
+A faster test can mean several things. The view might become ready sooner, the accessibility parser might spend less time labeling it, or the comparison might finish faster. Only the first would let us take the picture earlier. We checked which stage each package could affect, then timed the waits separately.
 
 ## Upstream and local ownership
 
-The original build used swift-snapshot-testing 1.19.3 and AccessibilitySnapshot 0.12.0. The latest stable tags checked on November 18 were 1.19.7 and 0.13.1. The build log for each run confirms the actual Xcode resolution.
+[SnapshotKitTesting](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) owns the order of operations. When a view needs sizing, we can wait for it to settle before measuring. The ordinary capture then waits at the final size. Our [UIKit loop](../../Shared/SnapshotKitTesting/Sources/SnapshotRenderingSupport.swift) lays out the view, draws it and checks for stable pixels. Its default minimum wait is 250 ms.
 
-- Point-Free changed recording API deprecations, assertion diagnostics, watchOS compilation and perceptual comparison on macOS 27. Our capture pipeline invokes the package to compare and record a finished image. [Changes from 1.19.3 to 1.19.7](https://github.com/pointfreeco/swift-snapshot-testing/compare/1.19.3...1.19.7) · [Local comparison](../../Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift)
-- Cash App restored the view hierarchy after tiled drawing in 0.12.1. Version 0.13 moved accessibility badges and changed legend sizing. We instantiate that SwiftUI annotation renderer. The cutoff remains 2,000 points in either dimension. [Renderer changes](https://github.com/cashapp/AccessibilitySnapshot/compare/0.12.0...0.13.1) · [Local wrapper](../../Shared/SnapshotKitTesting/Sources/AccessibilitySnapshotViewController.swift)
-- Our own UIKit loop performs the layout, hierarchy draw and pixel stability check, including the 250 ms floor. Annotated views run Cash App's parser after the content settles. A raised floor can request a preliminary parse and a separate preparation settle. Neither release adds a completion signal for these waits. [Settle loop](../../Shared/SnapshotKitTesting/Sources/SnapshotRenderingSupport.swift) · [Capture stages](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift)
+The two packages enter later in that sequence.
+
+- Our [accessibility wrapper](../../Shared/SnapshotKitTesting/Sources/AccessibilitySnapshotViewController.swift) calls Cash App's parser after content settles. A fixture with a raised minimum can also get a preliminary parse and a separate preparation wait. [AccessibilitySnapshot 0.12.1](https://github.com/cashapp/AccessibilitySnapshot/pull/357) restores the view hierarchy after tiled drawing, which applies when either dimension exceeds 2,000 points. [The 0.13 series](https://github.com/cashapp/AccessibilitySnapshot/compare/0.12.0...0.13.1) also moves the numbered badges and resizes the legend.
+- Our [reference assertion](../../Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift) gives Point-Free a finished image to compare or record. [Changes from 1.19.3 to 1.19.7](https://github.com/pointfreeco/swift-snapshot-testing/compare/1.19.3...1.19.7) cover recording API deprecations, diagnostics, watchOS compilation and perceptual comparison on macOS 27.
+
+Neither package added a signal that our waits could use. We still measured the actual calls in case the cost of rendering changed.
 
 ## Compatibility evidence
 
-On the same iPhone 17 simulator and iOS 27.2, four suites produced 41 distinct captures, 42 tiles and 213,850,962 pixels per treatment. In each run the same 38 measurement calls and 41 content calls reached a settled verdict. The build and test commands used the four selectors in step 2 with `--timings --review --record never`.
+We ran Settings, Developer Overlay, Planning Region Picker and the Installer Update Failure Card serially on the same iPhone 17 simulator running iOS 27.2. These exercise content sizing, native chrome, delayed content, annotations and a small component. Each run used `--timings --review --record never`. Xcode's build logs confirmed the versions.
 
-Both latest packages together changed all five annotated images in the selected suites. The other 36 matched byte for byte. In the Installer card, the numbers visibly move from the left to the right edges of their highlighted controls. Settings and Planning Region Picker also changed. The assertions failed on five images across three suites. The failed run timed all 79 calls but is excluded from performance comparisons.
+| swift-snapshot-testing | AccessibilitySnapshot | Result against the original references |
+| --- | --- | --- |
+| 1.19.3 | 0.12.0 | The original pair provided the control. |
+| 1.19.7 | 0.13.1 | The latest stable pair on November 18 changed all five annotated images. The other 36 matched byte for byte. |
+| 1.19.7 | 0.12.1 | All 41 images matched byte for byte. We used this pair for the repeat timings. |
 
-The maintenance combination (1.19.7 and 0.12.1) matched all 41 original images byte for byte. The separate Day Relabel run exposed the tall-view fix. All seven other Day Relabel images matched; 11,116,006 of 22,737,852 pixels changed in its annotation. Two independent captures produced identical failure attachments. The newly recorded reference decodes to the same pixels as the first capture. The `--record failed` run updated exactly one LFS image.
+The failed assertions with 0.13.1 made sense on inspection. For example, the Installer card numbers moved from the left edges of controls to the right. Settings and Planning Region Picker changed too. We excluded this run from the speed comparison even though it recorded all 79 waits. Accepting those new images would have changed what the test compared.
 
 ## Timing result
 
-The four runs below used PR 524's tracing, the same simulator, fixtures and reference images. Each built its intended package versions and passed the four suites with 79 settled calls and byte-identical captures. Test-body time sums the four Swift Testing suite durations. Test-phase time includes launching the two bundles and Xcode's result handling.
+We used the per-call tracing at [`e479fa140`](https://github.com/kyleve/Stuff/commit/e479fa140eeb3c543697ffce2aa2fbc9f6cb0666) from [PR 524](https://github.com/kyleve/Stuff/pull/524). That PR closed without merging. The dependency update went directly to `main` in a separate PR.
 
-| Run | Measurement settle | Content settle | Total settle | Suite bodies | Test phase |
+Every run below passed with the same 41 captures, 42 tiles and 213,850,962 pixels. All 38 measurement waits and 41 final content waits reached stability. We ran the original pair again at the end to see how much timings could vary with the same packages.
+
+| Run, in order | Measurement wait | Content wait | Total wait | Suite bodies | Test phase |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Original packages, first run | 11.381 s | 11.828 s | 23.209 s | 31.294 s | 44.647 s |
-| Updated packages, first run | 11.272 s | 11.663 s | 22.934 s | 30.788 s | 46.512 s |
-| Updated packages, second run | 11.371 s | 11.599 s | 22.970 s | 30.728 s | 46.100 s |
-| Original packages, second run | 11.272 s | 11.646 s | 22.918 s | 30.763 s | 44.009 s |
+| Original, first | 11.381 s | 11.828 s | 23.209 s | 31.294 s | 44.647 s |
+| Maintenance, first | 11.272 s | 11.663 s | 22.934 s | 30.788 s | 46.512 s |
+| Maintenance, second | 11.371 s | 11.599 s | 22.970 s | 30.728 s | 46.100 s |
+| Original, second | 11.272 s | 11.646 s | 22.918 s | 30.763 s | 44.009 s |
 
-The 0.111 s difference between mean settle times is smaller than the 0.291 s spread between controls. The updated runs averaged 1.978 s longer across the entire test phase. The suite bodies differed by 0.271 s on average, in the opposite direction. These local runs do not support a settling or end-to-end speedup. The package update is justified by the tiled annotation fix.
+The maintenance pair averaged **0.111 seconds less waiting** across 41 captures. The two controls alone differed by **0.291 seconds**. Both maintenance runs fit inside that spread.
+
+The four Swift Testing suite bodies together averaged 0.271 seconds less on the maintenance pair. Including both bundle launches and Xcode result handling, the test phase averaged 1.978 seconds longer. These runs give no reliable evidence of a speedup.
+
+## Why we kept the update
+
+Day Relabel exposed a bug outside those four suites. Its 3,426-point view crossed the tiling threshold. The ordinary image looked right, but the old annotation crowded the accessibility highlights at the origin. With the hierarchy restored after drawing, the markers lined up with their controls.
+
+That correction changed 11,116,006 of 22,737,852 pixels in one annotation. The seven other Day Relabel images matched. Two independent attempts produced identical failure attachments. A separate `--record failed` run replaced only that LFS image, and its decoded pixels matched the first capture.
 
 ## Delivery checks
 
-The [implementation](https://github.com/kyleve/Stuff/commit/3d6b03b876a47283c948b2ea1d858aa112f9d20e) builds directly on `main` at `1678df612`. Both Xcode build logs resolve swift-snapshot-testing 1.19.7 and AccessibilitySnapshot 0.12.1.
+The [maintenance revision](https://github.com/kyleve/Stuff/commit/3d6b03b876a47283c948b2ea1d858aa112f9d20e) started from `main` at `1678df612`. SwiftPM changed just the two package pins. The regenerated attribution report changed the same two development-tool credits. Both Xcode builds resolved 1.19.7 and 0.12.1.
 
-- `./test --only SnapshotKitTestingTests` passed all 159 tests in 29 suites. Swift Testing recorded seven expected issues. The normal architecture and host checks passed.
-- `./test --no-generate --skip-architecture --skip-host-tests --snapshots --review --timings --record never` passed 80 tests and 979 captures in 768.419 seconds with zero retries. The Day Relabel suite matched all eight references byte for byte, including the corrected annotation. Across the suite, 171 comparisons reported different PNG bytes. Of those, 131 had differing pixels within the existing tolerances.
-- `./attribution --check`, `./swiftformat --lint Package.swift` and `git diff --check` passed. SwiftPM changed only the two selected pins. The generated report changed those two development-tool versions.
+| Check at that revision | Recorded result |
+| --- | --- |
+| `./test --only SnapshotKitTestingTests` | All 159 tests in 29 suites passed with seven expected issues. Architecture and host checks passed. |
+| `./test --no-generate --skip-architecture --skip-host-tests --snapshots --review --timings --record never` | All 80 tests and 979 captures passed in 768.419 seconds with zero retries. All eight Day Relabel images matched byte for byte. |
+| `./attribution --check`, `./swiftformat --lint Package.swift`, `git diff --check` | All passed. |
+
+Across the full run, 171 comparisons differed in encoded PNG bytes. Of those, 131 also differed in pixels within the existing tolerances. This wider check mattered because the 41 trial images alone had missed the tiled rendering bug.
+
+The maintenance revision was an intermediate result. [PR 539](https://github.com/kyleve/Stuff/pull/539) ultimately moved straight from 0.12.0 to 0.13.1 on `main` after the user reviewed the new annotations.

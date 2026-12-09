@@ -20,15 +20,15 @@ Share the draft comparison with Settings. Keep the local welcome preference in `
 
 ## When does Where save the draft?
 
-In onboarding, Continue carries the draft through the rest of device setup. Wait until Finish to save it. That leaves time for another phone to make an edit, or even replace the entire history while this person is deciding whether to record.
+In onboarding, Continue carries the draft through the rest of device setup. Where saves it at Finish. While the person decides whether to record or reviews location access, someone on the other phone could edit the list or replace the entire history.
 
 At Finish, check that Where still has access to the same account, store and generation that supplied the draft. Do this even if the person left every choice alone. If access has changed, discard the stale draft and repeat the import and read checks for the current history before letting setup finish.
 
-Settings makes the same check when the person taps Save. In both places, compare the final draft with the original. Undoing an edit leaves that field untouched. An unchanged draft performs zero region writes.
+Have Settings make the same check when the person taps Save. In both places, compare the final draft with the original. Undoing an edit leaves that field untouched. An unchanged draft performs zero region writes.
 
 ## What if the other phone edited the same choices?
 
-For each deliberate edit, compare the original value, requested value and latest stored value inside one transaction.
+In the write transaction, verify that the draft still belongs to the active history. For each deliberate edit, compare the original value, requested value and latest stored value.
 
 | What the store contains | What Save does |
 | --- | --- |
@@ -38,7 +38,7 @@ For each deliberate edit, compare the original value, requested value and latest
 
 In the example, only the color changes on B. Keep Ontario, the symbol from A, the saved order, unfamiliar rows and all other untouched fields. If the write fails, keep the draft and confirmed device consent, offer Retry and leave setup incomplete.
 
-Add the narrower write at the existing store transaction. Today `WhereServices.setPrimaryRegions` supplies the installation ID and keeps the previous author of a supplied, unchanged row. The final store write still deletes omitted rows. Attribute the changed New York row to B and leave Ontario’s author alone. Backup v11 records one author per region, so this case needs no separate authors for color and symbol. [Attributed store boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Concrete store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+Add the narrower write at the existing store transaction. Today `WhereServices.setPrimaryRegions` supplies the installation ID and keeps the previous author of a supplied, unchanged row. The final store write still deletes omitted rows. Attribute the changed New York row to B and leave Ontario’s author alone. The backup records one author per region, so this case needs no separate authors for color and symbol. [Attributed store boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) · [Concrete store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
 
 An actual deselection is a separate operation. Phase 02 implements it so both past and future visits still resolve to the removed region. Build the draft and Save after phase 00, and verify that removal behavior before shipping the editable picker to both phones. [02 · Retain deselected regions](02-retain-deselected-regions.md) · [photo onboarding #579](https://github.com/kyleve/Stuff/pull/579)
 
@@ -65,7 +65,9 @@ flowchart TD
 
 Use the same store when assembling the normal app services. For the first recorder, compatibility rules sometimes require confirming recording locally before Where can open the store. Keep that step, then resume the read. Permission, device registration and recording confirmation retain their existing owners. Exercise rejoin, recording-only setup, demo and headless launch as well as ordinary setup. [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/Guidance/launch.md) · [Compatibility](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift)
 
-Explicit backup restore has its own Merge and Replace operations. If photo onboarding lands, pass the same deliberate region edits into its transaction alongside approved history and the import receipt. Skipping photos or finishing with a clean region draft contributes zero region writes.
+Choosing a backup skips the picker. Keep Merge and Replace on that path. If Where asks for location access, the person must be able to review the result and continue before the import starts. [Restore and location flow](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift)
+
+If photo onboarding lands, pass the same deliberate region edits into its transaction alongside approved history and the import receipt. Skipping photos or finishing with a clean region draft contributes zero region writes.
 
 ## How to verify the change
 
@@ -77,13 +79,13 @@ Explicit backup restore has its own Merge and Replace operations. If photo onboa
 - Change the same color differently on A and B. Deliver A’s change before B saves and check the review path. A change still in transit when B saves needs its own two-store replay.
 - Leave the import unfinished, deliver a foreign success or throw during the read. Verify Retry. Fail a write separately, then try a lost acknowledgement. Retry should recheck access and preserve confirmed recording consent.
 - After Continue and before Finish, switch accounts, replace the store or reset history in separate runs. Repeat with an edited and an unchanged draft. Neither can complete setup against stale data. Verify zero writes from the old draft and a fresh read before the picker reopens.
-- Before rolling out removal in phase 02, remove Ontario, rebuild yesterday’s report and deliver a new GPS point there. Check both reports, both primary lists and the result after relaunch.
+- For the phase 02 rollout, remove Ontario, rebuild yesterday’s report and deliver a new GPS point there. Check both reports, both primary lists and the result after relaunch.
 
 ### Check what else the second phone can change
 
 **Device setup.** Give A a nickname and a recent recording check-in. An eligible A should influence B’s recommendation. Repeat with a stale check-in, removal, rejoin and compatibility lockout. A removed phone drops out of active recommendations. Only the permitted first-recorder confirmation can run before compatibility allows access. B can register and publish its own status. Check that region saves leave A’s profile and unrelated manual days, samples, corrections and their authors intact. [Recommendation](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift)
 
-**Backup recovery.** Try Merge and Replace with overlapping records. Interrupt B immediately after commit. Resume exactly once from its own receipt. Replace starts a new generation. Verify that a draft from the previous history or a skipped editor cannot write afterward. [Phase 04](04-backup-merge.md)
+**Backup recovery.** Try Merge and Replace with overlapping records. Verify that the skipped picker writes nothing. Exercise both the location review and a restore with recording off. Interrupt B immediately after commit. Resume exactly once from its own receipt. Replace starts a new generation. Verify that a draft from the previous history or a skipped editor cannot write afterward. [Phase 04](04-backup-merge.md)
 
 **Optional photo review.** Give A a conflicting day and a previously approved photo point. Show B the conflicts and preserve anything it did not approve. Exercise an explicit region edit, no edits, Skip and a lost acknowledgement. A clean draft should never raise a region conflict. Retry must recognize B’s receipt and avoid duplicating points or days. Skip writes no photo history. [Photo commit](https://github.com/kyleve/Stuff/pull/579)
 

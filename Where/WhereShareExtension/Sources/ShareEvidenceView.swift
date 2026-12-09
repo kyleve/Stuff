@@ -1,6 +1,6 @@
 import SwiftUI
 import WhereCore
-import WhereUI
+import WherePresentation
 
 /// The share-extension compose sheet: shows what was shared, lets the user pick
 /// a kind, set the capture date, and add a note, then saves a new `Evidence`

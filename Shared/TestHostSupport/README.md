@@ -7,7 +7,7 @@ It is the single, dependency-free home for the helpers that used to be duplicate
 
 Library product in the root [`Package.swift`](../../Package.swift) (`Shared/TestHostSupport/Sources`).
 It is **test-only**.
-Hosted test bundles depend on it (via the `unitTests` helper in [`Project.swift`](../../Project.swift)).
+Hosted test bundles depend on it (via the `unitTests` helper in [`Tests/Project.swift`](../../Tests/Project.swift)).
 The `StuffTestHost` app also links it so its `SceneDelegate` can mark the host window.
 Never link it from a shipping app target.
 

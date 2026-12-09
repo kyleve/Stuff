@@ -14,14 +14,14 @@ Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its i
 ### Managing app icons
 
 After adding an icon with `./icons`, regenerate the project. Icon-set names are independent of audience selection.
-Each audience selects its primary icon in `Project.swift`; every other set remains an alternate.
+Each audience selects its primary icon in `Apps/Project.swift`; every other set remains an alternate.
 Change an audience's primary before removing that asset. `./icons --dry-run` previews its transaction.
 
 ### Where build audiences
 
 The Where host targets have three explicit schemes — **Where Development**
 (`Debug`), **Where Beta** (`Beta`), and **Where App Store** (`Release`) — whose
-audience descriptors live in [`Project.swift`](../../Project.swift). Keep bundle IDs,
+audience descriptors live in [`Apps/Project.swift`](../../Apps/Project.swift). Keep bundle IDs,
 App Group, display name, primary icon, configuration, and the matching
 `WHERE_DEVELOPMENT` / `WHERE_BETA` / `WHERE_APP_STORE` compiler condition in
 that one descriptor. These custom conditions belong only to the app, widget,
@@ -32,7 +32,7 @@ Beta and App Store share the production bundle family and CloudKit store.
 ### Version and build metadata
 
 Bump the Where app's `CFBundleShortVersionString` / `CFBundleVersion`
-explicitly in [`Project.swift`](../../Project.swift) (Settings > About shows them).
+explicitly in [`Apps/Project.swift`](../../Apps/Project.swift) (Settings > About shows them).
 How the app was built is stamped by a post-build script
 ([`Where/Where/Scripts/stamp-build-info.sh`](../../Where/Where/Scripts/stamp-build-info.sh)).
 The script writes the commit into `WhereGitSHA` / `WhereGitStatus`. It writes how the Swift compiler

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Reshapes legacy Where backups into the current v11 manifest. The automatic-recording feature
+# Reshapes legacy Where backups into the current v12 manifest. The automatic-recording feature
 # was not shipped in v1 or v2, so upgrading adds empty recording tables without inventing consent.
 # v4 expands device kinds and groups metadata edit payloads; v5 adds the planned-stay register.
 # v6 preserves optional motion readings and adds per-sample attribution history.
@@ -9,6 +9,7 @@
 # v8 admits Canadian subdivisions. v9 requires GPS capture and correction author device IDs.
 # v10 stores the latest nickname and raw model on each profile.
 # v11 records the author of each retained action.
+# v12 adds individual European countries.
 
 require "json"
 require "tmpdir"
@@ -18,7 +19,7 @@ require "set"
 require "date"
 
 MANIFEST_NAME = "manifest.json"
-CURRENT_FORMAT_VERSION = 11
+CURRENT_FORMAT_VERSION = 12
 SUPPORTED_SOURCE_FORMAT_VERSIONS = (1..CURRENT_FORMAT_VERSION).freeze
 # All legacy singular records revised the same logical stay. Keep that identity across archives, including
 # clearing tombstones, so merging upgraded backups cannot revive superseded plans.
@@ -27,7 +28,6 @@ LEGACY_PLANNED_STAY_ID = "9D6B2F5A-2C8E-4B91-9D43-E7F41A0916C0"
 REGION_MAP = {
   "california" => "us-CA",
   "newYork" => "us-NY",
-  "europeanUnion" => "european-union",
   "canada" => "canada",
   "other" => "other",
 }.freeze

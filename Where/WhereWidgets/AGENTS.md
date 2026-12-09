@@ -1,7 +1,7 @@
 # WhereWidgets – Module Shape
 
 The **Where** widget extension is a WidgetKit target. It reads published
-data and presentation files from the App Group and renders via shared views in **WhereUI**.
+data and presentation files from the App Group and renders via shared views in **WhereWidgetUI**.
 See [`README.md`](README.md) for the data path and widget list.
 
 This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
@@ -9,9 +9,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 
 ## Scope & dependencies
 
-- **Tuist app-extension target** ([`Project.swift`](../../Project.swift), with
+- **Tuist app-extension target** ([`Apps/Project.swift`](../../Apps/Project.swift), with
   an audience-specific bundle ID and App Group), depending on **WhereCore**,
-  **WhereUI**, **RegionKit**, and **PeriscopeCore**.
+  **WhereWidgetUI**, **RegionKit**, and **PeriscopeCore**.
 - Must **not** import SwiftData, open the user's store, or duplicate
   aggregation logic. The app publishes. The extension only reads and renders.
 - Logs via the `WhereLog` facade (typed `WhereWidgetsLog` events). As a
@@ -42,14 +42,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   target.
 - **No stale-day invalidation in the provider.** A snapshot whose `day` rolled
   past today is still shown until the app republishes. That is intentional.
-- In-widget strings come from WhereUI (shared views + `WhereFormat`). The
-  gallery name/description resolve through this extension's own generated
-  catalog symbols (`String(localized: .widgetGalleryTodayName)`).
-- **Seed the Broadway root via WhereUI's `whereBroadwayRoot()`** with the
-  separately published theme and the snapshot's region styles (applied in each
-  widget's `StaticConfiguration` content). Then the shared WhereUI views resolve
-  trait-aware `@Environment(\.stylesheet)` tokens instead of `.default`. Never
-  add a direct `BroadwayCore`/`BroadwayUI` dependency. Broadway arrives through
-  `WhereUI`. That is why the seam lives there rather than a `broadwayRoot` call
-  here (see the root
-  [`AGENTS.md`](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries)).
+- In-widget strings come from WhereWidgetUI and WherePresentation. The gallery
+  name/description use this extension's generated catalog symbols.
+- Seed each widget's `StaticConfiguration` content with
+  `whereWidgetRoot(theme:appearances:)` from WhereWidgetUI. Pass the separately
+  published theme and the snapshot's region appearances. Broadway enters
+  through WhereWidgetUI so the extension uses the same context implementation.
