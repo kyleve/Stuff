@@ -1,5 +1,7 @@
 # Move a review between devices
 
+[Phase 04f](04f-performance.md) changes when reads run. Serve prepared snapshots and show scoped saved content while revalidating. Use versioned invalidations and recover missed changes over REST. Retain the delivery, authorization and recovery rules below.
+
 Start a reply on your laptop and let the draft sync. On the train, tap **Continue reviewing** on your phone and open that draft. If the connection drops when you send it, the phone keeps your words and checks whether the mini saved them. Retrying that send should show exactly one comment when you return to your desk. If you deliberately send two different versions, the second appears as a follow-up.
 
 This is the shared v1 design for [R-28 through R-30](README.md#requirements). The [numbered phases](README.md#execution-order) own delivery. Endpoint names, storage choices and the example values below are proposals.

@@ -8,6 +8,8 @@
 
 ## Review focus
 
+- [Open a review without waiting](04f-performance.md). When the mini is busy, can you still read the last saved comparison and tell whether it is current?
+
 - [Try the snapshot request](#tools-for-agents). Can the agent show exactly which changes would fold while leaving the decision to publish with you?
 - [Follow the proposal behind the code](04a-pr-reader.md#follow-a-plan-through-a-stack). Can a reader revisit an old decision and leave a comment in the right place after the planning PR merges?
 - [Open a stack](04a-pr-reader.md#open-a-review-on-the-laptop). Can you read straight through one PR and return to the same line after visiting its parent?
@@ -275,7 +277,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 **V1 ends at 07.** Phases 08 and 09 are selected follow-ups. Neither is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
 
-Follow the rows in order. Phase 05 now comes before 04a. The physical phone trial follows 04e.
+Follow the rows in order. Phase 05 now comes before 04a. Prepare fast reads in 04f before the physical phone trial.
 
 | Phase | Deliverable | What you can try |
 | --- | --- | --- |
@@ -289,6 +291,7 @@ Follow the rows in order. Phase 05 now comes before 04a. The physical phone tria
 | 4c | [Submit code comments](04c-code-discussion.md) · executing · [#691](https://github.com/kyleve/Stuff/pull/691) | Ask privately about a line, inspect threads and submit selected feedback to GitHub. |
 | 4d | [Resume an incremental review](04d-incremental-review.md) · executing · [#692](https://github.com/kyleve/Stuff/pull/692) | Count whole files and plan pages. Compare finished files and restart unfinished ones in full when they change. |
 | 4e | [Start at the review inbox](04e-inbox.md) · executing · [#693](https://github.com/kyleve/Stuff/pull/693) | Find what needs you, snooze a reminder or continue from another session. |
+| 4f | [Open reviews without waiting for a refresh](04f-performance.md) · executing | Prepare on the mini, read locally and refresh changed resources. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Pair the phone separately and verify the full inbox, PR review and handoff away from home. |
 | 6 | [Match builds and reset private state](06-api.md) · outline | Rehearse a coordinated update on the owner’s devices, including a reset for a breaking change. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
@@ -500,6 +503,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-36 | Collect applicable guidance on every handoff. Distinguish suggestions from decisions, explain deviations, check acceptance against current requirements and offer deliberate promotion to repository guidance. | 04, 18 | [04](04-review.md#use-guidance-during-work) |
 | R-37 | One compact map shows local and overall position in a plan or PR. Size segments by content. Preview and jump across the full review through folds and filters. Show one state per file or page and mark returning files on the same map. Navigation never marks work. | 13, 19 | [04a](04a-pr-reader.md#find-your-place), [04d](04d-incremental-review.md#read-the-review-map) |
 | R-38 | Give agents structured access to registration, PR targets, rule explanations and previews. Reuse the same operations and enforce the same checks. Keep owner decisions explicit. See [tools for agents](#tools-for-agents). | 07, 12, 20 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md) |
+| R-39 | Open saved reviews immediately. Prepare current content in the background, refresh selectively and verify access and targets before acting. | 13, 14 | [04f](04f-performance.md) |
 
 ## Not required and explicitly avoided
 
@@ -746,7 +750,11 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Q-46 · Closed.** Limit optional [alerts](04e-inbox.md#notifications-in-v1) to direct replies, decisions or failures needing the owner, and due reminders. Ordinary pushes stay quiet.
 - **Q-47 · Closed December 8.** The owner accepted all five simplifications in chat and suggested a CLI or MCP. Limit rich PR plan reading to registrations (Q-41), delegate reusable edits (Q-42), separate outside submissions (Q-43), share one bookmark per device and review (Q-22) and derive Home from outstanding work without read flags (Q-45). Keep Q-46 alerts. These decisions govern 04a–04e and R-14–17, R-25, R-27 and R-30. The [proposal to start with the CLI](#tools-for-agents) for R-38 is an engineering choice. MCP can wait without blocking v1.
 
+**Q-48 · Closed December 9, 2026.** After measuring multi-second waits on the mini, the owner approved [prepared reads](04f-performance.md) and requested execution now. Use conventional private HTTP caching, incremental refresh and selective device storage. Keep expensive source checks out of routine navigation. Retain strict checks for writes.
+
 ## Change log
+
+- **December 9 · Open saved reviews immediately.** Q-48 adds 04f before the phone trial. The mini can prepare the same comparison once for both devices. Keep the shipped phases tied to their original revisions.
 
 - **December 8 · Keep devices paired through a review data reset.** The owner wants to change pre-release storage without reconnecting every device. Q-32 now separates trust from review data. Phase 06 must show that a phone can reconnect without replaying a reply the mini already accepted.
 
@@ -801,6 +809,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 - **Owner pairing** · The owner requested implementation after revising 05. One code enrolls one installation with full access. Dropping roles simplifies recovery and makes it especially important to warn the owner before connecting a new device.
 
 ## Planning checkpoint
+
+**Execute 04f.** The owner requested a performance phase and implementation. Start with the [reading experience, measurements and acceptance checks](04f-performance.md). The coordinating agent owns the plan, transport, integration, publication and reporting in the PR reader worktree above #699. The Home, PR and client workers use isolated perfhome, perfpull and perfclient checkouts from that base. Integrate and test their commits before reporting results. Leave the installed 0011 service and apps in place until a coordinated upgrade. Continue the earlier device checks separately.
 
 **Phase 06 policy revision.** The owner requested planning and upgrade guidance now. Implement pairing preservation in 06 after the phone trial. Earlier implementation PRs keep their original proposal references. The installed 0011 reset commands still remove pairing.
 

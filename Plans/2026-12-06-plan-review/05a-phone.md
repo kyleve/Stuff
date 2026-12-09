@@ -1,7 +1,7 @@
 # 05a — Continue the same review on iPhone
 
 - **Status** outline
-- **Depends on** [04e — Review inbox](04e-inbox.md) and [05 — Private laptop access](05-tailscale.md)
+- **Depends on** [04f — Prepared reads](04f-performance.md) and [05 — Private laptop access](05-tailscale.md)
 - **Next** [06 — Rehearse an update](06-api.md)
 
 On the train, choose **Continue reviewing** to reopen the diagram you were reading on the laptop. Post a question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree and counts toward sign-off. Once connected, find the reply on either device.

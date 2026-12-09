@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="416" viewBox="0 0 1040 416" role="img" aria-labelledby="t d">
+<title id="t">What opening a review waits for</title>
+<desc id="d">The mini prepares changes from Git and GitHub in the background. Devices read saved content immediately, refresh privately and verify writes against the current target.</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#375878"/></marker></defs>
+<style>text{font:18px Arial,sans-serif;fill:#20374a}.h{font-size:23px;font-weight:700}.k{font-size:15px;font-weight:700;letter-spacing:1.4px;fill:#48647a}.arrow{fill:none;stroke:#375878;stroke-width:2.3;marker-end:url(#a)}</style>
+<rect width="1040" height="416" rx="18" fill="#f5f8fc"/>
+<text x="34" y="44" class="k">SOURCES</text><text x="314" y="44" class="k">ALWAYS-ON MINI</text><text x="738" y="44" class="k">LAPTOP OR PHONE</text>
+<g fill="#fff" stroke="#adbfd1"><rect x="32" y="70" width="200" height="190" rx="14"/><rect x="312" y="70" width="274" height="190" rx="14"/></g>
+<rect x="736" y="70" width="272" height="190" rx="14" fill="#dff3eb" stroke="#7fb9a6"/>
+<text x="54" y="111" class="h">Git checkout</text><text x="54" y="142">Plans and events</text><text x="54" y="199" class="h">GitHub</text><text x="54" y="230">PRs and threads</text>
+<text x="334" y="111" class="h">Prepare once</text><text x="334" y="148">Index changed plans.</text><text x="334" y="178">Prepare exact diffs.</text><text x="334" y="208">Publish Home and</text><text x="334" y="234">review summaries.</text>
+<text x="758" y="111" class="h">Read immediately</text><text x="758" y="148">Show the saved review.</text><text x="758" y="178">Check for changes.</text><text x="758" y="208">Load nearby files</text><text x="758" y="234">as you read.</text>
+<path class="arrow" d="M232 160H304"/><path class="arrow" d="M586 160H728"/>
+<text x="661" y="128" text-anchor="middle">Change hints</text><text x="661" y="193" text-anchor="middle">Private GETs</text>
+<path class="arrow" d="M872 260V322H132V268"/>
+<rect x="265" y="300" width="488" height="44" rx="12" fill="#f5f8fc"/>
+<text x="510" y="329" text-anchor="middle">On a write, the mini checks access and the exact target.</text>
+<text x="520" y="386" text-anchor="middle" class="k">A SAVED REVIEW CAN BE READ WHILE A NEW VERSION IS PREPARED</text>
+</svg>
