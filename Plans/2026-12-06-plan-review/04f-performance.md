@@ -7,6 +7,7 @@
 
 ## Review focus
 
+- [Shorten the first visit](#shorten-the-first-visit). Can you start reading while another PR downloads, and what should happen if access changes during that download?
 - [Reopen a PR](#reopen-a-pr). If GitHub takes ten seconds, what can you read now? What must wait?
 - [Lose access mid-refresh](#keep-the-right-version). Can a late response bring back a retired review?
 - [Measure the result](#measure-the-result). Separate the first useful screen from the time to verify the latest head.
@@ -29,6 +30,20 @@ For a first visit, the mini can usually prepare the comparison as soon as it dis
 | When the owner edits | Save drafts, queue eligible operations and keep their original IDs | Preserve the existing [delivery and recovery rules](SYNC.md#when-a-save-is-interrupted). Submission still requires confirmation. |
 
 Keep a bounded device cache. SwiftData owns structured state. Large immutable payloads can use its external disk storage or private files. Eviction can cost a download. It must never discard the only copy of a draft, an uncertain delivery or a review decision.
+
+## Shorten the first visit
+
+Open [#696](https://github.com/kyleve/Stuff/pull/696) just after enabling Stuff. The mini has to learn which commits to compare and get their history. In three fresh libraries the median wait through the first text change was **6.63 seconds**. Roughly 1.35 seconds went to discovering PRs and 5.06 seconds to fetching Git history. The first patch itself took about 59 ms. That experiment deliberately started empty. A restart, a new device and an ordinary new PR all keep the mini’s private Git history. The owner chose to pay for the initial download once. Leave setup unchanged and do not import local checkouts.
+
+The more common case is a new PR whose history overlaps a review you already opened. In our test we opened #709 first, then #696. The median for #696 was still **967 ms**. We saw a requested review wait behind an unrelated download and then contact GitHub for commits already on disk. Once discovery had prepared the comparison, one first visit took **61 ms**, almost all of it reading the first patch. These are local HTTPS measurements on [#709](https://github.com/kyleve/Stuff/pull/709), using the [same five files and setup](#what-the-mini-measured). They exclude device rendering. Time these cases separately.
+
+| When | What the mini should do | How to tell it worked |
+| --- | --- | --- |
+| Opening a new comparison | Use the exact base and head that GitHub identified. If the mini already has usable objects for both, skip the transfer. Fetch missing history normally. | Count transfers. Try a missing object and a moved head. Never substitute a local branch tip or silently serve an incomplete comparison as current. |
+| Opening B while discovery works on A | Start with the requested PR when learning the list. Allow one requested comparison alongside one background comparison. Share matching Git work even if the description changes. Show the correct description for each version. Keep temporary Git references separate. | Stall A and read B. Also request A twice. Check that one capture serves both readers. Disable the repository during capture and verify late results cannot restore access. |
+| Discovering a comparison | Prepare the first eligible text patch with the reader’s usual context in the existing bounded cache. Leave images and other files on demand. | The first ordinary read can reuse the patch. A failed warm-up leaves the summary usable and allows a retry. |
+
+When opening a listed PR triggers discovery in an empty store, start one shared download for that PR. If another download was already underway, let the two overlap so the reader can proceed. Keep the existing limits on saved patches and retry failed reads on demand. GitHub still decides access and which commits belong to the PR. Keep the existing app, HTTP contract and checks before acting.
 
 ## Build in order
 
@@ -63,7 +78,7 @@ Measure tap to useful content separately on a laptop and phone. Aim below 100 ms
 
 ## Progress and resume
 
-The implementation is ready for review against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). The live mini and released apps still use 0011. Keep acceptance open until the owner has reviewed the changes and tried both devices.
+The first round is ready for review against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). The owner requested the [first visit follow-up](#shorten-the-first-visit) above #709. Implement and measure each case separately. The live mini and released apps still use 0011. Keep acceptance open until the owner has reviewed the changes and tried both devices.
 
 ### What to review in the stack
 

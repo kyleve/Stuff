@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**Start with the [performance results and device trial](04f-performance.md#progress-and-resume).** Reopening the test PR through its first patch took 8 ms on the mini. A first visit can still take seconds. Both devices still need a timed trial.
+**Start with [the first visit](04f-performance.md#shorten-the-first-visit).** Reopening a saved review is fast on the mini. A new one can still wait for Git history or another review to finish. Both devices still need a timed trial.
 
 **PR review is implemented in five draft PRs.** Start with [Home](04e-inbox.md) to try the whole flow. To review the code, begin with [#689](https://github.com/kyleve/Stuff/pull/689) and move up the stack. The [checkpoint](#planning-checkpoint) lists what still needs an installed trial. The paired laptop and mini are still on the earlier release.
 
@@ -754,7 +754,11 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Q-48 · Closed December 9, 2026.** After measuring multi-second waits on the mini, the owner approved [prepared reads](04f-performance.md) and requested execution now. Use conventional private HTTP caching, incremental refresh and selective device storage. Keep expensive source checks out of routine navigation. Retain strict checks for writes.
 
+**Q-49 · Closed December 9, 2026.** The owner requested the [first visit changes](04f-performance.md#shorten-the-first-visit). Keep the architecture. Reuse exact Git objects, let requested work proceed alongside discovery and prepare one text patch. The owner chose to rely on the mini’s persistent store and skip local imports.
+
 ## Change log
+
+- **December 9 · Shorten the first visit.** Q-49 extends R-39 above #709. The mini spent most of a fresh open acquiring history. Even with that history present, another PR could delay the one you picked.
 
 - **December 9 · Measure the implemented reader.** The [04f results](04f-performance.md#what-the-mini-measured) separate cold GitHub work, prepared reads and device checks. Sharing exact patches also removes repeated Git work when two readers open the same file.
 
@@ -814,7 +818,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
-**Review 04f and schedule the installed trial.** The owner requested implementation against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). Codex integrated the Home, PR and client workers’ changes, verified the stack and recorded the [implementation PRs, timings and remaining checks](04f-performance.md#progress-and-resume). The app changes end at [#708](https://github.com/kyleve/Stuff/pull/708). Keep the installed 0011 service and apps together until the owner schedules an upgrade. Continue earlier device checks separately. Acceptance still needs review and real laptop and phone measurements.
+**Execute the first visit follow-up.** Keep #703–708 tied to [revision fourteen](https://github.com/kyleve/Stuff/pull/702). Build Q-49 above [the original measurements](https://github.com/kyleve/Stuff/pull/709). Codex owns integration, verification and publication on the stack starting at `codex/mr-review-cold-plan`. The Git reuse and scheduling workers return commits and test evidence from the coldgit and coldqueue checkouts. Compare empty, first visit and prepared reads on the same PR. Keep the installed 0011 service and apps together until the owner schedules an upgrade. Continue earlier device checks separately. Acceptance still needs review and real laptop and phone measurements.
 
 **Phase 06 policy revision.** The owner requested planning and upgrade guidance now. Implement pairing preservation in 06 after the phone trial. Earlier implementation PRs keep their original proposal references. The installed 0011 reset commands still remove pairing.
 
