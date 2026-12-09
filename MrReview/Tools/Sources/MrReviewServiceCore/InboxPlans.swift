@@ -35,33 +35,14 @@ extension Library {
         now: Date,
     ) throws -> InboxPlans {
         _ = try authorize(token)
-        try refresh()
         var result = InboxPlans()
-        result.issues += worktreeIssues.values.sorted()
-        var checked = [URL: InboxPlanChanges]()
-        var unavailable = Set<URL>()
-        let keys = Dictionary(uniqueKeysWithValues: state.registrations
-            .map { ($0.value.id, $0.key) })
+        result.issues += worktreeIssues.values.sorted() + planIndex.issues
+        let labels = Dictionary(uniqueKeysWithValues: (state.worktrees ?? [])
+            .map { ($0.id, $0.label) })
         for summary in summaries {
             let id = summary.id
-            guard let key = keys[id] else { throw Access.stale }
-            let (location, series) = try plan(key)
-            let documents = location.documents
-            let root = location.installation.checkout
-            let label = location.selection?.label ?? root.deletingLastPathComponent()
-                .lastPathComponent + "/" + root.lastPathComponent
-            let source = label + " · " + series
-            if checked[root] == nil, !unavailable.contains(root) {
-                do { checked[root] = try InboxPlanChanges(checkout: root) }
-                catch {
-                    unavailable.insert(root)
-                    result.issues
-                        .append(
-                            "\(label) · Could not compare local plan changes with the checkout commit.",
-                        )
-                }
-            }
-            let changes = checked[root]
+            let label = summary.worktree.flatMap { labels[$0] } ?? primary.label
+            let source = label + " · " + summary.series
             result.ids.insert(id)
             let remaining = remaining(reviewID: id, digest: summary.digest)
             result.names[id] = summary.title
@@ -88,7 +69,6 @@ extension Library {
                 ))
             }
             guard !summary.paused else { continue }
-            try selected(id, token: token)
             for draft in state.drafts[id]?.drafts ?? [] {
                 try result.facts.append(InboxFact(
                     key: [id, "draft", draft.versionID],
@@ -106,14 +86,9 @@ extension Library {
                 ))
             }
             do {
-                let inputs = try documents.inboxInputs(series: summary.series)
-                try selected(id, token: token)
-                let discussion = inputs.discussion
-                guard inputs.content.digest == summary.digest,
-                      discussion.digest == summary.discussionDigest,
-                      discussion.guidanceDigest == summary.guidanceDigest
-                else { throw Access.stale }
-                if changes?.differs(inputs, series: summary.series) == true {
+                guard let indexed = planIndex.discussions[id] else { throw Access.stale }
+                let discussion = indexed.discussion
+                if indexed.differs {
                     let version = try inboxDigest([
                         summary.digest,
                         discussion.digest,

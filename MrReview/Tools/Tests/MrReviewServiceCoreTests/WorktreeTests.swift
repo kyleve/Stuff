@@ -176,9 +176,10 @@ private struct Standalone {
     await #expect(throws: Access.missing) {
         try await library.selected(host.review.id, token: token)
     }
-    let plans = try await library.inboxPlans(token: token, copied: [], previous: [:], now: .now)
-    #expect(plans.ids == [host.primary.id])
-    #expect(plans.issues.contains { $0.contains("release is unavailable") })
+    let home = try await library.inbox(.read(after: nil), token: token)
+    #expect(home.rows.contains { $0.title == host.primary.title })
+    #expect(!home.rows.contains { $0.title == host.review.title })
+    #expect(home.issues.contains { $0.contains("release is unavailable") })
     _ = try tree.git("symbolic-ref", "HEAD", original)
     try await library.refresh()
     #expect(try await host.link(host.id).reviewID == host.review.id)

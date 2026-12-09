@@ -2,6 +2,12 @@
 
 Home reads registered plan discussions, worker records, private drafts and the enabled GitHub repositories. A single review can have several reasons to appear. Opening a row does not claim a request, post a comment, resolve a decision, mark a file read or approve a plan.
 
+## When a local edit appears
+
+Home and ordinary sync read the last verified plan inventory. The mini watches the primary checkout’s Plans folder and checks all registered checkouts periodically. The usual interval is 30 seconds. If the watcher cannot start, the mini checks every five seconds. Manual sync waits for a fresh scan. Use it to see an external edit immediately, especially in another worktree.
+
+The service reads the plan and discussion under one series lock and compares those bytes with Git once per scan. Other requests can keep reading the previous inventory while this runs. Each read still checks the device grant, checkout, branch, series directory and maintenance pause. Saving a decision or opening an alert rechecks the underlying work. A failed scan cannot certify that the review is complete.
+
 ## Following a handoff
 
 Saving a question for a batch leaves an action for the owner. Copying the batch records exactly which request assignments were included. A copied request stays with the owner until there is evidence of work. Forwarding a different request or reassigning the same one creates a separate handoff.

@@ -14,7 +14,13 @@ extension Library {
     func scheduleInbox(_ probes: [InboxProbe], token: String) {
         guard inboxTask == nil,!probes.isEmpty else { return }
         inboxTask = Task {
-            defer { inboxTask = nil }
+            defer {
+                inboxTask = nil
+                if clearedDiscussionWarning {
+                    clearedDiscussionWarning = false
+                    notify(changed: true)
+                }
+            }
             for probe in probes {
                 guard !Task.isCancelled,!isStopped else { return }
                 // A notification tap or snooze can already be checking this PR.
@@ -84,7 +90,8 @@ extension Library {
         try Task.checkCancellation()
         var next = state
         var inbox = next.inbox ?? InboxState()
-        var detail = inbox.details[key] ?? InboxDetail()
+        let previous = inbox.details[key]
+        var detail = previous ?? InboxDetail()
         let now = Date()
         if let metadata {
             detail.summary = metadata.summary
@@ -108,7 +115,20 @@ extension Library {
         inbox.details[key] = detail
         next.inbox = inbox
         try store.save(next)
-        notify(changed: true)
+        // Identical replies can still clear visible “Checking discussion”
+        // warnings. Share one wakeup for those across the background sweep.
+        // New feedback and errors reach the reader immediately.
+        let wasExpired = expiredDiscussions.remove(key) != nil
+        if !detail.matchesContent(of: previous) {
+            clearedDiscussionWarning = false
+            notify(changed: true)
+        } else if wasExpired, detail.failed == nil {
+            if inboxTask == nil {
+                notify(changed: true)
+            } else {
+                clearedDiscussionWarning = true
+            }
+        }
     }
 
     /// Also inspect closed reviews that still have private work or a decision.
@@ -214,6 +234,7 @@ extension Library {
                 projection.pendingDiscussions.append(id)
             }
             if expired {
+                expiredDiscussions.insert(key)
                 if journal.feedback == nil {
                     projection.baselinePending = true
                 }
@@ -257,5 +278,25 @@ extension Library {
             ))
         }
         return probes
+    }
+}
+
+/// A successful recheck advances the polling deadline. Only changes a reader
+/// can act on should wake every connected device. Keep the last verified time
+/// for partial reads because the warning shows it to the owner.
+extension InboxDetail {
+    func matchesContent(of previous: InboxDetail?) -> Bool {
+        guard let previous,
+              summary == previous.summary,
+              stack == previous.stack,
+              stackIssue == previous.stackIssue,
+              inaccessible == previous.inaccessible,
+              (membershipChecked == nil) == (previous.membershipChecked == nil),
+              (failed == nil) == (previous.failed == nil),
+              failed == nil || checked == previous.checked else { return false }
+        return feedback?.scope == previous.feedback?.scope &&
+            feedback?.threads == previous.feedback?.threads &&
+            feedback?.reviews == previous.feedback?.reviews &&
+            feedback?.conversation == previous.feedback?.conversation
     }
 }

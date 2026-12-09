@@ -22,6 +22,14 @@ extension PlanLibrary {
         let transaction = try DiscussionTransaction(library: self, series: series)
         defer { withExtendedLifetime(transaction) {} }
         let snapshot = try readLocked(series: series)
+        return try inboxInputs(transaction: transaction, series: series, snapshot: snapshot)
+    }
+
+    func inboxInputs(
+        transaction: DiscussionTransaction,
+        series: String,
+        snapshot: SeriesSnapshot,
+    ) throws -> InboxPlanInputs {
         let index = try DiscussionIndex(root: transaction.root, series: series)
         var files = snapshot.inputs
         for file in index.sortedFiles {

@@ -25,6 +25,17 @@ extension Library {
                 }
             }
         }
+        // Reads project the published index. Before saving a decision, also
+        // catch local edits that may still be waiting for a filesystem hint.
+        let refresh = switch request {
+            case .read: needsReconciliation()
+            case .save, .copied: true
+        }
+        if refresh {
+            _ = try authorize(token)
+            try await reconcilePlans()
+            guard !needsReconciliation() else { throw Access.stale }
+        }
         let grant = try authorize(token)
         var copied: [InboxAssignment] = []
         if case let .copied(value) = request,
@@ -76,6 +87,7 @@ extension Library {
                   let number = Int(suffix) else { return false }
             return sources.contains { Self.codeKey($0, number) == key }
         }
+        expiredDiscussions.formIntersection(inbox.details.keys)
         var projection = InboxProjection()
         projection.emptySelection = plans.ids.isEmpty && sources.isEmpty
         projection.facts = plans.facts

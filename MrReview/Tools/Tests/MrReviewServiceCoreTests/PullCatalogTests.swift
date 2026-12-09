@@ -157,6 +157,7 @@ struct CatalogFixture {
 
     init(
         github: GitHubPulls,
+        diagnostics: Diagnostics = .system,
         discussionClient: GitHubDiscussion = GitHubDiscussion(),
         model: (any AnswerModel)? = nil,
         transfer: any PullGitTransfer = GitHubTransfer(),
@@ -182,6 +183,7 @@ struct CatalogFixture {
             installation: installation,
             identity: identity,
             initialPort: 8787,
+            diagnostics: diagnostics,
             model: model,
             discussionClient: discussionClient,
             github: github,

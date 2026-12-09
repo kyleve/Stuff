@@ -10,6 +10,7 @@ struct Diagnostics: Sendable {
         case commandFailed
         case requestFailed
         case startupFailed
+        case indexed
         case reconciled
     }
 
@@ -20,6 +21,8 @@ struct Diagnostics: Sendable {
         let duration = elapsed.components
         let milliseconds = duration.seconds * 1000 + duration.attoseconds / 1_000_000_000_000_000
         switch event {
+            case .indexed:
+                log.debug("Indexed plan files in \(milliseconds, privacy: .public) ms")
             case .reconciled:
                 log.debug("Reconciled library in \(milliseconds, privacy: .public) ms")
             default:

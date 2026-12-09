@@ -77,7 +77,7 @@ struct CheckoutObservation: Service {
             timer.activate()
             defer { timer.cancel() }
             for await _ in hints {
-                do { try await library.refresh() }
+                do { try await library.reconcilePlans() }
                 catch { library.diagnostics.record(.scanFailed, .zero) }
                 if await library.isStopped {
                     break

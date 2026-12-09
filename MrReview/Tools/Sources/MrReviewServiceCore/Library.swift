@@ -29,6 +29,8 @@ actor Library {
     let inboxWork = PullWork()
     var inboxTask: Task<Void, Never>?
     var inboxChecks = [String: UUID]()
+    var expiredDiscussions = Set<String>()
+    var clearedDiscussionWarning = false
     let pullWork: PullWork
     var worktreeDocuments = [UUID: PlanLibrary]()
     var worktreeIssues = [UUID: String]()
@@ -51,6 +53,10 @@ actor Library {
     private var lastRefresh: Date?
     private let hosting: Bool
     private(set) var listening = false
+    private(set) var planIndex = PlanIndex()
+    let scanner = PlanScanner()
+    private var pendingScan: Task<Void, Error>?
+    private var scanGeneration = UUID()
     private var stale = false
     private var stopped = false
     var state: LibraryState {
@@ -98,7 +104,8 @@ actor Library {
         stopped
     }
 
-    func shutdown() {
+    func shutdown() async {
+        pendingScan?.cancel()
         inboxTask?.cancel()
         for task in codeTasks.values {
             task.cancel()
@@ -111,26 +118,88 @@ actor Library {
             subscription.continuation.finish()
         }
         subscriptions.removeAll()
+        // Discussion reads may be recovering an interrupted write. Keep the
+        // installation lock until the worker has left those directories.
+        _ = await pendingScan?.result
     }
 
     func refresh() throws {
         try refresh(proposed: state)
     }
 
+    /// Startup and synchronous owner mutations commit their own scan before
+    /// returning. A previously started observer must never undo that commit.
     func refresh(proposed: LibraryState) throws {
-        guard !stopped else { throw Access.unavailable }
+        scanGeneration = UUID()
         let started = ContinuousClock.now
+        do {
+            let index = try planScan(proposed).read()
+            try install(index, into: proposed, started: started)
+        } catch {
+            failedScan()
+            throw error
+        }
+    }
+
+    private func failedScan() {
         stale = true
+        runningAnswer?.task.cancel()
+    }
+
+    /// Requests arriving during a scan need a pass that begins after their
+    /// edits. Share that trailing pass across all overlapping callers.
+    func reconcilePlans() async throws {
+        if let current = pendingScan {
+            _ = await current.result
+            if let pendingScan {
+                return try await pendingScan.value
+            }
+        }
+        guard !stopped else { throw Access.unavailable }
+        let task = Task {
+            defer { pendingScan = nil }
+            guard !stopped else { throw Access.unavailable }
+            let started = ContinuousClock.now
+            let generation = scanGeneration
+            let input = planScan(state)
+            let result: Result<PlanIndex, Error>
+            do {
+                let index = try await scanner.read(input, diagnostics: diagnostics)
+                result = .success(index)
+            } catch { result = .failure(error) }
+            guard !stopped else { throw Access.unavailable }
+            if generation != scanGeneration {
+                guard !stale else { throw Access.stale }
+                return
+            }
+            do {
+                try install(result.get(), into: state, started: started)
+            } catch {
+                failedScan()
+                throw error
+            }
+        }
+        pendingScan = task
+        try await task.value
+    }
+
+    private func install(
+        _ index: PlanIndex,
+        into proposed: LibraryState,
+        started: ContinuousClock.Instant,
+    ) throws {
+        guard !stopped else { throw Access.unavailable }
         var next = proposed
-        next.registrations = [:]
-        let (inventory, issues) = try scanWorktrees(&next)
+        try verify(index)
+        next.registrations = index.registrations
         if listening {
             reconcileAnswers(&next)
         }
-        try observePlanProgress(inventory, in: &next)
-        try publish(next, inventory: inventory)
-        let changed = worktreeIssues != issues
-        worktreeIssues = issues
+        try observePlanProgress(index.inventory, in: &next)
+        try publish(next, inventory: index.inventory)
+        let changed = index.homeChanged(from: planIndex)
+        planIndex = index
+        worktreeIssues = index.unavailable
         worktreeDocuments = worktreeDocuments
             .filter { id, _ in next.worktrees?.contains(where: { $0.id == id }) == true }
         if changed {
@@ -142,102 +211,31 @@ actor Library {
         diagnostics.record(.reconciled, started.duration(to: .now))
     }
 
-    func scan(
-        _ source: PlanCheckout,
-        registrations: inout [String: Registration],
-    ) throws -> [ReviewSummary] {
-        let documents = source.documents
-        let installation = source.installation
-        var existing = [String: Registration]()
-        for (key, registration) in state.registrations {
-            guard let name = key.split(separator: "/").last else { continue }
-            let series = String(name)
-            if source.key(series) == key {
-                existing[series] = registration
-            }
-        }
-        var inventory: [ReviewSummary] = []
-        let listings: [String: SeriesListing]
-        do {
-            listings = try documents.scan()
-        } catch {
-            // A branch change can stop the scan before normal reconciliation.
-            // Stop any current turn as soon as its checkout becomes uncertain.
-            if source.selection == nil {
-                runningAnswer?.task.cancel()
-            }
-            throw error
-        }
-        // A repair can temporarily remove even README.md. Keep the exact old
-        // registration in the inventory so clients retain pending drafts. The
-        // pause outlives both the service and its disposable private store.
-        for series in Set(listings.keys).union(existing.keys).sorted() {
-            if try documents.isPaused(series: series) {
-                guard let retained = existing[series] ?? listings[series].map({
-                    Registration(identity: $0.identity, id: UUID().uuidString)
-                }) else { continue }
-                registrations[source.key(series)] = retained
-                inventory.append(ReviewSummary(
-                    id: retained.id,
-                    title: source.title(series),
-                    worktree: source.selection?.id,
-                    series: series,
-                    digest: "",
-                    issue: PlanLibrary.pausedMessage,
-                    seriesIdentity: retained.identity,
-                    paused: true,
-                ))
-                continue
-            }
-            guard let listing = listings[series] else { continue }
-            let registration: Registration = if let old = existing[series],
-                                                old.identity == listing.identity
-            {
-                old
+    func needsReconciliation() -> Bool {
+        stale || (try? verify(planIndex)) == nil
+    }
+
+    /// Check authority before publishing and on warm reads. A replacement
+    /// checkout or paused series must not disclose titles while events lag.
+    private func verify(_ index: PlanIndex) throws {
+        try documents.verifyCheckout()
+        for summary in index.inventory {
+            let source: PlanLibrary
+            if let id = summary.worktree {
+                guard let registered = worktreeDocuments[id] else { throw Access.missing }
+                source = registered
             } else {
-                Registration(identity: listing.identity, id: UUID().uuidString)
+                source = documents
             }
-            registrations[source.key(series)] = registration
-            let history: ValidatedHistory?
-            do {
-                history = try documents.reviewHistory(series: series)
-            } catch {
-                // If even the directory is unreadable keep the draft available.
-                history = nil
-            }
-            let discussion: ReviewDiscussion?
-            do { discussion = try documents.discussionSummary(series: series) }
-            catch {
-                // A damaged conversation cannot certify that all work is done.
-                // Preserve access to the readable plan and surface uncertainty.
-                discussion = nil
-            }
-            guard try documents.seriesIdentity(series: series) == listing.identity
+            guard try source.isPaused(series: summary.series) == summary.paused
             else { throw Access.stale }
-            inventory.append(ReviewSummary(
-                id: registration.id,
-                title: source.title(listing.content?.pages.first?.title ?? series),
-                worktree: source.selection?.id,
-                series: series,
-                digest: listing.content?.digest ?? "",
-                issue: listing.content == nil ? "Plan unavailable" : listing.content?.issues.first,
-                historyDigest: history?.digest,
-                historyIssue: history == nil ?
-                    "History unavailable. Run mr-review check on this series." : history?.issue,
-                discussionDigest: discussion?.digest,
-                guidanceDigest: discussion?.guidanceDigest,
-                discussionIssue: discussion == nil ?
-                    "Discussion unavailable. Inspect this series before continuing." : discussion?
-                    .issues.first,
-                seriesIdentity: listing.identity,
-                clearanceDigest: ClearanceReports.digest(
-                    home: installation.home,
-                    series: series,
-                    registration: listing.identity,
-                ),
-            ).inventoryEntry)
+            if summary.paused {
+                try source.verifyCheckout()
+            } else {
+                guard try source.seriesIdentity(series: summary.series) == summary.seriesIdentity
+                else { throw Access.stale }
+            }
         }
-        return inventory
     }
 
     private func answerDigests(
@@ -358,9 +356,17 @@ actor Library {
         subscriptions[id] = nil
     }
 
-    func changes(token: String, since: String?) throws -> ReviewChanges {
+    func changes(token: String, since: String?) async throws -> ReviewChanges {
+        try await changes(token: token, since: since, refresh: true)
+    }
+
+    func changes(token: String, since: String?, refresh: Bool) async throws -> ReviewChanges {
         _ = try authorize(token)
-        try refresh()
+        if refresh || needsReconciliation() {
+            try await reconcilePlans()
+            _ = try authorize(token)
+            guard !needsReconciliation() else { throw Access.stale }
+        }
         return try state.inventory.changes(since: since)
     }
 
@@ -603,7 +609,9 @@ actor Library {
         switch command {
             case .status, .devices, .revoke, .maintenance: break
             case let .catalog(action) where !action.needsScan: break
-            default: try refresh()
+            default:
+                try await reconcilePlans()
+                guard !stopped, !needsReconciliation() else { throw Access.stale }
         }
         switch command {
             case let .worktree(action): return try performWorktree(action)

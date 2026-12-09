@@ -5,6 +5,8 @@ extension Library {
     /// A fresh Home page may still use its short GitHub cache. A tap must
     /// confirm this exact reason before the app reveals any review details.
     func verifyAlert(_ id: String, token: String) async throws -> InboxRow {
+        _ = try authorize(token)
+        try await reconcilePlans()
         let original = try await lookupAlert(id, token: token)
         // A delivered reply can outlive the discussion cache. Use its old
         // identity only to find the PR that needs a synchronous check.

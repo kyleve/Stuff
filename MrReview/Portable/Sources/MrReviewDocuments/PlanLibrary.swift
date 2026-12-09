@@ -121,9 +121,17 @@ public struct PlanLibrary: Sendable {
         try Identity.key([checkoutIdentity, series, directory(series: series).identity()])
     }
 
+    public func verifyCheckout() throws {
+        try checkout.verify()
+    }
+
     /// Poll a whole checkout with two Git inventories. Reuse a parsed page map only
     /// after checking the original bytes, including same-size and same-mtime edits.
-    public func scan() throws -> [String: SeriesListing] {
+    /// Home can consume each discussion with the exact bytes used for that plan,
+    /// without another Git inventory or retaining all of the source files.
+    public func scan(
+        inbox: ((String, InboxPlanInputs) -> Void)? = nil,
+    ) throws -> [String: SeriesListing] {
         let before = try livePaths()
         let previous = cache.recent.withLock { $0 }
         var next: [String: PreviousRead] = [:]
@@ -135,23 +143,17 @@ public struct PlanLibrary: Sendable {
             guard try root.isRegular("README.md") else { continue }
             let identity = try Identity.key([checkoutIdentity, name, root.identity()])
             do {
-                try root.lockSeries()
-                defer { mr_unlock_directory(root.descriptor) }
-                try requireAvailable(series: name)
-                let current: PreviousRead
-                if let entry = previous[name], entry.paths.samePaths(as: paths),
-                   entry.identity == identity,
-                   entry.reusable(root)
-                {
-                    current = entry
-                } else {
-                    let snapshot = try SeriesMap.read(paths: paths) { try root.read($0, limit: $1) }
-                    current = PreviousRead(paths: paths, identity: identity, snapshot: snapshot)
-                    guard try current.matches(root)
-                    else { throw DocumentError.invalid("Source changed during scan.") }
+                let (current, inputs) = try scanSeries(
+                    name,
+                    root: root,
+                    paths: paths,
+                    identity: identity,
+                    previous: previous[name],
+                    includeInbox: inbox != nil,
+                )
+                if let inputs {
+                    inbox?(name, inputs)
                 }
-                guard try seriesIdentity(series: name) == identity
-                else { throw DocumentError.invalid("Series replaced during scan.") }
                 result[name] = .init(
                     identity: identity,
                     content: current.snapshot.content,
@@ -174,6 +176,59 @@ public struct PlanLibrary: Sendable {
         else { throw DocumentError.invalid("Library changed during scan. Refresh.") }
         cache.recent.withLock { $0 = next }
         return result
+    }
+
+    private func scanSeries(
+        _ name: String,
+        root: FileTree,
+        paths: Set<String>,
+        identity: String,
+        previous: PreviousRead?,
+        includeInbox: Bool,
+    ) throws -> (PreviousRead, InboxPlanInputs?) {
+        // A discussion transaction already holds the series lock.
+        // A damaged journal must still leave the plan readable.
+        let transaction = !includeInbox ? nil : try? DiscussionTransaction(
+            library: self,
+            series: name,
+        )
+        if let transaction {
+            guard transaction.registration == identity
+            else { throw DocumentError.invalid("Series replaced during scan.") }
+        } else {
+            try root.lockSeries()
+        }
+        defer {
+            if transaction == nil {
+                mr_unlock_directory(root.descriptor)
+            }
+        }
+        try requireAvailable(series: name)
+        let current: PreviousRead
+        if let entry = previous, entry.paths.samePaths(as: paths),
+           entry.identity == identity,
+           entry.reusable(root)
+        {
+            current = entry
+        } else {
+            let snapshot = try SeriesMap.read(paths: paths) { try root.read(
+                $0,
+                limit: $1,
+            ) }
+            current = PreviousRead(paths: paths, identity: identity, snapshot: snapshot)
+            guard try current.matches(root)
+            else { throw DocumentError.invalid("Source changed during scan.") }
+        }
+        guard try seriesIdentity(series: name) == identity
+        else { throw DocumentError.invalid("Series replaced during scan.") }
+        guard let transaction else {
+            return (current, nil)
+        }
+        return (current, try? inboxInputs(
+            transaction: transaction,
+            series: name,
+            snapshot: current.snapshot,
+        ))
     }
 
     public func read(series: String) throws -> SeriesSnapshot {

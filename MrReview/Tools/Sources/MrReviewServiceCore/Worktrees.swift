@@ -11,7 +11,7 @@ struct RegisteredWorktree: Codable, Equatable {
     let identity: String
 }
 
-struct PlanCheckout {
+struct PlanCheckout: Sendable {
     let selection: RegisteredWorktree?
     let installation: Installation
     let documents: PlanLibrary
@@ -20,6 +20,12 @@ struct PlanCheckout {
     /// existing links, agent bindings and PR registrations without migration.
     func key(_ series: String) -> String {
         (selection.map { $0.id.uuidString + "/" } ?? "") + series
+    }
+
+    var label: String {
+        let root = installation.checkout
+        return selection?.label ?? root.deletingLastPathComponent().lastPathComponent + "/" + root
+            .lastPathComponent
     }
 
     func title(_ value: String) -> String {
@@ -63,25 +69,18 @@ extension Library {
         return try (checkout(selection), parts[1])
     }
 
-    /// A failed secondary checkout must neither expose stale activity nor
-    /// interrupt access to unrelated plans. Keep its old IDs privately so
-    /// restoring the exact pinned checkout can recover links and drafts.
-    func scanWorktrees(_ next: inout LibraryState) throws -> ([ReviewSummary], [UUID: String]) {
-        var inventory = try scan(primary, registrations: &next.registrations)
-        var issues = [UUID: String]()
-        for selection in next.worktrees ?? [] {
-            var registrations = [String: Registration]()
-            do {
-                let source = try checkout(selection)
-                let reviews = try scan(source, registrations: &registrations)
-                inventory += reviews
-            } catch {
-                registrations = state.registrations
-                    .filter { $0.key.hasPrefix(selection.id.uuidString + "/") }
-                issues[selection.id] = "\(selection.label) is unavailable. Check the registered worktree and branch on the mini."
-            }
-            next.registrations.merge(registrations) { old, _ in old }
+    func planScan(_ next: LibraryState) -> PlanScan {
+        let selections = next.worktrees ?? []
+        var sources = [UUID: PlanCheckout]()
+        for selection in selections {
+            // The index reports any missing source as unavailable.
+            sources[selection.id] = try? checkout(selection)
         }
-        return (inventory, issues)
+        return PlanScan(
+            primary: primary,
+            selections: selections,
+            sources: sources,
+            registrations: state.registrations,
+        )
     }
 }
