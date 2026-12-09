@@ -145,6 +145,9 @@
         opacity: 0.25;
     }
 
+    /* WebKit can allocate full-size GPU surfaces for each blurred badge and
+       each opacity or transform transition, even when Fit All shrinks the
+       entire atlas to phone width. Keep those effects off repeated elements. */
     .screen-card {
         z-index: 4;
         display: grid;
@@ -154,7 +157,7 @@
         border-radius: 25px;
         background: var(--surface-solid);
         box-shadow: 0 4px 10px rgb(25 30 44 / 8%), 0 20px 45px rgb(25 30 44 / 10%);
-        transition: border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, transform 180ms ease;
+        transition: border-color 180ms ease, box-shadow 180ms ease;
     }
 
     .screen-card:hover,
@@ -247,7 +250,6 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
-        transition: opacity 120ms ease;
     }
 
     .device-preview[data-capture-extent="fullContent"],
@@ -275,14 +277,11 @@
         justify-content: space-between;
         gap: 8px;
         opacity: 0;
-        transform: translateY(5px);
-        transition: opacity 160ms ease, transform 160ms ease;
     }
 
     .screen-card:hover .card-image-meta,
     .screen-card:focus-within .card-image-meta {
         opacity: 1;
-        transform: translateY(0);
     }
 
     .card-footer {
@@ -352,7 +351,6 @@
 
     .route {
         opacity: 0.55;
-        transition: opacity 160ms ease;
     }
 
     .route[data-route-relation="focus"] {
