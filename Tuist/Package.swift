@@ -5,6 +5,10 @@ import PackageDescription
 #if TUIST
     import ProjectDescription
 
+    /// The always-on review Mac runs 27.0. Build only the linked libraries
+    /// for that Catalyst baseline. iOS and other apps retain their own floors.
+    let readerCatalyst: SettingsDictionary = ["IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]": "27.0"]
+
     /// RegionKit's resources stay in its framework. Its two runtime dependencies
     /// share the same images with the app and both extensions.
     let packageSettings = PackageSettings(
@@ -22,6 +26,17 @@ import PackageDescription
             ],
         ),
         targetSettings: [
+            "BroadwayCore": readerCatalyst,
+            "BroadwayUI": readerCatalyst,
+            "Inspector": readerCatalyst,
+            "LifecycleKit": readerCatalyst,
+            "LifecycleKitUI": readerCatalyst,
+            "MrReviewAPI": readerCatalyst,
+            "MrReviewCore": readerCatalyst,
+            "MrReviewServiceStorage": readerCatalyst,
+            "MrReviewUI": readerCatalyst,
+            "SnapshotKit": readerCatalyst,
+
             "JournalKit": [
                 "APPLICATION_EXTENSION_API_ONLY": "YES",
                 "PRODUCT_BUNDLE_IDENTIFIER": "com.stuff.journalkit",
@@ -43,5 +58,8 @@ import PackageDescription
 
 let package = Package(
     name: "StuffProjectDependencies",
-    dependencies: [.package(path: "..")],
+    dependencies: [
+        .package(path: ".."),
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1"),
+    ],
 )

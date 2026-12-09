@@ -1,0 +1,164 @@
+import MrReviewAPI
+@testable import MrReviewUI
+import SwiftUI
+import TestHostSupport
+import Testing
+import UIKit
+
+@MainActor
+struct DiscussionSelectionTests {
+    @Test func exactRangesRoundTripAcrossLinksLineEndingsAndComposedCharacters() throws {
+        let family = "👩🏽‍💻"
+        let accent = "e\u{301}"
+        let source = "Retry first.\r\n\(family) **Retry** [\(accent)](saved.md)\r\nRetry"
+        let mapping = ProseMapping(source)
+        let quote = "\(family) Retry \(accent)\nRetry"
+        let displayed = String(mapping.text.characters) as NSString
+        let range = displayed.range(of: quote)
+        let selection = try #require(mapping.selection(range))
+        #expect(selection.quote.utf8.elementsEqual(quote.utf8))
+        let bytes = Array(source.utf8)
+        #expect(selection.spans.map { String(decoding: bytes[$0.start ..< $0.end], as: UTF8.self) }
+            == ["\(family) ", "Retry", " ", accent, "\r\nRetry"])
+        #expect(mapping.displayedRange(for: selection) == range)
+        #expect(mapping.selection(NSRange(location: range.location + 1, length: 1)) == nil)
+        let later = displayed.range(of: "Retry", options: .backwards)
+        let last = try #require(mapping.selection(later))
+        #expect(last.spans == [SourceSpan(start: bytes.count - 5, end: bytes.count)])
+        #expect(mapping.displayedRange(for: last) == later)
+        #expect(ProseMapping("Retry first. Retry").displayedRange(for: last) == nil)
+    }
+
+    @Test func transformedSelectionNeedsExplicitConsentAndKeepsItsQuote() throws {
+        let mapping = ProseMapping("Save &amp; retry.")
+        let selected = try #require(mapping.selection(NSRange(location: 5, length: 7)))
+        #expect(selected.quote == "& retry")
+        #expect(selected.spans.isEmpty)
+        var draft = DiscussionDraft(purpose: .comment(nil), body: "Does this retry twice?")
+        let fixture = DiscussionFixture()
+        let block = try #require(fixture.page.blocks.last)
+        let target = try #require(fixture.reader().target(
+            pageID: fixture.page.id,
+            block: block,
+            earlierSide: false,
+        ))
+        draft.attach(target, selection: selected)
+        #expect(draft.needsParagraphChoice)
+        #expect(draft.action(draftID: "d", versionID: "v", handler: .batch) == nil)
+        draft.paragraphAccepted = true
+        let saved = try JSONDecoder().decode(
+            DiscussionDraft.self,
+            from: JSONEncoder().encode(draft),
+        )
+        guard case let .post(anchor, body, _, _, _, _, _) = saved.action(
+            draftID: "d",
+            versionID: "v",
+            handler: .batch,
+        )
+        else { Issue.record("Accepted paragraph should be sendable"); return }
+        #expect(anchor.quote == selected.quote && anchor.spans.isEmpty)
+        #expect(body == draft.body)
+        draft.attach(target, selection: selected)
+        #expect(draft.needsParagraphChoice)
+        #expect(draft.body == saved.body)
+    }
+
+    @Test func mountedHighlightAndAccessibilityActionUseTheRenderedPassage() throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        let display = try #require(reader.display)
+        let host = UIHostingController(rootView: NavigationStack {
+            ReaderView(reader: display.reader) { _ in Data() }
+                .environment(\.discussionReader, reader)
+        }.reviewRoot())
+        try show(host) { _ in
+            try waitFor { textViews(host.view).contains { $0.text.contains("last saved copy") } }
+            let text = try #require(textViews(host.view)
+                .first { $0.text.contains("last saved copy") })
+            let selected = (text.text as NSString).range(of: "last saved copy")
+            #expect(text.attributedText.attribute(
+                .backgroundColor,
+                at: selected.location,
+                effectiveRange: nil,
+            ) != nil)
+            #expect(text.attributedText
+                .attribute(.backgroundColor, at: 0, effectiveRange: nil) == nil)
+            #expect(text.accessibilityCustomActions?
+                .contains { $0.name == "Comment on selection" } == true)
+            let coordinator = try #require(text.delegate as? SelectableProse.Coordinator)
+            #expect(coordinator.choose(selected, guidance: false))
+            #expect(reader.composer?.form.anchor == fixture.value.threads.first?.anchor)
+        }
+    }
+
+    @Test func mountedComparisonPreservesTheRemovedSideEvenWhenBlockIDsMatch() throws {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        let display = try #require(reader.display)
+        let page = ReviewDocument(
+            id: fixture.page.id,
+            path: fixture.page.path,
+            title: "Earlier",
+            blocks: [.init(
+                id: "save",
+                kind: .paragraph,
+                source: "Discard **the copy**.",
+                line: 1,
+                endLine: 1,
+            )],
+        )
+        let before = ReviewContent(digest: "old", pages: [page], focus: [], assets: [])
+        display.before = before
+        display.earlier = ReviewRevision(
+            id: "first",
+            title: "First",
+            author: "Owner",
+            explanation: "Initial",
+            digest: "old",
+            created: .distantPast,
+            parents: [],
+            base: nil,
+            order: [],
+        )
+        display.showingChanges = true
+        let host =
+            UIHostingController(rootView: ReviewComparisonView(
+                before: before,
+                after: fixture.content,
+                pageID: page.id,
+                section: nil,
+                loadBefore: { _ in Data() },
+                loadAfter: { _ in Data() },
+                state: display.comparison,
+            )
+            .environment(
+                \.discussionReader,
+                reader,
+            ).reviewRoot())
+        try show(host) { _ in
+            try waitFor { textViews(host.view).count >= 2 }
+            let views = textViews(host.view)
+            let old = try #require(views.first { $0.text.hasPrefix("Discard") })
+            let new = try #require(views.first { $0.text.hasPrefix("Keep") })
+            for view in [old, new] {
+                let coordinator = try #require(view.delegate as? SelectableProse.Coordinator)
+                #expect(coordinator.choose(
+                    (view.text as NSString).range(of: "copy"),
+                    guidance: false,
+                ))
+                let anchor = try #require(reader.composer?.form.anchor)
+                #expect(anchor.blockID == "save")
+                #expect(anchor.revision == (view === old ? "first" : nil))
+                #expect(anchor.digest == (view === old ? "old" : fixture.content.digest))
+                #expect(anchor.spans.count == 1)
+            }
+        }
+    }
+
+    private func textViews(_ view: UIView) -> [UITextView] {
+        if let text = view as? UITextView {
+            return [text]
+        }
+        return view.subviews.flatMap { textViews($0) }
+    }
+}

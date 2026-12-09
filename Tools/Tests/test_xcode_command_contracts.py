@@ -44,8 +44,6 @@ class XcodeCommandFixture:
         ):
             self._copy(f"Tools/{module}")
         (self.root / ".git").mkdir()
-        (self.root / "MrReview/Tools").mkdir(parents=True)
-        (self.root / "MrReview/Tools/test.rb").write_text("# host suite\n")
         self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
         self._write_executable(

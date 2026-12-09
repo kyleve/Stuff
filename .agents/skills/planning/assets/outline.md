@@ -12,6 +12,16 @@
 [Explain the problem a person encounters, the proposed outcome and how they would recognize success. Say what earlier work still needs to establish when it affects that outcome.]
 [For an experiment, describe the decision it must inform and the evidence needed instead of promising a product capability.]
 
+<!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
+
+<!-- At a proposal handoff include changes to this page in the series revision and link the captured source. -->
+
+## Review focus
+
+<!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->
+
+- [Decision](#replace-with-heading) [What should the reviewer check, and what could go wrong?]
+
 ## User stories and requirements
 
 [Describe a situation someone will face, what they need to do and which choices are still open. Put lookup IDs in the references below.]

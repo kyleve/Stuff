@@ -2,9 +2,19 @@
 
 <!-- Copy to Plans/YYYY-MM-DD-topic/README.md. Replace placeholders and remove instructions. -->
 
+<!-- Before first capture add [Review history](review/versions/). Keep draft reasons here and in the affected pages. Use the named revision procedure in Plans/README.md at review handoff. -->
+
 ## Outcome and scope
 
 [Describe the situation that prompted the work. Walk the reader through what will change and why the proposed approach fits. Explain the scope in terms of that outcome.]
+
+<!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
+
+## Review focus
+
+<!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->
+
+- [Decision](#replace-with-heading) [What should the reviewer check, and what could go wrong?]
 
 ## Planning checkpoint
 
@@ -14,6 +24,8 @@
 - Stage: [Discovery, research, questions, drafting, review, implementation, or handoff]
 - Completed: [Last completed activity and link to its findings]
 - Pending: [Unfinished investigation, question IDs, feedback links, or numbered-plan resume points]
+<!-- For local review record the designated checkout reference, linked PRs, guidance versions, outstanding threads and last verified publication. Keep credentials and private batch references out. -->
+
 - Next action: [Exact continuation step, or Waiting for a specified answer or execution request]
 
 <!-- Update at stage changes and stopping points. Record existing intent, not inferred permission to implement. -->

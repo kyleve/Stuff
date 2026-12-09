@@ -16,6 +16,36 @@ The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, rev
 For substantial proposals, a reader first checks whether the decisions make sense from the pages alone. A technical reviewer then checks the revised design against the source and requirements. You can request either pass separately, for example “Use $planning to review phase 3 for readability and report where you got lost.”
 The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
+## Discuss a plan
+
+Open the [native reader](../MrReview/README.md#leave-a-comment) in the designated checkout. Select text or a figure. Save advice as guidance, ask a question immediately when enabled, or collect items for a batch. Copy the reviewed batch request into an authorized agent chat when ready. State whether to edit or only publish. A reply leaves resolution with you.
+
+Threads, guidance, original evidence and proposed decisions live beside the plan in `review/`. Private drafts, permissions and batch references stay on the devices. Inspect the Git diff before publishing. Keep local and GitHub review separate and [check both decisions](../MrReview/Tools/Clearance.md) before sign-off or completion.
+
+## Name a review revision
+
+A named revision captures the whole series at a review decision. Continue editing the live files. In Mr Review choose **Latest Draft** or a named entry, step backward or forward, and open the explanation for either endpoint. Compare against the recorded parent or choose a different earlier entry. Focus mode keeps questions from both sides. A renamed page can appear as a removal and an addition.
+
+Add `[Review history](review/versions/)` to the overview before preparing the first entry. From a trusted installation on the Mac, use the following commands. Neither the listener nor pairing is required.
+
+```sh
+series=Plans/YYYY-MM-DD-topic
+work=$(mktemp -d)
+./mr-review prepare "$series" --out "$work/request.json"
+# Inspect the comparison. Write Markdown reasons to "$work/reasons.md".
+./mr-review record "$series" --request "$work/request.json" \
+  --name "Keep the saved draft" --author "Codex" < "$work/reasons.md"
+./mr-review check "$series"
+# Stage the intended live edits and complete new revision, then check the index.
+python3 -m Tools.ci_review_history --staged
+```
+
+Use the actual author. Mention each changed logical path exactly, including removed files. For example, “A failed retry used to erase the draft. Following Q-04, `01-save.md` keeps the old copy through verification and `illustrations/retry.svg` shows the failure branch.” Check the explanation against the changes. The command checks path coverage. Only a reader can judge the reasons.
+
+Keep the private request and exact explanation for retries. If the acknowledgement was lost, retry with identical arguments. An already installed matching request returns the original revision. If the draft or parent changed before installation, inspect a fresh comparison. Keep competing revisions intact. See the [command guide](../MrReview/Tools/README.md) for reconciliation.
+
+Each immutable directory holds a human-readable log and a complete inventory. Changed source copies can fold in GitHub. Unchanged files reuse earlier bytes. A squash retains the content and reasons. Use `./mr-review history "$series"` for the full IDs and `./mr-review source "$series/README.md" --revision ID` for the actual captured file. See [sharing a plan change](AGENTS.md#sharing-a-plan-change) for pinned links.
+
 ## Start a plan
 
 Ask the agent to use `$planning` and describe the desired outcome.
@@ -38,6 +68,33 @@ User stories and requirements have stable IDs for review and acceptance checks.
 Plans can illustrate an ownership decision, sequence, or data flow with a Mermaid diagram or Swift pseudocode.
 Plans also state unnecessary capabilities and explicitly avoided approaches to constrain implementation scope.
 Planning alone does not start implementation.
+
+## Illustrate a decision
+
+Suppose a download replaces an offline guide. A reviewer wants to know whether a failed update can destroy the last good copy. Show both outcomes and put the review question beside the decision. This illustrative page works in Git and Mr Review.
+
+````markdown
+## Review focus
+
+- [Replacement](#replace-the-guide) Can the traveler still open the old guide after a failed check?
+
+  > Keep the old guide until the replacement passes verification.
+
+## Replace the guide
+
+Keep the old guide until the replacement passes verification.
+
+```mermaid
+flowchart LR
+    A[Download to temporary storage] --> B{Verified?}
+    B -->|Yes| C[Replace saved guide]
+    B -->|No| D[Discard download and keep guide]
+```
+````
+
+Use a relative image such as `![The failed check keeps the old guide](illustrations/failure.svg)` when a drawing conveys more. Give the source and units for measurements. For a chart backed by a local file, add a `## Review inputs` section with a bullet such as `- [Measurements](illustrations/timings.csv)`. This includes the file in the review. Ordinary references outside the series stay links.
+
+From a trusted checkout, run `./mr-review serve` to browse its plans in the [native reader](../MrReview/README.md). It discovers overviews, numbered pages, linked supplementary pages, embedded figures and declared inputs, including unpublished changes. Check what you are sharing with `./mr-review read SERIES`. **Focus only** keeps marked material and its reasons visible. Return to the whole page for context. A missing or ambiguous target stays in the question list.
 
 ## Rolling-wave planning
 

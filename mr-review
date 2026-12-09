@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative 'Tools/repository'
+
+root = Repository.root(__FILE__)
+tools = File.join(root, 'MrReview', 'Tools')
+require File.join(tools, 'launcher')
+exit MrReviewLauncher.run(ARGV, root, tools)

@@ -9,6 +9,12 @@ Read the root [AGENTS.md](../../../AGENTS.md) and [Plans contract](../../../Plan
 The contract owns file structure, statuses, questions, planning horizons, and readiness requirements.
 Use [BACKLOG.md](../../../BACKLOG.md) for Linear ownership and closure. Repository plan files are the durable record; an in-session task list is a view of them.
 
+For every operation that changes plan files, follow [Sharing a plan change](../../../Plans/AGENTS.md#sharing-a-plan-change), including delegated work and interrupted handoffs. Return the changed page links in chat.
+
+Before a proposal handoff or publication, follow [Naming a review revision](../../../Plans/AGENTS.md#naming-a-review-revision). On resume check for a prepared or installed revision and reconcile the live draft before retrying. Keep the private request outside Git.
+
+At each planning or execution handoff, check for local discussion, guidance and review requests, including uncommitted files. For a series using Mr Review or a requested batch, follow [local review](references/local-review.md) on creation, revision, execution, resumption and delegation. Check both channels before sign-off or completion.
+
 ## Select the operation
 
 For a review request, use [Review the plan](references/develop-plan.md#review-the-plan). Honor requests for either pass alone. A single pass cannot establish readiness.
@@ -20,7 +26,7 @@ If the target is ambiguous, inspect the request, branch, and linked PR before as
 
 ## Scope plan changes to the PR
 
-Choose the branch before editing or recording a plan revision. Split mixed changes even when they touch the same page.
+Before editing or recording a revision, check [Keep proposals reviewable](../../../Plans/AGENTS.md#keep-proposals-reviewable) for the series’ publication rules. Verify the exact named reference before publishing. If the owner has chosen a shared PR for the series, use it. Otherwise split mixed changes even when they touch the same page and follow these rules.
 
 - Keep an implementation PR focused on the steps it delivers. Include progress, verification evidence, and plan corrections needed to understand or verify that code.
 - When a plan change goes beyond the code under review, open a separate [stacked PR](../github-workflow/references/stacks.md) above the implementation it builds on. This includes refining later steps or advancing the planning horizon. Reuse an existing planning PR in that stack if it already covers the change.

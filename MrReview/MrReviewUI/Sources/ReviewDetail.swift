@@ -1,0 +1,232 @@
+import MrReviewAPI
+import MrReviewCore
+import SFSafeSymbols
+import SwiftUI
+
+typealias FigureLoader = @MainActor (String) async throws -> Data
+
+struct ReviewDetail: View {
+    let session: ReviewSession
+    let summary: ReviewSummary
+    @Bindable var navigation: ReviewNavigation
+    @State private var model: ReviewDetailModel
+    @State private var discussion: DiscussionReader
+
+    init(session: ReviewSession, summary: ReviewSummary, navigation: ReviewNavigation) {
+        self.session = session
+        self.summary = summary
+        self.navigation = navigation
+        let model = ReviewDetailModel()
+        _model = State(initialValue: model)
+        _discussion = State(initialValue: DiscussionReader(
+            session: session,
+            reviewID: summary.id,
+            model: model,
+            association: navigation.association,
+        ))
+    }
+
+    @State private var resumeIntent: UUID?
+    @State private var resumeAfterRefresh = false
+    @State private var draftAtSelection: String?
+
+    private struct Load: Hashable {
+        let selection: UUID?
+        let refresh: UUID
+        let history: String?
+        let draft: String
+        let issue: String?
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        Group {
+            if let display = model.displayed {
+                reading(display)
+                    .modifier(ProgressControls.plan(
+                        session: session,
+                        display: display,
+                        id: summary.id,
+                        association: discussion.association,
+                        resume: resumeIntent,
+                        latest: { resumeAfterRefresh = true; model.choose(nil, refreshDraft: true)
+                        },
+                    ))
+                    .id(ObjectIdentifier(display))
+                    .toolbar {
+                        RevisionToolbar(
+                            model: model,
+                            display: display,
+                            reviewID: summary.id,
+                            association: discussion.association,
+                        )
+                    }
+                    .safeAreaInset(edge: .top) { status(display) }
+            } else if let issue = model.problem {
+                ContentUnavailableView {
+                    Label("Couldn’t open plan", systemSymbol: .exclamationmarkTriangle)
+                } description: {
+                    Text(summary.issue ?? issue)
+                    if let warning = summary.historyIssue ?? model.historyProblem {
+                        Text(warning)
+                    }
+                } actions: {
+                    Button("Retry Requested Version", action: retry)
+                    Button("Open Latest Draft") { model.choose(nil, refreshDraft: true) }
+                    if !model.timeline.revisions.isEmpty {
+                        Menu("Open a Verified Version") {
+                            ForEach(model.timeline.revisions) { revision in
+                                Button(revision.title + " · " + String(revision.id.prefix(8))) {
+                                    model.choose(revision.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                ProgressView("Opening plan")
+            }
+        }
+        .modifier(DiscussionMargin(reader: discussion))
+        .sheet(isPresented: $model.versionsOpen) {
+            if let display = model.displayed {
+                RevisionList(model: model, display: display)
+            }
+        }
+        .onChange(of: navigation.request, initial: true) { _, request in
+            model.versionsOpen = false
+            let link = request?.target
+            model.requested = .init(revision: link?.revision, base: link?.from, link: link)
+        }
+        .task(id: Load(
+            selection: model.requested?.nonce,
+            refresh: model.retryID,
+            history: summary.historyDigest,
+            draft: summary.digest,
+            issue: summary.historyIssue,
+        )) {
+            let selection = model.pending
+            if selection?.refreshDraft == true {
+                await session.refresh()
+            }
+            guard !Task.isCancelled else { return }
+            await model
+                .refreshHistory(incomplete: summary.historyIssue != nil) {
+                    try await session.history(summary.id)
+                }
+            // A new history digest updates the picker without replacing an
+            // already pinned comparison or its scroll and focus state.
+            guard !Task.isCancelled, let selection,
+                  model.pending?.nonce == selection.nonce else { return }
+            await model.load(selection) { revision, allowOlder in
+                try await session.read(summary.id, allowOlderCopy: allowOlder, revision: revision)
+            }
+            if !Task.isCancelled, model.problem == nil {
+                resumeIntent = resumeAfterRefresh ? UUID() : navigation.resumeOnOpen
+                navigation.resumeOnOpen = nil
+                resumeAfterRefresh = false
+                discussion.changedVersion()
+                if let link = selection.link, let item = DiscussionItem(link: link) {
+                    discussion.pendingLink = item
+                }
+                if navigation.openOutbox {
+                    navigation.openOutbox = false
+                    discussion.browse(.drafts)
+                }
+                if let target = navigation.inboxPlan {
+                    navigation.inboxPlan = nil
+                    discussion.openInbox(target)
+                }
+                draftAtSelection = summary.digest
+            }
+        }
+    }
+
+    private func retry() {
+        Task {
+            await session.refresh()
+            model.retry()
+        }
+    }
+
+    @ViewBuilder private func reading(_ display: DisplayedReview) -> some View {
+        if display.showingChanges, let before = display.before, let earlier = display.earlier {
+            ReviewComparisonView(
+                before: before,
+                after: display.reader.content,
+                pageID: display.comparisonPage,
+                section: display.comparisonStart,
+                loadBefore: loader(before, revision: earlier),
+                loadAfter: loader(display.reader.content, revision: display.revision),
+                state: display.comparison,
+            ) { page in
+                display.comparisonPage = page
+                display.comparisonStart = nil
+                if display.reader.content.pages.contains(where: { $0.id == page }) {
+                    display.reader.show(Passage(page: page, block: nil))
+                }
+            }
+            .navigationTitle("Changes")
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ReaderView(
+                reader: display.reader,
+                loadFigure: loader(display.reader.content, revision: display.revision),
+            )
+        }
+    }
+
+    private func loader(_ content: ReviewContent, revision: ReviewRevision?) -> FigureLoader {
+        { asset in
+            try await session.image(
+                reviewID: summary.id,
+                digest: content.digest,
+                assetID: asset,
+                revision: revision?.id,
+            )
+        }
+    }
+
+    private func status(_ display: DisplayedReview) -> some View {
+        VStack {
+            if let association = discussion.association {
+                Text(verbatim: association.reviewLabel).font(.footnote)
+            }
+            if case .interrupted = session.connection {
+                ConnectionStatus(session: session)
+            }
+            if let warning = summary.historyIssue {
+                Label(warning, systemSymbol: .exclamationmarkTriangle).font(.footnote)
+            }
+            if let issue = model.problem ?? model.historyProblem ?? summary.issue {
+                Text(issue).font(.footnote)
+                Button("Retry", action: retry)
+            }
+            if display.drift {
+                Text("The draft differs from the linked version.").font(.footnote)
+            }
+            if (display.revision == nil ? display.reader.content.digest : draftAtSelection) !=
+                summary.digest
+            {
+                Button("Draft changed · Open Latest Draft") { model.choose(nil, refreshDraft: true)
+                }
+            }
+            if !model.timeline.revisions.isEmpty || display.revision != nil {
+                RevisionLabel(model: model, display: display).disabled(model.loading)
+                if let id = display.revision?.id, model.timeline.index(id) == nil,
+                   model.historyProblem == nil
+                {
+                    Text(
+                        "This version is absent from the refreshed history. You are reading the copy opened in this window.",
+                    )
+                    .font(.footnote)
+                }
+            }
+            if model.loading {
+                ProgressView("Loading version")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(.background)
+    }
+}

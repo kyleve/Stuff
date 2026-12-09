@@ -1,0 +1,157 @@
+import Foundation
+
+/// Only these operations may travel as GET. Keep commands and large or private
+/// user inputs in POST bodies. Targets are opaque review links, never Git paths.
+public struct ReadResource: Sendable {
+    public let path: [String]
+    public let query: [URLQueryItem]
+
+    public init?(_ operation: PullQuery) {
+        var fields: [URLQueryItem] = []
+        func add(_ name: String, _ value: String) {
+            fields.append(URLQueryItem(name: name, value: value))
+        }
+        func target(_ read: PullRead) {
+            let destination = PullDestination(
+                id: read.id,
+                registration: read.registration,
+                comparison: read.comparison,
+                fileID: read.fileID,
+                side: nil,
+                lines: nil,
+            )
+            add("target", destination.url.absoluteString)
+        }
+
+        switch operation {
+            case let .inbox(.read(after)):
+                path = ["inbox"]
+                if let after {
+                    add("after", after)
+                }
+            case .sources: path = ["repositories"]
+            case .listings: path = ["pulls"]
+            case .ruleVersion: path = ["rules", "version"]
+            case .progress(.version): path = ["progress", "version"]
+            case let .progress(.read(review)):
+                path = ["progress"]
+                add("target", review.url.absoluteString)
+            case let .open(id):
+                guard PullID.validRepository(id.repository), id.number > 0 else { return nil }
+                path = ["pulls"] + id.repository.split(separator: "/")
+                    .map(String.init) + [String(id.number)]
+            case let .pinned(value):
+                path = ["comparisons"]
+                add("target", value.url.absoluteString)
+            case let .files(value):
+                path = ["comparisons", "files"]
+                add("target", PullDestination(
+                    id: value.id,
+                    registration: value.registration,
+                    comparison: value.comparison,
+                    fileID: nil,
+                    side: nil,
+                    lines: nil,
+                ).url.absoluteString)
+                add("offset", String(value.offset))
+            case let .patch(value, context):
+                path = ["comparisons", "patch"]
+                target(value)
+                add("context", String(context))
+            case let .image(value, side):
+                path = ["comparisons", "image"]
+                target(value)
+                add("side", side.rawValue)
+            case let .rules(value, preview):
+                path = ["comparisons", "rules"]
+                target(value)
+                add("preview", String(preview))
+            case let .code(value, .read):
+                path = ["comparisons", "threads"]
+                add("target", value.url.absoluteString)
+            default: return nil
+        }
+        query = fields
+    }
+
+    public static func parse(path: [String], query: [URLQueryItem]) -> PullQuery? {
+        var fields: [String: String] = [:]
+        for item in query {
+            guard let value = item.value, !value.isEmpty,
+                  fields.updateValue(value, forKey: item.name) == nil else { return nil }
+        }
+        if path == ["inbox"], fields.keys.allSatisfy({ $0 == "after" }) {
+            return .inbox(.read(after: fields["after"]))
+        }
+        if fields.isEmpty {
+            switch path {
+                case ["repositories"]: return .sources
+                case ["pulls"]: return .listings
+                case ["rules", "version"]: return .ruleVersion
+                case ["progress", "version"]: return .progress(.version)
+                default:
+                    guard path.count == 4, path.first == "pulls",
+                          let number = Int(path[3]), number > 0 else { return nil }
+                    let repo = path[1] + "/" + path[2]
+                    guard PullID.validRepository(repo) else { return nil }
+                    return .open(PullID(repository: repo, number: number))
+            }
+        }
+        guard let raw = fields.removeValue(forKey: "target"),
+              let url = URL(string: raw) else { return nil }
+        if path == ["progress"], fields.isEmpty, let plan = ReviewDestination(url: url) {
+            return .progress(.read(.plan(plan)))
+        }
+        guard let pin = PullDestination(url: url) else { return nil }
+        if fields.isEmpty {
+            switch path {
+                case ["comparisons"]: return .pinned(pin)
+                case ["comparisons", "threads"]: return .code(pin, .read)
+                case ["progress"]: return .progress(.read(.pull(pin)))
+                default: return nil
+            }
+        }
+        guard fields.count == 1 else { return nil }
+        if path == ["comparisons", "files"], let offset = fields["offset"].flatMap(Int.init),
+           offset >= 0
+        {
+            return .files(PullPageRequest(
+                id: pin.id,
+                registration: pin.registration,
+                comparison: pin.comparison,
+                offset: offset,
+            ))
+        }
+        guard let file = pin.fileID else { return nil }
+        let read = PullRead(
+            id: pin.id,
+            registration: pin.registration,
+            comparison: pin.comparison,
+            fileID: file,
+        )
+        if path == ["comparisons", "patch"], let context = fields["context"].flatMap(Int.init) {
+            return .patch(read, context: context)
+        }
+        if path == ["comparisons", "image"],
+           let side = fields["side"].flatMap(PullSide.init(rawValue:))
+        {
+            return .image(read, side: side)
+        }
+        if path == ["comparisons", "rules"], let preview = fields["preview"].flatMap(Bool.init) {
+            return .rules(read, preview: preview)
+        }
+        return nil
+    }
+}
+
+/// Opaque versions reveal no titles or targets. Replacing the process changes
+/// every value so a client that missed hints will reconcile on its next check.
+public struct ReviewVersions: Codable, Equatable, Sendable {
+    public var plans = UUID()
+    public var pulls = UUID()
+    public var inbox = UUID()
+    public var progress = UUID()
+    public var rules = UUID()
+
+    public init() {}
+}

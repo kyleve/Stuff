@@ -252,6 +252,10 @@ class SelectionPolicyTests(unittest.TestCase):
                 "resources: computedResources",
             ),
             ("dependencies: []", "dependencies: [.target(name: computedName)]"),
+            (
+                '.target(name: "Extension")',
+                '.target(name: "Extension", condition: .when(platforms))',
+            ),
             ('name: "Extension"', "name: computedName"),
             (
                 "for product in extraPackageProducts",
@@ -280,7 +284,9 @@ class SelectionCommandTests(unittest.TestCase):
 let appScheme = Scheme(buildAction: .buildAction(targets: ["App"]))
 let project = Project(
     targets: [
-        .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"])),
+        .target(name: "Plugin", product: .bundle, sources: .paths(["//Plugin/Sources/**"])),
+        .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"]),
+                dependencies: [.target(name: "Plugin", condition: .when([.catalyst]))]),
         .target(name: "AppTests", product: .unitTests, sources: .paths(["//App/Tests/**"]),
                 dependencies: [.target(name: "App")]),
     ],
@@ -357,6 +363,12 @@ cat package-fixture.json
         for name in report["selected"]:
             self.assertIn("-only-testing:" + name, commands)
         self.assertNotIn("-only-testing:CoreTests", commands)
+
+    def test_preview_follows_catalyst_plugin_to_its_host_tests(self):
+        self.write("Plugin/Sources/Updater.swift", "new")
+        report = self.preview()
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["AppTests"], report["selected"])
 
     def test_preview_combines_app_hosted_and_shared_tests(self):
         self.write("App/Sources/Feature.swift", "new")
@@ -585,22 +597,6 @@ cat package-fixture.json
         (self.fixture.bin / "git").unlink()
         self.fixture._write_executable(self.fixture.bin / "git", "#!/bin/sh\nexit 2\n")
         self.assertEqual("full", self.preview()["mode"])
-
-    def test_full_fallback_without_the_product_keeps_existing_suites(self):
-        (self.root / "MrReview/Tools/test.rb").unlink()
-        result = self.fixture.run("test", "MrReviewHostTests")
-        self.assertEqual(1, result.returncode)
-        self.assertIn("does not include MrReviewHostTests", result.stderr)
-        self.assertEqual("", self.fixture.command_log())
-        self.assertEqual("full", self.preview()["mode"])
-        self.assertNotIn("MrReviewHostTests", self.preview()["host_tests"])
-        result = self.fixture.run("test", "--base", "base", "--no-generate")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        commands = self.fixture.command_log()
-        self.assertNotIn("MrReview/Tools/test.rb", commands)
-        self.assertIn("-scheme Stuff-iOS-FullTests", commands)
-        self.assertIn("-scheme StuffSnapshotTests", commands)
-        self.assertIn("upgrade_backup_test", commands)
 
     def test_full_fallback_executes_mr_review_host_once(self):
         self.write("unknown.swift", "unknown")

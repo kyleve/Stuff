@@ -28,13 +28,6 @@ class CIChangesTests(unittest.TestCase):
         arguments.update(overrides)
         return ci_changes.classify_changes(self.repo.root, **arguments)
 
-    def test_missing_product_runner_keeps_full_validation(self):
-        self.repo.git("rm", "MrReview/Tools/test.rb")
-        self.repo.commit()
-        result = self.decision()
-        self.assertFalse(result.mr_review_only or result.skip_validation)
-        self.assertTrue(result.run_boundary_tests and result.run_installer_preflight)
-
     def test_review_and_plan_edits_keep_product_checks(self):
         for path in (
             "MrReview/App/Sources/Scene.swift",

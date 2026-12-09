@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="510" viewBox="0 0 660 510" role="img" aria-labelledby="title desc">
+  <title id="title">Three files changed after Monday’s review</title>
+  <desc id="desc">The finished policy file opens at the changes since Monday. The skipped snapshot opens as a full pair. The unfinished test file opens from the start with all ten changes, including the six already visited.</desc>
+  <style>
+    text {font:22px Arial,sans-serif;fill:#203741}
+    .title {font:bold 30px Georgia,serif}
+    .file {font-weight:bold}
+    .label {font:bold 18px Arial,sans-serif;letter-spacing:1px;fill:#4b616e}
+    .action {font-weight:bold;fill:#17558d}
+    .small {font-size:20px;fill:#41586a}
+  </style>
+  <rect width="660" height="510" rx="16" fill="#f1f5f7"/>
+  <text x="24" y="42" class="title">Three files change overnight</text>
+  <text x="24" y="75" class="small">Illustrative review · the author pushes a new version on Tuesday</text>
+  <text x="32" y="121" class="label">MONDAY</text>
+  <text x="324" y="121" class="label">RESUME ON TUESDAY</text>
+  <rect x="18" y="138" width="624" height="83" rx="9" fill="white"/>
+  <text x="32" y="170" class="file">RetryPolicy.swift</text>
+  <text x="32" y="200">Marked reviewed</text>
+  <text x="324" y="170" class="action">Compare with Monday</text>
+  <text x="324" y="200">One condition changed.</text>
+  <rect x="18" y="233" width="624" height="83" rx="9" fill="white"/>
+  <text x="32" y="265" class="file">LargeText.png</text>
+  <text x="32" y="295">Skipped</text>
+  <text x="324" y="265" class="action">Open the full image pair</text>
+  <text x="324" y="295">The snapshot changed.</text>
+  <rect x="18" y="328" width="624" height="109" rx="9" fill="#dcecfb"/>
+  <text x="32" y="362" class="file">RetryTests.swift</text>
+  <text x="32" y="394">Read 6 of 10 changes.</text>
+  <text x="32" y="421">Left the file unfinished.</text>
+  <text x="324" y="362" class="action">Start the full diff at the top</text>
+  <text x="324" y="394">Only change 10 was edited.</text>
+  <text x="324" y="421">All 10 are up for review.</text>
+  <text x="24" y="478" class="small">Last position can still take you back to the line where you stopped.</text>
+</svg>

@@ -150,20 +150,7 @@ def classify_diff(root, base, head, *, pull_request):
             check=True,
             timeout=60,
         )
-        decision = diff_inputs(result.stdout, scope)
-        if decision.mr_review_only:
-            # Routing lands before the app. Check the event tree because
-            # CircleCI's sparse setup checkout omits the product directory.
-            runner = subprocess.run(
-                ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
-                cwd=root,
-                capture_output=True,
-                check=True,
-                timeout=10,
-            )
-            if not runner.stdout.startswith((b"100644 blob ", b"100755 blob ")):
-                return Decision(False, "Mr Review is unavailable. Running full CI.")
-        return decision
+        return diff_inputs(result.stdout, scope)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return Decision(
             False,
