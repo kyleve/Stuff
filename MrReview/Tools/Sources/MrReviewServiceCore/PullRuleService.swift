@@ -193,7 +193,10 @@ extension Library {
         let scope = RuleScope(registration: source.registration, number: id.number)
         guard let previous = state.ruleOverrides?[scope],
               !previous.open || pin.metadata.summary.state != "OPEN" ||
-              previous.files.values.contains(where: { $0.choice != nil }) else { return }
+              previous.files.values.contains(where: { record in
+                  guard let choice = record.choice else { return false }
+                  return choice.suspended == nil && choice.comparison != comparison
+              }) else { return }
         let status = try await ruleStatus(id: id, source: source, token: token, fresh: true)
         guard status.summary == pin.metadata.summary else { throw Access.stale }
         let current = try lifetime(scope, status: status)

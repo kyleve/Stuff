@@ -209,6 +209,7 @@ extension PullRead {
         let base = try host.git.commit("refs/heads/branch-1")
         host.snapshot.value.withLock { $0.base = base }
     }
+    await library.observePulls(now: .now.advanced(by: .seconds(120)))
     let next = try await host.read()
     let suspended = try await library.pullRules(next, preview: false, token: token)
     #expect(suspended.suspended != nil)
@@ -245,6 +246,7 @@ extension PullRead {
     )
     host.snapshot.value.withLock { $0.closure = #"{"id":"close-event"}"#; $0.open = !observeClose }
     if observeClose {
+        await library.observePulls(now: .now.advanced(by: .seconds(120)))
         let rows = try await library.pullCatalog(token: token)
         #expect(rows.first?.pulls.isEmpty == true)
         host.snapshot.value.withLock { $0.open = true }

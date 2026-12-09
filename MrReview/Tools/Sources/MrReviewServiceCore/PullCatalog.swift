@@ -24,32 +24,41 @@ actor PullDiscovery {
     private var ruleSnapshots: [Target: (GitHubPulls.RuleStatus, ContinuousClock.Instant)] = [:]
     private var probes: [Target: Task<Void, Error>] = [:]
     private var verifiedUntil: [Target: ContinuousClock.Instant] = [:]
+    private var accessEpoch = UUID()
     private let github: GitHubPulls
+    private let workers = OperationQueue()
 
     init(github: GitHubPulls) {
         self.github = github
+        // A burst of deep links can miss discovery and require separate
+        // targeted checks. Bound the number of concurrent gh processes.
+        workers.maxConcurrentOperationCount = 4
+        workers.qualityOfService = .utility
     }
 
-    private static func run<Value: Sendable>(
+    private func run<Value: Sendable>(
         _ operation: @escaping @Sendable () throws -> Value,
     ) async throws -> Value {
         try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async {
+            workers.addOperation {
                 continuation.resume(with: Result(catching: operation))
             }
         }
     }
 
     func identify(_ name: String) async throws -> EnabledRepository {
-        try await Self.run { [github] in try github.identify(name) }
+        try await run { [github] in try github.identify(name) }
     }
 
     func metadata(_ enabled: EnabledRepository, number: Int) async throws -> PullMetadata {
         do {
-            let value = try await Self
-                .run { [github] in try github.metadata(enabled, number: number) }
-            verifiedUntil[Target(registration: enabled.source.registration, number: number)] = .now
-                .advanced(by: .seconds(30))
+            let epoch = accessEpoch
+            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+            let value = try await run { [github] in try github.metadata(enabled, number: number) }
+            if accessEpoch == epoch {
+                verifiedUntil[Target(registration: enabled.source.registration, number: number)] =
+                    deadline
+            }
             return value
         } catch {
             invalidate(enabled.source.registration)
@@ -58,6 +67,7 @@ actor PullDiscovery {
     }
 
     private func invalidate(_ registration: UUID) {
+        accessEpoch = UUID()
         ruleSnapshots = ruleSnapshots.filter { $0.key.registration != registration }
         for (key, task) in ruleChecks where key.registration == registration {
             task.cancel()
@@ -80,8 +90,9 @@ actor PullDiscovery {
             guard !task.isCancelled else { throw Access.stale }
             return
         }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         let task = Task { [github] in
-            try await Self.run { try github.verifyAccess(enabled, number: number) }
+            try await run { try github.verifyAccess(enabled, number: number) }
             try Task.checkCancellation()
         }
         probes[target] = task
@@ -93,7 +104,7 @@ actor PullDiscovery {
         }
         guard !task.isCancelled else { throw Access.stale }
         verifiedUntil = verifiedUntil.filter { $0.value > .now }
-        verifiedUntil[target] = .now.advanced(by: .seconds(30))
+        verifiedUntil[target] = deadline
     }
 
     func ruleStatus(
@@ -112,7 +123,7 @@ actor PullDiscovery {
         }
         ruleChecks[key]?.cancel()
         ruleSnapshots[key] = nil
-        let task = Task { [github] in try await Self.run { try github.ruleStatus(
+        let task = Task { [github] in try await run { try github.ruleStatus(
             enabled,
             number: number,
         ) } }
@@ -137,11 +148,34 @@ actor PullDiscovery {
 
     func listing(_ enabled: EnabledRepository) async throws -> GitHubPulls.Inventory {
         do {
-            let inventory = try await Self.run { [github] in try github.open(enabled) }
-            // An inventory can span many pages. Do not install an earlier
-            // page over a newer, targeted check made while fetching the rest.
-            ruleSnapshots = ruleSnapshots
-                .filter { $0.key.registration != enabled.source.registration }
+            let epoch = accessEpoch
+            let until = ContinuousClock.now.advanced(by: .seconds(30))
+            let previousChecks = ruleSnapshots
+            let inventory = try await run { [github] in try github.open(enabled) }
+            // Every page authenticated the viewer and repository. Count the
+            // lease from the start, even when pagination takes a long time.
+            // Never resurrect a lease invalidated while discovery was suspended.
+            if epoch == accessEpoch, until > .now {
+                verifiedUntil = verifiedUntil.filter { $0.value > .now }
+                for number in inventory.metadata.keys {
+                    let key = Target(registration: enabled.source.registration, number: number)
+                    verifiedUntil[key] = until
+                }
+            }
+            // A targeted lifetime check can be newer than the first page of
+            // a long listing. Never overwrite one that ran during pagination.
+            if epoch == accessEpoch {
+                let registration = enabled.source.registration
+                ruleSnapshots = ruleSnapshots.filter { key, value in
+                    key.registration != registration || value.1 != previousChecks[key]?.1
+                }
+                for (number, status) in inventory.lifetimes {
+                    let key = Target(registration: registration, number: number)
+                    if ruleSnapshots[key] == nil, ruleChecks[key] == nil {
+                        ruleSnapshots[key] = (status, until)
+                    }
+                }
+            }
             return inventory
         } catch {
             invalidate(enabled.source.registration)
@@ -170,8 +204,17 @@ extension PullListing {
 }
 
 struct PullObservation {
+    let generation = UUID()
     var checked = Date()
     var latest: PullListing?
+    var metadata = [Int: PullMetadata]()
+    // A linked proposal can be a closed PR. Reuse its targeted verification
+    // only through this successful observation, then check it again on demand.
+    var supplemental = [Int: PullMetadata]()
+    func comparisonMetadata(_ number: Int) -> PullMetadata? {
+        metadata[number] ?? supplemental[number]
+    }
+
     var nextCheck = ContinuousClock.now
     var pending: Task<Void, Never>?
 }
@@ -246,7 +289,11 @@ extension Library {
 
     /// REST reads and socket observers share one fetch per enabled source. A
     /// hint follows publication, so every window can immediately read the result.
-    private func discover(_ enabled: EnabledRepository, now: ContinuousClock.Instant) async {
+    private func discover(
+        _ enabled: EnabledRepository,
+        now: ContinuousClock.Instant,
+        prefetch: Bool = false,
+    ) async {
         let id = enabled.source.registration
         if denied(enabled.source) {
             if state.pulls?.denied?.contains(id) != true {
@@ -255,21 +302,30 @@ extension Library {
             return
         }
         if let observation = pullObservations[id] {
+            // Start the next observation a polling tick early. Readers can
+            // still use the previous one until it expires. Honor failure backoff.
+            let lead: Duration = prefetch && observation.latest?.issue == nil ? .seconds(10) : .zero
+            if observation.latest != nil, now.advanced(by: lead) < observation.nextCheck {
+                return
+            }
             if let pending = observation.pending {
                 await pending.value
                 return
             }
-            guard now >= observation.nextCheck else { return }
         }
         let pending = Task {
             do {
                 let before = state.ruleOverrides ?? [:]
                 let result = try await pullDiscovery.listing(enabled)
                 // Retirement or a failed permission check can supersede this read.
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !isStopped, enabledSources.contains(enabled),
+                      !denied(enabled.source) else { return }
                 try reconcileRuleLifetimes(result, source: enabled.source, before: before)
                 try rememberPullAssociations(result.associations, source: enabled.source)
-                record(PullListing(repository: enabled.source, pulls: result.pulls, issue: nil))
+                record(
+                    PullListing(repository: enabled.source, pulls: result.pulls, issue: nil),
+                    metadata: result.metadata,
+                )
             } catch {
                 guard !Task.isCancelled else { return }
                 handleDenial(error, source: enabled.source)
@@ -282,14 +338,23 @@ extension Library {
         await pending.value
     }
 
-    private func record(_ listing: PullListing) {
+    private func record(_ listing: PullListing, metadata: [Int: PullMetadata] = [:]) {
         let id = listing.repository.registration
-        let previous = pullObservations[id]?.latest
+        let previous = pullObservations[id]
         pullObservations[id] = PullObservation(
             latest: listing,
+            metadata: metadata,
             nextCheck: .now.advanced(by: .seconds(listing.issue == nil ? 30 : 60)),
         )
-        notify(changed: previous != listing)
+        if listing.denied {
+            preparation.retire(id)
+        } else if listening {
+            scheduleComparisons(
+                listing.repository,
+                inventory: listing.pulls.compactMap { metadata[$0.id.number] },
+            )
+        }
+        notify(changed: previous?.latest != listing || previous?.metadata != metadata)
     }
 
     func handleDenial(_ error: any Error, source: PullRepository) {
@@ -323,11 +388,20 @@ extension Library {
     }
 
     func observePulls(now: ContinuousClock.Instant = .now) async {
-        guard hasSubscribers, !isStopped else { return }
+        guard !isStopped else { return }
         for source in enabledSources {
             guard !Task.isCancelled, !isStopped, enabledSources.contains(source) else { return }
-            await discover(source, now: now)
+            await discover(source, now: now, prefetch: true)
         }
+    }
+
+    func discoverForRead(_ id: PullID, source: PullRepository, token: String?) async throws {
+        let repository = try enabled(id.repository)
+        guard repository.source == source else { throw Access.stale }
+        if listening {
+            await discover(repository, now: .now)
+        }
+        guard try pullSource(id: id, token: token) == source else { throw Access.stale }
     }
 
     func pullCatalog(token: String) async throws -> [PullListing] {
@@ -453,6 +527,7 @@ extension Library {
                 }
                 let active = try enabled(name).source
                 if let original, original.source.registration != active.registration {
+                    preparation.retire(original.source.registration)
                     pullObservations.removeValue(forKey: original.source.registration)?.pending?
                         .cancel()
                 }
@@ -469,6 +544,7 @@ extension Library {
                     }
                     $0.bindings[source.id] = nil
                 }
+                preparation.retire(source.registration)
                 pullObservations.removeValue(forKey: source.registration)?.pending?.cancel()
                 return try encoder.encode(enabledSources.map(\.source))
             case let .read(id):

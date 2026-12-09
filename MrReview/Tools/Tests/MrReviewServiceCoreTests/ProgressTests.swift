@@ -305,10 +305,12 @@ extension RuleFixture {
     try host.git.write("reader.txt", "old\n")
     let removed = try host.git.commit("refs/pull/2/head")
     host.snapshot.value.withLock { $0.head = removed }
+    await host.library.observePulls(now: .now.advanced(by: .seconds(120)))
     let intermediate = try await host.library.pullReview(id: Fixture.id, token: host.token)
     #expect(!intermediate.diff.files.contains { $0.path == "reader.txt" })
     _ = try host.git.tree.git("update-ref", "refs/pull/2/head", original)
     host.snapshot.value.withLock { $0.head = original }
+    await host.library.observePulls(now: .now.advanced(by: .seconds(120)))
     let returned = try await host.progressReader()
     #expect(returned.state == .remaining && returned.changed && !returned.preferComparison)
     _ = try await host.library.writeProgress(
@@ -324,6 +326,7 @@ extension RuleFixture {
         lines: nil,
     )
     _ = try await host.library.pinnedReview(old, token: host.token)
+    await host.library.observePulls(now: .now.advanced(by: .seconds(120)))
     #expect(try await host.progressReader().state == .reviewed)
     await host.library.shutdown()
 }
@@ -338,6 +341,7 @@ extension RuleFixture {
     try host.git.write("unrelated", "changes elsewhere")
     let rebased = try host.git.commit("refs/pull/2/head")
     host.snapshot.value.withLock { $0.head = rebased }
+    await host.library.observePulls(now: .now.advanced(by: .seconds(120)))
     #expect(try await host.progressReader().state == .reviewed)
     await #expect(throws: Access.stale) {
         try await host.library.writeProgress(
@@ -352,6 +356,7 @@ extension RuleFixture {
     try host.git.write("reader.txt", "new\n")
     let head = try host.git.commit("refs/pull/2/head")
     host.snapshot.value.withLock { $0.base = base; $0.head = head }
+    await host.library.observePulls(now: .now.advanced(by: .seconds(120)))
     let changed = try await host.progressReader()
     #expect(changed.state == .remaining && changed.preferComparison)
     let difference = try await host.library.compareProgress(changed.target, token: host.token)

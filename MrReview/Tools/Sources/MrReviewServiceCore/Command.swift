@@ -261,8 +261,8 @@ public enum HostCommand {
                 do {
                     try await cancelWhenGracefulShutdown {
                         while !Task.isCancelled {
-                            try await Task.sleep(for: .seconds(10))
                             await library.observePulls()
+                            try await Task.sleep(for: .seconds(10))
                         }
                     }
                 } catch is CancellationError {}

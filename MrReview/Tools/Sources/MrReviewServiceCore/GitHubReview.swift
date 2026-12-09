@@ -130,6 +130,9 @@ enum ReviewProcess {
             guard arguments.first == "gh" else { throw Access.invalid }
             process.executableURL = URL(filePath: "/usr/bin/env")
             process.arguments = arguments
+            var environment = ProcessInfo.processInfo.environment
+            environment["GH_PROMPT_DISABLED"] = "1"
+            process.environment = environment
         }
         let output = Pipe()
         process.standardInput = input ?? FileHandle.nullDevice
@@ -161,6 +164,9 @@ enum ReviewProcess {
         else {
             if checkPullAccess, GitHubPulls.denied(data) {
                 throw Access.denied
+            }
+            if checkPullAccess, input == nil, GitHubPulls.stackUnavailable(data) {
+                throw GitHubPulls.StackUnavailable()
             }
             // A missing GraphQL node can have a structured NOT_FOUND result
             // alongside a nonzero gh exit. Only the discussion decoder handles

@@ -31,6 +31,7 @@ actor Library {
     var inboxChecks = [String: UUID]()
     var expiredDiscussions = Set<String>()
     var clearedDiscussionWarning = false
+    var preparation = PullPreparation()
     let pullWork: PullWork
     var worktreeDocuments = [UUID: PlanLibrary]()
     var worktreeIssues = [UUID: String]()
@@ -106,6 +107,8 @@ actor Library {
 
     func shutdown() async {
         pendingScan?.cancel()
+        preparation.worker?.cancel()
+        preparation.active.values.forEach { $0.cancel() }
         inboxTask?.cancel()
         for task in codeTasks.values {
             task.cancel()
@@ -121,6 +124,12 @@ actor Library {
         // Discussion reads may be recovering an interrupted write. Keep the
         // installation lock until the worker has left those directories.
         _ = await pendingScan?.result
+
+        // Keep the installation lock until a running Git transfer has
+        // finished updating the bare repository's shared incoming refs.
+        for task in preparation.active.values {
+            _ = await task.result
+        }
     }
 
     func refresh() throws {

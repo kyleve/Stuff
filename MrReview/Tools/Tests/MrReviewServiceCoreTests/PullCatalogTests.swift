@@ -319,7 +319,7 @@ struct CatalogFixture {
 
 @Test(.timeLimit(
     .minutes(1),
-)) func subscribedReadersLearnAboutBodyEditsPushesAndFailedRefreshes() async throws {
+)) func discoveryStartsBeforeSubscriptionAndReportsBodyEditsPushesAndFailures() async throws {
     let count = Mutex(0)
     let github = GitHubPulls { args in
         guard args.contains(where: { $0.contains("pullRequests(") && $0.contains("body") }) else {
@@ -346,7 +346,7 @@ struct CatalogFixture {
     let library = fixture.library
     let token = fixture.token
     await library.observePulls()
-    #expect(count.withLock { $0 } == 0)
+    #expect(count.withLock { $0 } == 1)
     async let desktop = library.pullCatalog(token: token)
     async let phone = library.pullCatalog(token: token)
     let initial = try await desktop
@@ -610,4 +610,40 @@ struct CatalogFixture {
     }
     #expect(try await fixture.library.pullSources(token: fixture.token).isEmpty)
     await fixture.library.shutdown()
+}
+
+@Test func onlyCompleteConsistentStackOutlinesCanPrepareAComparison() throws {
+    let timeline = #","timelineItems":{"nodes":[]}"#
+    let stack = #","outline":{"id":"s","entries":{"totalCount":2,"nodes":[{"position":1,"pullRequest":{"number":1,"repository":{"id":"repo"}}},{"position":2,"pullRequest":{"number":2,"repository":{"id":"repo"}}}]}}"#
+    for consistent in [true, false] {
+        let github = GitHubPulls { args in
+            guard args.contains(where: { $0.contains("outline: stack") })
+            else { throw Access.invalid }
+            let first = Fixture.pull(1, extra: timeline + stack)
+            let second = Fixture.pull(2, extra: timeline + (consistent ? stack : ""))
+            let page = Fixture.page(first + "," + second, more: false)
+            return Fixture.response(",\"pullRequests\":\(page)")
+        }
+        let inventory = try github.open(Fixture.enabled)
+        #expect(inventory.pulls.count == 2)
+        if consistent {
+            #expect(inventory.metadata[2]?.stack == inventory.pulls)
+            #expect(inventory.metadata[1]?.stack == inventory.pulls)
+        } else {
+            #expect(inventory.metadata.isEmpty)
+        }
+    }
+}
+
+@Test func unavailableStackFieldKeepsTheListingButRequiresTargetedOpening() throws {
+    let github = GitHubPulls { args in
+        if args.contains(where: { $0.contains("outline: stack") }) {
+            return Data(#"{"errors":[{"extensions":{"fieldName":"stack"}}]}"#.utf8)
+        }
+        let item = Fixture.pull(2, extra: #","timelineItems":{"nodes":[]}"#)
+        return Fixture.response(",\"pullRequests\":\(Fixture.page(item, more: false, total: 1))")
+    }
+    let inventory = try github.open(Fixture.enabled)
+    #expect(inventory.pulls.map(\.id) == [Fixture.id])
+    #expect(inventory.metadata.isEmpty)
 }

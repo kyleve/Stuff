@@ -85,8 +85,7 @@ struct PullFiles: Sendable {
         )
     }
 
-    func capture(_ metadata: PullMetadata) throws -> PinnedPull {
-        let diff = try pin(metadata.summary)
+    func capture(_ metadata: PullMetadata, diff: PullDiff) -> PinnedPull {
         let description = PullDescription(metadata.body ?? "")
         let focus = description
             .focus(repository: metadata.summary.id.repository, diff: diff) { file, side in
@@ -143,15 +142,24 @@ extension Library {
 
     func pullReview(id: PullID, token: String? = nil) async throws -> PullReview {
         let source = try pullSource(id: id, token: token)
-        let metadata = try await pullMetadata(id: id, token: token)
-        let pin = try await checkedPull(id, source, token) { try $0.capture(metadata) }
-        let comparison = try await checkedPull(id, source, token) { try $0.save(pin) }
-        // Only the complete, freshly verified manifest can withdraw files.
-        // Opening a saved comparison must never move the current inventory.
-        guard try await pullMetadata(id: id, token: token) == metadata else { throw Access.stale }
-        try observePullProgress(pin, source: source, comparison: comparison)
+        let prepared = try await currentComparison(id, source: source, token: token)
+        let pin = prepared.pin
+        let comparison = prepared.comparison
+        let selected = pullObservations[source.registration]?.comparisonMetadata(id.number)
         try await reconcileRuleChoices(pin, comparison: comparison, source: source, token: token)
-        return try await present(pin, comparison: comparison, source: source, token: token)
+        if let review = state.progress?.reviews[.pull(source.registration, id.number)],
+           review.inventory?.review.endpoint != comparison
+        {
+            // Observing a withdrawal can reopen a reviewed file. Do not
+            // advance that ledger on the strength of a cached listing.
+            let status = try await ruleStatus(id: id, source: source, token: token, fresh: true)
+            guard status.summary == pin.metadata.summary else { throw Access.stale }
+            try observePullProgress(pin, source: source, comparison: comparison)
+        }
+        let review = try await present(pin, comparison: comparison, source: source, token: token)
+        let current = pullObservations[source.registration]?.comparisonMetadata(id.number)
+        guard current == selected || current == pin.metadata else { throw Access.stale }
+        return review
     }
 
     func pinnedReview(_ destination: PullDestination, token: String) async throws -> PullReview {
@@ -306,13 +314,13 @@ extension Library {
                 }
                 let proposal = try documents.proposal(reference)
                 let origin = PullID(repository: source.name, number: reference.proposal)
-                let metadata = try await pullMetadata(id: origin, token: token)
+                let prepared = try await currentComparison(origin, source: source, token: token)
                 let observed = try await checkedPull(
                     origin,
                     source,
                     token,
                 ) { files -> ProposalEvidence? in
-                    let diff = try files.pin(metadata.summary)
+                    let diff = prepared.pin.diff
                     guard let file = diff.files
                         .first(where: { $0.new?.rawPath == Data(proposal.inventoryPath.utf8) })
                     else { return nil }

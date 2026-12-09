@@ -10,6 +10,20 @@ struct EnabledRepository: Codable, Equatable, Sendable {
 
 struct GitHubPulls: Sendable {
     struct AccountChanged: Error {}
+    struct StackUnavailable: Error {}
+
+    /// gh also exits nonzero for a missing optional stack field. Only this
+    /// specific failure can retry without outlines. Access errors take priority.
+    static func stackUnavailable(_ bytes: Data) -> Bool {
+        guard let result = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              let errors = result["errors"] as? [[String: Any]],
+              !errors.isEmpty else { return false }
+        return errors.allSatisfy { error in
+            let fields = (error["path"] as? [Any])?.compactMap { $0 as? String } ?? []
+            let details = error["extensions"] as? [String: Any]
+            return fields.contains("outline") || details?["fieldName"] as? String == "stack"
+        }
+    }
 
     let invoke: @Sendable ([String]) throws -> Data
 
@@ -67,6 +81,7 @@ struct GitHubPulls: Sendable {
         let headRefOid: String
         let body: String
         let stack: Stack?
+        let outline: Outline?
         struct Timeline: Decodable {
             struct Event: Decodable { let id: String }
             let nodes: [Event]
@@ -96,6 +111,30 @@ struct GitHubPulls: Sendable {
                 bodyDigest: digest(Data(body.utf8)),
             )
         }
+    }
+
+    /// The catalog already has each open PR's title, body and refs. Ask for
+    /// just the ordered identities here so a stack does not repeat every body
+    /// once per member. Larger or partially closed stacks use the paged reader.
+    private struct Outline: Decodable, Equatable {
+        struct Entries: Decodable, Equatable {
+            struct Entry: Decodable, Equatable {
+                struct Member: Decodable, Equatable {
+                    struct Repository: Decodable, Equatable { let id: String }
+                    let number: Int
+                    let repository: Repository
+                }
+
+                let position: Int
+                let pullRequest: Member
+            }
+
+            let totalCount: Int
+            let nodes: [Entry]
+        }
+
+        let id: String
+        let entries: Entries
     }
 
     private struct Stack: Decodable {
@@ -154,6 +193,9 @@ struct GitHubPulls: Sendable {
             throw Access.denied
         }
         let response = try JSONDecoder().decode(Envelope.self, from: bytes)
+        if response.errors?.isEmpty == false, Self.stackUnavailable(bytes) {
+            throw StackUnavailable()
+        }
         guard response.errors?.isEmpty != false, let result = response.data,
               !result.repository.id.isEmpty, !result.viewer.id.isEmpty,
               !result.viewer.login.isEmpty
@@ -248,12 +290,28 @@ struct GitHubPulls: Sendable {
         let lifetimes: [Int: RuleStatus]
         let pulls: [PullSummary]
         let associations: PullAssociations
+        let metadata: [Int: PullMetadata]
     }
 
     func open(_ enabled: EnabledRepository) throws -> Inventory {
+        do {
+            return try inventory(enabled, includeOutline: true)
+        } catch is StackUnavailable {
+            return try inventory(enabled, includeOutline: false)
+        }
+    }
+
+    private func inventory(_ enabled: EnabledRepository, includeOutline: Bool) throws -> Inventory {
+        let outline = """
+        outline: stack {
+          id entries(first:100) {
+            totalCount nodes { position pullRequest { number repository { id } } }
+          }
+        }
+        """
         let fields = """
         pullRequests(first:100,after:$after,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}) {
-          \(Self.pagination) nodes { \(Self.fields) \(Self.closure) }
+          \(Self.pagination) nodes { \(Self.fields) \(Self.closure) \(includeOutline ? outline : "") }
         }
         """
         let pulls: [Pull] = try collect { cursor in
@@ -280,7 +338,69 @@ struct GitHubPulls: Sendable {
                 lifetimes[pull.number] = RuleStatus(summary: row, closure: events.first?.id)
             }
         }
-        return Inventory(lifetimes: lifetimes, pulls: rows, associations: associations)
+        guard includeOutline else {
+            return Inventory(
+                lifetimes: lifetimes,
+                pulls: rows,
+                associations: associations,
+                metadata: [:],
+            )
+        }
+        let byNumber = Dictionary(uniqueKeysWithValues: pulls.map { ($0.number, $0) })
+        let claimed = Set(pulls.flatMap { pull in
+            pull.outline?.entries.nodes.map(\.pullRequest.number) ?? []
+        })
+        var metadata = [Int: PullMetadata]()
+        for pull in pulls {
+            // Two pages may disagree even about whether a PR is stacked.
+            guard pull.outline != nil || !claimed.contains(pull.number),
+                  let summary = lifetimes[pull.number]?.summary,
+                  let stack = catalogStack(
+                      pull,
+                      pulls: byNumber,
+                      rows: lifetimes,
+                      source: enabled.source,
+                  )
+            else { continue }
+            metadata[pull.number] = PullMetadata(
+                summary: summary,
+                body: pull.body,
+                stack: stack,
+                issue: nil,
+            )
+        }
+        return Inventory(
+            lifetimes: lifetimes,
+            pulls: rows,
+            associations: associations,
+            metadata: metadata,
+        )
+    }
+
+    /// Pages can straddle a restack. Only prepare a current comparison if
+    /// every member independently reports the same complete chain. Otherwise
+    /// opening the PR takes the existing targeted path with its own rechecks.
+    private func catalogStack(
+        _ pull: Pull,
+        pulls: [Int: Pull],
+        rows: [Int: RuleStatus],
+        source: PullRepository,
+    ) -> [PullSummary]? {
+        guard let outline = pull.outline else { return [] }
+        guard !outline.id.isEmpty, outline.entries.totalCount == outline.entries.nodes.count
+        else { return nil }
+        var seen = Set<Int>()
+        var members = [PullSummary]()
+        for entry in outline.entries.nodes.sorted(by: { $0.position < $1.position }) {
+            let number = entry.pullRequest.number
+            guard entry.position == members.count + 1, entry.pullRequest.repository.id == source.id,
+                  seen.insert(number).inserted, pulls[number]?.outline == outline,
+                  let row = rows[number]?.summary,
+                  members.last == nil || members.last?.headRef == row.baseRef
+            else { return nil }
+            members.append(row)
+        }
+        return seen.contains(pull.number) ? members : nil
     }
 
     private struct Membership: Equatable {

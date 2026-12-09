@@ -26,7 +26,7 @@ extension Library {
                 // A notification tap or snooze can already be checking this PR.
                 // A queued background probe must not supersede that confirmation.
                 guard inboxChecks[Self.codeKey(probe.source, probe.number)] == nil else { continue }
-                do { try await checkInbox(probe, token: token) }
+                do { try await checkInbox(probe, token: token, useInventory: true) }
                 catch {
                     if (try? authorize(token)) == nil {
                         return
@@ -37,7 +37,7 @@ extension Library {
         }
     }
 
-    func checkInbox(_ probe: InboxProbe, token: String) async throws {
+    func checkInbox(_ probe: InboxProbe, token: String, useInventory: Bool = false) async throws {
         let id = PullID(repository: probe.source.name, number: probe.number)
         guard try pullSource(id: id, token: token) == probe.source else { throw Access.stale }
         let repository = try enabled(id.repository)
@@ -56,7 +56,17 @@ extension Library {
         let feedback: CodeFeedback?
         var unavailable = false
         do {
-            metadata = probe.membership ? try await pullMetadata(id: id, token: token) : nil
+            // Only scheduled probes may share discovery's complete stack.
+            // An explicit confirmation must still check its own live target.
+            if !probe.membership {
+                metadata = nil
+            } else if useInventory, let observation = pullObservations[probe.source.registration],
+                      observation.nextCheck > .now, let known = observation.metadata[id.number]
+            {
+                metadata = known
+            } else {
+                metadata = try await pullMetadata(id: id, token: token)
+            }
         } catch {
             handleDenial(error, source: probe.source)
             unavailable = (error as? Access) == .missing
@@ -94,6 +104,12 @@ extension Library {
         var detail = previous ?? InboxDetail()
         let now = Date()
         if let metadata {
+            if useInventory,
+               let current = pullObservations[probe.source.registration]?.metadata[id.number],
+               current != metadata
+            {
+                throw Access.stale
+            }
             detail.summary = metadata.summary
             detail.stack = metadata.stack
             detail.stackIssue = metadata.issue
