@@ -260,6 +260,8 @@ The service disables framework request logging and records only fixed operation 
 
 ## Verification
 
+The [Home publication model](Specifications/InboxPublication/README.md) checks whether a late refresh can show retired content on a paired device.
+
 After renderer setup, run `./test MrReviewHostTests` from the trusted repository root. It includes all three standalone Swift packages. To isolate a failing service check, use the corresponding command below.
 
 ```sh

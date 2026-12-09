@@ -233,6 +233,15 @@ extension ReviewSession {
         return allowedInbox(page, offline: false)
     }
 
+    /// A store request can finish after retirement, even if its task was
+    /// cancelled. Check both identities on the same actor turn that shows it.
+    func publishInbox(_ page: InboxPage, epoch: UUID, ticket: UUID) throws {
+        guard generation == epoch, ticket == inboxRead else { throw ReviewClientError.superseded }
+        inboxPage = page
+        inboxFailure = nil
+        showingSavedInbox = false
+    }
+
     func freshInbox() async throws -> InboxPage {
         guard let grant else { throw ReviewClientError.unavailable }
         if let task = readingInbox {
@@ -261,11 +270,7 @@ extension ReviewSession {
                 queue.sources = sources
                 queue.plans = plans
             }
-            guard generation == epoch,
-                  ticket == inboxRead else { throw ReviewClientError.superseded }
-            inboxPage = value
-            inboxFailure = nil
-            showingSavedInbox = false
+            try publishInbox(value, epoch: epoch, ticket: ticket)
             await reconcileAlerts(value, epoch: epoch)
             guard generation == epoch,
                   ticket == inboxRead else { throw ReviewClientError.superseded }

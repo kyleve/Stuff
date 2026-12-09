@@ -53,6 +53,12 @@ private actor Script: ReviewTransport {
 
     private(set) var reminderAttempts = [UUID]()
     var allowInbox = false
+    private var holdingInbox = false
+    func holdNextInbox() {
+        holdingInbox = true
+        pauseNext()
+    }
+
     func connectInbox() {
         allowInbox = true
     }
@@ -89,6 +95,10 @@ private actor Script: ReviewTransport {
                 }
             }
             guard allowInbox else { throw URLError(.notConnectedToInternet) }
+            if holdingInbox {
+                holdingInbox = false
+                await pauseIfRequested()
+            }
             return try JSONEncoder().encode(InboxPage(
                 revision: "one",
                 next: nil,
@@ -738,6 +748,46 @@ struct SessionRecoveryTests {
             #expect(next.pendingInbox.isEmpty)
             #expect(!next.showingSavedInbox)
             #expect(await script.reminderAttempts == [change.id, change.id])
+        }
+    }
+
+    @Test func aRetiredInboxReadCannotReplaceItsSuccessor() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.connectInbox()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let grant = try #require(session.grant)
+            let epoch = session.generation
+            await script.holdNextInbox()
+            let old = Task { try await session.freshInbox() }
+            await script.waitUntilPaused()
+            let ticket = session.inboxRead
+            try await session.restrictInbox(grant, epoch: epoch)
+            #expect(session.inboxPage == nil)
+            let replacement = try await session.freshInbox()
+            await script.resume()
+            await #expect(throws: CancellationError.self) { try await old.value }
+            #expect(session.inboxPage?.refreshed == replacement.refreshed)
+
+            // Exercise the later ordering too. The network already succeeded
+            // and the suspended store callback returns after invalidation.
+            let retired = InboxPage(
+                revision: "retired",
+                next: nil,
+                rows: [],
+                refreshed: .now,
+                issues: ["Private source"],
+                emptySelection: false,
+            )
+            #expect(throws: ReviewClientError.superseded) {
+                try session.publishInbox(retired, epoch: epoch, ticket: ticket)
+            }
+            #expect(session.inboxPage?.revision == replacement.revision)
+            await session.shutdown()
+            #expect(throws: ReviewClientError.superseded) {
+                try session.publishInbox(retired, epoch: epoch, ticket: session.inboxRead)
+            }
+            #expect(session.inboxPage == nil)
         }
     }
 
