@@ -110,25 +110,6 @@ struct InboxRows: View {
     }
 }
 
-struct InboxStatus {
-    let retry: Bool
-    let current: Bool
-
-    init(connection: ReviewSession.Connection, showingSaved: Bool, problem: Bool) {
-        switch connection {
-            case .interrupted:
-                retry = true
-                current = false
-            case .current:
-                retry = problem
-                current = !showingSaved && !problem
-            case .checking, .unpaired:
-                retry = problem
-                current = false
-        }
-    }
-}
-
 struct HomeInbox: View {
     let session: ReviewSession
     @Bindable var model: InboxModel
@@ -157,58 +138,18 @@ struct HomeInbox: View {
                     Button("Dismiss notification issue") { session.notificationIssue = nil }
                 }
             }
-            if status.retry {
-                if let problem {
-                    Text("Inbox refresh incomplete. " + problem)
-                } else {
-                    Text("Inbox refresh interrupted.")
-                }
-                Button("Retry") {
+            InboxSummary(
+                status: status,
+                problem: problem,
+                page: session.inboxPage,
+                rows: rows,
+                query: query,
+                retry: {
                     model.problem = nil
                     Task { await session.refresh() }
-                }
-            }
-            if let page = session.inboxPage {
-                if !status.current {
-                    Text("Saved inbox. Waiting for an update from the mini.").font(.caption)
-                }
-                if !page.pendingDiscussions.isEmpty {
-                    Text("Discussion checks pending · \(page.pendingDiscussions.count)")
-                        .font(.caption)
-                }
-                if page.baselinePending {
-                    Text("Checking the initial notification history.")
-                }
-                Text("Inbox checked \(page.refreshed.formatted())").font(.caption)
-                ForEach(page.issues, id: \.self) { issue in Label(
-                    issue,
-                    systemSymbol: .exclamationmarkTriangle,
-                ) }
-                if rows.allSatisfy({ $0.section == .activity }) {
-                    if page.emptySelection, status.current {
-                        Text(
-                            "Choose a review on the Mac mini. Register a plan checkout or enable a GitHub repository, then refresh here.",
-                        )
-                        Button("All reviews", action: all)
-                    } else if page.issues.isEmpty, page.pendingDiscussions.isEmpty,
-                              status.current
-                    {
-                        Text("Nothing due. You can still open any review in All reviews.")
-                    } else {
-                        Text("Some sources are unavailable. More work may appear after refresh.")
-                    }
-                } else if !query.isEmpty,
-                          !InboxSection.allCases.contains(where: { !InboxGroup.groups(
-                              rows,
-                              section: $0,
-                              query: query,
-                          ).isEmpty })
-                {
-                    Text("No matching inbox items.")
-                }
-            } else if !status.retry {
-                ProgressView("Checking the inbox")
-            }
+                },
+                all: all,
+            )
             let pending = max(0, session.pendingInbox.count - session.inboxIssues.count)
             if pending > 0 {
                 Text("Inbox changes waiting for the mini · \(pending)")

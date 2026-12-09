@@ -1,8 +1,11 @@
 #if DEBUG
     import MrReviewAPI
+    import MrReviewCore
     import SwiftUI
 
     struct InboxExample: View {
+        var interrupted = false
+
         static var rows: [InboxRow] {
             let registration = UUID()
             func pull(
@@ -67,15 +70,40 @@
 
         var body: some View {
             NavigationStack {
-                List { InboxRows(
-                    rows: Self.rows,
-                    query: "",
-                    open: { _ in },
-                    remind: { _ in },
-                    cancel: { _ in },
-                ) }
+                List {
+                    let rows = Self.rows
+                    if interrupted {
+                        InboxSummary(
+                            status: InboxStatus(
+                                connection: .interrupted(URLError(.notConnectedToInternet)),
+                                showingSaved: true,
+                                problem: false,
+                            ),
+                            problem: nil,
+                            page: InboxPage(
+                                revision: "saved",
+                                next: nil,
+                                rows: rows,
+                                refreshed: Date(timeIntervalSince1970: 1_796_817_600),
+                                issues: [],
+                                emptySelection: false,
+                            ),
+                            rows: rows,
+                            query: "",
+                            retry: {},
+                            all: {},
+                        )
+                    }
+                    InboxRows(
+                        rows: rows,
+                        query: "",
+                        open: { _ in },
+                        remind: { _ in },
+                        cancel: { _ in },
+                    )
+                }
                 .navigationTitle("Inbox")
-            }.reviewRoot()
+            }.environment(\.timeZone, .gmt).reviewRoot()
         }
     }
 #endif

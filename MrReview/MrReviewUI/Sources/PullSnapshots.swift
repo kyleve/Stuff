@@ -9,6 +9,20 @@
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],
             ), settle: .settledAtLeast(minDuration: 0.6)) { InboxExample() }
+            SnapshotCase(name: "SavedInbox", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) { InboxExample(interrupted: true) }
+            // The partial page can contain 256 paths. Cover the reader's actual
+            // summary and patch, where the warning and retry action appear.
+            SnapshotCase(
+                name: "PartialComparison",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { PartialComparisonExample() }
             SnapshotCase(name: "ReviewProgress", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

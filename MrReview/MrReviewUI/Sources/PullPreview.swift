@@ -23,23 +23,15 @@ struct PullPreview: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: style.reader.spacing) {
-                Text(verbatim: start.metadata.summary.title).font(.title2.bold())
-                Text("Preview · \(start.page.files.count) of \(start.page.total) files loaded")
-                if let failure {
-                    Text(failure)
-                    Button("Retry", action: retry)
-                } else {
-                    ProgressView("Loading the rest of the comparison")
-                }
-                if let body = start.metadata.body {
-                    Text(verbatim: body).lineLimit(4)
-                }
-                if let file {
-                    Text(verbatim: file.path).font(.headline)
-                    if let text {
-                        Text(verbatim: text).font(.body.monospaced()).textSelection(.enabled)
-                    }
-                }
+                PullPreviewSummary(
+                    metadata: start.metadata,
+                    loaded: start.page.files.count,
+                    total: start.page.total,
+                    file: file,
+                    text: text,
+                    failure: failure,
+                    retry: retry,
+                )
                 ForEach(start.page.files) { file in
                     Text(verbatim: file.path)
                 }
@@ -51,14 +43,7 @@ struct PullPreview: View {
             do {
                 let patch = try await session.previewPatch(start, file: file)
                 guard !Task.isCancelled else { return }
-                text = patch.issue ?? patch.lines.prefix(80).map { line in
-                    let marker = switch line.kind {
-                        case .addition: "+"
-                        case .deletion: "-"
-                        default: " "
-                    }
-                    return marker + line.text
-                }.joined(separator: "\n")
+                text = PullPreviewSummary.excerpt(patch)
             } catch {
                 if !Task.isCancelled {
                     text = explanation(error)
