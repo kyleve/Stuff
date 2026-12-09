@@ -99,6 +99,48 @@ extension PullRead {
     await library.shutdown()
 }
 
+@Test func directThreadReadsWakeOtherDevicesOnlyForChangedContentOrRecovery() async throws {
+    let response = Mutex(Data())
+    let client = GitHubDiscussion(
+        graph: { _ in response.withLock { $0 } },
+        rest: { _ in throw Access.invalid },
+        writesEnabled: false,
+    )
+    let host = try await RuleFixture(discussionClient: client)
+    let library = host.library
+    let token = host.token
+    let target = try await host.read()
+    let listing = try #require(await library.pullCatalog(token: token).first)
+    let summary = try #require(listing.pulls.first)
+    let empty = Fixture.page("", more: false, total: 0)
+    func read(_ text: String?) async throws -> ReviewVersions {
+        let comments = Fixture.page("""
+        {"id":"question","body":"\(text ?? "")","viewerDidAuthor":true,"updatedAt":"one","url":"\(Fixture.id.url)"}
+        """, more: false, total: 1)
+        let fields = """
+        ,"id":"node","changedFiles":2,"comments":\(comments),"reviews":\(empty),"reviewThreads":\(empty)
+        """
+        let pull = Fixture.pull(2, extra: fields)
+            .replacingOccurrences(of: String(repeating: "a", count: 40), with: summary.base)
+            .replacingOccurrences(of: String(repeating: "b", count: 40), with: summary.head)
+        response
+            .withLock { $0 = text == nil ? Data() : Fixture.response(",\"pullRequest\":\(pull)") }
+        let data = try await library.code(target.pin, operation: .read, token: token)
+        let workspace = try JSONDecoder().decode(CodeWorkspace.self, from: data)
+        #expect((workspace.issue == nil) == (text != nil))
+        return try await library.versions(token: token)
+    }
+    let first = try await read("First")
+    #expect(try await read("First") == first)
+    let edited = try await read("Edited")
+    #expect(edited.pulls != first.pulls && edited.inbox != first.inbox)
+    #expect(edited.plans == first.plans)
+    let failed = try await read(nil)
+    let repaired = try await read("Edited")
+    #expect(failed.pulls != edited.pulls && repaired.pulls != failed.pulls)
+    await library.shutdown()
+}
+
 @Test(.timeLimit(.minutes(1)))
 func inboxOnlyReportsAnUncertainThreadWriteAfterTheDriverStops() async throws {
     let (started, signal) = AsyncStream<Void>.makeStream()

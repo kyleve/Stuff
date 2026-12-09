@@ -18,7 +18,7 @@ extension Library {
                 inboxTask = nil
                 if clearedDiscussionWarning {
                     clearedDiscussionWarning = false
-                    notify(changed: true)
+                    notify(changed: true, resource: .inbox)
                 }
             }
             for probe in probes {
@@ -145,10 +145,10 @@ extension Library {
         let wasExpired = expiredDiscussions.remove(key) != nil
         if !detail.matchesContent(of: previous) {
             clearedDiscussionWarning = false
-            notify(changed: true)
+            notify(changed: true, resource: .pulls)
         } else if wasExpired, detail.failed == nil {
             if inboxTask == nil {
-                notify(changed: true)
+                notify(changed: true, resource: .inbox)
             } else {
                 clearedDiscussionWarning = true
             }
@@ -318,9 +318,13 @@ extension InboxDetail {
               (membershipChecked == nil) == (previous.membershipChecked == nil),
               (failed == nil) == (previous.failed == nil),
               failed == nil || checked == previous.checked else { return false }
-        return feedback?.scope == previous.feedback?.scope &&
-            feedback?.threads == previous.feedback?.threads &&
-            feedback?.reviews == previous.feedback?.reviews &&
-            feedback?.conversation == previous.feedback?.conversation
+        return CodeFeedback.sameDiscussion(feedback, previous.feedback)
+    }
+}
+
+extension CodeFeedback {
+    static func sameDiscussion(_ lhs: Self?, _ rhs: Self?) -> Bool {
+        lhs?.scope == rhs?.scope && lhs?.threads == rhs?.threads &&
+            lhs?.reviews == rhs?.reviews && lhs?.conversation == rhs?.conversation
     }
 }

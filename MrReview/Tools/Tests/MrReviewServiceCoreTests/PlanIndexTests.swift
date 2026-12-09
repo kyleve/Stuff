@@ -32,6 +32,7 @@ private let emptyCatalog = GitHubPulls { _ in
     // Committing the same bytes removes the local-work reason without
     // changing a single review digest. Home still needs a wakeup.
     let previous = await library.planIndex
+    let versions = try await library.versions(token: token)
     let tree = ReviewTree(checkout: fixture.checkout, series: Fixture.series)
     _ = try tree.git("add", "Plans")
     _ = try tree.git(
@@ -49,6 +50,10 @@ private let emptyCatalog = GitHubPulls { _ in
     )
     try await library.reconcilePlans()
     let current = await library.planIndex
+    let committed = try await library.versions(token: token)
+    #expect(committed.inbox != versions.inbox)
+    #expect(committed.plans == versions.plans)
+    #expect(committed.pulls == versions.pulls)
     #expect(current.inventory == previous.inventory)
     #expect(current.homeChanged(from: previous))
     let clean = try await library.inbox(.read(after: nil), token: token)

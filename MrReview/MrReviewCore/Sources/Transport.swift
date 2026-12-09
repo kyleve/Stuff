@@ -5,6 +5,8 @@ import Security
 import Synchronization
 
 protocol ReviewTransport: Sendable {
+    func versions() async throws -> ReviewVersions?
+    func indexedChanges(since cursor: String?) async throws -> ReviewChanges
     func pull(_ query: PullQuery) async throws -> Data
     func changes(since cursor: String?) async throws -> ReviewChanges
     func content(reviewID: String, digest: String, revision: String?) async throws -> ReviewContent
@@ -19,6 +21,16 @@ protocol ReviewTransport: Sendable {
     func previewBatch(reviewID: String, requestIDs: [String]) async throws -> ReviewBatch
     func clearance(reviewID: String) async throws -> ReviewClearance
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
+}
+
+extension ReviewTransport {
+    func versions() async throws -> ReviewVersions? {
+        nil
+    }
+
+    func indexedChanges(since cursor: String?) async throws -> ReviewChanges {
+        try await changes(since: cursor)
+    }
 }
 
 private final class ServiceTrust: NSObject, URLSessionDataDelegate {
@@ -386,6 +398,21 @@ final class PairedTransport: ReviewTransport {
             items.append(.init(name: "revision", value: revision))
         }
         return items
+    }
+
+    func versions() async throws -> ReviewVersions? {
+        try await JSONDecoder().decode(ReviewVersions.self, from: exchange(["changes"]).data)
+    }
+
+    func indexedChanges(since cursor: String?) async throws -> ReviewChanges {
+        var query = [URLQueryItem(name: "refresh", value: "0")]
+        if let cursor {
+            query.append(.init(name: "since", value: cursor))
+        }
+        return try await JSONDecoder().decode(
+            ReviewChanges.self,
+            from: exchange(["sync"], query: query).data,
+        )
     }
 
     func changes(since cursor: String?) async throws -> ReviewChanges {

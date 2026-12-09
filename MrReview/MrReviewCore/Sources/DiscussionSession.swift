@@ -132,7 +132,7 @@ extension ReviewSession {
         if schedulingPull {
             Task { [weak self] in
                 guard self?.generation == epoch else { return }
-                await self?.refresh()
+                await self?.checkForChanges()
             }
         }
     }

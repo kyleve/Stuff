@@ -371,6 +371,9 @@ class CommandTest
     request('/api/events', status: 400, build: 'wrong', upgrade: true)
     request('/api/events', status: 400, token: nil, upgrade: true)
     sync = request('/api/sync')
+    check(request('/api/sync?refresh=0') == sync, 'Indexed inventory disagreed with a completed scan')
+    request('/api/sync?refresh=0&refresh=0', status: 400)
+    request('/api/sync?refresh=yes', status: 400)
     check(sync['reset'] && sync['reviews'].map { |r| r['id'] } == inventory.map { |r| r['id'] }, 'Missing owner plan')
     request("/api/reviews/#{other['id']}?digest=#{other['digest']}")
     path = "/api/reviews/#{first['id']}"
@@ -436,6 +439,7 @@ class CommandTest
     stream = request('/api/events', status: 101, upgrade: true)
     hint(stream)
     command('revoke', JSON.parse(command('devices')).first.fetch('id'))
+    request('/api/changes', status: 401, revoked: true, headers: ['If-None-Match: *'])
     request('/api/sync', status: 401, revoked: true)
     frame = Timeout.timeout(5) { stream.read(2) }
     check(frame.nil? || frame.getbyte(0) == 136, 'Revoked stream remained open')

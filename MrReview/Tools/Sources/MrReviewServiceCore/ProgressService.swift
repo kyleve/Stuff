@@ -70,7 +70,7 @@ extension Library {
         var next = state
         next.progress = ledger
         try store.save(next)
-        notify(changed: changed)
+        notify(changed: changed, resource: .progress)
     }
 
     /// A retry or a late visit can refer to a draft that no longer exists.

@@ -151,7 +151,7 @@ extension Library {
         if next.inbox != inbox {
             next.inbox = inbox
             try store.save(next)
-            notify(changed: changed)
+            notify(changed: changed, resource: .inbox)
         }
         scheduleInbox(probes, token: token)
         return page

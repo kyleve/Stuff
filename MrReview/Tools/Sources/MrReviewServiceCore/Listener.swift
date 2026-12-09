@@ -307,9 +307,15 @@ struct Listener: Sendable {
             return try await pull(operation, token: token)
         }
         if path == ["", "api", "sync"] {
-            guard query.isEmpty || (query.count == 1 && query.first?.name == "since")
+            let indexed = query.contains(URLQueryItem(name: "refresh", value: "0"))
+            let cursor = query.first { $0.name == "since" }?.value
+            guard query.count == (indexed ? 1 : 0) + (cursor == nil ? 0 : 1)
             else { throw Access.invalid }
-            return try await Self.json(library.changes(token: token, since: query.first?.value))
+            return try await Self.json(library.changes(
+                token: token,
+                since: cursor,
+                refresh: !indexed,
+            ))
         }
         guard path.count >= 4,
               path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }

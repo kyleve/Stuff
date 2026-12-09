@@ -354,7 +354,10 @@ extension Library {
                 inventory: listing.pulls.compactMap { metadata[$0.id.number] },
             )
         }
-        notify(changed: previous?.latest != listing || previous?.metadata != metadata)
+        notify(
+            changed: previous?.latest != listing || previous?.metadata != metadata,
+            resource: .pulls,
+        )
     }
 
     func handleDenial(_ error: any Error, source: PullRepository) {
@@ -472,7 +475,7 @@ extension Library {
                 } else {
                     try bindings.unbind(name)
                 }
-                notify(changed: true)
+                notify(changed: true, resource: .pulls)
                 return try encoder.encode(id)
             case .list:
                 return try encoder.encode(enabledSources.map(\.source))

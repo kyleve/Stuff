@@ -31,7 +31,7 @@ extension Library {
         state.code?[key] ?? CodeJournal()
     }
 
-    func saveCode(_ key: String, _ journal: CodeJournal) throws {
+    func saveCode(_ key: String, _ journal: CodeJournal, announce: Bool = true) throws {
         guard state.code?[key] != journal else { return }
         var next = state
         if next.code == nil {
@@ -39,7 +39,7 @@ extension Library {
         }
         next.code?[key] = journal
         try store.save(next)
-        notify(changed: true)
+        notify(changed: announce, resource: .pulls)
     }
 
     private func codeFeedback(
@@ -155,17 +155,13 @@ extension Library {
                     do {
                         let feedback = try await codeFeedback(enabled, id: id, token: token)
                         var record = codeJournal(key)
+                        // Other windows need new replies and cleared errors.
+                        // Waking them for a timestamp alone causes a read loop.
+                        let changed = record.issue != nil ||
+                            !CodeFeedback.sameDiscussion(record.feedback, feedback)
                         record.feedback = feedback
                         record.issue = nil
-                        // Poll timestamps alone must never trigger a refresh loop.
-                        if record != state.code?[key] {
-                            var next = state
-                            if next.code == nil {
-                                next.code = [:]
-                            }
-                            next.code?[key] = record
-                            try store.save(next)
-                        }
+                        try saveCode(key, record, announce: changed)
                     } catch {
                         var record = codeJournal(key)
                         record.issue = "GitHub discussion is incomplete or unavailable. Refresh before acting."
@@ -195,7 +191,7 @@ extension Library {
                 codeBusy[lane] = .submit(operationID)
                 defer {
                     codeBusy[lane] = nil
-                    notify(changed: true)
+                    notify(changed: true, resource: .pulls)
                 }
                 var record = codeJournal(key)
                 guard retiredHolds(enabled, id.number).isEmpty else { throw Access.stale }
@@ -258,7 +254,7 @@ extension Library {
                 codeBusy[lane] = .thread(operationID)
                 defer {
                     codeBusy[lane] = nil
-                    notify(changed: true)
+                    notify(changed: true, resource: .pulls)
                 }
                 if codeJournal(key).actions
                     .contains(where: { $0.id == operationID })

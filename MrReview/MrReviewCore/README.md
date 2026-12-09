@@ -37,3 +37,10 @@ Rule results apply only to the requested comparison and settings tree. A shared 
 The code editor journals private changes on the device before waiting for the mini. Show queued versions until acknowledged. Only an explicit user action may submit a preview, resolve a thread or reopen it. After an interruption, read the [delivery journal](../Tools/CodeDelivery.md) on the mini before offering another action.
 
 Queue file decisions, visits and device bookmarks before sending. A failed mark stays available for retry with its original ID while unrelated files continue syncing. The mini owns the confirmed count and saved comparisons. The device caches the last 16 inventories for offline reading. Dismissing an uncertain request only forgets the local copy.
+
+
+## Refresh while reading
+
+A socket hint and the 15-second foreground poll share one refresh task. It samples the service versions before reading. A change during a read survives for the next pass. Each service start creates new versions. A manual refresh also asks the mini to scan disk. A minute between full reconciliations bounds the delay for time-based Home changes while active. Pending device work still gets delivery attempts when the versions match.
+
+A private HTTP validator saves bytes only after the service confirms a read. The pairing owns a separate in-memory cache of up to 64 responses and 8 MiB. Only the device store supplies offline reads. A Home response carries its check time, so an unchanged version usually saves the entire Home request.

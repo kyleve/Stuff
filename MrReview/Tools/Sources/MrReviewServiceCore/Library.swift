@@ -212,7 +212,7 @@ actor Library {
         worktreeDocuments = worktreeDocuments
             .filter { id, _ in next.worktrees?.contains(where: { $0.id == id }) == true }
         if changed {
-            notify(changed: true)
+            notify(changed: true, resource: .inbox)
         }
         scheduleAnswer()
         lastRefresh = Date()
@@ -268,12 +268,21 @@ actor Library {
         var next = proposed
         let digests = try answerDigests(proposed, inventory: inventory)
         next.inventory.observe(inventory, drafts: proposed.drafts, answers: digests)
-        let changed = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor ||
-            next.progress?.version != state.progress?.version ||
-            next.pulls?.version != state.pulls?.version
+        let plans = next.inventory.history.last?.cursor != state.inventory.history.last?.cursor
+        let progress = next.progress?.version != state.progress?.version
+        let pulls = next.pulls?.version != state.pulls?.version
         try store.save(next)
         summaries = inventory
-        notify(changed: changed)
+        if plans {
+            currentVersions.plans = UUID()
+        }
+        if progress {
+            currentVersions.progress = UUID()
+        }
+        if pulls {
+            currentVersions.pulls = UUID()
+        }
+        notify(changed: plans || progress || pulls, resource: .inbox)
     }
 
     var hasSubscribers: Bool {
@@ -282,32 +291,33 @@ actor Library {
 
     private var currentVersions = ReviewVersions()
 
-    func versions(token: String) throws -> ReviewVersions {
+    func versions(token: String) async throws -> ReviewVersions {
         _ = try authorize(token)
+        if needsReconciliation() {
+            try await reconcilePlans()
+            _ = try authorize(token)
+            guard !needsReconciliation() else { throw Access.stale }
+        }
         return currentVersions
     }
 
     enum Change {
-        case plans
         case pulls
         case progress
         case rules
         case inbox
-        case all
     }
 
-    func notify(changed: Bool, resource: Change = .all) {
+    func notify(changed: Bool, resource: Change) {
         // The socket is only a wakeup. A version read after a missed wakeup
         // returns the same invalidations without a per-client event log.
         if changed {
             currentVersions.inbox = UUID()
             switch resource {
-                case .plans: currentVersions.plans = UUID()
                 case .pulls: currentVersions.pulls = UUID()
                 case .progress: currentVersions.progress = UUID()
                 case .rules: currentVersions.rules = UUID()
                 case .inbox: break
-                case .all: currentVersions = ReviewVersions()
             }
         }
         for subscription in subscriptions.values {

@@ -16,6 +16,24 @@ private final class TestVault: PairingVault {
 }
 
 private actor Script: ReviewTransport {
+    private var stamps: ReviewVersions?
+    private(set) var inboxReads = 0
+    private(set) var versionReads = 0
+    private(set) var indexedReads = 0
+    func publish(_ value: ReviewVersions) {
+        stamps = value
+    }
+
+    func versions() throws -> ReviewVersions? {
+        versionReads += 1
+        return stamps
+    }
+
+    func indexedChanges(since cursor: String?) async throws -> ReviewChanges {
+        indexedReads += 1
+        return try await changes(since: cursor)
+    }
+
     var source: PullRepository?
     func enable(_ value: PullRepository) {
         source = value
@@ -39,6 +57,7 @@ private actor Script: ReviewTransport {
     private(set) var progressAttempts = [UUID]()
     func pull(_ query: PullQuery) async throws -> Data {
         if case let .inbox(request) = query {
+            inboxReads += 1
             if case let .save(change) = request {
                 reminderAttempts.append(change.id)
                 if failReminder {
@@ -753,6 +772,74 @@ struct SessionRecoveryTests {
                 digest: first.digest,
                 asset: "image",
             ) == nil)
+        }
+    }
+
+    @Test func missedHintsRecoverByVersionAndManualRefreshStillScans() async throws {
+        try await withStore { _, _, _, script, session in
+            var versions = ReviewVersions()
+            await script.publish(versions)
+            await script.connectInbox()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let reads = await script.inboxReads
+            let visible = session.pullRefresh
+            await session.checkForChanges()
+            #expect(await script.versionReads == 2)
+            #expect(await script.inboxReads == reads)
+            versions.inbox = UUID()
+            await script.publish(versions)
+            await session.checkForChanges()
+            #expect(await script.inboxReads == reads + 1)
+            #expect(await script.cursors == [nil])
+            #expect(session.pullRefresh == visible)
+
+            versions.plans = UUID()
+            await script.publish(versions)
+            await script.fail(.server(503))
+            await session.checkForChanges()
+            await script.enqueue(.init(reviews: [second], removed: [], cursor: "2", reset: true))
+            await session.checkForChanges()
+            #expect(session.reviews.map(\.id) == [second.id])
+            #expect(await script.indexedReads == 2)
+
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "2", reset: false))
+            await session.refresh()
+            #expect(await script.cursors == [nil, "1", "1", "2"])
+            #expect(await script.indexedReads == 2)
+            #expect(session.pullRefresh != visible)
+        }
+    }
+
+    @Test func unchangedVersionsStillRecoverVisibleReadsAndRespectAnOverlappingManualScan(
+    ) async throws {
+        try await withStore { _, _, _, script, session in
+            let start = ContinuousClock.now
+            session.clockNow = { start }
+            await script.publish(ReviewVersions())
+            await script.connectInbox()
+            let page = ReviewChanges(reviews: [first], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await pair(session)
+            let previous = session.pullRefresh
+            await session.handle(URLError(.notConnectedToInternet))
+            await script.enqueue(page)
+            await session.checkForChanges()
+            #expect(session.pullRefresh != previous)
+            let restored = session.pullRefresh
+            session.clockNow = { start.advanced(by: .seconds(61)) }
+            await script.enqueue(page)
+            await script.enqueue(page)
+            await script.pauseNext()
+            let poll = Task { await session.checkForChanges() }
+            await script.waitUntilPaused()
+            let manual = Task { await session.refresh() }
+            await Task { await script.resume() }.value
+            await poll.value
+            await manual.value
+            #expect(session.pullRefresh != restored)
+            #expect(await script.cursors.count == 4)
+            #expect(await script.indexedReads == 2)
         }
     }
 

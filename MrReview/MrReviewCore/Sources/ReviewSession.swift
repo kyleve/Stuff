@@ -75,6 +75,11 @@ public final class ReviewSession {
     @ObservationIgnored private var observing: Task<Void, Never>?
     @ObservationIgnored private var pulling: Task<Void, Never>?
     @ObservationIgnored private var needsAnotherPull = false
+    @ObservationIgnored private var requestedScan = false
+    @ObservationIgnored private var observed: ReviewVersions?
+    @ObservationIgnored private var retryInbox = false
+    @ObservationIgnored var clockNow: () -> ContinuousClock.Instant = { .now }
+    @ObservationIgnored private var lastReconciliation: ContinuousClock.Instant?
     private static let log = Logger(subsystem: "com.stuff.mrreview", category: "connection")
 
     init(
@@ -181,6 +186,10 @@ public final class ReviewSession {
     }
 
     private func retire() {
+        observed = nil
+        lastReconciliation = nil
+        retryInbox = false
+        requestedScan = false
         notices?.retire(self)
         generation = UUID()
         bookmarkMoves = BookmarkMoves()
@@ -216,7 +225,7 @@ public final class ReviewSession {
         let epoch = generation
         polling = Task { [weak self] in
             while !Task.isCancelled, self?.generation == epoch {
-                await self?.refresh()
+                await self?.checkForChanges()
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
@@ -241,10 +250,15 @@ public final class ReviewSession {
 
     private func hint(for epoch: UUID) async {
         guard active, generation == epoch else { return }
-        await refresh()
+        await checkForChanges()
     }
 
     public func refresh() async {
+        requestedScan = true
+        await checkForChanges()
+    }
+
+    func checkForChanges() async {
         guard let grant else { return }
         if let pulling {
             needsAnotherPull = true
@@ -261,30 +275,9 @@ public final class ReviewSession {
             repeat {
                 needsAnotherPull = false
                 do {
-                    let next = try await Self.collect(library, from: grant.transport) { removals in
-                        try await self.removeAccess(removals, epoch: epoch, scope: grant.scope)
-                    }
-                    guard generation == epoch else { return }
-                    try await store.save(next, scope: grant.scope)
-                    guard generation == epoch else { return }
-                    let lost = !Set(reviews.map(\.id)).isSubset(of: Set(next.reviews.map(\.id)))
-                    library = next
-                    if lost {
-                        try await restrictInbox(grant, epoch: epoch)
-                    }
-                    let recovered = try await store.recovered(grant.scope)
-                    guard generation == epoch else { return }
-                    recoveredText = recovered
-                    pruneQueues()
-                    if try await synchronizeDiscussion(grant, epoch: epoch) {
-                        needsAnotherPull = true
-                    }
-                    try await refreshPullSources(grant, epoch: epoch)
-                    try await drainCode(grant, epoch: epoch)
-                    try await refreshProgress(grant, epoch: epoch)
-                    // Home refreshes independently of which window is visible.
-                    // A failed projection must not disable the plan reader.
-                    _ = try? await freshInbox()
+                    let scan = requestedScan
+                    requestedScan = false
+                    try await reconcile(grant, epoch: epoch, scan: scan)
                     guard generation == epoch else { return }
                     connection = .current
                 } catch {
@@ -295,6 +288,99 @@ public final class ReviewSession {
         }
         pulling = task
         await task.value
+    }
+
+    /// Sample before reading. A change during any await remains visible on
+    /// the next poll even if its socket hint was lost. A failed pass never
+    /// advances the checkpoint. Clock-driven reminders and access expiry
+    /// still need reconciliation when no stored object changed.
+    private func reconcile(_ grant: Grant, epoch: UUID, scan: Bool) async throws {
+        let versions = try await grant.transport.versions()
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        let due = lastReconciliation.map { $0.duration(to: clockNow()) >= .seconds(60) } ?? true
+        let reconnecting = if case .interrupted = connection {
+            true
+        } else {
+            false
+        }
+        let full = scan || due || reconnecting || versions == nil || observed == nil
+        let plans = full || versions?.plans != observed?.plans
+        let pulls = full || versions?.pulls != observed?.pulls
+        if plans {
+            try await reconcilePlans(grant, epoch: epoch, scan: scan)
+        }
+        if plans || queues.values
+            .contains(where: { !$0.sends.isEmpty || !$0.changes.isEmpty || $0.syncIssue != nil }),
+           try await synchronizeDiscussion(
+               grant,
+               epoch: epoch,
+           )
+        {
+            needsAnotherPull = true
+        }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        if pulls || versions?.rules != observed?.rules {
+            try await refreshPullSources(grant, epoch: epoch)
+            guard generation == epoch else { throw ReviewClientError.superseded }
+            // Retry visible readers on reconnect and on the safety pass.
+            // A failed window read need not change any server version.
+            if pulls {
+                pullRefresh = UUID()
+            }
+        }
+        // Pending code work is stored on disk and can survive a relaunch.
+        try await drainCode(grant, epoch: epoch)
+        if plans || pulls || versions?.progress != observed?.progress || !pendingProgress.isEmpty {
+            try await refreshProgress(grant, epoch: epoch)
+        }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        if full || retryInbox || versions?.inbox != observed?.inbox || !pendingInbox.isEmpty {
+            // A read started before our version sample could describe the
+            // previous Home. Finish its pending writes before reading again.
+            if let older = readingInbox {
+                _ = try? await older.value
+            }
+            guard generation == epoch else { throw ReviewClientError.superseded }
+            do {
+                _ = try await freshInbox()
+                guard generation == epoch else { throw ReviewClientError.superseded }
+                retryInbox = false
+            } catch {
+                guard generation == epoch else { throw ReviewClientError.superseded }
+                if let client = error as? ReviewClientError {
+                    switch client {
+                        case .rejected, .differentBuild: throw client
+                        default: break
+                    }
+                }
+                // Retry Home independently. A failed projection must not
+                // disable the plan reader or hide a future invalidation.
+                retryInbox = true
+            }
+        }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        observed = versions
+        if full {
+            lastReconciliation = clockNow()
+        }
+    }
+
+    private func reconcilePlans(_ grant: Grant, epoch: UUID, scan: Bool) async throws {
+        let next = try await Self.collect(library, from: grant.transport, scan: scan) { removals in
+            try await self.removeAccess(removals, epoch: epoch, scope: grant.scope)
+        }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        try await store.save(next, scope: grant.scope)
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        let lost = !Set(reviews.map(\.id)).isSubset(of: Set(next.reviews.map(\.id)))
+        library = next
+        if lost {
+            try await restrictInbox(grant, epoch: epoch)
+        }
+        let recovered = try await store.recovered(grant.scope)
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        recoveredText = recovered
+        pruneQueues()
     }
 
     /// A later page can fail after an explicit removal. Hide and purge the
@@ -317,13 +403,18 @@ public final class ReviewSession {
     private nonisolated static func collect(
         _ previous: Library,
         from transport: any ReviewTransport,
+        scan: Bool,
         removing: @Sendable (Set<String>) async throws -> Void = { _ in },
     ) async throws -> Library {
         var next = previous
         var visited = Set<String>()
         while true {
             try Task.checkCancellation()
-            let page = try await transport.changes(since: next.cursor)
+            let page: ReviewChanges = if scan, visited.isEmpty {
+                try await transport.changes(since: next.cursor)
+            } else {
+                try await transport.indexedChanges(since: next.cursor)
+            }
             if !page.removed.isEmpty {
                 try await removing(Set(page.removed))
             }

@@ -178,7 +178,7 @@ extension Library {
             next.ruleVersion = UUID()
         }
         try store.save(next)
-        notify(changed: hint)
+        notify(changed: hint, resource: .rules)
     }
 
     /// Inspect saved choices when opening a new comparison, including files the

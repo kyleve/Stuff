@@ -236,7 +236,7 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | `GET /api/changes` | Opaque resource versions. Compare for equality after a wakeup or reconnect. |
 | `GET /api/inbox`, `/api/repositories`, `/api/pulls` | Home pages, enabled sources and listings. Append owner, repository and PR number to open a PR. |
 | `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules or threads. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
-| `GET /api/sync?since=cursor` | Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
+| `GET /api/sync?since=cursor` | The first manual request reconciles disk. Use `refresh=0` for the prepared index on ordinary reads and continuation pages. A changed checkout identity still forces reconciliation. Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
 | `GET /api/reviews/id?digest=value` | Return the exact draft map or a conflict when the draft changed. |
 | `GET /api/reviews/id/assets/assetID?digest=value` | Serve an included image at the same digest. Convert SVG and Mermaid to PNG offline. Unsupported or failed previews leave the source available. |
 | `GET /api/reviews/id/discussion` | Return current conversations, guidance and damage reports. Optional `revision` places them on that version and supplies any captured guidance. |
