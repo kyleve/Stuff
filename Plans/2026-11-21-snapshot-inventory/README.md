@@ -1,31 +1,43 @@
 # Reuse the unit simulator for snapshot inventory validation
 
-The CI maintainer (US-01) wants to catch any difference between the source inventory and the suites Xcode discovers in the compiled snapshot scheme, with less time on the shared builder. The owner selected inventory validation for investigation after PR #557. [STU-347](https://linear.app/kve/issue/STU-347)
+A snapshot suite can disappear from CI even when every worker reports success. Imagine Xcode builds a new suite but our source scanner misses it. Each worker runs only the suites on its list. Even the worker that picks up new suites gets its list from the same scanner. Nobody runs the missing tests, so nobody reports a failure.
 
-## Checkpoint
+We catch this by asking Xcode to list every suite in the compiled snapshot scheme and comparing the names with the source inventory. That check used to hold up every iOS test worker while the large Mac that built both schemes started a simulator. In [the installer fixture trial](../2026-11-21-installer-snapshot-fixture/README.md), it took longer than the work we had just saved by caching the fixture.
 
-The primary agent owns [the worker trial](01-unit-worker.md) on `perf/snapshot-inventory-validation`, independently based on main at `327b3f58e`. Discovery covered the actual Xcode invocation, artifact handoff, shard filters, JUnit reporting and four gated CI builds. The workflow agent owns failure-path tests. The primary agent owns implementation, independent review, PR publication and the measured CI comparison.
+[PR #558](https://github.com/kyleve/Stuff/pull/558) moved the check to the unit worker. It already has both schemes and a running simulator. The [two measured runs](01-unit-worker.md#results) kept the same test coverage and saved about **580 compute credits each** on the check. Only runs that need compiled discovery benefit.
 
-| ID | Acceptance |
-| --- | --- |
-| R-01 | On changes to the project, snapshot Swift sources or the gate script, Xcode lists the full compiled scheme and the comparison rejects missing or unexpected suites. |
-| R-02 | Release the builder after compilation. Reuse the unit worker's attached products and simulator, preserve unit JUnit output, and surface failures in a required job. |
-| R-03 | Compare old and new inventory time, equivalent compute credits, complete workflow duration and test outcomes on a real affected PR head. |
-| X-01 | Keep shard assignments, intake, image references, test coverage and the public test commands in place. |
+## Why the check runs after unit tests
 
-Q-01 (closed). All workers use positive suite filters derived from the source scanner. A compiled suite missed by the scanner could be absent from every JUnit report. Keep unfiltered Xcode discovery as the independent check.
+**Q-01. Could we just combine the snapshot reports?** Closed. A worker's JUnit report tells us whether it ran its assignment. Combining those reports still leaves the blind spot above. We kept Xcode discovery independent of every shard filter, including the one for new suites.
 
-Q-02 (closed for design). The unit worker already owns both compiled schemes and its shared simulator stays booted after tests. Validate after unit result export and before failure diagnostics. The ordinary PR trial measures the actual saving.
+**Q-02. Can the unit worker take over without losing results?** Closed. We traced the [CircleCI handoff](../../.circleci/continue.yml). The builder publishes both schemes together, and the unit simulator stays booted after testing. Exporting unit results first keeps them available if discovery fails. The required unit job still fails in that case and collects diagnostics.
+
+The diagram shows the order in a successful full iOS run. The builder used to check the inventory before either branch could start. Only the unit branch now waits for discovery. Setup and failure handling are omitted.
 
 ```mermaid
-flowchart LR
-    B[Build both schemes] --> U[Run unit tests and export JUnit]
-    B --> S[Run and verify snapshot shards]
-    U --> G{Inventory inputs changed?}
-    G -->|Yes| X[Enumerate compiled snapshot scheme on unit simulator]
-    X --> C[Compare with source inventory]
-    G -->|No| D[Finish unit job]
+flowchart TD
+    B[Build and share both schemes] --> U[Run unit tests and export results]
+    B --> S[Run each snapshot shard and verify its results]
+    U --> G{Did inventory inputs change?}
+    G -->|Yes| X[List all compiled suites on the unit simulator]
+    X --> C[Compare names with the source inventory]
+    G -->|No| D[Finish the unit job]
     C --> D
 ```
 
-The implementation changes the CircleCI shell command and job ordering. The Swift project and snapshot code use their existing interfaces. On November 21, independent review against main checked both scheme paths, recomputed the four baseline timings and unit-worker headroom, and verified result-directory ownership and failure ordering. The worker trial passed and the move is ready for review in [PR #558](https://github.com/kyleve/Stuff/pull/558). The [results](01-unit-worker.md#results) include compiled discovery, test coverage and credits.
+## What the trial had to prove
+
+**US-01.** A CI maintainer wants a missing or unexpected suite to fail a required check while letting both test jobs start as soon as the build is available. [Step 01](01-unit-worker.md) covered the entire trial.
+
+| ID | Acceptance condition |
+| --- | --- |
+| R-01 | Compare the full scheme when the project, snapshot Swift sources or the check itself changes. Reject differences in either direction. |
+| R-02 | Release the builder after compilation. Reuse the unit worker's products and simulator, preserve its report and surface failures there. |
+| R-03 | On a real affected PR, match test identities and outcomes. Price discovery on each machine and measure the whole workflow separately. |
+| X-01 | Keep shard assignments, intake of new suites, reference images, test coverage and public test commands unchanged. |
+
+## Checkpoint
+
+The owner selected this investigation for [STU-347](https://linear.app/kve/issue/STU-347) after [PR #557](https://github.com/kyleve/Stuff/pull/557). The trial started independently from `327b3f58e` on `perf/snapshot-inventory-validation`. On November 21, 2026, independent review checked both scheme paths, result directories and failure ordering. It also recomputed the four baseline timings and how early the unit workers finished. The change merged as `151061e6a`.
+
+The suite count has changed since the trial. For example, [PR #631](https://github.com/kyleve/Stuff/pull/631) assigned eight more suites to regular shards. The comparison reads the current inventory each time. The December 2 review confirmed the same worker and ordering at `e7f6b738b` and after the CI setup change in `4b3469c8e`. This series is complete.

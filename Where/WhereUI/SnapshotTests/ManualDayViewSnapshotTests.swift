@@ -5,6 +5,7 @@ import Testing
 @MainActor
 struct ManualDayViewSnapshotTests {
     @Test func manualDay() async {
+        await PreviewSupport.loadPickerArtwork()
         await assertSnapshots(of: ManualDayView.self, captureMode: .afterMeasurement)
     }
 }

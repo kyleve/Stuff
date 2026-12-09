@@ -282,7 +282,7 @@ struct BackupServiceTests {
         #expect(result.blobs == blobs)
     }
 
-    @Test(arguments: [5, 6, 7, 8, 9, 10, BackupArchive.currentFormatVersion + 1])
+    @Test(arguments: [5, 6, 7, 8, 9, 10, 11, BackupArchive.currentFormatVersion + 1])
     func unsupportedFormatIsRejectedBeforeItsMissingCurrentFieldsAreDecoded(version: Int) {
         let legacyManifest = Data("{\"formatVersion\":\(version)}".utf8)
 

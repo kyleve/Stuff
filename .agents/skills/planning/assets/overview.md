@@ -2,6 +2,10 @@
 
 <!-- Copy to Plans/YYYY-MM-DD-topic/README.md. Replace placeholders and remove instructions. -->
 
+## Outcome and scope
+
+[Describe the situation that prompted the work. Walk the reader through what will change and why the proposed approach fits. Explain the scope in terms of that outcome.]
+
 ## Planning checkpoint
 
 - Updated: [Date and relevant source revision]
@@ -13,10 +17,6 @@
 - Next action: [Exact continuation step, or Waiting for a specified answer or execution request]
 
 <!-- Update at stage changes and stopping points. Record existing intent, not inferred permission to implement. -->
-
-## Outcome and scope
-
-[Explain the user-visible outcome and included work.]
 
 ## User stories
 
@@ -108,7 +108,8 @@
 ## Plan review
 
 - Reviewed: [Date, source revision, series consistency scope, and plans checked for executable detail, or Not reviewed]
-- Findings and disposition: [Contradictions, unsupported assumptions, coverage gaps, scope additions, and their resolution, or None found]
+- Readability: [Who read the pages, what they misunderstood or had to look up, and what changed on recheck]
+- Technical review: [Who checked the revised design, what they found, and how fixes were verified]
 - Readiness: [Ready plans, drafts, blocked plans and reasons, and later outlines awaiting refinement]
 - Validation limits: [Unverified claims, diagram rendering limits, or planned feasibility experiments]
 

@@ -8,8 +8,8 @@ Read the root [AGENTS.md](../../AGENTS.md) and [SnapshotKit contract](../Snapsho
 - Test bundles only; never link into shipping apps or `StuffTestHost`. Use `extraPackageProducts`, or `productDependency` when this is the bundle's primary dependency.
   Keep SnapshotKit, TestHostSupport, SnapshotTesting, and AccessibilitySnapshot's focused Core + Previews products. Re-export SnapshotKit and SnapshotTesting.
 - Module-global state has one copy per consuming `.xctest`, safe only with separate host processes.
-  Co-loaded copies break safe-area swizzle parity and lock isolation. Re-measure if the toolchain shares a host process; see `Project.swift`'s snapshot-bundle comment and [target topology](../../.agents/references/targets.md#targets).
-- WhereUISnapshotTests' double-embedded SnapshotKit is guarded by `SnapshotCaptureFlagProbeTests` (PR #145). Other image bundles do not link WhereUI.
+  Co-loaded copies break safe-area swizzle parity and lock isolation. Re-measure if the toolchain shares a host process; see `Tests/Project.swift`'s snapshot-bundle comment and [target topology](../../.agents/references/targets.md#targets).
+- `SnapshotCaptureFlagProbeTests` checks that a WhereUI view sees the capture flag set by SnapshotKitTesting across the module boundary.
 - Read case subjects through `Capture` SPI and dispatch exhaustively by case, never by panel-array emptiness.
 
 ## Invariants an agent can't re-derive

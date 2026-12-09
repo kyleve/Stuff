@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
+from Tools.circleci_pipeline import PendingArchive
 from Tools.InstallerKit.circleci_distribution import (
     ArtifactRedirects,
     CircleCI,
@@ -40,7 +41,10 @@ class CircleCIDistributionTests(unittest.TestCase):
         self.client = CircleCI(PROJECT, "fixture-api-token", self.server)
 
     def test_command_uses_default_transport_to_retry_discovery_until_its_deadline(self):
-        for path in (f"pipeline/{PIPELINE}", f"pipeline/{PIPELINE}/workflow"):
+        for path, observation in (
+            (f"pipeline/{PIPELINE}", "The pipeline lookup returned HTTP 404."),
+            (f"pipeline/{PIPELINE}/workflow", "The workflow lookup returned HTTP 404."),
+        ):
             for recovers in (True, False):
                 with (
                     self.subTest(path=path, recovers=recovers),
@@ -84,7 +88,11 @@ class CircleCIDistributionTests(unittest.TestCase):
 
                     request = archive_request()
                     with (
-                        patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-token"}),
+                        patch.dict(
+                            "os.environ",
+                            CIRCLECI_TOKEN="fixture-token",
+                            GITHUB_ACTIONS="true",
+                        ),
                         patch(
                             "urllib.request.OpenerDirector.open",
                             side_effect=open_request,
@@ -141,9 +149,14 @@ class CircleCIDistributionTests(unittest.TestCase):
                         self.assertEqual(output.read_bytes(), fixture.read_bytes())
                         self.assertEqual(len(downloads), 1)
                     else:
+                        diagnostic = stderr.getvalue()
+                        self.assertTrue(diagnostic.startswith("::error::CircleCI"))
+                        self.assertIn("timed out after 30 seconds", diagnostic)
+                        self.assertIn(observation, diagnostic)
                         self.assertIn(
-                            "archive retrieval did not complete", stderr.getvalue()
+                            f"https://app.circleci.com/pipeline/{PIPELINE}", diagnostic
                         )
+                        self.assertIn("rerunning this GitHub workflow", diagnostic)
                         self.assertEqual(downloads, [])
                         self.assertFalse(output.parent.exists())
 
@@ -292,7 +305,7 @@ class CircleCIDistributionTests(unittest.TestCase):
 
     def test_polling_waits_for_completion_and_has_a_deadline(self):
         client = Mock()
-        client.artifact.side_effect = [None, ARTIFACT_URL]
+        client.artifact.side_effect = [PendingArchive.RUNNING, ARTIFACT_URL]
         sleep = Mock()
         self.assertEqual(
             wait_for_archive(client, PIPELINE, clock=lambda: 0, sleep=sleep),
@@ -301,7 +314,7 @@ class CircleCIDistributionTests(unittest.TestCase):
         sleep.assert_called_once_with(15)
         ticks = iter([0, 0, 16])
         client.artifact.side_effect = None
-        client.artifact.return_value = None
+        client.artifact.return_value = PendingArchive.RUNNING
         with self.assertRaisesRegex(ValueError, "timed out"):
             wait_for_archive(
                 client, PIPELINE, timeout=15, clock=lambda: next(ticks), sleep=Mock()

@@ -204,6 +204,7 @@ final class CompatibilityLocationSource: LocationSource {
     private let scripted: ScriptedLocationSource
     private(set) var stops = 0
     private(set) var permissionRequests = 0
+    var nextPermissionDecision: (@MainActor () async -> LocationAuthorizationStatus)?
 
     init(status: LocationAuthorizationStatus = .always) {
         scripted = ScriptedLocationSource(authorizationStatus: status)
@@ -234,6 +235,12 @@ final class CompatibilityLocationSource: LocationSource {
 
     func requestPermission() async throws {
         permissionRequests += 1
-        scripted.emitAuthorization(.always)
+        let decision = nextPermissionDecision
+        nextPermissionDecision = nil
+        let status = await decision?() ?? .always
+        scripted.emitAuthorization(status)
+        if status.isDenied {
+            throw LocationPermissionDeniedError(reason: status == .denied ? .denied : .restricted)
+        }
     }
 }

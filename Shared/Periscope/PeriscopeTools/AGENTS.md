@@ -10,7 +10,6 @@ Keep app wiring in configuration and app imports out of the module.
 
 Use [building-ui](../../../.agents/skills/building-ui/SKILL.md).
 Seed every public tool view through `periscopeBroadwayRoot()`, including inside a host Broadway root.
-Consumers must not link Broadway products again; see the [target contract](../../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries).
 
 Keep severity colors in `Palette`, with bands that also cover custom log levels.
 Resolve row density through `RowStyle` and preserve the viewer's persisted preference.

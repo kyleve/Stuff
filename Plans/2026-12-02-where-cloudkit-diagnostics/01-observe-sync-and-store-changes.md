@@ -50,7 +50,7 @@ Extend that read to produce one summary for each batch of transactions it examin
 | This store instance | Manual day | 0 | 2 | 0 |
 | Other or unknown | Region | 1 | 0 | 0 |
 
-Use the SwiftData transaction author to identify this store’s own writes. The recorder and editor fields that Where preserves in v11 backups answer a different question about who originally made the edit. A change recorded on phone A can arrive in a transaction written on B.
+Use the SwiftData transaction author to identify this store’s own writes. The [device IDs in a backup](../../Where/WhereCore/BACKUP_FORMAT.md#version-9-contents) tell us which phone recorded a visit and which phone corrected it. A correction made on A can arrive in a transaction written on B.
 
 “Other or unknown” covers both CloudKit imports and writes from other processes on this phone. The author alone can’t tell us which happened.
 

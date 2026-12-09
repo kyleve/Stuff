@@ -1,103 +1,59 @@
-import Foundation
 import RegionKit
 import SwiftUI
+import Synchronization
 import WhereCore
 
-/// UI-owned cache of projected region paths at the four rendering fidelities
-/// Where needs. RegionKit owns/caches source geometry and provides the stateless
-/// simplifier; this actor owns display policy and SwiftUI render artifacts.
+/// Keep the path and the projection used for visit dots together, even when
+/// the same country is displayed with two different sets of islands.
 actor RegionOutlinePathCache {
-    enum Resolution: Hashable {
-        case full
-        case medium
-        case small
-        case micro
-
-        /// Maximum normalized deviation chosen for each target size. The small
-        /// path preserves thin geography such as Long Island inside the stamp;
-        /// the coarser micro path remains subpixel at the repeated border's
-        /// eight-point glyph size.
-        var tolerance: Double? {
-            switch self {
-                case .full: nil
-                case .medium: 1 / 600
-                case .small: 1 / 240
-                case .micro: 1 / 60
-            }
-        }
+    private struct Rendered {
+        let path: Path
+        let projection: RegionArtworkProjection
     }
 
-    private struct Key: Hashable {
-        let region: Region
-        let resolution: Resolution
+    /// A newly mounted list row can draw before its task runs. Only dictionary
+    /// access takes the lock. Loading and drawing stay outside it.
+    private let paths = Mutex<[RegionArtwork.Key: Rendered]>([:])
+
+    func path(for region: Region, resolution: RegionArtwork.Resolution) async -> Path {
+        await rendered(.init(region: region, resolution: resolution))?.path ?? Path()
     }
 
-    private var paths: [Key: Path] = [:]
-    private var projections: [Region: RegionArtworkProjection] = [:]
-
-    private func projection(
-        for region: Region,
-        outlines: [RegionOutline],
-    ) -> RegionArtworkProjection? {
-        if let cached = projections[region] {
-            return cached
-        }
-        let projection = RegionArtworkProjection(outlines: outlines)
-        projections[region] = projection
-        return projection
+    nonisolated func cachedPickerPath(for region: Region) -> Path? {
+        paths.withLock { $0[.picker(region)]?.path }
     }
 
-    func path(for region: Region, resolution: Resolution) async -> Path {
-        let key = Key(region: region, resolution: resolution)
-        if let cached = paths[key] {
+    func pickerPath(for region: Region) async -> Path {
+        await rendered(.picker(region))?.path ?? Path()
+    }
+
+    private func rendered(_ key: RegionArtwork.Key) async -> Rendered? {
+        if let cached = paths.withLock({ $0[key] }) {
             return cached
         }
-
-        let fullOutlines = await RegionGeometryCatalog.displayOutlines(for: region)
-        guard !Task.isCancelled else { return Path() }
-        // Another caller may have populated this key while the actor was
-        // suspended on RegionKit's cache.
-        if let cached = paths[key] {
-            return cached
-        }
-
-        guard let projection = projection(for: region, outlines: fullOutlines)
-        else { return Path() }
-        let longestSide = max(
-            projection.maximum.x - projection.minimum.x,
-            projection.maximum.y - projection.minimum.y,
-        )
-        let minimumExtent = longestSide * (resolution.tolerance ?? 0)
-        let outlines: [RegionOutline]
+        let artwork: RegionArtwork
         do {
-            if let tolerance = resolution.tolerance {
-                let visible = try fullOutlines.filter {
-                    try Task.checkCancellation()
-                    return projection.reachesExtent(minimumExtent, ring: $0.coordinates)
-                }
-                outlines = try RegionGeometrySimplifier.simplify(
-                    visible,
-                    tolerance: tolerance,
-                )
-            } else {
-                outlines = fullOutlines
-            }
+            guard let loaded = try await RegionArtwork.load(for: key) else { return nil }
+            artwork = loaded
         } catch is CancellationError {
-            return Path()
+            return nil
         } catch {
             assertionFailure("Unexpected region simplification failure: \(error)")
-            return Path()
+            return nil
         }
-
-        guard !Task.isCancelled else { return Path() }
-        let built = projection.path(from: outlines, minimumHoleExtent: minimumExtent)
-        paths[key] = built
-        return built
+        // Another request may have finished while this one waited for geometry.
+        if let cached = paths.withLock({ $0[key] }) {
+            return cached
+        }
+        let result = Rendered(path: artwork.path, projection: artwork.projection)
+        guard !Task.isCancelled else { return nil }
+        paths.withLock { $0[key] = result }
+        return result
     }
 
     #if DEBUG
         /// Loads the paths a snapshot will draw into this cache before capture.
-        func prewarm(_ regions: [Region], at resolutions: [Resolution]) async {
+        func prewarm(_ regions: [Region], at resolutions: [RegionArtwork.Resolution]) async {
             for region in regions {
                 for resolution in resolutions {
                     guard !Task.isCancelled else { return }
@@ -107,25 +63,21 @@ actor RegionOutlinePathCache {
         }
     #endif
 
-    /// Projects raw fixes into the same local coordinate space as every cached
-    /// path. Selection remains UI policy and is applied by the card after this
-    /// method returns; user locations are never retained by this shared cache.
-    func projectedPoints(
+    /// Return the watermark and fixes together so an island visit changes
+    /// both projections in the same refresh. Only geometry enters the cache.
+    func watermark(
         for region: Region,
         points: [RegionDayPoint],
-    ) async -> [RegionLocationConstellationLayout.Point] {
-        guard points.isEmpty == false else { return [] }
-        let outlines = await RegionGeometryCatalog.displayOutlines(for: region)
-        guard
-            Task.isCancelled == false,
-            let projection = projection(for: region, outlines: outlines)
-        else { return [] }
-        return points.map {
+    ) async -> (path: Path, points: [RegionLocationConstellationLayout.Point]) {
+        let key = RegionArtwork.Key.watermark(region, including: points.lazy.map(\.coordinate))
+        guard let artwork = await rendered(key), !Task.isCancelled else { return (Path(), []) }
+        let projected = points.map {
             RegionLocationConstellationLayout.Point(
-                position: projection.point(for: $0.coordinate),
+                position: artwork.projection.point(for: $0.coordinate),
                 horizontalAccuracy: $0.horizontalAccuracy,
             )
         }
+        return (artwork.path, projected)
     }
 }
 

@@ -19,6 +19,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   (`Where/RegionKit/Sources`). The generated catalog manifest + per-region
   polygons and the region-name string catalog ship in `Sources/Resources/`. The
   (non-bundled) source geometry lives in `Tools/source/`.
+- The app and both extensions use the native `RegionKit.framework` from
+  [`Tuist/Package.swift`](../../Tuist/Package.swift). Keep geometry in that framework.
+  `WherePackagingTests` verifies the packaged layout through the Where host.
 
 ## Invariants
 
@@ -26,21 +29,23 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   stable `rawValue` id. The set of available regions and their metadata live in
   the bundled `regions.json` manifest, read by `RegionCatalog`. Adding a region
   is a data change (regenerate via `Tools/generate-regions.rb`), never a new
-  case — see [README](README.md#adding-a-region). `regions/` + `regions.json`
+  case — see [README](README.md#adding-a-region). `Regions/` and `regions.json`
   are generated. Never hand-edit them.
 - **Keep geographic nodes and tracking eligibility explicit.** Use each
   subdivision’s `parentID` for ancestry and its parent’s child index to enumerate
-  subdivisions. Country nodes have no geometry and cannot be tracked.
+  subdivisions. Grouping countries have no geometry. Trackable countries and subdivisions require both boundary roles.
   `Region.allCases` appends the separate `.other` sentinel to the loggable
   catalog. Preserve the relative order of existing tracking choices.
 - **A GPS observation credits one region.** Preserve caller order when
   publishers' boundaries overlap. Resolve confidence against the same
   tracked set, including an earlier region whose edge can change the match.
+- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment
-  and confidence-gated welcome lookups. Hierarchy traversal reads metadata alone. Rendering fidelity,
-  MapKit conversion and render-artifact caches belong to consumers.
+  and confidence-gated welcome lookups. Hierarchy traversal reads metadata alone. RegionKit owns artwork
+  resolutions, framing and generated rings. Consumers choose a resolution
+  and own MapKit conversion and render-artifact caches.
 - **Credit bundled geometry in code, not only in prose.** `RegionDataSource`
   states each boundary set's origin, license, and fidelity. It derives its
   coverage from each descriptor’s source product. Credit each (region, purpose)
@@ -49,9 +54,9 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
   [README](README.md#source-data-not-bundled) provenance notes.
 - **Region names are manifest data (a documented trade-off).** `localizedName`
   resolves a manifest entry's optional `localizationKey` from the string catalog,
-  else the manifest's English `name`. Dynamic ids cost static string-catalog
+  then the locale’s country name for trackable countries, then the manifest’s English `name`. Dynamic ids cost static string-catalog
   extraction for region names.
-- **Missing or corrupt bundled geometry (or manifest) is a programmer error.**
+- **Missing or corrupt original geometry (or manifest) is a programmer error.**
   The loader logs a `fault` via `RegionLog` *and* `assertionFailure`s (debug).
   In release it degrades to `.other`/an empty catalog rather than crashing.
 - **Logging goes through `RegionLog`.** That is RegionKit's own `"RegionKit"`

@@ -1,46 +1,56 @@
 # 02. Reduce layout work during Calendar zoom
 
-Status: complete. Published in [PR 548](https://github.com/kyleve/Stuff/pull/548). Reviewed on November 20 at `798c61cc4`. Independent of plan 01.
+Tap November in the year overview. While Calendar measures the expanded month, an overlay keeps the original month visible. As soon as the destination was ready, SwiftUI used to mount that same source month again to animate it. Keeping the first copy alive saved about three seconds across the hosted Calendar suite.
 
-## Outcome and method
+Status: complete. [PR 548](https://github.com/kyleve/Stuff/pull/548) merged as `9dd17d9b5` ([STU-338](https://linear.app/kve/issue/STU-338)). The [original experiment](https://github.com/kyleve/Stuff/blob/53c2bdf40/Plans/2026-11-20-ios-test-performance/02-calendar-zoom-layout.md) was reviewed against `798c61cc4` on November 20. It was independent of [demo batching](01-demo-journal-batch.md).
 
-US-02 / R-02. Speed up Calendar's repeated month/year zoom while keeping the same scroll position, selection, geometry, motion and accessibility. The hosted test runs six cycles, resizes the same view midway, and checks two viewport widths and both Reduce Motion settings. Keep all four combinations.
+## Why keep the slow test?
 
-A 42-second Time Profiler capture of the hosted test produced 29.373 seconds of CPU sample weight. SwiftUI graph updates appeared in 61% of samples, layout sizing in 27%, and the test's element lookup in 8%. These overlap. Stay indicator construction appeared in 2.384 seconds of samples. The full suite took 75.575 seconds in the unprofiled control, including 56.407 seconds for the zoom test.
+[CalendarContentViewTests](../../Where/WhereUI/Tests/CalendarContentViewTests.swift) zooms in and out six times. Halfway through it resizes the same mounted view between 402 and 1,210 points. That catches a month losing its position when the available width changes. The test starts at each width with Reduce Motion both on and off, and also opens the estimate.
 
-1. Inspect the existing month tiles and their zoom copies. First try drawing a stay indicator directly in the bounds its cell already supplies. Preserve the half-gap extension, rounded ends, colors, accessibility contrast and hatch alignment for planned stays.
-2. Compare the complete unprofiled `./test --only WhereUITests/CalendarContentViewTests` suite and its zoom test against the same main tree, simulator, inputs and warm build. Repeat the timing to estimate variation. If the design fails visual checks or the time stays flat, revise it or try another measured Calendar rendering cost. Discard unsupported changes.
-3. Run relevant day-grid, transition and Calendar image coverage with recording disabled. Inspect any reported differences before retaining a change. Measure suite wall time separately from sampled CPU time and CI runner totals.
+Faster zoom had to preserve selection, scroll alignment, geometry, motion and accessibility (US-02, R-02). Cutting cycles or shortening animations would weaken that evidence. X-02 also ruled out moving to lazy rows or accepting a visual change by recording new reference images.
 
-The experiment uses the existing SwiftUI view and rendering pipeline. The proposed flow is `DayCell → stay indicator in the cell's bounds → SwiftUI layout`. No new owner or interface is needed. X-02 excludes reducing cycles, shortening the animations, recording changed reference images to pass, or switching the calendar to lazy rows.
+## Why the first four attempts stayed out
 
-## Execution record
+A 42-second Time Profiler capture yielded 29.373 seconds of CPU sample weight. SwiftUI graph updates appeared in 61% of samples, layout sizing in 27% and test element lookup in 8%. Those groups overlap. Building stay indicators alone appeared in 2.384 seconds of samples, which made the day cells a reasonable place to start.
 
-The Calendar implementation agent owns `perf/calendar-zoom-layout`. The primary agent owns independent review and publication. [PR 548](https://github.com/kyleve/Stuff/pull/548) · [STU-338](https://linear.app/kve/issue/STU-338)
+Each trial changed one thing. The columns show elapsed seconds for the full hosted suite and its zoom test without profiling.
 
-| Isolated code change | Suite / zoom seconds | Decision |
-| --- | ---: | --- |
-| Original control | 75.575 / 56.407 | Retain the full test matrix and repeat the baseline for the final comparison. |
-| Draw the stay band directly in the cell's proposed bounds | 87.773 / 68.306 | Hosted behavior passed during a concurrent build. Strict snapshots showed the planned-stay hatch had moved. Restore the original renderer. |
-| Build day-level accessibility only for standalone cells | 76.038 / 56.975 | Whole months already expose a single summary. Removing child work did not shorten this run. |
-| Eager equal-width stacks per week | 76.582 / 57.211 | Restore the native grid. |
-| Native grid with fixed-height tracks behind day cells | 78.287 / 58.703 | Extra sizing wrappers did not shorten the run. |
+| Trial | Suite | Zoom | What we learned |
+| --- | ---: | ---: | --- |
+| Original control | 75.575 | 56.407 | We repeated this baseline for the final comparison. |
+| Draw the stay band in the cell's bounds | 87.773 | 68.306 | A concurrent build made timing hard to interpret. Strict image comparison caught a shifted hatch on planned stays. |
+| Build day accessibility only for standalone cells | 76.038 | 56.975 | Whole months already had one summary. Skipping child work showed no saving here. |
+| Give each week an eager stack of equal-width cells | 76.582 | 57.211 | The native grid was faster in these runs. |
+| Give the native grid fixed-height tracks behind the cells | 78.287 | 58.703 | The extra sizing views showed no saving either. |
 
-Further source inspection found that preparing a zoom and starting its animation each mount a fresh copy of the same visible source months. Compare retaining the source views by target identity through both phases. Keep the final scroll alignment, overlay occlusion, full animation completion and Reduce Motion behavior. Verify the interactive phases with the hosted tests.
+The drawing trial passed the hosted behavior checks. The image difference alone was enough to reject it. We kept the original band extension across half the gap, rounded ends, colors, contrast and hatch alignment, then looked at how often Calendar built a whole month.
 
 ## Retaining the source months
 
-The flight now has one identity for the entire transition and one tile per target. During preparation, each source tile uses its measured frame for both ends. When the destination is ready, the same source tile receives its destination frame and starts the existing animation. If the destination was ready at the first mount, the animation also starts. The lifecycle still ends through SwiftUI's full animation-completion callback.
+The overlay now keeps one identity for the transition and one tile per target. During measurement, the tile uses its source frame for both ends. When the destination arrives, SwiftUI updates the same tile and starts the existing animation. A destination can also be ready when the overlay first appears, so the animation checks on first appearance as well as on change.
 
-| Matched local result | Main, two runs | Candidate, two runs |
-| --- | ---: | ---: |
-| Existing 10 hosted Calendar tests | 75.575, 75.513 s | 72.579, 72.304 s |
-| Zoom test, four parameter combinations | 56.407, 56.721 s | 54.213, 54.154 s |
+The overlay still covers neighboring tiles during motion and leaves the actual scroll view in position. SwiftUI signals completion when it removes the animation. Reduce Motion bypasses this spatial overlay, so we expected the saving to be concentrated in the other two cases.
 
-On the same iPhone 17 and iOS 27.2 simulator, the existing suite saved 3.103 seconds (4.1%) and its zoom test saved 2.381 seconds (4.2%) on average. The reduction came from the two spatial zoom cases. The Reduce Motion cases bypass the spatial overlay and tracked the control. These are local measurements across two runs per version.
+The change originally lived in `CalendarZoomOverlay.swift`. The extraction in `ace955853` kept the transition identity in [CalendarScrollView](../../Where/WhereUI/Sources/Primary/CalendarScrollView.swift), moved the phase handling to [CalendarZoomFlight](../../Where/WhereUI/Sources/Primary/CalendarZoomFlight.swift) and put the endpoint views in [CalendarFlyingTile](../../Where/WhereUI/Sources/Primary/CalendarFlyingTile.swift).
 
-The new regression test took 0.095 seconds, bringing the net local saving across the existing suite and new test to about 3.0 seconds. On main, the source mounted twice when the destination arrived after preparation. The candidate mounted each endpoint once, including when the destination was already available. An independent reviewer checked identity, cancellation, completion and the test. In a separate real-spring experiment, both versions took about one second and drew intermediate widths between the 120- and 370-point endpoints in both entry paths.
+## Did the animation still run?
 
-The focused run of `WhereUITests/CalendarContentViewTests` passed all 10 existing tests. Additional `./test` selections covered `CalendarMonthAccessibilityTests`, `CalendarPresentationStateTests`, `CalendarZoomOverlayTests` and `CalendarZoomTransitionStateTests` (21 tests), plus both tests and 66 images in `WhereUISnapshotTests/CalendarContentViewSnapshotTests` with `--record never --review`. Seventeen comparisons differed by at most one color-channel level, within the existing tolerance. No images were recorded. Architecture and host checks, SwiftFormat lint and diff checks passed. RTL and spoken VoiceOver behavior were reviewed in source.
+[CalendarZoomOverlayTests](../../Where/WhereUI/Tests/CalendarZoomOverlayTests.swift) counts mounts through completion for both arrival orders. On the old code a late destination mounted the source twice. With the fix, each endpoint mounted once. Independent review checked identity, cancellation, completion and this regression.
 
-Implemented at `09d395501`. [Implementation PR](https://github.com/kyleve/Stuff/pull/548) · [STU-338](https://linear.app/kve/issue/STU-338)
+The mount test disables animation. A separate experiment ran a real spring and observed intermediate widths between 120 and 370 points. Both versions took about a second with either arrival order. Right-to-left layout and spoken VoiceOver behavior received source review only.
+
+## Matched local results
+
+The original ten tests ran twice per version on the same iPhone 17 simulator with iOS 27.2. The improvement came from spatial zoom. The Reduce Motion cases stayed close to the control.
+
+| Elapsed time | Original runs | Retained months | Mean saving |
+| --- | ---: | ---: | ---: |
+| Ten hosted tests | 75.575, 75.513 s | 72.579, 72.304 s | 3.103 s (4.1%) |
+| Zoom across four configurations | 56.407, 56.721 s | 54.213, 54.154 s | 2.381 s (4.2%) |
+
+The new regression took 0.095 seconds, leaving about **3.0 seconds** of local savings including its cost.
+
+The implementation was recorded at `09d395501`. All ten tests passed under `./test --only WhereUITests/CalendarContentViewTests`. Another 21 tests passed across `CalendarMonthAccessibilityTests`, `CalendarPresentationStateTests`, `CalendarZoomOverlayTests` and `CalendarZoomTransitionStateTests`.
+
+Both tests in `WhereUISnapshotTests/CalendarContentViewSnapshotTests` passed with `--record never --review`. Of 66 images, 17 differed by at most one color-channel level, within the existing tolerance. No reference changed. Architecture and host checks, SwiftFormat lint and diff checks passed.

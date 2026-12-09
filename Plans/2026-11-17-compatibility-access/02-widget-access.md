@@ -1,99 +1,61 @@
 # 02 — Compatibility-aware widget access
 
+Imagine Where is computing today’s totals when the user switches accounts. The new account publishes its own totals. Then the old calculation finishes. If the app labels that last result with whichever account is signed in now, the widget can show the previous account’s history under a perfectly valid receipt.
+
+The fix has two parts. The writer remembers where the calculation began. The reader checks that Where still permits access to data from that source.
+
 - Status: complete
-- Depends on: [01](01-unified-access.md), completed and published in `ddcc4a2f3`.
-- Shared context: [Overview](README.md)
+- Depends on: [01 · Unified access](01-unified-access.md), delivered in `ddcc4a2f3`.
+- [Overview](README.md) · US-02, R-06 and R-09, X-01 and X-02
 
-## Deliverable
+## Keep the origin with the calculation
 
-R-06/R-09 and US-02: widget reads go through shared App Group access, validate receipt and payload provenance, and show an explicit blocked state when history is incompatible. Access withdrawal/recovery requests a timeline reload. Theme publication remains independent of history access.
+Before this change, the app wrote an unmarked JSON snapshot. Its publisher could outlive access while the old services finished shutting down. The widget could read the snapshot even after the app had hidden history.
 
-Preserve X-01/X-02: no widget SwiftData container or per-history-API checks. Follow the Core/UI/widget contracts and building-ui/running-tests skills. The existing widget JSON is an ephemeral cache; old or malformed payloads show absent/blocked content until the app republishes, with no migration.
+The November 17 review used the verified admission from step 01 to move publisher creation to the point where bootstrap knows which store will produce the totals. Each real publisher keeps that admission. Demo and test setups can use an inert publisher.
 
-## Evidence and design
+Immediately before writing, the [refresher](../../Where/WhereCore/Sources/Widgets/WidgetTimelineRefresher.swift) checks that its admission is still current. Nothing suspends between that check and the write on the main actor. [AppGroupDataAccess](../../Where/WhereCore/Sources/Compatibility/AppGroupDataAccess.swift) checks the receipt and writes the snapshot together with the producing domain and data version. A retired publisher cannot overwrite the replacement’s file, even if the same account returns.
 
-Plan 01 provides exact-version verified receipts containing a local/cloud domain, and process-local admission tokens invalidated on withdrawal. The existing `WidgetSnapshotStore` reads unqualified JSON. Its production refresher is created before admission and can outlive scope withdrawal while suspended work drains. Simply tagging a late write with the current receipt would mislabel old-scope data.
+The admission counter is meaningful only inside the app process. The widget needs the parts it can independently check on disk. It keeps using the app’s totals without opening SwiftData, contacting CloudKit or repeating the aggregation.
 
-Capture the admitted domain/version when constructing each real scope's widget publisher. Validate its process admission before atomically writing an envelope. Do not derive provenance from whichever account happens to be current when a late publish finishes. Bootstrap creates the refresher through an injected factory once it knows the admission; demo/test refreshers stay inert.
+## Read the receipt twice
 
-The shared App Group access API owns receipt-checked snapshot reads and writes. An envelope carries the snapshot plus its admitted data version and domain. A read requires an exact verified receipt, loads the envelope, checks matching provenance, then rechecks the receipt. Missing receipt, withdrawn access, a version/account mismatch, or evidence changing during the read returns a blocked result without snapshot data. A compatible grant with no decodable envelope returns absent content. Existing stale-day behavior remains unchanged.
+Each file is replaced atomically, but the receipt and snapshot can change separately. A single check before the read would miss a withdrawal while the widget was loading the file. The reader therefore requires a verified receipt for this build both before and after loading, and compares the complete receipts. It does this even if the snapshot is absent.
 
-Both receipt and snapshot writes remain atomic files; this is not a filesystem transaction or immediate revocation of a timeline already held by WidgetKit. Domain/version checks and the second receipt read reject observable mixed evidence. The process admission guards stale publishers. WidgetKit still chooses when to serve a requested reload.
-
-```mermaid
-flowchart LR
-    Coordinator[Existing compatibility coordinator] --> Receipt[Atomic access receipt]
-    Admission[Scope admission] --> Publisher[Existing widget publisher]
-    Publisher --> Writer[Admission-checked shared writer]
-    Writer --> Payload[Proposed version/domain envelope]
-    Receipt --> Reader[Shared App Group reader]
-    Payload --> Reader
-    Reader --> Widget[Available / absent / blocked entry]
-    Coordinator --> Reload[Request timeline reload on access changes]
-```
-
-Existing components: coordinator, bootstrap, publisher, receipt, JSON stores, provider. Proposed: payload provenance, shared reader/writer methods, blocked widget view. Theme publication and WidgetKit scheduling are omitted from the diagram; they remain independent.
-
-```swift
-let admission = try coordinator.requireAccess()
-let refresher = makeWidgetRefresher(admission)
-// On the owning actor, require the captured admission before writing the envelope.
-try coordinator.requireAccess(admission)
-try access.writeWidgetSnapshot(snapshot, provenance: provenance)
-
-// No SwiftData or CloudKit request in the widget process.
-let content = try access.readWidgetSnapshot(version: .current)
-// available(snapshot), absent, or blocked
-```
-
-## Steps
-
-1. Add a version/domain envelope and shared App Group read/write boundary. Preserve low-level stores as implementation details and the separately published theme. Keep missing/corrupt evidence handling explicit and logged.
-2. Bind the production widget refresher to its scope admission through bootstrap composition; reject stale writes before serialization. Request timeline reload when compatibility first resolves, withdraws, or recovers, without rebuilding history for a blocked state.
-3. Change widget entries/provider to carry available/absent/blocked content. Add one shared WhereUI blocked view adapted to inline, circular, rectangular, and home-screen families. Use existing stylesheet tokens, safe symbols, and localized Open Where guidance. Preserve ordinary widget rendering.
-   Route the Today intent's optional snapshot fast path through the same reader; retain its existing live-service fallback after the required intent handoff.
-4. Add deterministic receipt/payload mismatch and read-interleaving tests, stale-publisher tests, and reload transition tests. Add focused blocked-widget snapshots; retain ordinary widget coverage.
-5. Update module contracts/docs and this evidence. Verify, independently review, commit/push, and reply to thread [4605233370](https://github.com/kyleve/Stuff/pull/495#discussion_r4605233370), including why aggregated JSON remains appropriate. Refine 03 against the final runtime callback.
-
-## Acceptance and checks
-
-| Acceptance | Evidence |
+| What the reader finds | What the [provider](../../Where/WhereWidgets/Sources/WhereWidgetProvider.swift) shows |
 | --- | --- |
-| No snapshot data without exact verified matching evidence; old payloads are harmless caches | Core access/store tests for missing, corrupt, blocked, version/domain mismatch, and receipt change around read |
-| A retired publisher cannot label old data with a new admission | Held-work or explicit old-token publication regression; inspect written payload |
-| Withdrawal/recovery requests reload once per relevant transition | Injected timeline reloader assertions; retain independent theme tests |
-| Blocked widgets remain readable in every supported family | Focused image coverage in WhereUISnapshotTests, including dark and large type where supported; visually inspect before recording |
-| Existing widget history and presentation behavior remains valid | WidgetSnapshotPublisherTests, WidgetSnapshotStoreTests, WidgetPresentationPublisherTests, WidgetPresentationStoreTests and affected ordinary widget snapshots |
-| Composition and formatting remain valid | `./test --architecture-only`, `./swiftformat --lint`, `./sf-symbols --lint`, `./xcstrings --lint`, `git diff --check` |
+| Same verified receipt both times, with matching snapshot domain and version | The ordinary widget. Existing rules for an older day still apply. |
+| Same verified receipt, but no decodable snapshot | Empty content until the app publishes again. This includes legacy JSON and needs no migration. |
+| Missing, unreadable, blocked, wrong-version or changed receipt, or a decoded snapshot for another domain or version | [Open Where](../../Where/WhereUI/Sources/Widgets/WidgetCompatibilityView.swift), with no history. |
 
-Use `./ide --no-open` for added source files; use `./test` for simulator suites. Tests cover requests and file decisions, not physical WidgetKit delivery timing. Record exact selected commands/counts after running.
+The last row also explains why a receipt read error cannot be treated like an unreadable cache. The app can recompute missing totals. The widget cannot infer permission.
 
-## Recovery
+One other caller surfaced during the first build and independent review. [Today’s Regions](../../Where/WhereIntents/Sources/TodayRegionsIntent.swift) used the same file as a shortcut. It now asks the shared reader after obtaining the required app services. If the cache cannot answer, the intent can still use its existing live report.
 
-Repair failures before committing. Do not reset the user's App Group data. Tests use temporary directories and injected readers/reloaders; unreadable evidence never restores access. If the API changes during implementation, update this plan before dependent work.
+## When does a widget actually change?
 
-## Refinement and review
+The [monitor](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift) tells the runtime when access first resolves and when permission changes. The runtime requests a timeline reload, so withdrawal can show Open Where without computing new totals. Publishing a snapshot can also request a reload. Theme publication stays independent, so a blocked widget can still use the selected appearance.
 
-2026-11-17: refinement trigger met for API/design: plan 01's 63 focused tests and independent source review established the required receipt/admission boundary. Plan 01 is now published in `ddcc4a2f3`; final 55-test rerun passed and both independent reviews are complete. Refinement adds captured publisher provenance and double receipt checking to avoid late-write and mixed-read races. No product question remains. Reviewed against the final API and the full series on 2026-11-17: the writer retains old-scope provenance; reads fail closed on mismatches; theme and widget scheduling stay independent. Requirements, exclusions, steps, and verification agree. Ready for authorized execution. Diagrams are syntax-inspected, not rendered.
+The two reads catch changes visible between them. They cannot turn separate files into a transaction or retract an entry already displayed. WidgetKit schedules the next delivery.
 
-## Progress and resume point
-
-- [x] Finish review/readiness after 01 publication.
-- [x] Implement reader/writer, publisher admission, and reload.
-- [x] Implement blocked presentation and coverage (visually reviewed).
-- [x] Verify, review, publish, and reply.
-
-Implementation started after publishing the reviewed plan in `8a0390d9e`. Reader/writer, admission-bound publication, reload transitions, and blocked rendering are implemented locally. The first build exposed the Today intent's low-level snapshot consumer; it now uses shared access, preserving its existing live-service fallback. This necessary caller adaptation is within R-06, reviewed against WhereIntents' handoff contract. Published in `ee67c64d7`; widget-thread reply and reviewed image comment are posted. Continue with reviewed plan 03.
+At `e7f6b738b`, the reader still compares whole receipts. The later [share author authorization](01-unified-access.md#what-a-share-draft-must-prove) is now part of that comparison. A change to it during a read can invalidate that read, but widgets do not need permission to author evidence. [WidgetDataAccessTests](../../Where/WhereCore/Tests/WidgetDataAccessTests.swift) exercise the original account change with and without a file, legacy data, mismatched evidence and an obsolete publisher trying to replace newer totals.
 
 ## Verification
 
-- Selected widget/access/presentation, compatibility/reload, Flyover, build-environment, and intent-reader suites: 47 tests passed with a rebuilt product (`./test` with the nine `--only` suite selections).
-- Final read-interleaving refinement: rebuilt `WhereCoreTests/WidgetDataAccessTests`, 4 tests passed, including both present and absent cache cases.
-- Initial focused `--record missing` capture created 9 references / 12 captures. The recording-only failures were expected. Visual review found a clipped AX5 title; changed the fallback to retain the full title and added fixture backgrounds for visible light/dark inspection. Recaptured the corrected layout and inspected all nine references in both themes/appearances. AX5 now shows the complete title on two lines.
-- Fresh independent source review caught the Today intent consumer at the same time as the first build. It now uses `AppGroupDataAccess`; its existing live-report fallback tests pass. Follow-up source review found no remaining issue. Independent visual review of all nine references found no remaining issue.
-- Final `./test --snapshots` selection of WidgetCompatibilityView, TodayWidgetView, YearTotalsWidgetView, TodayInlineAccessoryView, TodayCircularAccessoryView, and YearTotalsRectangularAccessoryView suites with `--record never --no-build --no-generate --review --timings`: 40 references / 43 captures passed. Three theme sheets differed in encoding only (zero changed pixels).
-- Architecture (30 rule tests plus enforcement), SwiftFormat, SF Symbols, catalog normalization/lint, guidance checks, and whitespace checks passed. Final UI source lint also passed.
+The reviewed plan was `8a0390d9e`. These results come from the implementation on [PR #495](https://github.com/kyleve/Stuff/pull/495).
+
+| Check | Recorded result |
+| --- | --- |
+| Rebuilt `./test` selection across nine suites | 47 tests passed for widget access, storage, publishing, presentation, compatibility reloads, Flyover, build configuration and intent reads. |
+| Final `WhereCoreTests/WidgetDataAccessTests` rebuild | Four tests passed after extending the interrupted read to include both a present and an absent snapshot. |
+| Initial `--record missing` | Nine new references from 12 captures produced the expected recording failures. Inspection found the largest accessibility size (AX5) clipped the title. |
+| Final six widget image suites | 40 references and 43 captures passed. Three theme sheets differed in encoding with zero changed pixels. |
+| Repository checks | All 30 architecture rule tests and enforcement passed, along with SwiftFormat, SF Symbols, catalog normalization and lint, UI source lint, guidance and whitespace checks. |
+
+The corrected fallback lets the full AX5 title occupy two lines. Fixture backgrounds made light and dark appearances visible during inspection. Reviewers recaptured and examined all nine references across themes and appearances, including home, inline, circular and rectangular layouts. Independent source and visual review found no remaining issue after the intent and title fixes.
+
+The final `./test --snapshots` selection covered WidgetCompatibilityView, TodayWidgetView, YearTotalsWidgetView, TodayInlineAccessoryView, TodayCircularAccessoryView and YearTotalsRectangularAccessoryView. It used `--record never --no-build --no-generate --review --timings`. The captures establish layout in those fixtures. Native rendering and reload delivery still require a device.
 
 ## Outcome
 
-Delivered in `ee67c64d7` on [PR #495](https://github.com/kyleve/Stuff/pull/495). Shared access, publisher provenance, reload transitions, and blocked widget rendering are verified and independently reviewed. The widget feedback thread has a reply and the new screen has image evidence. WidgetKit delivery/native rendering remain device acceptance; STU-334 stays In Review.
+[Implementation `ee67c64d7`](https://github.com/kyleve/Stuff/commit/ee67c64d765bbfcdcba74b8a5c1585eb29340e72) landed in the [series merge](README.md#planning-checkpoint). The team posted image evidence and [answered the widget thread](https://github.com/kyleve/Stuff/pull/495#discussion_r4605233370). This step is complete. [Step 03](03-presentation-runtime.md) kept the access callback on the monitor while moving foreground work into the runtime.

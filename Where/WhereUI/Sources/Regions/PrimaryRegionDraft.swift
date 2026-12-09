@@ -1,6 +1,7 @@
 import Observation
 import RegionKit
 import WhereCore
+import WherePresentation
 
 /// The pending primary-region edits owned by one onboarding flow or Settings sheet.
 /// Pick order drives customization and the saved `PrimaryRegion.order`. Each
@@ -21,14 +22,7 @@ public final class PrimaryRegionDraft {
     /// ``RegionAppearanceCatalog/defaultAppearance(for:)`` until customized.
     private var drafts: [Region: RegionAppearance] = [:]
 
-    /// Loggable US and Canadian subdivisions in manifest order.
-    public static let supportedRegions: [Region] = {
-        let countries: Set<RegionCatalog.Node.ID> = [.unitedStates, .canada]
-        return RegionCatalog.shared.nodes.compactMap { node in
-            guard let parent = node.parentID, countries.contains(parent) else { return nil }
-            return node.region
-        }
-    }()
+    public static let supportedRegions = RegionCatalog.shared.all
 
     /// Loggable US jurisdictions in their canonical order.
     public static var usRegions: [Region] {

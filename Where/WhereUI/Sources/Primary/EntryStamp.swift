@@ -1,5 +1,6 @@
 import SFSafeSymbols
 import SwiftUI
+import WherePresentation
 
 /// A circular rubber-stamp impression — double ring, centered region glyph and
 /// year, with the region name curved along the top arc — tilted as if an

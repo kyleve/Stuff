@@ -1,6 +1,7 @@
 import Foundation
 import RegionKit
 import WhereCore
+import WherePresentation
 
 /// Formatting and presentation helpers that compose Xcode's generated String
 /// Catalog symbols (`LocalizedStringResource`) with runtime values — counts,
@@ -77,7 +78,7 @@ enum WhereFormat {
 
     /// "1 day" / "5 days" — with the count rendered.
     static func dayCount(_ count: Int) -> String {
-        String(localized: .commonDayCount(count))
+        WherePresenceFormat.dayCount(count)
     }
 
     /// Exact estimates keep ordinary pluralization; flexible estimates retain both bounds.
@@ -298,10 +299,6 @@ enum WhereFormat {
         String(localized: .evidenceListTitle(yearText(year)))
     }
 
-    static func widgetYearTitle(year: Int) -> String {
-        String(localized: .widgetYearTitle(yearText(year)))
-    }
-
     // MARK: Regions
 
     static func secondaryRegionCurrent(regions: String) -> String {
@@ -342,7 +339,7 @@ enum WhereFormat {
     // MARK: Accessibility (composed)
 
     static func regionDaysAccessibility(region: String, days: Int) -> String {
-        String(localized: .commonRegionDaysAccessibility(region, dayCount(days)))
+        WherePresenceFormat.regionDaysAccessibility(region: region, days: dayCount(days))
     }
 
     static func regionDaysEstimatedAccessibility(
@@ -409,22 +406,22 @@ enum WhereFormat {
             if summary.plannedDays.upper > 0 {
                 let kind: LocalizedStringResource = summary.plannedDays.isExact
                     ? .planningCalendarPlanned : .planningCalendarPossible
-                totals.append(String(localized: .commonRegionDaysAccessibility(
-                    String(localized: .planningCalendarMonthSummary(
+                totals.append(WherePresenceFormat.regionDaysAccessibility(
+                    region: String(localized: .planningCalendarMonthSummary(
                         summary.region.localizedName,
                         String(localized: kind),
                     )),
-                    dayCount(summary.plannedDays),
-                )))
+                    days: dayCount(summary.plannedDays),
+                ))
             }
             if summary.homeDays.upper > 0 {
-                totals.append(String(localized: .commonRegionDaysAccessibility(
-                    String(localized: .planningCalendarMonthSummary(
+                totals.append(WherePresenceFormat.regionDaysAccessibility(
+                    region: String(localized: .planningCalendarMonthSummary(
                         summary.region.localizedName,
                         String(localized: .planningCalendarHome),
                     )),
-                    dayCount(summary.homeDays),
-                )))
+                    days: dayCount(summary.homeDays),
+                ))
             }
         }
         return String(localized: .calendarMonthLabelAccessibility(
@@ -470,24 +467,6 @@ enum WhereFormat {
 
     static func calendarBadgeAccessibility(badge: String, dates: String) -> String {
         String(localized: .calendarSpanBadgeAccessibility(badge, dates))
-    }
-
-    static func widgetTodayAccessibilityLabel(date: Date) -> String {
-        String(localized: .widgetTodayAccessibilityLabel(
-            date.formatted(.dateTime.month(.wide).day()),
-        ))
-    }
-
-    static func widgetTodayAccessibilityValue(regions: [Region]) -> String {
-        guard !regions.isEmpty else { return String(localized: .widgetTodayEmpty) }
-        return regionNamesAccessibility(regions)
-    }
-
-    static func widgetYearAccessibilityValue(entries: [RegionDays]) -> String {
-        guard !entries.isEmpty else { return String(localized: .widgetYearEmpty) }
-        return accessibilityList(entries.map {
-            regionDaysAccessibility(region: $0.region.localizedName, days: $0.days)
-        })
     }
 
     private static func regionNamesAccessibility(_ regions: [Region]) -> String {
@@ -559,30 +538,7 @@ enum WhereFormat {
 
     static func evidenceRowAccessibility(kind: EvidenceKind, date: Date) -> String {
         let day = date.formatted(.dateTime.month(.wide).day().year())
-        return String(localized: .evidenceRowAccessibility(evidenceKind(kind), day))
-    }
-
-    // MARK: Evidence
-
-    /// Human-readable name for an evidence kind. `.other` shows its
-    /// user-supplied label when present, else a generic "Other".
-    static func evidenceKind(_ kind: EvidenceKind) -> String {
-        switch kind {
-            case .planeTicket: String(localized: .evidenceKindPlaneTicket)
-            case .boardingPass: String(localized: .evidenceKindBoardingPass)
-            case .hotelReceipt: String(localized: .evidenceKindHotelReceipt)
-            case .carRental: String(localized: .evidenceKindCarRental)
-            case .rideshare: String(localized: .evidenceKindRideshare)
-            case .photo: String(localized: .evidenceKindPhoto)
-            case .document: String(localized: .evidenceKindDocument)
-            case .email: String(localized: .evidenceKindEmail)
-            case let .other(label):
-                if let label, !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    label
-                } else {
-                    String(localized: .evidenceKindOther)
-                }
-        }
+        return String(localized: .evidenceRowAccessibility(kind.displayName, day))
     }
 
     // MARK: Resolution
@@ -687,7 +643,7 @@ enum WhereFormat {
     static func regionDataSourceFidelity(_ fidelity: RegionDataSource.Fidelity) -> String {
         switch fidelity {
             case .authoritative: String(localized: .settingsAboutDataSourceAuthoritative)
-            case .approximate: String(localized: .settingsAboutDataSourceApproximate)
+            case .community: String(localized: .settingsAboutDataSourceCommunity)
         }
     }
 
@@ -695,8 +651,8 @@ enum WhereFormat {
         switch license {
             case let .publicDomain(rationale):
                 String(localized: .settingsAboutDataSourcePublicDomain(rationale))
-            case .originalWork:
-                String(localized: .settingsAboutDataSourceOriginalWork)
+            case .openDatabase:
+                String(localized: .settingsAboutDataSourceOpenDatabase)
             case .openGovernmentCanada:
                 String(localized: .settingsAboutDataSourceOpenGovernmentCanada)
         }

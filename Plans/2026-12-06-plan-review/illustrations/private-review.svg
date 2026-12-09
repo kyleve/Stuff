@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="612" viewBox="0 0 1200 612" role="img" aria-labelledby="title desc">
+  <title id="title">One Mr Review app and one API on the Mac mini</title>
+  <desc id="desc">The Mac Catalyst app connects over loopback from phase 01. For private access away from the Mac, the same app on iPhone reaches Tailscale Serve over HTTPS. Serve forwards to the same local API. Both devices read and write the same plan files as the local agent. The agent pushes them to GitHub on request. This sketch shows plan review only.</desc>
+  <style>
+    text { font: 20px Arial, sans-serif; fill: #193542 }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.4px; fill: #496270 }
+    .name { font-size: 23px; font-weight: bold }
+    .small { font-size: 18px; fill: #435d6b }
+    .wire { fill: none; stroke: #476777; stroke-width: 2 }
+    .tip { fill: #476777 }
+  </style>
+  <rect width="1200" height="612" rx="14" fill="#f5f8fa"/>
+  <text x="32" y="47" style="font-size:28px;font-weight:bold">One app, one checkout, two ways to connect</text>
+  <text x="32" y="82">Phase 01 pairs Mr Review on Mac Catalyst with a local API. Private access from iPhone comes later.</text>
+
+  <rect x="315" y="113" width="851" height="334" rx="15" fill="#e6eff6" stroke="#b6cbd8"/>
+  <text x="342" y="152" class="label">ALWAYS-ON MAC MINI</text>
+
+  <rect x="342" y="180" width="202" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="443" y="216" text-anchor="middle" class="name">Mr Review</text>
+  <text x="443" y="244" text-anchor="middle">Mac Catalyst</text>
+  <path class="wire" d="M544 224H683"/>
+  <path class="tip" d="M683 224l-10-6v12z"/>
+  <text x="613" y="207" text-anchor="middle" class="small">Loopback</text>
+
+  <text x="32" y="282" class="label">AWAY FROM THE MAC</text>
+  <rect x="32" y="314" width="150" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="107" y="350" text-anchor="middle" class="name">Mr Review</text>
+  <text x="107" y="378" text-anchor="middle">iPhone</text>
+  <path class="wire" d="M182 358H341"/>
+  <path class="tip" d="M341 358l-10-6v12z"/>
+  <text x="262" y="316" text-anchor="middle" class="small">Private</text>
+  <text x="262" y="340" text-anchor="middle" class="small">HTTPS</text>
+  <rect x="342" y="314" width="202" height="88" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="443" y="350" text-anchor="middle" class="name">Tailscale Serve</text>
+  <text x="443" y="378" text-anchor="middle" class="small">Optional proxy</text>
+  <path class="wire" d="M544 358H765V280"/>
+  <path class="tip" d="M765 280l-6 10h12z"/>
+  <text x="613" y="340" text-anchor="middle" class="small">Loopback</text>
+
+  <rect x="684" y="169" width="162" height="110" rx="10" fill="#173443"/>
+  <text x="765" y="215" text-anchor="middle" class="name" style="fill:white">Mr Review</text>
+  <text x="765" y="245" text-anchor="middle" style="fill:white">Local API</text>
+  <path class="wire" d="M846 224H918"/>
+  <path class="tip" d="M918 224l-10-6v12z"/>
+  <rect x="919" y="169" width="218" height="110" rx="10" fill="#d3f0e4" stroke="#76b59c"/>
+  <text x="1028" y="203" text-anchor="middle" class="name">Worktree</text>
+  <text x="1028" y="232" text-anchor="middle" class="small">Draft, revisions</text>
+  <text x="1028" y="256" text-anchor="middle" class="small">and plan threads</text>
+
+  <path class="wire" d="M1028 279V335 M1028 402V519"/>
+  <path class="tip" d="M1028 519l-6-10h12z"/>
+  <rect x="919" y="335" width="218" height="67" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="1028" y="377" text-anchor="middle" class="name">Local agent</text>
+  <text x="1005" y="487" text-anchor="end" class="small">Push on request</text>
+  <rect x="919" y="520" width="218" height="61" rx="10" fill="white" stroke="#a8c0d0"/>
+  <text x="1028" y="559" text-anchor="middle" class="name">GitHub</text>
+
+  <text x="32" y="494" class="label">PROPOSED PLAN REVIEW</text>
+  <text x="32" y="532" class="name">Offline comments wait for the Mac to confirm the save.</text>
+  <text x="32" y="565">Both devices can read them before publication. Code review has a separate submission step.</text>
+</svg>

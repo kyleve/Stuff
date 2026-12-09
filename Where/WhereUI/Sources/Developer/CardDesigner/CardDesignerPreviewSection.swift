@@ -3,6 +3,7 @@
     import SnapshotKit
     import SwiftUI
     import WhereCore
+    import WherePresentation
 
     struct CardDesignerPreviewSection: View {
         @Binding var variant: CardDesignerConfiguration.Variant

@@ -23,7 +23,7 @@ The retired page remains at the same URL and links to available builds.
 Historical release assets remain publicly downloadable. Retirement does not revoke a downloaded app or an old cached manifest.
 
 All channels install **Where Dev**, with compiler optimizations and developer tools enabled.
-They use the Development identity from [Project.swift](../Project.swift), with its local store.
+They use the Development identity from [Project.swift](../Apps/Project.swift), with its local store.
 Installing another channel replaces Where Dev and keeps that app's data.
 Branches do not install side by side.
 Where Beta and the App Store app keep their separate identity and store.
@@ -42,7 +42,7 @@ The provisioning profile inside the IPA includes those device identifiers.
 1. Install the locked tools with `./ide --install --no-open`.
    Set the Apple Developer team with `./ide --team-id TEAM --no-open`.
 2. In the Apple Developer portal, create the explicit app IDs and enable these capabilities.
-   [Project.swift](../Project.swift) owns the identifiers and entitlements.
+   [Project.swift](../Apps/Project.swift) owns the identifiers and entitlements.
    Fastlane creates certificates and profiles. It does not configure these capabilities.
 
    | Target | Current app identifier | Capabilities |
@@ -273,7 +273,7 @@ The app sees the previous complete Pages deployment until the replacement succee
 CI stamps the app ID, repository, channel, full commit, run ID, attempt, and feed URL into the signed app.
 Run ID and attempt establish build order within a channel.
 An older run cannot replace a newer catalog entry, even when rerun.
-Local builds use the Development defaults in `Project.swift`: app ID, repository, feed URL, and the explicit `local` channel.
+Local builds use the Development defaults in `Apps/Project.swift`: app ID, repository, feed URL, and the explicit `local` channel.
 CI metadata overrides those defaults. A local rebuild clears the previous run and attempt.
 Local revisions can be clean, dirty, or unavailable. Incomplete CI stamps remain ineligible.
 
@@ -306,3 +306,9 @@ Run `./ide --no-open` afterward to restore normal local signing settings.
 
 The importable policies live in [`Tools/`](../Tools/README.md).
 Their tests use fake processes and credentials. Complete the physical-device checks after configuring the signing secrets and Pages.
+
+## European boundary data
+
+Where distributes a separable [ODbL database](RegionKit/Tools/source/europe/README.md) from Overture Maps Foundation and OpenStreetMap contributors. Keep the exact adapted data available free of charge without an account. App terms must preserve recipients’ separate rights to that database.
+
+Before public distribution, including the App Store, check the signed build and applicable agreements. Follow the download in Settings → About from a signed-out device. Compare the license, release and hashes with the installed European files. Check the visible link on the interactive boundary map. Picker icons and decorative artwork rely on About. Reassess notice placement for larger watermarks under the [static image guidance](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Static_images) and [ODbL section 4.3](https://opendatacommons.org/licenses/odbl/1-0/). Check any detached exports separately. Maintain an unrestricted mirror and retain earlier offers when updating the source. Hold distribution if any of these checks fail. See the [release procedure](RegionKit/Tools/EUROPE.md).

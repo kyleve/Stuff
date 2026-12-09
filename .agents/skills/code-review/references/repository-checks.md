@@ -9,6 +9,7 @@ Keep history in the audit PR.
 | Pattern | Probe |
 | --- | --- |
 | Copies of a data struct share mutable state | [Copy isolation](#domain-types-and-state) |
+| A mounted view shows an old selection, edits the wrong model, or stops responding | [State ownership and interruption](#mounted-views-and-interrupted-transitions) |
 | Old/cancelled work publishes after a newer request | [Completion ordering](#domain-types-and-state) |
 | A consumer creates another resource or retains an old session | [Launch and reset](#composition-and-transactions) |
 | A write leaves sibling readers stale | [Transaction and reconciliation](#composition-and-transactions) |
@@ -28,11 +29,20 @@ Keep history in the audit PR.
 When a data struct gains reference-backed state, trace a write through one copy and verify the original still reads its previous value. See `copyIndependence` in [BTraitsTests](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
 When two presentations or requests for the same entity can overlap, finish the older one and verify the newer one still has its state.
 
-When a view mirrors navigation or selection through a change callback, construct the view, change the selection before mounting, then mount it. Probe both selection and clearing; verify the rendered detail agrees with the current selection. See `calendarUsesLatestSelectionWhenLocationsMounts` in [LocationsViewTests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift), [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition), and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
-
 For completion ordering, release superseded work after the newer request finishes.
 For failure state, fail a refresh after a successful result.
 [UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) guards both through `foregroundReentrySupersedesCancelledCheck` and `failedManualCheckKeepsLastResultAndOriginalError`.
+
+## Mounted views and interrupted transitions
+
+Use the [UI ownership rules](../../../../.agents/skills/building-ui/SKILL.md#state-ownership-and-interrupted-transitions) and probe the relevant lifetime boundary.
+
+- **Before mounting**, construct the view, then select or clear an item. Mount it and check that the detail agrees with the current selection in both cases. See [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition) and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
+- **While mounted**, replace the input without changing view identity. Check the rendered value and perform the next edit. Verify that only the new owner receives it. [Locations tests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) cover both cases in `calendarUsesLatestSelectionWhenLocationsMounts` and `mountedCardsSendSelectionToTheCurrentNavigation`.
+- **On dismissal**, leave immediately after an edit that should persist. Verify the saved result even if the view never renders again. See the [Devices tests](../../../../Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
+- **During a transition**, trace what blocks input and what releases it. Slow the animation or hold the data load open. Check that a fallback cannot finish the transition early. Exercise a real interruption, such as backgrounding or cancelling a gesture, then check accessibility and perform another action. See the [welcome cover tests](../../../../Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift).
+- **For a suspected missing callback**, verify that the production parent can reach the stalled state in the regression test. Check whether the operation ever starts. For example, Your Year waited for January to align beyond the scroll limit, so the zoom animation never started. [`bottomAlignmentCanBeLimitedByTheStartOfTheCalendar`](../../../../Where/WhereUI/Tests/CalendarZoomTransitionStateTests.swift) checks that zoom can start at the reachable edge.
+- **When presentations can overlap**, reopen the same item. Deliver the old completion late and verify the new presentation still responds. The [Locations reopening test](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) checks scrolling after a rapid reopen.
 
 ## Composition and transactions
 
@@ -66,9 +76,9 @@ For large wrapped rows/Forms, a computed `some View` property does not bound the
 
 ## Target graph and guards
 
-Use [Package.swift](../../../../Package.swift), [Project.swift](../../../../Project.swift), and the [Bumper catalog](../../../../.bumper/RULES.md).
-For package links, preserve the [WhereUI double-link exceptions](../../../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries).
-An isolated bundle pass misses the full-scheme duplicate-copy failure guarded by `updatesResolvedStylesWithEnvironmentChanges` in [WhereStylesheetEnvironmentTests](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift).
+Trace dependencies through [Package.swift](../../../../Package.swift), [Apps/Project.swift](../../../../Apps/Project.swift), and [Tests/Project.swift](../../../../Tests/Project.swift).
+Check aggregate test coverage in [Workspace.swift](../../../../Workspace.swift) and enforced boundaries in the [Bumper catalog](../../../../.bumper/RULES.md).
+For package links, check [direct dependencies and type identity](../../../../.agents/references/targets.md#direct-dependencies-and-type-identity), including the full-suite stylesheet regression.
 Architecture guards live in [WhereArchitectureTests](../../../../.bumper/Tests/WhereArchitectureTests.swift) and [WhereProjectRulesTests](../../../../.bumper/Tests/WhereProjectRulesTests.swift).
 
 ## Rendering and fixtures
@@ -96,4 +106,5 @@ Use [Tools](../../../../Tools/AGENTS.md) for root commands and [InstallerKit](..
 - For ownership-based deletion, probe inaccessible owners, retargeted checkout symlinks, and parent traversal before normalization. [Worktree cleanup tests](../../../../Tools/Tests/test_worktree_cleanup.py) cover these; preflight does not establish atomicity.
 - For shared transport policy, inject failure below the default adapter, not only through an injected mock. Guards: [installer commands](../../../../Tools/Tests/test_circleci_distribution.py) and [shared client/poller](../../../../Tools/Tests/test_circleci_pipeline.py), including discarded-response cleanup.
 - For setup/continuation, fail setup before the requested publication workflow exists; the poller must terminate without waiting for the publication deadline.
+- When project generation or signing paths change, check the generated PR source with both the deployed controller from `main` and the proposed controller. A build using only the proposed controller can hide a broken archive handoff. Follow [installer controller ownership](../../../../Tools/InstallerKit/AGENTS.md#publication); the [unsigned preflight](../../../../Tools/InstallerKit/signing_preflight.rb) checks targets, workspace, scheme, and signing settings. [Preflight tests](../../../../Tools/Tests/signing_preflight_test.rb) reject an unresolved app project even when the root package project exists; [CI](../../../../.github/workflows/ci.yml) runs both controller/source pairings. This does not establish signed-export or installation success.
 - For signing/controllers, trace trusted code and executable caches separately from selected PR source. Use a synthetic token in transport/argument failures and inspect child diagnostics too. [Signing state tests](../../../../Tools/Tests/signing_state_test.rb) guard redaction and retryable cleanup.

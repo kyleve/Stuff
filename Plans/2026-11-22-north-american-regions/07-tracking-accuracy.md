@@ -1,40 +1,47 @@
-# 07. Tracking accuracy across sources
+# 07. Prove the 25 m tracking limit against each publisher
 
 - Status: complete
 - Depends on [06. Tracking and display boundaries](06-tracking-and-display-boundaries.md).
-- Delivers [R-08](README.md#requirements) for S-01 and S-03 under [Q-08](README.md#questions-and-resolutions). [Implementation PR #563](https://github.com/kyleve/Stuff/pull/563).
+- Completes [R-08](README.md#requirements) for S-01 and S-03 under the owner’s November 25 decision [Q-08](README.md#questions-and-resolutions).
 
-## Decision and baseline
+At a bend shared by Ontario and Nunavut, an initial simplification put the nearest edge 167.27 m from a Statistics Canada vertex. Restoring detail there reduced the distance to 4.25 m. A traveler near the bend can change provinces in the app if conversion cuts that corner. A few well-chosen sample points can expose the problem, but passing those samples cannot establish a limit along the whole border.
 
-Plan 06 kept Canadian tracking at publisher resolution and certified US tracking against TIGER/Line. On November 25 the owner selected the same selective restoration and 25 m maximum displacement for every publisher-backed tracking source.
+The owner chose the same **25 m maximum conversion displacement** for Canada, the US and future publisher tracking sources. The bound applies in both directions along the complete boundary, including islands and holes. It says how closely the bundled file follows the publisher. Survey uncertainty and the phone’s reported accuracy still apply separately. Shoreline artwork and the original hand-drawn EU file have no such certificate.
 
-In a Canadian prototype, restoring vertices after a 45 m simplification reduced the 13 tracking files from 920,589 to 428,642 bytes. The greatest verified upper bound was 23.998 m relative to the previously bundled Canadian geometry. That reference already included coordinate rounding and a repair to six Ontario vertices. The release must also account for those changes relative to the original Statistics Canada boundaries.
+## Why the Canadian trial needed another check
 
-## Implementation
+[Plan 06](06-tracking-and-display-boundaries.md) used 920,589 bytes for Canadian tracking. A prototype started with 45 m simplification, restored selected vertices and reached 428,642 bytes with a 23.998 m upper bound. Its reference was the preceding bundle. Those coordinates already included rounding and a six-vertex repair on an Ontario seam. Measuring from there would omit both changes.
 
-1. Run every tracking adapter through the same simplification, restoration and verification steps. Restore detail where a simplified edge departs too far from its source. Preserve both owners of each shared edge, every island and every hole.
-2. Certify the final decoded TWKB against the original publisher coordinates in both directions along continuous edges. Include the effects of topology repair and rounding. Bind the upper bound, the tracking input hashes and the encoded output hash to the region. Refuse a candidate with missing coverage or an upper bound above 25 m.
-3. Generate and adopt the Canadian release through the [RegionKit updater](../../Where/RegionKit/README.md#regenerating). Geographic IDs, tracking consumers, display geometry and the existing hand-drawn EU file retain their plan 06 contracts. The change is confined to the maintainer toolchain and region resources and needs no new Swift interface.
+The release instead starts from the original full-precision publisher input. The same 180 m initial simplification now applies to both countries. The [Ontario–Nunavut regression](../../Where/RegionKit/Tests/NorthAmericanRegionTests.swift) checks both neighbors at 54.9925516° N, 82.2667869° W.
 
-## Verification
+## How the updater checks the exact bytes that ship
 
-- Compare a Canadian bend and both sides of a shared border against source geometry. Exercise the Ontario repair, rounding and a malformed or incomplete accuracy report. Require the same continuous bound on each Canadian and US tracking region.
-- Refresh from the pinned source vintages, replay from the download cache, and compare the two candidates. Adopt with the public CLI and run its offline check. Confirm the US tracking files, display files and EU resource match plan 06 byte for byte.
-- Record shipped Canadian and US tracking sizes, the certified upper bounds and source-to-output membership results. Run the Python and Ruby updater tests and the affected iOS tracking tests. If verification fails, retain the previous release or replay it from the revision that generated it.
+1. The [converter](../../Where/RegionKit/Tools/convert_boundaries.py) simplifies neighboring polygons together. For each straight replacement segment, the [tracking verifier](../../Where/RegionKit/Tools/tracking_accuracy.py) follows the original chain between its endpoints. When the bound exceeds 24 m it restores the farthest vertex, splits there and repeats. The working margin leaves room for rounding. Traversing shared chains consistently gives both owners the same choices. If a restored bend intersects a nearby segment, the tool restores the implicated chains and checks the coverage again.
+2. The verifier decodes the actual seven-decimal Tiny Well-Known Binary (TWKB) from the Ruby encoder. It matches every ring to the source and checks both original and repaired shared edges. A missing member, split seam, invalid polygon or unproven limit rejects the candidate.
+3. For a chain with common endpoints, distance to the replacement segment reaches its maximum on a source edge at an endpoint of that edge. In the reverse direction the connected chain projects across the entire replacement segment. Together these facts bound both directions. The verifier uses a conservative distance scale for the latitude range, includes coordinate rounding and rounds the reported bound upward to millimetres.
+4. The [conversion report](../../Where/RegionKit/Tools/source/release/report.json) binds each region’s upper bound to SHA-256 digests of its publisher inputs and encoded output. The [source lock](../../Where/RegionKit/Tools/source/release/sources.lock.json) pins the report. [Offline adoption](../../Where/RegionKit/Tools/region_release.rb) checks membership, source pins, limits and regenerated bytes. A new adapter must identify its original inputs and supply the same proof.
 
 ## Execution evidence
 
-The live refresh and offline replay of all 47 publisher inputs produced byte-identical format-4 candidates. The public updater adopted the release and regenerated the bundled files offline. All 65 generated tracking files have certificates. Both roles matched their sources at all 193 geographic probes.
+[`15d428cb6`](https://github.com/kyleve/Stuff/commit/15d428cb66bdd2d77c90ea9fbca5b5525966efd6) adopted format 4. Live refresh and offline replay matched across 47 publisher inputs. Both purposes agreed with their respective sources at all 193 probes. Independent decoding and continuous checks covered all 13 Canadian files against the original downloads. [Plan 06](06-tracking-and-display-boundaries.md#execution-evidence) records the independent US comparison.
 
-| Tracking | Subdivisions | Encoded bytes | Maximum certified displacement |
-| --- | ---: | ---: | ---: |
-| US | 52 | 708,466 | 24.000 m |
-| Canada | 13 | 357,139 | 24.008 m |
+| Final geometry | Regions | Tracking bytes | Display bytes | Largest certified tracking bound |
+| --- | ---: | ---: | ---: | ---: |
+| US | 52 | 708,466 | 1,541,053 | 24.000 m |
+| Canada | 13 | 357,139 | 13,350,653 | 24.008 m |
+| EU | 1 | 562 | Same file | Outside the publisher check |
 
-Canada uses 65,886 vertices and saves 563,450 bytes (61.2%) over plan 06. An independent decoder and continuous-distance check verified all 13 files against the full-precision StatCan downloads. At the marked Ontario–Nunavut bend (54.9925516° N, 82.2667869° W), the initial simplification put the nearest edge 167.27 m from the source vertex. Restoration reduced that distance to 4.25 m. The US tracking files, display files and shared EU geometry match plan 06 byte for byte. The simulator app, widget and share extension each contain all 131 adopted files and the manifest.
+Only the 13 Canadian tracking files changed from format 3. Their 65,886 vertices save 563,450 bytes (61.2%). The two country parents bring the catalog to 68 nodes. The other 66 nodes have two references apiece. Sharing the EU file gives **131 distinct files totaling 15,957,873 bytes**, excluding the manifest. The simulator app, widget and share extension each contained those files and the manifest.
 
-The updater passed 14 Python GIS tests and 16 Ruby tests (370 assertions), including failures for an unpinned source, mismatched tracking bytes, and a gap at a repaired shared edge. Xcode recorded 1,726 passes and two opt-in fixture skips across RegionKitTests, WhereCoreTests and WhereUITests on iPhone 17 Pro / iOS 27.2. The developer map snapshot suite passed with recording disabled. Architecture, Python/web lint, Swift formatting and repository guidance checks passed.
+The December 2 documentation check at `e7f6b738b` counted the files from the [manifest](../../Where/RegionKit/Sources/Resources/regions.json), matched the report digest to the lock, and matched all 65 tracking digests and the reported maxima to the table. The resources and updater were unchanged from the merge. The implementation team ran the continuous checks and simulator tests.
+
+### Review and integration checks
+
+- The updater passed 14 Python GIS tests and 16 Ruby tests with 370 assertions. The [accuracy fixtures](../../Where/RegionKit/Tools/Tests/test_tracking_accuracy.py) and [release tests](../../Tools/Tests/region_release_test.rb) cover altered bytes, missing source pins and a repaired edge that disagrees with its neighbor. Raising the cap in a temporary copy failed two GIS tests.
+- At `15d428cb6`, RegionKit, WhereCore and WhereUI recorded 1,726 passes and two optional skips on iPhone 17 Pro with iOS 27.2. All three developer map references matched with recording disabled. Architecture, formatting, guidance, catalog and web and Python lint checks passed.
+- The [merge record](https://github.com/kyleve/Stuff/commit/6cd90d1ee68c008558faeddb1470b24373a6a682) adds the integration results after incorporating main’s compatibility changes from `91ec186ee`. Five iOS bundles recorded 1,805 passes, two optional skips and zero failures. All 19 compatibility images matched. The backup upgrader passed 16 tests with 61 assertions. These runs overlap the earlier suites.
+- Final review fixed the Canadian About links to point to each dated service root. All six source credit tests passed at `6a5699b32`. Tool Tests began selecting the offline geographic suite when its implementation, fixtures, dependencies or CI configuration change. At `cddd62d4a`, 61 selection and workflow tests and all 14 GIS tests passed.
 
 ## Resume point
 
-Plan 07 is complete on [PR #563](https://github.com/kyleve/Stuff/pull/563). [STU-348](https://linear.app/kve/issue/STU-348) remains in review.
+[PR #563](https://github.com/kyleve/Stuff/pull/563) merged on November 25. This completes the series for [STU-348](https://linear.app/kve/issue/STU-348). The [overview](README.md#planning-checkpoint) separates deployment checks from implementation. For a future refresh, retain the previous release if certification fails. Use the [updater guide](../../Where/RegionKit/README.md#regenerating) to inspect the failed input and replay with the matching checkout.

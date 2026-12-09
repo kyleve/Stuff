@@ -2,6 +2,7 @@
     import SFSafeSymbols
     import SnapshotKit
     import SwiftUI
+    import WherePresentation
 
     /// DEBUG-only motion workbench for the ranked card container. Its controls
     /// are session-local and never modify Card Designer drafts or production.

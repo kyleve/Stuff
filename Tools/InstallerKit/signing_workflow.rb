@@ -81,7 +81,7 @@ module InstallerSigning
         arguments << "#{key}=#{ENV.fetch(key)}" if ENV[key] && !ENV[key].empty?
       end
       {
-        workspace: File.join(@source, 'Stuff.xcworkspace'), scheme: @descriptor.fetch('scheme'),
+        workspace: File.join(@source, 'StuffApps.xcworkspace'), scheme: @descriptor.fetch('scheme'),
         configuration: @descriptor.fetch('configuration'), destination: 'generic/platform=iOS',
         archive_path: File.join(output, "#{@descriptor.fetch('product')}.xcarchive"),
         derived_data_path: File.join(output, 'DerivedData'), output_directory: File.join(output, 'export'),
@@ -132,7 +132,7 @@ module InstallerSigning
       team
       raise 'Set MATCH_PASSWORD to the signing repository encryption password' if ENV.fetch('MATCH_PASSWORD', '').empty?
       Dir.chdir(ROOT) do
-        # Resolve identities from Project.swift, without stale manual-profile overrides.
+        # Resolve identities from Apps/Project.swift, without stale manual-profile overrides.
         reset = @descriptor.fetch('targets').to_h { |target| [target.fetch('environment_key'), nil] }
         with_environment(reset) do
           run(File.join(@source, 'ide'), '--no-open')
@@ -156,7 +156,7 @@ module InstallerSigning
 
     def build_settings
       JSON.parse(capture('mise', 'exec', '--', 'xcodebuild', '-showBuildSettings', '-json',
-                         '-project', File.join(@source, 'Stuff.xcodeproj'),
+                         '-project', File.join(@source, 'Apps', 'Stuff.xcodeproj'),
                          *@descriptor.fetch('targets').flat_map { |target| ['-target', target.fetch('name')] },
                          '-configuration', @descriptor.fetch('configuration'), '-sdk', 'iphoneos'))
     end

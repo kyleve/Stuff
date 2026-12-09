@@ -2,6 +2,7 @@ import RegionKit
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// The value a `DaysInRegionSnippetView` renders: a region, the year, and the
 /// day count. A small `Sendable` value so the App Intents layer builds it and
@@ -75,7 +76,7 @@ extension RegionsSnippetView {
     /// The "today's regions" snippet — titled with the shared widget "Today"
     /// string.
     public static func today(regions: [Region]) -> RegionsSnippetView {
-        RegionsSnippetView(title: String(localized: .widgetTodayTitle), regions: regions)
+        RegionsSnippetView(title: WherePresenceFormat.todayTitle, regions: regions)
     }
 
     /// The "regions on a date" snippet — titled with the wide-format date.
@@ -128,7 +129,7 @@ private struct RegionsSnippetEmptyState: View {
             Image(systemSymbol: .locationSlash)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text(String(localized: .widgetTodayEmpty))
+            Text(WherePresenceFormat.todayEmpty)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

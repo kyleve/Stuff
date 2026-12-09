@@ -1,42 +1,35 @@
-# Focused guidance deduplication
+# Keep one copy of each rule and preserve its exceptions
 
 Status: complete
+
 Dependencies: [04](04-monthly-maintenance.md)
-Requirements: preserve R-01 through R-05 and X-01 through X-04 from the [overview](README.md).
-Authorization and review: Q-07; baseline `a650676ba`.
 
-## Scope and acceptance
+Scope: [Q-07](README.md#shared-decisions-and-questions), preserving [R-01–R-05 and X-01–X-04](README.md#outcome-and-requirements). Review baseline `a650676ba`.
 
-Consolidate repeated testing, publication, ownership, UI, and fixture guidance at their existing owners.
-Replace repetitive navigation with explicit task tables. Fix the two stale PR-template section references.
-Keep unique exceptions, guard links, invocation policies, completed execution evidence, and the original relocation map.
-Share the identical flow and recovery text for plans 01–03. Remove only the redundant helper-level fetch-failure test.
-Retain the public-command failure test and the CI-expression tests. No production code or scheduler changes are needed.
-
-The guidance contract owns preservation and read routes; `./sync-agents --check` guards structure, links, mirrors, and budgets.
-The Tools contract requires public-command coverage; `SyncAgentsCommandTest` retains fetch diagnostics and file-preservation assertions.
-Compare removed rules with their retained owners, inspect template references, and run the affected synchronization suites.
-Synchronize mirrors, run the repository checker, review the complete follow-up, then commit and update PR #499.
+After the first split, contributors could still encounter the same publication or testing advice in several places. Updating one copy risked leaving the others behind. The user approved an independent review's focused cleanup. Each deletion needed an identifiable owner for any obligation that still mattered.
 
 ## Retained owners
 
-| Removed repetition | Retained owner |
+The cleanup replaced repeated directions with task tables and fixed both stale links in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md). The template now points to the guidance on choosing a tier and explaining visible changes.
+
+| Decision a contributor needs to make | Where to look |
 | --- | --- |
-| Testing reference | [running-tests](../../.agents/skills/running-tests/SKILL.md), including macro and host-test exceptions |
-| Branch, commit, push, and ready-PR policy | [Root contract](../../AGENTS.md#working-in-this-repo) |
-| Ownership and mirrors | [Guidance contract](../../.agents/AGENTS.md) |
-| Broadway traits and repository hygiene | [Broadway reference](../../.agents/skills/building-ui/references/broadway.md) and root contract |
-| PR shapes and operation routes | [PR writing](../../.agents/skills/github-workflow/references/pr-writing.md) and the owning skill tables |
-| WhereCore test fixtures | [Where testing](../../Where/Guidance/testing.md), with Core-only requirements retained locally |
-| Common plan flow and recovery | [Overview](README.md#shared-contracts-and-recovery) |
-| Helper fetch-failure test | [Public-command regression](../../Tools/Tests/sync_agents_command_test.rb) |
+| Which checks apply, including host and macro exceptions? | [Running tests](../../.agents/skills/running-tests/SKILL.md) absorbed the earlier testing reference. |
+| When should work be branched, committed, pushed, and published? | [Root contract](../../AGENTS.md#working-in-this-repo) |
+| Who owns instructions and how does Claude find them? | [Guidance ownership](../../.agents/AGENTS.md) and [maintenance](../../.agents/references/agent-maintenance.md), updated again in [06](06-native-claude.md) |
+| Where should a view declare its trait reads? | [Broadway guidance](../../.agents/skills/building-ui/references/broadway.md) |
+| What should a PR explain? | [PR writing](../../.agents/skills/github-workflow/references/pr-writing.md) |
+| Which fixtures belong in WhereCore tests? | [Shared testing guidance](../../Where/Guidance/testing.md) and [Core test rules](../../Where/WhereCore/Tests/AGENTS.md) |
+| How can someone recover a moved rule? | [Shared recovery guidance](README.md#shared-contracts-and-recovery) and the original [map](relocations.md) |
 
-## Progress and recovery
+Review of the shortened text caught two losses. The author restored where trait reads must be declared and the architecture and compatibility details expected in PRs. That comparison mattered even though all the links resolved.
 
-The baseline checker passes: 57 instruction files, 13 owned skills, and a largest chain of 27,801 bytes.
-The checker passes after synchronization. Root: 6,673 bytes; largest chain: 27,691 bytes; largest owned entry: 10,188 bytes.
-The affected synchronization suites pass: 10 tests, 82 assertions. Template routes, unchanged skill metadata, and whitespace checks pass.
-Static review restored explicit trait-read declaration requirements and PR architecture/compatibility clauses at their retained owners. No actionable findings remain.
-The Python skill validator still lacks PyYAML; repository validation covers metadata and links. Native tests and live model evaluations are outside scope.
-Published as `76aa17e62` in [PR #499](https://github.com/kyleve/Stuff/pull/499), with the description and validation evidence updated.
-Resume with PR feedback. For incomplete consolidation, restore the baseline block and repeat affected checks.
+## Why one test could go
+
+The [public command test](../../Tools/Tests/sync_agents_command_test.rb) makes a fetch fail and checks exit status, diagnostics, and the files left on disk. That covered the preservation assertion in the deleted helper test and exercised the command a maintainer runs. The CI expression tests stayed intact. This step changed no production tooling, external pin, invocation policy, or schedule.
+
+## Evidence and handoff
+
+Before consolidation the checker passed for 57 instructions and 13 owned skills. After sync, the largest chain fell from 27,801 to 27,691 bytes. The root used 6,673 bytes and the largest entry 10,188. The affected sync suites passed 10 tests and 82 assertions. Template links, unchanged metadata, guidance, and whitespace checks passed. The [Python validator limitation](04-monthly-maintenance.md) still applied.
+
+Review found no remaining actionable issue after the restorations. [PR #499](https://github.com/kyleve/Stuff/pull/499) merged the work from `76aa17e62`. [07](07-loaded-duplication.md) records the later review across whole tasks. For a suspected omission, recover the original block from the baseline and compare it with its retained owner.

@@ -78,6 +78,8 @@ The two-store tests can replay a particular order of changes and check the saved
 
 On December 2, 2026 we reviewed the developer and Settings paths against main at `f6c144165`, then revised the explanation after the owner found the first draft difficult to follow. The review covered Where’s history reader, Periscope’s filtering and export behavior, the Settings catalog, and how Where chooses a store after checking the iCloud account.
 
+On December 9 we checked the plan again after bringing in main. Backup v12 preserves the same device IDs, so the distinction between the original editor and the local transaction writer still holds.
+
 [Phase 01](01-observe-sync-and-store-changes.md) is ready. Once implementation is requested, start by matching a CloudKit event to Where’s open store on a signed device. That mapping, the cost of counting changes and the two-phone trial still need runtime evidence.
 
 Phases 02 and 03 are outlines. Refine the viewer once both kinds of entry appear in Logs. Refine Settings once we know whether we can identify the store reliably. Either outline can advance first when its evidence is available.

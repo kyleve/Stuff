@@ -9,7 +9,7 @@ into its audience's shared App Group with a version/domain envelope; this extens
 [`AppGroupDataAccess`](../WhereCore/Sources/Compatibility/AppGroupDataAccess.swift).
 The device-local theme is independently published through `WidgetPresentationStore`.
 An appearance change does not rebuild the data snapshot.
-All rendering lives in [`WhereUI`](../WhereUI). This target only wires
+All rendering lives in [`WhereWidgetUI`](../WhereWidgetUI). This target only wires
 WidgetKit configuration, the timeline provider, and family-specific layout.
 
 ## Widgets
@@ -28,7 +28,7 @@ Where app (WidgetPresentationPublisher)
     └─▶ WidgetPresentationStore.write (App Group JSON)
 Receipt + matching snapshot envelope; separate theme file
     └─▶ WhereWidgetProvider.loadEntry (verified read, no store open)
-            └─▶ WhereUI widget views
+            └─▶ WhereWidgetUI views
 ```
 
 The app refreshes the snapshot after each committed store write and calls
@@ -46,16 +46,16 @@ request reloads without rebuilding history.
 
 ## Localization
 
-- **In-widget copy** — resolved from [`WhereUI`](../WhereUI)'s `Localizable.xcstrings` (shared views and `WhereFormat`).
+- **In-widget copy** — resolved from [`WhereWidgetUI`](../WhereWidgetUI)'s `Localizable.xcstrings` (shared views and `WidgetFormat`) and WherePresentation.
 - **Widget gallery name/description** — resolved from this extension's [`Resources/Localizable.xcstrings`](Resources/Localizable.xcstrings) via its generated symbols (`String(localized: .widgetGalleryTodayName)`).
 
 ## Installation
 
 `WhereWidgets` is a Tuist app-extension target in
-[`Project.swift`](../../Project.swift). Its bundle ID and App Group follow the
+[`Apps/Project.swift`](../../Apps/Project.swift). Its bundle ID and App Group follow the
 selected Where audience (Development is isolated; Beta and App Store share the
 production family).
-It depends on **WhereCore**, **WhereUI**, **RegionKit** (for the `Region` model
+It depends on **WhereCore**, **WhereWidgetUI**, **RegionKit** (for the `Region` model
 its snapshot fixtures use), and **PeriscopeCore**. The main **Where** app embeds the
 extension and shares the App Group entitlement.
 
@@ -67,7 +67,7 @@ Each widget file ships `#Preview` timelines at the bottom (DEBUG only), using `W
 
 - After midnight, the timeline reloads but may still show yesterday's snapshot until the app republishes — a known product trade-off (stale data beats empty).
 - There is no dedicated widget test bundle.
-  Timeline logic is covered indirectly via **WhereCore** store tests and **WhereUI** widget view hosting tests.
+  Timeline logic is covered indirectly via **WhereCore** store tests and `WhereUISnapshotTests` widget image coverage.
 - Cross-process publish → read integration is not exercised in CI (see [`AGENTS.md`](AGENTS.md)).
 - Receipt and payload are independently atomic files, not a two-file transaction.
   Observable mismatches fail closed. WidgetKit may retain an already delivered

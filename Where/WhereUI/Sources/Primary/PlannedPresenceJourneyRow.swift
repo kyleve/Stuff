@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A lighter hatched journey row for the future slice of a planned stay.
 struct PlannedPresenceJourneyRow: View {

@@ -6,6 +6,8 @@
       "suites": [
         "FlyoverSnapshotTests/FlyoverSnapshotTests",
         "InspectorSnapshotTests/InspectorSnapshotTests",
+        "InstallerKitUISnapshotTests/AppUpdatesViewSnapshotTests",
+        "InstallerKitUISnapshotTests/UpdateFailureCardSnapshotTests",
         "InstallerKitUISnapshotTests/UpdateHistoryViewSnapshotTests",
         "PeriscopeToolsSnapshotTests/PeriscopeViewerSnapshotTests",
         "ToolsSnapshotTests/InstallerSiteSnapshotTests",
@@ -18,6 +20,7 @@
         "WhereUISnapshotTests/DeveloperCrashTestingViewSnapshotTests",
         "WhereUISnapshotTests/DeveloperOnboardingViewSnapshotTests",
         "WhereUISnapshotTests/DeviceLayoutLabViewSnapshotTests",
+        "WhereUISnapshotTests/EstimatedTimeFeaturesViewSnapshotTests",
         "WhereUISnapshotTests/EvidenceListViewSnapshotTests",
         "WhereUISnapshotTests/ManualDayViewSnapshotTests",
         "WhereUISnapshotTests/OnboardingIntroPageSnapshotTests",
@@ -47,7 +50,6 @@
         "WhereUISnapshotTests/DeveloperDemoLaunchSheetSnapshotTests",
         "WhereUISnapshotTests/DeveloperOverlaySnapshotTests",
         "WhereUISnapshotTests/DevelopmentUpdatesViewSnapshotTests",
-        "WhereUISnapshotTests/EstimatedTimeFeaturesViewSnapshotTests",
         "WhereUISnapshotTests/FlightDayDetailViewSnapshotTests",
         "WhereUISnapshotTests/FlightReviewPointRowSnapshotTests",
         "WhereUISnapshotTests/FlightStatusBannerSnapshotTests",
@@ -70,9 +72,7 @@
     {
       "index": 2,
       "suites": [
-        "InstallerKitUISnapshotTests/AppUpdatesViewSnapshotTests",
         "InstallerKitUISnapshotTests/UpdateBrowserViewSnapshotTests",
-        "InstallerKitUISnapshotTests/UpdateFailureCardSnapshotTests",
         "WhereUISnapshotTests/AboutSettingsViewSnapshotTests",
         "WhereUISnapshotTests/AppIconViewSnapshotTests",
         "WhereUISnapshotTests/DevicesSettingsViewSnapshotTests",

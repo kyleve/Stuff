@@ -28,6 +28,81 @@ class CIChangesTests(unittest.TestCase):
         arguments.update(overrides)
         return ci_changes.classify_changes(self.repo.root, **arguments)
 
+    def test_missing_product_runner_keeps_full_validation(self):
+        self.repo.git("rm", "MrReview/Tools/test.rb")
+        self.repo.commit()
+        result = self.decision()
+        self.assertFalse(result.mr_review_only or result.skip_validation)
+        self.assertTrue(result.run_boundary_tests and result.run_installer_preflight)
+
+    def test_review_and_plan_edits_keep_product_checks(self):
+        for path in (
+            "MrReview/App/Sources/Scene.swift",
+            "MrReview/Tools/Package.resolved",
+            "MrReview/MrReviewUI/SnapshotTests/__Snapshots__/example.png",
+            "MrReview/App/Resources/copy.md",
+            "Plans/review/review/versions/example/files/page.md.source",
+            "README.md",
+        ):
+            self.repo.write(path, "change")
+        self.repo.commit()
+        result = self.decision()
+        self.assertTrue(result.mr_review_only)
+        self.assertFalse(result.skip_validation)
+        self.assertFalse(result.run_boundary_tests)
+        self.assertFalse(result.run_installer_preflight)
+        self.assertFalse(self.decision(force=True).mr_review_only)
+        self.assertFalse(self.decision(event="workflow_dispatch").mr_review_only)
+        self.assertFalse(self.decision(base="").mr_review_only)
+        self.assertFalse(
+            self.decision(base=self.repo.git("rev-parse", "HEAD")).mr_review_only
+        )
+
+    def test_launcher_is_a_product_input_but_review_docs_still_skip(self):
+        self.repo.write("MrReview/README.md", "Guide")
+        self.repo.commit()
+        self.assertTrue(self.decision().skip_validation)
+        self.assertFalse(self.decision().mr_review_only)
+        self.repo.write("mr-review", "exit 0")
+        (self.repo.root / "mr-review").chmod(0o755)
+        self.repo.commit()
+        self.assertTrue(self.decision().mr_review_only)
+
+    def test_shared_input_or_cross_product_rename_restores_full_coverage(self):
+        self.repo.write("MrReview/Tools/service.swift", "service")
+        self.repo.commit()
+        for path in (
+            "Package.swift",
+            "Tests/Project.swift",
+            "Shared/Core.swift",
+            "MrReviewOther/file",
+            "mr-review-extra",
+            "Tools/ci_paths.py",
+            "Where/Resources/Example.md",
+            "package-lock.json",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "shared")
+                self.repo.commit()
+                result = self.decision()
+                self.assertFalse(result.mr_review_only or result.skip_validation)
+                self.repo.git("rm", path)
+                self.repo.commit()
+        self.repo.git("mv", "app.py", "MrReview/old.py")
+        self.repo.commit()
+        self.assertFalse(self.decision().mr_review_only)
+
+    def test_review_symlink_or_executable_plan_cannot_narrow_coverage(self):
+        self.repo.write("MrReview/Tools/service.swift", "service")
+        (self.repo.root / "MrReview/link").symlink_to("../app.py")
+        self.repo.commit()
+        self.assertFalse(self.decision().mr_review_only)
+        self.repo.git("rm", "MrReview/link")
+        self.repo.write("Plans/example/run", "exit 0")
+        (self.repo.root / "Plans/example/run").chmod(0o755)
+        self.repo.commit()
+        self.assertFalse(self.decision().mr_review_only)
+
     def test_add_edit_delete_and_rename_documentation(self):
         self.repo.git("mv", "README.md", "Renamed.markdown")
         self.repo.write("nested/NEW.MD", "New docs\n")
@@ -39,12 +114,64 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
 
+    def test_plan_attachments_qualify_alongside_other_documentation(self):
+        self.repo.write("README.md", "See the plan.\n")
+        self.repo.write("Plans/review/reader.svg", "<svg/>\n")
+        self.repo.write("Plans/review/Resources/results.json", "{}\n")
+        self.repo.commit()
+        self.assertTrue(self.decision().skip_validation)
+
+    def test_plan_exception_is_scoped_to_the_top_level_directory(self):
+        for path in (
+            "App/Plans/reader.svg",
+            "PlansArchive/reader.svg",
+            "App/reader.svg",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(ci_changes.documentation_path(path))
+
+    def test_moving_a_build_input_into_plans_runs_ci(self):
+        self.repo.write("App/Resources/reader.svg", "<svg/>\n")
+        base = self.repo.commit()
+        (self.repo.root / "Plans").mkdir()
+        self.repo.git("mv", "App/Resources/reader.svg", "Plans/reader.svg")
+        self.repo.commit()
+        self.assertFalse(self.decision(base=base).skip_validation)
+
     def test_mixed_changes_run_ci(self):
         self.repo.write("README.md", "Revised docs\n")
         self.repo.write("app.py", "changed = True\n")
         self.repo.commit()
         self.assertFalse(self.decision().skip_validation)
         self.assertFalse(self.decision().run_boundary_tests)
+        self.assertFalse(self.decision().run_installer_preflight)
+
+    def test_installer_inputs_select_preflight(self):
+        for path in (
+            "Apps/Project.swift",
+            "Tests/Project.swift",
+            "Workspace.swift",
+            "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
+            "Tuist/Package.resolved",
+            "Tools/repository.rb",
+            "Tools/InstallerKit/signing_workflow.rb",
+            ".github/installer-apps.json",
+            ".github/workflows/installer-distribute-app.yml",
+            ".circleci/continue.yml",
+            ".mise.toml",
+        ):
+            with self.subTest(path=path):
+                base = self.repo.git("rev-parse", "HEAD")
+                self.repo.write(path, "changed\n")
+                self.repo.commit()
+                self.assertTrue(self.decision(base=base).run_installer_preflight)
+
+    def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
+        self.repo.write("Project.swift", "project definition\n")
+        base = self.repo.commit()
+        self.repo.git("mv", "Project.swift", "old-project.swift")
+        self.repo.commit()
+        self.assertTrue(self.decision(base=base).run_installer_preflight)
 
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
@@ -229,7 +356,8 @@ class CIChangesTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            result.stdout, "skip_validation=true\nrun_boundary_tests=false\n"
+            result.stdout,
+            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\nmr_review_only=false\n",
         )
         self.assertIn("complete PR diff", result.stderr)
 
@@ -245,6 +373,7 @@ class CIChangesTests(unittest.TestCase):
             )
         self.assertEqual(status, 0)
         self.assertEqual(
-            stdout.getvalue(), "skip_validation=false\nrun_boundary_tests=true\n"
+            stdout.getvalue(),
+            "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\nmr_review_only=false\n",
         )
         self.assertIn("Running full CI", stderr.getvalue())

@@ -1,50 +1,52 @@
-# 01 — Skip unchanged pixels when describing a difference
+# 01 — Skip unchanged rows when describing a difference
 
-- Status: complete
-- Dependencies: none. [Overview and scope](README.md)
+Status: complete. No dependencies. This covers [R-01 and R-03](README.md#stories-requirements-and-exclusions).
 
-## Deliverable and design
+Consider the 19 × 7 black image in the [regression tests](../../Shared/SnapshotKitTesting/Tests/SnapshotReferenceDiffTests.swift). Turn just the bottom right pixel white. The review should report one changed pixel out of 133, a maximum channel difference of 255 and a one-pixel rectangle at (18, 6). There is no need to calculate red, green and blue differences across the first six rows.
 
-Implement R-01 and R-03 in `SnapshotReferenceDiff.swift`. The existing review path decodes both PNGs into the same packed RGBA layout. Swift calculates three channel differences, count, maximum and bounds for every pixel even when large portions are identical. Compare contiguous bytes first. Unequal spans still use the original RGB rules, including ignoring alpha. Keep allocation, coordinate origin and the reporting wire format intact.
+## How the report skips a row
 
-```mermaid
-flowchart LR
-    A[Normalized capture and reference] --> B{Equal byte span?}
-    B -->|Yes| D[Advance]
-    B -->|No| C[Accumulate exact RGB differences]
-    C --> D
-    D --> E[Existing magnitude report]
-```
+With `--review`, [SnapshotReferenceDiff.swift](../../Shared/SnapshotKitTesting/Sources/SnapshotReferenceDiff.swift) already returned early for identical PNG files. When the files differ and their dimensions match, it draws both images into the same four-byte RGBA layout. This works for ordinary captures and for sheets containing multiple panels.
 
-Swift sketch inside the existing magnitude calculation, with pointer lifetime and row boundaries omitted:
+We considered comparing blocks of bytes. One whole row makes a convenient block even for an odd image width. The existing loop already knows the row's position, and there is no partial block at the right edge. The only new decision inside that loop is this guard.
 
 ```swift
-if bytesDiffer(captureSpan, referenceSpan) {
-    accumulateRGBDifferences(in: span)
-}
+guard memcmp(captured + row, reference + row, bytesPerRow) != 0 else { continue }
 ```
 
-## Steps and acceptance
+If the bytes match, no pixel in the row can contribute to the report. Otherwise the original loop checks every pixel in that row and counts only differences in the normalized RGB channels.
 
-1. Replay retained production-size captured and approved PNGs against the original scalar operation and candidate. Compare the complete magnitude per pair. Include equality, sparse and widespread change, alpha-only change, partial spans and boundaries in verification. Keep the simpler competitive implementation.
-2. Exercise the public comparison path with Swift Testing. Run `./test --only SnapshotKitTestingTests/SnapshotReferenceDiffTests` and the focused RegionSummaryCard, EstimatedTimeFeaturesView and WhereLifecycleFailureView snapshot suites with `--review --timings --record never` before and after. Keep build and simulator preparation separate from test elapsed.
-3. Adopt if replay agrees exactly and runtime savings reproduce on representative inputs. Run all snapshots once on the adopted change and compare counts, IDs and capture geometry against the retained PR 529 baseline. Report elapsed and summed work separately. Limit the strength of any full-suite speed claim to the available pairs.
-4. Retain the measured results and independent review in the plan. If results diverge, keep the scalar implementation and record the mismatching case. Temporary benchmarks and raw logs stay outside Git.
+That distinction matters for transparency. Make the black image half transparent and the alpha bytes change, so the row reaches the loop. The RGB values are still black. The report correctly says the files differ and gives zero changed pixels, zero maximum difference and an empty rectangle. The snapshot assertion still decides whether the image passes.
 
-## Progress and resume point
+## Did the same inputs give exactly the same report?
 
-The implemented fast path compares one complete normalized RGBA row with `memcmp` and applies the scalar RGB calculation on every unequal row. The focused simulator build passed all eight `SnapshotReferenceDiffTests` functions, including an odd-width image, its last pixel, a full-image change, and an alpha-only change. SwiftFormat and whitespace checks passed.
+We required exact agreement and a speedup in representative tests before adopting the guard. The replay used 93 ordinary capture and reference pairs from [#528](https://github.com/kyleve/Stuff/pull/528), totaling 597,279,951 pixels. A macOS Swift debug build ran both calculations on the same decoded images and alternated which ran first.
 
-A macOS Swift debug replay compared the parent and candidate magnitude functions on the same decoded inputs, alternating their order per image. The 93 ordinary captured/reference pairs from the retained PR 528 run contained 597,279,951 pixels. All 93 complete magnitudes matched, including counts, maximum channel differences and bounds from the historical reports. Summed scan time fell from 76.992s to 6.799s (91.2%). Image decoding and normalization took another 6.253s outside the scans. The replay shared the machine with a framework build. These are isolated diagnostic timings.
+**All 93 results matched**, including counts, maximum differences and rectangles in the historical reports. Total scan time fell from 76.992 s to 6.799 s (91.2%). Decoding and normalizing took another 6.253 s outside the scans. A framework build shared the machine. Temporary benchmarks and raw logs stayed outside Git.
 
-The three focused suites passed before and after. Their test bodies fell from 65.425s to 52.354s (20.0%). The runner test phase fell from 81.091s to 64.622s. All 77 capture identities, 215,727,762 pixels, 85 tiles and 149 settle calls matched, with zero retries. Forty-four of 45 diagnostic reports matched exactly across the live captures. One additional sheet in each run had different PNG bytes and zero differing normalized RGB pixels. The retained fixed-input replay above isolates algorithm equivalence from live capture variability.
+The simulator also passed all eight functions in `./test --only SnapshotKitTestingTests/SnapshotReferenceDiffTests`, including the last pixel, a smaller patch, a full-image change and the alpha case. SwiftFormat and whitespace checks passed.
 
-A full `./test --snapshots --no-generate --review --timings --record never` run on Xcode 27.2 passed all 935 captures and 78 functions. Compared with the retained PR 529 run at `05bb537a1` (identical implementation to `4f5b9d520`), test elapsed fell from **805.560s to 757.995s**, saving **47.565s (5.90%)**. Summed instrumented comparison work fell from 103.120s to 49.726s. Background overlap and cutsheet work outside individual capture timings prevent treating this summed work as elapsed time.
+## How much sooner did tests finish?
 
-The full runs matched on the multiset of capture identities, 4,797,647,739 pixels, 1,014 tiles, and all 1,818 settle policies and outcomes. Both had zero retries. Of the 150 control and 151 candidate review rows, 145 matched exactly, counting duplicate reports separately. Both live runs passed their approved references. The 93-pair fixed-input replay owns the exact diagnostic equivalence check. The full local comparison uses one run per revision on the same Mac with different checkout-owned simulators. The measured improvement applies to runs that enable review diagnostics.
+The focused runs covered RegionSummaryCard, EstimatedTimeFeaturesView and WhereLifecycleFailureView with `--review --timings --record never`. The full run used Xcode 27.2 and `./test --snapshots --no-generate --review --timings --record never`. Its control was the retained run at `05bb537a1`, which had the same implementation as `4f5b9d520`.
 
-Across the [paired CI runs](02-shard-references.md#ci-verification), ordinary captures accumulated 174.848s of comparison work in the control and 91.136s in the candidate (47.9% less). Summed test phases fell from 1,282.131s to 1,206.366s across four active workers. The full pair includes both implemented changes.
+| Measurement | Before | With the row check |
+| --- | ---: | ---: |
+| Three suites, summed test bodies | 65.425 s | 52.354 s |
+| Three suites, elapsed test phase | 81.091 s | 64.622 s |
+| Full run, elapsed test phase | 805.560 s | 757.995 s |
+| Full run, summed comparison work | 103.120 s | 49.726 s |
+
+Elapsed time excludes build and simulator preparation. For test body totals the repository's result reader counts each execution of a parameterized test. The experimental branch could compare images in the background, and individual capture timings missed some sheet work. The most useful estimate for a developer waiting on that branch is the **47.565 s (5.90%)** saved in the full test phase. We had one run per revision on the same Mac, using a separate simulator for each checkout. The benefit applies when review diagnostics run.
+
+### What stayed the same across live captures?
+
+The three suites passed both times and spent 20.0% less time in test bodies. Both runs covered the same 77 captures, 215,727,762 pixels, 85 tiles and 149 calls to wait for stable images, with no retries. Of 45 reports per run, 44 matched exactly. Each run also had a sheet with different PNG bytes from its reference and zero differing RGB pixels.
+
+Both full runs passed all 935 captures and 78 functions without retries. Capture identities matched including repetitions, as did the 4,797,647,739 pixels, 1,014 tiles and all 1,818 wait policies and outcomes. Counting duplicates, 145 reports matched exactly out of 150 before and 151 after. Live images can vary between runs, which is why we used saved pairs to establish exact agreement.
+
+On the [four active CI workers](02-shard-references.md#ci-verification), summed comparison work for ordinary captures fell from 174.848 s to 91.136 s (47.9%). Summed test phases fell from 1,282.131 s to 1,206.366 s. That pair included both plans.
 
 ## Outcome
 
-Complete in [PR 530](https://github.com/kyleve/Stuff/pull/530). Independent review reproduced the local and CI measurements. No implementation steps remain.
+[PR 530](https://github.com/kyleve/Stuff/pull/530) tested the guard alongside background comparison. [PR 535](https://github.com/kyleve/Stuff/pull/535) carried over the guard and tests after [independent review](README.md#horizon-and-review). At `e7f6b738b` both still match the extraction at `82b775cf7`. Main kept synchronous comparison. This step is complete.

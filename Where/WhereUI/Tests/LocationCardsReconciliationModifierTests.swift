@@ -5,6 +5,7 @@ import TestHostSupport
 import Testing
 import UIKit
 import WhereCore
+import WherePresentation
 @testable import WhereUI
 
 @MainActor

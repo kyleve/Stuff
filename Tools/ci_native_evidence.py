@@ -29,21 +29,43 @@ def validated_native_run(
     jobs_config,
     *,
     documentation_only=False,
+    mr_review_only=False,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
     if not re.fullmatch("[0-9a-f]{40}", head_sha):
         return None
-    jobs = [jobs_config["skipped_job"]] if documentation_only else jobs_config["jobs"]
+    if documentation_only and mr_review_only:
+        return None
+    if mr_review_only:
+        jobs = [jobs_config["mr_review_job"]]
+    elif documentation_only:
+        jobs = [jobs_config["skipped_job"]]
+    else:
+        jobs = jobs_config["jobs"]
     if not isinstance(jobs, list):
         return None
     contexts = {f"ci/circleci: {name}" for name in jobs}
+    other_contexts = {
+        f"ci/circleci: {name}"
+        for name in (
+            *jobs_config["jobs"],
+            jobs_config["skipped_job"],
+            jobs_config["mr_review_job"],
+        )
+    } - contexts
     statuses = get(f"commits/{head_sha}/statuses?per_page=100")
     latest = {}
     for status in statuses:
         context = status["context"]
+        # Never reach back past a newer validation in a different scope to
+        # find matching green statuses from a previous run of the same SHA.
+        if context in other_contexts:
+            return None
         if context in contexts:
             latest.setdefault(context, status)
+            if latest.keys() == contexts:
+                break
     if latest.keys() != contexts:
         return None
 
@@ -74,6 +96,21 @@ def validated_native_run(
         or not re.fullmatch(UUID, pipeline_id)
     ):
         return None
+
+    if mr_review_only:
+        # The same commit can have statuses from several workflows. Verify
+        # that the advertised job alone comprised this successful workflow.
+        page = circle_get(f"workflow/{workflow_id}/job")
+        items = page["items"]
+        if page.get("next_page_token") is not None or len(items) != 1:
+            return None
+        job = items[0]
+        if (
+            job["id"] not in job_ids
+            or job["name"] != jobs[0]
+            or job["status"] != "success"
+        ):
+            return None
 
     # The app posts the same job contexts for manual and PR workflows. Check
     # the recorded trigger, checkout and configuration before accepting them.

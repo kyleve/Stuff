@@ -85,11 +85,11 @@ struct InstallationRecordingContextStoreTests {
         try Data().write(to: fixture.directory)
         flow.deviceName = "Travel Phone"
         flow.recordingEnabled = false
-        flow.finish(using: model)
+        flow.continueSetup(from: .recording, using: model)
         try await waitForAsync { !model.isCompletingOnboarding }
 
         #expect(flow.confirmationError != nil)
-        #expect(flow.phase == .location)
+        #expect(flow.phase == .recording)
         #expect(!flow.isFinishing)
         #expect(flow.deviceName == "Travel Phone")
         #expect(try sidecar.resolve().automaticRecordingEnabled == nil)

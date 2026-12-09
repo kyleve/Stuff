@@ -22,7 +22,12 @@ class ActionsEvidenceTests(unittest.TestCase):
             "head_repository": {"id": 3},
         }
         self.marker = f"Check agent guidance for PR #42 on tree {self.tree}"
-        self.config = {"classifier": "Inspect", "workers": ["Compile", "Test"]}
+        self.config = {
+            "classifier": "Inspect",
+            "workers": ["Compile", "Test"],
+            "mr_review_step": "Validate Mr Review scope",
+            "mr_review_skipped_workers": ["Test"],
+        }
         self.jobs = {
             name: {
                 "name": name,
@@ -101,6 +106,55 @@ class ActionsEvidenceTests(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 self.assertIsNone(self.select(run={**self.run, **overrides}))
                 self.assertEqual(self.get.call_count, 1)
+
+    def test_mr_review_requires_the_exact_partial_run_and_both_classifier_steps(self):
+        self.jobs["Test"]["conclusion"] = "skipped"
+        steps = self.jobs["Inspect"]["steps"]
+        marker = {**steps[0], "name": self.config["mr_review_step"]}
+        self.assertIsNone(self.select())
+        steps.append(marker)
+        evidence = self.select()
+        self.assertTrue(evidence.mr_review_only)
+        self.assertFalse(evidence.documentation_only)
+        for change in (
+            {"status": "queued"},
+            {"conclusion": "skipped"},
+            {"conclusion": "failure"},
+            {"name": marker["name"] + " suffix"},
+        ):
+            with self.subTest(change=change):
+                steps[1] = {**marker, **change}
+                self.assertIsNone(self.select())
+        steps[1] = marker
+        for compile_result, test_result in (
+            ("success", "success"),
+            ("skipped", "skipped"),
+            ("skipped", "success"),
+            ("cancelled", "skipped"),
+        ):
+            with self.subTest(compile_result=compile_result, test_result=test_result):
+                self.jobs["Compile"]["conclusion"] = compile_result
+                self.jobs["Test"]["conclusion"] = test_result
+                self.assertIsNone(self.select())
+        self.jobs["Compile"]["conclusion"] = "success"
+        self.jobs["Test"]["conclusion"] = "skipped"
+        steps.append(marker)
+        self.assertIsNone(self.select())
+        steps[:] = [marker]
+        self.assertIsNone(self.select())
+
+    def test_unselected_scope_step_keeps_full_and_documentation_runs_eligible(self):
+        self.jobs["Inspect"]["steps"].append(
+            {
+                "name": self.config["mr_review_step"],
+                "status": "completed",
+                "conclusion": "skipped",
+            }
+        )
+        self.assertFalse(self.select().mr_review_only)
+        for name in self.config["workers"]:
+            self.jobs[name]["conclusion"] = "skipped"
+        self.assertTrue(self.select().documentation_only)
 
     def test_rejects_skipped_missing_or_mixed_attempt_jobs(self):
         remaining = [job for job in self.jobs.values() if job["name"] != "Test"]

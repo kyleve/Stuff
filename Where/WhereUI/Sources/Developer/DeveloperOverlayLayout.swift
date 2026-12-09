@@ -8,17 +8,18 @@
         let openDestination: (DeveloperDestination) -> Void
         let configureDemo: () -> Void
 
-        @State private var dragOffset: CGSize = .zero
-        @State private var isDraggingButton = false
+        // A system interruption can cancel the drag without calling onEnded. GestureState
+        // returns the button to its corner and restores taps on cancellation too.
+        @GestureState private var buttonDrag: CGSize?
+        @State private var suppressReleaseTap = false
         /// The collapsed button's rendered size, measured rather than hardcoded so
         /// the drag/anchor math tracks whatever ``DeveloperOverlayButton`` draws
         /// (it scales with Dynamic Type).
         @State private var buttonSize: CGSize = .zero
-        /// In-flight window move / resize translation, held in the view (not the
-        /// model) so the persisted layout is written *once* on gesture end rather
-        /// than every frame.
-        @State private var windowDrag: CGSize = .zero
-        @State private var windowResize: CGSize = .zero
+        // Only completed gestures change the saved layout. Cancellation also resets
+        // the live footprint used to inset the app behind the window.
+        @GestureState private var windowDrag: CGSize = .zero
+        @GestureState private var windowResize: CGSize = .zero
         // Gesture points and reserved-region frames use physical container coordinates.
         @Environment(\.layoutDirection) private var layoutDirection
 
@@ -36,6 +37,7 @@
             let container = area.size
             let style = stylesheet.developerOverlay
             let anchor = anchorPoint(for: model.corner, in: container)
+            let dragOffset = buttonDrag ?? .zero
             let menuFrame = menuFrame(anchor: anchor, in: container)
 
             ZStack {
@@ -73,8 +75,12 @@
                         onClose: {
                             withAnimation(style.presentationAnimation) { model.closeTool() }
                         },
-                        onMove: { moveWindow(by: $0, ended: $1, in: container) },
-                        onResize: { resizeWindow(by: $0, ended: $1, in: container) },
+                        move: DeveloperWindowDrag(translation: $windowDrag) {
+                            moveWindow(by: $0, in: container)
+                        },
+                        resize: DeveloperWindowDrag(translation: $windowResize) {
+                            resizeWindow(by: $0, in: container)
+                        },
                     )
                 }
 
@@ -87,6 +93,10 @@
                     .position(
                         x: anchor.x + dragOffset.width,
                         y: anchor.y + dragOffset.height,
+                    )
+                    .animation(
+                        buttonDrag == nil ? style.presentationAnimation : nil,
+                        value: buttonDrag == nil,
                     )
                     .simultaneousGesture(
                         dragGesture(in: container),
@@ -111,7 +121,7 @@
         }
 
         private func toggleMenu() {
-            guard isDraggingButton == false else { return }
+            guard buttonDrag == nil, !suppressReleaseTap else { return }
             let motion = stylesheet.developerOverlay.menu.motion.animation
             withAnimation(motion) {
                 if model.presentation.isMenuPresented {
@@ -130,9 +140,8 @@
 
         private func dragGesture(in container: CGSize) -> some Gesture {
             DragGesture(minimumDistance: 8)
-                .onChanged { value in
-                    isDraggingButton = true
-                    dragOffset = value.translation
+                .updating($buttonDrag) { value, offset, _ in
+                    offset = value.translation
                 }
                 .onEnded { value in
                     let anchor = anchorPoint(for: model.corner, in: container)
@@ -150,13 +159,12 @@
                     )
                     withAnimation(stylesheet.developerOverlay.presentationAnimation) {
                         model.setCorner(newCorner)
-                        dragOffset = .zero
                     }
-                    // Keep the suppression flag set through the release event so
-                    // the semantic Button does not also open the menu after a drag.
+                    // The semantic button can fire on the same release that ends the drag.
+                    suppressReleaseTap = true
                     Task { @MainActor in
                         await Task.yield()
-                        isDraggingButton = false
+                        suppressReleaseTap = false
                     }
                 }
         }
@@ -250,35 +258,22 @@
                 )
         }
 
-        private func moveWindow(by translation: CGSize, ended: Bool, in container: CGSize) {
-            if ended {
-                let base = currentBase(in: container)
-                model.setFloating(DeveloperOverlayModel.moved(
-                    base,
-                    by: translation,
-                    in: container,
-                    style: stylesheet.developerOverlay.floatingWindow,
-                ))
-                windowDrag = .zero
-            } else {
-                windowDrag = translation
-            }
+        private func moveWindow(by translation: CGSize, in container: CGSize) {
+            model.setFloating(DeveloperOverlayModel.moved(
+                currentBase(in: container),
+                by: translation,
+                in: container,
+                style: stylesheet.developerOverlay.floatingWindow,
+            ))
         }
 
-        private func resizeWindow(by translation: CGSize, ended: Bool, in container: CGSize) {
-            if ended {
-                let base = currentBase(in: container)
-                model
-                    .setFloating(DeveloperOverlayModel.resized(
-                        base,
-                        by: translation,
-                        in: container,
-                        style: stylesheet.developerOverlay.floatingWindow,
-                    ))
-                windowResize = .zero
-            } else {
-                windowResize = translation
-            }
+        private func resizeWindow(by translation: CGSize, in container: CGSize) {
+            model.setFloating(DeveloperOverlayModel.resized(
+                currentBase(in: container),
+                by: translation,
+                in: container,
+                style: stylesheet.developerOverlay.floatingWindow,
+            ))
         }
 
         /// The safe-area inset the floating HUD occupies, so `RootView` can push

@@ -1,47 +1,50 @@
 # 02 — Locate adaptive fixture preparation costs
 
 - Status: complete
-- Depends on: None; shares the serial baseline with plan 01
-- Shared requirements and exclusions: [Overview](README.md)
+- Depends on: None. This experiment used the same serial baseline as [plan 01](01-adaptive-floor.md).
+- Covers Q-02 under [R-01–R-04 and X-01–X-03](README.md#outcome-and-requirements).
 
-## Deliverable and experiment bounds
+We saw 78 calls to prepare 39 adaptive snapshots. One caller could spend about a second yielding while the other loaded the view. If the two callers were getting in each other’s way, we might save time by changing how they waited. If building the data itself took that second, changing the wait would buy little.
 
-Resolve Q-02 with separate demo scope construction, session startup, report activation, and artwork measurements.
-This addresses R-01–R-04 and preserves X-01–X-03.
-Add temporary timers to `WhereFlyoverWorld.build()` and `DuoLayoutSnapshotFixture.prepare()`. Do not confuse concurrent callers' overlapping elapsed time with summed capture time.
-Use the complete MainTabs matrix. Keep both the hosted task and readiness hook unchanged while profiling.
+## Why two calls could represent one load
 
-After the baseline, inspect the dominant stage and refine this plan before retaining a preparation change.
-Try at most two focused alternatives that preserve fresh worlds, report contents, production-shaped services, preview startup, errors, and cancellation.
-A supported negative result completes the experiment. Remove all temporary timers before publication.
+In the [November fixture](https://github.com/kyleve/Stuff/blob/7908ae719494d0f29ff614c6b415284b34855724/Where/WhereUI/Sources/Developer/DuoLayout/DuoLayoutSnapshotFixture.swift), each configuration owned a model, navigation state and an outline cache. The mounted scene called `prepare()` so it could display its content even in a preview. The capture hook called the same method so the test could wait for the content before checking pixels.
 
-## Existing flow and ownership
+Both callers used the same model for that image. While one built the world, the other could observe the loading state and yield until it changed. They could also overlap while requesting artwork. Adding the two callers’ elapsed times would count some of the same second twice.
 
-Each adaptive configuration owns `DuoLayoutSnapshotFixture`, its `WhereDemoWorldModel`, and its outline cache.
-The model builds one `WhereFlyoverWorld`: a demo scope, started session, model, and activated report.
-The scene displays the loaded world, then the capture pipeline awaits artwork and settles native chrome.
-The temporary timers observe those boundaries only; no new API or architecture is proposed.
+## What building the world cost
 
-## Verification and recovery
+We left both callers in place and temporarily timed `DuoLayoutSnapshotFixture.prepare()` and [WhereFlyoverWorld.build()](../../Where/WhereUI/Sources/Developer/Flyover/WhereFlyoverWorld.swift). Building a world seeds the demo scope, starts a session with those services and activates the report that the tabs display. The fixture then requests outlines for the regions in the report at each needed resolution.
 
-Use plan 01's baseline command and the same focused matrix for candidates.
-A retained shared-world implementation also needs its existing lifecycle/fixture tests and affected image consumers, selected from actual call sites.
-Compare identities, dimensions, reference output, failure behavior, and measured subphases.
-Reject shared mutable-world reuse across configurations. Restore temporary source edits if evidence does not support a simpler implementation.
-Record the measured conclusion here and in STU-121; keep raw logs outside Git.
+The [1.5-second baseline](01-adaptive-floor.md#execution-record) passed all 61 images without retries. The 39 adaptive captures spent **46.159 seconds** in preparation. To see what happened without the second caller, a temporary test built five more fresh worlds with just one caller and no mounted scene.
+
+| Work timed | 39 mounted worlds | 5 isolated worlds |
+| --- | ---: | ---: |
+| Create and seed the scope | 24.776 s | 3.068 s |
+| Start the session | 10.252 s | 1.271 s |
+| Activate the report | 5.210 s | 0.641 s |
+| Average per world for these three stages combined | 1.032 s | 0.996 s |
+
+The isolated test spent 4.985 seconds loading in total, with a median of 0.926 seconds per world. Artwork took another 0.148 seconds. No caller had to yield to another load. Construction still took about a second. Removing the mounted scene also changed the workload, so the small difference cannot be attributed to polling alone.
+
+## Why we stopped there
+
+We planned to try up to two changes if the timings pointed to redundant work. The isolated result gave little reason to change how the callers waited. Scope creation alone accounted for more than half the mounted preparation time. Making that much cheaper would mean investigating how we seed or reuse data.
+
+This experiment required a fresh world for each configuration, the same services and report contents, and unchanged preview startup, failure handling and cancellation. Substituting lighter data or sharing a mutable world would have changed those conditions. We kept the lifecycle and preparation APIs intact. That left no shared change to verify in other image suites or lifecycle tests.
+
+The isolated command passed one temporary test with five preparations and no images. We removed it and the timers before the [clean capture repeat](01-adaptive-floor.md#how-we-chose-the-duration).
+
+```sh
+./test --no-generate --skip-host-tests --only 'WhereUISnapshotTests/MainTabsSnapshotTests/isolatedPreparationProfile()' --timings --record never
+```
+
+## What later changed
+
+The user separately approved [sharing initialization](../2026-11-17-shared-snapshot-world/README.md) in selected image tests. At `e7f6b738b`, [MainTabsSnapshotTests](../../Where/WhereUI/SnapshotTests/MainTabsSnapshotTests.swift) supplies [SnapshotWorldFixture.shared.load](../../Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift). Each [adaptive fixture](../../Where/WhereUI/Sources/Developer/DuoLayout/DuoLayoutSnapshotFixture.swift) still owns its loading and selection state. The scene and capture hook still both call `prepare()`.
+
+[MainTabs](../../Where/WhereUI/Sources/MainTabs.swift) overrides the shared loader for the three narrow windows. Reusing an already loaded world changed native tab geometry there even after waiting 1.5 seconds. Ordinary previews also build fresh worlds. [SnapshotWorldFixtureTests](../../Where/WhereUI/Tests/SnapshotWorldFixtureTests.swift) covers caller cancellation and retry after a failed shared load.
 
 ## Resume point
 
-Complete in [PR #514](https://github.com/kyleve/Stuff/pull/514), with profiling evidence committed in `99db9c887`. Independent review confirms the bounded negative result; no preparation implementation remains. Further work on the underlying operations stays in [STU-121](https://linear.app/kve/issue/STU-121).
-
-## Initial profiling evidence
-
-The 1.5s baseline passes all 61 captures without retries. Its 39 worlds spend 24.776s creating scopes, 10.252s starting sessions, and 5.210s activating reports. Capture preparation totals 46.159s. There are 78 preparation callers; their load/wait/artwork timers overlap and must not be added. One caller repeatedly yields for roughly a second while the other constructs the world.
-
-Before selecting a retained change, run five isolated fixture preparations through one caller, with the same timers and fresh worlds. This bounded diagnostic distinguishes useful construction work from contention caused by the readiness waiter. It does not establish capture readiness or authorize a global cache. No lifecycle implementation changes are selected yet.
-
-The isolated probe passes five fresh-world preparations. Total load time is 4.985s (median 0.926s): scopes 3.068s, sessions 1.271s, and reports 0.641s; artwork takes 0.148s. No caller spins waiting for another load. Construction still takes roughly a second, so this probe does not support a large saving from replacing the readiness waiter. It also omits the mounted scene, so the small timing difference cannot be assigned solely to polling.
-
-Decision: retain the current world lifecycle and preparation APIs. Scope creation performs the real demo seed, session startup reconciles the seeded services, and report activation reads the loaded world. Reducing those costs needs further work on the underlying operations; sharing worlds or replacing them with lighter fixtures would violate this experiment's isolation and content requirements. Record those subphase costs in STU-121. Remove temporary timers and the isolated probe before final verification.
-
-The isolated command was `./test --no-generate --skip-host-tests --only 'WhereUISnapshotTests/MainTabsSnapshotTests/isolatedPreparationProfile()' --timings --record never`. It passed one temporary profiling test with five fresh worlds and no image captures. All such probe code is removed; this is measurement evidence, not new retained test coverage.
+Independent review agreed that the measurements gave little reason to change how the callers waited. [PR #514](https://github.com/kyleve/Stuff/pull/514) merged the evidence from `99db9c887` without a preparation change. The broader investigation belongs to [STU-121](https://linear.app/kve/issue/STU-121). The 39 fresh builds above describe the original experiment only.

@@ -7,6 +7,53 @@ import Testing
 @MainActor
 struct AlertsSettingsViewTests {
     @Test(arguments: [false, true])
+    func searchScrollsToAnOffscreenAlertsControl(alreadyOpen: Bool) async throws {
+        let first = AlertsSettingsView.Item.dailyReminder
+        let last = AlertsSettingsView.Item.arrivalNotifications
+        let result = try #require(SettingsCatalog.results.first { $0.focus == SettingsFocus(last) })
+        let navigation = SettingsView.Navigation()
+        if !alreadyOpen {
+            navigation.searchText = last.title
+        }
+        let root = SettingsView(
+            report: PreviewSupport.loadedYearReportModel(),
+            initialNavigation: navigation,
+            initialRoute: alreadyOpen ? SettingsRoute(.alerts) : nil,
+        )
+        .environment(PreviewSupport.loadedSession())
+        .environment(PreviewSupport.loadedModel())
+        .whereBroadwayRoot()
+
+        try await show(UIHostingController(rootView: root)) { controller in
+            // Keep the two controls farther apart than the visible part of the form.
+            controller.view.frame.size.height = 420
+            controller.view.layoutIfNeeded()
+            if alreadyOpen {
+                try await waitForHostedState(
+                    "Alerts opens at the first control",
+                    in: controller.view,
+                ) {
+                    HostedAccessibility.isVisible(first.title, in: controller.view)
+                        && !HostedAccessibility.isVisible(last.title, in: controller.view)
+                }
+                navigation.selectedRoute = SettingsRoute(result)
+            } else {
+                try await activateHostedButton(last.title, in: controller.view) {
+                    $0.hasPrefix(last.title)
+                }
+            }
+            try await waitForHostedState(
+                "Reveal the focused control in Alerts",
+                in: controller.view,
+            ) {
+                navigation.selectedRoute == SettingsRoute(result)
+                    && HostedAccessibility.isVisible(last.title, in: controller.view)
+                    && !HostedAccessibility.isVisible(first.title, in: controller.view)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
     func noneDisablesArrivalsAndRestoringScopeKeepsTheSavedChoice(saved: Bool) async throws {
         let session = PreviewSupport.loadedSession()
         session.preferences.remindersEnabled = false
@@ -67,7 +114,7 @@ struct AlertsSettingsViewTests {
         let navigation = SettingsView.Navigation()
         let root = SettingsView(
             report: PreviewSupport.loadedYearReportModel(),
-            navigation: navigation,
+            initialNavigation: navigation,
             initialRoute: SettingsRoute(.dataResolution),
         )
         .environment(PreviewSupport.loadedSession())

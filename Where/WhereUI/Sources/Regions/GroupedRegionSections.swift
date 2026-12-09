@@ -82,7 +82,7 @@ private struct MoreRegionsDisclosure<Row: View>: View {
             Form {
                 GroupedRegionSections(
                     grouping: RegionGrouping(
-                        available: [.california, .newYork, .ontario, .europeanUnion, .other],
+                        available: [.california, .newYork, .ontario, .france, .other],
                         primary: [.california, .newYork],
                         suggested: [.ontario],
                     ),

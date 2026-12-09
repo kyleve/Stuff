@@ -404,18 +404,18 @@ struct WhereProjectRulesTests {
         #expect(osLogRejected.violations.map(\.rule.id) == ["where.logging_facade"])
     }
 
-    @Test
-    func `previewable components include an in-file preview`() throws {
+    @Test(arguments: [WhereComponent.whereUI, .whereWidgetUI, .widgets])
+    func `previewable components include an in-file preview`(component: WhereComponent) throws {
         let allowed = try evaluate(
             path: "Where/WhereUI/Sources/PreviewedView.swift",
-            component: .whereUI,
+            component: component,
             source: "struct PreviewedView: View {}\n#Preview { PreviewedView() }",
         )
         let rejectedPath: RelativeFilePath =
             "Where/WhereUI/Sources/UnpreviewedView.swift"
         let rejected = try evaluate(
             path: rejectedPath,
-            component: .whereUI,
+            component: component,
             source: "struct UnpreviewedView: View {}",
         )
         let coreView = try evaluate(

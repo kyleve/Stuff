@@ -1,25 +1,51 @@
 # Adopt AccessibilitySnapshot 0.13.1
 
-Status: complete. This follows the [dependency trial](01-dependency-trial.md). The user approved the changed SwiftUI annotation style after the timing experiment. Its original measurements and references remain the record of that experiment.
+Status: complete. This follows the [dependency trial](01-dependency-trial.md) and finishes the compatibility checks for [R-02](README.md#scope-and-questions).
 
-1. Resolve the latest stable AccessibilitySnapshot release and regenerate attribution. Verify the actual Xcode package graph and keep other package revisions fixed.
-2. Refresh the tracked accessibility annotations in the WhereUI and InstallerKitUI suites. Select references by their configuration suffix. Keep ordinary images available for comparison. Check each changed image for affected badges, legend layout and unrelated drift. Verify cutsheet panel identities and review the tall Day Relabel annotations.
-3. Run the framework tests with their normal recording defaults and the full image suite with recording disabled. Publish the dependency change, reviewed references and results together in [PR 539](https://github.com/kyleve/Stuff/pull/539).
+An accessibility reference shows the screen with numbered regions and a legend describing what VoiceOver reads. Moving a number or wrapping a label changes the image even when the app is identical. After the user reviewed the 0.13 design and approved it, we needed to check that the new references still described the same controls.
+
+[PR 539](https://github.com/kyleve/Stuff/pull/539) merged the update as [`e19c63f77`](https://github.com/kyleve/Stuff/commit/e19c63f7709320bd5d2e677d56f1ab44496b216c). Relative to the maintenance trial, only the AccessibilitySnapshot pin and its development-tool credit changed among dependencies. SwiftPM and Xcode both resolved 0.13.1 alongside swift-snapshot-testing 1.19.7.
 
 ## Reference review
 
-SwiftPM and Xcode resolved AccessibilitySnapshot 0.13.1. Relative to the first trial, only that package pin and its development-tool credit changed. The recording pass selected the 99 checked-in `*_accessibility.png` files across 46 suites. All 99 produced new images. The 803 other references remained available for ordinary assertions. The recording run reported exactly the 99 expected new-reference notices.
+We selected the 99 tracked `*_accessibility.png` files across 46 suites and used `--record missing`. Leaving the other 803 references in place let ordinary assertions catch unrelated changes. Recording produced exactly 99 expected notices. The merged diff replaced 88 WhereUI images and 11 InstallerKitUI images. Every ordinary reference kept its original bytes.
 
-Review covered 88 single images and 11 comparison sheets. All 99 had changed pixels, 93 kept their dimensions and six grew vertically by 38–205 pixels as their legends wrapped. The taller references cover two Flight Status Banner cases, Privacy Passport, Region Welcome and two Year Totals widget cases. All sheets retain their panel identities, labels and order. The two taller sheets also retain valid, nonoverlapping panel bounds. The 3,426-point Day Relabel view retains its aligned highlights and all 65 legend entries.
+All 99 annotations changed pixels. Of those, 93 kept their dimensions and six grew by 38–205 pixels as legends wrapped. The taller images covered two Flight Status Banner cases, Privacy Passport, Region Welcome and two Year Totals widget cases.
 
-The largest difference was the standard iPhone Locations image. Its Estimated Time card now shows the region-outline artwork also present in the ordinary iPhone image and both iPad annotations. The 0.12.1 control had already passed with 22.63% differing pixels against the old reference. The new capture differs in 22.83% of pixels, and changes above the control's maximum channel delta are confined to the badge bands. The entire legend is pixel-identical. The recording-disabled run reproduced the new iPhone and iPad Locations annotations byte for byte.
+| What we checked | What the review found |
+| --- | --- |
+| Single images and comparison sheets | The set contained 88 single images and 11 sheets. Every sheet kept its panel identities, labels and order. The two taller sheets still had valid panel bounds with no overlaps. |
+| Year Totals | The [old widget](https://github.com/kyleve/Stuff/blob/1678df6123dc49946284ae1de99b8c2c74050a06/Where/WhereUI/SnapshotTests/__Snapshots__/YearTotalsWidgetViewSnapshotTests/yearTotalsWidget.Ranked_accessibility.png) and [updated widget](https://github.com/kyleve/Stuff/blob/e19c63f7709320bd5d2e677d56f1ab44496b216c/Where/WhereUI/SnapshotTests/__Snapshots__/YearTotalsWidgetViewSnapshotTests/yearTotalsWidget.Ranked_accessibility.png) illustrate the badge placement and wrapped legend. |
+| Day Relabel | Compared with the [original tall image](https://github.com/kyleve/Stuff/blob/1678df6123dc49946284ae1de99b8c2c74050a06/Where/WhereUI/SnapshotTests/__Snapshots__/DayRelabelViewSnapshotTests/dayRelabel.Default_iPhone_accessibility.png), the [merged image](https://github.com/kyleve/Stuff/blob/e19c63f7709320bd5d2e677d56f1ab44496b216c/Where/WhereUI/SnapshotTests/__Snapshots__/DayRelabelViewSnapshotTests/dayRelabel.Default_iPhone_accessibility.png) keeps the highlights aligned on the 3,426-point view and retains all 65 legend entries. |
+
+### Why Locations changed so much
+
+The largest difference appeared in the standard iPhone Locations annotation. Its Estimated Time card gained region-outline artwork. The ordinary iPhone image and both iPad annotations already showed that artwork, so we compared both package versions against the same old reference.
+
+The 0.12.1 control had already passed with 22.63% of pixels differing. The new image differed in 22.83%. Only the bands containing badges exceeded the control's largest change in any color channel. The legend matched pixel for pixel. With recording disabled, the new iPhone and iPad annotations reproduced byte for byte. That evidence supported keeping the artwork.
 
 ## Verification and performance baseline
 
-On the iPhone 17 simulator running iOS 27.2, `./test --no-generate --no-build --skip-architecture --skip-host-tests --snapshots --timings --review --record never` passed 80 tests and 979 captures in 764.075 seconds with zero retries. All 99 annotated references reproduced pixel for pixel. Eleven had different PNG bytes with identical decoded pixels.
+The delivery run used the iPhone 17 simulator with iOS 27.2. Each panel of a comparison sheet counts as a capture, even though the sheet occupies one reference file. That is why the suite reported more captures than files.
 
-`./test --no-generate --only SnapshotKitTestingTests` passed all 159 tests in 29 suites with seven expected issues. The normal architecture and host checks, manifest formatting, attribution drift check and independent diff review passed.
+| Check | Recorded result |
+| --- | --- |
+| `./test --no-generate --only SnapshotKitTestingTests` with normal recording defaults | All 159 tests in 29 suites passed with seven expected issues. Architecture and host checks passed. |
+| `./test --no-generate --no-build --skip-architecture --skip-host-tests --snapshots --timings --review --record never` | All 80 tests and 979 captures passed in 764.075 seconds with zero retries. All 99 annotations reproduced pixel for pixel. Eleven differed only in encoded bytes. |
+| Manifest formatting, attribution drift, diff checks and independent review | All passed. |
 
-The run spent 350.650 seconds in capture settling (50.0% of summed capture time), 110.358 seconds in intrinsic measurement (including its own settling), and 9.321 seconds in accessibility parsing. Locations and MainTabs had the highest capture-settling totals at 35.663 and 35.134 seconds. These local figures provide the baseline for the next settling experiment.
+The full run measured the cost of the approved images. Since those images changed, subtracting the maintenance run's duration would give a misleading estimate of the package's effect.
 
-Four Timeline fixtures (`InterruptedStay`, `Flights`, `UncertainArrival` and `Itinerary`) spent 6.408 seconds in measurement across 18 captures and another 5.722 seconds settling the final view. Seven neighboring fixtures already use immediate measurement. A focused experiment can test whether those four also reach the correct height immediately, keeping the final settle and checking cold and delayed captures for matching pixels, dimensions and scroll position.
+| Stage | Time in the 0.13.1 run |
+| --- | ---: |
+| Settling at capture size, half of summed capture time | 350.650 s |
+| Measuring content size, including its own wait | 110.358 s |
+| Parsing accessibility | 9.321 s |
+
+Locations and MainTabs spent the most time settling at capture size, 35.663 and 35.134 seconds respectively. These figures and the 99-image inventory describe the merge. By `e7f6b738b`, the repository contained 115 accessibility references among 975 tracked snapshot PNGs.
+
+## What happened to the Timeline proposal
+
+Four Timeline fixtures stood out because seven neighboring fixtures already measured immediately. Across 18 captures, `InterruptedStay`, `Flights`, `UncertainArrival` and `Itinerary` spent 6.408 seconds measuring and another 5.722 seconds waiting at the final size. The proposed experiment would have skipped the first wait, kept the second, and checked height, scroll position and pixels on cold and delayed captures.
+
+At `e7f6b738b`, those four [fixture declarations](../../Where/WhereUI/Sources/Primary/PresenceTimelineList.swift) still use the default measurement policy. The later [single-mount work](../2026-11-18-production-snapshot-capture/README.md) instead lets the [Timeline test](../../Where/WhereUI/SnapshotTests/PresenceTimelineListSnapshotTests.swift) request drawing on the measured host when eligible. The populated `WithData` case at the largest accessibility text size keeps the standard path because its toolbar symbol can still resize. Any future trial of earlier measurement would need a fresh baseline under that policy.

@@ -3,6 +3,7 @@ import RegionKit
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A raw observation with its effective attribution for marker tinting.
 struct RecordedMapPoint: Hashable {

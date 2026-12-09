@@ -17,13 +17,14 @@ cd "$(dirname "$0")"
 APP_CATALOG="Where/Where/Resources/AppIcon.xcassets"
 PREVIEW_CATALOG="Where/WhereUI/Sources/Resources/AppIconPreviews.xcassets"
 MANIFEST="Where/WhereUI/Sources/Resources/AppIcons.json"
-PROJECT_MANIFEST="Project.swift"
+PROJECT_MANIFEST="Apps/Project.swift"
 
 usage() {
     cat <<'USAGE'
 Usage:
   ./icons --add <image.png> [--name <Name>] [--id <id>] [--dark <png>] [--tinted <png>] [--dry-run]
   ./icons --remove <name|id> [--dry-run]
+  ./icons --refresh-previews [--dry-run]
   ./icons --list
   ./icons --help
 
@@ -31,6 +32,9 @@ Adds or removes a selectable app icon, keeping the app asset catalog, the
 WhereUI preview catalog, and AppIcons.json in sync. Mutations are staged and
 validated completely before any destination is replaced; a failed commit is
 rolled back.
+
+The macOS image tool generates 840x840 picker previews when adding an icon.
+--refresh-previews regenerates every preview from the existing app icons.
 
 --add options:
   <image.png>     1024x1024 PNG for the default (light) appearance. Required.
@@ -84,6 +88,7 @@ while [ $# -gt 0 ]; do
             TARGET="${1:?--remove requires a name or id}"
             ;;
         --list) MODE="list" ;;
+        --refresh-previews) MODE="refresh-previews" ;;
         --name) shift; NAME="${1:?--name requires a value}" ;;
         --id) shift; ID="${1:?--id requires a value}" ;;
         --dark) shift; DARK="${1:?--dark requires a value}" ;;
@@ -96,11 +101,11 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$MODE" ]; then
-    echo "error: choose --add, --remove, or --list (see ./icons --help)" >&2
+    echo "error: choose --add, --remove, --refresh-previews, or --list (see ./icons --help)" >&2
     exit 1
 fi
 if [ "$DRY_RUN" = true ] && [ "$MODE" = list ]; then
-    echo "error: --dry-run only applies to --add or --remove (see ./icons --help)" >&2
+    echo "error: --dry-run requires --add, --remove, or --refresh-previews (see ./icons --help)" >&2
     exit 1
 fi
 
