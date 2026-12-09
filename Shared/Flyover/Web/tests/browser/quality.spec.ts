@@ -61,3 +61,31 @@ test('canvas uses thumbnail requests and releases them during inspection', async
     await expect.poll(() => page.locator('.screen-card img[src]').count()).toBe(0);
     expect(requests.filter(url => !url.includes('-thumbnail.png'))).toHaveLength(1);
 });
+
+test('fitting and focusing the atlas avoid per-card blur and layer animations', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    await expect(page.locator('.screen-card img[src]').first()).toBeAttached();
+    const stage = page.locator('.canvas-stage');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('+');
+    await expect(stage.locator('img:not([src])').first()).toBeAttached();
+    // WebKit can back these effects with full-size surfaces even when the
+    // cards are tiny. Check live transitions while the changes are happening.
+    const effects = await stage.evaluate(canvas => {
+        const transitions = () => canvas.getAnimations({ subtree: true })
+            .filter(animation => animation instanceof CSSTransition
+                && ['opacity', 'transform'].includes(animation.transitionProperty)).length;
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
+        const fitting = transitions();
+        canvas.querySelectorAll<HTMLButtonElement>('.card-image-button')[2].focus();
+        const focusing = transitions();
+        const blurred = Array.from(canvas.querySelectorAll('.capture-badge, .route-count'))
+            .filter(badge => getComputedStyle(badge).backdropFilter !== 'none').length;
+        return { fitting, focusing, blurred };
+    });
+    expect(effects).toEqual({ fitting: 0, focusing: 0, blurred: 0 });
+    await expect(stage.locator('img[src]')).toHaveCount(24);
+    await expect(stage.locator('.card-image-meta').nth(2)).toHaveCSS('opacity', '1');
+    await expect(stage.locator('.screen-card').first()).toHaveCSS('opacity', '0.34');
+    await expect(stage.locator('.route')).toHaveCSS('opacity', '0.07');
+});
