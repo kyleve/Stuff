@@ -227,6 +227,8 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 ### Mr Review changes
 
+While [#714](https://github.com/kyleve/Stuff/pull/714) is experimental, both providers use the focused checks below for that PR even though it includes shared setup. This also skips unrelated tests if more shared code changes there. Revert the temporary CI commit and run the full checks before merging. Manual full runs and main still use their usual rules. To match the product scope locally, run `./test MrReviewHostTests MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests`.
+
 If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
 - GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../MrReview/Tools/test.rb) and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.

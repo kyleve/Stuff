@@ -50,7 +50,7 @@ class Decision:
     mr_review_only: bool = False
 
 
-def diff_inputs(raw_diff, scope="PR"):
+def diff_inputs(raw_diff, scope="PR", *, review_iteration=False):
     """Classify documentation and targeted validation in the full raw diff."""
     if not raw_diff:
         return Decision(False, f"Empty {scope} diff. Running full CI.")
@@ -101,10 +101,18 @@ def diff_inputs(raw_diff, scope="PR"):
             run_boundary_tests=False,
             run_installer_preflight=False,
         )
-    if within_review:
+    # Every push to the experimental PR includes the original shared setup.
+    # Revert this exception before merge. Parse the complete diff first so
+    # missing history, empty diffs and malformed records still select full CI.
+    if within_review or review_iteration:
+        reason = (
+            f"Only Mr Review and documentation changed in the {scope}. Running Mr Review tests."
+            if within_review
+            else "Temporary Mr Review checks for kyleve/Stuff#714. Run full CI before merge."
+        )
         return Decision(
             False,
-            f"Only Mr Review and documentation changed in the {scope}. Running Mr Review tests.",
+            reason,
             run_boundary_tests=False,
             run_installer_preflight=False,
             mr_review_only=True,
@@ -117,7 +125,7 @@ def diff_inputs(raw_diff, scope="PR"):
     )
 
 
-def classify_diff(root, base, head, *, pull_request):
+def classify_diff(root, base, head, *, pull_request, review_iteration=False):
     scope = "PR" if pull_request else "push"
     try:
         if not all(re.fullmatch(r"[0-9a-fA-F]{40}", sha) for sha in (base, head)):
@@ -150,7 +158,7 @@ def classify_diff(root, base, head, *, pull_request):
             check=True,
             timeout=60,
         )
-        return diff_inputs(result.stdout, scope)
+        return diff_inputs(result.stdout, scope, review_iteration=review_iteration)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return Decision(
             False,
@@ -167,6 +175,7 @@ def classify_changes(
     force,
     branch="",
     repository="",
+    pr_number="",
     push_forced="",
     token=None,
 ):
@@ -209,7 +218,13 @@ def classify_changes(
         )
     if force or event != "pull_request":
         return Decision(False, "Full CI requested by this event.")
-    return classify_diff(root, base, head, pull_request=True)
+    return classify_diff(
+        root,
+        base,
+        head,
+        pull_request=True,
+        review_iteration=repository == "kyleve/Stuff" and pr_number == "714",
+    )
 
 
 def main(argv=None):
@@ -220,6 +235,7 @@ def main(argv=None):
     parser.add_argument("--push-forced", default="")
     parser.add_argument("--branch", default="")
     parser.add_argument("--repository", default="")
+    parser.add_argument("--pr-number", default="")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     decision = classify_changes(
@@ -231,6 +247,7 @@ def main(argv=None):
         branch=args.branch,
         push_forced=args.push_forced,
         repository=args.repository,
+        pr_number=args.pr_number,
         token=os.getenv("GH_TOKEN"),
     )
     print(decision.reason, file=sys.stderr)

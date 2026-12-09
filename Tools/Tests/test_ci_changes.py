@@ -28,6 +28,30 @@ class CIChangesTests(unittest.TestCase):
         arguments.update(overrides)
         return ci_changes.classify_changes(self.repo.root, **arguments)
 
+    def test_only_the_iteration_pr_can_narrow_a_mixed_diff(self):
+        self.repo.write("Package.swift", "// shared setup")
+        self.repo.write("MrReview/App/Sources/Scene.swift", "// reader")
+        self.repo.commit()
+        iteration = {"repository": "kyleve/Stuff", "pr_number": "714"}
+        result = self.decision(**iteration)
+        self.assertTrue(result.mr_review_only)
+        self.assertFalse(result.skip_validation)
+        self.assertFalse(result.run_boundary_tests)
+        self.assertFalse(result.run_installer_preflight)
+        for override in (
+            {"repository": "another/Stuff"},
+            {"pr_number": "715"},
+            {"pr_number": ""},
+            {"event": "workflow_dispatch"},
+            {"event": "push", "branch": "main"},
+            {"force": True},
+            {"base": ""},
+            {"base": self.repo.git("rev-parse", "HEAD")},
+        ):
+            with self.subTest(override=override):
+                decision = self.decision(**(iteration | override))
+                self.assertFalse(decision.mr_review_only or decision.skip_validation)
+
     def test_review_and_plan_edits_keep_product_checks(self):
         for path in (
             "MrReview/App/Sources/Scene.swift",

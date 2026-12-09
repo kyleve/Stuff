@@ -262,6 +262,10 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertIn('--push-forced "$CI_PUSH_FORCED"', command["run"])
         self.assertIn('--branch "$GITHUB_REF_NAME"', command["run"])
         self.assertIn('--repository "$GITHUB_REPOSITORY"', command["run"])
+        self.assertEqual(
+            command["env"]["CI_PR_NUMBER"], "${{ github.event.pull_request.number }}"
+        )
+        self.assertIn('--pr-number "$CI_PR_NUMBER"', command["run"])
 
     def test_circleci_continues_once_and_inherits_original_parameters(self):
         self.assertTrue(self.setup["setup"])
@@ -277,7 +281,11 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
         self.assertIn("Tools.ci_circleci", job["steps"][-1]["run"]["command"])
-        for key, suffix in (("CI_BASE_SHA", "base.sha"), ("CI_HEAD_SHA", "head.sha")):
+        for key, suffix in (
+            ("CI_BASE_SHA", "base.sha"),
+            ("CI_HEAD_SHA", "head.sha"),
+            ("CI_PR_NUMBER", "number"),
+        ):
             self.assertEqual(
                 job["environment"][key],
                 f"<< pipeline.event.github.pull_request.{suffix} >>",
