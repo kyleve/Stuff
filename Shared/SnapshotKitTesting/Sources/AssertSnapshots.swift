@@ -242,7 +242,7 @@ func environmentRecordMode() -> SnapshotTestingConfiguration.Record? {
 /// Fails fast when the live simulator doesn't match the environment the
 /// reference images were recorded on.
 ///
-/// The snapshot scheme's test action (see `testScheme` in `Project.swift`) pins
+/// The snapshot scheme and individual targets use `TestSuites.swift` to pin
 /// the recording environment via `SNAPSHOT_EXPECTED_SIMULATOR_RUNTIME_VERSION`,
 /// `SNAPSHOT_EXPECTED_SCREEN_SCALE`, and `SNAPSHOT_EXPECTED_TIMEZONE` (the
 /// timezone the scheme's `TZ` variable pins — references bake wall-clock
@@ -297,7 +297,7 @@ private func simulatorMatchesSnapshotExpectations(in hostWindow: UIWindow) -> Bo
             Snapshot simulator mismatch: \(mismatches.joined(separator: "; ")). \
             Every comparison would fail confusingly, so nothing was asserted. Run on the \
             pinned simulator, or update the scheme's SNAPSHOT_EXPECTED_* test environment \
-            variables in Project.swift alongside re-recorded references.
+            variables in Tuist/ProjectDescriptionHelpers/TestSuites.swift alongside re-recorded references.
             """,
         )
         return false

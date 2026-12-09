@@ -75,6 +75,9 @@ Retry requests bypass the failed image URL cache. Reload preserves the selected 
 Run `mise exec -- npm run lint` for Python, TypeScript, Astro, and CSS correctness checks.
 `npm run test:lint` tests representative rule failures. CI runs both commands.
 Browser tests also scan primary surfaces with axe and enforce thumbnail request and decoded-pixel budgets.
+On high-density displays WebKit can use far more GPU memory for card layers than for decoded thumbnails.
+The browser suite checks for blurred badges and active opacity or transform transitions during Fit All and route focus.
+When changing these effects, compare the WebKit GPU process's peak physical footprint at 3× through initial load, Fit All, focus, and zoom.
 A separate 57-screen fixture uses production-scale geometry and thumbnails at 3× pixel density.
 Its regression covers zoom increases, zoom decreases, profile changes, and inspector transitions.
 Real two-touch injection runs in Chromium portrait; WebKit still runs layout, interaction, and accessibility tests.

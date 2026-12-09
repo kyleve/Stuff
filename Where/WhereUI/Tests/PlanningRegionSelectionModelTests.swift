@@ -23,7 +23,7 @@ struct PlanningRegionSelectionModelTests {
         #expect(model.filteredRegions == [nunavut])
         model.searchText = "Canada"
         #expect(model.filteredRegions.isEmpty)
-        #expect(!model.available.contains(.europeanUnion))
+        #expect(model.available.contains(.france))
         #expect(!model.available.contains(.other))
         model.searchText = "  New York \n"
         #expect(model.filteredRegions == [.newYork])

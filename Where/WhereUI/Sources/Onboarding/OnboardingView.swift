@@ -7,8 +7,8 @@ import SwiftUI
 /// First-run onboarding, run as the launch's user-facing gate. A short paged
 /// intro to the passport concept, then picking the primary regions you spend
 /// time in and giving each a look, then confirming whether this device should
-/// record automatically. Enabling it requests background-location permission
-/// here, rather than burying that decision in Settings.
+/// record automatically. A separate step explains background location and
+/// handles permission before setup or a backup restore continues.
 ///
 /// No session exists behind this screen: the gate precedes every step that builds
 /// the user's world. The final choice may prepare and retain the real store solely
@@ -77,7 +77,17 @@ public struct OnboardingView: View {
                     )
                 case .pickRegions: OnboardingRegionSelection(flow: flow)
                 case .customize: OnboardingRegionCustomization(flow: flow)
-                case .location: OnboardingRecordingChoice(flow: flow)
+                case .recording: OnboardingRecordingChoice(flow: flow)
+                case let .locationAccess(step):
+                    OnboardingLocationAccess(
+                        step: step,
+                        isRestoring: flow.restoreSelection.readyImport != nil,
+                        onContinue: {
+                            flow.continueSetup(from: .locationAccess(step), using: model)
+                        },
+                        onBack: { flow.phase = .recording },
+                    )
+                    .disabled(flow.isFinishing || model.isCompletingOnboarding)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -166,7 +176,7 @@ private struct OnboardingRegionCustomization: View {
             RegionCustomizationSteps(
                 draft: flow.selection,
                 onBack: { flow.phase = .pickRegions },
-                onFinish: { flow.phase = .location },
+                onFinish: { flow.phase = .recording },
             ) { region, appearance in
                 RegionAppearanceEditor(
                     region: region,
@@ -356,11 +366,29 @@ struct OnboardingPage: Identifiable {
                     phase: .intro,
                     restoreProgress: .records(0.42),
                 ),
+                phaseSnapshot(name: "LocationAccess", phase: .locationAccess(.request)),
+                whereThemeSnapshot(
+                    name: "LocationReview",
+                    configurations: [SnapshotConfiguration(device: .iPhoneFullContent)],
+                    prepareForCapture: {
+                        await PreviewSupport
+                            .prewarmOnboardingBackground(for: Locale(identifier: "en_US"))
+                    },
+                ) {
+                    OnboardingLocationAccess(
+                        step: .review,
+                        isRestoring: true,
+                        onContinue: {},
+                        onBack: {},
+                    )
+                    .background(OnboardingBackground())
+                    .environment(\.locale, Locale(identifier: "en_US"))
+                },
                 phaseSnapshot(name: "Regions", phase: .pickRegions),
                 phaseSnapshot(name: "Customize", phase: .customize),
                 phaseSnapshot(
                     name: "RecordingOff",
-                    phase: .location,
+                    phase: .recording,
                     discovery: .ready(RecordingOnboardingRecommendation(
                         isEnabled: false,
                         recentRecordingDevice: nil,
@@ -368,7 +396,7 @@ struct OnboardingPage: Identifiable {
                 ),
                 phaseSnapshot(
                     name: "RecordingElsewhere",
-                    phase: .location,
+                    phase: .recording,
                     discovery: .ready(RecordingOnboardingRecommendation(
                         isEnabled: false,
                         recentRecordingDevice: RecordingDevice(
@@ -387,10 +415,10 @@ struct OnboardingPage: Identifiable {
                         ),
                     )),
                 ),
-                phaseSnapshot(name: "RecordingLoading", phase: .location, discovery: .loading),
+                phaseSnapshot(name: "RecordingLoading", phase: .recording, discovery: .loading),
                 phaseSnapshot(
                     name: "RecordingFailure",
-                    phase: .location,
+                    phase: .recording,
                     discovery: .failed(String(localized: .settingsDevicesLoadFailed)),
                 ),
                 onboardingSnapshot(
@@ -514,13 +542,20 @@ struct OnboardingPage: Identifiable {
                             device: .iPhoneFullContent,
                         ),
                     ]
-                case .theme, .location:
+                case .locationAccess:
+                    .fullContentPhoneLightDark + [
+                        SnapshotConfiguration(
+                            dynamicType: .accessibility5,
+                            device: .iPhoneFullContent,
+                        ),
+                    ]
+                case .theme, .recording:
                     .fullContentPhoneLightDark
             }
             return onboardingSnapshot(name: name, configurations: configurations) {
                 let flow = OnboardingFlowModel(
                     gate: LifecycleGateHandle(id: LaunchStepID.onboarding, reason: .userForeground),
-                    installationContext: phase == .location ? unconfirmedPhone : .testing,
+                    installationContext: phase == .recording ? unconfirmedPhone : .testing,
                     startsAtRecordingChoice: false,
                     initialTheme: .standard,
                 )

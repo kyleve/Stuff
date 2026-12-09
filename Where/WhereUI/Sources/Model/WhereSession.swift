@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import PeriscopeCore
 import WhereCore
+import WherePresentation
 
 /// The always-on, logged-in coordinator for the Where app: GPS / permission
 /// state, the launch-time reminder + daily-summary *application*, the widget

@@ -40,6 +40,44 @@ struct RegionAttributionTests {
         #expect(Set(attribution.loadedRegions) == [illinois])
     }
 
+    @Test func changingCountryPicksReclassifiesStoredCoordinates() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let belgium = try #require(Region(rawValue: "be"))
+        let sample = LocationSample(
+            timestamp: Date(timeIntervalSince1970: 1000),
+            coordinate: Coordinate(latitude: 50.85, longitude: 4.35),
+            horizontalAccuracy: 5,
+            source: .gpsSignificantChange,
+            recordingDeviceID: WhereCoreTestSupport.authorID,
+        )
+        let attribution = RegionAttribution(
+            store: store,
+            changes: store.changes(),
+            initial: .shared,
+            trackedIDs: Set(SwiftDataStore.defaultTrackedRegions.map(\.rawValue)),
+        )
+        try await store.perform {
+            try await store.add(sample: sample)
+            try await store.setTrackedRegion(
+                true,
+                region: .france,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
+        }
+        for selected in [true, false, true] {
+            try await store.perform {
+                try await store.setTrackedRegion(
+                    selected,
+                    region: belgium,
+                    changedBy: WhereCoreTestSupport.authorID,
+                )
+            }
+            await attribution.reconcile()
+            #expect(try await store.allSamples() == [sample])
+            #expect(attribution.region(at: sample.coordinate) == (selected ? belgium : .other))
+        }
+    }
+
     @Test func reconcileIsANoOpWhenTheSetIsUnchanged() async throws {
         let store = try SwiftDataStore.inMemory()
         let attribution = RegionAttribution(

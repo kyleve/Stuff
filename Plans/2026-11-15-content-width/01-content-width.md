@@ -2,60 +2,115 @@
 
 - Status: complete
 - Depends on: None
-- Shared context: [Overview](README.md)
+- Shared context: [Requirements, exclusions and delivery](README.md)
 
-## Deliverable
+A person zooming into November on an iPad should see the month expand from
+the tile they tapped. Centering the calendar makes it easier to read, but it
+also moves that tile inward. This step gave four screens a shared column and
+kept the measurements their interactions depend on.
 
-Implement R-01 through R-05 for US-01 and US-02. Preserve exclusions X-01 through X-03 in the overview.
-The main scrolling content defaults to a centered 600-point column, with inherited wide and fluid overrides available to callers.
+## How the column works
 
-## Contracts and existing guards
-
-| Contract | Owner | Guard |
-| --- | --- | --- |
-| Authored dimensions belong to the stylesheet. | WhereUI shared presentation contract | `WhereStylesheetTests` |
-| Navigation state stays above adaptive branches. | WhereUI Primary contract | `LocationsViewTestsDuo`, `YearViewTests` |
-| Calendar targets and transition measurements preserve scroll state. | WhereUI Year contract | `CalendarContentViewTests`, `CalendarZoomTransitionStateTests` |
-| Eager content measurement supplies actual calendar and Timeline heights. | WhereUI Year contract | Calendar and Timeline snapshot suites |
-| Screen matrices use production fixtures and explicit readiness. | SnapshotKit and WhereUI test contracts | `WhereUISnapshotTests` |
-
-Applicable guidance: root and Where contracts, WhereUI Shared/Primary/Year/test contracts, building-ui, swiftui-pro, running-tests, and swift-testing-pro.
-Documentation follows the repository documentation contract and simple-english.
-
-## Architecture sketch
+An ancestor can choose a width for its descendants. Each screen then
+decides where that width takes effect. This separation lets authors keep
+their own scrollers while giving readers the same column across screens
+([US-01, US-02 and R-01 through R-05](README.md#user-stories-and-requirements)).
+[X-01 through X-03](README.md#exclusions) kept the basic modifier small.
 
 ```swift
-// Proposed internal interfaces. Existing navigation and scroll views remain owners.
-enum WhereContentWidth { case regular, wide, fluid }
-extension View {
-    func whereContentWidth(_ width: WhereContentWidth) -> some View
-    func whereContentRoot() -> some View
+// Example using the internal modifiers that landed.
+ScrollView {
+    months
+        .padding()
+        .whereContentRoot()
 }
+.whereContentWidth(.wide)
 ```
 
-The width modifier writes an environment value. The root modifier reads that value and resolves the limit from `WhereStylesheet.contentRoot`.
-An inner frame accepts the available width up to the limit. An outer frame fills the available width and centers the inner frame.
-The environment changes no model, persistence, asynchronous operation, or lifetime ownership. A separate data-flow diagram is unnecessary for these two view modifiers.
-The outer root marks its descendants through a private environment value. An inner root asserts in debug and passes through in release.
+[`whereContentWidth`](../../Where/WhereUI/Sources/Shared/WhereContentWidth.swift)
+writes an environment value. In this example the nearest override selects
+900 points. Omitting it inherits the surrounding choice, which defaults to
+600. Fluid takes the available width.
 
-## Steps
+[`whereContentRoot`](../../Where/WhereUI/Sources/Shared/WhereContentRoot.swift)
+applies two frames. The inner frame caps the already padded months at the
+stylesheet limit. The outer frame fills the pane and centers them. Updating
+the limit leaves the scroll view mounted, so a reader can resize a window
+without losing their place.
 
-1. Add the width policy, private root modifier, stylesheet style, usage documentation, and focused hosted coverage. Verify and commit this groundwork.
-2. Apply the modifier to the selected screen content and Timeline ribbon. Extend calendar and snapshot coverage, verify, and commit the rollout.
+A second root inside the first could silently narrow content again. During
+implementation the user asked us to catch this mistake (Q-06). The outer
+root marks its descendants. An inner root reports an assertion in debug
+and passes its content through in release. Siblings can each have a root.
+Overriding a width alone never counts as starting one.
+
+## What each screen needed
+
+Calendar records its measurement anchor **outside** the column. For example,
+a centered 600-point column in a 1,210-point viewport starts 305 points from
+the left. Measuring from the column would lose those 305 points when placing
+the zoom overlay. [CalendarContentViewTests](../../Where/WhereUI/Tests/CalendarContentViewTests.swift)
+compares the measured November frame with its rendered accessibility frame,
+including the horizontal origin. It exercises widths of 402 and 1,210 points,
+resizes with the month mounted and covers both motion settings. Existing
+checks cover returning to the estimate and restoring scroll targets.
+
+Timeline kept its eager measurement of the year and rows. When the year
+ribbon stays pinned, it gets a sibling root with the same horizontal padding
+as the scrolling rows. This keeps their edges aligned even though they
+scroll differently. Embedded Timeline excerpts kept their existing layout.
+
+[Elsewhere's list](../../Where/WhereUI/Sources/Elsewhere/ElsewhereRegionList.swift),
+[Locations cards](../../Where/WhereUI/Sources/Primary/LocationsCardsView.swift)
+and [Locations states](../../Where/WhereUI/Sources/Primary/LocationsScreen.swift)
+could apply the modifier directly inside their scrollers. Navigation and
+selection stayed above the adaptive branches. The links point to the
+current views after later extractions. At merge, Calendar and Timeline
+placed their roots in `CalendarContentView` and `PresenceTimelineList`.
+
+## Execution record
+
+On November 15, 2026, work began in a clean checkout of the
+[reviewed base](README.md#initial-plan-review) with Xcode 27.2. Symbol lint
+found six existing raw symbols in SnapshotKitTesting's rendering fixtures.
+The separate prerequisite `7439e2312` used the existing SFSafeSymbols
+dependency for the same icons. Giving a nested observable fixture file
+scope also let its generated extension compile.
+
+The modifier and stylesheet landed on the branch in `5da5c805f`.
+[WhereContentRootTests](../../Where/WhereUI/Tests/WhereContentRootTests.swift)
+hosts three siblings in a 1,200-point viewport. One follows the inherited
+policy and two override it. After resizing to 320 points, all three fit.
+The test checks the same native scroller and offset throughout.
+
+| Check at this stage | Result |
+| --- | --- |
+| Focused `WhereContentRootTests`, `WhereStylesheetTests` and `SnapshotImageRenderingTests` | 53 passed with `./test --no-generate` and one `--only` selection per suite. |
+| First broad rollout | Two of 715 tests failed because new snapshot names collided in the Flyover catalog. We gave cases distinct names, stopped the old image run and rebuilt. |
+| Rebuilt rollout | All 715 tests in 153 suites passed. Fourteen image tests identified 18 new references and 73 differences. |
+| After integrating `ff3f9ec8` | Main added a dark landscape Device Layout Lab case. Its Calendar needed the same update, bringing the changed references to 74. |
+
+Image review covered narrow phones, landscape tablets, Duo, large text,
+both themes and the surrounding app screens. It confirmed the wide columns,
+full-width backgrounds and aligned ribbons. Some narrow Locations captures
+also shifted one card vertically by one pixel. Top alignment did not remove
+the shift. The user accepted that rounding difference (Q-07), so we stopped
+a comparison with the old Locations and Timeline source, restored the
+working source and kept the two frames. We recorded the reviewed changes
+and asserted them separately.
+
+Independent review covered the groundwork and rollout from `2193072f6`
+through `5da5c805f` plus the pending screen changes, then checked integration
+against `ff3f9ec8`. It found no remaining actionable issue. At this stage
+review of the nesting paths was limited to source. [Step 02](02-screen-roots.md)
+added a way to exercise the fallback.
 
 ## Acceptance and verification
 
-- Verify 600-point, 900-point, and fluid layouts in narrow and wide containers.
-- Verify inherited and nested policies, sibling isolation, and policy changes with retained state.
-- Verify centered Calendar tile positions, zoom, forecast anchors, and resize restoration.
-- Verify landscape iPad, Duo, narrow iPhone, large text, and both themes through production screen snapshots.
-- Run the complete `WhereUITests` bundle and the affected image suites through `./test --review`.
-  Image coverage includes Calendar, Elsewhere, Locations, Timeline, Year, MainTabs, RootView, DeviceLayoutLab, EstimatedTimeFeatures, and PlacesYearFeatures.
-- Inspect changed images before recording intentional updates. Run a separate `--record never` assertion pass.
-- Run `./swiftformat --lint` and `./sf-symbols --lint`.
-- Review the complete branch diff, push, open the PR, and publish representative screen snapshots through github-workflow.
-
-The final assertion selection is:
+The following historical selection passed at the initial delivery
+`3b467e91d4cdf4583d62b4f3614c9716a0a8a1ad`. It ran 717 WhereUI tests in
+153 suites and 14 image tests covering 325 captures in ten suites. Swift
+formatting, typed-symbol lint, architecture and default host checks passed.
 
 ```sh
 ./test --no-generate --only WhereUITests \
@@ -72,47 +127,17 @@ The final assertion selection is:
   --record never --review --timings
 ```
 
-## Recovery
+## Outcome
 
-Retain the branch and completed commits. Rebuild after source changes. Reuse test products only when they contain the current source.
-Record only the intended snapshot changes after visual review.
-
-## Progress
-
-- [x] Implement and verify the modifier groundwork.
-- [x] Integrate and verify the main screens.
-- [x] Review and publish the completed work.
-
-## Execution record
-
-- 2026-11-15: Confirmed a clean checkout and Xcode 27.2. Created `codex/content-width` from the reviewed source revision.
-- 2026-11-15: Added both modifiers, inherited width policies, stylesheet limits, hosted layout coverage, and usage documentation.
-- The first build found a private nested observable test type that its generated extension could not access. File scope access corrected the test fixture.
-- `./test --no-generate --only WhereUITests/WhereContentRootTests --only WhereUITests/WhereStylesheetTests --only SnapshotKitTestingTests/SnapshotImageRenderingTests` passed 53 tests. Architecture and default host checks passed.
-- `./swiftformat --lint` and `./sf-symbols --lint` passed. The symbol check first found six pre-existing raw symbols in `SnapshotImageRenderingTests`. Typed replacements use its existing SFSafeSymbols dependency and preserve the icons. This repair has a separate prerequisite commit.
-- Groundwork review found no remaining actionable issue. The hosted test verifies inherited, overridden, fluid, and narrow widths while retaining the same scroll view and offset. Screen integration and image verification remain pending.
-- The first broad rollout run completed 715 Swift Testing tests with two failures in the Flyover catalog. New snapshot names collided across themes and configurations. Unique case names correct those failures. The old snapshot run was interrupted after this source change, before reference review.
-- The user added R-05 during implementation. The modifier now marks its descendants, asserts on nesting in debug, and passes inner content through in release. Sibling roots and width overrides retain their behavior.
-- The Calendar test now compares its overlay measurement with the rendered month's horizontal frame. This directly guards the full-width content anchor.
-- The rebuilt run selects all WhereUI unit tests and the ten affected image suites. This covers changed screens, their composition owners, and the unchanged Timeline excerpts without rerunning unrelated screen images.
-- A fresh independent review covered the complete diff from `2193072f6` through `5da5c805f` plus the uncommitted rollout. It found no actionable source issue. Nesting behavior has source review; a debug trap and optimized release fallback were not exercised directly.
-- The rebuilt complete WhereUI run passed 715 tests in 153 suites. The ten affected image suites completed 14 tests. They identified 18 new references and 73 differing existing references.
-- Visual review confirmed the intended wide columns, both themes, full-width backgrounds and chrome, and aligned Timeline ribbons. It also found a one-pixel vertical shift in several narrow Locations captures. Pixel comparison isolated the shift to one card. A top-alignment experiment did not remove it and was reverted. A controlled comparison with the previous Locations and Timeline source is running before reference updates.
-- The user accepted one-pixel SwiftUI rounding differences. The baseline comparison was stopped, its temporary source changes were restored, and the original two-frame modifier was retained. Reference updates include the reviewed rounding differences.
-- The record pass updated exactly the 73 reviewed existing references. The 18 new references were also reviewed. Main then advanced to `ff3f9ec8` with Device Layout Lab appearance coverage. Its disjoint changes merged without conflicts before the final assertion pass. The new dark landscape reference requires the same width update.
-- The merged Lab check found only the expected dark landscape reference failure. Its before/after image shows the centered Calendar column with full-width chrome and background. Independent review against `ff3f9ec8` found no logical integration issue.
-- The integrated revision passed all 717 WhereUI tests. Final Swift formatting, typed-symbol lint, architecture, and host checks passed. The final image assertion pass uses recording disabled.
-- Final assertions passed on Xcode 27.2: 717 tests in 153 WhereUI suites, plus 14 image tests in 10 suites covering 325 captures. Recording was disabled. The final image set adds 18 landscape captures and updates 74 existing references, including the merged dark Lab capture.
-- Published source revision `3b467e91d4cdf4583d62b4f3614c9716a0a8a1ad` and opened [PR #506](https://github.com/kyleve/Stuff/pull/506) ready for review. Four screen comments show representative landscape captures. A fifth comment records the nested-root validation limit.
-- GitHub's rendered HTML contains the six expected images across the PR and screen comments. All six published PNG files match their reviewed Git LFS references. Local browser use is disabled in Work settings, so publication verification used the GitHub API and downloaded image bytes.
-- [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies) is In Review with the PR and validation evidence. Remote CI was still running at publication. Local acceptance checks passed.
+The team opened [PR #506](https://github.com/kyleve/Stuff/pull/506) and
+updated [STU-331](https://linear.app/kve/issue/STU-331/center-main-screen-content-with-inherited-width-policies).
+Four screen comments illustrated the change and another recorded the
+nesting limitation. With browser inspection unavailable, the reviewer
+checked GitHub's rendered markup and matched all six published PNGs to the
+reviewed Git LFS files.
 
 ## Resume point
 
-Implementation and publication are complete. PR #506 awaits review. The Linear issue remains In Review until merge and acceptance verification.
-
-## Outcome
-
-Completed and published in [PR #506](https://github.com/kyleve/Stuff/pull/506).
-The approved width policies and main-screen rollout passed the recorded acceptance checks.
-The nested-root debug trap and optimized release fallback retain the source-review limitation recorded above.
+This step merged with the rest of #506. [Step 02](02-screen-roots.md)
+explains why review removed all 18 newly added landscape references while
+keeping the width behavior.

@@ -3,6 +3,7 @@ import RegionKit
 import SFSafeSymbols
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// A stay's destination and separately labeled arrival/departure windows.
 struct PlannedStaySummaryRow: View {

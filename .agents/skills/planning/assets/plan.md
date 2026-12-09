@@ -10,7 +10,7 @@
 
 ## Deliverable
 
-[Describe the observable result of this plan and its scope.]
+[Explain the problem this step solves, how it fits into the larger change and what someone will be able to observe when it works.]
 
 ## Experiment design
 
@@ -24,18 +24,13 @@
 
 <!-- Put experiment completion criteria in Acceptance and verification. A negative result can satisfy them. -->
 
-## User stories and requirements
+## How it works
 
-| Story | Requirement | Behavior delivered by this plan |
-| --- | --- | --- |
-| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Concrete part of the requirement implemented here] |
+[Walk through a representative case from the user's point of view. Show what happens when something goes wrong. For a small change, combine this with the deliverable.]
 
-<!-- Link shared definitions. Add new series requirements to the overview before using them here. -->
+### [A question the reviewer needs to decide]
 
-## Not required and explicitly avoided
-
-[Link applicable X-IDs from the overview and state any boundaries specific to this deliverable.]
-[Distinguish unnecessary capabilities from prohibited implementation approaches. Do not treat either category as future work.]
+[Explain the choice, its consequences and why it fits. Say what is settled and what remains open. Include constraints that affect the decision here. Repeat for other important choices.]
 
 ## Context and constraints
 
@@ -49,8 +44,13 @@
 
 ## Steps
 
-1. [Concrete change with affected files, requirement IDs, and expected behavior.]
-2. [Next change, including documentation or integration needed for this deliverable.]
+<!-- A short sequence can be a numbered list. For substantial steps use a heading like the one below for each step. -->
+
+### 1. [Name the change or the question this step resolves]
+
+[Explain the situation that motivates the change and why this approach fits. Show how a tricky case should play out.]
+
+[Describe what to change, where it belongs and how to check the result. Cover integration and documentation where relevant. Map the work to IDs in the reference tables below.]
 
 ## Acceptance and verification
 
@@ -62,6 +62,19 @@
 ## Recovery
 
 [Describe how to detect partial completion and safely continue or recover. Write Not applicable for steps without partial-state risk.]
+
+## User stories and requirements
+
+| Story | Requirement | Behavior delivered by this plan |
+| --- | --- | --- |
+| [US-01](README.md#user-stories) | [R-01](README.md#requirements) | [Concrete part of the requirement implemented here] |
+
+<!-- Link shared definitions. Add new series requirements to the overview before using them here. -->
+
+## Not required and explicitly avoided
+
+[Link applicable X-IDs from the overview and state any boundaries specific to this deliverable.]
+[Distinguish unnecessary capabilities from prohibited implementation approaches. Do not treat either category as future work.]
 
 ## Decisions and revisions
 

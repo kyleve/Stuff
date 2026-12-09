@@ -4,55 +4,62 @@
 - Depends on: None
 - Shared context: [Overview](README.md)
 
-## Deliverable
+A person looking for **Find issues now** used to open **Alerts & Data Resolution**.
+Someone who only wanted to turn off **Issue alerts** opened the same page.
+Adding another notification there would make the distinction even harder to see.
+This step gave each task a destination before [arrival notifications](03-arrival-notifications.md) joined Alerts.
 
-Settings shows **Alerts** followed immediately by **Data resolution**. The latter owns the GPS drift threshold and **Find issues now**. **Data** and **Privacy & Diagnostics** appear together immediately above **Explore Features**. This step can ship independently.
+## Where the controls went
 
-## Requirements and boundaries
+| Task | Destination in [#624](https://github.com/kyleve/Stuff/pull/624) |
+| --- | --- |
+| Change daily reminders, summaries or Issue alerts | [Alerts](../../Where/WhereUI/Sources/Settings/AlertsSettingsView.swift) |
+| Adjust GPS drift tolerance or scan for issues | [Data resolution](../../Where/WhereUI/Sources/Settings/DataResolutionSettingsView.swift), immediately below Alerts |
+| Manage storage or review diagnostics | Data, then Privacy & Diagnostics, directly above Explore Features |
 
-Implements [US-03, R-05 and R-06](README.md#requirements). [X-03](README.md#scope-boundaries) covers existing alerts, scan behavior and unrelated Settings rows. The welcome picker and arrival toggle belong to subsequent steps.
+The [Settings catalog](../../Where/WhereUI/Sources/Settings/SettingsSearch.swift) already described list order, searchable rows and which groups a build or demo can show.
+Registering the new page there let the [destination builder](../../Where/WhereUI/Sources/Settings/SettingsDestinationView.swift) push the same view from either entry point in [Settings](../../Where/WhereUI/Sources/Settings/SettingsView.swift).
+Search also passes the row to focus.
+The change preserved the visibility rules for App Updates and demo data, and the position of About.
 
-## Design
+Explore Features links and Flyover now lead to the same pages.
+This delivered US-03 and the navigation part of [R-05 and R-06](README.md#requirements) under [X-03](README.md#scope-boundaries).
+See the [Settings contracts](../../Where/WhereUI/Sources/Settings/AGENTS.md) for routing and the [UI guidance](../../.agents/skills/building-ui/SKILL.md) for snapshots.
 
-The existing [section order and search catalog](../../Where/WhereUI/Sources/Settings/SettingsSearch.swift) drive the root list and typed search results. The [destination builder](../../Where/WhereUI/Sources/Settings/SettingsDestinationView.swift) consumes their routes. Add one pushed destination and move the two scan sections intact from [AlertsSettingsView](../../Where/WhereUI/Sources/Settings/AlertsSettingsView.swift).
+## Why the scan result moved with the button
 
-```mermaid
-flowchart LR
-    List["Settings list or search (existing)"] --> Route["SettingsRoute and typed focus (existing)"]
-    Route --> Alerts["Alerts (renamed)"]
-    Route --> Resolution["Data resolution (new page)"]
-    Resolution --> Scan["Drift threshold and manual scan (existing)"]
-```
+Suppose a scan reports three issues and the traveler then changes the drift threshold.
+Leaving “three” on screen would imply the new threshold produced that count.
+A slow scan could even put the old result back after it had disappeared.
 
-```swift
-// Proposed routing through the existing Settings catalog and destination switch.
-case .alerts: AlertsSettingsView(/* existing notification controls and focus */)
-case .dataResolution: DataResolutionSettingsView(report: report, focus: route.focus)
-// Root ordering: notifications [.alerts, .dataResolution], display, storage, exploreFeatures.
-```
+[FindIssuesSection](../../Where/WhereUI/Sources/Settings/FindIssuesSection.swift) keeps the year and threshold with each request.
+Changing either clears the displayed result.
+Only the matching request can finish the local progress indicator and show a count or failure.
+The button stays disabled while that scan runs.
+The shared report still refreshes the Resolve badge if the traveler leaves Settings.
 
-## Steps
-
-1. Add the destination, title, localized search items, icon and exhaustive routing. Put the destination directly after Alerts in the notifications group. Move the whole storage group above Explore Features. Preserve eligible App Updates, demo visibility and About ordering.
-2. Move the drift threshold, force-scan action and scan-result state together. Preserve the progress/disabled state, selected-year and threshold invalidation, failure handling and Resolve badge refresh. Keep daily reminders, daily summaries and **Issue alerts** on Alerts. Rename the old combined title and route search terms such as “GPS” and “Find issues” to the right page and focused row.
-3. Update Settings destinations in Flyover and relevant feature-guide links/copy. Update the module README. Register production snapshots for the two pushed destinations and refresh affected root and search expectations. Use the [Settings contracts](../../Where/WhereUI/Sources/Settings/AGENTS.md) and [UI guidance](../../.agents/skills/building-ui/SKILL.md).
+[PR #636](https://github.com/kyleve/Stuff/pull/636) later put **Flight banner duration** between the threshold and the scan.
+At `e7f6b738b` the page has all three controls.
+Banner duration has no bearing on which issues the scan finds.
 
 ## Acceptance and verification
 
-Run from the repository root.
+The November 29 checks ran on iPhone 17 with iOS 27.2.
+Independent review checked both routes and their callers.
+Branch commit `6fe97c6b2` included 36 new or updated image references.
 
-| Check | Evidence required |
+| Check | Recorded result |
 | --- | --- |
-| `./test --only WhereUITests/SettingsSearchTests --only WhereUITests/AlertsSettingsViewTests --only WhereUITests/WhereFlyoverCatalogTests` plus the new Data resolution suite | Each destination appears once. Alerts and Data resolution are adjacent. Both storage rows precede Explore Features. Search finds each moved control at its new destination. Builds and demo states retain their existing visibility. |
-| Open Settings directly and through search in a real app session with fixture data | Open each new route and go back. Change the drift threshold, run Find issues, then change the year or threshold. Verify the result clears, the badge refreshes and Issue alerts still opens the notification control. |
-| `./test WhereUISnapshotTests` and `./xcstrings --lint` | Inspect the root and both destinations at phone size and large Dynamic Type. Check titles, labels, grouping and the reachability of the scan button. |
+| Focused `./test --only` runs | 27 tests passed across Settings search, Alerts, Data resolution, Flyover and the Insights & Accuracy guide. [Search tests](../../Where/WhereUI/Tests/SettingsSearchTests.swift) check ordering, visibility and focus. |
+| Mounted navigation and scan | Tests opened the new page and Issue alerts. The [scan test](../../Where/WhereUI/Tests/DataResolutionSettingsViewTests.swift) matched the badge and checked that changing the threshold removed the result. It reads the current VoiceOver hierarchy because a recycled form cell can retain old text. |
+| Snapshots with `--record never --review` | Six tests compared 85 images across Alerts, Data resolution, Settings, Insights & Accuracy and MainTabs. Review covered both themes, large type and adaptive layouts. |
+| Catalog and host checks | `./xcstrings --lint` passed all nine catalogs. SF Symbols, host checks and architecture enforcement also passed. |
 
-## Recovery, progress and resume
+One adaptive MainTabs capture at accessibility size AX5 still showed the old title near the bottom.
+The difference fit within the image tolerance.
+Visual review caught it, and all 59 MainTabs captures passed after refreshing that reference.
 
-A partially moved search item is detectable through catalog uniqueness and focus tests. Move its registration and row focus together before recording snapshots. Check outgoing feature-guide and Flyover routes before committing.
-
-- [x] Move routes, controls, searchable rows, Flyover links and localized copy.
-- [x] Verify search and runtime navigation. On November 29, 2026, 27 tests in `SettingsSearchTests`, `AlertsSettingsViewTests`, `DataResolutionSettingsViewTests`, `WhereFlyoverCatalogTests` and `InsightsAccuracyFeaturesViewTests` passed on iPhone 17, iOS 27.2. The mounted tests opened the Data resolution and Issue alerts routes, activated Find issues, compared the displayed count with the report badge, and verified the previous result disappeared after a threshold change. The result records the year and threshold that produced it. The assertion reads the current VoiceOver hierarchy so recycled Form cells cannot masquerade as visible content.
-- [x] `./xcstrings --lint` verified all nine catalogs. SF Symbol lint, host checks and architecture enforcement passed. The integration uses the existing typed route and Settings section groups.
-- [x] Verify 85 image references across `AlertsSettingsViewSnapshotTests`, `DataResolutionSettingsViewSnapshotTests`, `SettingsViewSnapshotTests`, `InsightsAccuracyFeaturesViewSnapshotTests` and `MainTabsSnapshotTests`. The six selected tests passed with `--record never --review`. The review identified the old combined Alerts title at the bottom of one adaptive AX5 image within its pixel tolerance. Refreshing that reference and repeating the 59 MainTabs captures passed. Thirty-six new or updated references cover the affected screens. Inspection included light, dark, large type and adaptive layouts.
-- [x] Independent review checked the new routes and their callers. Commit `6fe97c6b2` publishes the Settings changes and the 36 image references on [PR #624](https://github.com/kyleve/Stuff/pull/624).
+The [merged PR](https://github.com/kyleve/Stuff/pull/624) also made the accessibility captures use the app's destination registration.
+That exposed 13 guide links as buttons.
+The [combined verification record](03-arrival-notifications.md#what-the-merged-pr-verified) includes those later checks.
+No navigation work remains in this step.

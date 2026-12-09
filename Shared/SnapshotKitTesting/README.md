@@ -319,11 +319,11 @@ emits one timing line that includes time spent on failed attempts.
 
 - Runs in a hosted test bundle (needs a host app window. in this repo that's
   `StuffTestHost`, reached via `TestHostSupport`).
-- Device/OS-pinned: reference images are captured on a fixed simulator (this
-  repo's CI uses the defaults and runtime pins in `Project.swift` and `test`).
-- Timezone-pinned: references bake wall-clock dates/times into pixels, so the
-  snapshot scheme pins `TZ` (and the runner verifies it via
-  `SNAPSHOT_EXPECTED_TIMEZONE`) — see `testScheme` in `Project.swift`.
+- Capture references on the simulator selected by `./test`.
+  The snapshot targets and aggregate scheme share runtime, scale, and timezone
+  settings from [TestSuites.swift](../../Tuist/ProjectDescriptionHelpers/TestSuites.swift).
+  References include wall-clock times, so the scheme sets `TZ` and the runner checks
+  the process timezone against `SNAPSHOT_EXPECTED_TIMEZONE`.
 
 ## Component comparison sheets
 

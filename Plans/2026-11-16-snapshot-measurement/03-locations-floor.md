@@ -1,63 +1,47 @@
 # 03 — Remeasure the prepared Locations capture floor
 
 - Status: complete
-- Depends on: None; the simulator run is sequenced after plan 02's focused check.
-- Shared context: [Overview](README.md)
+- Depends on: None. The original outline listed [plan 02](02-synchronous-measurement.md) because its run needed to finish on the shared simulator first.
+- Shared scope: [US-01, requirements and exclusions](README.md#what-counted-as-an-improvement)
 
-## Deliverable and requirements
+Locations used a one-second minimum wait before accepting stable pixels. The suite spent 64.266 of its 78.297 capture seconds settling. After [PR #511](https://github.com/kyleve/Stuff/pull/511) began preparing artwork explicitly, we could test a shorter minimum for the 37 of 54 captures that used `LocationsView.artworkSnapshot`.
 
-Remeasure the prepared Locations cases on Xcode 27.2 / iOS 27.2 and retain a smaller floor only if repeated captures preserve their output.
-This addresses US-01 and R-01–R-04, with X-01–X-03 unchanged.
-The baseline `LocationsViewSnapshotTests` has 54 captures, 78.297s capture time, and 64.266s final settling.
+## What could still change after the first frame?
 
-## Readiness evidence
+**Counts and ranks.** A card can animate from a previously saved count. The fixture supplied its report up front and started with fresh in-memory preferences. With no saved count, the [presentation model](https://github.com/kyleve/Stuff/blob/0312c629439cc4e6f3cf8ab31bdf344078b63b7d/Where/WhereUI/Sources/Primary/LocationCardsPresentationModel.swift) already showed the current value. Later reconciliation saved the same value. Reusing that model and its preferences across configurations therefore introduced no new count or rank transition.
 
-`artworkSnapshot` seeds the report and awaits all three outline resolutions before capture settling.
-`PreviewSupport.previewPreferences()` creates fresh in-memory preferences. The first card presentation uses current counts when no saved count exists.
-Its later reconciliation persists those same counts; it does not introduce a late fixture count or rank transition.
-The same model/preferences remain consistent across the case's configurations.
-Native glass remains asynchronous and still needs a measured floor plus the unchanged pixel proof.
+**Artwork.** A missing outline can leave a fallback symbol on screen long enough to look stable. The helper waited for the small, medium and micro paths for each relevant region. The cache kept them available when the accessibility renderer moved the content into its own hierarchy.
 
-## Experiment and design
+**Native controls.** Glass could still change after the app finished its work. We kept `.settledAtLeast` and changed only the minimum duration. For at least 120 milliseconds, the renderer still compared samples to the first image in the window. A slow fade can look unchanged between neighboring frames and still drift away from that first image. The minimum number of matches, timeouts and inset correction stayed intact.
 
-Only `LocationsView.artworkSnapshot` is selected. Cases outside that helper keep their existing floors.
-Try 0.5s first, then 0.25s if the first candidate passes. Both remain `.settledAtLeast`, retaining the second accessibility parse.
-Keep the 120ms anchored pixel proof, minimum matching passes, capture timeouts, inset reconciliation, and reference comparison unchanged.
-No production architecture or data flow changes: an existing fixture duration is remeasured after PR #511 added explicit preparation.
+That choice also mattered for accessibility. Moving the view during the first annotation pass can start more native drawing. The raised minimum tells the renderer to wait again and parse a second time for the actual image.
 
-## Steps
+## How we chose a quarter second
 
-1. Change the helper's floor from 1.0s to the first candidate and run all Locations snapshots with timings and review.
-2. Compare capture identities, pixel dimensions, references, and drift with the parent profile. Inspect materially different diagnostics.
-3. If supported, try the second candidate. If it fails, restore the proven first value; if both fail, restore 1.0s.
-4. Repeat the selected candidate in a separate simulator test invocation. Require no capture failures or retries.
-5. Run full image coverage at the stack tip and retain the dated measurements beside the declaration and in this plan.
-6. Review independently and publish above PR #511. A negative result is valid evidence and stays in STU-121.
+On November 16 we tried half a second first. Only a passing result would justify trying a quarter second. We would keep the longer proven value if a shorter one changed the image or size, or return to one second if neither worked. We also required a separate repeat of the selected value.
 
-## Acceptance and verification
+| Run on Xcode 27.2 and iOS 27.2 | Minimum for prepared cases | Final settling across all 54 captures |
+| --- | ---: | ---: |
+| #511 full suite | 1.00 s | 64.266 s |
+| First focused run | 0.50 s | 43.449 s |
+| Second focused run | 0.25 s | 35.819 s |
+| Separate repeat | 0.25 s | 35.585 s |
+| #512 full suite | 0.25 s | 35.451 s |
 
-From the repository root, use `./test --no-generate --only WhereUISnapshotTests/LocationsViewSnapshotTests --timings --review --record never` for each candidate and its repetition.
-Full integration uses `./test --no-generate --snapshots --timings --record never`.
-Require all 54 focused captures and the full suite to pass unchanged references, with matching identities/dimensions and no retries.
-Raw diagnostic byte differences need comparison with the parent; normal thresholds are never widened.
-The retained value must save measurable settling time. Keep this result specific to the pinned toolchain and prepared fixtures.
+Each candidate passed all 54 captures. The quarter-second run and repeat needed no retries. The two larger pixel differences matched successful baseline CI job 4413 exactly. The repeat passed all three tests with matching identities, dimensions and tile counts. We kept the original references and thresholds.
 
-## Recovery
+The focused runs used the command below. The repeat added `--no-build` in a separate invocation.
 
-Restore only the helper's previous duration if either sizing or output is unreliable. Do not record new references.
-Keep untouched cases and production card reconciliation unchanged.
+```sh
+./test --no-generate --skip-host-tests \
+  --only WhereUISnapshotTests/LocationsViewSnapshotTests \
+  --timings --review --record never
+```
 
-## Review and progress
+In the [matched full runs](README.md#outcome), total Locations capture time fell from 78.297 to 49.481 seconds. That saved **28.816 seconds** while the other 17 captures kept their policies. The repeated evidence resolved Q-03 for this helper on the measured runtime. [PR #512](https://github.com/kyleve/Stuff/pull/512) shipped the change and left other candidates to [STU-121](https://linear.app/kve/issue/STU-121).
 
-- 2026-11-16: Reviewed fixture readiness, fresh preferences, delayed reconciliation, native chrome contracts, bounded candidates, and validation at parent `f4e3b4c8c`.
-- Q-03 resolved to a bounded toolchain remeasurement of explicitly prepared cases. The candidate required the focused and repeated checks recorded below.
-- The prior outline listed plan 02 as a dependency only for simulator serialization. The implementations are independent; sequencing remains explicit without a publication dependency.
-- The 0.5s candidate passed all 54 captures with 43.449s settling, versus 64.266s at the parent.
-- The 0.25s candidate passed all 54 captures with 35.819s settling and zero retries. All identities and pixel counts match the parent. The two larger byte-difference rows exactly match baseline CI job 4413; no reference changed.
-- The separate 0.25s repetition passed 3 tests and all 54 captures, with 35.585s settling and no retries. Identities, dimensions, and tile counts match. Only 37 of 54 captures use the changed helper.
-- Full integration passes all 76 tests and 938 captures with no retries. Locations capture time is 49.481s, versus 78.297s at the parent; final settling is 35.451s. Capture identities, dimensions, sizing, and tile counts match.
-- Independent review found no actionable issues in the source or repeated diagnostic evidence. Published in [PR #512](https://github.com/kyleve/Stuff/pull/512); additional floor candidates remain in STU-121.
+## Where the minimum still applies
 
-## Resume point
+This step is complete. At `e7f6b738b`, [LocationsView](../../Where/WhereUI/Sources/Primary/LocationsView.swift) still uses 0.25 seconds for prepared artwork. The [suite](../../Where/WhereUI/SnapshotTests/LocationsViewSnapshotTests.swift) separately gives adaptive loading states a full second. The original 37-of-54 split describes the measured suite.
 
-Complete: [PR #512](https://github.com/kyleve/Stuff/pull/512). The smaller floor remains specific to prepared fixtures on the measured runtime.
+The suite now requests `.afterMeasurement` for the provider. The [renderer](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) keeps the standard path for cases with explicit minimums or preparation hooks, so prepared cards still wait and annotated captures still parse twice. Remeasure if the simulator changes how native controls draw, or if the fixture starts with saved counts or artwork that can arrive later.

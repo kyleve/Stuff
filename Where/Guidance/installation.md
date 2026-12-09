@@ -13,7 +13,7 @@ DEBUG-only developer surfaces survive at near-Release speed. Pass
 `./Where/archive` exports the same optimized Development audience for ad hoc
 distribution. [DISTRIBUTION.md](../DISTRIBUTION.md) owns account setup and operation.
 Keep CI profile overrides scoped to the Development device configuration in
-`Project.swift`; validate all three profiles against generated target settings
+`Apps/Project.swift`; validate all three profiles against generated target settings
 before archiving. Sign the app and extensions during archive, not only export.
 Shared publication rules live in [Tools/InstallerKit/AGENTS.md](../../Tools/InstallerKit/AGENTS.md#publication).
 Where's archive and signing guards are `Tools/Tests/test_signing_profiles.py`,

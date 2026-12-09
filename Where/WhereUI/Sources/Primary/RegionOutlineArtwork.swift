@@ -35,13 +35,15 @@ struct RegionOutlineArtwork: View {
             }
         }
         .overlay {
-            RegionLocationConstellation(
-                path: path,
-                points: constellationPoints,
-                tint: tint,
-                artworkStyle: style,
-                style: constellationStyle,
-            )
+            if !constellationPoints.isEmpty {
+                RegionLocationConstellation(
+                    path: path,
+                    points: constellationPoints,
+                    tint: tint,
+                    artworkStyle: style,
+                    style: constellationStyle,
+                )
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

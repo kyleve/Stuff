@@ -1,20 +1,31 @@
 # 04. Seed demo lifecycle tests in early January
 
-Status: complete. Published in [PR 553](https://github.com/kyleve/Stuff/pull/553). The owner approved this measured change on November 20. Reviewed against main `9dd17d9b5`, including [the completed demo journal change](01-demo-journal-batch.md).
+A [test that checks whether demo logs leak into the real store](../../Where/WhereUI/Tests/DemoModeTests.swift) used to get slower as the year went on. The demo builds a history from January 1 through the model's current date. By November, even a test that only needed two isolated stores paid to generate nearly a year of travel.
 
-## Outcome and verification
+Status: complete. [PR 553](https://github.com/kyleve/Stuff/pull/553) merged as `3d33d33f6` ([STU-340](https://linear.app/kve/issue/STU-340)). The owner selected this change on November 20. Both sides of the comparison already included [plan 01's journal batch](01-demo-journal-batch.md).
 
-US-04 / R-04. Keep the eleven tests of permissions, lifecycle, compatibility and log routing fast throughout the year. Each test builds a fresh standard demo through the existing model clock. The seed spans the year to date, while these assertions only need an isolated, populated world. The eleven tests took 11.207 seconds on [CI after PR 549](https://app.circleci.com/workflow/865a46d1-c504-4ec7-9956-50af96876b4b/job/8c138db7-cde0-41c7-8b4b-28b79719cf1a).
+## Why January 1 works
 
-1. Supply local noon on January 1 to the model in those eleven tests. The standard demo advances to January 2 to seed its missing-day fixture. Use the same calendar as the production demo.
-2. Preserve existing coverage of report contents, the demo builder’s date/category matrix, lifecycle transitions and store isolation. X-04 restricts the change to test fixtures and their existing clock injection points. The production design and APIs already support the requested behavior.
-3. Run all three affected WhereUI suites and the WhereCore demo builder suite. Compare summed case times for the same eleven tests. Measure elapsed time outside Instruments.
+Eleven tests of permissions, lifecycle, compatibility and log routing needed a populated demo with its own store (US-04 and R-04). Sharing one store would compromise those isolation checks. Each test still creates its own demo through production services.
 
-## Execution record
+[The clock helper](../../Where/WhereUI/Tests/Support/EarlyJanuaryDemoDate.swift) supplies noon on January 1, 2026 in the same local calendar that groups production days. The [standard demo](../../Where/WhereCore/Sources/Demo/DemoDataBuilder.swift) needs a missing day, so it advances the reference date to January 2. That gives the test enough history at a predictable cost.
 
-In four focused runs on one Xcode 27.2 simulator, the eleven tests took 9.457 and 8.731 seconds with the original November clock and 0.757 and 0.682 seconds with the January clock. All 90 tests in the wider selection passed in every run. The mean saving was 8.375 seconds of local case time.
+X-04 limited the change to the existing test clock injection points. Tests that inspect report contents kept their dates. The builder still checks every issue combination in January and October.
 
-On a fresh iPhone 17 simulator running iOS 27.2, all 41 tests passed. The eleven changed cases totaled 0.778 seconds. The run included all 12 `DemoDataBuilderTests` and all 29 tests in the three WhereUI suites. SwiftFormat also passed for all four changed Swift files.
+## How much time did the shorter history save?
+
+After journal batching, the eleven cases still took a combined 11.207 seconds in the [CI baseline](https://app.circleci.com/workflow/865a46d1-c504-4ec7-9956-50af96876b4b/job/8c138db7-cde0-41c7-8b4b-28b79719cf1a). Four unprofiled runs on one iPhone 17 simulator with iOS and Xcode 27.2 passed all 90 selected tests.
+
+| Clock | Sum of the eleven case times in each local run |
+| --- | ---: |
+| Actual November date | 9.457, 8.731 s |
+| Fixed January date | 0.757, 0.682 s |
+
+The mean saving was **8.375 seconds** of combined case time. The difference depends on the comparison date. A run on January 1 would have little to gain.
+
+## What the original selection covered
+
+Independent review compared `a6d14b004` with `9dd17d9b5`, traced the clock through the builder and checked the eleven cases against the fresh simulator log. The following selection passed all 29 WhereUI tests and 12 builder tests on that simulator. The changed cases totaled 0.778 seconds. SwiftFormat lint passed for the four changed Swift files.
 
 ```sh
 ./test --no-generate \
@@ -24,4 +35,4 @@ On a fresh iPhone 17 simulator running iOS 27.2, all 41 tests passed. The eleven
   --only WhereCoreTests/DemoDataBuilderTests
 ```
 
-Reviewed implementation `a6d14b004`. Independent review traced the clock through the real demo builder and verified the eleven changed cases against the fresh simulator log. [STU-340](https://linear.app/kve/issue/STU-340)
+The environment coverage moved after the merge. Since `f2a197cb6`, [DemoModeEnvironmentTests](../../Where/WhereUI/Tests/DemoModeEnvironmentTests.swift) only checks the default environment. To cover the injected clock in the environment today, include [WhereEnvironmentTests](../../Where/WhereUI/Tests/WhereEnvironmentTests.swift), which builds models through [WhereEnvironmentTestSupport](../../Where/WhereUI/Tests/Support/WhereEnvironmentTestSupport.swift).

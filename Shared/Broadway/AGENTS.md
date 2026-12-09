@@ -1,18 +1,14 @@
 # Broadway – Module Group Shape
 
-Broadway is a design-system stack centered on `BContext`. It is a type-keyed environment (traits, themes, lazily-cached stylesheets) that flows through a UIKit and SwiftUI view hierarchy. See [`README.md`](README.md).
+See [README.md](README.md) for the stack and module dependencies.
+Read the root [repository contract](../../AGENTS.md) first.
 
-Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, formatting, and global conventions.
-
-## Modules & dependencies
-
-- **BroadwayCore** — foundation types (Foundation and UIKit). No sibling deps.
-- **BroadwayUI** — components (SwiftUI and UIKit). Depends on BroadwayCore.
-- **BroadwayCatalog** — showcase app. Depends on BroadwayUI and SFSafeSymbols.
+## Shared boundaries
 
 UIKit hosting helpers for Broadway's hosted test bundles live in the shared [`TestHostSupport`](../TestHostSupport) module, not in a Broadway module.
 
-Libraries live in [`Package.swift`](../../Package.swift). The app and hosted test bundles live in [`Project.swift`](../../Project.swift) (the shared `unitTests` helper, `com.stuff.broadway.*` bundle IDs).
+Libraries live in [`Package.swift`](../../Package.swift). Declare the Catalog app and its tests in [`Apps/Project.swift`](../../Apps/Project.swift).
+Use the shared `unitTests` helper in [`Tests/Project.swift`](../../Tests/Project.swift) for the library tests. Broadway bundle IDs use `com.stuff.broadway.*`.
 
 ## Invariants an agent can't re-derive
 

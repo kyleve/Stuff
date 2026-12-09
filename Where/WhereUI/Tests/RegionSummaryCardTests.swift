@@ -2,6 +2,7 @@ import RegionKit
 import SwiftUI
 import TestHostSupport
 import Testing
+import WherePresentation
 @testable import WhereUI
 
 @MainActor

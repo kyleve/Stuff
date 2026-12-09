@@ -1,47 +1,25 @@
-# Guidance restructuring
+# Put local rules where a contributor can find them
 
 Status: complete
-Dependencies: None
-Requirements: R-01, R-02; exclusions X-01 through X-04 from the [overview](README.md).
 
-Read the [shared contracts and recovery](README.md#shared-contracts-and-recovery) for this deliverable.
+Dependencies: none
 
-## Steps
+Scope: [US-01, US-02, R-01, R-02 and exclusions X-01–X-04](README.md#outcome-and-requirements)
 
-1. Preserve full sections and bullets while moving task-specific contracts to scoped instructions or references.
-2. Add explicit read conditions; update tracked links and both skill entry points.
-3. Add the human prompting guide and guidance-authoring contract.
-4. Verify the relocation map, budgets, references, and synchronized mirrors before committing.
+The root instructions exceeded the project loading limit before an agent reached a single module. Cutting the last few paragraphs would have lost some of the most specific rules. The first pass therefore moved whole sections and individual requirements intact. That gave reviewers a way to check for lost exceptions before anyone shortened the wording.
 
-## Acceptance and verification
+## How a reader finds a rule
 
-Compare each recorded source section or bullet with its destination after resolving relative links.
-Measure UTF-8 bytes for the root, every discovered chain, and every repo-owned skill entry point.
-Run `mise exec -- ./sync-agents` and inspect the resulting source diff and generated mirrors.
-App suites do not exercise these documentation-only moves.
+The [root contract](../../AGENTS.md) keeps universal decisions and tells readers which references each task needs. For example, a change to the target graph leads to [targets and distribution](../../.agents/references/targets.md). Rules that matter within one subsystem live near its source. Parent instructions also direct callers and tests there when their own directory chain would miss the rule.
 
-## Progress
+The two oversized skill entry points kept their names and invocation policies. A contributor writing a PR can follow the [GitHub workflow](../../.agents/skills/github-workflow/SKILL.md) to the writing guide without reading the steps for resolving CI failures. Likewise, [building UI](../../.agents/skills/building-ui/SKILL.md) routes layout and accessibility work separately.
 
-- [x] Implement the steps.
-- [x] Verify acceptance and record evidence.
-- [x] Publish the verified deliverable.
+## How we checked preservation
 
-## Execution record
+In `2df3ec197`, the extraction compared 128 moved blocks with their destinations after adjusting relative links. The [map](relocations.md) preserves their original hashes. Integration of `2e27fc5ba` added one further move. The [Developer instructions](../../Where/WhereUI/Sources/Developer/AGENTS.md) retained the Device Layout Lab rule about keeping the same demo and navigation when switching profiles.
 
-2026-11-14: moved 128 sections or invariant bullets with their requirement text preserved; rebased local links.
-The extraction verified each original block against its destination. The relocation map records source hashes.
-A separate link and byte audit covered 103 guidance documents and 57 instruction files with no errors.
-Root: 6,783 bytes. Largest chain: 27,801 bytes. Largest repo-owned skill: 10,188 bytes.
-`mise exec -- ruby Tools/Tests/sync_agents_test.rb`: 2 tests, 13 assertions, all passed.
-`mise exec -- ./sync-agents` and `git diff --check`: passed.
-The complete documentation diff was reviewed for preserved rules, explicit read conditions, and link destinations.
-No app tests or formatting checks were run because this deliverable changes only Markdown.
-The durable validator and hidden-directory mirror discovery follow in deliverable 03.
+The first audit covered 103 guidance documents, including 57 instruction files. Links passed. The root used 6,783 bytes, the largest chain 27,801, and the largest owned skill entry 10,188. All fit the agreed limits. `mise exec -- ./sync-agents`, the Ruby sync suite (2 tests, 13 assertions), and `git diff --check` passed. Review checked the task routes and generated copies. These Markdown moves needed no app or formatter run.
 
-2026-11-14 publication: the user explicitly approved public publication. The reviewed branch is published in [PR #499](https://github.com/kyleve/Stuff/pull/499), ready for review.
+## What survived review
 
-## Resume point
-
-Implementation is delivered. Continue any PR feedback through github-workflow. Linear linking remains unavailable without credentials.
-
-The main integration preserves the new Device Layout Lab rule from `2e27fc5ba` verbatim in `Where/WhereUI/Sources/Developer/AGENTS.md`.
+[PR #499](https://github.com/kyleve/Stuff/pull/499) merged the split and the [repeatable checks](03-validation.md). The initial human prompting guide became a short [maintenance index](../../.agents/README.md) in final review. [06](06-native-claude.md) retired the generated copies. No migration remains in this plan. Use the map to investigate an old move and the current contracts for edits.

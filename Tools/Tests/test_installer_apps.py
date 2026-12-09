@@ -11,13 +11,24 @@ from Tools.InstallerKit.installer_distribution import Publication, validate_ipa
 
 
 class InstallerAppsTests(unittest.TestCase):
+    def test_signed_bundle_paths_are_derived_from_one_app_path(self):
+        self.assertEqual(
+            load_app("where").signed_bundles,
+            (
+                "Payload/Where.app",
+                "Payload/Where.app/PlugIns/WhereWidgets.appex",
+                "Payload/Where.app/PlugIns/WhereShareExtension.appex",
+            ),
+        )
+        self.assertEqual(load_app("throw").signed_bundles, ("Payload/Throw.app",))
+
     def test_another_app_needs_no_where_metadata_or_extensions(self):
         value = {
             "id": "example",
             "name": "Example Dev",
             "bundleIdentifier": "com.example.development",
             "bundlePath": "Payload/Example.app",
-            "signedBundles": ["Payload/Example.app"],
+            "signedExtensions": [],
             "requiredInfo": {"ExampleAudience": "development"},
         }
         with tempfile.TemporaryDirectory() as temporary:
@@ -51,7 +62,9 @@ class InstallerAppsTests(unittest.TestCase):
         for changes in (
             {"id": "../escape"},
             {"bundlePath": "../../outside.app"},
-            {"signedBundles": ["Payload/Where.app", "../../outside"]},
+            {"signedExtensions": ["../../outside"]},
+            {"signedExtensions": ["WhereWidgets", "WhereWidgets"]},
+            {"signedExtensions": [123]},
             {"site": {"subtitle": "App", "icon": "../outside.png"}},
             {"site": {"subtitle": "App", "icon": "/tmp/outside.png"}},
             {"site": {"subtitle": "App", "icon": "https://example.org/icon.svg"}},
@@ -146,11 +159,12 @@ class InstallerAppsTests(unittest.TestCase):
                         {
                             "WHERE_DISTRIBUTION_ENABLED": "true",
                             "THROW_DISTRIBUTION_ENABLED": "true",
+                            "MRREVIEW_DISTRIBUTION_ENABLED": "true",
                         }
                     ),
                 },
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stderr, "")
-            self.assertEqual(result.stdout, 'apps=["where","throw"]\n')
+            self.assertEqual(result.stdout, 'apps=["where","throw","mrreview"]\n')
             self.assertEqual(output.read_text(), result.stdout)

@@ -54,7 +54,7 @@ struct FeatureGuidePage<Content: View>: View {
             NavigationStack {
                 content()
                     .navigationDestination(for: SettingsRoute.self) { route in
-                        SettingsDestinationView(route: route, report: report)
+                        SettingsDestinationView(route: route, report: report, iconModel: .preview())
                             .whereScreenBoundary()
                     }
             }

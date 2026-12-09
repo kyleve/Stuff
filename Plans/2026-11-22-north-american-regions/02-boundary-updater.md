@@ -1,90 +1,57 @@
-# 02. Build the US and Canadian boundary updater
+# 02. Rebuild an offline catalog from dated publisher files
 
 - Status: complete
-- Depends on: [01. Region hierarchy](01-region-hierarchy.md) for integration with the manifest writer and acceptance. Publisher acquisition, conversion experiments and the staged installation can be developed independently.
-- Shared context: [Overview](README.md)
+- Depends on [01](01-region-hierarchy.md) for the manifest and catalog checks.
+- Covers [R-03 and R-04](README.md#requirements) for S-01 and S-03 within the [offline and coverage limits](README.md#scope-boundaries).
 
-**November 24 execution record.** This completed plan records the original country files and their verification. [Plan 04](04-country-geometry.md) owns the November 25 replacement and its acceptance criteria.
+A publisher can replace a download without changing its year. A maintainer needs to see which bytes changed, reproduce the previous result and reject a bad candidate without losing the installed catalog. The old Ruby generator removed live geometry before finishing its input checks. The replacement separates fetching, comparison and installation.
 
-## Deliverable
+The first candidate included both country outlines. [Plan 04](04-country-geometry.md) removed them. [Plan 06](06-tracking-and-display-boundaries.md) split each subdivision into two products and [plan 07](07-tracking-accuracy.md) added the final accuracy requirement. Use the [current commands and dependency pins](../../Where/RegionKit/README.md#regenerating) for a new release.
 
-A maintainer can reproduce checked-in RegionKit resources offline or evaluate a new Census release in a separate directory. This step delivers the working command, tests with small fixtures and a measured candidate from the 2026 publishers. It includes separate country outlines for the United States and Canada. Plan 01 exercises US relationships with fixtures. The production US node and its outline enter the live catalog together in plan 03. [Plan 03](03-ship-regions.md) owns adoption of the production data, Swift geometry support and in-app credits.
+## Which operation a maintainer needs
 
-| Story | Requirement | Observable result |
-| --- | --- | --- |
-| [S-03](README.md#user-stories) | [R-03](README.md#requirements) | One command fetches an explicit release, replays from cache, reports changes, installs an accepted result and recovers an interrupted installation. |
-| [S-01, S-03](README.md#user-stories) | [R-04](README.md#requirements) | The candidate preserves jurisdiction IDs and records which source features formed each country outline, its licence, geographic fidelity and size. Its 68 geometry files serve 67 loggable catalog entries and the nonloggable US node. |
+The [Ruby entry point](../../Where/RegionKit/Tools/generate-regions.rb) owns the generated resources. The installed app needs neither a network connection nor the conversion tools.
 
-## Inputs and constraints
-
-- **United States.** Fetch the national STATE ZIP from the annual Census TIGER/Line archive. The 2026 ZIP inspected on November 22 contains 56 NAD83 records and has SHA-256 `2e17ea40dff3e00163eec87a26efa0b0ff7e8fe364a191bf1a7754dcb49ea326`. Read `STUSPS`, `STATEFP`, `GEOID` and `NAME` as supplied. Use all 56 features for the `united-states` outline. Map the existing 50 states, DC and PR to their 52 current catalog IDs and individual files. American Samoa (AS), Guam (GU), the Northern Mariana Islands (MP) and the US Virgin Islands (VI) contribute only to the country outline. The US Minor Outlying Islands have no record in this product. Stop for missing, duplicate or unexpected codes, including a missing territory used only in the dissolve. TIGER/Line includes water within state boundaries. [2026 STATE download](https://www2.census.gov/geo/tiger/TIGER2026/STATE/), [Census series metadata](https://catalog.data.gov/dataset/series-information-for-state-and-equivalent-entities-national-tiger-line-shapefiles-curren)
-- **Canada.** Fetch the Statistics Canada detailed cartographic province/territory layer. It covers the mainland and coastal islands. Discover the named layer within the dated service and verify its schema. For 2026, layer 0 is `lpr_000b26s_e`, native EPSG:3347. Enumerate all IDs without geometry, then request one whole feature per PRUID with `outSR=4326`, `f=geojson` and no quantization or generalization parameters. Reject service errors, transfer limits, missing polygon parts and the wrong vintage or layer. On November 22 the service returned all 13 IDs and the Prince Edward Island query returned one multipolygon with 111 parts. Use the maintained PRUID-to-postal-code table for `ca-XX` and `PRENAME` for the English name. `PREABBR` contains values such as `Ont.`. Keep the vintage-specific `DGUID` for provenance. [Source layer](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0), [PEI query](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0/query?where=PRUID%3D%2711%27&outFields=PRUID%2CPRENAME&returnGeometry=true&outSR=4326&f=geojson), [record layout](https://www150.statcan.gc.ca/n1/pub/92-160-g/2026001/tbl/tbl_4.1-eng.htm)
-- The [current Ruby generator](../../Where/RegionKit/Tools/generate-regions.rb) deletes the live geometry directory before parsing all its inputs. Preserve its no-argument regeneration interface and its [byte-for-byte host test](../../Tools/Tests/generate_regions_test.rb). Ship compact, deterministic normalized sources under `Where/RegionKit/Tools/source/` so a clean checkout can regenerate without network access or GIS software. The large upstream files belong in a maintainer cache. Follow the [tool mutation contract](../../Tools/AGENTS.md) and [RegionKit resource and credit contract](../../Where/RegionKit/AGENTS.md).
-- [X-01 through X-04](README.md#scope-boundaries) apply. The updater preserves the EU geometry byte for byte and runs only on maintainer machines. Both country nodes have their own geometry and source credit. Canada is loggable. The United States remains internal and supplies no new tracking choice. App selection, historical records and tracking policy remain the responsibility of their current owners.
-
-## Data flow and command interface
-
-```mermaid
-flowchart LR
-    US["Census annual STATE ZIP"] --> Cache["Verified local source cache"]
-    CA["StatCan census-year province layer"] --> Cache
-    Cache --> Normalize["New release conversion and validation"]
-    Normalize --> Countries["Dissolve 56 US features and 13 Canadian features by country"]
-    Countries --> Candidate["Candidate sources, member inventory, pins and measurements"]
-    Normalize --> Candidate
-    Candidate --> Generate["Existing generator with plan 01 schema"]
-    Generate --> Output["Node manifest, credits and 68 geometry files"]
-    Output --> Adopt["Validated local file transaction"]
-    Candidate --> Adopt
-    Adopt --> Tracked["Tracked sources and resources"]
-```
-
-Extend the Ruby entry point. The proposed examples below run from the repository root. `$candidate`, `$replay` and `$cache` denote distinct maintainer-selected directories outside tracked output. Refresh and replay write their own candidate directory. They never install it implicitly.
-
-```sh
-tool=Where/RegionKit/Tools/generate-regions.rb
-ruby "$tool" --refresh --us-year 2026 --ca-year 2026 --cache "$cache" --output "$candidate"
-ruby "$tool" --replay "$candidate/sources.lock.json" --cache "$cache" --output "$replay"
-ruby "$tool" --adopt "$candidate"
-ruby "$tool" --check
-```
-
-The first two commands can run in this step. Exercise adoption only on a fixture checkout here. Plan 03 runs the third command on the production candidate. `--check` generates from the tracked normalized sources in temporary storage, compares every owned byte and reports drift without modifying the checkout. No Swift architecture changes are needed for this host-side tool.
-
-## Steps
-
-1. Add argument handling, a local cache, source adapters and machine-readable release pins. Include publisher, vintage/reference date, product/layer, requested URLs and parameters, content SHA-256, license and attribution, stable source IDs, conversion options and exact tool versions. Publish a machine-readable source membership inventory with the pins. For each US postal code or Canadian PRUID, record the country it contributes to and the standalone catalog ID when one exists. Give each node with geometry a source credit, including both country nodes. Keep the full raw payloads addressable by digest. Every replay checks the digests before reading them. A fresh download for a known vintage with different content must report the change explicitly and produce a separately reviewable candidate. The cache must never substitute an older release after a fetch or validation failure.
-2. Normalize into longitude/latitude WGS84 Polygon or MultiPolygon with stable precision, sorting and ring orientation. Preserve component and interior rings, validate coordinates and topology, and handle Alaska across the antimeridian. Use a pinned host GIS toolchain for archive import, projection, coverage simplification and dissolve. Record the exact GDAL/GEOS/PROJ versions, CRS operation and projection data or immutable tool image used, plus the requested Canadian `outSR` and the hash of the returned WGS84 geometry. The publisher controls that server-side conversion. Disable dynamic grid fetching during replay. A coverage-aware simplifier must operate on shared boundaries within each source. Dissolve the complete US coverage into `united-states` before filtering standalone output to 52 jurisdictions. Dissolve all 13 Canadian subdivisions into `canada`. For each outline, remove internal seams and retain disconnected islands and territories, holes and external boundaries. Read the dissolve membership from the source inventory independently of node eligibility. Do not snap one publisher's international border to the other silently. Compare gaps and overlaps around the 49th parallel, Niagara and Alaska/Yukon with the unsimplified inputs. Report inherited discrepancies separately from those introduced by conversion. [GDAL coverage simplification](https://gdal.org/en/stable/programs/gdal_vector_simplify_coverage.html)
-3. Reuse the plan 01 manifest writer to stage the complete resources. Generate a compact report of added/removed IDs, parents, parts, holes, vertices, byte counts by region and total, maximum measured displacement and test-point disagreements against the unsimplified sources. Measure displacement in metres with appropriate local projections, including islands and Arctic latitudes. Try a full-detail baseline and measured simplification settings. Keep the least costly candidate that preserves holes, inhabited islands, valid shared borders and known classifications on both sides of the US/Canada border. Record chosen tolerances and observed error separately. The existing 54 geometry files occupy 2,156,498 bytes. Report bytes and vertices for each country outline, all 68 physical files together, the 67 loggable files, the default four's combined bytes and the largest individual file. Plan 03 uses these figures to measure the loggable lookup paths and explicit country-outline loads separately against the current runtime baseline. Resolve material size or classification regressions before adoption. Record upstream limitations and their measured impact separately.
-4. Stage and validate all owned replacements on the destination filesystem. Serialize mutating runs targeting the same checkout. Use the existing [FileTransaction](../../Tools/file_transaction.rb) to install normalized inputs, release pins, metadata and generated resources together. Preserve unrelated files, including string catalogs. Guard against interrupted fetches, invalid archives or ArcGIS error JSON, checksum changes, incomplete membership and writes that fail partway. Keep valid cache entries available for retry. FileTransaction rolls back caught write errors in process. For termination between renames, record the release hashes and recoverable staging paths before adoption. On restart under the same lock, finish or restore a complete matching release before another write. Treat a cleanup error after a verified install as committed with backups to remove.
-5. Document the release/replay procedure, dependency installation, parameters, water/shoreline semantics and credit text in the [module README](../../Where/RegionKit/README.md). Identify the US Census Bureau and public-domain federal source. The Canadian service credits the Government of Canada and Statistics Canada and declares the Open Government Licence – Canada. Retain that licence link and identify the adapted product, reference date, simplification and dissolve. Include each country node in the output credit manifest and identify the input jurisdictions used for each dissolve. Pass that provenance to plan 03 for the app's source credits. Register and attribute any new development tool under the [build-system contract](../../.agents/references/build-system.md#attribution). [Canadian service terms](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/info/iteminfo?f=pjson), [licence](https://open.canada.ca/en/open-government-licence-canada)
-
-## Acceptance and verification
-
-Run from the repository root after implementation.
-
-| Requirement | Procedure | Expected evidence |
-| --- | --- | --- |
-| R-03 | Run `ruby Tools/Tests/generate_regions_test.rb`. Use a small source-format ZIP and recorded ArcGIS metadata/GeoJSON to exercise refresh, replay, adopt and check through the CLI. Inject a failed download, changed hash, missing code and mid-transaction write failure. Terminate a fixture adoption between renames and retry. | No test needs live network. Two runs from identical inputs produce identical bytes. Failures before adoption preserve the prior catalog. A recovered interrupted adoption leaves a complete old or new release with its matching pins, and preserves unrelated resources. Bad cache bytes fail offline. |
-| R-03, X-04 | Run the documented 2026 refresh, disconnect network for replay, and compare candidate source pins, normalized sources and generated bundle trees with `diff -r`. Run `--check` against the current checkout. | Both candidate trees match. Both country files, their source membership inventories and all node credits reproduce byte for byte. A normal build and clean-checkout regeneration use only local inputs. Live coverage still matches the checked-in plan 01 catalog. |
-| R-04, X-01 | Compare the manifest, physical files, eligibility flags and source membership inventory with the dated releases. Remove or corrupt each country file in separate fixture candidates, and remove one territory used only by the US dissolve before refresh. Run validation and attempt adoption. | The real candidate has 68 geometry files, each with a node credit. The 67 loggable entries comprise 52 US jurisdictions, 13 Canadian subdivisions, Canada and the existing EU. The internal US node has its own file. AS, GU, MP and VI appear only in the US source inventory and geometry. Each damaged candidate fails before installation. |
-| R-04 | Compare each country outline with the union of its processed members. Probe both sides of a shared state border and provincial border, one interior point in each of AS, GU, MP and VI, coastal land/water, a hole, Arctic islands and Aleutian longitudes. | Neither country outline contains internal jurisdiction edges. All four US territory probes lie inside the US outline. Source components, holes and international boundaries survive within recorded tolerances. Document inherited source discrepancies and the geographic exclusion of the US Minor Outlying Islands. Record sizes and distances for plan 03. |
-| R-04 | If a development dependency was added, run `./attribution` followed by `./attribution --check`. | Tool pins and credits reproduce, independently of bundled geometry attribution. |
-
-## Recovery and execution record
-
-Incomplete downloads and candidates are disposable. Verify the last good lock and cache, resolve the reported source or conversion error, and replay into a new destination. A reported rollback failure retains the transaction backups and both error messages. Do not adopt that candidate until the prior checkout has been restored and `--check` passes.
-
-| Date | Decision and source |
+| Goal | What the command does |
 | --- | --- |
-| 2026-11-22 | Use explicit dated publisher releases, the current 52 US tracking choices and the detailed Canadian cartographic layer. See the [overview decisions](README.md#questions-and-resolutions). |
-| 2026-11-24 | The user requested a consistent country-outline policy. To preserve Canada-only tracking, the plan supplies an outline for every country. Each uses the full membership of its selected source. See the [revised country decision](README.md#questions-and-resolutions). |
+| Check a checkout | `--check` regenerates from tracked normalized inputs and compares owned output offline. Ruby alone suffices. With no arguments the tool writes that output. |
+| Evaluate new data | `--refresh` takes explicit years, downloads into an external cache and reports changed pins. Today the two US products take separate years and both Canadian products share one. |
+| Repeat the conversion | `--replay` reads a lock and checks cached publisher bytes by digest. Both conversion modes use the pinned Python environment and write a new candidate directory. Compare the trees before installation. |
+| Install a reviewed candidate | `--adopt` verifies the candidate and installs its normalized data, pins, report and generated resources together. Run `--check` afterwards. |
 
-- [x] Exercised refresh, cached replay, drift, adoption, rollback and interrupted recovery through the Ruby CLI. The Python source adapters have five offline fixture tests.
-- [x] Pins, membership and measurements are in the [adopted release](../../Where/RegionKit/Tools/source/release). Regenerate the candidate with the release lock and publisher cache.
-- [x] Independent review and publication are recorded below.
+[Release installation](../../Where/RegionKit/Tools/region_release.rb) serializes writes. It records a complete verified replacement in a journal before changing destinations. After an interruption, rerun the no-argument command to finish offline and check the result. If validation rejects input, retain the installed release, investigate the reported ID or digest and rebuild in a fresh directory. Replay an old lock with the checkout that produced it. A new format needs a fresh conversion.
 
-**Outcome and resume point.** The Python converter reads Census through PyShp and uses Shapely/GEOS for topology and pyproj/PROJ for projection. The exact versions and database digest are pinned in the release. Two independent acquisitions produced the same 17 publisher input hashes (298,861,381 bytes). All 56 US and 13 Canadian units contributed to their national dissolves. At 180 m New Brunswick had a sampled 5.63 km coastal shift. A 360 m Canadian trial lost an island. Mixing tolerances broke shared coverage. Canada therefore uses 45 m throughout and the US uses 180 m. Maximum sampled displacements were 195.79 m in New Brunswick and 371.68 m in DC. These are measurements, not error bounds.
+The [Ruby generator tests](../../Tools/Tests/generate_regions_test.rb), [release tests](../../Tools/Tests/region_release_test.rb) and [Python fixtures](../../Where/RegionKit/Tools/Tests) cover reproduction and failures including bad cache data, changed membership and interrupted adoption. The first implementation exercised rollback and recovery through the public command and had five offline adapter tests.
 
-The public entry point emits standard seven-decimal 2D Tiny Well-Known Binary for the app from normalized WGS84 GeoJSON. The unchanged EU uses plain GeoJSON. A native comparison against every normalized coordinate in all 67 North American files found zero difference across 5,428,129 vertices and 42 holes. The 68 installed geometry files occupy 27,165,054 bytes, with 27,024,032 bytes loggable and 13,257,318 bytes in the default four. Canada is largest (13,237,024 bytes), followed by Nunavut (6,301,383); the US outline is 141,022 bytes. The selected format reduced a preliminary Canada cold load from 0.88 s to 0.22 s against gzipped GeoJSON with the same geometry.
-The implementation was published in `0cb45316f` on [PR #563](https://github.com/kyleve/Stuff/pull/563). A full offline replay matched the installed normalized source, conversion report, release lock and generated files. The final three transects cover the 49th parallel, the Yukon–Alaska border and the Niagara River. The independent sources overlap at five Yukon–Alaska probes and leave ten probes between the New York river boundary and the Canadian shoreline. Conversion preserved all 184 sampled classifications.
+## How the first release mapped the publishers
+
+The [2026 Census STATE archive](https://www2.census.gov/geo/tiger/TIGER2026/STATE/) supplied 56 NAD83 records. Postal codes preserved existing IDs. All 56 contributed to the original US outline, formed by combining their polygons and removing shared internal borders. Only 52 had separate choices. American Samoa, Guam, the Northern Mariana Islands and the US Virgin Islands contributed only to that temporary outline. The archive SHA-256 was `2e17ea40dff3e00163eec87a26efa0b0ff7e8fe364a191bf1a7754dcb49ea326`. [Census series metadata](https://catalog.data.gov/dataset/series-information-for-state-and-equivalent-entities-national-tiger-line-shapefiles-curren)
+
+[Statistics Canada’s 2026 cartographic layer](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0) supplied mainland and coastal islands. The service returned each feature in WGS84 from its native EPSG:3347 coordinates. The converter maps the stable province identifier (`PRUID`) to a postal code such as ON. Using the [publisher’s abbreviation](https://www150.statcan.gc.ca/n1/pub/92-160-g/2026001/tbl/tbl_4.1-eng.htm) would have produced values such as `Ont.` in those IDs. The dated feature identifier (`DGUID`) records provenance.
+
+The service returned all 13 IDs. Prince Edward Island alone had 111 polygon parts. [Prince Edward Island query](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/0/query?where=PRUID%3D%2711%27&outFields=PRUID%2CPRENAME&returnGeometry=true&outSR=4326&f=geojson)
+
+The app credits Statistics Canada under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). [Canadian service terms](https://geo.statcan.gc.ca/geo_wa/rest/services/2026/Cartographic_boundary_files/MapServer/info/iteminfo?f=pjson)
+
+The [converter](../../Where/RegionKit/Tools/convert_boundaries.py) uses PyShp for Census input, Shapely and GEOS for topology, and pyproj and PROJ for projection. The lock pins the toolchain and projection database. It also pins the Canadian service responses because the publisher controls that conversion. Two independent acquisitions of the first candidate matched all 17 input hashes across 298,861,381 bytes.
+
+## Why the first candidate kept so much Canadian detail
+
+A 180 m simplification shifted a sampled New Brunswick coast by 5.63 km. At 360 m an island disappeared. Mixing settings across neighbors broke their shared edges. The team therefore used 45 m across Canada and 180 m across the US. These settings controlled simplification. They gave no maximum error guarantee. The measured shifts reached 195.79 m in New Brunswick and 371.68 m in DC.
+
+The publishers also disagree before conversion. Samples along the 49th parallel, Alaska–Yukon and Niagara found five overlapping probes at Alaska–Yukon and ten gaps between New York’s river boundary and the Canadian shoreline. All 184 classifications survived conversion. Keeping those differences visible avoids silently moving an international boundary.
+
+## What went to the first app trial
+
+A preliminary cold load of Canada took 0.88 seconds from gzipped GeoJSON and 0.22 seconds from Tiny Well-Known Binary (TWKB). The Ruby writer preserves seven decimal places in two dimensions. A native comparison found zero coordinate differences across 5,428,129 vertices and 42 holes in all 67 North American files. The EU kept plain GeoJSON.
+
+| November 24 candidate | Geometry bytes |
+| --- | ---: |
+| All 68 files | 27,165,054 |
+| Files for the 67 loggable entries | 27,024,032 |
+| Original four defaults | 13,257,318 |
+| Canada alone | 13,237,024 |
+| Nunavut alone | 6,301,383 |
+| Internal US outline | 141,022 |
+
+[`0cb45316f`](https://github.com/kyleve/Stuff/commit/0cb45316faf40d66bc658aae1661d7f270fe7a58) delivered the updater on [PR #563](https://github.com/kyleve/Stuff/pull/563). Offline replay matched the normalized source, lock, report and generated files used by [plan 03](03-ship-regions.md). The [first adopted inputs](https://github.com/kyleve/Stuff/tree/c94ce9640dac5f04e19cb8f7293d82c3be96db64/Where/RegionKit/Tools/source/release) preserve that comparison. The [current release](../../Where/RegionKit/Tools/source/release) records both products per subdivision.

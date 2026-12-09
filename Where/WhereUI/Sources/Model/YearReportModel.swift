@@ -4,6 +4,7 @@ import Observation
 import PeriscopeCore
 import RegionKit
 import WhereCore
+import WherePresentation
 
 /// The scene-scoped presentation model for the selected year: the loaded
 /// `YearReport` and everything derived from it (ranking, missing days, the

@@ -1,7 +1,10 @@
 """Shared CircleCI pipeline and artifact selection transport."""
 
+from enum import Enum
 import json
+import os
 import re
+import sys
 import time
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
@@ -52,6 +55,35 @@ class ArtifactRedirects(HTTPRedirectHandler):
         ):
             raise ValueError("Unexpected CircleCI artifact redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class PendingArchive(Enum):
+    NO_POLL = "No poll completed."
+    PIPELINE_404 = "The pipeline lookup returned HTTP 404."
+    WORKFLOWS_404 = "The workflow lookup returned HTTP 404."
+    SETUP_ONLY = "The API only listed setup workflows."
+    MISSING = "The API did not list the requested workflow."
+    RUNNING = "The API reported the workflow was running."
+    ON_HOLD = "The API reported the workflow was on hold."
+
+
+class ArchiveTimeout(ValueError):
+    """Safe to log even when other errors can contain credentials or signed URLs."""
+
+    def __init__(self, pipeline: str, timeout: int, pending: PendingArchive):
+        super().__init__(
+            f"CircleCI archive polling timed out after {timeout} seconds. "
+            f"{pending.value} The API can lag behind the build. "
+            f"Check https://app.circleci.com/pipeline/{uuid(pipeline)} and "
+            "https://status.circleci.com/ before rerunning this GitHub workflow."
+        )
+
+    def report(self):
+        # Surface the timeout on the run summary even when the job log is collapsed.
+        prefix = (
+            "::error::" if os.environ.get("GITHUB_ACTIONS") == "true" else "error: "
+        )
+        print(f"{prefix}{self}", file=sys.stderr)
 
 
 class CircleCI:
@@ -121,6 +153,7 @@ class CircleCI:
         return uuid(response["id"])
 
     def artifact(self, pipeline):
+        """Return the archive location, a consumer marker, or the reason to keep polling."""
         try:
             state = self.request("GET", f"pipeline/{pipeline}")
         except HTTPError as error:
@@ -129,7 +162,7 @@ class CircleCI:
             # Accepted pipelines can precede their availability on the read API.
             # The caller's polling deadline bounds discovery retries.
             error.close()
-            return None
+            return PendingArchive.PIPELINE_404
         if (
             state.get("project_slug") != self.project
             or state.get("errors")
@@ -147,7 +180,7 @@ class CircleCI:
             if error.code != 404:
                 raise
             error.close()
-            return None
+            return PendingArchive.WORKFLOWS_404
         if not workflows:
             # Setup can fail before continuation creates the requested workflow.
             for workflow in pipeline_workflows:
@@ -161,14 +194,20 @@ class CircleCI:
                     raise ValueError(
                         f"CircleCI setup workflow ended with status {workflow['status']}"
                     )
-            return None
+            if pipeline_workflows and all(
+                item.get("tag") == "setup" for item in pipeline_workflows
+            ):
+                return PendingArchive.SETUP_ONLY
+            return PendingArchive.MISSING
         if len(workflows) != 1 or workflows[0]["pipeline_id"] != pipeline:
             raise ValueError(
                 "CircleCI workflow is ambiguous; rerun the GitHub controller"
             )
         workflow = workflows[0]
-        if workflow["status"] in ("running", "on_hold"):
-            return None
+        if workflow["status"] == "running":
+            return PendingArchive.RUNNING
+        if workflow["status"] == "on_hold":
+            return PendingArchive.ON_HOLD
         if workflow["status"] != "success":
             raise ValueError(
                 f"CircleCI workflow ended with status {workflow['status']}"
@@ -199,11 +238,11 @@ def wait_for_archive(
     client, pipeline, *, timeout=3600, clock=time.monotonic, sleep=time.sleep
 ):
     deadline = clock() + timeout
+    pending = PendingArchive.NO_POLL
     while clock() < deadline:
-        url = client.artifact(pipeline)
-        if url is not None:
-            return url
+        result = client.artifact(pipeline)
+        if not isinstance(result, PendingArchive):
+            return result
+        pending = result
         sleep(15)
-    raise ValueError(
-        f"CircleCI archive timed out (pipeline {pipeline}); inspect CircleCI before retrying"
-    )
+    raise ArchiveTimeout(pipeline, timeout, pending)

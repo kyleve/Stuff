@@ -1,36 +1,45 @@
-# Prepare Elsewhere artwork before final settling
+# Load Elsewhere card artwork before checking the final pixels
 
 Status: complete
-Dependencies: none.
-Requirements: [US-01, R-01–R-03, X-01](README.md#outcome-and-constraints).
 
-## Method and acceptance
+Dependencies: none
 
-1. Record the complete Elsewhere/MainTabs baseline from parent `49712814b` with `--timings --review --record never`.
-2. In `ElsewhereView`'s existing snapshot helper, move the unchanged artwork callback from `onReadyToSnapshot` to `prepareForCapture`. Keep model readiness in `onReadyToMeasure`.
-3. Run the complete Elsewhere image matrix with the same diagnostic mode. Compare capture identities, dimensions, tiles, pixel diagnostics, phase timings, and retries. Do not record new references.
-4. Keep the change only if images remain correct and elapsed capture work improves. Otherwise restore the callback and retain the supported negative evidence.
-5. Review the full change and publish its evidence with the MainTabs investigation.
+Scope: [US-01, R-01–R-03 and X-01](README.md#outcome-and-constraints)
 
-Existing behavior: measure loaded content → settle → load artwork → settle again → capture.
-Candidate: measure loaded content → load artwork → settle → capture.
-This only selects an existing callback phase; no new architecture or Swift pseudocode is needed.
+Elsewhere needs its list of regions before the renderer can measure the page. A different list can change the number of cards and the height of the image. Once the list is known, loading the outline inside each card changes only what the card draws.
 
-Review, 2026-11-17: `prepareForCapture` runs after final hosting and before pixel settling, is bounded, and preserves cancellation. `loadCardArtwork` receives the same resolved regions and injected cache. Source inspection establishes suitability for an experiment, not image equivalence. Existing capture infrastructure tests cover this callback contract; the 18 owning images cover the actual screen change.
+That distinction let us remove a wait. The old fixture used `onReadyToSnapshot` for the outlines. That callback is useful when an action needs a settled screen. The renderer waits for stable pixels before the callback, then checks them again in case the action changed the image. The outlines only need the resolved regions and the cache the view reads.
+
+## Which work belongs before measurement?
+
+[ElsewhereView](../../Where/WhereUI/Sources/Elsewhere/ElsewhereView.swift) still refreshes the model in `onReadyToMeasure`. It passes the same regions and injected cache to `loadCardArtwork` in `prepareForCapture`. This existing callback runs after the renderer has hosted and laid out the view, has a time limit and supports cancellation. The renderer can now check the finished cards without first waiting for cards that may lack their outlines.
+
+The November 17 review at `49712814b` established that this ordering was possible. The existing renderer tests covered the callback contract. To keep the change we also needed faster captures and a comparison against every [Elsewhere reference](../../Where/WhereUI/SnapshotTests/__Snapshots__/ElsewhereViewSnapshotTests).
 
 ## Execution evidence
 
-The baseline at `49712814b` passed both suites: 79 captures, 390,611,286 pixels, 79 tiles, and no retries. The focused Elsewhere candidate passed all 18 captures with the same 93,109,392 pixels and 18 tiles. Both runs matched every Elsewhere reference exactly; no references changed.
+All 18 images matched their references exactly in the baseline and the focused trial. The names, dimensions, 93,109,392 pixels and 18 tiles agreed. No references changed.
 
-| Capture work | Baseline | Candidate |
+| Elsewhere only | Before | Focused trial |
 | --- | ---: | ---: |
-| Total | 21.891s | 15.685s |
-| Post-settle hook, including another settle | 6.212s | 0s |
-| Preparation before capture settling | 0s | 0.074s |
-| Settle passes | 204 | 132 |
+| Total capture time | 21.891 s | 15.685 s |
+| Callback after settling, including the second wait | 6.212 s | 0 s |
+| Preparation before settling | 0 s | 0.074 s |
+| Passes checking for stable pixels | 204 | 132 |
 
-Saving: 6.206s (28.3%). These are local capture totals, not end-to-end CI wall time.
+The focused trial saved **6.206 seconds (28.3%)**. Loading the outlines took only 74 milliseconds in the new position. The old callback timing included waiting for the resulting pixels to settle, which explains why moving a small amount of work could save several seconds. The [combined comparison](02-main-tabs-activation.md#execution-evidence) measured nearly the same saving at 6.200 seconds.
 
-Commands: `TEST_WORKDIR=/private/tmp/stuff-shell-readiness-baseline-20261117 ./test --only WhereUISnapshotTests/ElsewhereViewSnapshotTests --only WhereUISnapshotTests/MainTabsSnapshotTests --no-generate --timings --review --record never`, then the same flags with only Elsewhere and work directory `/private/tmp/stuff-shell-readiness-elsewhere-20261117`. Normal architecture and host checks passed. `./swiftformat --lint` and `./sf-symbols --lint` passed.
+The baseline at `49712814b` ran both suites and passed 79 captures without retries. The focused run then isolated Elsewhere. Both used the same local diagnostics and disabled recording.
 
-Delivered in [PR #520](https://github.com/kyleve/Stuff/pull/520), with independent source and raw-evidence review. Implementation `c4843ee05` became `ee4b36711` after the parent merged; the complete tested tree is unchanged. The final combined comparison in plan 02 confirms a 6.200s saving. No remaining work in this plan.
+```sh
+TEST_WORKDIR=/private/tmp/stuff-shell-readiness-baseline-20261117 ./test \
+  --only WhereUISnapshotTests/ElsewhereViewSnapshotTests \
+  --only WhereUISnapshotTests/MainTabsSnapshotTests \
+  --no-generate --timings --review --record never
+
+TEST_WORKDIR=/private/tmp/stuff-shell-readiness-elsewhere-20261117 ./test \
+  --only WhereUISnapshotTests/ElsewhereViewSnapshotTests \
+  --no-generate --timings --review --record never
+```
+
+Architecture and applicable host checks passed, as did `./swiftformat --lint` and `./sf-symbols --lint`. [PR #520](https://github.com/kyleve/Stuff/pull/520) merged the reviewed callback change at `e74357058`. The same ordering remains at `e7f6b738b`. No work remains in this step.

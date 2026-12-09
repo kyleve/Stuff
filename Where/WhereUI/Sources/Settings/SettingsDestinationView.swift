@@ -6,11 +6,11 @@ import WhereCore
 struct SettingsDestinationView: View {
     let route: SettingsRoute
     let report: YearReportModel
+    let iconModel: AppIconModel
     @Environment(UpdateModel.self) private var updates: UpdateModel?
     @Environment(\.isInDemoMode) private var isInDemoMode
     @Environment(WhereSession.self) private var session
     @Environment(WhereModel.self) private var model
-    @Environment(\.primaryAppIconName) private var primaryAppIconName
 
     var body: some View {
         switch route.destination {
@@ -29,7 +29,7 @@ struct SettingsDestinationView: View {
             case .dataResolution:
                 DataResolutionSettingsView(report: report, focus: route.focus)
             case .appearance:
-                AppearanceSettingsView(report: report, focus: route.focus)
+                AppearanceSettingsView(report: report, focus: route.focus, iconModel: iconModel)
             case .year:
                 VisibleYearSettingsView(report: report, focus: route.focus)
             case .placesYear:
@@ -72,7 +72,7 @@ struct SettingsDestinationView: View {
                 PersonalizationFeaturesView(
                     report: report,
                     focus: route.focus,
-                    primaryAppIconName: primaryAppIconName,
+                    iconModel: iconModel,
                 )
             case .data:
                 DataSettingsDestination(report: report, focus: route.focus)
@@ -110,6 +110,7 @@ struct SettingsDestinationView: View {
                 SettingsDestinationView(
                     route: SettingsRoute(.about),
                     report: PreviewSupport.loadedYearReportModel(),
+                    iconModel: .preview(),
                 )
             }
             .environment(PreviewSupport.loadedModel())

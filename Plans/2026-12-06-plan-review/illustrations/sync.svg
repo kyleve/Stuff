@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="536" viewBox="0 0 1120 536" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review recovers a comment after a lost acknowledgement</title>
+  <desc id="desc">The phone sends operation A from cursor 142. The Mac mini saves it once. The desktop gets a WebSocket hint and reads the comment through REST. After reconnecting, the phone pulls changes from 142 and checks the receipt for A. Both devices now show the same comment.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#196397"/></marker>
+  </defs>
+  <style>
+    text {font:19px Arial,sans-serif;fill:#193543}
+    .title {font:bold 29px Georgia,serif}
+    .label {font:bold 15px Arial,sans-serif;letter-spacing:1px;fill:#506675}
+    .actor {font-weight:bold;fill:white;text-anchor:middle}
+    .note {text-anchor:middle;font-size:18px}
+    .arrow {fill:none;stroke:#196397;stroke-width:2.3;marker-end:url(#arrow)}
+  </style>
+  <rect width="1120" height="536" rx="16" fill="#eff4f7"/>
+  <text x="34" y="49" class="title">Did my comment arrive?</text>
+  <text x="1086" y="46" text-anchor="end" class="label">ILLUSTRATIVE RECONNECTION</text>
+  <rect x="24" y="73" width="1072" height="386" rx="12" fill="white" stroke="#cbd7df"/>
+  <path d="M155 128V440 M560 128V440 M965 128V440" stroke="#bfced6" stroke-width="2"/>
+  <g fill="#204354">
+    <rect x="57" y="92" width="196" height="43" rx="8"/>
+    <rect x="462" y="92" width="196" height="43" rx="8"/>
+    <rect x="867" y="92" width="196" height="43" rx="8"/>
+  </g>
+  <text x="155" y="120" class="actor">iPhone</text>
+  <text x="560" y="120" class="actor">Mac mini API</text>
+  <text x="965" y="120" class="actor">Mac app</text>
+  <text x="357" y="167" class="note">REST · Send comment A</text>
+  <path d="M155 179H557" class="arrow"/>
+  <rect x="478" y="190" width="164" height="33" rx="6" fill="#d3f0e4"/>
+  <text x="560" y="213" class="note">Saved once</text>
+  <text x="357" y="242" class="note" style="fill:#9c4227">Connection drops before confirmation</text>
+  <path d="M560 255H202" stroke="#a3482a" stroke-width="2" stroke-dasharray="6 5"/>
+  <path d="M184 247l16 16m0-16l-16 16" stroke="#a3482a" stroke-width="3"/>
+  <text x="765" y="242" class="note">WebSocket · Changes available</text>
+  <path d="M560 255H962" class="arrow"/>
+  <text x="765" y="298" class="note">REST · Fetch changes</text>
+  <path d="M965 310H563" class="arrow"/>
+  <rect x="61" y="318" width="188" height="33" rx="6" fill="#e6effb"/>
+  <text x="155" y="341" class="note">Back online</text>
+  <text x="357" y="371" class="note">REST · Catch up from 142 and check A</text>
+  <path d="M155 383H557" class="arrow"/>
+  <text x="357" y="414" class="note">Comment A confirmed · Cursor 143</text>
+  <path d="M560 426H158" class="arrow"/>
+  <rect x="870" y="324" width="190" height="33" rx="6" fill="#d3f0e4"/>
+  <text x="965" y="347" class="note">Comment visible</text>
+  <text x="34" y="503">Both devices show one comment. The phone can recover even if it missed every WebSocket update.</text>
+</svg>

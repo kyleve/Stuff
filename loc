@@ -48,7 +48,7 @@ Scope (pick one):
                         never __Snapshots__/ PNG references)
   --snapshots-only      */SnapshotTests/** Swift only
   --tooling-only        Root dev scripts, .bumper/, */Tools/**, and manifest
-                        files (Project.swift, Package.swift, Tuist.swift,
+                        files (app and test projects, Package.swift, Tuist manifests,
                         BumperBowling.swift)
 
 Area (repeatable; default is every area):
@@ -92,15 +92,9 @@ matches_area() {
                 [[ "$path" == Shared/* ]] && return 0
                 ;;
             repo)
-                case "$path" in
-                    Project.swift | Package.swift | Package.resolved | Tuist.swift | BumperBowling.swift | .github/* | .bumper/*)
-                        return 0
-                        ;;
-                esac
-                local script
-                for script in "${ROOT_SCRIPTS[@]}"; do
-                    [[ "$path" == "$script" ]] && return 0
-                done
+                [[ "$path" == Package.resolved ]] && return 0
+                is_repo_manifest "$path" && return 0
+                is_root_script "$path" && return 0
                 ;;
         esac
     done
@@ -118,7 +112,7 @@ is_root_script() {
 
 is_repo_manifest() {
     case "$1" in
-        Project.swift | Package.swift | Tuist.swift | BumperBowling.swift | .github/* | .bumper/*)
+        Apps/Project.swift | Tests/Project.swift | Workspace.swift | Package.swift | Tuist.swift | Tuist/* | BumperBowling.swift | .github/* | .bumper/*)
             return 0
             ;;
     esac

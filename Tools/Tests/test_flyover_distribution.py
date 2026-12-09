@@ -274,6 +274,7 @@ class FlyoverDistributionTests(unittest.TestCase):
                     )
 
                 environment = {
+                    "GITHUB_ACTIONS": "false",
                     "CIRCLECI_PROJECT": PROJECT,
                     "CIRCLECI_PIPELINE": DEFINITION,
                     "CIRCLECI_TOKEN": "token",
@@ -310,7 +311,15 @@ class FlyoverDistributionTests(unittest.TestCase):
                         ["workflow", "run", "installer-pages.yml"],
                     )
                 else:
-                    self.assertIn("publication did not complete", stderr.getvalue())
+                    self.assertTrue(stderr.getvalue().startswith("error: CircleCI"))
+                    self.assertIn("timed out after 30 seconds", stderr.getvalue())
+                    self.assertIn(
+                        "pipeline lookup returned HTTP 404", stderr.getvalue()
+                    )
+                    self.assertIn(
+                        f"https://app.circleci.com/pipeline/{PIPELINE}",
+                        stderr.getvalue(),
+                    )
                     download.assert_not_called()
                     validate.assert_not_called()
                     run.assert_not_called()

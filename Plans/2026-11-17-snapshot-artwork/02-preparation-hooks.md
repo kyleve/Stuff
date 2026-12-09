@@ -1,38 +1,56 @@
 # 02 — Prepare artwork before settling
 
 - Status: complete
-- Depends on: None; measure after the verified cache-only step in [plan 01](01-shared-cache.md). The callback migration also works with separate caches.
-- Shared requirements: [Overview](README.md), R-02–R-05; exclusions X-01 and X-02.
+- Depends on: none. We measured [plan 01](01-shared-cache.md) first to separate the two effects.
+- This step covers [R-02 through R-05](README.md#outcome-and-requirements) and respects X-01 and X-02.
 
-## Deliverable
+The welcome card can lay out its title and buttons before its watermark arrives. The image still has to show the watermark. The old callback waited until the card looked stable, requested the paths and then waited for stability again. Even a cache hit paid for that second wait.
 
-Move artwork loading from `onReadyToSnapshot` to `prepareForCapture` in Appearance settings, LocationForecastSummary, LocationForecastPanel, LocationsBackground, and RegionWelcomeCard. All five already declare immediate measurement; their artwork decorates fixed geometry. Preserve every final settle policy and existing artwork model ownership. No new architecture is required: this uses PR #511's existing readiness phase.
+## Which work can move earlier?
 
-## Steps and acceptance
+[PR #511](https://github.com/kyleve/Stuff/pull/511) had already added `prepareForCapture`. It runs after the renderer measures and mounts the view, before it checks whether the pixels have settled. This is the right time to await a decoration that cannot change the measured height. The normal check then sees the result of the load.
 
-1. Change only the six callback labels across the five selected providers after plan 01's cache-only measurement. Keep post-settle actions outside this selection unchanged.
-2. Run plan 01's five-suite command with matching timing/review flags. Repeat the selected implementation in a separate process. Each run must execute five tests and 63 captures without retries.
-3. Compare capture identities, sizes, tiles, reference results, and diagnostic regions against the baseline. Investigate any new larger differences before acceptance; do not record references or relax tolerances.
-4. Run `./test --no-generate --skip-host-tests --snapshots --timings --record never` for broad integration after shared cache injection. Run affected unit tests and lint once for the final behavior source, repeating only if later changes invalidate them.
-5. Remove temporary profiling, document actual timings and limitations, and run independent review of the complete parent-to-tip diff.
-6. Publish above PR #514 with `gh stack submit --auto --open`. Dispatch GitHub and CircleCI full gates on the final tip, verify their revisions, and report pending results without waiting for CI. Append evidence to STU-121 and keep it open.
+Content that changes height needs to be ready for measurement. An action that needs settled controls, such as focusing a field, can still use `onReadyToSnapshot`. The renderer waits again after that action so the image includes its effects.
 
-## Recovery and evidence
+At `78de9918c` we changed six callback labels from `onReadyToSnapshot` to `prepareForCapture`. All five providers already allowed immediate measurement. We kept the bodies, final waits, timeouts and accessibility passes. For example, the default Appearance case still needed a 1.5-second minimum while native navigation adapted to the full form height.
 
-Revert only an unsupported callback migration while preserving verified cache reuse. Preserve raw logs outside Git; record concise commands, counts, revisions, and decisions here. Actual artwork publication remains mandatory even on cache hits; the path cache does not hold fixture models or worlds.
+| Provider | Work moved in [PR #515](https://github.com/kyleve/Stuff/pull/515) |
+| --- | --- |
+| [Appearance settings](../../Where/WhereUI/Sources/Settings/AppearanceSettingsView.swift) | Load California card paths in both the default and flat theme cases. |
+| [Forecast summary](../../Where/WhereUI/Sources/Forecasting/LocationForecastSummary.swift) | Load the model's summary artwork for the primary regions. |
+| [Forecast panel](../../Where/WhereUI/Sources/Forecasting/LocationForecastPanel.swift) | Load paths into the panel's artwork model. |
+| [Locations background at merge](https://github.com/kyleve/Stuff/blob/ef24487d818fdae92102555f63cbb709e3fc9d3f/Where/WhereUI/Sources/Primary/LocationsBackground.swift) | Run the background loader to populate the cache for the requested regions. |
+| [Welcome card](../../Where/WhereUI/Sources/Primary/RegionWelcomeCard.swift) | Request New York at medium resolution for the watermark and micro resolution for the border. |
+
+Loading a path into the cache does not establish that a view has drawn it. The final comparison still matters. We agreed to investigate larger differences and move an unsupported callback back individually. No callback needed that fallback.
 
 ## Execution record
 
-The cache-only step passes at `c42e9456d`. The five selected providers now use `prepareForCapture` (six label replacements); all floors, measurement policies, capture configurations, and callback bodies are unchanged.
+The [five-suite command](01-shared-cache.md#commands-used-in-november) ran sequentially in separate processes on an iPhone 17 simulator with iOS 27.2. The host had an 18-core Apple M5 Pro, 64 GiB of memory and Xcode 27.2 (27B52). Each run passed five tests and 63 captures without retries.
 
-The first combined profile passes five tests and 63 captures with no retries. It totals 37.346s versus the 65.589s baseline: 28.243s saved (43.1%). The preparation phase takes 0.455s; the earlier post-settle hook phase took 26.163s because it included another settle. Settle passes fall from 911 to 445. All capture identities, policies, dimensions, pixel counts, tiles, and all 22 diagnostic payloads match the baseline. Independent review verified these raw results.
+| Run | Total capture time | Settle passes | Time in the artwork callback phase |
+| --- | ---: | ---: | --- |
+| Parent `c5cd82626` | 65.589 s | 911 | 26.163 s including the second wait |
+| Shared cache only, `c42e9456d` | 66.223 s | Unreported | Unreported |
+| Earlier preparation too, `78de9918c` | 37.346 s | 445 | 0.455 s before settling |
+| Fresh process, same code | 37.319 s | 444 | 0.465 s before settling |
 
-A separate-process repeat passes the same five tests and 63 captures with no retries. Capture time is 37.319s (28.270s saved, 43.1%); preparation takes 0.465s, with 444 settle passes. All 22 diagnostic payloads again match baseline exactly. Full Swift formatting and symbol lint pass.
+The two combined runs saved **28.243 s and 28.270 s** against the parent, both 43.1%. The callback timers cover different work. Reading their difference as faster path construction would count the removed wait as drawing time. The large drop in settle passes and the separate cache result point to the change in order.
 
-Full integration at `78de9918c` passes all 76 tests and 938 captures with zero retries or failures. It records 815.668s in captures and 886.525s in the test runner. The 5,285,788,974 pixels and 1,055 tiles match the prior full-suite inventory, as do capture identities and sizing. That inventory comes from PR #512, so its timing is not a matched baseline for this slice; use the focused runs for the 43.1% saving. The full run omits `--review` and emits no difference diagnostics. No references or tolerances changed.
+All four runs matched on identities, policies, dimensions, 189,934,578 pixels in total and 65 tiles. All 22 diagnostic payloads matched exactly. No case, reference or tolerance changed.
 
-Raw logs and JSON summaries are preserved in the session's `artwork-snapshot-results` artifact directory, with parent/cache/behavior revisions and machine metadata. Simulator: iPhone 17 / iOS 27.2; Xcode 27.2 (27B52), Apple M5 Pro, 18 cores, 64 GiB. Each run uses a separate process and `TEST_WORKDIR`. Applicable host checks ran with the baseline and 18-test unit run; subsequent runs skip them.
+### Full image integration
+
+At `78de9918c` we also ran the whole suite.
+
+```sh
+./test --no-generate --skip-host-tests --snapshots --timings --record never
+```
+
+All 76 tests and 938 captures passed without retries. Captures took 815.668 s and the test runner took 886.525 s. Names, sizes, 5,285,788,974 total pixels and 1,055 tiles agreed with the inventory from [PR #512](https://github.com/kyleve/Stuff/pull/512). That earlier run used different code, so only the focused comparison supports the percentage above.
+
+The full run omitted `--review`. Passing establishes agreement within the configured tolerances. Exact pixel equality across the full suite remains unknown. Independent review checked the original logs, JSON summaries and inventory. The November session kept those files outside Git in `artwork-snapshot-results`.
 
 ## Resume point
 
-Complete. Callback step `78de9918c` is published in [PR #515](https://github.com/kyleve/Stuff/pull/515). Independent source and raw-evidence review pass. Full CI run links and pending results are tracked on the PR; STU-121 remains open for broader work.
+Complete. [Delivery and final CI](README.md#review-and-delivery) cover both changes. At `e7f6b738b`, [the renderer](../../Shared/SnapshotKitTesting/Sources/SnapshotImageRendering.swift) still runs preparation before settling. Its later option to reuse the measurement host excludes cases with a preparation callback. [CapturePreparationTests](../../Shared/SnapshotKitTesting/Tests/CapturePreparationTests.swift) checks the ordering and probes the rendered pixel. See [what changed in the artwork](README.md#what-still-applies) before interpreting the historical timings.

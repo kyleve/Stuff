@@ -1,52 +1,77 @@
 # 01 — Share immutable snapshot paths
 
 - Status: complete
-- Depends on: None
-- Shared requirements: [Overview](README.md), R-01, R-02, R-04, R-05; exclusions X-01 and X-02.
+- Depends on: none
+- This step covers [R-01, R-02, R-04 and R-05](README.md#outcome-and-requirements) and respects X-01 and X-02.
 
-## Design
+Two themes drawing the same watermark need the same path. But if one view switches from New York to Ontario, clearing its watermark should leave the other view's artwork alone. We shared the cache of paths and left each fixture in charge of the models that decide what to display.
 
-`PreviewSupport` creates one DEBUG-only `RegionOutlinePathCache`. Snapshot helpers inject it through the environment. Broadway roots reuse an inherited cache and keep a root-owned fallback when none is supplied. This prevents nested roots from replacing the shared dependency. Explicit snapshot artwork hooks and Duo fixtures receive that same actor. Independent production roots, standalone non-snapshot previews, and fresh-cache unit tests retain their own caches.
+## How a view gets the same path as its fixture
+
+The cache already existed. On a miss it asked RegionKit for outlines, simplified them as needed and built a path. Another caller could fill the same entry while the actor awaited RegionKit, so the actor checked the key again when it resumed. It also checked cancellation before building and storing the result.
+
+The problem was that a fixture could fill one cache while a nested Broadway root supplied a different one to the view. In `c42e9456d`, [PreviewSupport](../../Where/WhereUI/Sources/Preview/PreviewSupport.swift) gained one DEBUG cache per process. The [snapshot helpers](../../Where/WhereUI/Sources/Preview/WhereSnapshot.swift) inject it outside the root so the root can see it. Explicit artwork loaders and [Duo fixtures](../../Where/WhereUI/Sources/Developer/DuoLayout/DuoLayoutSnapshotFixture.swift) use the same instance.
+
+The diagram follows cache ownership as shipped in [PR #515](https://github.com/kyleve/Stuff/pull/515). It leaves out rendering and comparison.
 
 ```mermaid
-flowchart LR
-    P["PreviewSupport: one snapshot path cache"] --> C["Snapshot declarations and helpers"]
-    C --> V["Existing fixture models and views"]
-    V -->|"region + resolution"| A["RegionOutlinePathCache actor"]
-    A --> G["Existing RegionKit geometry cache"]
-    A -->|"cached Path value"| V
+flowchart TD
+    P["PreviewSupport owns one snapshot cache"] --> H["Single and theme snapshot helpers"]
+    P --> D["Explicit loaders and Duo fixtures"]
+    H -->|"Inject into environment"| B["Broadway root"]
+    B -->|"Pass inherited cache through nested roots"| V["View artwork task"]
+    D --> C["Same RegionOutlinePathCache actor"]
+    V --> C
+    C -->|"Miss for region and resolution"| G["RegionKit supplies outlines"]
 ```
 
-The actor stores deterministic geometry only. Artwork publication models retain their existing ownership and cancellation guards. Diagram omits rendering and comparison, which do not change.
+A [Broadway root](../../Where/WhereUI/Sources/Shared/WhereStylesheet.swift) with no inherited cache still uses its own. Independent app roots and standalone previews can therefore start fresh. Each CI process also starts fresh. Tests of initial loads continue to create empty caches.
 
-```swift
-// Proposed composition, not a new production singleton.
-extension PreviewSupport {
-    static let snapshotArtworkCache = RegionOutlinePathCache()
-}
-// The Broadway wrapper now honors its inherited cache.
-content.whereBroadwayRoot(theme: theme)
-    .environment(\.regionOutlinePathCache, PreviewSupport.snapshotArtworkCache)
-```
+A cache hit still leaves the [artwork task](../../Where/WhereUI/Sources/Shared/RegionArtworkTask.swift) responsible for publishing the result. The [model tests](../../Where/WhereUI/Tests/RegionArtworkModelTests.swift) cover cancelled and superseded requests. This step left those rules and the timing of the five providers' callbacks alone.
 
-## Steps and acceptance
+## What the mounted tests established
 
-1. Record the unchanged five-suite baseline with `./test --no-generate --only WhereUISnapshotTests/AppearanceSettingsViewSnapshotTests --only WhereUISnapshotTests/LocationForecastSummarySnapshotTests --only WhereUISnapshotTests/LocationForecastPanelSnapshotTests --only WhereUISnapshotTests/LocationsBackgroundSnapshotTests --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests --timings --review --record never`.
-2. Update snapshot composition and explicit snapshot cache consumers, including Duo fixtures. Keep the five post-settle hooks unchanged for this step.
-3. Add hosted coverage for shared-cache injection through single and theme snapshot helpers, and independence of the supplied publication models. Keep existing cache/model/task tests using fresh caches. Update the module README.
-4. Run the same focused image matrix, plus the relevant WhereUI cache, artwork, and composition tests. Regenerate with `./ide --no-open` if adding source/test files.
-5. Require no retries, unchanged identities/dimensions/tiles, passing references, and reviewed changed diagnostics. Record the observed cache-only delta without overstating it. Run architecture checks for the new composition boundary, formatting, and symbol lint. Commit this verified step.
+[RegionArtworkTaskTests](../../Where/WhereUI/Tests/RegionArtworkTaskTests.swift) checks the actor that actually reaches a view. Nested roots see the same actor with or without explicit injection. Two independent roots get different defaults. Both snapshot helpers deliver the shared actor.
 
-Tests use `./test`; later snapshot invocations may use `--skip-host-tests` because the baseline owns applicable host checks. Full image integration in plan 02 covers the broad snapshot-helper injection. Restore only task-owned edits if a candidate fails.
+The test then clears the first model and checks that the other models still have artwork. This proves independence when the caller supplies independent models. The [forecast fixtures](README.md#what-still-applies) already reused a model across panels.
+
+The first build needed a missing WhereCore import. After that correction, 18 focused tests passed. Review found that marking a local builder function as Sendable produced a warning that would become a Swift 6 error. An explicitly typed `@MainActor @Sendable` closure fixed it. The three hosted tests passed again without the warning.
 
 ## Execution record
 
-The baseline at parent `c5cd82626` passes five tests and 63 captures with no retries. Timed captures total 65.589s: post-settle hooks 26.163s, final settling 31.991s. The baseline also owns applicable host checks. Raw logs are retained in the session's `artwork-snapshot-results` directory.
+We timed the same five tests before and after changing ownership. Both runs passed 63 captures with no retries. Capture names, dimensions, pixel and tile counts, and all 22 review diagnostics matched. The baseline spent 31.991 s in final settling and another 26.163 s in the later callbacks and their additional settling.
 
-Shared cache composition is implemented. Hosted tests confirm nested roots reuse an injected or root-owned cache, independent roots keep separate fallbacks, and single/theme snapshot helpers share the actor while independently supplied publication models remain independent. The initial test build needed a missing WhereCore import; the corrected focused run passes 18 tests. Independent review caught a concurrency warning in the local test-builder function: its explicit Sendable annotation would become an error in Swift 6. An explicitly typed MainActor/Sendable closure replaces the local function; the corrected hosted rerun passes all three tests with no concurrency diagnostics. Architecture checks and symbol lint pass. The cache-only profile passes five tests and 63 captures with zero retries and matching identities, dimensions, pixels, and tiles. It takes 66.223s versus 65.589s baseline (+0.634s, about 1%). All 22 diagnostic payloads match exactly. This pair does not establish a speedup from sharing paths; the cache is retained for the approved resource ownership and reuse, with most elapsed time still in settling.
+| Revision | What changed | Total capture time |
+| --- | --- | ---: |
+| [Parent #514](https://github.com/kyleve/Stuff/pull/514) at `c5cd82626` | Original caches | 65.589 s |
+| `c42e9456d` | Shared paths only | 66.223 s |
+
+The second run took 0.634 s longer, about 1%. One pair gives us no evidence of a speedup. We kept the change because it lets a fixture and its views reuse paths on demand. We then tested whether the repeated waits explained the time.
+
+### Commands used in November
+
+The first command ran on the parent with host checks enabled. We added `--skip-host-tests` for the second image run and both runs in [plan 02](02-preparation-hooks.md). Each invocation used its own `TEST_WORKDIR`.
+
+```sh
+./test --no-generate --timings --review --record never \
+  --only WhereUISnapshotTests/AppearanceSettingsViewSnapshotTests \
+  --only WhereUISnapshotTests/LocationForecastSummarySnapshotTests \
+  --only WhereUISnapshotTests/LocationForecastPanelSnapshotTests \
+  --only WhereUISnapshotTests/LocationsBackgroundSnapshotTests \
+  --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests
+
+./test --no-generate \
+  --only WhereUITests/RegionArtworkTaskTests \
+  --only WhereUITests/RegionArtworkModelTests \
+  --only WhereUITests/RegionOutlinePathCacheTests \
+  --only WhereUITests/LocationForecastArtworkLoaderTests \
+  --only WhereUITests/LocationsBackgroundArtworkTests
+
+./test --no-generate --skip-host-tests --only WhereUITests/RegionArtworkTaskTests
+```
+
+The architecture checks, `./swiftformat --lint`, `./sf-symbols --lint` and `git diff --check` passed.
 
 ## Resume point
 
-Complete. Cache step `c42e9456d` is published in [PR #515](https://github.com/kyleve/Stuff/pull/515). Independent source review and full image integration pass; see [plan 02](02-preparation-hooks.md) for the broad run and delivery record.
-
-Commands: the baseline command above, then the same five suites with `--skip-host-tests` for cache-only images. Unit coverage uses `./test --no-generate --only WhereUITests/RegionArtworkTaskTests --only WhereUITests/RegionArtworkModelTests --only WhereUITests/RegionOutlinePathCacheTests --only WhereUITests/LocationForecastArtworkLoaderTests --only WhereUITests/LocationsBackgroundArtworkTests` (18 passed). The final annotation rerun uses `./test --no-generate --skip-host-tests --only WhereUITests/RegionArtworkTaskTests` (3 passed). `./swiftformat --lint`, `./sf-symbols --lint`, and `git diff --check` pass.
+Complete. The merge includes this change and [plan 02](02-preparation-hooks.md), which tested all image suites because the shared helpers reach beyond these five providers.

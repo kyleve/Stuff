@@ -30,14 +30,12 @@ Read the matching instructions before changing or reviewing that behavior, inclu
 
 ## Scope & dependencies
 
-- WhereUI maps Core's persisted `RegionSymbol` values to SFSafeSymbols'
-  `SFSymbol` and re-exports SFSafeSymbols for its presentation API consumers.
+- Use WherePresentation for region styles and evidence labels. WhereUI re-exports
+  SFSafeSymbols for its presentation API consumers.
 - Composition is the one exception: `WhereScope` and `WhereModel` decide which
   world the app is logged in to and assemble it. That's launch wiring, not
   domain logic — see [Scopes and the launch](../Guidance/launch.md#scopes-and-the-launch).
 - Inject app and isolated worlds through `whereEnvironment(_:)`. Derive the app session, demo status, theme, and region styles from one model. Isolated hosts supply their session and clear inherited updates and developer tools. Guard: `WhereEnvironmentTests`.
-- Consumers (`WhereWidgets`, `WhereIntents`) get Broadway *through* WhereUI.
-  They must **not** link `BroadwayUI`/`BroadwayCore` themselves (root
-  [double-link rule](../../.agents/references/targets.md#never-double-link-a-product-whereui-already-carries)).
-  That is why `whereBroadwayRoot()` lives here rather than being called as
-  `broadwayRoot` at each site.
+- WhereIntents gets Broadway through `whereBroadwayRoot()`. WhereWidgets gets
+  its root from WhereWidgetUI. Keep Broadway imports inside the presentation
+  modules as required by the [adapter boundary](../../.bumper/RULES.md#transitive-broadway-ownership).

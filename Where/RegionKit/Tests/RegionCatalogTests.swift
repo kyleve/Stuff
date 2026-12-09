@@ -17,7 +17,7 @@ enum RegionHierarchyFixture {
             row("ca-ON", "province", parent: "canada"),
             row("united-states", "country", loggable: false),
             row("canada", "country", loggable: false),
-            row("european-union", "bloc"),
+            row("fr", "country"),
         ])
     }
 
@@ -33,8 +33,12 @@ enum RegionHierarchyFixture {
             "kind": kind,
             "isLoggable": loggable,
         ]
-        if kind != "country" {
-            let descriptor = ["file": "fixtures/\(id).geojson", "product": "original"]
+        if loggable {
+            let descriptor: [String: Any] = [
+                "file": "\(id)/display/full.twkb",
+                "product": "overture",
+                "year": 2026,
+            ]
             row["geometry"] = ["display": descriptor, "tracking": descriptor]
         }
         row["parentID"] = parent
@@ -104,15 +108,31 @@ struct RegionCatalogTests {
         let canada = try #require(catalog.node(id: .canada))
         #expect(canada.kind == .country)
         #expect(catalog.parent(of: canada) == nil)
-        let eu = try #require(catalog.node(for: .europeanUnion))
-        #expect(eu.kind == .bloc)
-        #expect(catalog.parent(of: eu) == nil)
+        let france = try #require(catalog.node(for: .france))
+        #expect(france.kind == .country)
+        #expect(catalog.parent(of: france) == nil)
+        #expect(Region(rawValue: "european-union") == nil)
         #expect(Region(rawValue: "united-states") == nil)
-        for id in ["us-CA", "ca-ON", "european-union", "other", "unknown-historical-id"] {
+        for id in ["us-CA", "ca-ON", "other", "unknown-historical-id"] {
             let bareString = Data("\"\(id)\"".utf8)
             let decoded = try JSONDecoder().decode(Region.self, from: bareString)
             #expect(try JSONEncoder().encode(decoded) == bareString)
         }
+    }
+
+    @Test func searchUsesAliasesForCountriesAndSubdivisions() throws {
+        let uk = try #require(Region(rawValue: "gb"))
+        for query in ["GB", "uk", "U.K.", "great britain", "United Kingdom"] {
+            #expect(uk.matchesName(query))
+        }
+
+        let canada = RegionHierarchyFixture.row("canada", "country", loggable: false)
+        var province = RegionHierarchyFixture.row("ca-ON", "province", parent: "canada")
+        province["aliases"] = ["Upper Canada"]
+        let catalog = try RegionHierarchyFixture.decode([canada, province])
+        let ontario = try #require(catalog.node(for: .ontario))
+        #expect(ontario.matchesName("upper"))
+        #expect(!ontario.matchesName("Britain"))
     }
 
     @Test func manifestRejectsBrokenGraphsAndInvalidMetadata() {
@@ -148,12 +168,18 @@ struct RegionCatalogTests {
         "ca/../ca-ON.twkb",
         "ca//ca-ON.twkb",
         "ca/%2e%2e.twkb",
+        "us-NY/display/full.twkb",
+        "ca-ON/display/micro.twkb",
         "ca/ca-ON.txt"
     ])
     func manifestRejectsInvalidGeometryPaths(_ path: String) {
         var node = RegionHierarchyFixture.row("ca-ON", "province")
-        let good = ["file": "ca/ca-ON.geojson", "product": "original"]
-        let bad = ["file": path, "product": "original"]
+        let good: [String: Any] = [
+            "file": "ca-ON/display/full.twkb",
+            "product": "overture",
+            "year": 2026,
+        ]
+        let bad: [String: Any] = ["file": path, "product": "overture", "year": 2026]
         for (display, tracking) in [(good, bad), (bad, good)] {
             node["geometry"] = ["display": display, "tracking": tracking]
             #expect(throws: DecodingError.self) { try RegionHierarchyFixture.decode([node]) }
@@ -163,12 +189,12 @@ struct RegionCatalogTests {
     @Test func manifestRejectsSwappedMissingOrUnknownProductsAndMissingVintage() {
         var node = RegionHierarchyFixture.row("us-NY", "state")
         let tracking: [String: Any] = [
-            "file": "us/ny.tracking.twkb",
+            "file": "us-NY/tracking.twkb",
             "product": "censusTIGER",
             "year": 2026,
         ]
         let display: [String: Any] = [
-            "file": "us/ny.display.twkb",
+            "file": "us-NY/display/full.twkb",
             "product": "censusCartographic",
             "year": 2025,
         ]
@@ -186,27 +212,51 @@ struct RegionCatalogTests {
         }
     }
 
+    @Test func malformedArtworkCannotDisableTracking() throws {
+        let malformed: [Any] = [
+            "invalid",
+            [["sizes": 1]],
+            [["sizes": ["small"], "projection": [:]] as [String: Any]],
+        ]
+        for invalid in malformed {
+            var row = RegionHierarchyFixture.row("us-CA", "state")
+            row["artwork"] = invalid
+            let catalog = try RegionHierarchyFixture.decode([row])
+            let node = try #require(catalog.node(for: .california))
+            #expect(node.artwork?.projection(for: "small") == nil)
+            let tracker = RegionAttributor(
+                for: [.california],
+                catalog: catalog,
+                geometryURL: RegionCatalog.geometryURL(for:purpose:),
+            )
+            #expect(tracker.region(at: .init(latitude: 37.77, longitude: -122.42)) == .california)
+        }
+    }
+
     @Test func bundlePreservesAllGeographicDirectories() throws {
         let catalog = RegionCatalog.shared
         let canada = try #require(catalog.node(id: .canada))
         let regions = RegionHierarchyFixture.usIDs + catalog.children(of: canada).map(\.id.rawValue)
-        let expected = Set(regions.flatMap { id in
-            RegionGeometryPurpose.allCases.map { "\(id.prefix(2))/\(id).\($0.rawValue).twkb" }
-        } + ["eu/european-union.geojson"])
+        let europe = ["at", "be", "fr", "de", "ie", "it", "lu", "nl", "pt", "es", "ch", "gb"]
+        #expect(catalog.all.suffix(12).map(\.rawValue) == europe)
+        let expected = Set((regions + europe).flatMap { id in
+            let full = "\(id)/display/full.twkb"
+            return ["at", "ch", "lu"].contains(id) ? [full] : [full, "\(id)/tracking.twkb"]
+        })
         var paths: [String] = []
         for node in catalog.nodes {
             guard let geometry = node.geometry else { continue }
             for purpose in RegionGeometryPurpose.allCases {
                 let path = geometry[purpose].file
                 let url = try #require(RegionCatalog.geometryURL(for: node, purpose: purpose))
-                #expect(url.pathComponents.suffix(3).joined(separator: "/") == "regions/\(path)")
+                #expect(url.path.hasSuffix("/Regions/\(path)"))
                 #expect(try url.checkResourceIsReachable())
                 paths.append(path)
             }
         }
-        #expect(catalog.nodes.count == 68)
-        #expect(paths.count == 132)
+        #expect(catalog.nodes.count == 79)
+        #expect(paths.count == 154)
         #expect(Set(paths) == expected)
-        #expect(Set(paths).count == 131)
+        #expect(Set(paths).count == 151)
     }
 }

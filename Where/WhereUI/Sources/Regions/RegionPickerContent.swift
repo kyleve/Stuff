@@ -174,7 +174,7 @@ private struct RegionPickerCountryRow: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        let name = group.country?.localizedName ?? String(localized: .regionGroupMore)
+        let name = group.country?.localizedName ?? String(localized: .regionGroupEurope)
         let count = WhereFormat.regionPickerRegionCount(group.regions.count)
         // The country's children are sibling list rows so they can move directly into selection.
         DisclosureGroup(isExpanded: $isExpanded) {
@@ -188,6 +188,7 @@ private struct RegionPickerCountryRow: View {
                         default: Image(systemSymbol: .globe)
                     }
                 }
+                .frame(minWidth: stylesheet.regionPicker.icon.size)
                 .accessibilityHidden(true)
                 LabeledContent(name) { Text(count) }
             }

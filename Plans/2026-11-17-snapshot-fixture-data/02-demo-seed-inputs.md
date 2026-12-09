@@ -1,62 +1,66 @@
 # 02 — Try reusable demo seed inputs
 
-- Status: complete
-- Depends on: None; reuse plan 01's instrumentation baseline, then measure after its verified report change.
-- Requirements: [R-02–R-05](README.md); exclusions X-01–X-02.
+Two demo worlds can tell exactly the same travel story. Each still needs its own records. For example, a GPS fix has a new identity and belongs to the device that recorded it in that world. We considered keeping just the coordinates, times and manual history so each new world could replay the same trips.
 
-## Experiment
+Status: complete. There was no implementation dependency on [plan 01](01-fixed-report-values.md). We used its two measurement runs to answer Q-03 under [R-02 through R-05 and both exclusions](README.md#outcome-and-requirements).
 
-Question Q-03: Does reusing immutable seed inputs materially reduce fresh demo-world construction with a small, explicit API?
+## What could a prepared script skip?
 
-Measure five serial worlds and separate store creation, service initialization, script generation, writes/reconciliation, log-store creation, session startup, and report activation. Try at most one prepared-input design. A negative result is acceptable if the measured upper bound is too small for the required API/identity complexity, or the candidate fails isolation/content checks. Do not retain unsupported infrastructure merely to claim both experiments succeeded.
+In the [November builder](https://github.com/kyleve/Stuff/blob/e07e95ceeed560fb2de44361ec527ea2f7dfc34b/Where/WhereCore/Sources/Demo/DemoDataBuilder.swift), `makeScript()` chose the trips, created samples and described which gaps to fill and which recorded days to correct. The builder then marked each sample with the destination device, imported GPS in bulk and submitted each manual change separately. Those journal calls also refreshed data derived from the history.
 
-The proposed value contains the scenario's sample coordinates/times and manual-history inputs. The DEBUG fixture composition owns reuse; each world gets new record identities, device stamping, services, and store. Ordinary production/demo calls still construct their own inputs. A retained API must carry the clock/calendar/scenario together so mismatched inputs cannot seed a different world.
+We allowed at most one design for reusing the script. The debug fixture would keep the scenario, reference date and calendar together so a caller could not accidentally replay a different year. Each use would still need fresh IDs, the correct device and all the usual journal work. Ordinary demo callers would keep generating their own inputs.
 
-```mermaid
-flowchart LR
-    R["Prepared immutable seed recipe"] --> A["Fresh world A and record identities"]
-    R --> B["Fresh world B and record identities"]
-    A --> J["Existing journal writes and reconciliation"]
-    B --> J
+Before adding an API, we timed the entire script, including ID creation. Even perfect reuse could save less than that, since some of the work must run again. We agreed to stop if that upper bound was too small to justify the extra ownership rules.
+
+## How much could reuse save?
+
+Two simulator processes each built five fresh worlds in sequence. The probe separated script generation from store and service setup, journal calls, log store creation, session startup and report activation.
+
+| November measurement | First process | Second process |
+| --- | ---: | ---: |
+| Median time to build one world | 0.936 s | 0.922 s |
+| Median time to generate its script | 0.439 ms | 0.466 ms |
+| Script generation across five worlds | 2.275 ms | 2.432 ms |
+| Estimated ceiling across 39 worlds | 17.748 ms | 18.970 ms |
+
+The last row scales each process's mean generation time to the [39 fresh worlds in the earlier investigation](../2026-11-16-adaptive-snapshots/02-preparation-costs.md). Independent review recomputed it from the two raw logs of 66 rows each. The displayed totals are rounded. The estimate assumes generation becomes free, including the first call, and ignores lookup cost.
+
+**We stopped without building the proposed API.** Saving at most about 0.02 seconds in that scenario gave us little reason to introduce another way to seed the app. The decision would be worth revisiting if generating a different scenario became appreciably more expensive.
+
+## Where did the time go?
+
+Across five worlds in the first process, writing corrections alone took 602 ms. Generating all five scripts took 2.275 ms. Creating a store typically took about 3 ms per world after the first cold start.
+
+| Selected work across five worlds | Total |
+| --- | ---: |
+| Import GPS and reconcile | 1.289 s |
+| Write manual backfills and reconcile | 0.913 s |
+| Write corrections and reconcile | 0.602 s |
+| Start sessions | 1.265 s |
+| Activate reports | 0.644 s |
+
+The team left those costs with [STU-121](https://linear.app/kve/issue/STU-121) at handoff. The table describes the separate writes in November. Applying those numbers to today's builder would overstate how many times it refreshes data.
+
+[PR #549](https://github.com/kyleve/Stuff/pull/549) later [combined the day writes](../2026-11-20-ios-test-performance/01-demo-journal-batch.md). At `e7f6b738b`, [DemoDataBuilder](../../Where/WhereCore/Sources/Demo/DemoDataBuilder.swift) still generates a script for each seed. [DayJournal](../../Where/WhereCore/Sources/Journal/DayJournal.swift) now records device attribution, writes the samples and manual days together, then reconciles once. [WhereServicesTests](../../Where/WhereCore/Tests/WhereServicesTests.swift) checks that only the completed year is published and a failed correction rolls back the day writes.
+
+A separate [snapshot fixture](../2026-11-17-shared-snapshot-world/README.md) lets selected images reuse an initialized world. This also changes how often the builder runs.
+
+## Checks on the code we kept
+
+[PR #516](https://github.com/kyleve/Stuff/pull/516) left Core and world construction unchanged. A prepared script would have needed tests across separate stores for equivalent reports and issues, correct device attribution and fresh IDs. We dropped that design, so the additional checks planned for it in `DemoDataBuilderTests`, `WhereFlyoverWorldTests` and `DemoModeTests` did not apply. The existing [builder tests](../../Where/WhereCore/Tests/DemoDataBuilderTests.swift) cover dates across the year and configured issue categories.
+
+After removing the probes, we checked the retained report change with the [33 unit tests and 63 focused images](01-fixed-report-values.md#did-the-same-images-still-pass), then ran the full WhereUI image bundle.
+
+```sh
+./test --no-generate --skip-host-tests --only WhereUISnapshotTests --timings --record never
 ```
 
-```swift
-// Candidate shape only; decide the smallest seam from measured work.
-let recipe = DemoDataBuilder(now: referenceDate, calendar: calendar).preparedInputs()
-// Each use still writes through its own services and assigns fresh identities.
-try await recipe.seed(into: freshServices)
-```
+All **67 tests in 62 suites** passed without retries. All 801 captures met the existing reference tolerances. Names, sizing, 4,414,294,494 pixels and 902 tiles matched the parent inventory. Those assertions allow differences within tolerance, so they cannot prove pixel equality.
 
-## Steps and acceptance
+Captures took 677.761 seconds and the runner took 732.243 seconds. The single earlier parent run spent 677.170 seconds in capture. We used this comparison to check coverage. It gives no reliable estimate of a speed change.
 
-1. Inspect the subphase baseline. Record generation's upper bound before selecting the candidate. If the seam cannot remain small and meaningful, record the negative result with evidence.
-2. For a retained candidate, cover repeated seeding into separate stores, unchanged reports/issues, destination device stamping, and fresh sample identities. Retain the existing across-year and configured-issue tests.
-3. If an API is retained, run `./test --no-generate --only WhereCoreTests/DemoDataBuilderTests --only WhereUITests/WhereFlyoverWorldTests --only WhereUITests/DemoModeTests`, plus the focused probe. Repeat the selected candidate in a fresh process. A negative result with no Core change uses the final report-fixture checks from plan 01.
-4. Remove all temporary instrumentation. Run the affected WhereUI image bundle with `./test --no-generate --skip-host-tests --only WhereUISnapshotTests --timings --record never`. Compare capture inventory to the prior source-equivalent full run. Run architecture checks, Swift formatting, symbol lint, and independent review.
-5. Commit verified steps separately. Publish above #515 with `gh stack submit --auto --open`, update the linked issue with evidence, and dispatch both full CI gates on the final tip. Report remote results without waiting for completion.
-
-## Recovery and record
-
-Restore only unsupported candidate/instrumentation edits; keep verified report reuse. Do not share a live world as a fallback. Record measurements, commands, revisions, reviewer findings, and any retained validation limit here.
-
-## Execution record
-
-Two separate processes each build five fresh demo worlds through the unchanged production-shaped path. World medians are 0.936s and 0.922s. Script generation totals only 2.275ms and 2.432ms across five worlds; medians are 0.439ms and 0.466ms. Even a perfect zero-cost cache saves roughly 0.02s across 39 worlds, before accounting for fresh identities or cache lookup.
-
-The first process spends 1.289s ingesting GPS, 0.913s writing manual backfills, and 0.602s writing corrections across five worlds. Session startup totals 1.265s and report activation 0.644s. These calls retain ordinary writes and reconciliation. Store creation is mostly 3ms after the first cold creation; it is not the dominant repeated cost.
-
-Decision: supported negative result under Q-03's bounded criterion. Do not introduce a prepared-input API or cache for this negligible budget. No prepared-input candidate was built, and no Core or world-construction change remains. The ten generation measurements include the exact target work and establish a tighter bound than the earlier aggregate scope timer. Broader write/reconciliation optimization remains in STU-121 and is outside this request.
-
-Independent review recomputed both raw logs (66 rows each), checked that the generation span contains `makeScript()` including new sample identities, and found no actionable issue. Generation means extrapolated over 39 worlds are 0.017748s and 0.018970s. These are an upper-bound estimate for the measured scenario, not an implemented speedup or evidence about other scenarios.
-
-The final retained source passes 33 report/world tests and the focused 63-capture image matrix from plan 01. Core/demo behavior is unchanged, so the conditional candidate-specific Core tests are not needed. Broad WhereUI image integration passes with the final retained source:
-
-- `./test --no-generate --skip-host-tests --only WhereUISnapshotTests --timings --record never`: 67 tests in 62 suites, 801 captures, no retries or failures. All identities, sizing, 4,414,294,494 pixels, and 902 tiles match the parent inventory.
-- Capture time is 677.761s; the test runner takes 732.243s. The earlier source-equivalent parent sample has 677.170s in captures. This integration run establishes reference acceptance and inventory preservation, not a measured timing improvement or pixel-exact equality.
-- Architecture, Swift formatting, symbol lint, and diff checks pass. No references, tolerances, readiness policies, or generation inputs changed. All temporary probes were removed before final validation.
-
-Independent review checked the complete diff and raw logs, with no actionable findings. Rebase from `5808c576f` to `9005c92f0` preserves the complete tree `f6f5b30a643ad4619ee1489c550dbf3d691bbd31`; parent `d3f012395` matches the tested `bc02a4595` source. The negative result is a separate commit, `9005c92f0`, in [PR #516](https://github.com/kyleve/Stuff/pull/516). Final publication records do not change source. The PR owns manual full-gate dispatch links and pending remote results.
+Architecture checks, `./swiftformat --lint`, `./sf-symbols --lint` and `git diff --check` passed. The first structured probe invocation covered the host checks, including the backup upgrader. Later runs skipped them. Project generation inputs stayed unchanged.
 
 ## Resume point
 
-Complete. The supported negative result and report optimization are published in PR #516. Review its pending CI results; broader seed write/reconciliation work remains in STU-121.
+Complete. Independent review checked that the timer enclosed the whole script and that no probe or alternate seeding path remained. The [delivery record](README.md#review-and-delivery) links the merged findings and final CI results.

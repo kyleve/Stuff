@@ -1,6 +1,7 @@
 import RegionKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// One region's annual projection rendered as a tinted visa endorsement.
 struct LocationForecastRow: View {

@@ -39,8 +39,8 @@ English literal in `Text` / `errorDescription`.
 - **RegionKit:** region names resolve dynamically from `regions.json`
   (+ optional `localizationKey`). That is the one deliberate exception to static
   symbols (see [`RegionKit/AGENTS.md`](../RegionKit/AGENTS.md)).
-- **Extensions** use their own generated symbols for chrome and WhereUI's
-  public helpers for shared copy. **DEBUG-only UI** is still localized.
+- **Extensions** use their own generated symbols for chrome and the shared
+  presentation modules for copy used in the app as well. **DEBUG-only UI** is still localized.
 - The catalogs carry a few value-less **auto-extracted** entries (`""`,
   `%lld`). They are Xcode's, not ours. An IDE build re-adds a deleted one. Remove
   the *source* literal instead. Catalogs stay byte-identical to Xcode's own

@@ -1,109 +1,83 @@
 # Where observable lifetimes
 
+If you leave Data halfway through a backup, the share sheet should never open over the next screen. If you leave Alerts just after changing tomorrow’s reminder, the new time should still take effect. Both screens need fresh state when they reopen. The work they start has different lifetimes.
+
+The November 27 audit looked at 56 observable models in Where. The owner selected six changes. [PR #578](https://github.com/kyleve/Stuff/pull/578) merged five at [`fd274c719`](https://github.com/kyleve/Stuff/commit/fd274c719a185c222f021108111389e0eb98fcf3). The sixth model stayed on the scene report because both the Elsewhere tab and a Settings gallery use the same resolved visits. Sharing that work also preserves the place-name cache.
+
 ## Planning checkpoint
 
-- Updated 2026-11-27 against main at `c41708712`.
-- Operation is revision. Elsewhere retains its shared cache. Data Settings now owns cancellation of its export request.
-- Stage is review handoff for [PR #578](https://github.com/kyleve/Stuff/pull/578). The review follow-up is verified at `3a0fb707f`. [STU-350](https://linear.app/kve/issue/STU-350/tie-where-presentation-observables-to-their-owning-views) tracks the retained work.
-- Test evidence and limits are recorded in [Settings](01-settings-destinations.md#execution-record), [Elsewhere history](02-elsewhere-flow.md#execution-record), and the [follow-ups](03-picker-editor-confirmation.md#execution-record).
+The December 2, 2026 documentation review compared the requested changes with the merge and the source and tests at `e7f6b738b`. Both phases are finished. No implementation or product decision remains in this series.
 
-## Outcome and scope
-
-Create each selected presentation observable at the smallest stable SwiftUI identity that serves its consumers. Returning to a destination should get fresh presentation state. Navigation within a flow and layout changes should preserve the active draft or shared projection. Data cancels its export on dismissal. The session applies saved notification choices while their presentation is gone.
-
-## User stories
-
-| ID | Story |
-| --- | --- |
-| US-01 | As a Settings user, I can leave and return to Data or Alerts without inheriting stale export UI or losing a saved notification choice. |
-| US-02 | Historical. As an Elsewhere user, I see the same resolved visits in the tab, day list, and map while evidence or the selected year changes. |
-| US-03 | As a planner or diagnostics user, I get fresh search, error, and confirmation state on a new presentation, and my current stay draft survives layout changes. |
-| US-04 | As a maintainer, I can see who creates each model and use the same presentation entry points for production, Flyover, and test fixtures. |
-
-## Requirements
-
-| ID | Required behavior or constraint | Story | Implementing plan |
-| --- | --- | --- | --- |
-| R-01 | Data owns its export model and request. Dismissal cancels the request and suppresses late UI. Reopening Data can start a new export. | US-01 | [01 — Settings destinations](01-settings-destinations.md) |
-| R-02 | Alerts creates and owns its editing model, re-reads preferences and permission state, and reconciles saved reminder, summary, issue-alert, and badge intent even after dismissal. | US-01 | [01 — Settings destinations](01-settings-destinations.md) |
-| R-03 | Withdrawn. The proposed Elsewhere flow would have owned resolution and optional place labels for the list, detail, and map. | US-02 | [02 — Elsewhere flow (superseded)](02-elsewhere-flow.md) |
-| R-04 | Home picker search, load state, and selection errors belong to its presentation. The editor retains the tracked-region data its own form needs. Home continues to update the shared planning snapshot by the normal store-change path. | US-03 | [03 — Picker, editor, and confirmation](03-picker-editor-confirmation.md) |
-| R-05 | The stay editor sheet creates one draft per presentation. The draft and in-flight save survive a compact or expanded layout transition and a nested picker. | US-03 | [03 — Picker, editor, and confirmation](03-picker-editor-confirmation.md) |
-| R-06 | The diagnostics confirmation belongs to the presenting destination. The process still owns effective reporting state, policy application, and disclosure. | US-03 | [03 — Picker, editor, and confirmation](03-picker-editor-confirmation.md) |
-| R-07 | Model hosts retain the intended identity across rendering and adaptive layout changes. Flyover, previews, and snapshots use the product boundary with injected deterministic dependencies or prepared fixtures where needed. | US-04 | [01](01-settings-destinations.md), [03](03-picker-editor-confirmation.md) |
-
-## Exclusions
-
-| ID | Boundary | Reason |
-| --- | --- | --- |
-| X-01 | Keep archive and persistence formats, notification timing and permission policy, and the existing recording and reporting rules. | The request changes ownership and presentation lifetime. |
-| X-02 | Keep launch, compatibility, recording, and shared report and forecast ownership at their existing process, session, or scene boundaries. | Those state and work lifetimes serve multiple screens or headless operation. |
-| X-03 | Keep map, card, and settings appearance and navigation intact. Use the existing host without requiring a general migration of view-local state, a new observation framework, or a launch performance target. | The audit selected specific ownership changes. |
-| X-04 | Keep Elsewhere ownership and refresh behavior at the existing boundaries. Production geocoder cancellation and waiter ownership belongs to [STU-228](https://linear.app/kve/issue/STU-228/make-locationnamer-cancellation-aware). | The tab and gallery benefit from reusing one projection and place-name cache. |
-
-## Context and discovery
-
-The [implementation issue, STU-350](https://linear.app/kve/issue/STU-350/tie-where-presentation-observables-to-their-owning-views), comes from the 2026-11-27 source audit. The audit inventoried 56 observables. The owner initially selected six ownership changes and kept five after reviewing the Elsewhere tradeoff.
-
-- Opening Settings currently initializes Backup and Reminders together. Leaving Data during export can outlive its presenter. Leaving Alerts after an edit must preserve the saved choice and its eventual schedule.
-- Elsewhere can appear when a visit is recorded and disappear when its final visit is removed. Navigating from a card to its days and map must use one resolved result. A failed same-year refresh keeps the last good result visible with a retry.
-- Opening Home again should start with fresh picker state. Returning from a nested picker or folding the device during an active stay edit must preserve that draft. An unconfirmed diagnostics choice belongs to the screen that requested it.
-
-## Research and evidence
-
-Source observations refer to `c41708712`. The choices in the plans are proposals for implementation. Repository code and existing tests establish the relevant contracts.
-
-| Source observation | Implication |
-| --- | --- |
-| [ObservableHostingView](../../Where/WhereUI/Sources/Shared/ObservableHostingView.swift) calls its factory after mount and retains the result with view identity. Its initial body is clear. | Build the host at durable navigation boundaries. Preserve root navigation and keep mounted test evidence separate from initializer inspection. |
-| [SettingsView](../../Where/WhereUI/Sources/Settings/SettingsView.swift) owns both objects, and [DataSettingsView](../../Where/WhereUI/Sources/Settings/DataSettingsView.swift) owns the share sheet. The [backup coordinator](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) awaits a store read and detached archive encoding before recording the archive directory. | Tie the request to the Data view and reclaim an archive produced after cancellation. |
-| [RemindersSettingsModel](../../Where/WhereUI/Sources/Settings/RemindersSettingsModel.swift) persists values before starting independent tasks. [WhereSession](../../Where/WhereUI/Sources/Model/WhereSession.swift) applies the same families at launch and foreground entry. | The saved choice is authoritative across presentations. Keep accepted scheduling work independent of the view and verify ordering with a held operation. |
-| [YearReportModel](../../Where/WhereUI/Sources/Model/YearReportModel.swift) creates Elsewhere. The tab, detail, and gallery use its shared projection. | Keep the cache shared. The narrower lifetime would trade that reuse for unmeasured allocation savings. |
-| [PlannedStaysModel](../../Where/WhereUI/Sources/Forecasting/PlannedStaysModel.swift) loads Home picker data for the planner and stores a model as its sheet item. [PlannedStayEditor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditor.swift) also reads tracked regions outside its picker. [PrivacyDiagnosticsSettingsView](../../Where/WhereUI/Sources/Settings/PrivacyDiagnosticsSettingsView.swift) binds its confirmation to the process reporting model. | Scope the Home instance separately, retain editor-owned tracked-region data, and separate confirmation UI from process policy. |
+[STU-350](https://linear.app/kve/issue/STU-350/tie-where-presentation-observables-to-their-owning-views) tracks acceptance. The [November module audit](https://github.com/kyleve/Stuff/blob/e7f6b738b03000bbdce0b38473bdf13a990708da/MODULE_AUDIT.md#linear-reconciliation) records the merge. The implementation runs did not cover sharing on a physical device or a full interactive Flyover walkthrough. Record those results on the issue if performed.
 
 ## Design and execution order
 
-Each numbered plan contains its ownership flow and Swift architecture sketch.
-
-| Phase | Order | Plan | Deliverable |
-| --- | --- | --- | --- |
-| 1 | 1 | [Settings destinations](01-settings-destinations.md) | Data owns Backup and Alerts owns Reminders. |
-| 1 | 2 | [Elsewhere flow (superseded)](02-elsewhere-flow.md) | Retained as execution history. |
-| 2 | 3 | [Picker, editor, and confirmation](03-picker-editor-confirmation.md) | The three smaller follow-ups stay together in a later phase. |
-
-## Planning horizon
-
-Both phases are complete. Phase 1's mounted checks and snapshots established the destination and fixture conventions used in Phase 2.
-
-## Shared decisions
-
-| Date | Decision and reason | Source |
+| Phase | Plan | Result |
 | --- | --- | --- |
-| 2026-11-27 | Phase 1 includes all three audit recommendations. Each smaller follow-up belongs to Phase 2. | User request |
-| 2026-11-27 | Use the existing host with stable destination or flow identity. Preserve ordinary screen state while mounted, and let scope-owned services finish accepted operations independently. | Audit findings, host contract, and existing service boundaries |
-| 2026-11-27 | Keep production model creation separate from prepared fixture construction. Verify settled capture and mounted interaction separately. | WhereUI presentation and snapshot contracts |
-| 2026-11-27 | Withdraw the Elsewhere slice from this PR and keep the scene-owned projection and cache shared across the tab, detail, and gallery. | Owner approval after the tradeoff review |
+| 1 | [01 — Settings destinations](01-settings-destinations.md) | Data owns the export request. Alerts saves preferences and hands scheduling to the session. |
+| 1 | [02 — Elsewhere flow](02-elsewhere-flow.md) | Withdrawn after implementation. The scene still shares visits and place names. |
+| 2 | [03 — Picker, editor, and confirmation](03-picker-editor-confirmation.md) | A Home search, a stay draft and an unconfirmed diagnostics choice each live with their presentation. |
+
+## How to choose an owner
+
+At the original audit revision, `c41708712`, opening Settings constructed both editing models even for someone who only wanted Appearance. The planner also loaded a Home picker before anyone opened it. Tying an unsaved stay to one layout would lose the draft when the device folded.
+
+The [WhereUI ownership guidance](../../Where/WhereUI/AGENTS.md#observable-ownership) asks which screens need the same state, and for how long. A sheet can own one draft while the scene keeps the saved forecast. A view can stop showing progress while the session finishes applying a saved choice.
+
+[ObservableHostingView](../../Where/WhereUI/Sources/Shared/ObservableHostingView.swift) creates a model after SwiftUI mounts the host. Rebuilding the view with a different factory keeps the existing model for that identity. The host therefore belongs inside the route that should start fresh and above any layout branches that should share the draft.
+
+The host can show an empty first frame. Once the screen settles, a screenshot can check appearance. To check how long state survives, a test needs to mount a destination, leave and reopen it, or change its layout while work is pending. When a test fixture prepares artwork, progress or an error in advance, it passes that same model to the screen.
+
+## User stories
+
+| ID | Experience |
+| --- | --- |
+| US-01 | I can leave Data and retry an export. My saved alerts still take effect when I leave Settings. |
+| US-02 | I see consistent visits in Elsewhere cards, days and maps as evidence changes. The proposed ownership change for this story was withdrawn. |
+| US-03 | I can start a fresh Home search or diagnostics confirmation and keep an active stay draft when the layout changes. |
+| US-04 | I can trace a screen to the code that creates its model and reproduce the same state in Flyover or a test. |
+
+## Requirements
+
+| ID | Story | What the plan called for | Plan |
+| --- | --- | --- | --- |
+| R-01 | US-01 | Cancel a dismissed Data export, suppress late results and allow a retry. | [01](01-settings-destinations.md) |
+| R-02 | US-01 | Reload saved choices and authorization in Alerts. Apply reminders, summaries, issue alerts and the badge after dismissal. | [01](01-settings-destinations.md) |
+| R-03 | US-02 | Transfer visit resolution and optional labels to the Elsewhere flow. Withdrawn under X-04. | [02](02-elsewhere-flow.md) |
+| R-04 | US-03 | Give each Home picker fresh search, loading and error state. Keep saved Home in the shared forecast and tracked regions available to the editor. | [03](03-picker-editor-confirmation.md) |
+| R-05 | US-03 | Create one draft per sheet. Keep it through nested navigation and preserve an active save across layout changes. | [03](03-picker-editor-confirmation.md) |
+| R-06 | US-03 | Keep the pending diagnostics prompt local. The process applies and discloses the effective policy. | [03](03-picker-editor-confirmation.md) |
+| R-07 | US-04 | Preserve identity through redraws and adaptive layouts. Reuse production entry points or inject the prepared model for deterministic captures. | [01](01-settings-destinations.md), [03](03-picker-editor-confirmation.md) |
+
+## Exclusions
+
+| ID | What stayed in place |
+| --- | --- |
+| X-01 | Archive and persistence formats, notification timing and permission policy, recording and reporting rules. |
+| X-02 | Process, session and scene ownership of launch, compatibility checks, recording, the report and the forecast. Other screens and background work rely on them. |
+| X-03 | Existing navigation, Settings, cards and maps. This work reused the existing host without a general state migration, new observation framework or launch performance target. |
+| X-04 | After review, Elsewhere kept its scene owner and refresh behavior. [STU-228](https://linear.app/kve/issue/STU-228/make-locationnamer-cancellation-aware) covers cancellation when several callers share a geocoder lookup. |
 
 ## Questions and resolutions
 
-No open product decisions. The [Phase 2 plan](03-picker-editor-confirmation.md) records the refinement trigger and its execution evidence.
+During review the owner [kept the Elsewhere cache shared](02-elsewhere-flow.md) and asked for [cancellation when Data closes](01-settings-destinations.md). The [planner review](03-picker-editor-confirmation.md) also made the caller responsible for identifying each new sheet. All three decisions are reflected in the merged code.
 
 ## Plan review
 
-- Reviewed on 2026-11-27 at `c41708712`. Traced the six selected changes through current owners, production and capture entry points, recovery, test suites, and the relevant module contracts.
-- The review separated mounted dismissal and remount checks from model tests and settled captures. It also specified serialization across coordinator awaits, shared Elsewhere retry ownership, and fixture identity for artwork preparation.
-- Initial review readied Plans 01 and 02 and left Plan 03 as an outline pending Phase 1 acceptance evidence.
-- Static checks verified 72 local links, 12 test suite references, seven requirement mappings, and acyclic dependencies. All three Mermaid diagrams passed structural checks. Diagram rendering and app runtime were outside this verification. Swift sketches are pseudocode.
-- Refined and reviewed Phase 2 on 2026-11-27 after both Phase 1 deliverables passed their scoped checks at `41de638f0`.
+On November 27 the initial review traced callers, recovery paths and fixtures. It readied Plans 01 and 02. Plan 03 began as an outline until the first phase showed how to test a mounted destination separately from a prepared capture. Plan 03 depended only on Plan 01, so its refinement at `41de638f0` still held after the owner withdrew Plan 02.
+
+The original plan linked the [Swift conventions](../../.agents/references/swift-conventions.md) and [UI guidance](../../.agents/skills/building-ui/SKILL.md) for ownership, bindings and fixtures. The original planning checks covered 72 local links, 12 suite references, seven requirement mappings, dependency order and the structure of three proposed diagrams. They did not render those diagrams or exercise the app. The numbered plans describe the implementation that followed.
 
 ## Review and delivery
 
-- Planning and implementation are recorded in [PR #578](https://github.com/kyleve/Stuff/pull/578), open for review against main.
-- The pre-withdrawal simulator run passed 98 tests. The two snapshot runs passed 11 tests with recording disabled. The architecture run passed 30 rule tests and found no violations. Those runs verified the earlier revision.
-- After withdrawal, independent review confirmed that all nine Elsewhere source and test files match the baseline. On iPhone 17 with iOS 27.2, 23 focused tests and five snapshot tests passed. Architecture checks passed, and snapshot recording was disabled.
-- After the review follow-up, 41 focused simulator tests and four snapshot tests passed on the iPhone 17 simulator. The snapshots covered Data, Settings, Planned Stays, and Privacy & Diagnostics with recording disabled.
-- Review focus is dismissal during export, saved schedule ordering across presentations, and preservation of active editor state.
+The [original test records](https://github.com/kyleve/Stuff/tree/e7f6b738b03000bbdce0b38473bdf13a990708da/Plans/2026-11-27-where-observable-lifetimes) include the suite selections and architecture checks used while the changes were under review.
 
-## Outcome
+These are the runs reported during [#578](https://github.com/kyleve/Stuff/pull/578). The runs overlap and describe different revisions. Snapshot recording was off. The December review inspected source and history without rerunning the app.
 
-Five ownership changes remain in the PR. Physical-device sharing and a full interactive Flyover walkthrough were outside the simulator verification. [STU-350](https://linear.app/kve/issue/STU-350/tie-where-presentation-observables-to-their-owning-views) remains open pending merge and acceptance.
+| Revision | Recorded evidence |
+| --- | --- |
+| Before withdrawal | 98 tests across 16 suites on iPhone 17 with iOS 27.2. Two snapshot runs passed 11 tests without changing reference images. Architecture passed 30 rule tests with no violations. SwiftFormat, SF Symbol lint and whitespace checks passed. |
+| After restoring Elsewhere | 23 focused simulator tests, five snapshot tests and architecture checks passed. [Plan 02](02-elsewhere-flow.md#execution-record) separates the removed interaction test from current coverage. |
+| After export and sheet review | 41 focused simulator tests and four snapshot tests passed. See [Settings](01-settings-destinations.md#execution-record) and [the planner and diagnostics](03-picker-editor-confirmation.md#execution-record) for what they exercised. |
+
+The guidance update passed `./sync-agents` and `./sync-agents --check`. The WhereUI contract grew by 744 bytes. Validation covered 57 instruction files and 13 owned skills. The longest chain used 24,411 of 28,672 bytes.

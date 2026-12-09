@@ -30,7 +30,7 @@ struct PeriscopeViewerSnapshotTests {
 
     /// Fixed "now" the fixture's timestamps hang off, so the rendered log times
     /// don't churn the references every real-world day. Pacific to match the
-    /// `TZ` pin the snapshot scheme sets — see `Project.swift`.
+    /// `TZ` pin the snapshot scheme sets — see `TestSuites.swift`.
     private static let referenceNow: Date = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!

@@ -64,6 +64,25 @@ struct WhereStylesheetTests {
         #expect(accessible.timeline.overview.pinsToViewport == false)
     }
 
+    @MainActor
+    @Test func pickerSilhouettesRespondToTextSizeAndContrast() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility3)
+        context.traitOverrides.accessibility = BAccessibility(isDarkerSystemColorsEnabled: true)
+        let accessible = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        #expect(regular.icon == style.settings.icon)
+        #expect(regular.backgroundDarkening == 0)
+        #expect(accessible.icon.size > regular.icon.size)
+        #expect(accessible.backgroundDarkening > regular.backgroundDarkening)
+
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
+        let largest = try context.stylesheets.get(WhereStylesheet.self).regionPicker
+        #expect(largest.icon.size == accessible.icon.size)
+    }
+
     @Test func interactiveTargetsMeetMinimumSize() {
         #expect(style.flightReviewPoint.minimumActionHeight >= 44)
         #expect(style.locationWelcome.accessory.minimumActionHeight >= 44)
@@ -167,15 +186,15 @@ struct WhereStylesheetTests {
     }
 }
 
-/// Exercises the Where app and widget root across the WhereUI–BroadwayUI boundary.
+/// Exercises the Where app root across the WhereUI–BroadwayUI boundary.
 @MainActor
 struct WhereStylesheetEnvironmentTests {
     @Test func fallsBackToDefaultWithoutAContext() {
         #expect(EnvironmentValues().stylesheet == .default)
     }
 
-    /// Separate BroadwayUI copies in a multi-bundle test host previously caused
-    /// the stylesheet to return its default despite the root's traits.
+    /// Duplicate Broadway key identities once made this lookup return the
+    /// default even after the root supplied a stylesheet.
     @Test func updatesResolvedStylesWithEnvironmentChanges() throws {
         let box = StylesheetProbeBox()
         func content(size: DynamicTypeSize) -> some View {

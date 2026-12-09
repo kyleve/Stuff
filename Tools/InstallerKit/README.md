@@ -33,14 +33,15 @@ After the shared Apple account and CI setup, each app has five setup phases.
 The in-app update page is optional and can be added separately.
 
 1. **Register the app.** Check that the distribution team has an explicit Apple App ID for the host and each extension.
-   Match each identifier to its target's bundle identifier in `Project.swift`.
+   Match each identifier to its target's bundle identifier in `Apps/Project.swift`.
    Check the capabilities and required App Group or iCloud container associations against the target's entitlements.
    Xcode automatic signing can create these registrations. Reuse matching registrations; do not create duplicates.
    If an identifier or capability is missing, configure it in Xcode or [Apple Developer](https://developer.apple.com/help/account/identifiers/register-an-app-id/).
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
    Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
    Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed app and extension paths, and required Info.plist values.
+   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
+   The verifier derives each extension path from the app path and always verifies the app signature.
    The trusted controller uses this registration to validate the exported IPA.
    Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
    The product must match the registered app bundle name.
@@ -49,8 +50,8 @@ The in-app update page is optional and can be added separately.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
-2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Project.swift`.
-   Call `bash "$SRCROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
+2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 
@@ -102,12 +103,17 @@ For noninteractive use, supply `MATCH_PASSWORD` through your existing credential
 The shared CircleCI context retains the name `where-distribution-signing`.
 Keep its project and config-source restrictions. Another app on the same team needs no new context or account credentials.
 
-For an app on a PR, preview setup, then apply it:
+For a PR build of Mr Review, set `PR_NUMBER` to the open PR that contains the app.
+Preview setup before enabling distribution.
 
 ```bash
-./signing setup --app throw --pr 295 --dry-run
-./signing setup --app throw --pr 295
+./signing setup --app mrreview --pr "$PR_NUMBER" --dry-run
+./signing setup --app mrreview --pr "$PR_NUMBER"
 ```
+
+After publication, find the build under `/apps/mrreview/` on the install site.
+The installer delivers the iOS app. Pairing still requires access to the matching service on the Mac.
+Commits without the `MrReview/` directory skip its archive even when distribution is enabled.
 
 PR setup requires an open, conflict-free PR from the controller's repository.
 It checks the registered source directory, prepares a temporary checkout at the exact head, and installs its pinned tools.
@@ -132,7 +138,7 @@ Setup checks that both app registrations match `main` before it refreshes signin
 It delegates profile preparation to `./signing refresh`, using the controller's locked Fastlane dependencies.
 It checks `main` again after refresh, then sets `<APP_ID>_DISTRIBUTION_ENABLED=true` in the controller's GitHub repository.
 The variable uses uppercase app IDs with hyphens replaced by underscores.
-Throw uses `THROW_DISTRIBUTION_ENABLED`; Where keeps `WHERE_DISTRIBUTION_ENABLED`.
+Mr Review uses `MRREVIEW_DISTRIBUTION_ENABLED`, Throw uses `THROW_DISTRIBUTION_ENABLED` and Where uses `WHERE_DISTRIBUTION_ENABLED`.
 
 A failed refresh or changed registration leaves the enable variable unchanged.
 PR setup also checks the head, state, label, and mergeability again before refresh, enablement, and publication.
@@ -204,6 +210,18 @@ Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 
 ## Publication contract
+
+Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through
+`StuffApps.xcworkspace` in the selected source checkout. The root
+`Stuff.xcodeproj` contains the Swift package. Merge `main` into branches that
+predate the workspace split before requesting an installable build.
+
+On PRs that change project generation, signing, or the build toolchain, the
+macOS CI job generates the exact PR source and checks the project, workspace,
+scheme, and non-secret signing settings with the deployed controller from `main`. It
+also checks the proposed controller against that generated source so a signing
+change can be validated before deployment. This preflight uses Xcode's
+build-settings and scheme queries without importing profiles or signing an IPA.
 
 The `installable` label opts a same-repository PR into every enabled app distribution workflow.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
