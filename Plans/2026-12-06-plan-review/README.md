@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**Start with [the first visit](04f-performance.md#shorten-the-first-visit).** Reopening a saved review is fast on the mini. A new one can still wait for Git history or another review to finish. Both devices still need a timed trial.
+**Start with the [first visit results](04f-performance.md#first-visit-results).** When we opened another PR in the same stack, the mini delivered its first change in 140 ms, down from 1.22 s. The installed laptop and phone trial is still open.
 
 **PR review is implemented in five draft PRs.** Start with [Home](04e-inbox.md) to try the whole flow. To review the code, begin with [#689](https://github.com/kyleve/Stuff/pull/689) and move up the stack. The [checkpoint](#planning-checkpoint) lists what still needs an installed trial. The paired laptop and mini are still on the earlier release.
 
@@ -758,6 +758,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **December 9 · Measure the first visit.** The [matched runs](04f-performance.md#first-visit-results) distinguish a neighboring PR, a prepared comparison and an empty store. The first two benefit from work the mini has already done.
+
 - **December 9 · Shorten the first visit.** Q-49 extends R-39 above #709. The mini spent most of a fresh open acquiring history. Even with that history present, another PR could delay the one you picked.
 
 - **December 9 · Measure the implemented reader.** The [04f results](04f-performance.md#what-the-mini-measured) separate cold GitHub work, prepared reads and device checks. Sharing exact patches also removes repeated Git work when two readers open the same file.
@@ -818,7 +820,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Planning checkpoint
 
-**Execute the first visit follow-up.** Keep #703–708 tied to [revision fourteen](https://github.com/kyleve/Stuff/pull/702). Build Q-49 above [the original measurements](https://github.com/kyleve/Stuff/pull/709). Codex owns integration, verification and publication on the stack starting at `codex/mr-review-cold-plan`. The Git reuse and scheduling workers return commits and test evidence from the coldgit and coldqueue checkouts. Compare empty, first visit and prepared reads on the same PR. Keep the installed 0011 service and apps together until the owner schedules an upgrade. Continue earlier device checks separately. Acceptance still needs review and real laptop and phone measurements.
+**Review 04f and schedule the installed trial.** #703–708 follow [revision fourteen](https://github.com/kyleve/Stuff/pull/702). Codex integrated the Git and scheduling changes in [#711](https://github.com/kyleve/Stuff/pull/711) and [#712](https://github.com/kyleve/Stuff/pull/712) against [revision fifteen](https://github.com/kyleve/Stuff/pull/710). See the [checks, timings and limits](04f-performance.md#first-visit-results). Keep the installed 0011 service and apps together until the owner schedules an upgrade. Acceptance still needs review and real laptop and phone measurements.
 
 **Phase 06 policy revision.** The owner requested planning and upgrade guidance now. Implement pairing preservation in 06 after the phone trial. Earlier implementation PRs keep their original proposal references. The installed 0011 reset commands still remove pairing.
 
@@ -853,6 +855,10 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+### Review of first visits
+
+The readability pass clarified where the initial download goes. The owner dropped the proposed checkout import after checking how much history persists. Technical review separated two cases. A direct open should share the first download with discovery, while a later request can overlap an unrelated transfer. [The measurements and tests](04f-performance.md#first-visit-results) cover both. Installed acceptance remains open.
 
 ### Review of the simpler workflow
 

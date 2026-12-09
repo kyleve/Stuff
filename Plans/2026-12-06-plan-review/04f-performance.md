@@ -78,7 +78,7 @@ Measure tap to useful content separately on a laptop and phone. Aim below 100 ms
 
 ## Progress and resume
 
-The first round is ready for review against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). The owner requested the [first visit follow-up](#shorten-the-first-visit) above #709. Implement and measure each case separately. The live mini and released apps still use 0011. Keep acceptance open until the owner has reviewed the changes and tried both devices.
+The first round is ready for review against [revision fourteen in #702](https://github.com/kyleve/Stuff/pull/702). The [first visit results](#first-visit-results) cover the follow-up above #709. The live mini and released apps still use 0011. Keep acceptance open until the owner has reviewed the changes and tried both devices.
 
 ### What to review in the stack
 
@@ -113,6 +113,30 @@ Each repeated row gives the median of three. Home on 0012 had already finished b
 For the matched run, use debug services at `ea9d7879c` and `7c8c6f092` on the same Apple M5 Pro running macOS 27. Give each a fresh private home and an isolated copy of the same 30-plan checkout. Pair over pinned loopback HTTPS, enable Stuff and immediately open [#696](https://github.com/kyleve/Stuff/pull/696). Both returned five files at base `1e6772f6b60b2cf58e79b8e5b5800e580376dc80` and head `ea9d7879ca7acb5104795fb380a7bf85dcc908aa`. Fetch the first file with three lines of context. Repeat the pair of reads three times. Then read the pin, idle sources and overlapping Home and sources three times each. Each request includes a new TLS connection and full transfer. Use the original POST calls on 0011 and ordinary GETs with gzip on 0012. The pin probe uses POST on both. These measurements exclude app rendering and Tailscale.
 
 The summary and patch together transferred 27,109 body bytes on 0011 and 8,833 on 0012. A matching version check and a matching comparison each returned 304 with zero body bytes. Counting `gh` launches during each repeated open showed eight on 0011 and zero on 0012. Background work can overlap the measurement. A blocked-transfer test separately checks sharing. Cold timings vary with GitHub, machine load and which work discovery has started. An earlier candidate took 9.33 seconds on first open. A fresh miss can still be slow.
+
+### First visit results
+
+Open #709, then jump straight to #696. The median wait for the first change fell from **1.22 s to 140 ms**. Both versions already had the commits. The old service fetched #696 again in all three trials. The new one skipped that transfer every time. In all three new trials, the first file arrived while #710 was downloading.
+
+![First visits through the first text patch. Existing history and background preparation both help. An empty review store still takes seconds.](illustrations/first-visit.svg)
+
+| Starting point for #696 | Before | After |
+| --- | ---: | ---: |
+| Just opened #709 | 1.22 s (1.16 s–1.40 s) | 140 ms (137 ms–217 ms) |
+| Discovery finished preparing #696 | 56.5 ms (56.1 ms–57.2 ms) | 9.9 ms (9.8 ms–10.1 ms) |
+| Empty store, open #696 directly | 5.96 s (5.77 s–7.62 s) | 5.97 s (5.19 s–7.79 s) |
+
+Preparation costs time before you click. From requesting the PR list until #696 was ready, the median changed from 11.81 s to 7.64 s. Discovery reached the same 13 comparisons with one Git fetch instead of thirteen.
+
+The first patch request after preparation went from 50.7 ms to 4.0 ms. A reader arriving sooner can load the file independently. If both finish, the cache keeps one copy. Failed patches and patches above the size limit stay out of the cache.
+
+An empty store still needs history and a current GitHub listing. With the change, #696 was the first transfer in all three direct trials. The previous service sometimes started #710 first. A later PR could fetch additional commits. Each new run left one large pack of about 76 MB and a much smaller one. These few runs cannot isolate a change in download speed from network variation. Two unrelated downloads can overlap if discovery is already running.
+
+**How we measured.** Compare debug services at `c42262816` and `671af04d5` with #710 at the top of the stack. Use the machine, pinned loopback requests, five files and exact commits [above](#what-the-mini-measured). Start each trial with a fresh private home and enable Stuff. Either open #709 first, request the list and wait for discovery to finish #696, or open #696 immediately. Time the open of #696 through receipt of its first text patch with three lines of context. Report the median and range of three successful trials per case. Temporary timing probes counted fetch starts and background completions. We sampled readiness every 50 ms. We repeated two trials after correcting the harness. One raced service startup and one asked for repositories instead of the PR list. These measurements exclude the installed apps.
+
+**Implementation and checks.** [Revision fifteen](https://github.com/kyleve/Stuff/pull/710) governs [Git reuse](https://github.com/kyleve/Stuff/pull/711) and [scheduling and patch preparation](https://github.com/kyleve/Stuff/pull/712). Independent review caught an interrupted initialization case. A regression test now starts with only Git’s HEAD file. The full affected run at `671af04d5` used `mise exec -- ./test --base codex/mr-review-cold-plan`. Architecture, 11 API, 68 document and 130 service tests passed along with the paired process and transport checks. No app bundle was selected.
+
+The app’s Home publication protocol is unchanged. The mini still checks the selected comparison and access after waiting. Separate temporary Git references isolate concurrent fetches. [Git tests](https://github.com/kyleve/Stuff/blob/671af04d523e9efbdbc8d7b9e5bb11dc2e07f317/MrReview/Tools/Tests/MrReviewServiceCoreTests/PullGitTests.swift) overlap real ref updates and cancel one capture. [Preparation tests](https://github.com/kyleve/Stuff/blob/671af04d523e9efbdbc8d7b9e5bb11dc2e07f317/MrReview/Tools/Tests/MrReviewServiceCoreTests/PullPreparationTests.swift) hold a transfer open, read another PR, retire access during work and restore the first patch after restart. These tests exercise the actual suspension points. No new protocol model was needed.
 
 ### Verification and next trial
 
