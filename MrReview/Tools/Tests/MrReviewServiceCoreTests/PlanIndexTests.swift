@@ -158,3 +158,43 @@ func aSlowScanLeavesReadsResponsiveAndCannotRestoreOldAuthority(
     #expect(!next.matchesContent(of: previous))
     #expect(!previous.matchesContent(of: next))
 }
+
+@Test func planAlertRechecksAfterWaitingForTheRepositoryCatalog() async throws {
+    let (started, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    let fixture = try await CatalogFixture(github: GitHubPulls { args in
+        if args.contains(where: { $0.contains("pullRequests(") }) {
+            signal.yield()
+            signal.finish()
+            guard release.wait(timeout: .now() + 20) == .success else { throw Access.unavailable }
+            return Fixture.response(",\"pullRequests\":\(Fixture.page("", more: false, total: 0))")
+        }
+        return Fixture.response()
+    })
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let token = fixture.token
+    _ = try await library.perform(.catalog(.retire(Fixture.repository)))
+    let home = try await library.inbox(.read(after: nil), token: token)
+    let row = try #require(home.rows.first { $0.section == .ready })
+    let reminder = InboxChange(
+        rowID: row.id,
+        version: row.version,
+        expected: nil,
+        due: .distantPast,
+    )
+    let saved = try await library.inbox(.save(reminder), token: token)
+    let alert = try #require(saved.rows.first { $0.id == row.id }?.alert)
+
+    _ = try await library.perform(.catalog(.enable(Fixture.repository)))
+    let check = Task { try await library.verifyAlert(alert.id, token: token) }
+    defer { release.signal() }
+    for await _ in started {
+        break
+    }
+    let page = fixture.checkout.appending(path: "Plans/\(Fixture.series)/README.md")
+    try Data("# Changed while checking GitHub\n".utf8).write(to: page)
+    release.signal()
+    await #expect(throws: Access.stale) { try await check.value }
+    await library.shutdown()
+}

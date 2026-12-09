@@ -2,7 +2,11 @@ import Foundation
 import MrReviewAPI
 
 extension Library {
-    func inbox(_ request: InboxRequest, token: String) async throws -> InboxPage {
+    func inbox(
+        _ request: InboxRequest,
+        token: String,
+        refreshPlans: Bool = false,
+    ) async throws -> InboxPage {
         _ = try authorize(token)
         _ = try await pullCatalog(token: token)
         let initial = state.inbox ?? InboxState()
@@ -28,7 +32,7 @@ extension Library {
         // Reads project the published index. Before saving a decision, also
         // catch local edits that may still be waiting for a filesystem hint.
         let refresh = switch request {
-            case .read: needsReconciliation()
+            case .read: refreshPlans || needsReconciliation()
             case .save, .copied: true
         }
         if refresh {

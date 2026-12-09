@@ -6,7 +6,6 @@ extension Library {
     /// confirm this exact reason before the app reveals any review details.
     func verifyAlert(_ id: String, token: String) async throws -> InboxRow {
         _ = try authorize(token)
-        try await reconcilePlans()
         let original = try await lookupAlert(id, token: token)
         // A delivered reply can outlive the discussion cache. Use its old
         // identity only to find the PR that needs a synchronous check.
@@ -48,7 +47,9 @@ extension Library {
     private func lookupAlert(_ id: String, token: String) async throws -> InboxRow {
         var cursor: String?
         repeat {
-            let page = try await inbox(.read(after: cursor), token: token)
+            // A plan alert may change while the repository catalog is loading.
+            // Verify checkout bytes after that wait, just before projecting Home.
+            let page = try await inbox(.read(after: cursor), token: token, refreshPlans: true)
             if let row = page.rows.first(where: { $0.alert?.id == id }) {
                 guard row.alert?.fire.map({ $0 <= Date() }) ?? true else { throw Access.stale }
                 return row
