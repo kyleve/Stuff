@@ -59,6 +59,21 @@ extension PullFiles {
     }
 }
 
+/// Preserve the calling task while it waits for the shared incoming refs.
+/// An ordinary Dispatch closure loses task cancellation and could start a
+/// queued transfer after the registration was retired or the service stopped.
+actor PullCaptures {
+    private nonisolated let queue = DispatchSerialQueue(label: "com.stuff.mrreview.captures")
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
+    func run<Value: Sendable>(_ capture: @Sendable () throws -> Value) throws -> Value {
+        try Task.checkCancellation()
+        return try capture()
+    }
+}
+
 struct PullPreparation {
     struct Request: Hashable, Sendable {
         let source: PullRepository
@@ -67,7 +82,7 @@ struct PullPreparation {
 
     // Fetch mutates shared incoming refs. Keep it serial, on a different
     // queue from reads of pinned objects so scrolling never queues behind it.
-    let captures = PullWork()
+    let captures = PullCaptures()
     var ready = [Request: String]()
     var active = [Request: Task<PreparedPull, Error>]()
     var waiting = [Request]()

@@ -260,3 +260,71 @@ func currentOpenRepairsDamagedComparisonsWithoutRedirectingPinnedReads(remove: B
     #expect(try await library.pinnedReview(pin, token: token).diff.id == review.diff.id)
     await library.shutdown()
 }
+
+@Test(.timeLimit(.minutes(1)))
+func cancellationWhileWaitingForIncomingRefsPreventsTheNextTransfer() async throws {
+    let captures = PullCaptures()
+    let (began, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    async let first: Void = captures.run {
+        signal.finish()
+        guard release.wait(timeout: .now() + 20) == .success else { throw Access.unavailable }
+    }
+    for await _ in began {}
+    let second = Task.immediate {
+        try await captures.run {
+            Issue.record("Started a transfer after cancellation")
+        }
+    }
+    second.cancel()
+    release.signal()
+    try await first
+    await #expect(throws: CancellationError.self) { try await second.value }
+}
+
+@Test(.timeLimit(.minutes(1)))
+func aScheduledProbeCannotPublishStackMembershipWithdrawnDuringTheDiscussionRead() async throws {
+    let remote = try Remote()
+    let listed = Mutex(true)
+    let github = GitHubPulls { args in
+        if !listed.withLock({ $0 }), args.contains(where: { $0.contains("pullRequests(") }) {
+            return Fixture.response(",\"pullRequests\":\(Fixture.page("", more: false, total: 0))")
+        }
+        return try remote.github.invoke(args)
+    }
+    let (began, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    let client = GitHubDiscussion(graph: { _ in
+        signal.finish()
+        guard release.wait(timeout: .now() + 20) == .success else { throw Access.unavailable }
+        throw Access.missing
+    }, rest: { _ in throw Access.invalid })
+    let fixture = try await CatalogFixture(
+        github: github,
+        discussionClient: client,
+        transfer: remote,
+    )
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let source = try #require(try await library.pullSources(token: fixture.token).first)
+    await library.observePulls()
+    let check = Task {
+        try await library.checkInbox(
+            .init(source: source, number: Fixture.id.number, membership: true),
+            token: fixture.token,
+            useInventory: true,
+        )
+    }
+    for await _ in began {}
+    listed.withLock { $0 = false }
+    await library.observePulls(now: .now.advanced(by: .seconds(120)))
+    release.signal()
+    try await check.value
+    let details = await library.state.inbox?.details
+    let detail = try #require(details?.values.first)
+    #expect(detail.membershipChecked == nil)
+    #expect(detail.inaccessible)
+    await library.shutdown()
+}

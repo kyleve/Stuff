@@ -52,18 +52,25 @@ extension Library {
             }
         }
         let client = discussionClient
-        let metadata: PullMetadata?
+        // Only scheduled probes may share discovery's complete stack.
+        // An explicit confirmation must still check its own live target.
+        let observed: PullMetadata? = if useInventory, probe.membership,
+                                         let observation =
+                                         pullObservations[probe.source.registration],
+                                         observation.nextCheck > .now
+        {
+            observation.metadata[id.number]
+        } else {
+            nil
+        }
+        var metadata: PullMetadata?
         let feedback: CodeFeedback?
         var unavailable = false
         do {
-            // Only scheduled probes may share discovery's complete stack.
-            // An explicit confirmation must still check its own live target.
             if !probe.membership {
                 metadata = nil
-            } else if useInventory, let observation = pullObservations[probe.source.registration],
-                      observation.nextCheck > .now, let known = observation.metadata[id.number]
-            {
-                metadata = known
+            } else if let observed {
+                metadata = observed
             } else {
                 metadata = try await pullMetadata(id: id, token: token)
             }
@@ -103,13 +110,14 @@ extension Library {
         let previous = inbox.details[key]
         var detail = previous ?? InboxDetail()
         let now = Date()
+        // A closure or partial restack can remove the very entry borrowed
+        // above. Discard that stack but preserve any new evidence of denied
+        // access. A targeted read can still cover an unlisted PR.
+        let current = pullObservations[probe.source.registration]?.metadata[id.number]
+        if useInventory, observed != nil || current != nil, current != metadata {
+            metadata = nil
+        }
         if let metadata {
-            if useInventory,
-               let current = pullObservations[probe.source.registration]?.metadata[id.number],
-               current != metadata
-            {
-                throw Access.stale
-            }
             detail.summary = metadata.summary
             detail.stack = metadata.stack
             detail.stackIssue = metadata.issue
