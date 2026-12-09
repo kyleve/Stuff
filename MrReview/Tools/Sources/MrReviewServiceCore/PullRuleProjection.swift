@@ -128,7 +128,11 @@ struct RuleTree: Sendable {
 }
 
 extension PullFiles {
-    func rulePatch(_ pin: PinnedPull, fileID: String) throws -> PullPatch {
+    func rulePatch(
+        _ pin: PinnedPull,
+        fileID: String,
+        target: PullRead? = nil,
+    ) throws -> PullPatch {
         guard let file = pin.diff.files.first(where: { $0.id == fileID })
         else { throw Access.missing }
         // Image presentation has a separate endpoint. Ordinary opaque blobs
@@ -138,6 +142,11 @@ extension PullFiles {
             .allSatisfy { ["100644", "100755"].contains($0.mode) })
         {
             return PullPatch(file: file, lines: [], issue: nil)
+        }
+        // The reader and the rule classifier often ask for this exact
+        // text together. Keep the opaque placeholders above out of the cache.
+        if let target, target.fileID == fileID {
+            return try patch(pin, target: target, context: 3)
         }
         return try git.patch(diff: pin.diff, fileID: fileID)
     }

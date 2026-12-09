@@ -7,6 +7,7 @@ import MrReviewDocuments
 final class PullWork: Sendable {
     private let queue = DispatchQueue(label: "com.stuff.mrreview.git")
     let ruleTrees = RuleTreeCache()
+    let patches = PullPatchCache()
     let transfer: any PullGitTransfer
 
     init(transfer: any PullGitTransfer = GitHubTransfer()) {
@@ -47,6 +48,7 @@ struct PinnedPull: Codable, Sendable {
 
 struct PullFiles: Sendable {
     let ruleTrees: RuleTreeCache
+    let patches: PullPatchCache
     let directory: URL
     let git: PullGit
 
@@ -113,6 +115,7 @@ extension Library {
             .appending(path: source.registration.uuidString)
         return PullFiles(
             ruleTrees: pullWork.ruleTrees,
+            patches: pullWork.patches,
             directory: root.appending(path: "reviews"),
             git: PullGit(
                 root: root.appending(path: "objects.git"),
@@ -199,7 +202,7 @@ extension Library {
         guard source.registration == target.registration else { throw Access.stale }
         return try await checkedPull(target.id, source, token) { files in
             let pin = try files.read(target.comparison, id: target.id)
-            return try files.git.patch(diff: pin.diff, fileID: target.fileID, context: context)
+            return try files.patch(pin, target: target, context: context)
         }
     }
 

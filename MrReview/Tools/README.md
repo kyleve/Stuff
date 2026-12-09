@@ -68,6 +68,8 @@ The running mini checks enabled repositories even when every reader is closed. A
 
 Connected readers learn about changes without moving the comparison under review. A failed inventory reports an issue and retries after a minute. Eligible reads share a verified GitHub access check for up to 30 seconds. Local device and repository revocation still apply to each read. Actions that require current GitHub evidence still verify it separately.
 
+Paired readers share recent text patches in memory on the mini. Each read still checks access and the exact comparison on disk. Changing the file, comparison, registration or context line count requires a separate result. The service keeps at most 64 successful patches totaling 16 MiB of encoded content. Restarting clears them.
+
 A network failure leaves the last authorized registration intact. If GitHub denies access or the account changes, the mini withdraws the registration. Connected readers discard its cached comparisons. To recover, restore access for the original account and run `./mr-review repository enable OWNER/REPO` again. Open the PR again to get a new comparison link. The fresh registration also invalidates pins on a device that missed the interruption. Existing plan bindings and review obligations survive.
 
 Each source records the verified repository and account identities. Keep the mini signed into that account. To stop sharing a repository, run `./mr-review repository retire OWNER/REPO`. Retire the old registration before changing identities. Adding a repository again creates a fresh registration. A disconnected device may retain cached material until it learns of removal.

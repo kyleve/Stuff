@@ -99,7 +99,7 @@ private struct RuleInput: Sendable {
         preview: Bool,
     ) throws -> PullRuleResult {
         let tree = preview ? pin.diff.head : pin.diff.base
-        let patch = try files.rulePatch(pin, fileID: file.id)
+        let patch = try files.rulePatch(pin, fileID: file.id, target: target)
         let inherited = files.ruleTrees.classify(
             git: files.git,
             commit: tree,
