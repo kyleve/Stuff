@@ -4,6 +4,7 @@ require 'base64'
 require 'digest'
 require 'fileutils'
 require 'json'
+require 'zlib'
 require 'open3'
 require 'openssl'
 require 'securerandom'
@@ -114,7 +115,7 @@ class CommandTest
     ssl
   end
 
-  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], upgrade: false, post: nil, proxy: false, revoked: false)
+  def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], capture: nil, upgrade: false, post: nil, proxy: false, revoked: false)
     connection = proxy ? UNIXSocket.open(@proxy) : socket
     method = post ? 'POST' : 'GET'
     data = post ? JSON.generate(post) : ''
@@ -142,8 +143,11 @@ class CommandTest
     check(response_headers['x-mr-review-build'] == @build, 'Response lacks matching build')
     check(response_headers['x-mr-review-revoked'] == (revoked ? '1' : nil), 'Ambiguous device revocation')
 
+    capture&.merge!(response_headers)
+    return connection.close if actual == 304
     body = connection.read(Integer(response_headers.fetch('content-length')))
     connection.close
+    body = Zlib.gunzip(body) if response_headers['content-encoding'] == 'gzip'
     response_headers['content-type'] == 'image/png' ? body : JSON.parse(body)
   end
 
@@ -371,7 +375,19 @@ class CommandTest
     request("/api/reviews/#{other['id']}?digest=#{other['digest']}")
     path = "/api/reviews/#{first['id']}"
     query = "?digest=#{first['digest']}"
-    content = request(path + query)
+    headers = {}
+    content = request(path + query, headers: ['Accept-Encoding: gzip'], capture: headers)
+    check(headers['cache-control'] == 'private, no-cache', 'Private validation required')
+    check(headers['content-encoding'] == 'gzip', 'Expected compressed content')
+    conditional = ["If-None-Match: #{headers.fetch('etag')}"]
+    request(path + query, headers: conditional, status: 304)
+    request(path + query, headers: conditional, token: nil, status: 401)
+    request(path + query, headers: conditional, build: 'wrong', status: 426)
+    identity = {}
+    check(request(path + query, headers: ['Accept-Encoding: gzip;q=0'], capture: identity) == content, 'Representation changed')
+    check(!identity.key?('content-encoding') && identity['etag'] == headers['etag'], 'Identity negotiation failed')
+    check(request('/api/repositories') == [source], 'GET lost repository access')
+    check(request('/api/changes').keys.sort == %w[inbox plans progress pulls rules], 'Invalid versions')
     check(content == read['content'], 'API and command disagree')
     figure = content.fetch('assets').first.fetch('id')
     asset = "#{path}/assets/#{figure}#{query}"

@@ -273,7 +273,36 @@ actor Library {
         !subscriptions.isEmpty
     }
 
-    func notify(changed: Bool) {
+    private var currentVersions = ReviewVersions()
+
+    func versions(token: String) throws -> ReviewVersions {
+        _ = try authorize(token)
+        return currentVersions
+    }
+
+    enum Change {
+        case plans
+        case pulls
+        case progress
+        case rules
+        case inbox
+        case all
+    }
+
+    func notify(changed: Bool, resource: Change = .all) {
+        // The socket is only a wakeup. A version read after a missed wakeup
+        // returns the same invalidations without a per-client event log.
+        if changed {
+            currentVersions.inbox = UUID()
+            switch resource {
+                case .plans: currentVersions.plans = UUID()
+                case .pulls: currentVersions.pulls = UUID()
+                case .progress: currentVersions.progress = UUID()
+                case .rules: currentVersions.rules = UUID()
+                case .inbox: break
+                case .all: currentVersions = ReviewVersions()
+            }
+        }
         for subscription in subscriptions.values {
             if !state.grants.contains(where: { $0.id == subscription.grantID }) {
                 subscription.continuation.finish()

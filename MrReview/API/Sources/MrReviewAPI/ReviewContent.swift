@@ -3,7 +3,7 @@ import Foundation
 /// Stamp one coordinated set of app and host artifacts. This stays independent of the checkout
 /// being read.
 public enum ReviewBuild {
-    public static let id = "mr-review-0011"
+    public static let id = "mr-review-0012"
 }
 
 public enum BlockKind: String, Codable, Sendable {

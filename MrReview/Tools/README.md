@@ -231,6 +231,9 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | Endpoint | Behavior |
 | --- | --- |
 | `POST /api/pair` | Send the build header and JSON code and device name over the verified connection. A successful exchange returns the bearer token once. All other routes require it. |
+| `GET /api/changes` | Opaque resource versions. Compare for equality after a wakeup or reconnect. |
+| `GET /api/inbox`, `/api/repositories`, `/api/pulls` | Home pages, enabled sources and listings. Append owner, repository and PR number to open a PR. |
+| `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules or threads. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
 | `GET /api/sync?since=cursor` | Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
 | `GET /api/reviews/id?digest=value` | Return the exact draft map or a conflict when the draft changed. |
 | `GET /api/reviews/id/assets/assetID?digest=value` | Serve an included image at the same digest. Convert SVG and Mermaid to PNG offline. Unsupported or failed previews leave the source available. |
@@ -244,6 +247,8 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or build mismatch. |
 
 After pairing, writes require a current device credential and `application/json` bodies of at most 2 MiB. A private payload can use up to 1 MiB, with at most 16 MiB of encoded active drafts per review. A save replaces only its parent. Sending or discarding retires just that version. Compact version receipts prevent delayed retries from restoring removed drafts. Concurrent siblings survive.
+
+Build 0012 requires a coordinated app and service upgrade. Private GET responses support conditional reads. The service checks the build, grant and target before comparing validators. A matching page includes the same continuation. Clients can request gzip for large JSON and must bound decoded bytes. Never log complete selectors or credentials. Home includes the time of its check, so skip an unchanged Home using the version endpoint. A new check can legitimately return a new body even when the rows look identical.
 
 FSEvents, periodic reconciliation and explicit pulls revisit disk. Notifications carry no authority. A scan commits registrations and cursors before notifying authorized subscribers. Missed notifications are harmless. If a source changes mid-read refresh and retry. File observation failure falls back to polling.
 

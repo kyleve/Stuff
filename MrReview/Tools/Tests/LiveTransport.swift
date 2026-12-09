@@ -69,6 +69,16 @@ private enum LiveTransport {
         pairing: ReviewPairing,
     ) async throws {
         let client = PairedTransport(pairing)
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await client.pull(.sources)
+        }
+        do {
+            _ = try await cancelled.value
+            throw Failure.inventory
+        } catch is CancellationError {}
+        let sources = try await client.pull(.sources)
+        guard try await client.pull(.sources) == sources else { throw Failure.inventory }
         let inventory = try await client.changes(since: nil)
         guard let review = inventory.reviews.first(where: { $0.id == link.reviewID }),
               review.historyIssue != nil,

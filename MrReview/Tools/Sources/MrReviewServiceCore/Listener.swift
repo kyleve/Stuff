@@ -74,6 +74,7 @@ struct Listener: Sendable {
                 )
             } catch { throw Access.invalid }
             return try await Self.json(library.redeem(submission, on: route.pairing))
+                .response(to: request.head)
         } catch {
             return Self.failure(error, diagnostics: library.diagnostics)
         }
@@ -90,10 +91,12 @@ struct Listener: Sendable {
         )
     }
 
-    private static func json(_ value: some Encodable) throws -> Response {
-        let data = try JSONEncoder().encode(value)
+    private static func json(_ value: some Encodable) throws -> ReadResponse {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = try encoder.encode(value)
         guard data.count <= ReviewDiscussion.responseByteLimit else { throw Access.unsupported }
-        return reply(data, type: "application/json", status: .ok)
+        return ReadResponse(bytes: data, type: "application/json")
     }
 
     private static func failure(_ error: any Error, diagnostics: Diagnostics) -> Response {
@@ -135,7 +138,11 @@ struct Listener: Sendable {
         return response
     }
 
-    private func write(_ request: Request, path: [String], token: String) async throws -> Response {
+    private func write(
+        _ request: Request,
+        path: [String],
+        token: String,
+    ) async throws -> ReadResponse {
         guard path.count == 5, path.prefix(3) == ["", "api", "reviews"],
               ["drafts", "discussion", "answers", "batch"].contains(path[4]),
               request.headers[.contentType]?.lowercased() == "application/json"
@@ -170,7 +177,7 @@ struct Listener: Sendable {
         } catch is DecodingError { throw Access.invalid }
     }
 
-    private func pull(_ query: PullQuery, token: String) async throws -> Response {
+    private func pull(_ query: PullQuery, token: String) async throws -> ReadResponse {
         switch query {
             case let .validate(association, reviewID):
                 try await library.checkAssociation(association, reviewID: reviewID, token: token)
@@ -197,7 +204,7 @@ struct Listener: Sendable {
                             side: side,
                             token: token,
                         )
-                        return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
+                        return ReadResponse(bytes: asset.bytes, type: asset.mediaType)
                 }
             case let .verifyAlert(id): return try await Self.json(library.verifyAlert(
                     id,
@@ -224,10 +231,10 @@ struct Listener: Sendable {
             case let .preview(destination):
                 return try await Self.json(library.previewRules(destination, token: token))
             case let .code(destination, operation):
-                return try await Self.reply(
+                return try await ReadResponse(
+                    bytes:
                     library.code(destination, operation: operation, token: token),
                     type: "application/json",
-                    status: .ok,
                 )
             case .sources: return try await Self.json(library.pullSources(token: token))
             case .listings: return try await Self.json(library.pullCatalog(token: token))
@@ -251,110 +258,121 @@ struct Listener: Sendable {
                 ))
             case let .image(target, side):
                 let bytes = try await library.pullImage(target, side: side, token: token)
-                return Self.reply(bytes, type: "application/octet-stream", status: .ok)
+                return ReadResponse(bytes: bytes, type: "application/octet-stream")
         }
     }
 
     private func respond(_ request: Request) async -> Response {
         do {
-            let token = try credentials(request.head)
-            guard let target = request.head.path, target.utf8.count <= 4096,
-                  let url = URLComponents(string: target), url.fragment == nil,
-                  url.scheme == nil, url.host == nil else { throw Access.invalid }
-            let path = url.percentEncodedPath
-                .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-            let query = url.queryItems ?? []
-            if request.head.method == .post {
-                guard query.isEmpty else { throw Access.invalid }
-                if path == ["", "api", "pulls"] {
-                    guard request.headers[.contentType]?.lowercased() == "application/json"
-                    else { throw Access.invalid }
-                    _ = try await library.authorize(token)
-                    let query: PullQuery
-                    do {
-                        let bytes = try await request.body.collect(upTo: 4 * 1024 * 1024)
-                        query = try JSONDecoder().decode(
-                            PullQuery.self,
-                            from: Data(bytes.readableBytesView),
-                        )
-                    } catch { throw Access.invalid }
-                    return try await pull(query, token: token)
-                }
-                return try await write(request, path: path, token: token)
-            }
-            guard request.head.method == .get else { throw Access.denied }
-            if path == ["", "api", "sync"] {
-                guard query.isEmpty || (query.count == 1 && query.first?.name == "since")
-                else { throw Access.invalid }
-                return try await Self.json(library.changes(token: token, since: query.first?.value))
-            }
-            guard path.count >= 4,
-                  path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }
-            if path.count == 5, path[4] == "answers", query.isEmpty {
-                return try await Self.json(library.answers(id: path[3], token: token))
-            }
-            if path.count == 5, path[4] == "clearance", query.isEmpty {
-                return try await Self.json(library.clearance(id: path[3], token: token))
-            }
-            if path.count == 5, path[4] == "drafts", query.isEmpty {
-                return try await Self.json(library.drafts(id: path[3], token: token))
-            }
-            if path.count == 5, path[4] == "discussion" {
-                guard query.isEmpty || (query.count == 1 && query[0].name == "revision" &&
-                    !(query[0].value ?? "").isEmpty) else { throw Access.invalid }
-                return try await Self.json(library.discussion(
-                    id: path[3],
-                    token: token,
-                    revision: query.first?.value,
-                ))
-            }
-            if path.count == 7, path[4] == "discussion", path[5] == "evidence", query.isEmpty {
-                let asset = try await library.evidence(id: path[3], token: token, digest: path[6])
-                return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
-            }
-            if path.count == 5, path[4] == "history" {
-                var fields: [String: String] = [:]
-                for item in query {
-                    guard ["digest", "after"].contains(item.name), fields[item.name] == nil,
-                          let value = item.value, !value.isEmpty else { throw Access.invalid }
-                    fields[item.name] = value
-                }
-                let page = try await library.history(
-                    id: path[3],
-                    token: token,
-                    digest: fields["digest"],
-                    after: fields["after"],
-                )
-                var response = Self.reply(page.bytes, type: "application/json", status: .ok)
-                response.headers[HTTPField.Name("X-Mr-Review-Next")!] = page.next
-                return response
-            }
-            let revisions = query.filter { $0.name == "revision" }
-            let digests = query.filter { $0.name == "digest" }
-            guard digests.count == 1, let digest = digests.first?.value, !digest.isEmpty,
-                  revisions.count <= 1, query.count == revisions.count + digests.count,
-                  revisions.allSatisfy({ !($0.value ?? "").isEmpty }) else { throw Access.invalid }
-            let revision = revisions.first?.value
-            if path.count == 4 {
-                return try await Self.json(library.content(
-                    id: path[3],
-                    revision: revision,
-                    digest: digest,
-                    token: token,
-                ))
-            }
-            guard path.count == 6, path[4] == "assets" else { throw Access.invalid }
-            let asset = try await library.asset(
-                id: path[3],
-                assetID: path[5],
-                revision: revision,
-                digest: digest,
-                token: token,
-            )
-            return Self.reply(asset.bytes, type: asset.mediaType, status: .ok)
+            return try await resource(request).response(to: request.head)
         } catch {
             return Self.failure(error, diagnostics: library.diagnostics)
         }
+    }
+
+    private func resource(_ request: Request) async throws -> ReadResponse {
+        let token = try credentials(request.head)
+        guard let target = request.head.path, target.utf8.count <= 4096,
+              let url = URLComponents(string: target), url.fragment == nil,
+              url.scheme == nil, url.host == nil else { throw Access.invalid }
+        let path = url.percentEncodedPath
+            .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        let query = url.queryItems ?? []
+        if request.head.method == .post {
+            guard query.isEmpty else { throw Access.invalid }
+            if path == ["", "api", "pulls"] {
+                guard request.headers[.contentType]?.lowercased() == "application/json"
+                else { throw Access.invalid }
+                _ = try await library.authorize(token)
+                let query: PullQuery
+                do {
+                    let bytes = try await request.body.collect(upTo: 4 * 1024 * 1024)
+                    query = try JSONDecoder().decode(
+                        PullQuery.self,
+                        from: Data(bytes.readableBytesView),
+                    )
+                } catch { throw Access.invalid }
+                return try await pull(query, token: token)
+            }
+            return try await write(request, path: path, token: token)
+        }
+        guard request.head.method == .get else { throw Access.denied }
+        if path == ["", "api", "changes"], query.isEmpty {
+            return try await Self.json(library.versions(token: token))
+        }
+        if path.starts(with: ["", "api"]),
+           let operation = ReadResource.parse(path: Array(path.dropFirst(2)), query: query)
+        {
+            _ = try await library.authorize(token)
+            return try await pull(operation, token: token)
+        }
+        if path == ["", "api", "sync"] {
+            guard query.isEmpty || (query.count == 1 && query.first?.name == "since")
+            else { throw Access.invalid }
+            return try await Self.json(library.changes(token: token, since: query.first?.value))
+        }
+        guard path.count >= 4,
+              path.prefix(3) == ["", "api", "reviews"] else { throw Access.invalid }
+        if path.count == 5, path[4] == "answers", query.isEmpty {
+            return try await Self.json(library.answers(id: path[3], token: token))
+        }
+        if path.count == 5, path[4] == "clearance", query.isEmpty {
+            return try await Self.json(library.clearance(id: path[3], token: token))
+        }
+        if path.count == 5, path[4] == "drafts", query.isEmpty {
+            return try await Self.json(library.drafts(id: path[3], token: token))
+        }
+        if path.count == 5, path[4] == "discussion" {
+            guard query.isEmpty || (query.count == 1 && query[0].name == "revision" &&
+                !(query[0].value ?? "").isEmpty) else { throw Access.invalid }
+            return try await Self.json(library.discussion(
+                id: path[3],
+                token: token,
+                revision: query.first?.value,
+            ))
+        }
+        if path.count == 7, path[4] == "discussion", path[5] == "evidence", query.isEmpty {
+            let asset = try await library.evidence(id: path[3], token: token, digest: path[6])
+            return ReadResponse(bytes: asset.bytes, type: asset.mediaType)
+        }
+        if path.count == 5, path[4] == "history" {
+            var fields: [String: String] = [:]
+            for item in query {
+                guard ["digest", "after"].contains(item.name), fields[item.name] == nil,
+                      let value = item.value, !value.isEmpty else { throw Access.invalid }
+                fields[item.name] = value
+            }
+            let page = try await library.history(
+                id: path[3],
+                token: token,
+                digest: fields["digest"],
+                after: fields["after"],
+            )
+            return ReadResponse(bytes: page.bytes, type: "application/json", next: page.next)
+        }
+        let revisions = query.filter { $0.name == "revision" }
+        let digests = query.filter { $0.name == "digest" }
+        guard digests.count == 1, let digest = digests.first?.value, !digest.isEmpty,
+              revisions.count <= 1, query.count == revisions.count + digests.count,
+              revisions.allSatisfy({ !($0.value ?? "").isEmpty }) else { throw Access.invalid }
+        let revision = revisions.first?.value
+        if path.count == 4 {
+            return try await Self.json(library.content(
+                id: path[3],
+                revision: revision,
+                digest: digest,
+                token: token,
+            ))
+        }
+        guard path.count == 6, path[4] == "assets" else { throw Access.invalid }
+        let asset = try await library.asset(
+            id: path[3],
+            assetID: path[5],
+            revision: revision,
+            digest: digest,
+            token: token,
+        )
+        return ReadResponse(bytes: asset.bytes, type: asset.mediaType)
     }
 
     func application(
@@ -364,6 +382,20 @@ struct Listener: Sendable {
         let router = Router()
         router.post("/api/pair") { request, _ in await pair(request) }
         router.post("/api/pulls") { request, _ in await respond(request) }
+        router.get("/api/changes") { request, _ in await respond(request) }
+        router.get("/api/inbox") { request, _ in await respond(request) }
+        router.get("/api/repositories") { request, _ in await respond(request) }
+        router.get("/api/pulls") { request, _ in await respond(request) }
+        router.get("/api/pulls/:owner/:repo/:number") { request, _ in await respond(request) }
+        router.get("/api/progress") { request, _ in await respond(request) }
+        router.get("/api/progress/version") { request, _ in await respond(request) }
+        router.get("/api/rules/version") { request, _ in await respond(request) }
+        router.get("/api/comparisons") { request, _ in await respond(request) }
+        router.get("/api/comparisons/files") { request, _ in await respond(request) }
+        router.get("/api/comparisons/patch") { request, _ in await respond(request) }
+        router.get("/api/comparisons/image") { request, _ in await respond(request) }
+        router.get("/api/comparisons/rules") { request, _ in await respond(request) }
+        router.get("/api/comparisons/threads") { request, _ in await respond(request) }
         router.get("/api/sync") { request, _ in await respond(request) }
         router.get("/api/reviews/:id/answers") { request, _ in await respond(request) }
         router.post("/api/reviews/:id/answers") { request, _ in await respond(request) }

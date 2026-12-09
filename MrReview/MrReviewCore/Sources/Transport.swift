@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import MrReviewAPI
 import Security
+import Synchronization
 
 protocol ReviewTransport: Sendable {
     func pull(_ query: PullQuery) async throws -> Data
@@ -20,7 +21,8 @@ protocol ReviewTransport: Sendable {
     func observe(_ changed: @escaping @Sendable () async -> Void) async throws
 }
 
-private final class ServiceTrust: NSObject, URLSessionTaskDelegate {
+private final class ServiceTrust: NSObject, URLSessionDataDelegate {
+    private let transfers = Mutex<[Int: Transfer]>([:])
     let digest: String?
     init(_ digest: String?) {
         self.digest = digest
@@ -63,8 +65,69 @@ private final class ServiceTrust: NSObject, URLSessionTaskDelegate {
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 
-    /// Streaming URLSession requests can bypass the session-level challenge
-    /// callback. Pin both per-task REST challenges and the WebSocket handshake.
+    private struct Transfer {
+        let limit: Int
+        let continuation: CheckedContinuation<(HTTPURLResponse, Data), any Error>
+        var bytes = Data()
+    }
+
+    /// Register before resume. Completion removes the continuation even on
+    /// cancellation. A serial session delegate delivers decompressed chunks.
+    func receive(_ task: URLSessionDataTask, limit: Int) async throws -> (HTTPURLResponse, Data) {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let registered = transfers.withLock { entries in
+                    guard !Task.isCancelled else { return false }
+                    entries[task.taskIdentifier] = Transfer(
+                        limit: limit,
+                        continuation: continuation,
+                    )
+                    return true
+                }
+                if registered {
+                    task.resume()
+                } else {
+                    continuation.resume(throwing: CancellationError())
+                }
+            }
+        } onCancel: {
+            // Cancellation can precede registration or race the delegate.
+            // Always release the suspended task. Only the owner of the
+            // removed transfer may resume a registered continuation.
+            let transfer = self.transfers.withLock { $0.removeValue(forKey: task.taskIdentifier) }
+            task.cancel()
+            transfer?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let overflow = transfers.withLock { entries -> Transfer? in
+            let key = dataTask.taskIdentifier
+            guard let limit = entries[key]?.limit else { return nil }
+            guard data.count <= limit - entries[key]!.bytes.count else {
+                return entries.removeValue(forKey: key)
+            }
+            entries[key]!.bytes.append(data)
+            return nil
+        }
+        if let overflow {
+            dataTask.cancel()
+            overflow.continuation.resume(throwing: ReviewClientError.invalidResponse)
+        }
+    }
+
+    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        guard let transfer = transfers.withLock({ $0.removeValue(forKey: task.taskIdentifier) })
+        else { return }
+        if let error {
+            transfer.continuation.resume(throwing: error)
+        } else if let http = task.response as? HTTPURLResponse {
+            transfer.continuation.resume(returning: (http, transfer.bytes))
+        } else {
+            transfer.continuation.resume(throwing: ReviewClientError.invalidResponse)
+        }
+    }
+
     func urlSession(
         _ session: URLSession,
         task _: URLSessionTask,
@@ -88,6 +151,16 @@ private final class ServiceTrust: NSObject, URLSessionTaskDelegate {
 }
 
 final class PairedTransport: ReviewTransport {
+    private struct Saved: Sendable {
+        let url: URL
+        let tag: String
+        let data: Data
+        let next: String?
+    }
+
+    // Each instance belongs to one pairing. Only an authenticated 304 can
+    // reuse a body. The durable offline store applies its own access policy.
+    private let saved = Mutex<[Saved]>([])
     private let pairing: ReviewPairing
     private let session: URLSession
 
@@ -123,7 +196,7 @@ final class PairedTransport: ReviewTransport {
         outgoing.setValue(ReviewBuild.id, forHTTPHeaderField: "X-Mr-Review-Build")
         outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
         outgoing.httpBody = try JSONEncoder().encode(request)
-        let result = try await receive(outgoing, session: session, server: server, operation: .pair)
+        let result = try await receive(outgoing, session: session, operation: .pair)
         let receipt = try JSONDecoder().decode(ReviewPairReceipt.self, from: result.data)
         return try ReviewPairing(server: server, token: receipt.token).validated()
     }
@@ -147,6 +220,12 @@ final class PairedTransport: ReviewTransport {
     }
 
     func pull(_ query: PullQuery) async throws -> Data {
+        if let read = ReadResource(query),
+           let url = try request(read.path, query: read.query, socket: false).url,
+           url.absoluteString.utf8.count <= 4096
+        {
+            return try await exchange(read.path, query: read.query).data
+        }
         var outgoing = try request(["pulls"], query: [], socket: false)
         outgoing.httpMethod = "POST"
         outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -154,7 +233,6 @@ final class PairedTransport: ReviewTransport {
         return try await Self.receive(
             outgoing,
             session: session,
-            server: pairing.server,
             operation: .read,
         ).data
     }
@@ -170,12 +248,26 @@ final class PairedTransport: ReviewTransport {
             outgoing.setValue("application/json", forHTTPHeaderField: "Content-Type")
             outgoing.httpBody = body
         }
-        return try await Self.receive(
+        guard let url = outgoing.url else { throw ReviewClientError.invalidResponse }
+        let previous = body == nil ? saved.withLock { $0.first { $0.url == url } } : nil
+        outgoing.setValue(previous?.tag, forHTTPHeaderField: "If-None-Match")
+        let value = try await Self.receive(
             outgoing,
             session: session,
-            server: pairing.server,
             operation: body == nil ? .read : .write,
+            previous: previous,
         )
+        if body == nil, let tag = value.tag {
+            saved.withLock { entries in
+                entries.removeAll { $0.url == url }
+                entries.append(Saved(url: url, tag: tag, data: value.data, next: value.next))
+                var bytes = entries.reduce(0) { $0 + $1.data.count }
+                while entries.count > 64 || bytes > 8 * 1024 * 1024 {
+                    bytes -= entries.removeFirst().data.count
+                }
+            }
+        }
+        return (value.data, value.next)
     }
 
     enum Operation {
@@ -207,25 +299,24 @@ final class PairedTransport: ReviewTransport {
     private static func receive(
         _ outgoing: URLRequest,
         session: URLSession,
-        server: ReviewServer,
         operation: Operation,
-    ) async throws -> (data: Data, next: String?) {
-        let (bytes, response) = try await session.bytes(
-            for: outgoing,
-            delegate: ServiceTrust(server.fingerprint),
+        previous: Saved? = nil,
+    ) async throws -> (data: Data, next: String?, tag: String?) {
+        guard let delegate = session.delegate as? ServiceTrust
+        else { throw ReviewClientError.invalidResponse }
+        let (http, data) = try await delegate.receive(
+            session.dataTask(with: outgoing),
+            limit: operation == .pair ? 4096 : 32 * 1024 *
+                1024,
         )
-        guard let http = response as? HTTPURLResponse
-        else { throw ReviewClientError.invalidResponse }
-        try check(http, operation: operation)
-        let limit = operation == .pair ? 4096 : 32 * 1024 * 1024
-        guard response.expectedContentLength <= limit
-        else { throw ReviewClientError.invalidResponse }
-        var data = Data()
-        data.reserveCapacity(max(0, Int(response.expectedContentLength)))
-        for try await byte in bytes {
-            guard data.count < limit else { throw ReviewClientError.invalidResponse }
-            data.append(byte)
+        try Task.checkCancellation()
+        let tag = http.value(forHTTPHeaderField: "ETag")
+        if http.statusCode == 304, let previous, tag == previous.tag,
+           http.value(forHTTPHeaderField: "X-Mr-Review-Build") == ReviewBuild.id
+        {
+            return (previous.data, previous.next, previous.tag)
         }
+        try check(http, operation: operation)
         if http.statusCode != 200 {
             let failure = try? JSONDecoder().decode(ReviewFailure.self, from: data)
             throw DiscussionError
@@ -233,7 +324,7 @@ final class PairedTransport: ReviewTransport {
                     .message ??
                     "The Mac declined this change. Refresh and check the original before trying again.")
         }
-        return (data, http.value(forHTTPHeaderField: "X-Mr-Review-Next"))
+        return (data, http.value(forHTTPHeaderField: "X-Mr-Review-Next"), tag)
     }
 
     func discussion(reviewID: String, revision: String?) async throws -> ReviewDiscussion {
