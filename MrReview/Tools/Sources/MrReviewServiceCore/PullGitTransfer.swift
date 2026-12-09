@@ -2,16 +2,29 @@ import Dispatch
 import Foundation
 import MrReviewAPI
 
-/// Test repositories can supply exact objects without opening up local file
-/// transport in production. Both providers leave the two incoming refs pinned.
-protocol PullGitTransfer: Sendable {
-    func fetch(root: URL, repository: String, base: String, number: Int) throws
-    func image(root: URL, repository: String, pointer: Data) throws -> Data
-}
+/// A closed PR can retain its original base SHA after the branch advances.
+/// Fetch that precise commit and the approved repository's PR ref, even for
+/// forks. Each capture keeps its own refs until it publishes or fails.
+struct PullGitFetch: Sendable {
+    let base: String
+    let number: Int
+    let refetch: Bool
+    private let prefix = "refs/incoming/" + UUID().uuidString
 
-struct GitHubTransfer: PullGitTransfer {
-    func fetch(root: URL, repository: String, base: String, number: Int) throws {
-        _ = try PullGitProcess.remote(root, repository: repository, arguments: [
+    var baseRef: String {
+        prefix + "/base"
+    }
+
+    var headRef: String {
+        prefix + "/head"
+    }
+
+    var cleanup: [String] {
+        ["delete " + baseRef, "delete " + headRef]
+    }
+
+    func arguments(origin: String) -> [String] {
+        [
             "fetch",
             "--atomic",
             "--quiet",
@@ -19,10 +32,26 @@ struct GitHubTransfer: PullGitTransfer {
             "--no-write-fetch-head",
             "--no-auto-maintenance",
             "--no-recurse-submodules",
-            "origin",
-            "+\(base):refs/incoming/base",
-            "+refs/pull/\(number)/head:refs/incoming/head",
-        ], input: nil)
+        ]
+            + (refetch ? ["--refetch"] : [])
+            + [origin, "+\(base):\(baseRef)", "+refs/pull/\(number)/head:\(headRef)"]
+    }
+}
+
+/// Only fixtures allow file transport.
+protocol PullGitTransfer: Sendable {
+    func fetch(root: URL, repository: String, request: PullGitFetch) throws
+    func image(root: URL, repository: String, pointer: Data) throws -> Data
+}
+
+struct GitHubTransfer: PullGitTransfer {
+    func fetch(root: URL, repository: String, request: PullGitFetch) throws {
+        _ = try PullGitProcess.remote(
+            root,
+            repository: repository,
+            arguments: request.arguments(origin: "origin"),
+            input: nil,
+        )
     }
 
     func image(root: URL, repository: String, pointer: Data) throws -> Data {
@@ -36,15 +65,23 @@ struct GitHubTransfer: PullGitTransfer {
 }
 
 enum PullGitProcess {
-    static func local(_ root: URL, _ arguments: [String]) throws -> Data {
+    private static func localArguments(_ root: URL) throws -> [String] {
         try Installation.secureDirectory(root)
-        return try ReviewProcess.run([
+        return [
             "git",
             "--no-replace-objects",
             "--git-dir=" + root.path,
             "-C",
             root.path,
-        ] + arguments)
+        ]
+    }
+
+    static func local(_ root: URL, _ arguments: [String]) throws -> Data {
+        try ReviewProcess.run(localArguments(root) + arguments)
+    }
+
+    static func updateRefs(_ root: URL, commands: [String]) throws {
+        try ReviewProcess.updateRefs(localArguments(root), commands: commands)
     }
 
     /// Local object reads always disable network access. Only explicit fetch

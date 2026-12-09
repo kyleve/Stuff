@@ -8,8 +8,9 @@ import Testing
 struct FixtureTransfer: PullGitTransfer {
     let source: URL
     let media: Data
+    var afterFetch: @Sendable (PullGitFetch) throws -> Void = { _ in }
 
-    func fetch(root: URL, repository _: String, base: String, number: Int) throws {
+    func fetch(root: URL, repository _: String, request: PullGitFetch) throws {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/git")
         process.environment = [
@@ -23,16 +24,11 @@ struct FixtureTransfer: PullGitTransfer {
             root.path,
             "-c",
             "core.hooksPath=/dev/null",
-            "fetch",
-            "--quiet",
-            "--atomic",
-            source.path,
-            "+\(base):refs/incoming/base",
-            "+refs/pull/\(number)/head:refs/incoming/head",
-        ]
+        ] + request.arguments(origin: source.path)
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw Access.invalid }
+        try afterFetch(request)
     }
 
     func image(root _: URL, repository _: String, pointer _: Data) -> Data {
@@ -125,9 +121,18 @@ struct PullGitTests {
 
         try fixture.write("a", "changed again")
         let next = try fixture.commit("refs/pull/7/head")
+        // A fresh summary can still select an available immutable pair. A
+        // missing head requires a transfer, whose PR ref must match exactly.
+        #expect(try git.pin(number: 7, baseRef: "main", base: base, head: head) == diff)
+        let cold = PullGit(
+            root: fixture.directory.appending(path: "cold"),
+            repository: git.repository,
+            transfer: git.transfer,
+        )
         #expect(throws: HostProblem.self) {
-            try git.pin(number: 7, baseRef: "main", base: base, head: head)
+            try cold.pin(number: 7, baseRef: "main", base: base, head: head)
         }
+        #expect(try cold.git(["for-each-ref", "refs/incoming"]).isEmpty)
         let updated = try git.pin(number: 7, baseRef: "main", base: base, head: next)
         #expect(updated.id != diff.id)
         #expect(throws: (any Error).self) { try git.patch(diff: updated, fileID: file.id) }
@@ -136,6 +141,88 @@ struct PullGitTests {
         #expect(throws: (any Error).self) { try git.load(number: 7, baseRef: "other", id: diff.id) }
         #expect(try fixture.tree.reference("HEAD") == next)
         #expect(try fixture.tree.git("status", "--porcelain").isEmpty)
+    }
+
+    @Test func resumesAnInterruptedBareStoreInitialization() throws {
+        let fixture = try GitFixture()
+        try fixture.write("a", "base")
+        let base = try fixture.commit("refs/heads/main")
+        try fixture.write("a", "head")
+        let head = try fixture.commit("refs/pull/7/head")
+        let git = fixture.store()
+        try Installation.secureDirectory(git.root)
+        try Data("ref: refs/heads/unused\n".utf8).write(to: git.root.appending(path: "HEAD"))
+        #expect(try git.pin(number: 7, baseRef: "main", base: base, head: head).head == head)
+    }
+
+    @Test func aStackNeighborCanUseExactCommitsWithoutASecondFetch() throws {
+        let fixture = try GitFixture()
+        try fixture.write("a", "base")
+        let base = try fixture.commit("refs/heads/main")
+        try fixture.write("a", "middle")
+        let middle = try fixture.commit("refs/pull/7/head")
+        try fixture.write("a", "top")
+        let head = try fixture.commit("refs/pull/8/head")
+        let git = fixture.store()
+        _ = try git.pin(number: 8, baseRef: "topic", base: middle, head: head)
+
+        // Make a second transfer impossible. The middle commit came from #8.
+        _ = try fixture.tree.git("update-ref", "-d", "refs/pull/7/head")
+        let neighbor = try git.pin(number: 7, baseRef: "main", base: base, head: middle)
+        #expect(neighbor.mergeBase == base)
+        #expect(neighbor.head == middle)
+        #expect(try git.load(number: 7, baseRef: "main", id: neighbor.id) == neighbor)
+        #expect(throws: HostProblem.self) {
+            try git.pin(number: 7, baseRef: "main", base: base, head: middle, mergeBase: middle)
+        }
+    }
+
+    @Test func repairsAnIncompleteLocalComparisonBeforePublishingIt() throws {
+        let fixture = try GitFixture()
+        try fixture.write("a", "before")
+        let base = try fixture.commit("refs/heads/main")
+        try fixture.write("a", "after")
+        let head = try fixture.commit("refs/pull/7/head")
+        let git = fixture.store()
+        let diff = try git.pin(number: 7, baseRef: "main", base: base, head: head)
+        let oid = try #require(diff.files.first?.new?.oid)
+        let object = git.root.appending(path: "objects/\(oid.prefix(2))/\(oid.dropFirst(2))")
+        try FileManager.default.removeItem(at: object)
+        #expect(try git.pin(number: 7, baseRef: "main", base: base, head: head) == diff)
+        #expect(try git.blob(commit: head, path: "a") == Data("after".utf8))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func overlappingCapturesKeepSeparateRefsAndCleanUpAfterCancellation() async throws {
+        let fixture = try GitFixture()
+        try fixture.write("a", "base")
+        let base = try fixture.commit("refs/heads/main")
+        try fixture.write("a", "first")
+        let first = try fixture.commit("refs/pull/7/head")
+        try fixture.write("a", "second")
+        let second = try fixture.commit("refs/pull/8/head")
+        let git = fixture.store()
+        let (began, signal) = AsyncStream<Void>.makeStream()
+        let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
+        let transfer = FixtureTransfer(source: fixture.tree.checkout, media: Data()) { _ in
+            signal.finish()
+            guard release.wait(timeout: .now() + 20) == .success else { throw Access.unavailable }
+        }
+        let background = PullGit(root: git.root, repository: git.repository, transfer: transfer)
+        let pending = Task.detached {
+            defer { signal.finish() }
+            return try background.pin(number: 7, baseRef: "main", base: base, head: first)
+        }
+        for await _ in began {}
+        let foreground = try git.pin(number: 8, baseRef: "main", base: base, head: second)
+        #expect(foreground.head == second)
+        let refs = try git.git(["for-each-ref", "--format=%(objectname)", "refs/incoming"])
+        #expect(String(decoding: refs, as: UTF8.self).contains(first))
+        pending.cancel()
+        release.signal()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+        #expect(try git.git(["for-each-ref", "refs/incoming"]).isEmpty)
     }
 
     @Test func untrustedObjectsStayDataAndUnsupportedContentRemainsDiscoverable() throws {

@@ -41,12 +41,12 @@ private final class Remote: PullGitTransfer {
         }
     }
 
-    func fetch(root: URL, repository: String, base: String, number: Int) throws {
+    func fetch(root: URL, repository: String, request: PullGitFetch) throws {
         let before = state.withLock { $0.transfers += 1; return $0.beforeFetch }
         try before()
         let source = git.withLock { $0.tree.checkout }
         try FixtureTransfer(source: source, media: Data())
-            .fetch(root: root, repository: repository, base: base, number: number)
+            .fetch(root: root, repository: repository, request: request)
     }
 
     func image(root _: URL, repository _: String, pointer _: Data) throws -> Data {
@@ -256,7 +256,7 @@ func currentOpenRepairsDamagedComparisonsWithoutRedirectingPinnedReads(remove: B
     #expect(remote.state.withLock { $0.transfers } == 1)
     let repaired = try await library.pullReview(id: Fixture.id, token: token)
     #expect(repaired.diff.id == review.diff.id)
-    #expect(remote.state.withLock { $0.transfers } == 2)
+    #expect(remote.state.withLock { $0.transfers } == 1)
     #expect(try await library.pinnedReview(pin, token: token).diff.id == review.diff.id)
     await library.shutdown()
 }

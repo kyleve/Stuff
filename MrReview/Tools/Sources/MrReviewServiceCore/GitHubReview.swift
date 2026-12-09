@@ -80,6 +80,22 @@ enum ReviewProcess {
         try run(arguments, checkPullAccess: true)
     }
 
+    /// Finish the small ref transaction even when a capture was cancelled.
+    /// Otherwise a cancelled fetch could leave its incoming refs behind.
+    static func updateRefs(_ git: [String], commands: [String]) throws {
+        let data = Data((commands.joined(separator: "\n") + "\n").utf8)
+        guard data.count <= 1024 else { throw Access.invalid }
+        let pipe = Pipe()
+        try pipe.fileHandleForWriting.write(contentsOf: data)
+        try pipe.fileHandleForWriting.close()
+        _ = try run(
+            git + ["update-ref", "--stdin"],
+            checkPullAccess: false,
+            input: pipe.fileHandleForReading,
+            cancellable: false,
+        )
+    }
+
     /// Pass review text through stdin. A private, unlinked file avoids both
     /// argv disclosure and a pipe deadlock on a large body or early gh exit.
     static func discussion(_ payload: Data) throws -> Data {
@@ -101,9 +117,12 @@ enum ReviewProcess {
         _ arguments: [String],
         checkPullAccess: Bool,
         input: FileHandle? = nil,
+        cancellable: Bool = true,
     ) throws -> Data {
         let process = Process()
-        try Task.checkCancellation()
+        if cancellable {
+            try Task.checkCancellation()
+        }
         if arguments.first == "git" {
             process.executableURL = URL(filePath: "/usr/bin/git")
             process.arguments = [
@@ -154,7 +173,9 @@ enum ReviewProcess {
         }
         var data = Data()
         while let bytes = try output.fileHandleForReading.read(upToCount: 65536), !bytes.isEmpty {
-            try Task.checkCancellation()
+            if cancellable {
+                try Task.checkCancellation()
+            }
             guard data.count + bytes.count <= 32 * 1024 * 1024 else { throw Access.invalid }
             data.append(bytes)
         }
@@ -171,7 +192,7 @@ enum ReviewProcess {
             // A missing GraphQL node can have a structured NOT_FOUND result
             // alongside a nonzero gh exit. Only the discussion decoder handles
             // this case. All mutation responses still reject every GraphQL error.
-            if input != nil, process.terminationReason == .exit,
+            if checkPullAccess, input != nil, process.terminationReason == .exit,
                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let errors = object["errors"] as? [[String: Any]], !errors.isEmpty
             {

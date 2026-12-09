@@ -1,8 +1,9 @@
 import Foundation
 import MrReviewAPI
+import Synchronization
 
-/// Each enabled repository has its own private bare store. The service serializes
-/// operations there and rechecks the registration before returning the result.
+/// Each enabled repository has its own private bare store. Fetches can overlap.
+/// The service rechecks the registration before returning the result.
 struct PullGit: Sendable {
     let root: URL
     let repository: String
@@ -51,8 +52,33 @@ struct PullGit: Sendable {
                 .joined(separator: "\0").utf8))
     }
 
-    /// Fetch only the approved repository's refs, including the server's PR ref
-    /// for forks. Never trust a fork URL or use a paired checkout as a worktree.
+    /// The owner lock excludes other processes. Inside the service only bootstrap
+    /// and publication can write the same files. Never wait for a fetch here.
+    private static let writes = Mutex(())
+
+    private func initialize() throws {
+        try Self.writes.withLock { _ in
+            try Installation.secureDirectory(root)
+            // An interrupted init can leave HEAD without an object store.
+            let initialized = ["HEAD", "config", "objects", "refs"].allSatisfy {
+                FileManager.default.fileExists(atPath: root.appending(path: $0).path)
+            }
+            if initialized {
+                return
+            }
+            _ = try git([
+                "init",
+                "--bare",
+                "--quiet",
+                "--template=",
+                "--initial-branch=unused",
+                ".",
+            ])
+        }
+    }
+
+    /// The authorized GitHub summary selects immutable commits. A different
+    /// PR in the stack may already have brought both into this private store.
     func pin(
         number: Int,
         baseRef: String,
@@ -63,36 +89,85 @@ struct PullGit: Sendable {
         guard PullID.validRepository(repository), number > 0,
               !baseRef.utf8.contains(0), Self.isHex(base, length: 40), Self.isHex(head, length: 40)
         else { throw Access.invalid }
-        try Installation.secureDirectory(root)
-        _ = try git(["init", "--bare", "--quiet", "--template=", "--initial-branch=unused", "."])
+        try initialize()
         _ = try git(["check-ref-format", "refs/heads/" + baseRef])
-        // A closed PR can retain its original base SHA after the branch advances.
-        // Fetch that precise commit and the approved repository's PR ref.
-        try transfer.fetch(root: root, repository: repository, base: base, number: number)
-        guard try commit("refs/incoming/base") == base,
-              try commit("refs/incoming/head") == head
-        else {
-            throw HostProblem("The PR moved while its history was loading. Refresh the comparison.")
+
+        func compare() throws -> PullDiff {
+            let common = try lines(["merge-base", "--all", base, head])
+            guard let selected = mergeBase ?? (common.count == 1 ? common.first : nil),
+                  common.contains(selected), Self.isHex(selected, length: 40)
+            else {
+                throw HostProblem("Could not establish a unique comparison base for this PR.")
+            }
+            let id = identity(
+                number: number,
+                baseRef: baseRef,
+                base: base,
+                mergeBase: selected,
+                head: head,
+            )
+            return try manifest(id: id, base: base, mergeBase: selected, head: head)
         }
-        let common = try lines(["merge-base", "--all", base, head])
-        guard let selected = mergeBase ?? (common.count == 1 ? common.first : nil),
-              common.contains(selected), Self.isHex(selected, length: 40)
-        else {
-            throw HostProblem("Could not establish a unique comparison base for this PR.")
+
+        let commits = try lines([
+            "rev-parse",
+            "--revs-only",
+            base + "^{commit}",
+            head + "^{commit}",
+        ])
+        let present = commits == [base, head]
+        if present {
+            let comparison: PullDiff?
+            do {
+                comparison = try compare()
+            } catch let error as HostProblem {
+                // Only check connectivity on failure. An intact graph means
+                // that another transfer cannot fix the comparison error.
+                let missing = try git([
+                    "rev-list",
+                    "--objects",
+                    "--quiet",
+                    "--missing=print",
+                    base,
+                    head,
+                    "--",
+                ])
+                guard missing.starts(with: "?".utf8) else { throw error }
+                comparison = nil
+            }
+            if let comparison {
+                return try publish(comparison, removing: [])
+            }
         }
-        let id = identity(
-            number: number,
-            baseRef: baseRef,
-            base: base,
-            mergeBase: selected,
-            head: head,
-        )
-        // The ID includes all three commits. An interrupted pin cannot expose
-        // mixed generations. load requires all three refs and rechecks the ID.
-        for (name, oid) in [("base", base), ("merge", selected), ("head", head)] {
-            _ = try git(["update-ref", "refs/comparisons/\(id)/\(name)", oid])
+
+        // If both tips survived the loss of a tree or blob, ordinary negotiation
+        // tells GitHub that we already have those objects. Repair just this case.
+        let request = PullGitFetch(base: base, number: number, refetch: present)
+        do {
+            try transfer.fetch(root: root, repository: repository, request: request)
+            guard try commit(request.baseRef) == base, try commit(request.headRef) == head else {
+                throw HostProblem(
+                    "The PR moved while its history was loading. Refresh the comparison.",
+                )
+            }
+            return try publish(compare(), removing: request.cleanup)
+        } catch {
+            try PullGitProcess.updateRefs(root, commands: request.cleanup)
+            throw error
         }
-        return try manifest(id: id, base: base, mergeBase: selected, head: head)
+    }
+
+    private func publish(_ diff: PullDiff, removing cleanup: [String]) throws -> PullDiff {
+        let prefix = "refs/comparisons/\(diff.id)"
+        try Self.writes.withLock { _ in
+            try Task.checkCancellation()
+            try PullGitProcess.updateRefs(root, commands: [
+                "update \(prefix)/base \(diff.base)",
+                "update \(prefix)/merge \(diff.mergeBase)",
+                "update \(prefix)/head \(diff.head)",
+            ] + cleanup)
+        }
+        return diff
     }
 
     func load(number: Int, baseRef: String, id: String) throws -> PullDiff {
