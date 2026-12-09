@@ -49,7 +49,11 @@ Apple schedules imports and exports through system services after the local save
 
 #### Protect phone A’s history
 
-Keep A’s original export and installation identity. The identity lets the upgrade assign older records to the correct installation. The reviewed revision of main uses account model v5 and backup v11. Upgrade a copy if the archive is older or contains the prototype device-name event table. A conforming current archive only needs validation. Before changing A’s installation, load the copy through the production reader into an isolated store and verify records, evidence bytes and authors. [Account model](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-10-contents)
+Before exporting, let the old build save every pending GPS fix. The ZIP omits the queue, so a visit still waiting there would be missing after a restore. Keep the original ZIP and A’s installation identity. The upgrader can use that identity to fill in missing authors when all the history came from A.
+
+Work on a copy. Upgrade it if the archive is older than the current format or contains the prototype device-name event table. Load the copy through the production reader into an isolated store. Check the records, evidence bytes and authors before changing A. [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-10-contents)
+
+Upgrading the ZIP leaves the live store untouched. If A’s records already have the required authors and use the current layout, keep the store in place. If the live records need conversion, follow the [recovery procedure](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) while A is still local-only. Use **Replace** during onboarding to restore the verified copy and retire the incomplete history. Check the restored records before enabling iCloud.
 
 #### Run the destructive cases on disposable data
 
@@ -65,7 +69,8 @@ Practice these steps on disposable data before the nondestructive personal trial
 
 1. Switch A from local-only storage and check that its original records survive. Start B fresh. Verify Retry after a failed read or import timeout. On success, check the picker shows A’s choices, order and appearance. Try an empty account too. Continue unchanged and verify zero region writes. Then change one field while an unrelated region arrives and check that both survive.
 2. Make a known change in each direction. Disconnect B, edit independently, reconnect and relaunch. Check both original edits, both device profiles, region order and appearance, and each phone’s own recording consent.
-3. With recording off on B, correct a GPS sample that A recorded. Verify both devices show A as recorder and B as editor. Try the conflicting same-day edits described below on disposable data.
+3. With recording off on B, correct a GPS sample that A recorded. Once both phones show the correction, export a backup from each. The screen does not identify the editor. In **both** exports, find the same sample and correction. Check that the sample’s `recordingDeviceID` identifies A and the correction’s `changedByDeviceID` identifies B. [GPS and correction fields](../../Where/WhereCore/BACKUP_FORMAT.md#version-9-contents)
+4. On disposable data, try the conflicting same-day edits described below.
 
 If history disappears, Where ignores a device removal cutoff, or a blocked installation exposes history, pause writes on both phones. Save the sequence and retain the original backups before attempting recovery.
 
