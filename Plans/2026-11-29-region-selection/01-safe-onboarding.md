@@ -18,9 +18,15 @@ Let the person open appearance editing if they want it. They can continue direct
 
 Share the draft comparison with Settings. Keep the local welcome preference in `RegionsSettingsDraft` so it can still be changed if the region read fails and region editing is disabled. [Onboarding inventory](README.md#which-icloud-records-affect-onboarding) · [Settings view](../../Where/WhereUI/Sources/Regions/RegionsSettingsView.swift)
 
-## What Save does when the other phone has made changes
+## When does Where save the draft?
 
-Compare the final draft with the original. Undoing an edit before tapping Save leaves that field untouched. Recheck access to the account, store and generation even on a clean Continue. If any has changed, reload for the current history. An unchanged draft performs zero region writes.
+In onboarding, Continue carries the draft through the rest of device setup. Wait until Finish to save it. That leaves time for another phone to make an edit, or even replace the entire history while this person is deciding whether to record.
+
+At Finish, check that Where still has access to the same account, store and generation that supplied the draft. Do this even if the person left every choice alone. If access has changed, discard the stale draft and repeat the import and read checks for the current history before letting setup finish.
+
+Settings makes the same check when the person taps Save. In both places, compare the final draft with the original. Undoing an edit leaves that field untouched. An unchanged draft performs zero region writes.
+
+## What if the other phone edited the same choices?
 
 For each deliberate edit, compare the original value, requested value and latest stored value inside one transaction.
 
@@ -36,17 +42,23 @@ Add the narrower write at the existing store transaction. Today `WhereServices.s
 
 An actual deselection is a separate operation. Phase 02 implements it so both past and future visits still resolve to the removed region. Build the draft and Save after phase 00, and verify that removal behavior before shipping the editable picker to both phones. [02 · Retain deselected regions](02-retain-deselected-regions.md) · [photo onboarding #579](https://github.com/kyleve/Stuff/pull/579)
 
+## How the draft reaches Finish
+
+This proposed flow groups the device steps together and shows only the region writes during ordinary onboarding.
+
 ```mermaid
 flowchart TD
-    A["Read from the admitted store (00)"] -->|Read succeeded| B["Regular picker with saved regions"]
+    A["Read saved choices (00)"] -->|Success| B["Show the prefilled picker"]
     A -->|Unavailable or failed| R["Offer Retry"] --> A
-    B -->|Continue unchanged| F["Continue device setup"]
-    B -->|Save edits| C{"Check edited fields against current values"}
-    C -->|Compatible| S["Save explicit edits"]
-    S -->|Success| F
-    S -->|Write failed| T["Keep draft and offer Retry"] --> C
-    C -->|Same field changed| V["Review current value"] --> B
-    C -->|Account or generation changed| A
+    B -->|Continue with the draft| D["Complete the device steps"]
+    D --> F{"At Finish, can Where still use the same account, store and generation?"}
+    F -->|No| L["Discard the stale draft"] --> A
+    F -->|Yes| E{"Any region edits?"}
+    E -->|No| Z["Finish onboarding"]
+    E -->|Yes| C["Compare and save only edited fields in one transaction"]
+    C -->|Success| Z
+    C -->|Conflict| V["Review the changed value and revise the draft"] --> F
+    C -->|Write failed| T["Keep the draft and offer Retry"] --> F
 ```
 
 ## Other ways through setup
@@ -59,12 +71,13 @@ Explicit backup restore has its own Merge and Replace operations. If photo onboa
 
 ### Exercise the picker through both callers
 
-- Start B with two customized choices from A. Finish once with recording on and once with it off. Repeat with an empty selection and an ID outside the picker’s catalog. Check the displayed order and appearance. Observe the write boundary directly to verify zero region writes on Continue. Compare the raw values and authors afterward.
+- Start B with two customized choices from A. Finish once with recording on and once with it off. Repeat with an empty selection and an ID outside the picker’s catalog. Check the displayed order and appearance. Verify that Continue makes no region writes. For an unchanged draft, check again after Finish. Compare the raw values and authors afterward.
 - Restore six choices into an account where the primary section shows five. Include a “Used This Year” shortcut or photo suggestion. Continue unchanged and check that all six memberships survive in order.
 - Replay the Ontario, symbol and color example in two stores. Compare both after delivery. Repeat without editing, then toggle a pick and undo it. Also save only the welcome preference in Settings, including after a failed region read.
 - Change the same color differently on A and B. Deliver A’s change before B saves and check the review path. A change still in transit when B saves needs its own two-store replay.
-- Leave the import unfinished, deliver a foreign success or throw during the read. Verify Retry. Fail a write separately, then try a lost acknowledgement. Switch account or reset history before Continue to exercise invalidation.
-- Remove Ontario, rebuild yesterday’s report and deliver a new GPS point there. Check both reports, both primary lists and the result after relaunch against phase 02.
+- Leave the import unfinished, deliver a foreign success or throw during the read. Verify Retry. Fail a write separately, then try a lost acknowledgement. Retry should recheck access and preserve confirmed recording consent.
+- After Continue and before Finish, switch accounts, replace the store or reset history in separate runs. Repeat with an edited and an unchanged draft. Neither can complete setup against stale data. Verify zero writes from the old draft and a fresh read before the picker reopens.
+- Before rolling out removal in phase 02, remove Ontario, rebuild yesterday’s report and deliver a new GPS point there. Check both reports, both primary lists and the result after relaunch.
 
 ### Check what else the second phone can change
 

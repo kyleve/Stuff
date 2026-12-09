@@ -22,7 +22,7 @@ Deliberately removing Ontario means something else again. The owner wants it out
 
 On December 2, 2026 the device-attribution changes were on main. The account model is v5 and the backup format is v11. The store can already read saved choices and identify the device that made an edit. Only A currently holds personal history. If its export uses an older format, keep the original and verify an upgraded copy before using it. [Reviewed main](https://github.com/kyleve/Stuff/tree/f6c1441650230ff19984891828453a328d26af58) · [Account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) · [Archive upgrade rules](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
 
-Phase 00 is ready to investigate which import Where can trust, including what happens after quitting and reopening setup. Phases 01–06 are outlines. The December 2 revision incorporates the owner’s UTC conflict rule and checks the plan against main. Implementation awaits a separate request. [Phase 00](00-verify-setup-decision.md)
+As of December 9, phase 00 is ready to investigate which import Where can trust, including what happens after quitting and reopening setup. Phases 01–06 are outlines. Implementation awaits a separate request. [Phase 00](00-verify-setup-decision.md)
 
 ## Backlog and delivery order
 
@@ -178,3 +178,5 @@ On November 29, review matched the inventory to main, the attribution stack and 
 A second November review traced manual edits, backups, stays and GPS reset. It added Siri logging over a personal note, merging an old backup after removal and distinguishing a retried reset from a second deliberate reset.
 
 On December 2, review against main at `f6c144165` confirmed that launch already opens one store, Settings already skips unchanged writes and the persisted empty read has a test. The updated cases cover a foreign import, a partial selection and independently authored edits. The readability revision keeps the same decisions, dependencies and verification work. The signed trial and runtime regressions remain pending. [Planning guidance](https://github.com/kyleve/Stuff/pull/635) · [GPS provenance](https://github.com/kyleve/Stuff/pull/573) · [Device profiles](https://github.com/kyleve/Stuff/pull/575) · [Action attribution](https://github.com/kyleve/Stuff/pull/577)
+
+On December 9 the owner requested a correction to the [phase 01 diagram](01-safe-onboarding.md#how-the-draft-reaches-finish). A person can switch accounts after leaving the picker. Both edited and unchanged drafts now reach the same access check at Finish.
