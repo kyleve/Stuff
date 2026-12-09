@@ -172,7 +172,10 @@ func retirementWhilePreparingRejectsTheLateReadEvenAfterReenabling() async throw
     do {
         _ = try await late
         Issue.record("Disclosed a retired comparison")
-    } catch Access.stale {}
+    } catch let error as Access {
+        // The reader may resume between retirement and re-enabling.
+        #expect(error == .stale || error == .missing)
+    }
     _ = try await library.pullReview(id: Fixture.id, token: fixture.token)
     #expect(remote.state.withLock { $0.transfers } == 2)
     await library.shutdown()
@@ -219,5 +222,41 @@ func aLateTransferCannotSelectAnOlderDescriptionAfterRediscovery() async throws 
     let current = try await library.pullReview(id: Fixture.id, token: fixture.token)
     #expect(current.metadata.body == "New description")
     #expect(remote.state.withLock { $0.transfers } == 1)
+    await library.shutdown()
+}
+
+@Test(arguments: [true, false])
+func currentOpenRepairsDamagedComparisonsWithoutRedirectingPinnedReads(remove: Bool) async throws {
+    let remote = try Remote()
+    let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let token = fixture.token
+    await library.observePulls()
+    await library.completePreparation()
+    let review = try await library.pullReview(id: Fixture.id, token: token)
+    let pin = PullDestination(
+        id: Fixture.id,
+        registration: review.repository.registration,
+        comparison: review.diff.id,
+        fileID: nil,
+        side: nil,
+        lines: nil,
+    )
+    let directory = await library.files(review.repository).directory
+    let file = directory.appending(path: review.diff.id)
+    if remove {
+        try FileManager.default.removeItem(at: file)
+    } else {
+        try Data("damaged".utf8).write(to: file, options: .atomic)
+    }
+    await #expect(throws: remove ? Access.missing : Access.stale) {
+        try await library.pinnedReview(pin, token: token)
+    }
+    #expect(remote.state.withLock { $0.transfers } == 1)
+    let repaired = try await library.pullReview(id: Fixture.id, token: token)
+    #expect(repaired.diff.id == review.diff.id)
+    #expect(remote.state.withLock { $0.transfers } == 2)
+    #expect(try await library.pinnedReview(pin, token: token).diff.id == review.diff.id)
     await library.shutdown()
 }

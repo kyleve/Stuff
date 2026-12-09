@@ -21,37 +21,41 @@ extension PullFiles {
         return directory.appending(path: "git-" + digest(key))
     }
 
-    func cached(_ metadata: PullMetadata) throws -> PreparedPull? {
+    /// These hints are disposable. A missing, damaged or mismatched entry
+    /// can only trigger a new capture from verified inputs. Explicit links
+    /// still use the strict read path and never switch to another comparison.
+    func cached(_ metadata: PullMetadata, comparison known: String? = nil) -> PreparedPull? {
         let summary = metadata.summary
-        let url = try index(summary)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let comparison = try String(contentsOf: url, encoding: .utf8)
-        let old = try read(comparison, id: summary.id)
-        guard old.diff.base == summary.base, old.diff.head == summary.head,
-              old.metadata.summary.baseRef == summary.baseRef else { throw Access.stale }
-        if old.metadata == metadata {
+        do {
+            let comparison = try known ?? String(contentsOf: index(summary), encoding: .utf8)
+            let old = try read(comparison, id: summary.id)
+            guard old.diff.base == summary.base, old.diff.head == summary.head,
+                  old.metadata.summary.baseRef == summary.baseRef else { return nil }
             return PreparedPull(pin: old, comparison: comparison)
+        } catch {
+            return nil
         }
-        // Editing a title, description or sibling does not change the Git
-        // objects. Only a description edit can change the focus ranges.
-        let pin = old.metadata.body == metadata.body
-            ? PinnedPull(metadata: metadata, diff: old.diff, focus: old.focus)
-            : capture(metadata, diff: old.diff)
-        let updated = try save(pin)
-        try Data(updated.utf8).write(to: url, options: .atomic)
-        return PreparedPull(pin: pin, comparison: updated)
     }
 
     func prepare(_ metadata: PullMetadata) throws -> PreparedPull {
-        // A different description of these same commits may have finished
-        // while this request waited for the serial transfer queue.
-        if let existing = try cached(metadata) {
-            return existing
+        // Recheck after entering the transfer queue. Another request may
+        // have captured these commits while we waited. A description edit
+        // can change the focus ranges without changing any Git objects.
+        let value: PinnedPull
+        if let existing = cached(metadata) {
+            let old = existing.pin
+            if old.metadata == metadata {
+                return existing
+            }
+            value = old.metadata.body == metadata.body
+                ? PinnedPull(metadata: metadata, diff: old.diff, focus: old.focus)
+                : capture(metadata, diff: old.diff)
+        } else {
+            value = try capture(metadata, diff: pin(metadata.summary))
         }
-        let pin = try capture(metadata, diff: pin(metadata.summary))
-        let comparison = try save(pin)
+        let comparison = try save(value)
         try Data(comparison.utf8).write(to: index(metadata.summary), options: .atomic)
-        return PreparedPull(pin: pin, comparison: comparison)
+        return PreparedPull(pin: value, comparison: comparison)
     }
 }
 
@@ -115,11 +119,7 @@ extension Library {
         let id = request.metadata.summary.id
         guard try pullSource(id: id, token: nil) == request.source else { throw Access.stale }
         let files = files(request.source)
-        if let comparison = preparation.ready[request] {
-            return try await pullWork.run {
-                try PreparedPull(pin: files.read(comparison, id: id), comparison: comparison)
-            }
-        }
+        let known = preparation.ready[request]
         if let task = preparation.active[request] {
             return try await task.value
         }
@@ -127,9 +127,13 @@ extension Library {
         let queue = preparation.captures
         let task = Task {
             try Task.checkCancellation()
-            if let prepared = try await reads.run({ try files.cached(request.metadata) }) {
+            if let prepared = try await reads
+                .run({ files.cached(request.metadata, comparison: known) }),
+               prepared.pin.metadata == request.metadata
+            {
                 return prepared
             }
+            preparation.ready[request] = nil
             try Task.checkCancellation()
             let result = try await queue.run { try files.prepare(request.metadata) }
             try Task.checkCancellation()

@@ -57,9 +57,9 @@ struct PullFiles: Sendable {
         let comparison = digest(bytes)
         try Installation.secureDirectory(directory)
         let url = directory.appending(path: comparison)
-        if !FileManager.default.fileExists(atPath: url.path) {
-            try bytes.write(to: url, options: .atomic)
-        }
+        // Recreating an exact comparison also repairs damaged cached bytes
+        // at its digest. Readers always see a complete file.
+        try bytes.write(to: url, options: .atomic)
         return comparison
     }
 
