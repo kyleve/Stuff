@@ -7,14 +7,13 @@ struct NavigatorDestination<Detail: View>: View {
     let id: String?
     let selected: Bool
     @ViewBuilder let detail: () -> Detail
-    @Environment(\.reviewProgress) private var progress
     @Environment(\.localProgress) private var local
 
     @Environment(\.reviewStyle) private var style
 
     private var file: ProgressFile? {
         guard let id else { return nil }
-        return local?.file(id) ?? progress?.files.first { $0.id == id }
+        return local?.file(id)
     }
 
     private var symbol: SFSymbol {
@@ -36,7 +35,7 @@ struct NavigatorDestination<Detail: View>: View {
                     .lineLimit(style.sidebar.titleLines).truncationMode(.middle)
                 Group {
                     detail()
-                    if let id, let status = local?.status(id) ?? file?.statusLabel,
+                    if let id, let status = local?.status(id),
                        status != "Remaining"
                     {
                         Text(verbatim: status)
@@ -58,12 +57,11 @@ struct NavigatorDestination<Detail: View>: View {
 
 struct NavigatorProgress: View {
     let select: NavigatorSelection
-    @Environment(\.reviewProgress) private var progress
     @Environment(\.localProgress) private var local
     @Environment(\.progressCommands) private var commands
 
     var body: some View {
-        if let commands, let counts = local?.counts ?? progress?.counts {
+        if let commands, let counts = local?.counts {
             Button {
                 select { commands.model.visible = true }
             } label: {

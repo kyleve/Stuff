@@ -9,7 +9,6 @@ struct PullRuleControls: View {
     let file: PullFile
     @Environment(\.localProgress) private var localProgress
     @Environment(\.progressCommands) private var commands
-    @Environment(\.reviewProgress) private var progress
     @State private var pending: Override?
 
     struct Override {
@@ -45,7 +44,7 @@ struct PullRuleControls: View {
             Button("Comment on GitHub · Private draft") { code.edit(anchor) }
             Button("Ask privately") { code.open(.question(anchor, nil)) }
         }
-        if let commands, let item = progress?.files.first(where: { $0.id == file.id }) {
+        if let commands, let item = localProgress?.file(file.id) {
             Menu(localProgress?.status(file.id) ?? item.statusLabel) { commands.actions(item) }
         }
         if reader.usingRules, let result = reader.decisions[file.id] {

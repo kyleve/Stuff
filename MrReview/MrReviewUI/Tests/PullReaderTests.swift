@@ -1,6 +1,7 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
+import Observation
 import SwiftUI
 import TestHostSupport
 import Testing
@@ -75,6 +76,9 @@ struct PullReaderTests {
         let value = review
         let reader = PullReader(value, rules: rules)
         #expect(reader.nextPatch == nil)
+        reader.restore(.init(file: ""))
+        #expect(reader.visibleRuleFile == nil)
+        reader.leaveLinkedPosition()
         reader.display(patch)
         #expect(reader.rulesPending(file.id))
         #expect(reader.entries.contains {
@@ -198,6 +202,7 @@ struct PullReaderTests {
         reader.go(pin)
         let scroll = try #require(reader.scroll)
         reader.scrolled(scroll)
+        #expect(reader.place == nil)
         #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
         reader.visibility(.visible, of: scroll.position)
         #expect(reader.current == 1)
@@ -220,6 +225,134 @@ struct PullReaderTests {
         #expect(reader.place == .pull(reader.destination(example.file.id)))
         reader.reveal(gap)
         #expect(ReviewLink.pull(link.id, link).matches(reader.windowLink))
+    }
+
+    @Test func movingWithinAFileAndJumpingBetweenOpenHeadersKeepsTheFeed() {
+        let reader = PullReader(review)
+        reader.display(patch)
+        reader.visibility(.leading, of: .init(file: file.id, side: .old, line: 1))
+        withObservationTracking {
+            _ = reader.topFile
+            _ = reader.summaryFile
+        } onChange: {
+            Issue.record("Moving within one file invalidated file-level progress")
+        }
+        reader.visibility(.leading, of: .init(file: file.id, side: .old, line: 2))
+        #expect(reader.top?.line == 2)
+        #expect(reader.topFile == file.id)
+
+        withObservationTracking {
+            _ = reader.entries
+            _ = reader.projections
+        } onChange: {
+            Issue.record("An ordinary file jump rebuilt the diff")
+        }
+        reader.go(reader.destination(second.id))
+        #expect(reader.scroll?.position == PullPosition(file: second.id))
+        reader.go(reader.destination(file.id))
+        #expect(reader.scroll?.position == PullPosition(file: file.id))
+    }
+
+    @Test func leavingALineLinkAndOpeningACollapsedFileStillUpdatesTheFeed() {
+        let reader = PullReader(review)
+        reader.display(patch)
+        reader.go(reader.destination(file.id, side: .old, lines: 1 ... 1))
+        #expect(reader.projections[file.id]?.rows.contains(where: \.selected) == true)
+        reader.go(reader.destination(second.id))
+        #expect(reader.projections[file.id]?.rows.contains(where: \.selected) == false)
+        reader.toggleFile(file.id)
+        #expect(!reader.entries.contains { $0.id.file == file.id && $0.id.line != nil })
+        reader.go(reader.destination(file.id))
+        #expect(reader.entries.contains { $0.id.file == file.id && $0.id.line != nil })
+    }
+
+    @Test func aJumpPreparesOnlyItsDestinationAndManualScrollingCancelsIt() {
+        let reader = PullReader(review)
+        reader.display(patch)
+        reader.top = .init(file: file.id)
+        reader.go(reader.destination(second.id))
+        #expect(reader.jumpPatch?.file == second.id)
+        #expect(reader.nextPatch == nil)
+        reader.leaveLinkedPosition()
+        #expect(reader.jumpPatch == nil)
+        #expect(reader.scroll == nil)
+        reader.go(reader.destination(file.id))
+        #expect(reader.jumpPatch == nil)
+        #expect(reader.scroll?.position.file == file.id)
+    }
+
+    @Test func mismatchedJumpPatchShowsRetryInsteadOfWaitingForever() async {
+        let reader = PullReader(review)
+        reader.go(reader.destination(file.id))
+        let wrong = PullFile(
+            id: file.id,
+            status: file.status,
+            old: nil,
+            new: .init(path: "Other.swift", mode: "100644", oid: "other"),
+            additions: 1,
+            deletions: 2,
+        )
+        await reader.load(file.id) { _ in .init(file: wrong, lines: [], issue: nil) }
+        #expect(reader.jumpPatch == nil)
+        #expect(reader.errors[file.id] != nil)
+        #expect(reader.patches[file.id] == nil)
+        reader.retry(file.id)
+        await reader.load(file.id) { _ in patch }
+        #expect(reader.errors[file.id] == nil)
+        #expect(reader.patches[file.id] == patch)
+    }
+
+    @Test func anUnreachableJumpStopsAndLateRetriesCannotMoveTheNextRequest() throws {
+        let reader = PullReader(review)
+        let leading = PullPosition(file: file.id)
+        reader.visibility(.leading, of: leading)
+        reader.go(reader.destination(second.id))
+        let missed = try #require(reader.scroll)
+        #expect(reader.nextAlignment(for: missed) == .top)
+        reader.scrolled(missed)
+        #expect(reader.nextAlignment(for: missed) == .top)
+        for _ in 0 ..< 100 {
+            guard reader.nextAlignment(for: missed) != nil else { break }
+            reader.scrolled(missed)
+        }
+        #expect(reader.scroll == nil)
+        #expect(!reader.awaitingLink)
+        #expect(reader.missedPosition)
+        #expect(reader.top == leading)
+        reader.go(reader.destination(second.id))
+        let replacement = try #require(reader.scroll)
+        #expect(reader.nextAlignment(for: missed) == nil)
+        reader.scrolled(missed)
+        #expect(reader.nextAlignment(for: replacement) == .top)
+        #expect(!reader.missedPosition)
+        reader.scrolled(replacement)
+        reader.visibility(.visible, of: replacement.position)
+        #expect(reader.scroll == nil)
+        #expect(reader.topFile == second.id)
+    }
+
+    @Test func missingAHeaderKeepsThePendingThreadAndExactLine() throws {
+        let value = review
+        let link = PullDestination(
+            id: value.metadata.summary.id,
+            registration: value.repository.registration,
+            comparison: value.diff.id,
+            fileID: file.id,
+            side: .old,
+            lines: 2 ... 2,
+            threadID: "thread",
+        )
+        let reader = PullReader(value, pinned: link)
+        let header = try #require(reader.scroll)
+        for _ in 0 ..< 100 {
+            guard reader.nextAlignment(for: header) != nil else { break }
+            reader.scrolled(header)
+        }
+        #expect(reader.missedPosition)
+        #expect(reader.linkedThread == link)
+        reader.display(patch)
+        #expect(!reader.missedPosition)
+        #expect(reader.scroll?.position == PullPosition(file: file.id, side: .old, line: 2))
     }
 
     @Test func secondJumpInSameFileLandsOnTheRequestedLine() {
@@ -307,11 +440,20 @@ struct PullReaderTests {
         let host = UIHostingController(rootView: NavigationStack {
             PullFeed(
                 reader: reader,
-                patch: { id, _ in
+                patch: { id, context in
                     if id == first.file.id {
                         return first
                     }
                     if id == destination.file.id {
+                        // The distant link needs more context before its line
+                        // can appear. No mounted status row should be required.
+                        if intervening > 0, context == 3 {
+                            return PullPatch(
+                                file: second,
+                                lines: Array(lines.prefix(3)),
+                                issue: nil,
+                            )
+                        }
                         return destination
                     }
                     let index = try #require(reader.indices[id])

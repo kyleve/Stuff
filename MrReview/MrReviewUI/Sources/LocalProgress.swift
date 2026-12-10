@@ -9,8 +9,14 @@ extension EnvironmentValues {
 
 /// Keep the mini's rows intact. A pending decision can change where the reader
 /// goes next, but it cannot count as a confirmed review or enable Undo.
-struct LocalProgress {
-    let snapshot: ProgressSnapshot
+final class LocalProgress: Equatable {
+    /// One index is shared by the strip, navigator and file menus. SwiftUI can
+    /// compare it by identity even when thousands of rows read the environment.
+    static func == (lhs: LocalProgress, rhs: LocalProgress) -> Bool {
+        lhs === rhs
+    }
+
+    private let snapshot: ProgressSnapshot
 
     private enum Decision {
         case pending(ProgressAction)
@@ -51,7 +57,7 @@ struct LocalProgress {
         }
     }
 
-    @MainActor init(snapshot: ProgressSnapshot, session: ReviewSession) {
+    @MainActor convenience init(snapshot: ProgressSnapshot, session: ReviewSession) {
         self.init(
             snapshot: snapshot,
             pending: session.pendingProgress,
@@ -117,21 +123,22 @@ struct LocalProgress {
         issues.contains(id) && !waiting(id)
     }
 
-    var remaining: [ProgressFile] {
-        snapshot.files.filter { $0.state == .remaining && !waiting($0.id) }
-    }
+    @MainActor private(set) lazy var remaining: [ProgressFile] = snapshot.files
+        .filter { $0.state == .remaining && !self.waiting($0.id) }
 
-    var barSummary: String {
+    @MainActor private(set) lazy var barSummary: String = {
         let files = snapshot.files.filter { !$0.withdrawn }
-        let reviewed = files.count { $0.state == .reviewed && !waiting($0.id) }
+        let reviewed = files.count { $0.state == .reviewed && !self.waiting($0.id) }
         let unit = snapshot.review
             .page ? (files.count == 1 ? "page" : "pages") : (files.count == 1 ? "file" : "files")
         return "\(reviewed) of \(files.count) \(unit) reviewed"
-    }
+    }()
 
-    var counts: String {
+    @MainActor private(set) lazy var counts = makeCounts()
+
+    @MainActor private func makeCounts() -> String {
         guard hasDecisions else { return snapshot.counts }
-        let confirmed = snapshot.files.filter { !waiting($0.id) }
+        let confirmed = snapshot.files.filter { !self.waiting($0.id) }
         let reviewed = confirmed.count { $0.state == .reviewed }
         let skipped = confirmed.count { $0.state == .skipped }
         let accepted = decisions.values.count {

@@ -5,7 +5,6 @@ struct ReviewTrackDrawing<Target: Hashable>: View {
     let map: ReviewMap<Target>
     let index: Int
     let fraction: Double
-    let files: [String: ProgressFile]
     let local: LocalProgress?
     let ticks: [Double]
     let preview: Double?
@@ -37,7 +36,7 @@ struct ReviewTrackDrawing<Target: Hashable>: View {
     private func segment(_ group: Range<Int>, in context: GraphicsContext, size: CGSize) {
         let strip = style.strip
         let id = map.stops[group.lowerBound].group
-        let file = files[id]
+        let file = local?.file(id)
         let waiting = local?.waiting(id) == true
         let issue = local?.needsAttention(id) == true
         let active = group.contains(index)

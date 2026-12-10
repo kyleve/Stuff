@@ -25,6 +25,55 @@ struct ProgressUITests {
         #expect(reader.summaryFile == nil)
     }
 
+    @Test func movingTheBookmarkReusesTheFileIndexUntilReviewStateChanges() throws {
+        let source = ProgressReview.pull(PullReader(PullRuleExample().review).destination())
+        let snapshot = SuspendedDecision(source: source).snapshot
+        let file = snapshot.files[0]
+        let index = ProgressIndex()
+        func read(
+            _ value: ProgressSnapshot?,
+            pending: [ProgressWrite] = [],
+            problems: [UUID: String] = [:],
+        ) -> LocalProgress? {
+            index.read(
+                value,
+                pending: pending,
+                problems: problems,
+                uncertain: [],
+                accepted: [],
+                paths: [:],
+            )
+        }
+        let first = try #require(read(snapshot))
+        let moved = ProgressSnapshot(
+            review: source,
+            version: UUID(),
+            current: true,
+            files: snapshot.files,
+        )
+        let bookmark = ProgressWrite(target: file.target, action: .bookmark(source, sequence: 1))
+        #expect(read(moved, pending: [bookmark]) === first)
+
+        let mark = ProgressWrite(target: file.target, action: .review)
+        let queued = try #require(read(moved, pending: [mark]))
+        #expect(queued.waiting(file.id))
+        #expect(!first.waiting(file.id))
+        let failed = try #require(read(moved, pending: [mark], problems: [mark.id: "Changed"]))
+        #expect(failed.needsAttention(file.id))
+        #expect(!failed.waiting(file.id))
+
+        let updated = ProgressSnapshot(
+            review: source,
+            version: UUID(),
+            current: true,
+            files: Array(snapshot.files.dropFirst()),
+        )
+        _ = read(snapshot)
+        let latest = try #require(read(updated))
+        #expect(latest.file(file.id) == nil)
+        #expect(read(nil) == nil)
+    }
+
     @Test func footerDescribesTheWholeDecision() {
         #expect(ReviewBarState.scope(page: true, folded: 1) == "Whole page · 1 folded block")
         #expect(ReviewBarState.scope(page: false, folded: 2) == "Whole file · 2 folded lines")

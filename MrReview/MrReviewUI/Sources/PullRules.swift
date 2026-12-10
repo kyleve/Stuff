@@ -28,8 +28,8 @@ extension PullReader {
     }
 
     var visibleRuleFile: String? {
-        guard let file = top.flatMap({ indices[$0.file] == nil ? nil : $0.file }) ?? target?.fileID,
-              rulesPending(file) else { return nil }
+        guard let file = scroll?.position.file ?? topFile ?? target?.fileID,
+              indices[file] != nil, rulesPending(file) else { return nil }
         return file
     }
 

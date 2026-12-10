@@ -8,15 +8,21 @@ struct PullFileList: View {
     let select: NavigatorSelection
     @Environment(\.libraryNavigation) private var navigation
 
+    @State private var tapped: String?
+
     private var files: [PullFile] {
-        reader.review.diff.files.filter {
-            query.isEmpty || $0.path.localizedCaseInsensitiveContains(query)
+        guard !query.isEmpty else { return reader.review.diff.files }
+        return reader.review.diff.files.filter {
+            $0.path.localizedCaseInsensitiveContains(query)
                 || $0.old?.path.localizedCaseInsensitiveContains(query) == true
         }
     }
 
     var body: some View {
-        let selected = reader.review.diff.files.dropFirst(reader.current).first?.id
+        // Hold the requested file through intermediate rows of a distant jump.
+        let current = reader.scroll?.position.file ?? reader.topFile ?? ""
+        let first = reader.review.diff.files.first?.id
+        let selected = reader.indices[current] == nil ? first : current
         ScrollViewReader { proxy in
             // The scroll position owns the highlight. Row buttons handle activation,
             // including a second tap on the current file to return to its start.
@@ -32,6 +38,7 @@ struct PullFileList: View {
                 Section("Changed files") {
                     ForEach(files) { file in
                         Button {
+                            tapped = selected == file.id ? nil : file.id
                             select { reader.go(reader.destination(file.id)) }
                         } label: {
                             FileDestination(
@@ -51,7 +58,11 @@ struct PullFileList: View {
             // Scrolling the diff follows its file in this list. Only a deliberate
             // button action can move the reader in the other direction.
             .onChange(of: selected, initial: true) { old, selected in
-                guard let selected, old != selected || reader.current > 0 else { return }
+                // A tapped row is already visible. Follow the reader only for
+                // movement elsewhere, such as scrolling or a keyboard jump.
+                defer { tapped = nil }
+                guard let selected, selected != tapped, old != selected || selected != first
+                else { return }
                 proxy.scrollTo(selected)
             }
         }

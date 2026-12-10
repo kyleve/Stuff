@@ -65,7 +65,7 @@ final class PullReader {
     private var waiting = false
 
     var awaitingLink: Bool {
-        (linkedThread != nil || waiting || scroll != nil) && warning == nil
+        (linkedThread != nil || waiting || scroll != nil) && warning == nil && !missedPosition
     }
 
     /// Loading a distant patch or thread may finish after a manual scroll.
@@ -82,8 +82,58 @@ final class PullReader {
     // coordinate entered it until the reader actually moves elsewhere.
     private var splitOrigin: PullPosition?
     private var pairedRow: PullPosition?
-    var top: PullPosition?
-    var scroll: Scroll?
+
+    // Links and bookmarks need the exact line. The file list and progress
+    // controls only need an update when the reader crosses a file boundary.
+    private(set) var topFile: String?
+    var top: PullPosition? {
+        didSet {
+            if oldValue?.file != top?.file {
+                topFile = top?.file
+            }
+        }
+    }
+
+    private enum ScrollState {
+        case idle
+        case moving(Scroll)
+        case missed
+    }
+
+    private var scrollState = ScrollState.idle
+    var scroll: Scroll? {
+        get {
+            guard case let .moving(request) = scrollState else { return nil }
+            return request
+        }
+        set {
+            scrollState = newValue.map(ScrollState.moving) ?? .idle
+        }
+    }
+
+    struct PatchRequest: Equatable {
+        let file: String
+        let request: UUID?
+    }
+
+    var jumpPatch: PatchRequest? {
+        // A line outside the first patch needs a second read with more context.
+        // Its status row may be offscreen until that very line is available.
+        let destination = waiting ? target?.fileID : scroll?.position.file
+        guard let file = destination, let index = indices[file],
+              !review.diff.files[index].isImage, !isHidden(file),
+              patches[file] == nil || requests[file] != nil, errors[file] == nil else { return nil }
+        return PatchRequest(file: file, request: requests[file])
+    }
+
+    var missedPosition: Bool {
+        if case .missed = scrollState {
+            true
+        } else {
+            false
+        }
+    }
+
     // A failed move leaves the previous target selected. Only a warning about
     // that target can offer its exact GitHub source as a fallback.
     var moveFailure: String?
@@ -100,7 +150,7 @@ final class PullReader {
     private var firstHeaderVisible = false
 
     var summaryFile: String? {
-        guard top == PullPosition(file: ""), firstHeaderVisible, linkedThread == nil, !waiting,
+        guard topFile == "", firstHeaderVisible, linkedThread == nil, !waiting,
               scroll == nil else { return nil }
         return review.diff.files.first?.id
     }
@@ -142,8 +192,22 @@ final class PullReader {
         }
     }
 
-    func retrying(_ request: Scroll) -> Bool {
-        scroll?.id == request.id && requestedRow == request.position
+    func nextAlignment(for request: Scroll) -> Scroll.Alignment? {
+        guard scroll === request else { return nil }
+        // A distant lazy jump can miss while SwiftUI measures nearby rows.
+        // Give the estimate a few corrections, then stop layout changes from
+        // driving an endless series of jumps to an unreachable row.
+        let maximumAttempts = 6
+        guard request.attempts < maximumAttempts else {
+            // Only this layout request failed. A pending thread or patch
+            // can still supply a more precise destination.
+            scrollState = .missed
+            requestedRow = nil
+            top = leadingRow ?? top
+            return nil
+        }
+        request.attempts += 1
+        return request.attempts == 1 || request.position.line == nil ? .top : .center
     }
 
     func scrolled(_ request: Scroll) {
@@ -169,9 +233,19 @@ final class PullReader {
     var focusOpen = false
     var splitPreferred = false
 
-    struct Scroll: Identifiable {
+    @MainActor final class Scroll: Identifiable {
+        enum Alignment {
+            case top
+            case center
+        }
+
         let id = UUID()
         let position: PullPosition
+        fileprivate var attempts = 0
+
+        init(position: PullPosition) {
+            self.position = position
+        }
     }
 
     private struct Return {
@@ -242,7 +316,7 @@ final class PullReader {
         // A jump can cross hundreds of files. Wait for the visible text
         // before speculating and never request full images in the background.
         let files = review.diff.files
-        guard files.indices.contains(current + 1),
+        guard scroll == nil, files.indices.contains(current + 1),
               patches[files[current].id] != nil || files[current]
                   .isImage || isHidden(files[current].id)
         else { return nil }
@@ -252,7 +326,7 @@ final class PullReader {
     }
 
     var current: Int {
-        top.flatMap { indices[$0.file] } ?? 0
+        topFile.flatMap { indices[$0] } ?? 0
     }
 
     var currentRow: PullRow? {
@@ -338,20 +412,30 @@ final class PullReader {
                 target: target,
             ))
         }
-        collapsed.remove(file)
-        let previous = target?.fileID
+        let wasHidden = isHidden(file)
+        let wasExpanded = expanded.contains(file)
+        if collapsed.contains(file) {
+            collapsed.remove(file)
+        }
+        let previous = target
         focusOpen = false
         moveFailure = nil
         warning = nil
         target = next
         waiting = next.lines != nil
-        if let previous, previous != file {
-            project(previous)
-        }
-        if next.lines == nil, only || classification(file)?.level == .unimportant {
+        if next.lines == nil, !wasExpanded, only || classification(file)?.level == .unimportant {
             expanded.insert(file)
         }
         scroll = Scroll(position: .init(file: file))
+        // Following a file header normally changes only the reading position.
+        // Replacing every entry makes SwiftUI reconcile the whole diff. Rebuild
+        // only when a line highlight or a fold can change the displayed rows.
+        guard previous?.lines != nil || next.lines != nil || wasHidden ||
+            wasExpanded != expanded.contains(file) || previous?.fileID.map(isHidden) == true
+        else { return }
+        if let previous = previous?.fileID, previous != file {
+            project(previous)
+        }
         project(file)
         compose()
     }
@@ -484,8 +568,15 @@ final class PullReader {
         let request = requests[file]
         do {
             let patch = try await fetch(contexts[file] ?? 3)
-            guard !Task.isCancelled, requests[file] == request,
-                  patch.file.id == file else { return }
+            guard !Task.isCancelled, requests[file] == request else { return }
+            guard let index = indices[file], review.diff.files[index] == patch.file else {
+                let issue = "The patch does not match this comparison."
+                errors[file] = issue
+                if waiting, target?.fileID == file {
+                    warning = issue
+                }
+                return
+            }
             display(patch)
         } catch {
             if !Task.isCancelled,

@@ -11,39 +11,35 @@ struct ReviewStrip<Target: Hashable>: View {
     let jump: (Target, Double?) -> Void
 
     @Environment(\.reviewStyle) private var style
-    @Environment(\.reviewProgress) private var progress
     @Environment(\.localProgress) private var local
     @Environment(\.reviewBar) private var bar
     @Environment(\.changeMovement) private var movement
 
     var body: some View {
         if map.stops.indices.contains(index) {
-            let files = Dictionary(uniqueKeysWithValues: (progress?.files ?? [])
-                .map { ($0.id, $0) })
             let stop = map.stops[index]
             let name = map.unit == .file ? (stop.title as NSString).lastPathComponent : stop.title
             let currentDetail = detail(index, nil)
-            let counts = local?.counts ?? progress?.counts
+            let counts = local?.counts
             let title = ReviewStripMenu(
                 map: map,
                 name: name,
                 position: position(index, currentDetail),
-                label: { label($0, nil, files) },
+                label: { label($0, nil) },
                 jump: { jump($0, nil) },
             )
             let track = ReviewTrack(
                 map: map,
                 index: index,
                 fraction: fraction,
-                files: files,
                 local: local,
                 ticks: ticks(index),
-                label: { label($0, detail($0, $1), files) },
+                label: { label($0, detail($0, $1)) },
                 jump: jump,
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Reading position")
-            .accessibilityValue([label(index, currentDetail, files), counts].compactMap(\.self)
+            .accessibilityValue([label(index, currentDetail), counts].compactMap(\.self)
                 .joined(separator: " · "))
             .accessibilityAdjustableAction { action($0 == .increment ? 1 : -1)?() }
             let arrows = ReviewArrows(previous: action(-1), next: action(1))
@@ -64,10 +60,10 @@ struct ReviewStrip<Target: Hashable>: View {
         [map.position(i), detail].compactMap(\.self).joined(separator: " · ")
     }
 
-    private func label(_ i: Int, _ detail: String?, _ files: [String: ProgressFile]) -> String {
+    private func label(_ i: Int, _ detail: String?) -> String {
         let stop = map.stops[i]
         let position = position(i, detail)
-        return [stop.title, position, local?.status(stop.group) ?? files[stop.group]?.statusLabel]
+        return [stop.title, position, local?.status(stop.group)]
             .compactMap(\.self).joined(separator: " · ")
     }
 

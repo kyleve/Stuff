@@ -68,13 +68,13 @@
                     i == 3 ? "Change \(min(4, Int((fraction ?? 0.375) * 4) + 1))/4" : nil
                 }, ticks: { $0 == 3 ? [0.25, 0.5, 0.75] : [] }) { _, _ in }
                     .environment(
-                        \.reviewProgress,
-                        ProgressSnapshot(
+                        \.localProgress,
+                        LocalProgress(snapshot: ProgressSnapshot(
                             review: source,
                             version: UUID(),
                             current: true,
                             files: files,
-                        ),
+                        ), pending: [], problems: [:], uncertain: [], accepted: [], paths: [:]),
                     )
             }
         }

@@ -6,7 +6,8 @@ struct PullFileNotes: View {
     let reader: PullReader
     let file: PullFile
     @Environment(\.reviewStyle) private var style
-    @Environment(\.reviewProgress) private var progress
+
+    @Environment(\.localProgress) private var local
 
     private var detail: String {
         let names = [
@@ -45,7 +46,7 @@ struct PullFileNotes: View {
         }, id: \.self) { mark in
             Label(mark.reason, systemSymbol: .scope).foregroundStyle(style.mark.tint)
         }
-        if let item = progress?.files.first(where: { $0.id == file.id }),
+        if let item = local?.file(file.id),
            let message = item.issue ?? item.reason
         {
             Text(verbatim: message)

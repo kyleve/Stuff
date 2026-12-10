@@ -4,7 +4,9 @@ import SwiftUI
 
 extension PullReader {
     var place: ProgressReview? {
-        guard let top, indices[top.file] != nil else { return nil }
+        // A long jump can briefly expose several unrelated files as SwiftUI
+        // estimates row heights. None of them is a visit or a saved position.
+        guard scroll == nil, let top, indices[top.file] != nil else { return nil }
         return .pull(readingDestination)
     }
 
@@ -98,7 +100,9 @@ extension ProgressControls {
             source: .pull(reader.destination()),
             navigationID: reader.navigationID,
             summaryFile: reader.summaryFile,
-            location: reader.place,
+            currentID: reader.scroll == nil ? reader.topFile
+                .flatMap { reader.indices[$0] == nil ? nil : $0 } : nil,
+            location: { reader.place },
             folded: reader.foldedLines,
             origin: .init(
                 position: {
@@ -168,11 +172,12 @@ extension ProgressControls {
             source: display.progressSource(id, association: association, root: true),
             navigationID: display.navigationID,
             summaryFile: nil,
-            location: display.progressSource(
+            currentID: display.pageID,
+            location: { display.progressSource(
                 id,
                 association: association,
                 section: display.section,
-            ),
+            ) },
             folded: { page in
                 guard display.reader.page.id == page, !display.showingChanges else { return nil }
                 return display.reader.rows.reduce(0) { $0 + $1.omitted.count }

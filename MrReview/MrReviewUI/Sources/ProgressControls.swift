@@ -8,7 +8,8 @@ struct ProgressControls: ViewModifier {
     let source: ProgressReview
     let navigationID: UUID
     let summaryFile: String?
-    let location: ProgressReview?
+    let currentID: String?
+    let location: @MainActor () -> ProgressReview?
     let folded: (String) -> Int?
     let origin: DecisionOrigin
     let jump: (String, ProgressReview?) -> Void
@@ -26,18 +27,18 @@ struct ProgressControls: ViewModifier {
     }
 
     private var local: LocalProgress? {
-        snapshot.map { LocalProgress(snapshot: $0, session: session) }
+        model.index.read(snapshot, session: session)
     }
 
     private var current: ProgressFile? {
-        guard let id = location?.file else { return nil }
-        return snapshot?.files.first { $0.id == id && !$0.withdrawn }
+        guard let currentID, let file = local?.file(currentID), !file.withdrawn else { return nil }
+        return file
     }
 
     /// A short PR may fit entirely below its summary. Name the first file on the
     /// bar there without manufacturing a visit or a bookmark for its first line.
     private func decisionFile(in local: LocalProgress?) -> ProgressFile? {
-        guard let id = location?.file ?? summaryFile, let file = local?.file(id),
+        guard let id = currentID ?? summaryFile, let file = local?.file(id),
               !file.withdrawn else { return nil }
         return file
     }
@@ -51,7 +52,7 @@ struct ProgressControls: ViewModifier {
             ReviewBarState.scope(page: source.page, folded: folded($0.id))
         }
         return ReviewBarState(
-            path: location == nil ? file?.path : nil,
+            path: currentID == nil ? file?.path : nil,
             summary: local.barSummary,
             details: local.counts,
             scope: scope,
@@ -114,7 +115,6 @@ struct ProgressControls: ViewModifier {
             .onChange(of: model.visible) { model.cancelMovement() }
             .onChange(of: model.comparison?.target) { model.cancelMovement() }
             .onDisappear { model.cancelMovement() }
-            .environment(\.reviewProgress, snapshot)
             .environment(\.localProgress, local)
             .environment(\.progressCommands, commands)
             .environment(\.reviewBar, local.map { bar($0, decisionFile, decisions) })
@@ -186,59 +186,26 @@ struct ProgressControls: ViewModifier {
                     model.notice = "This version is no longer current. Refresh before resuming."
                 }
             }
-            .onChange(of: model.position.moved ? location : nil) { _, place in
-                if let place,
-                   scene == .active
-                {
-                    _ = model.position.observe(place, session: session)
-                }
-            }
-            .task(id: Visit(
-                target: current?.target,
-                location: location,
-                active: canVisit,
-                moved: model.position.moved,
-            )) {
-                guard !Task.isCancelled, canVisit, let file = current, let location else { return }
-                let move = model.position.moved ? model.position.observe(
-                    location,
+            .background {
+                ProgressVisits(
                     session: session,
-                ) : nil
-                if let expected = model.awaitingFile, expected != file.id {
-                    // Let a programmatic jump settle before recording the row
-                    // SwiftUI briefly exposes at the old scroll position.
-                    do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
-                }
-                model.awaitingFile = nil
-                model.visit(session, file: file)
-                guard let move, model.position.shouldSave(location) else { return }
-                do {
-                    try await Task.sleep(for: .milliseconds(500))
-                    try Task.checkCancellation()
-                    try await save(location, file: file, move: move)
-                } catch {
-                    if !Task.isCancelled {
-                        model.notice = explanation(error)
-                    }
-                }
+                    model: model,
+                    current: current,
+                    active: canVisit,
+                    location: location,
+                )
             }
-    }
-
-    private func save(_ place: ProgressReview, file: ProgressFile, move: UUID) async throws {
-        guard model.position.shouldSave(place) else { return }
-        try await session.bookmark(place, target: file.target, move: move)
-        if model.position.observed?.move == move {
-            model.position.saved = place
-        }
     }
 
     private func resumeLatest() {
         Task {
             // A quick tap can beat the scroll debounce. Persist the move before
             // a plan reload destroys this reader and asks for the last position.
-            if canVisit, let location, let current, model.position.moved {
+            if canVisit, let location = location(), let current, location.file == current.id,
+               model.position.moved
+            {
                 let move = model.position.observe(location, session: session)
-                do { try await save(location, file: current, move: move) }
+                do { try await model.save(session, location, file: current, move: move) }
                 catch { model.notice = explanation(error); return }
             }
             latest()
@@ -253,13 +220,6 @@ struct ProgressControls: ViewModifier {
     private struct Refresh: Hashable {
         let version: UUID
         let intent: UUID?
-    }
-
-    private struct Visit: Hashable {
-        let target: ProgressTarget?
-        let location: ProgressReview?
-        let active: Bool
-        let moved: Bool
     }
 
     private var commands: ProgressCommands {

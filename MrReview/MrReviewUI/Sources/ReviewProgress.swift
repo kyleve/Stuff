@@ -4,10 +4,6 @@ import MrReviewCore
 import Observation
 import SwiftUI
 
-extension EnvironmentValues {
-    @Entry var reviewProgress: ProgressSnapshot?
-}
-
 extension ProgressSnapshot {
     var isFresh: Bool {
         bookmarks.isEmpty && !files.isEmpty && files.allSatisfy {
@@ -176,6 +172,7 @@ struct ReadingPosition {
 
 @MainActor @Observable
 final class ProgressUI {
+    let index = ProgressIndex()
     var snapshot: ProgressSnapshot?
     var problem: String?
     var notice: String?

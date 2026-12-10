@@ -5,7 +5,6 @@ struct ReviewTrack<Target: Hashable>: View {
     let map: ReviewMap<Target>
     let index: Int
     let fraction: Double
-    let files: [String: ProgressFile]
     let local: LocalProgress?
     let ticks: [Double]
     let label: (Int, Double) -> String
@@ -29,7 +28,6 @@ struct ReviewTrack<Target: Hashable>: View {
                 map: map,
                 index: index,
                 fraction: fraction,
-                files: files,
                 local: local,
                 ticks: ticks,
                 preview: drag ?? hover,
