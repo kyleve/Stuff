@@ -38,6 +38,8 @@ Open **About Mr Review** from Connection, pairing or the Mac app menu. The app s
 
 ## Read a pull request
 
+Selecting a file prepares its text before moving the reader. If the mini takes a while, the reader shows the destination and a Cancel button. Scrolling manually also cancels the jump. When a patch cannot load, the file offers Retry.
+
 Choose a PR from an enabled repository or paste its GitHub or Mr Review link with ⌘O. The mini must already allow the repository. The window pins one comparison. Refresh deliberately to open newer work. Use **Stack** to visit another member and Back to return. **Plans** opens verified references in the registered plan reader. An ordinary Markdown diff remains available without a registration. Shared links and private drafts from an embedded plan retain the PR and the original registration. The reader rechecks that registration on refresh. If it is retired, recover the saved text in Connection and choose a destination before sending it elsewhere.
 
 On a first visit by number, the app can show the last listed title and branches while the mini prepares the comparison. On return, read the saved comparison while the app checks for changes. If the head moved, choose **Open current comparison** when you are ready to switch. On a first visit to a large PR, the preview shows the first page and an excerpt of the first or linked text patch if available. Wait for the complete file list before marking anything reviewed.
@@ -105,6 +107,8 @@ In **Review batch**, choose the requests to handle or select **Publication only*
 **Guidance** holds advice and decisions separately from threads. Choose the scope independently of the marker. Promote a saved message or write a note directly. Compare recorded guidance with current notes when viewing a named revision. Only the owner can adopt a proposed obligation. Including an active note in the next edit pass is a separate action.
 
 ## Verification
+
+Run `./test --only MrReviewUITests/PullNavigationPerformanceTests` to measure navigation with the file list pinned. The 240-file case loads patches on demand. The 750-file case starts with patches around the destinations already displayed. Both check that the requested file stays visible across a display refresh. Compare the printed open, scroll and jump times on the same simulator with the same test order. The tests exclude network time. Check the distributed Catalyst build on a Mac separately.
 
 Run `./test MrReviewUITests` and `./test --snapshots --only MrReviewUISnapshotTests`. The reader preview shares its fixtures with SnapshotKit. Check scrolling, selection, link handoff and real window behavior separately.
 
