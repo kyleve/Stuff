@@ -12,7 +12,7 @@ For publication, follow the [InstallerKit setup](../../Tools/InstallerKit/README
 
 ## Install updates on Mac
 
-For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. Replace an older manual build in Applications and keep its pairing. Ordinary Catalyst builds compile and embed the updater. Only a published build has a trusted feed and shows the update command. iOS omits the plug-in entirely.
+For regular use, install a [private Mac release](../Tools/MacUpdates/README.md) once and use **Mr Review → Check for Updates…** while connected to Tailscale. If the menu item is missing in an older build, open **Connection → About Mr Review → Check for Updates…**. Replace an older manual build in Applications and keep its pairing. Ordinary Catalyst builds compile and embed the updater. Only a published build has a trusted feed and shows the update command. iOS omits the plug-in entirely.
 
 ## Build for the laptop
 

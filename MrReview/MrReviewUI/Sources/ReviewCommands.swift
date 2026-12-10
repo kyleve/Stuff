@@ -87,7 +87,8 @@ struct ReadingKeys: ViewModifier {
     }
 }
 
-public struct ReviewCommands: Commands {
+public struct ReviewCommands<Updates: View>: Commands {
+    private let updates: Updates
     @FocusedValue(\.focusReader) private var focusReader
     @FocusedValue(\.showReviewAbout) private var about
     @FocusedValue(\.reviewMovement) private var movement
@@ -95,11 +96,16 @@ public struct ReviewCommands: Commands {
     @FocusedValue(\.reviewDecisions) private var decisions
     @FocusedValue(\.reviewThreads) private var threads
 
-    public init() {}
+    public init(updates: Updates) {
+        self.updates = updates
+    }
 
     public var body: some Commands {
+        // Catalyst drops commands inserted after appInfo when we replace that
+        // group for the custom About window. Keep both entries in the replacement.
         CommandGroup(replacing: .appInfo) {
             Button("About Mr Review") { about?() }.disabled(about == nil)
+            updates
         }
         CommandMenu("Review") {
             Button("Files or Pages") { navigator?() }.disabled(navigator == nil)

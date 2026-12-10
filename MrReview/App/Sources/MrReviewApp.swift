@@ -47,8 +47,7 @@ struct MrReviewApp: App {
             }
         #if targetEnvironment(macCatalyst)
             .commands {
-                ReviewCommands()
-                CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
+                ReviewCommands(updates: MacUpdates.MenuItem(updates: updates))
             }
         #endif
     }
