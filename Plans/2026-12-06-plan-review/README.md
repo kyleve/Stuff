@@ -763,6 +763,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ## Change log
 
+- **December 9 · Reuse InstallerKit.** The owner simplified the phone step in [06](06-api.md#ship-a-selected-commit). Keep the shared publication label and existing signing rules. Mac updates can proceed independently.
+
 - **December 9 · Ship app fixes independently.** The owner agreed to move [06](06-api.md) ahead of the phone trial. A UI change no longer needs a coordinated service update under the proposed rules. Preserve private work and rehearse recovery before touching the installed devices.
 
 - **One ongoing Mr Review PR.** The owner consolidated the experimental app, service and plans on `codex/mr-review`. Continue there across phases. Earlier PR links preserve the original reviews and named proposals. Closing a PR does not resolve its discussion. Retire the #696 InstallerKit listing, keep its historical releases and leave the combined PR unlabeled until a release is requested.
@@ -833,7 +835,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Next, review [phase 06](06-api.md).** Build and rehearse the upgrade before scheduling the switch from 0011. Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
 
-**Phase 06 review.** The owner agreed to the revised sequence and upgrade policy. The release command and InstallerKit controller design are proposals. Publication, switching the mini and discarding private work remain separate decisions.
+**Phase 06 review.** The owner agreed to the revised sequence and upgrade policy. The proposed release command uses the existing InstallerKit PR download when a phone build is needed. Publication, switching the mini and discarding private work remain separate decisions.
 
 **Check the installed apps together.** Keep Mac build 3 and [iPhone build 1](05a-phone.md#first-phone-download) if already installed. Both match the mini on 0011. Wait for the [06 release](06-api.md#upgrade-guidance) to install fresh copies. At that switch, pair each device once. Open this plan and the same PR on both, quit and reopen. Reuse those pairings in the phone trial.
 
@@ -871,7 +873,9 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 
 December 9, 2026 · Two independent passes reviewed the proposal above `4b5f35d8c`. The readability pass found it unclear when each app can reconnect. The switch table now names the phone as the first test client, explains when Sparkle changes and places export after stopping the service. The phone trial reuses those pairings.
 
-Technical review traced an uncertain GitHub send, lost review associations, rollback and partial publication through the current tools. The revised checks preserve holds and earlier obligations, reject delayed work after restore and separate Mac staging from activation. We rechecked the order, recovery examples and links. The existing inbox model covers pairing changes. Testing replacement under a surviving grant, the controller change and installed trials remain implementation work.
+Technical review traced an uncertain GitHub send, lost review associations, rollback and partial publication through the current tools. The revised checks preserve holds and earlier obligations, reject delayed work after restore and separate Mac staging from activation. We rechecked the order, recovery examples and links. The existing inbox model covers pairing changes. Testing replacement under a surviving grant and installed trials remain implementation work.
+
+The owner subsequently dropped the separate phone channel. We checked the simpler instructions against the distribution workflow. They now explain when the shared label republishes or retires downloads and what to do if the listing moves before the mini switches.
 
 
 ### Review of first visits

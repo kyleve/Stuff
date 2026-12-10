@@ -12,7 +12,7 @@ There is **one last planned pairing** to get there. The installed 0011 service s
 ## Review focus
 
 - [What survives a reset?](#reset-private-state) Suppose the phone went offline just after sending a reply. Can you recover the text without posting it twice?
-- [What ships together?](#ship-a-selected-commit) Can we update one app today and change the API tomorrow without publishing unrelated apps?
+- [What ships together?](#ship-a-selected-commit) When can we ship a Mac fix alone, and when do we need an iPhone download?
 - [When is it safe to switch the mini?](#upgrade-guidance) Both downloads need to be available and private work accounted for.
 
 ## Match the API version
@@ -59,23 +59,24 @@ As the first implementation step, revisit the [inbox model](../../MrReview/Tools
 
 ## Ship a selected commit
 
-Proposed interface, to implement on the trusted mini. Start with a preview such as `./mr-review release --commit SHA --mac`. Allow Mac, phone and service together. An explicit publish option applies the reviewed selection. Report what will change, what is public, signing prerequisites and any required reset. A preview has no publication or installation effects.
+Proposed interface, to implement on the trusted mini. Start with a preview such as `./mr-review release --commit SHA --mac`. The command handles Sparkle and the mini. When a phone build is needed, it points to the existing InstallerKit workflow and waits for the matching download. An explicit publish option applies the reviewed selection. Report what will change, what is public, signing prerequisites and any required reset. A preview has no publication or installation effects.
 
 | Selected change | What the command does |
 | --- | --- |
-| App only, same API | Publish selected apps. Leave the mini and other downloads alone. |
+| Mac app only, same API | Publish through Sparkle. Leave the mini running. Skip the phone step. |
+| Phone app only, same API | Use the existing PR download described below. Leave the mini and Sparkle alone. |
 | Service fix, same API | Replace the pinned service and CLI even though the API number stayed the same. Check a paired read. |
 | New API | Require the service and both compatible downloads. Prepare and verify artifacts first. Schedule the switch with the owner. |
 
 Build in this order. Each step can be tested without publishing.
 
 1. **Compatibility and recovery.** Change the shared contract, service checks, client recovery and reset controls together. Cover the cases above using disposable homes. Update the shared build rule in the product instructions, the API guide and the installed recovery commands as the code changes. Keep the previous installation running.
-2. **Release preview and individual publishers.** Resolve one trusted commit and record its API, artifact versions, checksums and completed steps privately. Reuse the [Mac publisher](../../MrReview/Tools/MacUpdates/README.md), signing through Keychain. Today the publisher activates the feed during the same run. Split signing from activation and retain the verified files across interruption. Verify the signed archive and private feed over Tailscale. Keep archives immutable and publish the feed last.
-3. **Phone delivery.** Use the existing GitHub and CircleCI signing route to [InstallerKit](https://kyleve.github.io/Stuff/). Its shared label publishes other apps and follows later pushes. Leave #714 unlabeled. Add an explicit Mr Review action on the trusted main controller, pinned to the selected commit. Land that controller support before using it. The current InstallerKit rules require the shared label even for manual dispatch. Change the policy and tests only for a separate owner-authorized Mr Review channel. Require explicit approval of the exact same-repository source. Recheck eligibility, mergeability and approval before signing and publishing. Stop on drift. Retain existing gates for ordinary PR channels, isolate signing credentials and serialize channel writes. Verify the public listing, manifest, signature, source and registered-device install. Record the channel, run and attempt alongside the app version. Protect this listing from ordinary PR retirement, label changes and automatic main publication. Never put private service details in public artifacts.
-4. **Coordinate and resume.** Follow the switch below for an API change. Check both public and private delivery from their actual destinations. If interrupted, report exactly what shipped and resume the same commit after verifying each completed step. Never silently ship a moving branch, duplicate a release or replace an archive. Correct published mistakes with a newer release.
+2. **Mac updates.** Resolve one trusted commit and record its API, artifact versions, checksums and completed steps privately. Reuse the [Mac publisher](../../MrReview/Tools/MacUpdates/README.md), signing through Keychain. Today the publisher activates the feed during the same run. Split signing from activation and retain the verified files across interruption. Verify the signed archive and private feed over Tailscale. Keep archives immutable and publish the feed last.
+3. **Phone download.** Reuse the [Mr Review page in InstallerKit](https://kyleve.github.io/Stuff/apps/mrreview/). For a new build, use the ordinary `installable` label on #714 when the owner requests publication. After the site deploys, check **Build information → Commit** on the PR listing against the selected source and its API version. A failed build can leave the previous download visible. If the listing does not match, leave the mini running and retry the existing workflow or select a new release.
+4. **Coordinate and resume.** Follow the switch below for an API change. Verify each selected download at its actual destination. If interrupted, report exactly what shipped and resume the same commit after verifying each completed step. Never silently ship a moving branch, duplicate a release or replace an archive. Correct published mistakes with a newer release.
 5. **Report devices.** Show the installed service, links to downloads and each active grant's last authenticated app build, API and observation time. Distinguish required updates from optional newer builds. Mark stale observations as last seen and missing ones as unknown. Do not promise an offline device updated.
 
-Keep feature work on #714. Coordinate the narrow controller prerequisite on main separately. No public Mac hosting, remote app installation or automatic publication on push.
+**What the label does.** It publishes public PR downloads for every enabled app present on the branch, including Where here. Further pushes can publish again while the label stays on. Removing it or closing the PR retires the listings. Installed copies keep working with a compatible service. Leave #714 unlabeled during ordinary development. The release command never changes the label automatically. No InstallerKit changes or separate release PR are needed.
 
 ## Upgrade guidance
 
@@ -83,7 +84,7 @@ Rehearse with disposable data. Agree on a window for a real API change. Download
 
 | Step | Who can connect? | If interrupted |
 | --- | --- | --- |
-| List the phone release and stage the signed Mac archive privately. Verify both downloads. Leave the old Sparkle feed active. | Existing apps still work. An early phone update waits for the mini. | Leave the mini running. Resume artifact checks. |
+| Check the public PR download and stage the signed Mac archive privately. Verify both downloads. Leave the old Sparkle feed active. | Existing apps still work. An early phone update waits for the mini. | Leave the mini running. Resume artifact checks. |
 | Switch the [login service](../../MrReview/Tools/Supervision.md). Install the selected phone build, check readiness and open a private review. | The new phone works. Old clients pause. | Hold the Mac feed. Diagnose the service or phone and retry the read. |
 | Publish the verified Sparkle feed and check the update from the laptop. | Both updated apps work. Test relaunch on each. | Retry feed publication or installation against the same archive. |
 
@@ -95,11 +96,11 @@ At the service step, retire old access, start a fresh protected home and identit
 
 ## Evidence before moving on
 
-Follow the [repository checks](README.md#how-to-build-and-check-each-pr-phase). Run `./test MrReviewHostTests MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests`. Exercise the Mac publisher and InstallerKit controller tests directly, including denied dispatch, stale approval and normal retirement. The temporary CI selection on #714 skips unrelated tooling tests. Record the tested commits, release identifiers and observed recovery outcomes here.
+Follow the [repository checks](README.md#how-to-build-and-check-each-pr-phase). Run `./test MrReviewHostTests MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests`. Exercise the Mac publisher directly. Use a fixture for the phone listing during rehearsal. The temporary CI selection on #714 skips unrelated tooling tests. Record the tested commits, release identifiers and observed recovery outcomes here.
 
 - Exercise local and Tailscale access, both mismatch directions, missing versions, interrupted reset, locked Keychain, socket reconnect and a stopped-service CLI. Verify zero erasure on mismatch. Check independent app and service updates with the same API, including a manual phone update while disconnected from the mini. Verify that an unchanged registration still opens old links. Reject a different identity at the same address and a revoked credential after restart.
 - Repeat the lost-reply example with each store reset separately, an offline phone, a delayed old registration, restart and a revoked sibling. Include another identical comment and a lost create with no ID. Verify one accepted reply, no stale mark, no duplicate submission and no widened access. Test inaccessible drafts and cancellation.
-- Run a release rehearsal with a failed phone job, changed PR head, missing signature and interrupted service switch. Verify retry, reporting, listing retention and that Where stays unchanged. Exercise rollback after revocation with a delayed write and a removed PR reference. Verify that the write is rejected and the earlier review obligation still blocks clearance.
+- Run a release rehearsal with a failed phone job, changed PR head, missing signature and interrupted service switch. Verify retry and reporting. A Mac-only release must work without a phone listing or any label change. Exercise rollback after revocation with a delayed write and a removed PR reference. Verify that the write is rejected and the earlier review obligation still blocks clearance.
 - Record the owner's actual switch separately. Verify pairing after relaunch and a subsequent compatible update. Those installed upgrade checks supply the release needed to start [05a](05a-phone.md). That trial owns broader handoff and performance evidence. It can start while earlier acceptance remains open.
 
 ## Earlier releases
@@ -109,5 +110,7 @@ Follow the [repository checks](README.md#how-to-build-and-check-each-pr-phase). 
 This heading preserves the original rule linked from [01](01-reader.md). The shared build ID was mandatory throughout the original reader and history work. For new work use [API matching](#match-the-api-version).
 
 ## Resume point
+
+December 9, 2026 · The owner asked to keep phone distribution simple. Use the existing PR listing. The first implementation step remains compatibility and recovery.
 
 December 9, 2026 · The owner moved this work ahead of the phone trial and amended [Q-32](README.md#pre-release-updates). Start with compatibility and recovery. The example command is proposed. No release, reset or switch has been performed for this revision.
