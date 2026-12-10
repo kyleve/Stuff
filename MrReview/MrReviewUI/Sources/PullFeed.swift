@@ -8,85 +8,11 @@ struct PullFeed: View {
     let image: @MainActor (String, PullSide) async throws -> Data
     @Environment(\.reviewStyle) private var style
     @Environment(\.reviewColumns) private var columns
-    @State private var position = ScrollPosition(idType: PullPosition.self)
     @State private var wide = false
-    private struct JumpLayout: Equatable {
-        let id: UUID
-        let size: CGSize
-        let leading: PullPosition?
-    }
-
-    @State private var laidOutSize: CGSize = .zero
-    @State private var jump: Task<Void, Never>?
-
-    private var movement: ReviewMovement {
-        func action(_ direction: Int) -> (@MainActor () -> Void)? {
-            guard reader.canStep(direction) else { return nil }
-            return {
-                jump?.cancel()
-                jump = Task { await reader.step(direction, patch: patch) }
-            }
-        }
-        return ReviewMovement(previous: action(-1), next: action(1))
-    }
-
-    private var feed: some View {
-        let pending = reader.jumpPatch
-        let request = pending == nil ? reader.scroll : nil
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                PullHeader(reader: reader).id(PullPosition(file: ""))
-                    .readingPosition(.init(file: ""), reader: reader)
-                ForEach(reader.entries) { entry in
-                    VStack(alignment: .leading, spacing: 0) {
-                        section(entry)
-                    }
-                    .id(entry.id)
-                    .readingPosition(entry.id, reader: reader)
-                }
-            }.scrollTargetLayout()
-        }
-        .scrollPosition($position, anchor: .top)
-        .modifier(ReadingScroll())
-        .modifier(ReadingKeys(navigation: reader.navigationID))
-        .onScrollPhaseChange { _, phase in
-            if phase == .interacting {
-                jump?.cancel()
-                reader.leaveLinkedPosition()
-            }
-        }
-        .onScrollGeometryChange(for: CGSize.self) {
-            $0.containerSize.height > 0 ? $0.contentSize : .zero
-        } action: { _, size in laidOutSize = size }
-        // A jump into an unloaded file used to scroll to a short placeholder.
-        // Its replacement and neighboring patches could move the destination
-        // again on every layout pass. Give SwiftUI the real rows before jumping.
-        .overlay(alignment: .top) {
-            if let pending, let index = reader.indices[pending.file] {
-                OpeningPatch(path: reader.review.diff.files[index].path) {
-                    reader.leaveLinkedPosition()
-                }
-            }
-        }
-        .task(id: pending) {
-            if let file = pending?.file, reader.jumpPatch == pending {
-                await reader.load(file) { try await patch(file, $0) }
-            }
-        }
-        .task(id: request.map { JumpLayout(
-            id: $0.id,
-            size: laidOutSize,
-            leading: reader.top,
-        ) }) {
-            guard laidOutSize.height > 0, !Task.isCancelled, let request,
-                  let alignment = reader.nextAlignment(for: request) else { return }
-            position.scrollTo(id: request.position, anchor: alignment == .top ? .top : .center)
-            reader.scrolled(request)
-        }
-    }
 
     var body: some View {
-        feed
+        let commands = ThreadCommands.pull(reader)
+        return PullDocument(reader: reader, patch: patch, image: image)
             .onGeometryChange(for: Bool.self) { [threshold = style.diff.minimumSplitWidth] in
                 $0.size.width >= threshold
             } action: { value in
@@ -116,13 +42,8 @@ struct PullFeed: View {
                 columns?.splitPreferred = enabled
                 reader.setSplit(wide && enabled)
             }
-            .safeAreaInset(edge: .top, spacing: 0) { strip }
-            .environment(\.changeMovement, movement)
-            .environment(\.threadCommands, ThreadCommands.pull(reader))
-            .focusedSceneValue(\.reviewThreads, ThreadCommands.pull(reader))
-            .onDisappear { jump?.cancel() }
-            .onChange(of: reader.code?.presented) { _, _ in jump?.cancel() }
-            .onChange(of: reader.code?.path) { _, _ in jump?.cancel() }
+            .environment(\.threadCommands, commands)
+            .focusedSceneValue(\.reviewThreads, commands)
             .toolbar { PullToolbar(reader: reader, wide: wide) }
             .modifier(ReviewNavigator(
                 title: "Files",
@@ -159,6 +80,139 @@ struct PullFeed: View {
                     .toolbar { Button("Done") { reader.focusOpen = false } }
                 }
             }
+    }
+}
+
+/// Keep scroll state and patch layout inside the document. Moving between
+/// lines should not rebuild the file navigator, inspector or toolbar.
+private struct PullDocument: View {
+    let reader: PullReader
+    let patch: @MainActor (String, Int) async throws -> PullPatch
+    let image: @MainActor (String, PullSide) async throws -> Data
+    @State private var position = ScrollPosition(idType: PullPosition.self)
+    private struct JumpLayout: Equatable {
+        let id: UUID
+        let size: CGSize
+        let leading: PullPosition?
+    }
+
+    @State private var viewportSize: CGSize = .zero
+
+    var body: some View {
+        let pending = reader.jumpPatch
+        let request = pending == nil ? reader.scroll : nil
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                PullHeader(reader: reader).id(PullPosition(file: ""))
+                    .readingPosition(.init(file: ""), reader: reader)
+                ForEach(reader.entries) { entry in
+                    VStack(alignment: .leading, spacing: 0) {
+                        section(entry)
+                    }
+                    .id(entry.id)
+                    .readingPosition(entry.id, reader: reader)
+                }
+            }.scrollTargetLayout()
+        }
+        .scrollPosition($position, anchor: .top)
+        .onChange(of: position.isPositionedByUser) { _, byUser in
+            if byUser {
+                reader.userPositionedViewport()
+            }
+        }
+        .modifier(ReadingScroll())
+        .modifier(ReadingKeys(navigation: reader.navigationID))
+        .modifier(PullReadingControls(reader: reader, patch: patch))
+        // The lazy stack refines its estimated document height even after the
+        // requested row is visible. Publishing each estimate can keep Catalyst
+        // laying out the reader for seconds without handling another event.
+        // Only a change to the viewport itself matters for positioning.
+        .onScrollGeometryChange(for: CGSize.self) {
+            $0.containerSize
+        } action: { _, size in viewportSize = size }
+        // A jump into an unloaded file used to scroll to a short placeholder.
+        // Its replacement and neighboring patches could move the destination
+        // again on every layout pass. Give SwiftUI the real rows before jumping.
+        .overlay(alignment: .top) {
+            if let pending, let index = reader.indices[pending.file] {
+                OpeningPatch(path: reader.review.diff.files[index].path) {
+                    reader.leaveLinkedPosition()
+                }
+            }
+        }
+        .task(id: pending) {
+            if let file = pending?.file, reader.jumpPatch == pending {
+                await reader.load(file) { try await patch(file, $0) }
+            }
+        }
+        .task(id: request.map { JumpLayout(
+            id: $0.id,
+            size: viewportSize,
+            leading: reader.top,
+        ) }) {
+            guard viewportSize.height > 0, !Task.isCancelled, let request,
+                  let alignment = reader.nextAlignment(for: request) else { return }
+            position.scrollTo(id: request.position, anchor: alignment == .top ? .top : .center)
+            reader.scrolled(request)
+        }
+    }
+
+    @ViewBuilder private func section(_ entry: PullReader.Entry) -> some View {
+        let file = entry.file
+        switch entry.kind {
+            case .header:
+                PullFileHeader(reader: reader, file: file)
+            case .checking:
+                ProgressView("Checking review rules")
+                    .padding()
+                    .task { await reader.readRules(file.id) }
+            case .image:
+                SnapshotComparison(reader: reader, file: file) { try await image(file.id, $0) }
+                    .padding()
+            case .status:
+                VisiblePatch(reader: reader, file: file, patch: patch)
+            case let .line(row):
+                if row.omission != nil {
+                    PullGap(reader: reader, row: row)
+                }
+                if row.omitted == 0 {
+                    PullCodeRow(reader: reader, row: row)
+                }
+        }
+    }
+}
+
+/// Only the strip and keyboard commands need the exact reading position
+/// between jumps. The document observes it while correcting a pending jump.
+private struct PullReadingControls: ViewModifier {
+    let reader: PullReader
+    let patch: @MainActor (String, Int) async throws -> PullPatch
+    @State private var jump: Task<Void, Never>?
+
+    private var movement: ReviewMovement {
+        func action(_ direction: Int) -> (@MainActor () -> Void)? {
+            guard reader.canStep(direction) else { return nil }
+            return {
+                jump?.cancel()
+                jump = Task { await reader.step(direction, patch: patch) }
+            }
+        }
+        return ReviewMovement(previous: action(-1), next: action(1))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    jump?.cancel()
+                    reader.leaveLinkedPosition()
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { strip }
+            .environment(\.changeMovement, movement)
+            .onDisappear { jump?.cancel() }
+            .onChange(of: reader.code?.presented) { _, _ in jump?.cancel() }
+            .onChange(of: reader.code?.path) { _, _ in jump?.cancel() }
     }
 
     private var strip: some View {
@@ -202,30 +256,6 @@ struct PullFeed: View {
             )
         }
         .background(.background)
-    }
-
-    @ViewBuilder private func section(_ entry: PullReader.Entry) -> some View {
-        let file = entry.file
-        switch entry.kind {
-            case .header:
-                PullFileHeader(reader: reader, file: file)
-            case .checking:
-                ProgressView("Checking review rules")
-                    .padding()
-                    .task { await reader.readRules(file.id) }
-            case .image:
-                SnapshotComparison(reader: reader, file: file) { try await image(file.id, $0) }
-                    .padding()
-            case .status:
-                VisiblePatch(reader: reader, file: file, patch: patch)
-            case let .line(row):
-                if row.omission != nil {
-                    PullGap(reader: reader, row: row)
-                }
-                if row.omitted == 0 {
-                    PullCodeRow(reader: reader, row: row)
-                }
-        }
     }
 }
 
@@ -288,9 +318,9 @@ extension View {
             return frame.minY <= viewport.minY + 1 && frame.maxY > viewport
                 .minY + 1 ? .leading : .visible
         } action: { visibility in
-            reader.visibility(visibility, of: id)
+            reader.recordVisibility(visibility, of: id)
         }
-        .onDisappear { reader.visibility(.outside, of: id) }
+        .onDisappear { reader.recordVisibility(.outside, of: id) }
     }
 }
 

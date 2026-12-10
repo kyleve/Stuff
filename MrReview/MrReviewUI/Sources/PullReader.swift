@@ -74,7 +74,7 @@ final class PullReader {
         linkedThread = nil
         waiting = false
         scroll = nil
-        requestedRow = nil
+        requestedJump = nil
         top = leadingRow ?? top
     }
 
@@ -107,6 +107,10 @@ final class PullReader {
             return request
         }
         set {
+            if newValue != nil {
+                requestedJump = nil
+                patchNavigation = nil
+            }
             scrollState = newValue.map(ScrollState.moving) ?? .idle
         }
     }
@@ -142,11 +146,13 @@ final class PullReader {
     // The last file may be too short to put a requested line at the leading
     // edge. Keep that line as the reading position only while it is visible.
     // Publish just the effective position, never every row crossing the viewport.
-    @ObservationIgnored private var requestedRow: PullPosition?
+    @ObservationIgnored private var requestedJump: Scroll?
+    @ObservationIgnored private var patchNavigation: UUID?
     @ObservationIgnored private var leadingRow: PullPosition?
     @ObservationIgnored private var visibleRows = Set<PullPosition>()
 
     let sidebarNames: SidebarFileNames
+    @ObservationIgnored private var publicationPending = false
     private var firstHeaderVisible = false
 
     var summaryFile: String? {
@@ -161,10 +167,11 @@ final class PullReader {
         case leading
     }
 
-    func visibility(_ visibility: Visibility, of row: PullPosition) {
-        if let first = review.diff.files.first, row == PullPosition(file: first.id) {
-            firstHeaderVisible = visibility != .outside
-        }
+    /// Catalyst can report hundreds of intermediate rows during one layout.
+    /// Changing the selected file inside that callback lays out the list and
+    /// reader again before the main thread can handle another event. Accumulate
+    /// geometry privately and publish just the final viewport after layout.
+    func recordVisibility(_ visibility: Visibility, of row: PullPosition) {
         if visibility == .outside {
             visibleRows.remove(row)
         } else {
@@ -175,7 +182,29 @@ final class PullReader {
         } else if leadingRow == row {
             leadingRow = nil
         }
+        guard !publicationPending else { return }
+        publicationPending = true
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated { self?.publishViewport() }
+        }
+    }
+
+    func publishViewport() {
+        guard publicationPending else { return }
+        publicationPending = false
+        if let first = review.diff.files.first {
+            firstHeaderVisible = visibleRows.contains(PullPosition(file: first.id))
+        }
         updatePosition()
+    }
+
+    /// Page Up and accessibility can move the viewport without a drag.
+    /// A layout pass alone cannot tell us that movement was intentional.
+    func userPositionedViewport() {
+        patchNavigation = nil
+        if scroll == nil {
+            requestedJump = nil
+        }
     }
 
     func shows(_ anchor: CodeAnchor) -> Bool {
@@ -202,7 +231,7 @@ final class PullReader {
             // Only this layout request failed. A pending thread or patch
             // can still supply a more precise destination.
             scrollState = .missed
-            requestedRow = nil
+            requestedJump = nil
             top = leadingRow ?? top
             return nil
         }
@@ -212,16 +241,29 @@ final class PullReader {
 
     func scrolled(_ request: Scroll) {
         guard scroll?.id == request.id else { return }
-        requestedRow = request.position
-        updatePosition()
+        requestedJump = request
+        if !publicationPending {
+            updatePosition()
+        }
     }
 
     private func updatePosition() {
-        let visibleTarget = requestedRow.flatMap { visibleRows.contains($0) ? $0 : nil }
+        let visibleTarget = requestedJump
+            .flatMap { visibleRows.contains($0.position) ? $0.position : nil }
         // A scroll request can precede layout of a newly loaded patch. Only
         // retire it when that row reaches the viewport, even at the bottom.
-        if let visibleTarget, scroll?.position == visibleTarget {
+        if let requestedJump, visibleTarget != nil, scroll === requestedJump {
             scroll = nil
+        } else if scroll == nil, visibleTarget == nil, let requestedJump,
+                  patchNavigation == navigationID, let leadingRow,
+                  let destination = indices[requestedJump.position.file],
+                  (indices[leadingRow.file] ?? -1) < destination,
+                  entries.contains(where: { $0.id == requestedJump.position })
+        {
+            // A neighboring patch can expand above a header after it first
+            // arrives. Reuse the same bounded request if layout pushed us
+            // into an earlier file. Manual scrolling releases the request.
+            scroll = requestedJump
         }
         let next = visibleTarget ?? leadingRow
         if top != next {
@@ -601,6 +643,12 @@ final class PullReader {
             }
             requests[file] = nil
             return
+        }
+        if let requestedJump, let destination = indices[requestedJump.position.file],
+           index < destination, visibleRows.contains(requestedJump.position),
+           patches[file] != patch
+        {
+            patchNavigation = navigationID
         }
         patches[file] = patch
         prose[file] = PullProse(patch)

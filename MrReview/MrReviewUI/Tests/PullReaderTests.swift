@@ -191,6 +191,88 @@ struct PullReaderTests {
         #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
     }
 
+    @Test func aPassingRowCannotCompleteAJumpDuringLayout() throws {
+        let reader = PullReader(review)
+        let start = PullPosition(file: file.id)
+        reader.visibility(.leading, of: start)
+        reader.go(reader.destination(second.id))
+        let request = try #require(reader.scroll)
+        reader.scrolled(request)
+        reader.recordVisibility(.leading, of: request.position)
+        reader.recordVisibility(.outside, of: request.position)
+        let settled = PullPosition(file: file.id, side: .new, line: 1)
+        reader.recordVisibility(.leading, of: settled)
+        #expect(reader.top == start)
+        #expect(reader.scroll === request)
+
+        try waitFor { reader.top == settled }
+        #expect(reader.scroll === request)
+
+        reader.recordVisibility(.leading, of: request.position)
+        #expect(reader.top == settled)
+        try waitFor { reader.scroll == nil }
+        #expect(reader.top == request.position)
+    }
+
+    @Test func leavingAFileWithoutAnInsertionDoesNotPullTheReaderBack() throws {
+        let reader = PullReader(review)
+        reader.go(reader.destination(second.id))
+        let first = try #require(reader.scroll)
+        reader.scrolled(first)
+        reader.visibility(.leading, of: first.position)
+        reader.go(reader.destination(second.id))
+        let repeated = try #require(reader.scroll)
+        reader.visibility(.leading, of: first.position)
+        #expect(reader.scroll === repeated)
+        reader.scrolled(repeated)
+        reader.recordVisibility(.outside, of: first.position)
+        reader.visibility(.leading, of: .init(file: file.id))
+        #expect(reader.scroll == nil)
+        #expect(reader.topFile == file.id)
+    }
+
+    @Test func aSettledPatchCannotUndoLaterKeyboardScrolling() throws {
+        let reader = PullReader(review)
+        reader.go(reader.destination(second.id))
+        let request = try #require(reader.scroll)
+        reader.scrolled(request)
+        reader.visibility(.leading, of: request.position)
+        reader.display(patch)
+        reader.visibility(.leading, of: request.position)
+
+        reader.userPositionedViewport()
+        reader.recordVisibility(.outside, of: request.position)
+        reader.visibility(.leading, of: .init(file: file.id))
+        #expect(reader.scroll == nil)
+        #expect(reader.topFile == file.id)
+    }
+
+    @Test func lateLayoutCanCorrectTheSameJumpUntilTheReaderScrolls() throws {
+        let reader = PullReader(review)
+        reader.go(reader.destination(second.id))
+        let request = try #require(reader.scroll)
+        #expect(reader.nextAlignment(for: request) == .top)
+        reader.scrolled(request)
+        reader.visibility(.leading, of: request.position)
+        #expect(reader.scroll == nil)
+
+        let earlier = PullPosition(file: file.id)
+        reader.display(patch)
+        reader.visibility(.leading, of: request.position)
+        reader.recordVisibility(.outside, of: request.position)
+        reader.visibility(.leading, of: earlier)
+        #expect(reader.scroll === request)
+        reader.scrolled(request)
+        reader.visibility(.leading, of: request.position)
+        #expect(reader.scroll == nil)
+
+        reader.leaveLinkedPosition()
+        reader.recordVisibility(.outside, of: request.position)
+        reader.visibility(.leading, of: earlier)
+        #expect(reader.scroll == nil)
+        #expect(reader.top == earlier)
+    }
+
     @Test func aVisibleClampedJumpDrivesLinksBookmarksAndTheNextChange() throws {
         let reader = PullReader(review)
         let pin = reader.destination(second.id, side: .old, lines: 1 ... 1)
@@ -773,5 +855,13 @@ extension PullReaderTests {
             #expect(reader.target?.lines == 1 ... 1)
             field.resignFirstResponder()
         }
+    }
+}
+
+extension PullReader {
+    /// Model one completed layout for tests that step through settled positions.
+    func visibility(_ visibility: Visibility, of row: PullPosition) {
+        recordVisibility(visibility, of: row)
+        publishViewport()
     }
 }
