@@ -6,7 +6,7 @@ The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the
 
 Open [Mr Review on the install site](https://kyleve.github.io/Stuff/apps/mrreview/) in Safari on a registered device. Choose the open PR channel for the build you want and tap Install. The shared homepage shows main builds. Return to the app page for later builds on the same PR.
 
-Connect Tailscale before pairing. Check the service and app use the same Mr Review build. For the first phone rollout, follow the [coordinated upgrade guide](../Tools/Upgrade0011.md). The install site is public. Keep the private service address and pairing codes off the site.
+Connect Tailscale before pairing. Check the service and app use the same Mr Review API version. The Mac and phone can have different download numbers. **Open InstallerKit** is available from Connection, pairing and launch recovery. For the switch from 0011, follow the [coordinated upgrade guide](../Tools/Upgrade0013.md). The install site is public. Keep the private service address and pairing codes off the site.
 
 For publication, follow the [InstallerKit setup](../../Tools/InstallerKit/README.md#automated-signing-setup) from the trusted controller on main. Use app ID `mrreview`. The `installable` label also publishes other enabled apps on the same PR. Only the iOS development build uses the distribution profile and installer metadata. Mac updates continue through Sparkle.
 
@@ -41,7 +41,7 @@ security cms -D -i MrReview.app/Contents/embedded.provisionprofile | \
   plutil -extract ProvisionedDevices xml1 -o - - | grep -Fi "$udid"
 ```
 
-Move the app into Applications. On updates, first save unsynced work, quit the old app and replace it in place. Keep service and app builds together. If upgrading from the old pairing record, retire that grant on the mini and use **Reset Local Data** on the laptop after saving your work. Reopen to pair again. The app never upgrades a restricted device to owner.
+Move the app into Applications. On updates, first save unsynced work, quit the old app and replace it in place. If the API changes, coordinate with the mini and phone. Keep using the installed 0011 set until the owner schedules the [first switch](../Tools/Upgrade0013.md). That switch needs one final pairing. Preserve unsent work and choose **Forget Mac** in the old app before replacing it. Retire the old grant on the mini. Quit and reopen if prompted. Pair with the fresh installation. Later compatible releases keep the credential.
 
 ## Connect and check the installation
 
@@ -53,6 +53,8 @@ For same-machine development, use `./mr-review pair --local` and copy the whole 
 
 Each scene owns its destination. Aggregate scene activity drives one regular [session](../MrReviewCore/README.md) through the [reader launch plan](../MrReviewUI/README.md). Use Connection to forget a Mac. This removes the local credential, cached reads, drafts and unsent work. Use `./mr-review devices` and `./mr-review revoke ID` on the mini to retire the device. If the pairing reply was lost or Keychain failed, revoke any unused entry before requesting another code.
 
-In Debug, choose **Inspect on Next Launch**, quit and reopen to inspect a disposable summary of queued work or a synthetic service store. The Debug runtime checks earlier erase requests before opening either store. With the matching owner pairing it projects IDs, destinations, state and capture time into memory. No body, credential or live recovery path goes to Inspector. Erasing that copy or quitting leaves the original queue intact. No inspection copy survives a crash. The service fixture never attaches to a running installation. Use Inspector’s regular launch action to return. For a broken private format, confirm **Reset Local Data** and restart. The checkout survives.
+In Debug, choose **Inspect on Next Launch**, quit and reopen to inspect a disposable summary of queued work or a synthetic service store. The Debug runtime checks earlier erase requests before opening either store. With the matching owner pairing it projects IDs, destinations, state and capture time into memory. No body, credential or live recovery path goes to Inspector. Erasing that copy or quitting leaves the original queue intact. No inspection copy survives a crash. The service fixture never attaches to a running installation. Use Inspector’s regular launch action to return. For an ordinary reset, copy anything important from Connection. Choose **Reset Review Data** and restart. Pairing remains in Keychain. Inspect **Recovered text** and the original destinations before sending again. Pending work never transfers automatically across a reset.
+
+If the store cannot open, first retry with the device unlocked. Back up unreadable work or use the previous app to copy it. The launch failure reset explicitly discards even unreadable private data and keeps a valid pairing. **Forget Mac** also erases the credential. Neither changes the checkout.
 
 Run `./test MrReviewTests` for app metadata and packaged credits. Exercise two windows in the installed Catalyst app. The shared test host has a single scene.

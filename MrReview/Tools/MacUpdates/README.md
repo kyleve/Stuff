@@ -1,5 +1,7 @@
 # Ship a Mac update
 
+Use the [release command](Release.md) for regular updates on the mini. It can stage a signed download, verify it through the private route and wait for a paired read before changing the feed. Follow the one-time signing instructions below first.
+
 The mini publishes an Apple Development build for registered Apple silicon Macs on a private tailnet. The first time, download the numbered ZIP from the publisher, verify its SHA-256, quit Mr Review and replace the app in Applications. Keep the existing pairing. Launch the replacement from Applications and choose **Mr Review → Check for Updates…**. Sparkle can check periodically with permission. You choose when to install.
 
 [Tuist’s Swift package manifest](../../../Tuist/Package.swift) declares Sparkle. Its [lockfile](../../../Tuist/Package.resolved) pins the release. The [app project](../../../Apps/Project.swift) builds an AppKit plug-in for Catalyst and embeds Sparkle inside it. CI loads the plug-in from the built app and checks the commands the host calls. iOS omits the entire plug-in.
@@ -21,9 +23,9 @@ When upgrading Sparkle, update the package requirement, regenerate, run `./attri
 
 Keep a secure backup of the signing key in your password manager. Losing it or changing the feed address can require another manual install. Never put the key in Git or the downloads directory. Keychain may ask to allow Sparkle’s signing tools to access this item.
 
-## Publish each release
+## Bootstrap a standalone Mac feed
 
-From the root of the trusted source checkout, run the publisher. Substitute the team, mini hostname, next integer and plain-text notes. Publish deliberately when the matching service is ready. A PR push alone publishes nothing.
+The standalone publisher activates the feed immediately. Reserve it for initial hosting setup outside a coordinated release. From the root of the trusted source checkout, run the publisher. Substitute the team, mini hostname, next integer and plain-text notes. Publish deliberately when the matching service is ready. A PR push alone publishes nothing.
 
 ```sh
 python3 MrReview/Tools/MacUpdates/publish.py --team YOUR_TEAM_ID \
@@ -31,7 +33,7 @@ python3 MrReview/Tools/MacUpdates/publish.py --team YOUR_TEAM_ID \
   --build 2 --notes 'Adds review shortcuts. Works with service mr-review-0006.'
 ```
 
-The number orders Mac downloads independently of the shared API build ID. The command regenerates the workspace, builds Debug Catalyst, sets the feed and signing key, signs the app and verifies the original entitlements. The plug-in carries its own generated credits. Sparkle signs both the full archive and a single-release feed with embedded notes. The publisher verifies both signatures, installs the immutable ZIP and replaces the feed last. Keep older ZIPs available for downloads already in progress. To correct a bad release, publish a higher number. If the first publication crashes before writing any feed, move the confirmed unpublished ZIP aside and retry. If an established feed goes missing, restore its signed copy first. Never overwrite an existing numbered download.
+The number orders Mac downloads independently of the API version. The command regenerates the workspace, builds Debug Catalyst, sets the feed and signing key, signs the app and verifies the original entitlements. The plug-in carries its own generated credits. Sparkle signs both the full archive and a single-release feed with embedded notes. The publisher verifies both signatures, installs the immutable ZIP and replaces the feed last. Keep older ZIPs available for downloads already in progress. To correct a bad release, publish a higher number. If the first publication crashes before writing any feed, move the confirmed unpublished ZIP aside and retry. If an established feed goes missing, restore its signed copy first. Never overwrite an existing numbered download.
 
 For the first release, [configure private hosting](Hosting.md) for the output directory. After every release, read the feed over Tailscale, download the printed ZIP and compare its hash with the local file. Give first-time installers both the link and the hash. Test **Check for Updates…** from an older installed copy, install, reopen a paired plan and check again. A Mac update leaves the mini’s service, checkout and phone app alone.
 

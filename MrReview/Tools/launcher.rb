@@ -11,6 +11,9 @@ module MrReviewLauncher
     agent show|unbind Plans/SERIES   Inspect or remove the private connection
     agent batch Plans/SERIES --request ID --acp ABSOLUTE_PATH
                                      Send an approved batch to the linked conversation with workspace writes
+    installed COMMAND                Use the CLI, checkout and home of the installed login service
+    release --commit SHA [--mac] [--service] [--phone] [--publish]
+                                     Preview a release from this trusted installation. See release --help
     serve [--port PORT] [--acp ABSOLUTE_PATH] [--tailscale HOST --socket ABSOLUTE_PATH]
                                      Serve HTTPS on 127.0.0.1 (default 8787)
                                      Optionally accept Tailscale Serve on a private Unix socket
@@ -79,6 +82,12 @@ module MrReviewLauncher
 
   def self.run(args, root, tools)
     return puts(HELP) || 0 if [%w[-h], %w[--help], %w[help]].include?(args)
+
+    if %w[release installed].include?(args.first)
+      Dir.chdir(root)
+      script, extra = args.first == 'release' ? ['release.py', [root]] : ['release_service.py', []]
+      exec({ 'PYTHONPATH' => nil }, 'python3', '-B', '-s', File.join(tools, 'MacUpdates', script), *extra, *args.drop(1))
+    end
 
     checkout = root
     if args.first == '--checkout'

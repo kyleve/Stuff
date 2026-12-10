@@ -1,6 +1,6 @@
 # Review on a laptop while the Mac mini hosts the checkout
 
-The mini runs the service and, optionally, Codex. Only the laptop needs the [signed Catalyst app](../App/README.md). Install matching builds. If you already use an older reader, [preserve your drafts first](README.md#continuity-and-recovery).
+The mini runs the service and, optionally, Codex. Only the laptop needs the [signed Catalyst app](../App/README.md). Install releases with the same API version. If you already use an older reader, [preserve your drafts first](README.md#continuity-and-recovery).
 
 Every paired installation can act as the owner on **all current and future reviews** in this library. Keep the mini, its account and its Tailscale name under your control. The service trusts the operator and software running as that user. Keep administration on the mini, locally or over SSH. Treat pairing output as private.
 
@@ -53,10 +53,10 @@ In a second terminal with the same variables, start a **foreground** [Serve rout
 Run this on the mini first, then on the laptop. Substitute the mini’s DNS name on both machines. This separates forwarding problems on the mini from laptop connectivity. The first TLS handshake can take longer while Serve obtains the certificate. This probe carries no credential.
 
 ```sh
-curl -i -H 'X-Mr-Review-Build: mr-review-0012' https://mini.example.ts.net/api/sync
+curl -i -H 'X-Mr-Review-Build: mr-review-0013' https://mini.example.ts.net/api/sync
 ```
 
-Expect **401** with the matching Mr Review build header. That proves the request reached the authentication check. A certificate failure, redirect, proxy error, different build or missing header needs investigation before entering a code. Never skip TLS verification. Check `./mr-review status`, the exact DNS name, the socket directory, Serve status and Tailscale policy. Serve must forward the original host and HTTPS scheme and use the Unix backend’s `localhost` authority. Older releases may lack Unix forwarding. If the installed extension cannot reach the socket, stop sharing and use loopback while investigating.
+Expect **401** with the matching Mr Review API in the build header. That proves the request reached the authentication check. A certificate failure, redirect, proxy error, different API or missing header needs investigation before entering a code. Never skip TLS verification. Check `./mr-review status`, the exact DNS name, the socket directory, Serve status and Tailscale policy. Serve must forward the original host and HTTPS scheme and use the Unix backend’s `localhost` authority. Older releases may lack Unix forwarding. If the installed extension cannot reach the socket, stop sharing and use loopback while investigating.
 
 1. On the mini run `./mr-review pair`. Enter the returned address and six digits in the laptop app. Give this installation a name and choose **Pair as Owner**. The app checks normal HTTPS trust, including hostname, even on the first exchange. Serve can renew the certificate for that name. The local alternative, `pair --local`, requires the mini’s exact loopback certificate fingerprint.
 2. Open a plan from the library. Try a link from `./mr-review link Plans/YYYY-MM-DD-topic/README.md`. Check both a named revision and an unpublished edit. Post a test comment in a disposable plan and confirm one file change on the mini. Sleep and reopen the laptop. REST refresh should catch up even if a WebSocket hint was lost.
@@ -78,4 +78,4 @@ For automatic service startup at login, [install the per-user LaunchAgent](Super
 "$ts" serve status
 ```
 
-Verify other routes survived. Stop the Swift process and restart with plain `./mr-review serve` to keep local pairing available. Removing a route alone does not revoke a credential. An unknown credential can mean the same hostname now points at a different checkout. Restore the original registration before retrying. The app keeps offline work unless the original service confirms revocation. A reset discards that confirmation, so clear old devices separately. Never reuse the DNS name for another service while clients still trust it.
+Verify other routes survived. Stop the Swift process and restart with plain `./mr-review serve` to keep local pairing available. Removing a route alone does not revoke a credential. An unknown credential can mean the same hostname now points at a different checkout. Restore the original registration before retrying. The app keeps offline work unless the original service confirms revocation. A review reset preserves revocations. Never reuse the DNS name for another service while clients still trust it.

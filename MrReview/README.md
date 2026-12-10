@@ -12,7 +12,7 @@ The mini can [share another standalone checkout](Tools/README.md#share-another-s
 
 ## Read a pull request
 
-Use a matching app and service build. On the mini, sign in to GitHub with `gh` and explicitly enable each repository. This gives **every paired device** access to its PR descriptions, comparisons and requested snapshots. Run the commands from the served checkout.
+Use the same API version on the app and service. On the mini, sign in to GitHub with `gh` and explicitly enable each repository. This gives **every paired device** access to its PR descriptions, comparisons and requested snapshots. Run these examples from the trusted installation. For a separate library, insert `installed` after `./mr-review` to follow the login job, or use `--checkout /absolute/path` with the matching private home.
 
 ```sh
 ./mr-review repository enable kyleve/Stuff
@@ -71,11 +71,11 @@ For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision
 
 On Mac, use **Mr Review → Check for Updates…** in a [packaged build](Tools/MacUpdates/README.md). The private feed works even when the review service requires a newer client.
 
-Install the matching set of app and service builds. Keep the build ID in [the shared API](API/README.md) in sync. On mismatch, update and reconnect. Ordinary interruptions and expired sync cursors do not require a private reset.
+On iPhone, use the [Mr Review InstallerKit page](https://kyleve.github.io/Stuff/apps/mrreview/) when a compatible download is available. For either app, check the [API version](API/README.md) when connecting. A newer download can use the same API. A mismatch pauses sync. Install compatible software and retry with the saved pairing.
 
-**Keep the existing pairing whenever the installed builds support it.** A Sparkle update alone needs no new code. Keep the same service registration and private home. Check the release instructions before a coordinated upgrade. If the service rejects its stored build or format, stop and preserve the original installation. Never edit its build marker to force it open.
+For the first switch from 0011 follow the [one-time handoff](Tools/Upgrade0013.md). Keep that installation intact until you have accounted for work on every device. Its reset command removes pairing. The new installation requires one new code per device.
 
-**Build 0011 still clears pairing on reset.** [Phase 06](../Plans/2026-12-06-plan-review/06-api.md#upgrade-guidance) plans to separate pairing from review data. Until that ships, follow [continuity and recovery](Tools/README.md#continuity-and-recovery). For a breaking private format change, copy anything important out first. A reset discards the affected installation’s private data. Stop the service before using `./mr-review reset --confirm`. Re-pair and obtain fresh links after resetting a registration. Checkout files stay in place. A device-only reset cannot revoke its credential on the Mac. Revoke the old device there.
+For later updates use the [release command](Tools/MacUpdates/Release.md). Keep the same installation identity and private home. [Reset review data](Tools/README.md#continuity-and-recovery) only when necessary. Preserve private work first. Review storage can be replaced while the device remains paired. Forgetting a connection locally cannot revoke its grant on the mini. Revoke a lost device there.
 
 ## Test a change
 

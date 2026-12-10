@@ -1,6 +1,7 @@
 """Build and publish a signed Mr Review Mac update from a trusted checkout."""
 
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import os
@@ -134,10 +135,22 @@ def verify(feed, sdk):
     run(sdk / "bin/sign_update", "--account", APP_ID, "--verify", feed)
 
 
-def check_previous(directory, number, url, sdk):
+def check_previous(directory, number, url, sdk, *, staged=None):
+    """Accept an interrupted publication only with its exact staged bytes."""
     previous = directory / "appcast.xml"
+    target = directory / f"MrReview-{number}.zip"
+    if target.exists():
+        require(
+            staged is not None and digest(target) == digest(staged / target.name),
+            "Archive already exists with no matching staged release",
+        )
     if previous.exists():
         verify(previous, sdk)
+        if (
+            staged is not None
+            and previous.read_bytes() == (staged / previous.name).read_bytes()
+        ):
+            return
         item = ET.parse(previous).find("./channel/item")
         old = int(item.findtext(NS + "version"))
         require(number > old, f"Choose a build above {old}")
@@ -147,11 +160,17 @@ def check_previous(directory, number, url, sdk):
         )
     else:
         require(
-            not any(directory.glob("MrReview-*.zip")), "Restore the previous feed first"
+            all(file == target for file in directory.glob("MrReview-*.zip")),
+            "Restore the previous feed first",
         )
-    require(
-        not (directory / f"MrReview-{number}.zip").exists(), "Archive already exists"
-    )
+
+
+def digest(file):
+    result = hashlib.sha256()
+    with file.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
 
 
 def check_release(feed, archive, number, url, sdk):
@@ -174,53 +193,85 @@ def check_release(feed, archive, number, url, sdk):
     )
 
 
-def activate(directory, archive, feed):
-    target = directory / archive.name
-    os.link(archive, target)
+def replace_file(file, data):
+    """Keep the last complete copy across cancellation or a failed write."""
+    with tempfile.TemporaryDirectory(dir=file.parent) as temp:
+        replacement = Path(temp) / file.name
+        replacement.write_bytes(data)
+        os.replace(replacement, file)
+
+
+@contextmanager
+def publishing(directory):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        os.replace(feed, directory / feed.name)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(lock)
+
+
+def stage_release(destination, number, url, notes, team, sdk):
+    """Keep both signed files together for verification and subsequent retries."""
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        stage = Path(temp)
+        app = stage / "MrReview.app"
+        run("ditto", build(team), app)
+        configure_release(app, stage, number, url, sdk)
+        releases = stage / "release"
+        releases.mkdir()
+        archive = releases / f"MrReview-{number}.zip"
+        run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive)
+        note = archive.with_suffix(".txt")
+        note.write_text(notes + "\n")
+        run(
+            sdk / "bin/generate_appcast",
+            "--account",
+            APP_ID,
+            "--maximum-deltas",
+            "0",
+            "--embed-release-notes",
+            "--download-url-prefix",
+            url,
+            releases,
+        )
+        check_release(releases / "appcast.xml", archive, number, url, sdk)
+        releases.rename(destination)
+
+
+def activate(directory, archive, feed):
+    # Read first so that a missing feed cannot strand an untracked archive.
+    data = feed.read_bytes()
+    target = directory / archive.name
+    created = not target.exists()
+    if created:
+        os.link(archive, target)
+    try:
+        require(digest(target) == digest(archive), "A different archive already exists")
+        replace_file(directory / feed.name, data)
     except OSError:
-        # Leave the old feed usable and allow a retry, even on the first release.
-        target.unlink()
+        # Only the standalone publisher creates a link during activation.
+        # An earlier coordinated stage may already have distributed its URL.
+        if created:
+            target.unlink()
         raise
 
 
 def publish(directory, number, url, notes, team):
     sdk = ensure_tools()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with publishing(directory):
+        require(
+            not (directory.parent / "pending-switch").exists(),
+            "Finish the coordinated service switch before publishing another feed.",
+        )
         check_previous(directory, number, url, sdk)
         with tempfile.TemporaryDirectory(dir=directory) as temp:
-            stage = Path(temp)
-            app = stage / "MrReview.app"
-            run("ditto", build(team), app)
-            configure_release(app, stage, number, url, sdk)
-            # Only the newest full archive belongs in the feed. Older downloads
-            # stay available for checks that started before the feed switched.
-            releases = stage / "release"
-            releases.mkdir()
-            archive = releases / f"MrReview-{number}.zip"
-            run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive)
-            archive.with_suffix(".txt").write_text(notes + "\n")
-            run(
-                sdk / "bin/generate_appcast",
-                "--account",
-                APP_ID,
-                "--maximum-deltas",
-                "0",
-                "--embed-release-notes",
-                "--download-url-prefix",
-                url,
-                releases,
-            )
-            feed = releases / "appcast.xml"
-            check_release(feed, archive, number, url, sdk)
-            activate(directory, archive, feed)
+            stage = Path(temp) / "release"
+            stage_release(stage, number, url, notes, team, sdk)
+            archive = stage / f"MrReview-{number}.zip"
+            activate(directory, archive, stage / "appcast.xml")
             print(url + archive.name)
-    finally:
-        os.close(lock)
 
 
 def main():

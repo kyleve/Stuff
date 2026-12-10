@@ -20,7 +20,7 @@ Use one of those commands. If another process occupies the port, leave it runnin
 - `read` prints a plan’s document map and input checksums. Inspect the whole library before pairing. Every paired installation acts as the owner on all current and future plans, including private drafts. With [Ask now](Codex.md) enabled, a question can share tracked text across the checkout and the linked conversation with the provider.
 - Copy the address and six-digit code from `pair` into the app. Enter a recognizable device name and choose **Pair as Owner**. Keep codes out of chat, Git and logs. Clear any shared clipboard. Use `pair --local` for a same-machine app when Serve is enabled.
 - A new code replaces the previous code. Each works once on its selected route. Five failed guesses, five minutes or a service restart end the invitation. Once paired, the app reconnects with its own Keychain credential.
-- Run `./mr-review devices` and `./mr-review revoke ID` to retire one installation. Names are labels. Use the ID to distinguish duplicates. If pairing was interrupted after submission, inspect the list and revoke any stranded entry before trying a fresh code. Revoke and pair again to rotate. A disconnected device can retain earlier material until it reconnects.
+- Run `./mr-review devices` and `./mr-review revoke ID` to retire one installation. Names are labels. Use the ID to distinguish duplicates. Where available, the list includes platform, app build, API and the time of the last authenticated observation. Repeated observations of the same build can lag by a minute. A disconnected device may have changed since then. If pairing was interrupted after submission, inspect the list and revoke any stranded entry before trying a fresh code. Revoke and pair again to rotate. A disconnected device can retain earlier material until it reconnects.
 - Share the output of `link` with a [source fallback](../../Plans/README.md). The app resolves the opaque target only inside an authorized pairing. A stopped registration can still verify a link. An unregistered checkout, missing page or unknown anchor fails without guessing.
 - Stop with Ctrl-C. Closing the app leaves the service running. Restart in the same checkout on the same port to reconnect. After changing ports issue a new pairing and revoke the old one. A port match alone never proves server identity.
 
@@ -127,7 +127,7 @@ Before a multi-file reconciliation, inspect both copies and pending drafts. Paus
 ./mr-review maintenance resume Plans/SERIES --pause PAUSE_ID
 ```
 
-Substitute the returned pause ID in the last command **only after** inspecting the repaired draft and verifying that the intended changes are present. A pause keeps the existing registration and drafts available for recovery. Ordinary reader and CLI operations report the series unavailable. The pause survives a restart and a private reset in the worktree’s Git administration directory. A reset still loses private state as described below. If a response is lost, check status before retrying.
+Substitute the returned pause ID in the last command **only after** inspecting the repaired draft and verifying that the intended changes are present. A pause keeps the existing registration and drafts available for recovery. Ordinary reader and CLI operations report the series unavailable. The pause survives a restart and a private reset in the worktree’s Git administration directory. A review reset preserves the pause and the registered series. If a response is lost, check status before retrying.
 
 Resume checks the same registration and pause, validates the draft and history, and requires every earlier revision, discussion record, referenced evidence file and decision to remain intact. You can bring in a new verified revision. If another branch also changed discussion or decisions, preserve both copies, restore the registered records and handle new requests through the ordinary checked workflow. Never copy an apparent resolution into the registered conversation. A conflicting repair stays paused. After resuming, refresh both devices and reconcile any interrupted requests.
 
@@ -143,7 +143,7 @@ After an interrupted read, inspect the full changed file. The last completed ver
 
 The service deduplicates private evidence by SHA-256. Active decisions, undo and outstanding withdrawals keep their evidence. On startup it checks retained hashes, then rechecks changed files during use. Missing evidence returns work to Remaining. Inspect and mark the file again after restoring the necessary inputs. If storage is full, free space outside the service and retry. A failed save cannot establish a new decision.
 
-A sweep runs on startup and periodically during progress requests. It waits at least 30 days from observing that a private evidence blob has no remaining reference before removing it. Existing Git pins and drafts have separate lifetimes. A deliberate private registration reset erases decisions, undo, device positions and saved comparisons along with other private state. Preserve anything needed before resetting.
+A sweep runs on startup and periodically during progress requests. It waits at least 30 days from observing that a private evidence blob has no remaining reference before removing it. Existing Git pins and drafts have separate lifetimes. A [review reset](#reset-review-data-from-api-0013) clears decisions, undo, device positions and saved comparisons. Save anything you need from them first.
 
 ## Discuss a plan
 
@@ -190,7 +190,7 @@ Follow the [Codex and ACP guide](Codex.md) to link a conversation and enable rea
 
 Permission lives in the private SwiftData checkpoint. Before installing the event, the host binds the granting device, checkout registration, opening, assignment and exact conversation prefix through that assignment. It checks these again before dispatch and append. One model call runs at a time outside the series lock. The host retains the prepared answer privately across an interrupted append. Restart may repeat a model call. Only a matching verified reply proves delivery.
 
-Moving the assignment, resolving the thread or revoking the authorizing device suppresses a late answer. A missing permission, unavailable agent or failed request leaves the question visible. Review it before retrying or move it to a batch. A retry names the exact assignment and displayed discussion digest. Reset discards private permissions and clearance watches. Review any still-pending work again after pairing.
+Moving the assignment, resolving the thread or revoking the authorizing device suppresses a late answer. A missing permission, unavailable agent or failed request leaves the question visible. Review it before retrying or move it to a batch. A retry names the exact assignment and displayed discussion digest. A review reset pauses active answers. Check pending work before granting fresh permission. Device pairings, agent bindings and clearance watches survive.
 
 ## Review a batch and check a decision
 
@@ -200,13 +200,13 @@ Use the [batch commands](../Portable/README.md#request-and-verify-a-batch) for a
 
 For untrusted content, stay in the trusted installation. Put `--checkout /absolute/path` **before** the command on every invocation. The launcher builds the trusted package and resolves the trusted renderer there. Never use tools, shell setup, PATH entries, dependency manifests or environment hooks from the input checkout. Use Git metadata you control. See the [document reader](../Portable/README.md) for inert Git inventory, ignore rules, path confinement and file limits. An unpublished working edit can become readable immediately. Do not put secrets in included files.
 
-Only the logged-in operator and processes they trust should have access to that account. The launcher uses the kernel peer UID on a private Unix socket for local administration. The service checks both peers and exact build identity. Only the local operator can issue a code, manage devices, configure agent access or reset storage. Removing access to that macOS account removes command authority. Revoke paired installations separately.
+Only the logged-in operator and processes they trust should have access to that account. The launcher uses the kernel peer UID on a private Unix socket for local administration. The service checks both peers and the exact API version. Only the local operator can issue a code, manage devices, configure agent access or reset storage. Removing access to that macOS account removes command authority. Revoke paired installations separately.
 
-For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. It checks the full certificate fingerprint before sending the bearer credential. The one-year local certificate and private key live in the owner-only registration. The store retains credential hashes, including retired ones until reset. A matching build confirms a retired token with `X-Mr-Review-Revoked: 1` on its 401 response. A plain 401 may come from another registration behind the same hostname. Preserve pending work in that case. Recreate the registration and pair again to rotate the identity. Remote clients use [Serve HTTPS](Tailscale.md). Neither mode opens a LAN listener.
+For same-machine pairing the app connects to IPv4 loopback with HTTPS and WSS. It checks the full certificate fingerprint before sending the bearer credential. The one-year local certificate and private key live in the owner-only registration. The store retains credential hashes, including retired ones across review resets. A compatible service confirms a retired token with `X-Mr-Review-Revoked: 1` on its 401 response. A plain 401 may come from another registration behind the same hostname. Preserve pending work in that case. Recreate the registration and pair again to rotate the identity. Remote clients use [Serve HTTPS](Tailscale.md). Neither mode opens a LAN listener.
 
 ## Continuity and recovery
 
-**Before moving to `mr-review-0011`**, follow the [coordinated upgrade and rollback guide](Upgrade0011.md). Preserve the matching old tools, app and private home. Finish pending sends, copy unsent device text and export server drafts with the old tools. A separate private home keeps the previous installation available for rollback without resetting it. Never copy an earlier credential into the new format. The app has one active pairing.
+**Leaving 0011 requires one final pairing.** Keep the old installation together until the [scheduled switch](../../Plans/2026-12-06-plan-review/06-api.md#upgrade-guidance). Save pending work on each device. Stop the service, use its original tools for the draft export below and back up its full home and checkout. Run the new `audit-0011` against that stopped backup with the original checkout. Resolve all blocked submissions using the original installation before proceeding. Preserve observed PRs, clearance evidence and private code work separately. Start a fresh protected home, register the intended sources and pair each device. Never copy credentials or change a stamp by hand. The [0011 procedure](Upgrade0011.md) documents the previous switch only.
 
 Private state lives under Application Support in `Mr Review`, keyed by the canonical checkout path. Set `MR_REVIEW_HOME` to a separate trusted directory for disposable tests. Use the same value for every command. Keep it outside the checkout. A single process lock protects each registration. When the lock is held, local commands must reach that owner. A failed connection can mean startup or shutdown. Retry `status` without opening the database independently.
 
@@ -214,31 +214,40 @@ The service binds review IDs to the installation, checkout, branch and series id
 
 ### Choose the smallest recovery step
 
-- **App update or connection failure.** Install matching builds and retry with the saved pairing. Check connectivity, the selected checkout, the original private home and Keychain access. Leave credentials and pending sends alone. A mismatch or unknown credential alone cannot confirm revocation.
-- **Coordinated upgrade.** Check the release instructions before stopping the old installation. Preserve its home, checkout and unsent work. Keep the registration if supported. If the next service rejects the old build stamp, stop and use the matching tools to preserve work. Never rewrite the stamp or copy individual credentials into a different registration.
-- **Review storage must change.** The [phase 06 plan](../../Plans/2026-12-06-plan-review/06-api.md#upgrade-guidance) will carry valid owner pairings forward and reject work from discarded stores. Before a future upgrade, verify that both ends support that path. The 0011 tools have no pairing-preserving reset.
-- **Trust has ended.** Revoke a lost device with `./mr-review revoke ID`. Leave other devices connected. Forgetting a connection on a device clears local work and cannot revoke its grant on the mini. Replacing the service identity requires fresh pairing on every device. Never restore old access from a backup without checking subsequent revocations. If you cannot establish which grants remain valid, keep the route closed and establish trust again.
+- **App update or connection failure.** Check the API in `status`. Different download numbers can speak the same API. Retry with the saved pairing after checking connectivity, the selected checkout, the original home and Keychain access. An unknown credential alone cannot confirm revocation.
+- **API change after 0013.** Stop the service and back up its home. With the new trusted tools run `./mr-review upgrade-api --from OLD_API --confirm`, substituting the exact installed API. The command checks exclusive ownership, stamp, identity, checkout and readability before advancing the stamp. It refuses legacy or unknown stamps and downgrades. If only disposable review storage is incompatible, use the original tools for a confirmed review reset first. Restart with compatible apps and verify a paired read.
+- **Incompatible review data.** Follow the reset procedure below. A review reset keeps trust and GitHub delivery evidence. It cannot repair damaged registration data.
+- **Trust has ended.** Revoke a device with `./mr-review revoke ID`. Forgetting a connection on a device cannot revoke its grant on the mini. To replace the whole identity, close the route and establish a separate private home. Pair again only after preserving work and checking outstanding deliveries and review obligations.
+- **Rollback.** Keep the current registration, revocations and delivery records. Never put an earlier copy of the home back online. If recovering older data is necessary, keep access closed, reconcile outstanding effects and replace the review generation before admitting writes. If trust continuity is uncertain, use fresh trust.
 
-### Full reset in 0011
+### Reset review data from API 0013
 
-Only proceed if you intend to lose pairing. Save work on every affected device first. **Reset Local Data** also removes that app’s Keychain pairing. On the service, stop the owner, follow the draft export steps below and confirm the loss before running `./mr-review reset --confirm`. This discards the identity, device credentials, review IDs and cursors. Old app links stop resolving. Checkout files remain intact.
-
-Private drafts live outside Git. A stopped service refuses ordinary reset when it finds drafts or cannot verify them. Preserve them first, including any unsynced copies still on devices.
+Stop the [service](Supervision.md) and back up its private home. Save any unsynced device text and destinations. Export plan drafts privately if needed.
 
 ```sh
 private_dir=$(mktemp -d)
 ./mr-review export-drafts > "$private_dir/drafts.json"
+./mr-review reset --preview
 ```
 
-The export contains the active versions by review ID, including retired registrations. The payload is base64-encoded private composer data. Keep it private and verify the export. If an incompatible store cannot be opened, preserve its directory and use the matching build. Only use `reset --confirm --discard-drafts` when ready to lose the originals. If reset was interrupted repeat the same command. Restart, pair and regenerate links.
+The export includes active versions by review ID, even for retired registrations. The base64 payload is private composer data. The full home also holds code drafts, private conversations and receipts. Verify the backup before accepting loss.
+
+Run `./mr-review reset --confirm` only when ready to lose review marks, reminders, inventory cursors and temporary rules. The service retains its certificate, grants, revocations, registration IDs, plan drafts, GitHub journals, observed PRs and publication evidence. Pending agent questions need fresh permission. The checkout, repository history cache and submitted GitHub feedback stay in place. Restart the service and reconnect each app. Compare any uncertain send with the recovered destination. [GitHub delivery holds](CodeDelivery.md#recovery) still apply.
+
+The owner lock and API checks guard commands that open the registration. Local agent bindings and clearance watches use their own files and work on additional checkouts without opening that database. Back up those files too.
+
+The file `identity.pin` beside the owner lock identifies the expected registration. A missing or mismatched registration in an established home stops startup. Preserve the full home and verify the original identity, revocations and outstanding deliveries before reopening access. Never delete or rewrite the pin to silence this check. A wholly absent home looks like a first installation. Verify the configured path before starting, especially after restoring a disk.
+
+The protected SwiftData registration in `registration/trust.store` references one disposable snapshot. A reset atomically commits a fresh service generation and retires that pointer. An interruption before the commit leaves the previous state active. After the commit startup ignores and removes retired snapshots. If the protected registration itself cannot be read, preserve it and use compatible tools. Never delete individual records to bypass a hold.
 
 ## Service internals
 
-Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer credential. Swift Service Lifecycle owns signal handling, the listener, control socket and checkout observation. A serial executor owns the SwiftData checkpoint and synchronous source operations. API reads recheck devices and physical source binding. A rendered response rechecks the selection and digest after conversion. The application inspects only an isolated synthetic service fixture in DEBUG using the same schema and factory.
+Hummingbird checks the exact API version in the existing `X-Mr-Review-Build` header before reading review data. An incompatible request receives HTTP 426. Authenticated requests carry a bearer credential. Except for generation negotiation, they also send `X-Mr-Review-Service` and `X-Mr-Review-Device` UUIDs, including on socket upgrades. A stale pair returns HTTP 409 with `X-Mr-Review-Reset: 1`. Reconnect and refresh before deciding what still needs sending. Never stamp an old send with a replacement generation. Swift Service Lifecycle owns signal handling, the listener, control socket and checkout observation. A serial executor owns the SwiftData checkpoint and synchronous source operations. API reads recheck devices and physical source binding. A rendered response rechecks the selection and digest after conversion. The application inspects only an isolated synthetic service fixture in DEBUG using the same schema and factory.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /api/pair` | Send the build header and JSON code and device name over the verified connection. A successful exchange returns the bearer token once. All other routes require it. |
+| `POST /api/pair` | Send the API header, code and device name over the verified connection. A successful exchange returns both generation IDs and the bearer token once. All other routes require that token. |
+| `POST /api/generation` | Supply the current device ID to discover the service generation. To replace device storage, include its persisted replacement UUID. The exact last replacement is safe to retry after a lost acknowledgement. A busy grant can return 503 until its admitted requests finish. A successful replacement closes its old streams and rejects delayed uploads. |
 | `GET /api/changes` | Opaque resource versions. Compare for equality after a wakeup or reconnect. |
 | `GET /api/inbox`, `/api/repositories`, `/api/pulls` | Home pages, enabled sources and listings. Append owner, repository and PR number to open a PR. |
 | `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules or threads. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
@@ -252,11 +261,11 @@ Hummingbird serves authenticated requests with `X-Mr-Review-Build` and a bearer 
 | `GET` or `POST /api/reviews/id/answers` | Owner only. Read availability and assignment status, or explicitly authorize a retry of one inspected question. |
 | `POST /api/reviews/id/batch` | Owner only. Save a preview for the supplied array of request IDs and return the private request reference. This does not deliver it. |
 | `GET /api/reviews/id/clearance` | Owner only. Read a dated local result. Configure GitHub checks through the trusted checkout command. |
-| `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or build mismatch. |
+| `WSS /api/events` | Send only a coalesced refresh signal, including one after registration. Pull over HTTPS after subscribing and reconnecting. Rejected upgrades return a transport error. Use HTTPS to diagnose authentication or API mismatch. |
 
 After pairing, writes require a current device credential and `application/json` bodies of at most 2 MiB. A private payload can use up to 1 MiB, with at most 16 MiB of encoded active drafts per review. A save replaces only its parent. Sending or discarding retires just that version. Compact version receipts prevent delayed retries from restoring removed drafts. Concurrent siblings survive.
 
-Build 0012 requires a coordinated app and service upgrade. Private GET responses support conditional reads. The service checks the build, grant and target before comparing validators. A matching page includes the same continuation. Clients can request gzip for large JSON and must bound decoded bytes. Never log complete selectors or credentials. Home includes the time of its check, so skip an unchanged Home using the version endpoint. A new check can legitimately return a new body even when the rows look identical.
+Private GET responses support conditional reads. The service checks the API, grant, generations and target before comparing validators. A matching page includes the same continuation. Clients can request gzip for large JSON and must bound decoded bytes. Never log complete selectors or credentials. Home includes the time of its check, so skip an unchanged Home using the version endpoint. A new check can legitimately return a new body even when the rows look identical.
 
 FSEvents, periodic reconciliation and explicit pulls revisit disk. Notifications carry no authority. A scan commits registrations and cursors before notifying authorized subscribers. Missed notifications are harmless. If a source changes mid-read refresh and retry. File observation failure falls back to polling.
 
@@ -274,7 +283,7 @@ mise exec -- ruby MrReview/Tools/Tests/command_test.rb
 mise exec -- node --test MrReview/Tools/Render/render.test.mjs
 ```
 
-The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and destructive reset of only its temporary installation. It also builds a disposable native client from the app’s actual pairing and transport sources. This checks URLSession certificate pinning, HTTPS content and image reads, live WebSocket refresh, private writes and stale digest rejection without an app signing dependency.
+The process test uses a disposable Git checkout, ephemeral port, real TLS and WebSocket clients, restart and pairing-preserving reset of only its temporary installation. It also builds a disposable native client from the app’s actual pairing and transport sources. This checks URLSession certificate pinning, HTTPS content and image reads, live WebSocket refresh, private writes and stale digest rejection without an app signing dependency.
 
 The service tests use a disposable ACP peer for protocol failures and a suspended worker for assignment races. See the [agent guide](Codex.md) for real setup.
 
