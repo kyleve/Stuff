@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**Next up is [shipping updates without pairing again](06-api.md).** Expect one last pairing when we leave 0011. After that, a Mac UI fix can ship independently and even a review data reset should preserve trusted devices.
+**In progress · [Ship updates without pairing again](06-api.md).** Expect one last pairing when we leave 0011. After that, a Mac UI fix can ship independently and even a review data reset should preserve trusted devices.
 
 Continue in [#714](https://github.com/kyleve/Stuff/pull/714). The earlier stack links preserve review history. PR review and faster reads are implemented. We still need to measure the [installed experience](04f-performance.md#first-visit-results) on the laptop and phone.
 
@@ -297,7 +297,7 @@ Follow the rows in order. Phase 05 now comes before 04a. Use the implemented rea
 | 4d | [Resume an incremental review](04d-incremental-review.md) · executing · [#692](https://github.com/kyleve/Stuff/pull/692) | Count whole files and plan pages. Compare finished files and restart unfinished ones in full when they change. |
 | 4e | [Start at the review inbox](04e-inbox.md) · executing · [#693](https://github.com/kyleve/Stuff/pull/693) | Find what needs you, snooze a reminder or continue from another session. |
 | 4f | [Open reviews without waiting for a refresh](04f-performance.md) · executing | Prepare on the mini, read locally and refresh changed resources. |
-| 6 | [Ship updates and keep pairing](06-api.md) · draft | Update one app independently. Coordinate both downloads when the API changes. |
+| 6 | [Ship updates and keep pairing](06-api.md) · executing | Update one app independently. Coordinate both downloads when the API changes. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Pair the phone separately and verify the full inbox, PR review and handoff away from home. |
 | 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
 | 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
@@ -833,7 +833,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Next, review [phase 06](06-api.md).** Build and rehearse the upgrade before scheduling the switch from 0011. Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
+**Execute [phase 06](06-api.md) against revision 17.** The owner asked to proceed. The implemented reader and laptop service are available. Their installed trials stay open. Codex coordinates the protocol, service, app and release work on `codex/mr-review` and records the combined results here. Build and rehearse the upgrade before scheduling the switch from 0011. Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
 
 **Phase 06 review.** The owner agreed to the revised sequence and upgrade policy. The proposed release command uses the existing InstallerKit PR download when a phone build is needed. Publication, switching the mini and discarding private work remain separate decisions.
 

@@ -1,6 +1,6 @@
 # 06 — Ship an update without pairing again
 
-- **Status** draft
+- **Status** executing
 - **Start from** the implemented [laptop service](05-tailscale.md) and [faster reader](04f-performance.md) in [#714](https://github.com/kyleve/Stuff/pull/714). Their installed checks can use this release.
 - **Next** [Continue on iPhone](05a-phone.md)
 - **Covers** [R-10, R-12, R-18, R-21 and R-26 through R-30](README.md#requirements)
@@ -110,6 +110,8 @@ Follow the [repository checks](README.md#how-to-build-and-check-each-pr-phase). 
 This heading preserves the original rule linked from [01](01-reader.md). The shared build ID was mandatory throughout the original reader and history work. For new work use [API matching](#match-the-api-version).
 
 ## Resume point
+
+December 9, 2026 · Revision 17 passed the readiness check. The owner requested execution in [#714](https://github.com/kyleve/Stuff/pull/714). Start with the reset protocol and shared API. Rehearse with disposable installations. Keep 0011 running until a separate switch. Installed acceptance remains open.
 
 December 9, 2026 · The owner asked to keep phone distribution simple. Use the existing PR listing. The first implementation step remains compatibility and recovery.
 
