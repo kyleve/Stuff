@@ -63,12 +63,13 @@ let package = Package(
         ),
         .target(
             name: "MrReviewCore",
-            dependencies: [.target(name: "MrReviewAPI")],
+            dependencies: [.target(name: "MrReviewAPI"), .target(name: "CreditKit")],
             path: "MrReview/MrReviewCore/Sources",
         ),
         .target(
             name: "MrReviewUI",
             dependencies: [
+                .target(name: "CreditKit"),
                 .target(name: "MrReviewCore"),
                 .target(name: "MrReviewAPI"),
                 .target(name: "BroadwayCore"),

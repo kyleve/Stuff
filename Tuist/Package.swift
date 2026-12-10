@@ -28,6 +28,7 @@ import PackageDescription
         targetSettings: [
             "BroadwayCore": readerCatalyst,
             "BroadwayUI": readerCatalyst,
+            "CreditKit": readerCatalyst,
             "Inspector": readerCatalyst,
             "LifecycleKit": readerCatalyst,
             "LifecycleKitUI": readerCatalyst,

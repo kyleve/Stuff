@@ -439,6 +439,7 @@ let project = Project(
             sources: .paths(["//MrReview/App/Tests/**"]),
             dependencies: [
                 .target(name: "MrReview"),
+                .external(name: "MrReviewCore"),
                 .external(name: "CreditKit"),
             ],
         ),

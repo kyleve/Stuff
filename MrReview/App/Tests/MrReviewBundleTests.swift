@@ -1,5 +1,6 @@
 import CreditKit
 import Foundation
+import MrReviewCore
 import Testing
 
 struct MrReviewBundleTests {
@@ -28,6 +29,8 @@ struct MrReviewBundleTests {
         #endif
         let report = try AttributionManifest.load(from: bundle, resource: "attribution")
         #expect(!report.credits.isEmpty)
+        #expect(try ReviewCredits.bundled.get() == report)
+        #expect(report.credits.allSatisfy { !$0.license.text.isEmpty })
         let routes = try #require(bundle
             .object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
         #expect(routes.contains { $0["CFBundleURLSchemes"] as? [String] == ["mrreview"] })

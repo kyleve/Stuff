@@ -69,6 +69,7 @@ struct PairView: View {
                     }
                     Divider()
                     RecoveryActions(inspect: inspect, context: .unpaired)
+                    NavigationLink("About Mr Review") { ReviewAbout() }
                 }
                 .padding(style.launch.inset)
                 .frame(maxWidth: style.launch.width)
@@ -161,7 +162,7 @@ struct PasteReviewLink: View {
                     Button("Open") {
                         dismiss()
                         if let url {
-                            navigation.open(url)
+                            navigation.follow(url)
                         }
                     }.disabled(url == nil)
                 }
@@ -183,6 +184,7 @@ struct ConnectionSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                NavigationLink("About Mr Review") { ReviewAbout() }
                 if let endpoint = session.endpoint {
                     Section("Full owner access") {
                         Text(verbatim: endpoint.absoluteString).textSelection(.enabled)
