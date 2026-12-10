@@ -1,45 +1,113 @@
-# 06 — Match builds and reset private state
+# 06 — Ship an update without pairing again
 
-- **Status** outline
-- **Depends on** [05a — Physical phone trial](05a-phone.md)
-- **Shared context** [Review from the Mac mini](README.md#review-from-the-mac-mini)
+- **Status** draft
+- **Start from** the implemented [laptop service](05-tailscale.md) and [faster reader](04f-performance.md) in [#714](https://github.com/kyleve/Stuff/pull/714). Their installed checks can use this release.
+- **Next** [Continue on iPhone](05a-phone.md)
+- **Covers** [R-10, R-12, R-18, R-21 and R-26 through R-30](README.md#requirements)
 
-The Mac mini has a new build. Opening the old phone app should tell the owner exactly what to install. During private pre-release use we can update the service, CLI, desktop and phone together. Start checking builds in 01. Use this phase to rehearse a breaking update across the installed devices for [R-10, R-12, R-18, R-21, R-26 and R-28–30](README.md#requirements).
+Imagine fixing the Mac toolbar. Run one release command for the Mac, take the Sparkle update and reopen the same review. The phone keeps working. The mini never restarts.
 
-## Require the same build
+There is **one last planned pairing** to get there. The installed 0011 service stores device access with disposable review data. The owner chose a fresh installation over maintaining an importer for those few devices. After that transition, even replacing the review database should leave a trusted laptop paired.
 
-Stamp each coordinated set of service, CLI and app artifacts with one exact Mr Review build ID. Generate it on the trusted build side. Editing a plan or switching the checkout being reviewed cannot change the installed build ID. Check that ID before processing review requests, upgrading a socket, forwarding local commands or replaying queued work. A missing or different ID stops the operation. Use a small fixed mismatch response so either side can explain the error before decoding review payloads. Show both IDs when known and which build to install. Keep authentication independent. A mismatch cannot authorize a direct store open or trigger erasure. Private stores may declare an incompatible format and require a reset. We can skip general review store migrations, support for mixed builds and downgrade guarantees.
+## Review focus
+
+- [What survives a reset?](#reset-private-state) Suppose the phone went offline just after sending a reply. Can you recover the text without posting it twice?
+- [What ships together?](#ship-a-selected-commit) Can we update one app today and change the API tomorrow without publishing unrelated apps?
+- [When is it safe to switch the mini?](#upgrade-guidance) Both downloads need to be available and private work accounted for.
+
+## Match the API version
+
+Three numbers answer different questions. The example values below are illustrative.
+
+| Question | Example | Decision |
+| --- | --- | --- |
+| Is there a newer download? | Mac build 5 replaces 4. The phone is on build 2. | Each channel advances independently. |
+| Can they talk? | All three use API 13. | Both apps work. A client on API 12 pauses until the versions agree. |
+| Can this process open its data? | The phone needs store format 3. | Only the phone checks its local format and offers recovery. |
+
+The [original rule](#require-the-same-build) still applies to 0011 and the current 0012 candidate. In 06 replace the shared build check in `MrReviewAPI` with exact API equality. Assign a **new** API version for the changed handshake and write checks. Advance it whenever either side would misread a request, result or operation. Test old and new artifacts together when keeping the version. Stamp versions in trusted builds. A checkout being reviewed cannot select them.
+
+Check before pairing, REST payloads, socket upgrades, forwarded commands and replay, including reconnect. Authenticate independently. A stopped-service CLI also needs exclusive ownership, the correct registration, API and readable local format before opening private state. Checkout-only commands stay available. Avoid parallel protocol implementations and automatic downgrades.
+
+On mismatch, pause sync and keep local work. Show both API versions when available. Offer **Check for Updates** through Sparkle or **Open InstallerKit** on iPhone if the app is behind. Use trusted app destinations. If the mini is behind, explain how to finish its update and offer retry. Handle an old peer that cannot explain the mismatch. A mismatch or unverified denial cannot erase data or redirect downloads. Confirmed revocation still removes access and clears protected content. Keep the update action reachable outside the reader, even with a compatible API, an unavailable mini or an unreadable store.
 
 ## Reset private state
 
-**Keep a trusted device paired when its review data changes.** For 0011 we retired the laptop grant and started the mini with a fresh identity. That required a new code. Today, resetting the laptop also deletes its Keychain entry. Resetting the mini deletes its identity and device grants. The [current commands](../../MrReview/Tools/README.md#continuity-and-recovery) still behave that way. Change them in this phase.
+Separate three lifetimes on the mini and in each app.
 
-Consider a phone that sent “Use the system picker” immediately before losing its connection. The mini may already have posted the reply. The owner updates the mini and phone before their next sync.
-
-| What changed? | What the owner sees when the phone returns |
+| What | When the format changes |
 | --- | --- |
-| Only the build changed | Once the builds match, the phone reconnects and checks the original receipt under [ordinary recovery](SYNC.md#when-a-save-is-interrupted). |
-| The owner cleared review data on the mini | The phone stays paired. It refreshes the thread, shows the saved text for comparison and waits for the owner to decide whether to send again. |
-| Only the phone needed fresh storage | Warn before discarding local text. Reconnect with the saved credential and recover accepted work from the mini. The laptop continues uninterrupted. |
-| The owner revoked the phone | Refuse its old credential even after a reset or rollback. Pair that phone again only if the owner wants to restore access. |
+| Installation identity, registration, grants and revocations | Keep these separately on the mini, including loopback keys, certificate and authorized checkout bindings. Keep the app destination, trust and Keychain credential. Stop if trust is unavailable. |
+| Drafts, pending submissions, private replies and delivery receipts | Preserve readable work when possible. Before loss, list affected work or explain what cannot be read. Offer private export or backup and require explicit confirmation. Cancellation leaves the originals usable. |
+| Caches, review marks and presentation preferences | Rebuild or drop incompatible values. Show lost progress as unreviewed. Never infer sign-off from missing data. |
 
-### Upgrade guidance
+Leave checkout files, local edits, Git discussions and submitted GitHub feedback intact. Keep compatible private stores across upgrades. No general migration framework. Keep **Reset review data**, **Forget connection**, server revocation and identity replacement separate. A locked Keychain or failed connection is recoverable. Neither warrants a reset.
 
-1. **Keep trust independently.** Reuse the same installation and private home. Protect the mini’s identity, loopback key and certificate, active owner grants and revocation records separately from disposable SwiftData. Keep the device’s Keychain credential, destination and trust information. Preserve the limits of the existing registration. A familiar hostname alone cannot identify a replacement service.
-2. **Bring existing devices along.** Build a one-time upgrade path that understands the 0011 format. With the service stopped, take the owner lock and verify the source build and registration. Transfer eligible pairing records before clearing anything. Verify them before retiring the original. Test interruption and retry. Keep the ordinary CLI strict about mismatches. Never promote restricted credentials, restore a revoked grant from backup or copy trust into an unrelated checkout. Stop and explain if continuity cannot be verified. A locked Keychain, unknown credential or transient failure alone must leave local work intact.
-3. **Choose the smallest reset.** Check storage compatibility separately from the exact API build. Compatible storage needs no reset. For incompatible review data, identify the affected store and warn about drafts, pending submissions, receipts, progress and private replies, even if unreadable. Offer time to copy or export them. Require confirmation. Stop workers and take exclusive ownership. Keep checkout files, uncommitted work and GitHub intact. Separate this action from forgetting a connection, revoking a device or deliberately replacing the service identity. Forgetting locally while offline cannot revoke access on the mini.
-4. **Reject work from discarded storage.** Give a replacement store a fresh generation even on the same build. Bind queued actions and results to the generations that produced them. Check before effects and again after suspension. Retire old sessions, cursors and pending codes as appropriate. On reconnect, verify trust, then fetch an authorized snapshot before enabling writes. Keep surviving unsent text available for reconciliation. Never replay a stale operation under a new generation. A reset cannot undo accepted work.
-5. **Recover uncertain outcomes.** Check the checkout or GitHub before repeating an action whose receipt was lost. If the result remains uncertain, ask the owner. An empty store cannot clear review obligations, authorize a submission or dispatch an agent.
+### A reply may already be on GitHub
 
-## Refinement and proof
+You explicitly submit “Please keep this check” on the phone. The mini records the pending review and comment IDs, then GitHub publishes it. Before the phone gets a receipt, the mini's review store is replaced. The phone still has permission to connect. Automatically retrying would post a duplicate.
 
-After 05a, specify the trust format, first upgrade from 0011, reset controls and recovery commands. Trace an offline phone reset through its first authenticated reconnect, including when the mini learns to reject the old device generation. Account for already accepted work and in-flight external effects. Document rollback that retains current revocations or requires fresh pairing if their continuity is uncertain.
+1. Keep a random identifier for each service store and each device store. An ordinary restart preserves it. Stamp queued actions and results with both identifiers. Preserve the mini's accepted device identifiers alongside the grants.
+2. On reset, pause writes, stop workers and take exclusive ownership. Record the replacement before reopening. Resume an interrupted reset before serving. Retire old sessions, codes, cursors and receipts tied to the old store. Keep delivery holds and the evidence needed to check a send outside disposable storage. Block a reset or switch if it would lose that protection, even when the owner accepts losing drafts.
+3. A phone resetting offline retires its local queue before accepting new work. On reconnect it authenticates and explicitly replaces its previous identifier on the mini. Compare the expected old value, persist the change and acknowledge retries of the same replacement. Reject stale or ambiguous replacements. Until the mini learns of the reset a send already in transit may still succeed.
+4. Check both identifiers at admission, before effects and after suspension before applying results. Reject old work even if the API still matches. Reconnect from an authorized snapshot before enabling writes. Never relabel an old send. Preserve surviving text beside its destination.
+5. With intact receipts use [ordinary recovery](SYNC.md#when-a-save-is-interrupted). Otherwise check the checkout or GitHub for the result. Show what arrived. Apply the [GitHub recovery rules](../../MrReview/Tools/CodeDelivery.md#recovery) across resets and registration changes. A reset cannot undo an accepted action or authorize publication, agent dispatch or sign-off.
 
-- Upgrade paired 0011 devices in place. Exercise loopback and Tailscale, mismatches in both directions, socket reconnect and a stopped-service CLI from another build. Verify zero erasure on mismatch. Advance just the API build and prove compatible stores, drafts and receipts survive. Neither valid device should need a code once builds align.
-- Run each row of the example. Repeat the service reset without changing builds. Delay a write and a refresh across reset. Verify one accepted reply, no automatic repeat and no stale mark, override or reminder. Interrupt reset and resume safely before accepting writes.
-- Try a second device whose access was revoked, an unrelated registration behind the same name, deliberate local forget and full identity replacement. Verify exactly which installations need a code. Test a locked Keychain and a backup older than revocation. No test may silently widen access.
-- Rebuild Home from authorized sources. Preserve Git discussions, review rules and focus areas. Show missing private progress as unreviewed. Resolve links to their exact authorized target or explain why it is unavailable.
+For this reply, verify the account, repository, PR, review and exact comment IDs against the published state. Show the link and leave nothing queued. If the result is uncertain, offer **Check GitHub** and preserve the text and destination. An identical comment proves nothing. An unknown create without an ID stays on hold. Neither a fresh operation nor a new registration can bypass that hold. Only resume a verified partial review with explicit confirmation.
+
+As the first implementation step, revisit the [inbox model](../../MrReview/Tools/Specifications/InboxPublication/README.md). Its pairing check alone cannot cover a reset that keeps the same grant. Exercise a suspended save across store replacement, a lost acknowledgement of device replacement and a second offline reset. Persist the expected predecessor and interrupted replacement until acknowledged. Extend the model and run the stale callback case with and without the new check. Carry those traces into restart tests.
+
+## Ship a selected commit
+
+Proposed interface, to implement on the trusted mini. Start with a preview such as `./mr-review release --commit SHA --mac`. Allow Mac, phone and service together. An explicit publish option applies the reviewed selection. Report what will change, what is public, signing prerequisites and any required reset. A preview has no publication or installation effects.
+
+| Selected change | What the command does |
+| --- | --- |
+| App only, same API | Publish selected apps. Leave the mini and other downloads alone. |
+| Service fix, same API | Replace the pinned service and CLI even though the API number stayed the same. Check a paired read. |
+| New API | Require the service and both compatible downloads. Prepare and verify artifacts first. Schedule the switch with the owner. |
+
+Build in this order. Each step can be tested without publishing.
+
+1. **Compatibility and recovery.** Change the shared contract, service checks, client recovery and reset controls together. Cover the cases above using disposable homes. Update the shared build rule in the product instructions, the API guide and the installed recovery commands as the code changes. Keep the previous installation running.
+2. **Release preview and individual publishers.** Resolve one trusted commit and record its API, artifact versions, checksums and completed steps privately. Reuse the [Mac publisher](../../MrReview/Tools/MacUpdates/README.md), signing through Keychain. Today the publisher activates the feed during the same run. Split signing from activation and retain the verified files across interruption. Verify the signed archive and private feed over Tailscale. Keep archives immutable and publish the feed last.
+3. **Phone delivery.** Use the existing GitHub and CircleCI signing route to [InstallerKit](https://kyleve.github.io/Stuff/). Its shared label publishes other apps and follows later pushes. Leave #714 unlabeled. Add an explicit Mr Review action on the trusted main controller, pinned to the selected commit. Land that controller support before using it. The current InstallerKit rules require the shared label even for manual dispatch. Change the policy and tests only for a separate owner-authorized Mr Review channel. Require explicit approval of the exact same-repository source. Recheck eligibility, mergeability and approval before signing and publishing. Stop on drift. Retain existing gates for ordinary PR channels, isolate signing credentials and serialize channel writes. Verify the public listing, manifest, signature, source and registered-device install. Record the channel, run and attempt alongside the app version. Protect this listing from ordinary PR retirement, label changes and automatic main publication. Never put private service details in public artifacts.
+4. **Coordinate and resume.** Follow the switch below for an API change. Check both public and private delivery from their actual destinations. If interrupted, report exactly what shipped and resume the same commit after verifying each completed step. Never silently ship a moving branch, duplicate a release or replace an archive. Correct published mistakes with a newer release.
+5. **Report devices.** Show the installed service, links to downloads and each active grant's last authenticated app build, API and observation time. Distinguish required updates from optional newer builds. Mark stale observations as last seen and missing ones as unknown. Do not promise an offline device updated.
+
+Keep feature work on #714. Coordinate the narrow controller prerequisite on main separately. No public Mac hosting, remote app installation or automatic publication on push.
+
+## Upgrade guidance
+
+Rehearse with disposable data. Agree on a window for a real API change. Downloads and the service cannot switch atomically. Tell the owner when to install and report which step to retry.
+
+| Step | Who can connect? | If interrupted |
+| --- | --- | --- |
+| List the phone release and stage the signed Mac archive privately. Verify both downloads. Leave the old Sparkle feed active. | Existing apps still work. An early phone update waits for the mini. | Leave the mini running. Resume artifact checks. |
+| Switch the [login service](../../MrReview/Tools/Supervision.md). Install the selected phone build, check readiness and open a private review. | The new phone works. Old clients pause. | Hold the Mac feed. Diagnose the service or phone and retry the read. |
+| Publish the verified Sparkle feed and check the update from the laptop. | Both updated apps work. Test relaunch on each. | Retry feed publication or installation against the same archive. |
+
+**First switch from 0011 only.** Before updating either app, finish or reconcile pending submissions, including retired registrations. Stop the transition if any GitHub hold remains or its status cannot be verified. Copy unsynced text with destinations on every device, including private code work. Before replacing the service, stop writes, stop the old job and verify it stayed stopped. Use the matching tools to export plan drafts. Separately back up the full private home and checkout, including uncommitted files. Preserve the previously observed PRs and pending publication evidence for [clearance](../../MrReview/Tools/Clearance.md#reconcile-prs-found-while-browsing), including removed references. Reconcile them in the new home before allowing sign-off. Verify the copies and confirm any loss. If preservation fails, resume the old installation before switching.
+
+At the service step, retire old access, start a fresh protected home and identity, register the same authorized sources and verify the private route. Pair the phone for the test read, then pair the laptop after updating it. Reopen links or issue replacements if the registration changed. Never import grants, rewrite a stamp or silently discard work.
+
+**Later releases.** Reuse that installation. Update only selected components, check compatibility and verify the same paired read after relaunch. Test a deliberate store reset on disposable copies. Revoked devices stay revoked. A rollback must retain current trust and revocations. If that cannot be proven, keep access closed and establish fresh trust before reopening. Treat restoring older data as another replacement. Rotate store identifiers, keep current delivery holds and reconcile outstanding effects before admitting writes. Never restore an older grant list to recover a failed update.
+
+## Evidence before moving on
+
+Follow the [repository checks](README.md#how-to-build-and-check-each-pr-phase). Run `./test MrReviewHostTests MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests`. Exercise the Mac publisher and InstallerKit controller tests directly, including denied dispatch, stale approval and normal retirement. The temporary CI selection on #714 skips unrelated tooling tests. Record the tested commits, release identifiers and observed recovery outcomes here.
+
+- Exercise local and Tailscale access, both mismatch directions, missing versions, interrupted reset, locked Keychain, socket reconnect and a stopped-service CLI. Verify zero erasure on mismatch. Check independent app and service updates with the same API, including a manual phone update while disconnected from the mini. Verify that an unchanged registration still opens old links. Reject a different identity at the same address and a revoked credential after restart.
+- Repeat the lost-reply example with each store reset separately, an offline phone, a delayed old registration, restart and a revoked sibling. Include another identical comment and a lost create with no ID. Verify one accepted reply, no stale mark, no duplicate submission and no widened access. Test inaccessible drafts and cancellation.
+- Run a release rehearsal with a failed phone job, changed PR head, missing signature and interrupted service switch. Verify retry, reporting, listing retention and that Where stays unchanged. Exercise rollback after revocation with a delayed write and a removed PR reference. Verify that the write is rejected and the earlier review obligation still blocks clearance.
+- Record the owner's actual switch separately. Verify pairing after relaunch and a subsequent compatible update. Those installed upgrade checks supply the release needed to start [05a](05a-phone.md). That trial owns broader handoff and performance evidence. It can start while earlier acceptance remains open.
+
+## Earlier releases
+
+### Require the same build
+
+This heading preserves the original rule linked from [01](01-reader.md). The shared build ID was mandatory throughout the original reader and history work. For new work use [API matching](#match-the-api-version).
 
 ## Resume point
 
-December 8, 2026 · The owner accepted this change after the [0011 rollout](05a-phone.md#first-phone-download). Keep 06 at outline until the phone trial. Carry the tested instructions into [07](07-ios.md). The rollout proves the earlier full replacement path only.
+December 9, 2026 · The owner moved this work ahead of the phone trial and amended [Q-32](README.md#pre-release-updates). Start with compatibility and recovery. The example command is proposed. No release, reset or switch has been performed for this revision.

@@ -2,8 +2,10 @@
 
 - **Status** executing
 - **Depends on** the implemented [reader](04a-pr-reader.md) through [Home](04e-inbox.md). Their installed trials stay open.
-- **Next** [Try the phone](05a-phone.md). [Phase 06](06-api.md) still owns pairing preservation.
+- **Next** [Prepare updates](06-api.md), then measure the installed experience in [the phone trial](05a-phone.md).
 - **Decision** December 9, 2026. The owner reported that clicks work but content takes seconds to arrive. They requested this phase and its implementation. It delivers [R-39](README.md#requirements).
+
+In the [matched service runs](#first-visit-results), the first change in a neighboring PR arrived in 140 ms, down from 1.22 s. Neither timing includes Tailscale or rendering. On each installed device, measure both the wait to start reading and the wait to confirm the latest content.
 
 ## Review focus
 
@@ -32,6 +34,8 @@ For a first visit, the mini can usually prepare the comparison as soon as it dis
 Keep a bounded device cache. SwiftData owns structured state. Large immutable payloads can use its external disk storage or private files. Eviction can cost a download. It must never discard the only copy of a draft, an uncertain delivery or a review decision.
 
 ## Shorten the first visit
+
+The exploratory runs below motivated the changes. Use the separate [matched runs](#first-visit-results) to judge the result.
 
 Open [#696](https://github.com/kyleve/Stuff/pull/696) just after enabling Stuff. The mini has to learn which commits to compare and get their history. In three fresh libraries the median wait through the first text change was **6.63 seconds**. Roughly 1.35 seconds went to discovering PRs and 5.06 seconds to fetching Git history. The first patch itself took about 59 ms. That experiment deliberately started empty. A restart, a new device and an ordinary new PR all keep the mini’s private Git history. The owner chose to pay for the initial download once. Leave setup unchanged and do not import local checkouts.
 
@@ -144,4 +148,4 @@ The app’s Home publication protocol is unchanged. The mini still checks the se
 - The [Home publication model](../../MrReview/Tools/Specifications/InboxPublication/README.md) exhausted 926 and 4,427 distinct states with two and three reads. Removing the final identity check exposed a retired page. The reachability run exercised rejection after replacement and retry. This covers publication after the app observes invalidation. Separate tests cover persisted ordering across relaunch and the mini rejecting old work after source retirement.
 - Independent review found several timing bugs. The tests now cover cancellation before a request starts, delayed alert verification, stale stack results, retry after patch failure, recovery after a missed hint, direct discussion changes, and overlapping pinned and latest reads. The simulator snapshots use synthetic content. They cover the [interrupted Home message](https://github.com/kyleve/Stuff/pull/708#discussion_r4865029630) and a [partial comparison](https://github.com/kyleve/Stuff/pull/708#discussion_r4865029901).
 
-**Next trial.** Schedule a coordinated upgrade before measuring the installed laptop and phone against the targets above. Keep 0011 running until then. The [plan review](https://linear.app/kve/issue/STU-368) and [PR review](https://linear.app/kve/issue/STU-369) work remain open. Build 0012 requires matching clients and still rejects the 0011 private home. Preserve that home and unsent work. If retaining pairing is required for rollout, first implement the compatible upgrade in [06](06-api.md#upgrade-guidance). Never edit the installation stamp. Try a deep jump while rules are arriving, two windows, reconnect after expiry, a real push, offline drafts and a cold unprepared PR. Record tap-to-readable and time-to-current separately, including memory, energy and storage observations. Resolve review feedback before acceptance.
+**Next trial.** Schedule a coordinated upgrade before measuring the installed laptop and phone against the targets above. Keep 0011 running until then. The [plan review](https://linear.app/kve/issue/STU-368) and [PR review](https://linear.app/kve/issue/STU-369) work remain open. The measured 0012 candidate rejects the 0011 private home. Follow [06](06-api.md#upgrade-guidance) for the next release. Preserve the original home and unsent work, pair once and repeat the timings on the actual release. Never edit the installation stamp. Try a deep jump while rules are arriving, two windows, reconnect after expiry, a real push, offline drafts and a cold unprepared PR. Record tap-to-readable and time-to-current separately, including memory, energy and storage observations. Resolve review feedback before acceptance.

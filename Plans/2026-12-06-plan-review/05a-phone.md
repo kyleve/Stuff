@@ -1,12 +1,12 @@
 # 05a — Continue the same review on iPhone
 
 - **Status** outline
-- **Depends on** [04f — Prepared reads](04f-performance.md) and [05 — Private laptop access](05-tailscale.md)
-- **Next** [06 — Rehearse an update](06-api.md)
+- **Depends on** the [06 release](06-api.md), including the [faster reader](04f-performance.md) and [private laptop access](05-tailscale.md). Start once both updated devices pass the 06 installation checks. Earlier acceptance can stay open during this trial.
+- **Next** [Verify delivery on both platforms](07-ios.md)
 
-On the train, choose **Continue reviewing** to reopen the diagram you were reading on the laptop. Post a question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree and counts toward sign-off. Once connected, find the reply on either device.
+On the train, choose **Continue reviewing** to reopen the diagram you were reading on the laptop. Choose **Add to batch** on a plan question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree. The open thread blocks sign-off until you resolve it. Saving does not publish it to GitHub. Request a batch when ready and read the reply on either device.
 
-The laptop already reviews over Tailscale. Pair the physical iPhone separately with the same Mac mini. Use a signed build that matches the service. Check the exact build on reconnect. Keep the mini running without a desktop window. In the examples below, use the laptop for the Mac app and the mini for the service, checkout and agent.
+The laptop already reviews over Tailscale. Use the separate phone pairing established in 06. Use the signed InstallerKit release. Check the API version on reconnect. App build numbers can differ. Keep the mini running without a desktop window. In the examples below, use the laptop for the Mac app and the mini for the service, checkout and agent.
 
 This trial covers [US-05 and US-06](README.md#user-stories) and [R-18](README.md#requirements). Reuse [05’s pairing and revocation checks](05-tailscale.md#offer-one-private-connection) on the phone. Test access across the worktrees selected in [04e](04e-inbox.md), including newly discovered plans. Record device, signing, network and interruption evidence separately from simulator results.
 
@@ -20,9 +20,9 @@ This trial covers [US-05 and US-06](README.md#user-stories) and [R-18](README.md
 
 ## Refinement and proof
 
-After 04e, use real laptop review sessions to refine the handoff. Verify development signing on an available physical iPhone. Use this trial to settle the device and distribution choices in [Q-09](README.md#later-decisions).
+Use the 06 release and real laptop sessions to refine the handoff. Verify the signed InstallerKit download on a registered iPhone. Use this trial to settle the remaining device choices in [Q-09](README.md#later-decisions).
 
-- Off the home LAN, pair the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the laptop. Resolve it on the phone and check the unpublished file and completion result on the mini.
+- Off the home LAN, reconnect the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the laptop. Resolve it on the phone and check the unpublished file and completion result on the mini.
 - Keep both apps open. Edit Markdown outside the app, push a commit and change GitHub feedback. Measure source discovery and device refresh separately. Confirm both clients converge without manual reload. Repeat during a Wi-Fi to cellular switch, with the phone asleep and with a missed hint.
 - Queue an **Add to batch** comment offline, relaunch, reconnect and drop the save acknowledgement. Verify one durable comment, its status on both devices and no implicit dispatch or publication. Follow a bookmark with a partly written reply using **Continue reviewing**. Check the same passage opens with the receiving device’s own filters and the synced draft is available. Verify both versions survive a conflicting offline edit.
 - Open the [v1 inbox](04e-inbox.md) away from home. Open a reply that needs a decision and snooze another on the phone. Verify the decision stays visible on the laptop and the snooze follows you. Disconnect, receive new activity on the laptop and reconnect. Check refresh time, outstanding actions and reminder recovery. Retire a PR from the shared library with the phone offline. Reconnect. Check the list, badges, cached alerts and old links for leaks.
@@ -37,9 +37,11 @@ The owner chose to retire the InstallerKit listing for [#696](https://github.com
 
 On December 8 the [InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) merged. The owner ran signing setup on the laptop. We followed the published manifest, downloaded the IPA and verified its signature, bundle ID and source. The [first release](https://github.com/kyleve/Stuff/actions/runs/48138064064) is version 1.0 (1) from [ea9d7879c](https://github.com/kyleve/Stuff/commit/ea9d7879ca7acb5104795fb380a7bf85dcc908aa). It shares service build 0011 with Mac build 3 and the [installed mini](05-tailscale.md#installed-service). InstallerKit and Sparkle number their downloads independently.
 
-Connect Tailscale. Run `~/.local/bin/mr-review pair` privately on the mini for each device in turn. Finish pairing one before requesting the next code. Each grants owner access. Keep the address and codes private. Open the plan and a PR, then quit and reopen to verify saved pairing.
+For the initial pairing only, connect Tailscale. Run `~/.local/bin/mr-review pair` privately on the mini for each device in turn. Finish pairing one before requesting the next code. Each grants owner access. Keep the address and codes private. Open the plan and a PR, then quit and reopen to verify saved pairing.
 
 ## Resume point
+
+December 9, 2026 · Refine against the rehearsed 06 release. Repeat a compatible app update, verify pairing survives and measure [time to read and time to catch up](04f-performance.md) over Tailscale. Record laptop and phone evidence separately.
 
 December 8, 2026 · Q-47 changes the phone trial to check outstanding actions and one shared bookmark per device and review.
 
