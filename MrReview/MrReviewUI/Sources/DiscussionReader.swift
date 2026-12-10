@@ -103,7 +103,11 @@ final class DiscussionReader {
     var index = DiscussionIndex()
     var earlierIndex = DiscussionIndex()
     var loadError: (any Error)?
-    var pendingLink: DiscussionItem?
+    var pendingLink: DiscussionItem? {
+        didSet { pendingPosition = display?.navigationID }
+    }
+
+    private var pendingPosition: UUID?
     private var restore: (() -> Void)?
     var canReturn: Bool {
         restore != nil
@@ -142,8 +146,11 @@ final class DiscussionReader {
             }
             loadError = nil
             if let item = pendingLink {
+                let unchanged = pendingPosition == display.navigationID
                 pendingLink = nil
-                open(item, reveal: true)
+                if unchanged, !presented, composer == nil {
+                    open(item, reveal: true)
+                }
             }
         } catch {
             guard !Task.isCancelled, reloadID == attempt else { return }

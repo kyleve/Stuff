@@ -5,7 +5,6 @@ import SwiftUI
 
 struct DiscussionMargin: ViewModifier {
     @Bindable var reader: DiscussionReader
-    @Environment(\.reviewStyle) private var style
 
     private struct Request: Equatable {
         let summary: ReviewSummary?
@@ -26,6 +25,7 @@ struct DiscussionMargin: ViewModifier {
         )
         content
             .environment(\.discussionReader, reader)
+            .modifier(ReviewPanelOwner(panel: .plan(reader)))
             .toolbar {
                 Button("Discussion and guidance", systemSymbol: .bubbleLeftAndBubbleRight) {
                     reader.presented.toggle()
@@ -35,11 +35,6 @@ struct DiscussionMargin: ViewModifier {
                 Button("Review batch", systemSymbol: .tray) { reader.browse(.batch) }
             }
             .safeAreaInset(edge: .bottom) { DiscussionReturnBar(reader: reader) }
-            .inspector(isPresented: $reader.presented) {
-                DiscussionPanel(reader: reader)
-                    .inspectorColumnWidth(ideal: style.discussion.marginWidth)
-                    .presentationDetents([.medium, .large])
-            }
             .task(id: reader.activityKey) { await reader.refreshActivity() }
             .task(id: request) {
                 guard display != nil else { return }

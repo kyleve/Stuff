@@ -162,3 +162,326 @@ struct ProgressUITests {
             .contains { $0.selected && $0.omitted == 0 } == true)
     }
 }
+
+@MainActor private final class SuspendedDecision: DecisionWriter {
+    var generation = UUID()
+    var snapshot: ProgressSnapshot
+    private var pending = [ProgressWrite]()
+    private var release: CheckedContinuation<Void, Never>?
+    private var ready: CheckedContinuation<Void, Never>?
+
+    init(source: ProgressReview) {
+        let files = ["a", "b", "c", "d"].map { id in
+            ProgressFile(
+                path: id,
+                target: .init(
+                    review: source,
+                    fileID: id,
+                    fingerprint: id,
+                    generation: UUID(),
+                ),
+                state: id == "c" ? .reviewed : .remaining,
+            )
+        }
+        snapshot = .init(review: source, version: UUID(), current: true, files: files)
+    }
+
+    func queueDecision(_ write: ProgressWrite) async throws -> UUID {
+        await withCheckedContinuation {
+            release = $0
+            ready?.resume()
+            ready = nil
+        }
+        pending.append(write)
+        return write.id
+    }
+
+    func compare(_: ProgressTarget) async throws -> ProgressComparison {
+        throw URLError(.notConnectedToInternet)
+    }
+
+    func wait() async {
+        if release == nil {
+            await withCheckedContinuation { ready = $0 }
+        }
+    }
+
+    func finish() {
+        release?.resume(); release = nil
+    }
+
+    func localProgress(_ review: ProgressReview) -> LocalProgress? {
+        guard snapshot.review == review else { return nil }
+        return .init(
+            snapshot: snapshot,
+            pending: pending,
+            problems: [:],
+            uncertain: [],
+            accepted: [],
+            paths: [:],
+        )
+    }
+}
+
+@MainActor
+struct DecisionMovementTests {
+    private let plan = ProgressReview.plan(.init(reviewID: "plan", pageID: "a", digest: "draft"))
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func movesOnceFromDecidedItemAndOffersWrapAcrossPendingWork(code: Bool) async throws {
+        let source: ProgressReview = code ?
+            .pull(PullReader(PullRuleExample().review).destination()) : plan
+        let writer = SuspendedDecision(source: source)
+        let firstWindow = ProgressUI(), sibling = ProgressUI()
+        let navigation = UUID()
+        let origin = DecisionOrigin(
+            position: { .plan(navigation, .init(page: "a", block: nil), nil, nil, false) },
+            draftIssue: { nil },
+            available: { _ in true },
+        )
+        var visits = [String]()
+        func decide(_ index: Int, _ action: ProgressAction) async throws {
+            let task = try #require(firstWindow.mark(
+                writer,
+                write: .init(
+                    target: writer.snapshot.files[index]
+                        .target,
+                    action: action,
+                ),
+                origin: origin,
+            ) {
+                visits.append($0.id + ($1 ? " wrap" : ""))
+            })
+            await writer.wait()
+            writer.finish()
+            await task.value
+        }
+        try await decide(1, .review)
+        #expect(visits == ["d"])
+        #expect(sibling.wrap == nil && !sibling.writing)
+        try await decide(3, .skip)
+        #expect(visits == ["d", "a wrap"])
+        #expect(writer.localProgress(source)?.remaining.map(\.id) == ["a"])
+        #expect(writer.localProgress(source)?.counts.contains("2 pending") == true)
+        try await decide(0, .review)
+        #expect(firstWindow.atEnd)
+        #expect(visits == ["d", "a wrap"])
+    }
+
+    enum Interruption: CaseIterable, Sendable {
+        case typed
+        case navigated
+        case leftWindow
+        case reset
+        case offline
+        case failedDraft
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: Interruption.allCases)
+    func interruptedSavesNeverStealTheReader(interruption: Interruption) async throws {
+        let writer = SuspendedDecision(source: plan)
+        let window = ProgressUI()
+        var navigation = UUID()
+        var editor: String?
+        var issue: String?
+        var visits = [String]()
+        let origin = DecisionOrigin(
+            position: { .plan(navigation, .init(page: "b", block: nil), editor, nil, false) },
+            draftIssue: { issue },
+            available: { _ in interruption != .offline },
+        )
+        let task = try #require(window.mark(
+            writer,
+            write: .init(
+                target: writer.snapshot.files[1].target,
+                action: .review,
+            ),
+            origin: origin,
+        ) { file, _ in
+            visits.append(file.id)
+        })
+        await writer.wait()
+        switch interruption {
+            case .typed: editor = "new reply"
+            case .navigated: navigation = UUID()
+            case .leftWindow: window.movement.cancel()
+            case .reset: writer.generation = UUID()
+            case .offline: break
+            case .failedDraft: issue = "Could not save"
+        }
+        writer.finish()
+        await task.value
+        #expect(visits.isEmpty)
+        #expect(writer.localProgress(plan)?.waiting("b") == true)
+        if interruption == .offline {
+            #expect(window.notice?.contains("d is unavailable") == true)
+        }
+    }
+
+    @Test(.timeLimit(
+        .minutes(1),
+    )) func cancellingAMissingDestinationKeepsTheSavedDecision() async throws {
+        let writer = SuspendedDecision(source: plan)
+        let window = ProgressUI()
+        let navigation = UUID()
+        let loading = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        let origin = DecisionOrigin(
+            position: { .plan(navigation, .init(page: "b", block: nil), nil, nil, false) },
+            draftIssue: { nil },
+            available: { _ in
+                loading.continuation.yield(())
+                for await _ in release.stream {
+                    break
+                }
+                return true
+            },
+        )
+        let task = try #require(window.mark(
+            writer,
+            write: .init(
+                target: writer.snapshot.files[1].target,
+                action: .review,
+            ),
+            origin: origin,
+        ) { _, _ in
+            Issue.record("A cancelled jump moved the window")
+        })
+        await writer.wait()
+        writer.finish()
+        for await _ in loading.stream {
+            break
+        }
+        #expect(window.preparing?.id == "d")
+        window.cancelMovement()
+        release.continuation.finish()
+        await task.value
+        #expect(window.preparing == nil)
+        #expect(writer.localProgress(plan)?.waiting("b") == true)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [ProgressState.reviewed, .skipped, .remaining])
+    func refreshWhileLoadingTheNextFileHonorsOnlyTheMatchingDecision(
+        result: ProgressState,
+    ) async throws {
+        let writer = SuspendedDecision(source: plan)
+        let window = ProgressUI()
+        let navigation = UUID()
+        let target = writer.snapshot.files[1].target
+        var visits = [String]()
+        let origin = DecisionOrigin(
+            position: { .plan(navigation, .init(page: "b", block: nil), nil, nil, false) },
+            draftIssue: { nil },
+            available: { _ in
+                // The mini rotates the generation even for an ordinary success.
+                // Its snapshot can beat the download of the next comparison.
+                var files = writer.snapshot.files
+                files[1] = .init(path: "b", target: .init(
+                    review: target.review,
+                    fileID: target.fileID,
+                    fingerprint: target.fingerprint,
+                    generation: UUID(),
+                ), state: result)
+                writer.snapshot = .init(
+                    review: target.review,
+                    version: UUID(),
+                    current: true,
+                    files: files,
+                )
+                return true
+            },
+        )
+        let task = try #require(window.mark(
+            writer,
+            write: .init(target: target, action: .review),
+            origin: origin,
+        ) {
+            file, _ in visits.append(file.id)
+        })
+        await writer.wait()
+        writer.finish()
+        await task.value
+        #expect(visits == (result == .reviewed ? ["d"] : []))
+    }
+
+    @Test func returningToADecidedComparisonKeepsItsOriginalContentsAndPosition() throws {
+        let window = ProgressUI()
+        let files = SuspendedDecision(source: plan).snapshot.files
+        let original = ProgressComparison(before: "before", after: "after", parts: [])
+        window.showComparison(files[0])
+        let reading = try #require(window.displayedComparison)
+        reading.value = original
+        reading.position = .actions
+        window.rememberComparison()
+        window.showComparison(files[1])
+        #expect(window.displayedComparison?.value == nil)
+        window.returnToComparison()
+        #expect(window.comparison == files[0])
+        #expect(window.displayedComparison?.value == original)
+        #expect(window.displayedComparison?.position == .actions)
+        #expect(window.previousComparison == nil)
+    }
+
+    @Test func aPageJumpCanRestoreTheOriginalNamedComparison() throws {
+        let pages = ["a", "b"].map { ReviewDocument(id: $0, path: $0, title: $0, blocks: []) }
+        let content = ReviewContent(digest: "draft", pages: pages, focus: [], assets: [])
+        let display = DisplayedReview(
+            reader: ReaderState(content: content, page: pages[0]),
+            revision: nil,
+        )
+        display.showingChanges = true
+        display.earlier = ReviewRevision(
+            id: "first",
+            title: "First",
+            author: "Owner",
+            explanation: "Initial",
+            digest: "old",
+            created: .distantPast,
+            parents: [],
+            base: nil,
+            order: [],
+        )
+        let bookmark = display.progressSource("plan", association: nil, section: display.section)
+        #expect(bookmark.url == display.link("plan"))
+        #expect(display.progressSource("plan", association: nil, root: true).url != bookmark.url)
+        display.comparisonStart = "decision"
+        let comparison = display.comparison
+        let restore = try #require(display.capturePlanComparison())
+        display.resume("b", nil)
+        #expect(!display.showingChanges)
+        #expect(display.pageID == "b")
+        restore()
+        #expect(display.showingChanges)
+        #expect(display.pageID == "a")
+        #expect(display.comparison === comparison)
+        #expect(display.comparisonStart == "decision")
+    }
+
+    @Test func unresolvedAndRejectedActionsRemainDistinctAndNeverTransfer() {
+        let snapshot = SuspendedDecision(source: plan).snapshot
+        let target = snapshot.files[0].target
+        let obsolete = ProgressTarget(
+            review: plan,
+            fileID: "old-comparison-handle",
+            fingerprint: "changed",
+            generation: target.generation,
+        )
+        let rejected = ProgressWrite(target: obsolete, action: .review)
+        let uncertain = ProgressWrite(target: snapshot.files[1].target, action: .skip)
+        let accepted = ProgressWrite(target: snapshot.files[3].target, action: .review)
+        let progress = LocalProgress(
+            snapshot: snapshot,
+            pending: [rejected, uncertain],
+            problems: [rejected.id: "Changed", uncertain.id: "Retry"],
+            uncertain: [uncertain.id],
+            accepted: [accepted, rejected],
+            paths: [rejected.id: "a"],
+        )
+        #expect(progress.remaining.map(\.id) == ["a"])
+        #expect(progress.status("a")?.contains("Check decision") == true)
+        #expect(progress.status("b")?.contains("Pending") == true)
+        #expect(progress.status("d")?.contains("Awaiting refresh") == true)
+        #expect(progress.counts.contains("1 reviewed"))
+        #expect(progress.next(after: "d")?.wrap == true)
+    }
+}

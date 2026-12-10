@@ -1,5 +1,6 @@
 import MrReviewAPI
 import Observation
+import SFSafeSymbols
 import SwiftUI
 
 @MainActor @Observable final class ReviewComparisonState {
@@ -10,8 +11,116 @@ import SwiftUI
     fileprivate var position: Int?
     fileprivate var foldedPassage: (gap: Int, original: Int)?
     fileprivate var jump: Int?
-    fileprivate var loaded: [String] = []
+    fileprivate struct Edition: Hashable {
+        let before: String
+        let after: String
+        let page: String
+        let section: String?
+    }
+
+    fileprivate var loaded: Edition?
     fileprivate var comparison: ReviewComparison?
+
+    private(set) var navigationID = UUID()
+    fileprivate var requestedRun: Int?
+    fileprivate var headingTarget: HeadingTarget?
+
+    fileprivate struct HeadingTarget: Hashable {
+        let page: String
+        let run: Int
+        let earlier: Bool
+        let block: String
+    }
+
+    func navigate(page: ReviewDocument, heading: ReviewBlock?, in display: DisplayedReview) {
+        navigationID = UUID()
+        let anchor = heading?.anchor ?? heading?.id
+        if display.reader.content.pages.contains(where: { $0.id == page.id }) {
+            display.reader.show(Passage(page: page.id, block: heading?.id))
+        }
+        selected = page.id
+        display.comparisonPage = page.id
+        section = anchor
+        if loaded?.page == page.id, let comparison {
+            reveal(anchor, page: page.id, model: comparison)
+        } else {
+            display.comparisonStart = anchor
+        }
+    }
+
+    fileprivate func reveal(_ anchor: String?, page: String, model: ReviewComparison) {
+        headingTarget = nil
+        foldedPassage = nil
+        let run = anchor.flatMap { key in model.runs.first { $0.contains(key) } }
+        section = run == nil ? nil : anchor
+        requestedRun = run?.id ?? model.runs.first?.id
+        position = requestedRun
+        jump = requestedRun
+        guard let run, let anchor else { return }
+        expanded.insert(run.id)
+        // Several changed headings can share one run. Mount the run first,
+        // then scroll to the precise heading once its view is in the tree.
+        guard run.changed else { return }
+        for earlier in [false, true] {
+            let side = earlier ? run.earlier : run.later
+            if let passage = side
+                .first(where: { $0.block.anchor == anchor || $0.block.id == anchor })
+            {
+                headingTarget = HeadingTarget(
+                    page: page,
+                    run: run.id,
+                    earlier: earlier,
+                    block: passage.block.id,
+                )
+                return
+            }
+        }
+    }
+
+    fileprivate func observed(_ position: Int?, in model: ReviewComparison) {
+        guard requestedRun == nil else { return }
+        guard let position else { section = nil; return }
+        section = model.runs.prefix(position + 1).reversed().lazy.compactMap { run in
+            run.later.compactMap(\.block.anchor).first ?? run.earlier.compactMap(\.block.anchor)
+                .first
+        }.first
+    }
+
+    fileprivate func choose(_ run: ComparisonRun, in model: ReviewComparison) {
+        navigationID = UUID()
+        scrollManually(in: model)
+        expanded.insert(run.id)
+        observed(run.id, in: model)
+        requestedRun = run.id
+        jump = run.id
+    }
+
+    fileprivate func scrollManually(in model: ReviewComparison) {
+        requestedRun = nil
+        jump = nil
+        headingTarget = nil
+        observed(position, in: model)
+    }
+
+    func adjacent(
+        _ direction: Int,
+        pages: [ReviewDocument],
+        page: String,
+    ) -> (ReviewDocument, ReviewBlock?)? {
+        guard let index = pages.firstIndex(where: { $0.id == page }) else { return nil }
+        let current = pages[index]
+        var starts = current.blocks.filter { $0.kind == .heading }.map(Optional.some)
+        if current.blocks.first?.kind != .heading {
+            starts.insert(nil, at: 0)
+        }
+        let here = starts.firstIndex { ($0?.anchor ?? $0?.id) == section } ?? 0
+        if starts.indices.contains(here + direction) {
+            return (current, starts[here + direction])
+        }
+        guard pages.indices.contains(index + direction) else { return nil }
+        let next = pages[index + direction]
+        return (next, direction > 0 ? nil : next.blocks.last { $0.kind == .heading })
+    }
 
     func revealing(
         _ block: String,
@@ -28,9 +137,29 @@ import SwiftUI
         temporary.focused = focused
         temporary.selected = page
         temporary.comparison = model
-        temporary.loaded = [before.digest, after.digest, page, ""]
+        temporary.loaded = Edition(
+            before: before.digest,
+            after: after.digest,
+            page: page,
+            section: nil,
+        )
         temporary.expanded = loaded == temporary.loaded ? expanded : []
         temporary.expanded.insert(row.id)
+        temporary.observed(row.id, in: model)
+        if row.changed {
+            temporary.headingTarget = HeadingTarget(
+                page: page,
+                run: row.id,
+                earlier: earlier,
+                block: block,
+            )
+            let side = earlier ? row.earlier : row.later
+            if let index = side.firstIndex(where: { $0.block.id == block }) {
+                temporary.section = side[...index].last { $0.block.anchor != nil }?.block
+                    .anchor ?? temporary.section
+            }
+        }
+        temporary.requestedRun = row.id
         temporary.position = row.id
         temporary.jump = row.id
         return temporary
@@ -45,7 +174,7 @@ struct ReviewComparisonView: View {
     let loadBefore: FigureLoader
     let loadAfter: FigureLoader
     @Bindable var state: ReviewComparisonState
-    var onPage: (String) -> Void = { _ in }
+    var display: DisplayedReview?
 
     @Environment(\.reviewStyle) private var style
     @Environment(\.discussionReader) private var discussion
@@ -56,14 +185,31 @@ struct ReviewComparisonView: View {
     }
 
     private var active: String {
-        state.selected ?? pageID
+        display?.comparisonPage ?? state.selected ?? pageID
+    }
+
+    private var edition: ReviewComparisonState.Edition {
+        .init(before: before.digest, after: after.digest, page: active, section: section)
     }
 
     private var selection: Binding<String> {
         Binding(get: { active }, set: { id in
-            state.selected = id
-            onPage(id)
+            if let display, let page = pages.first(where: { $0.id == id }) {
+                state.navigate(page: page, heading: nil, in: display)
+            } else {
+                state.selected = id
+            }
         })
+    }
+
+    private var movement: ReviewMovement? {
+        guard let display else { return nil }
+        func action(_ direction: Int) -> (@MainActor () -> Void)? {
+            guard let (page, heading) = state.adjacent(direction, pages: pages, page: active)
+            else { return nil }
+            return { state.navigate(page: page, heading: heading, in: display) }
+        }
+        return ReviewMovement(previous: action(-1), next: action(1))
     }
 
     var body: some View {
@@ -81,8 +227,8 @@ struct ReviewComparisonView: View {
                     Menu {
                         ForEach(changes) { run in
                             Button(changeLabel(run)) {
-                                state.expanded.insert(run.id)
-                                state.jump = run.id
+                                state.choose(run, in: comparison)
+                                discussion?.pendingLink = nil
                             }
                         }
                     } label: {
@@ -92,6 +238,9 @@ struct ReviewComparisonView: View {
                     .accessibilityValue("\(changes.count) on this page")
                     .disabled(changes.isEmpty)
                 }
+                if let movement, movement.previous != nil || movement.next != nil {
+                    ComparedSectionButtons(movement: movement)
+                }
             }
             if let comparison = state.comparison {
                 comparisonBody(comparison)
@@ -99,28 +248,28 @@ struct ReviewComparisonView: View {
                 ProgressView("Comparing revisions")
             }
         }
-        .task(id: [before.digest, after.digest, active, section ?? ""]) {
-            let key = [before.digest, after.digest, active, section ?? ""]
-            guard state.loaded != key else {
-                state.jump = state.position
+        .task(id: edition) {
+            guard !Task.isCancelled else { return }
+            guard state.loaded != edition else {
+                state.jump = state.requestedRun ?? state.position
                 return
             }
-            state.loaded = key
+            state.loaded = edition
             state.comparison = nil
             state.expanded = []
             let next = ReviewComparison(before: before, after: after, pageID: active)
-            let target = active == pageID ? section.flatMap { anchor in
-                next.runs.first { $0.contains(anchor) }?.id
-            } : nil
-            if let target {
-                state.expanded.insert(target)
+            if active == pageID, let section {
+                state.reveal(section, page: active, model: next)
+            } else {
+                state.scrollManually(in: next)
+                state.foldedPassage = nil
+                state.position = nil
+                state.section = nil
             }
-            state.foldedPassage = nil
-            state.jump = target
-            state.position = target
-            state.section = active == pageID ? section : nil
             state.comparison = next
         }
+        .environment(\.changeMovement, movement)
+        .focusedSceneValue(\.reviewThreads, discussion.map { ThreadCommands.plan($0) })
         .onChange(of: pageID) { _, id in state.selected = id }
         .environment(\.openURL, OpenURLAction { _ in .discarded })
     }
@@ -188,6 +337,7 @@ struct ReviewComparisonView: View {
                     ForEach(groups(model.runs, fold: fold)) { group in
                         if group.hidden {
                             Button("Show \(group.ids.count) hidden sections") {
+                                state.scrollManually(in: model)
                                 state.expanded.formUnion(group.ids)
                                 let original = state.foldedPassage
                                 state.position = original?.gap == group.id ? original?
@@ -218,6 +368,12 @@ struct ReviewComparisonView: View {
                                     row: run.id,
                                 ))
                             }.id(group.id)
+                                .task(id: state.jump == nil ? state.headingTarget : nil) {
+                                    guard !Task.isCancelled, state.jump == nil,
+                                          let target = state.headingTarget, target.run == group.id,
+                                          target.page == active else { return }
+                                    proxy.scrollTo(target, anchor: .top)
+                                }
                         }
                     }
                 }
@@ -227,6 +383,13 @@ struct ReviewComparisonView: View {
             }
             .scrollPosition(id: $state.position, anchor: .top)
             .modifier(ReadingScroll())
+            .modifier(ReadingKeys(navigation: state.navigationID))
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    state.scrollManually(in: model)
+                    discussion?.pendingLink = nil
+                }
+            }
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.containerSize.height > 0 && geometry.contentSize.height > 0
             } action: { _, ready in laidOut = ready }
@@ -239,15 +402,14 @@ struct ReviewComparisonView: View {
             }
         }
         .onChange(of: state.position) { _, position in
-            guard let position else { return }
-            state.section = model.runs.prefix(position + 1).reversed().lazy.compactMap { run in
-                (run.later + run.earlier).compactMap(\.block.anchor).last
-            }.first
+            state.observed(position, in: model)
         }
         .toolbar {
             Button(fold ? "Show Entire Comparison" : "Focus Only") {
                 // Keep the current scroll anchor on the collapsed gap that
                 // contains it. Opening the gap restores the same run.
+                state.position = state.requestedRun ?? state.position
+                state.scrollManually(in: model)
                 state.expanded = []
                 if !fold, let previous = state.position {
                     if let gap = groups(model.runs, fold: true)
@@ -447,6 +609,12 @@ private struct ComparisonRow: View {
             Text(passages.isEmpty ? absent : label).font(style.reader.subheading)
             ForEach(passages, id: \.block.id) { passage in
                 Text("Line \(passage.block.line)").font(.caption)
+                    .id(ReviewComparisonState.HeadingTarget(
+                        page: pageID,
+                        run: run.id,
+                        earlier: earlier,
+                        block: passage.block.id,
+                    ))
                 DiscussablePassage(pageID: pageID, block: passage.block, earlierSide: earlier) {
                     if passage.block.assetID != nil {
                         ReviewFigure(block: passage.block, load: load, canvas: canvas) { size in
@@ -468,5 +636,17 @@ private struct ComparisonRow: View {
         .padding(.leading, style.mark.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: style.mark.ruleWidth) }
+    }
+}
+
+private struct ComparedSectionButtons: View {
+    let movement: ReviewMovement
+    var body: some View {
+        Button("Previous section", systemSymbol: .chevronUp) { movement.previous?() }
+            .disabled(movement.previous == nil)
+            .labelStyle(.iconOnly)
+        Button("Next section", systemSymbol: .chevronDown) { movement.next?() }
+            .disabled(movement.next == nil)
+            .labelStyle(.iconOnly)
     }
 }

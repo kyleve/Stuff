@@ -7,6 +7,7 @@ struct PullDetail: View {
     let session: ReviewSession
     let id: PullID
     let pinned: PullDestination?
+    var verifyCurrentBeforeReading = false
     var requiredRegistration: UUID?
     var inboxCode: InboxCodeTarget?
     @State private var revealedInbox = false
@@ -14,6 +15,7 @@ struct PullDetail: View {
     @State private var resumeIntent: UUID?
     @State private var resumeAfterRefresh = false
     @State private var reader: PullReader?
+    @State private var offeredCopy: PullReview?
     @State private var preview: PullReviewStart?
     @State private var changed = false
     @State private var failure: String?
@@ -23,6 +25,7 @@ struct PullDetail: View {
     @State private var opened: UUID?
     @State private var readAt: Date?
     @Environment(\.reviewStyle) private var style
+    @Environment(\.windowLocation) private var location
 
     private var latest: PullSummary? {
         Self.listedSummary(
@@ -67,6 +70,16 @@ struct PullDetail: View {
                     reader: reader,
                     resume: resumeIntent,
                     latest: { resumeAfterRefresh = true; refresh() },
+                ))
+                .modifier(ShowingReview(
+                    generation: session.generation,
+                    awaitingTarget: { reader.awaitingLink },
+                    hideDiscussion: {
+                        guard let code = reader.code, code.presented else { return nil }
+                        code.presented = false
+                        return { code.presented = true }
+                    },
+                    read: { reader.windowLink },
                 ))
                 .id(ObjectIdentifier(reader))
                 .task(id: session.pullRefresh) {
@@ -126,11 +139,19 @@ struct PullDetail: View {
                         "This repository is no longer enabled. Check the library on the mini.")
                 } actions: {
                     Button("Retry") { request = UUID() }
+                    if let offeredCopy, permits(offeredCopy.repository.registration) {
+                        Text(offeredCopy.metadata.issue ?? "Saved comparison")
+                        Button("Read saved comparison") {
+                            guard permits(offeredCopy.repository.registration) else { return }
+                            reader = makeReader(offeredCopy, nil)
+                            self.offeredCopy = nil
+                        }
+                    }
                     if pinned != nil {
                         Button("Open current comparison") { refresh() }
                     }
                     Link("Open on GitHub", destination: id.url)
-                }
+                }.onAppear { location?.pending = nil }
             }
         }
         .navigationTitle("#\(id.number)")
@@ -199,16 +220,27 @@ struct PullDetail: View {
         failure = nil
         let target = current ? nil : pinned
         preview = nil
+        offeredCopy = nil
         if reader == nil, !current,
            let saved = try? await session.savedPullReview(id, pinned: target),
            permits(saved.repository.registration)
         {
             guard !Task.isCancelled, token == request else { return }
-            resumeIntent = resumeOnOpen
-            reader = makeReader(saved, target)
+            if verifyCurrentBeforeReading {
+                // A general chat link promises the current PR. Let the owner
+                // opt into a dated copy if the mini cannot verify it.
+                offeredCopy = saved
+            } else {
+                resumeIntent = resumeOnOpen
+                reader = makeReader(saved, target)
+            }
         }
         do {
-            let value = try await session.pullReview(id, pinned: target) { start in
+            let value = try await session.pullReview(
+                id,
+                pinned: target,
+                fresh: verifyCurrentBeforeReading || current,
+            ) { start in
                 guard !Task.isCancelled, token == request, reader == nil,
                       permits(start.repository.registration) else { return }
                 preview = start
@@ -216,6 +248,7 @@ struct PullDetail: View {
             guard !Task.isCancelled, token == request else { return }
             guard permits(value.repository.registration) else { throw InboxRouteError.missing }
             preview = nil
+            offeredCopy = nil
             if let reader, !reader.update(value) {
                 // The owner may already be typing in the saved comparison.
                 // Only an explicit switch can replace it.
@@ -240,6 +273,12 @@ struct PullDetail: View {
             readAt = Date()
         } catch {
             guard !Task.isCancelled, token == request else { return }
+            if offeredCopy != nil {
+                preview = nil
+            }
+            if !(error is URLError) {
+                offeredCopy = nil
+            }
             failure =
                 "Check that \(id.repository) is enabled on the mini and this comparison is available. " +
                 explanation(error)

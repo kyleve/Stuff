@@ -4,44 +4,77 @@ import SwiftUI
 
 struct PullFileList: View {
     let reader: PullReader
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
+    let query: String
+    let select: NavigatorSelection
+    @Environment(\.libraryNavigation) private var navigation
+
+    private var files: [PullFile] {
+        reader.review.diff.files.filter {
+            query.isEmpty || $0.path.localizedCaseInsensitiveContains(query)
+                || $0.old?.path.localizedCaseInsensitiveContains(query) == true
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            List(reader.review.diff.files
-                .filter {
-                    query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) || $0.old?.path
-                        .localizedCaseInsensitiveContains(query) == true
-                }) { file in
-                    Button {
-                        reader.filesOpen = false
-                        reader.go(reader.destination(file.id))
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: file.path)
-                            if let old = file.old?.path, old != file.path {
-                                Text("From \(old)")
-                            }
-                            if let result = reader.classification(file.id) {
-                                Text(result.settings ? "Review settings" : result.level.rawValue
-                                    .capitalized)
-                                    .font(.subheadline.bold())
-                            } else if reader.ruleFailures[file.id] != nil {
-                                Text("Rules unavailable")
-                            }
+        let selected = reader.review.diff.files.dropFirst(reader.current).first?.id
+        ScrollViewReader { proxy in
+            List {
+                NavigatorProgress(select: select)
+                if !reader.review.plans.isEmpty {
+                    Section("Plans") {
+                        PullPlans(reader: reader) { target in
+                            select { navigation?.path.append(.plan(target)) }
                         }
                     }
-                    .task(id: reader.usingRules) { await reader.readRules(file.id) }
                 }
-                .searchable(text: $query, prompt: "Find a changed file")
-                .navigationTitle("Changed files")
-                .toolbar { Button("Done") { dismiss() } }
+                Section("Changed files") {
+                    ForEach(files) { file in
+                        Button {
+                            select { reader.go(reader.destination(file.id)) }
+                        } label: {
+                            FileDestination(
+                                reader: reader,
+                                file: file,
+                                selected: selected == file.id,
+                            )
+                        }
+                        .id(file.id)
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            // Scrolling the diff follows its file in this list. Only a deliberate
+            // button action can move the reader in the other direction.
+            .onChange(of: selected, initial: true) { old, selected in
+                guard let selected, old != selected || reader.current > 0 else { return }
+                proxy.scrollTo(selected)
+            }
+        }
+    }
+}
+
+private struct FileDestination: View {
+    let reader: PullReader
+    let file: PullFile
+    let selected: Bool
+
+    var body: some View {
+        NavigatorDestination(title: file.path, id: file.id, selected: selected) {
+            if let old = file.old?.path, old != file.path {
+                Text("From \(old)")
+            }
+            if let result = reader.classification(file.id) {
+                Text(result.settings ? "Review settings" : result.level.rawValue.capitalized)
+                    .font(.subheadline.bold())
+            } else if reader.ruleFailures[file.id] != nil {
+                Text("Rules unavailable")
+            }
         }
     }
 }
 
 struct PullFileHeader: View {
+    @Environment(\.localProgress) private var localProgress
     @Environment(\.progressCommands) private var commands
     @Environment(\.reviewProgress) private var progress
     let reader: PullReader
@@ -70,8 +103,9 @@ struct PullFileHeader: View {
                 Label("Review settings · Always visible", systemSymbol: .gearshape)
             }
             if let commands, let item = progress?.files.first(where: { $0.id == file.id }) {
-                Menu(item.statusLabel) { commands.actions(item) }
-                    .accessibilityLabel("File progress · " + item.statusLabel)
+                let status = localProgress?.status(file.id) ?? item.statusLabel
+                Menu(status) { commands.actions(item) }
+                    .accessibilityLabel("File progress · " + status)
                 if let message = item.issue ?? item.reason {
                     Text(verbatim: message).font(.subheadline)
                 }

@@ -26,9 +26,11 @@ struct ReviewDetail: View {
         ))
     }
 
+    @Environment(\.windowLocation) private var location
     @State private var resumeIntent: UUID?
     @State private var resumeAfterRefresh = false
     @State private var draftAtSelection: String?
+    @State private var received: ReviewNavigation.Request?
 
     private struct Load: Hashable {
         let selection: UUID?
@@ -46,11 +48,24 @@ struct ReviewDetail: View {
                     .modifier(ProgressControls.plan(
                         session: session,
                         display: display,
+                        discussion: discussion,
                         id: summary.id,
                         association: discussion.association,
                         resume: resumeIntent,
                         latest: { resumeAfterRefresh = true; model.choose(nil, refreshDraft: true)
                         },
+                    ))
+                    .modifier(ShowingReview(
+                        generation: session.generation,
+                        awaitingTarget: { [discussion] in
+                            discussion.pendingLink != nil && discussion.loadError == nil
+                        },
+                        hideDiscussion: { [discussion] in
+                            guard discussion.presented else { return nil }
+                            discussion.presented = false
+                            return { discussion.presented = true }
+                        },
+                        read: { [discussion] in display.windowLink(discussion) },
                     ))
                     .id(ObjectIdentifier(display))
                     .toolbar {
@@ -83,6 +98,7 @@ struct ReviewDetail: View {
                         }
                     }
                 }
+                .onAppear { location?.pending = nil }
             } else {
                 ProgressView("Opening plan")
             }
@@ -94,6 +110,10 @@ struct ReviewDetail: View {
             }
         }
         .onChange(of: navigation.request, initial: true) { _, request in
+            // Back can mount the same detail again. Keep the current revision,
+            // section and composer instead of replaying its original link.
+            guard model.requested == nil || received != request else { return }
+            received = request
             model.versionsOpen = false
             let link = request?.target
             model.requested = .init(revision: link?.revision, base: link?.from, link: link)
@@ -106,7 +126,11 @@ struct ReviewDetail: View {
             issue: summary.historyIssue,
         )) {
             let selection = model.pending
-            if selection?.refreshDraft == true {
+            let link = selection?.link
+            if selection?
+                .refreshDraft == true ||
+                (link != nil && link?.digest == nil && link?.revision == nil)
+            {
                 await session.refresh()
             }
             guard !Task.isCancelled else { return }
@@ -119,7 +143,14 @@ struct ReviewDetail: View {
             guard !Task.isCancelled, let selection,
                   model.pending?.nonce == selection.nonce else { return }
             await model.load(selection) { revision, allowOlder in
-                try await session.read(summary.id, allowOlderCopy: allowOlder, revision: revision)
+                if revision == nil, let digest = selection.link?.digest {
+                    return try await session.linkedDraft(summary.id, digest: digest)
+                }
+                return try await session.read(
+                    summary.id,
+                    allowOlderCopy: allowOlder,
+                    revision: revision,
+                )
             }
             if !Task.isCancelled, model.problem == nil {
                 resumeIntent = resumeAfterRefresh ? UUID() : navigation.resumeOnOpen
@@ -159,13 +190,9 @@ struct ReviewDetail: View {
                 loadBefore: loader(before, revision: earlier),
                 loadAfter: loader(display.reader.content, revision: display.revision),
                 state: display.comparison,
-            ) { page in
-                display.comparisonPage = page
-                display.comparisonStart = nil
-                if display.reader.content.pages.contains(where: { $0.id == page }) {
-                    display.reader.show(Passage(page: page, block: nil))
-                }
-            }
+                display: display,
+            )
+            .modifier(PlanNavigator(reader: display.reader, comparison: display))
             .navigationTitle("Changes")
             .navigationBarTitleDisplayMode(.inline)
         } else {
@@ -201,9 +228,6 @@ struct ReviewDetail: View {
             if let issue = model.problem ?? model.historyProblem ?? summary.issue {
                 Text(issue).font(.footnote)
                 Button("Retry", action: retry)
-            }
-            if display.drift {
-                Text("The draft differs from the linked version.").font(.footnote)
             }
             if (display.revision == nil ? display.reader.content.digest : draftAtSelection) !=
                 summary.digest

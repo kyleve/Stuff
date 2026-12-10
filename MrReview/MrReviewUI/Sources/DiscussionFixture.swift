@@ -237,6 +237,7 @@
     struct DiscussionPreview: View {
         let wide: Bool
         @State private var reader = DiscussionFixture().reader()
+        @State private var columns = ReviewColumns()
 
         var body: some View {
             Group {
@@ -245,6 +246,7 @@
                         ReaderView(reader: display.reader) { _ in Data() }
                             .modifier(DiscussionMargin(reader: reader))
                     }
+                    .modifier(ReviewInspector(columns: columns))
                 } else {
                     DiscussionPanel(reader: reader)
                 }

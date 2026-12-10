@@ -121,11 +121,26 @@ final class ReaderState {
         let id = UUID()
     }
 
-    // SwiftUI publishes visible IDs while the first layout is still measuring.
-    // Keep a requested destination independent of that observation until the
-    // scroll container has real bounds, including on a cold link launch.
+    /// SwiftUI publishes visible IDs while the first layout is still measuring.
+    /// Keep a requested destination independent of that observation until the
+    /// scroll container has real bounds, including on a cold link launch.
     private(set) var scrollRequest: ScrollRequest?
-    var top: String?
+    // A short last section may never reach the top edge. Keep the requested
+    // passage for stepping, Back and links until the reviewer scrolls.
+    var viewport: String?
+    private var requestedBlock: String?
+    var top: String? {
+        get { requestedBlock ?? viewport }
+        set {
+            requestedBlock = newValue
+            viewport = newValue
+        }
+    }
+
+    func beganScrolling() {
+        requestedBlock = nil
+        scrollRequest = nil
+    }
 
     private func requestScroll() {
         scrollRequest = top.map { ScrollRequest(block: $0) }

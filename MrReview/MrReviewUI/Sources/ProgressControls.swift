@@ -9,16 +9,28 @@ struct ProgressControls: ViewModifier {
     let navigationID: UUID
     let location: ProgressReview?
     let folded: (String) -> Int?
+    let origin: DecisionOrigin
     let jump: (String, ProgressReview?) -> Void
     let resume: UUID?
     let latest: () -> Void
     @State private var model = ProgressUI()
     @State private var resumed: UUID?
     @Environment(\.scenePhase) private var scene
+    @Environment(\.appearsActive) private var active
+
+    @Environment(\.openURL) private var openURL
+
+    private var snapshot: ProgressSnapshot? {
+        session.savedProgress(model.snapshot?.review ?? source)
+    }
+
+    private var local: LocalProgress? {
+        snapshot.map { LocalProgress(snapshot: $0, session: session) }
+    }
 
     private var current: ProgressFile? {
         guard let id = location?.file else { return nil }
-        return model.snapshot?.files.first { $0.id == id && !$0.withdrawn }
+        return snapshot?.files.first { $0.id == id && !$0.withdrawn }
     }
 
     private var pending: [ProgressWrite] {
@@ -34,6 +46,9 @@ struct ProgressControls: ViewModifier {
         {
             return "A saved progress change needs attention"
         }
+        if model.atEnd, let local, local.remaining.isEmpty {
+            return local.counts + " · Check discussions before sign-off"
+        }
         if case .interrupted = session
             .connection
         {
@@ -46,56 +61,84 @@ struct ProgressControls: ViewModifier {
         }) {
             return "Progress waiting to sync"
         }
+        if local?
+            .awaitingRefresh ==
+            true
+        {
+            return "Decision accepted · Refresh progress for updated totals"
+        }
         return nil
     }
 
     func body(content: Content) -> some View {
         @Bindable var model = model
+        let local = local
+        let commands = commands
+        let decisions = decisions
         content
-            .onChange(of: navigationID) { model.position.moved = true }
-            .environment(\.reviewProgress, model.snapshot)
+            .onChange(of: navigationID) { model.position.moved = true; model.cancelMovement() }
+            .onChange(of: scene) { model.cancelMovement() }
+            .onChange(of: active) {
+                if !active {
+                    model.cancelMovement()
+                }
+            }
+            .onChange(of: model.visible) { model.cancelMovement() }
+            .onChange(of: model.comparison?.target) { model.cancelMovement() }
+            .onDisappear { model.cancelMovement() }
+            .environment(\.reviewProgress, snapshot)
+            .environment(\.localProgress, local)
             .environment(\.progressCommands, commands)
+            .focusedSceneValue(\.reviewDecisions, decisions)
             .toolbar {
                 Menu {
-                    if let snapshot = model.snapshot {
-                        Section(snapshot.counts) {
+                    if let local {
+                        Section(local.counts) {
                             if let current {
                                 commands.actions(current)
                             }
-                            if let undo = snapshot.undo {
-                                Button("Undo last decision") { model.mark(
-                                    session,
-                                    target: undo,
-                                    action: .undo,
-                                ) }
+                            if let undo = decisions
+                                .undo
+                            {
+                                Button(undo.title, action: undo.perform)
                             }
                         }.disabled(model.writing)
                         Button("Resume review") { resumeLatest() }
-                        Button("Next remaining") { next(snapshot) }
-                            .disabled(snapshot.remaining.isEmpty)
+                        Button("Next remaining") { decisions.next?.perform() }
+                            .disabled(decisions.next == nil)
+                    }
+                    if let restore = model.returnToPlanChanges {
+                        Button("Return to plan changes") {
+                            model.returnToPlanChanges = nil
+                            restore()
+                        }
+                    }
+                    if let previous = model.previousComparison {
+                        Button("Return to comparison for " + previous.file.path) {
+                            model.returnToComparison()
+                        }
                     }
                     Button("Progress and saved positions") { model.visible = true }
                 } label: {
                     Label("Review progress", systemSymbol: .checkmarkCircle)
-                }.accessibilityValue(model.snapshot?.counts ?? "Unavailable")
+                }.accessibilityValue(local?.counts ?? "Unavailable")
             }
             .safeAreaInset(edge: .bottom) {
-                if let banner {
+                if let file = model.preparing {
+                    Button("Opening " + file.path + " · Cancel jump") { model.cancelMovement() }
+                } else if let banner {
                     Button(banner) {
                         model.visible = true
                     }.font(.caption)
                 }
             }
             .sheet(isPresented: $model.visible, onDismiss: { model.comparison = nil }) { panel }
-            .confirmationDialog("Wrap to the first remaining item?", isPresented: Binding(
-                get: { model.wrap != nil },
-                set: {
-                    if !$0 {
-                        model.wrap = nil
-                    }
-                },
-            ), presenting: model.wrap) { file in
-                Button("Open " + file.path) { open(file) }
+            .confirmationDialog(
+                "Wrap to the first remaining item?",
+                isPresented: $model.wrapOnReader,
+                presenting: model.wrap,
+            ) { file in
+                Button("Open " + file.path) { openIfRemaining(file) }
             }
             .task(id: Refresh(version: session.progressRefresh, intent: resume)) {
                 // Even if the PR hash stayed put, another device may have
@@ -107,7 +150,7 @@ struct ProgressControls: ViewModifier {
                 guard model.problem == nil, let snapshot = model.snapshot else { return }
                 if snapshot.current {
                     // Keep the summary above a completely untouched patch.
-                    if !snapshot.isFresh {
+                    if !snapshot.isFresh || self.local?.hasDecisions == true {
                         resumeReview(snapshot)
                     }
                 } else {
@@ -174,8 +217,8 @@ struct ProgressControls: ViewModifier {
     }
 
     private var canVisit: Bool {
-        scene == .active && !model.visible && (resume == nil || resume == resumed) && model
-            .snapshot?.current == true
+        scene == .active && !model.visible && (resume == nil || resume == resumed) && snapshot?
+            .current == true
     }
 
     private struct Refresh: Hashable {
@@ -196,8 +239,79 @@ struct ProgressControls: ViewModifier {
             model: model,
             page: source.page,
             folded: folded,
+            local: local,
+            decide: decide,
             showComparison: showComparison,
         )
+    }
+
+    private var decisions: ReviewDecisions {
+        let item = model.comparison ?? current
+        let unlocked = !model.writing && !model.visible
+        var undo: ReviewDecisionCommand?
+        if unlocked, let target = snapshot?.undo, local?.hasDecisions == false {
+            undo = .init(title: "Undo last decision") { decide(target, .undo) }
+        }
+        var next: ReviewDecisionCommand?
+        if unlocked, let destination = local?.next(after: current?.id) {
+            next = .init(title: "Next remaining") { advance(destination.file, destination.wrap) }
+        }
+        return .init(
+            mark: unlocked ? item.flatMap(commands.mark) : nil,
+            skip: unlocked ? item.flatMap(commands.skip) : nil,
+            next: next,
+            undo: undo,
+        )
+    }
+
+    private func decide(_ target: ProgressTarget, _ action: ProgressAction) {
+        model.mark(
+            session,
+            write: .init(target: target, action: action),
+            origin: origin,
+            advance: advance,
+        )
+    }
+
+    private func openInWindow(_ url: URL) {
+        model.visible = false
+        openURL(url)
+    }
+
+    private func findCurrent(_ write: ProgressWrite) {
+        guard case let .pull(pin) = write.target.review else {
+            openInWindow(write.target.currentReviewURL)
+            return
+        }
+        let epoch = session.generation
+        let position = origin.position()
+        Task {
+            do {
+                let latest = try await session.currentComparison(pin.id)
+                guard latest.registration == pin.registration
+                else { throw ReviewClientError.changed }
+                let rows = try await session.progress(.pull(latest))
+                guard model.visible, model.comparison == nil, session.generation == epoch,
+                      position == origin.position() else { return }
+                guard let file = rows.locate(
+                          write.target,
+                          previousPath: session.decisionPaths[write.id],
+                      ),
+                      !file.withdrawn
+                else {
+                    model.notice = "This path moved, disappeared or has more than one match. Open the current review to find it."
+                    return
+                }
+                openInWindow(PullDestination(
+                    id: latest.id,
+                    registration: latest.registration,
+                    comparison: latest.comparison,
+                    fileID: file.id,
+                    side: nil,
+                    lines: nil,
+                ).url)
+            } catch { model.notice = explanation(error) }
+        }
     }
 
     private var panel: some View {
@@ -213,7 +327,21 @@ struct ProgressControls: ViewModifier {
                 }
                 ForEach(pending) { write in
                     if let issue = session.progressIssues[write.id] {
-                        Text(issue + " · " + write.target.fileID)
+                        Text(issue + " · " +
+                            (session.decisionPaths[write.id] ?? local?.file(write.target.fileID)?
+                                .path ?? write.target.fileID))
+                        if write.isDecision {
+                            if let file = snapshot?.locate(
+                                write.target,
+                                previousPath: session.decisionPaths[write.id],
+                            ) {
+                                Button("Inspect " + file.path) { open(file) }
+                            }
+                            Button("Find in current review") { findCurrent(write) }
+                            Button("Open current review") {
+                                openInWindow(write.target.currentReviewURL)
+                            }
+                        }
                         Button("Retry") {
                             Task {
                                 do { try await session.retryProgress(write.id) }
@@ -230,20 +358,24 @@ struct ProgressControls: ViewModifier {
                             }
                         }
                     } else {
-                        Text("Waiting for the mini · \(write.target.fileID)")
+                        Text(
+                            "Waiting for the mini · \(session.decisionPaths[write.id] ?? local?.file(write.target.fileID)?.path ?? write.target.fileID)",
+                        )
                     }
                 }
                 Button("Refresh progress") { Task { await model.refresh(session, source: source) } }
-                if let snapshot = model.snapshot {
-                    Section(snapshot.counts) {
-                        if snapshot.remaining
-                            .isEmpty
-                        {
-                            Text("No remaining files. Discussion and sign-off are separate.")
+                if let snapshot, let local {
+                    Section(local.counts) {
+                        if local.remaining.isEmpty {
+                            Text(local.hasDecisions
+                                ? "Waiting for confirmation or updated totals. Discussion and sign-off are separate."
+                                : "Nothing left to read. Discussion and sign-off are separate.")
                         }
                         Toggle("Remaining only", isOn: $model.remainingOnly)
-                        ForEach(model.remainingOnly ? snapshot.remaining : snapshot.files) { file in
-                            DisclosureGroup(file.path + " · " + file.statusLabel) {
+                        ForEach(model.remainingOnly ? local.remaining : snapshot.files) { file in
+                            DisclosureGroup(file
+                                .path + " · " + (local.status(file.id) ?? file.statusLabel))
+                            {
                                 Button(file
                                     .preferComparison ? "Open changes since review" : "Open")
                                 {
@@ -261,10 +393,9 @@ struct ProgressControls: ViewModifier {
                         if let earlier = model.startingBookmark,
                            !snapshot.bookmarks.contains(earlier)
                         {
-                            Link(
-                                "Original position when this review opened",
-                                destination: earlier.location.url,
-                            )
+                            Button("Original position when this review opened") {
+                                openInWindow(earlier.location.url)
+                            }
                         }
                         ForEach(snapshot.bookmarks) { bookmark in
                             if let id = bookmark.restoredFileID {
@@ -276,34 +407,68 @@ struct ProgressControls: ViewModifier {
                                 Text(bookmark
                                     .deviceName +
                                     " · This file changed. Its earlier position cannot be restored here.")
-                                Link("Open original position", destination: bookmark.location.url)
+                                Button("Open original position") {
+                                    openInWindow(bookmark.location.url)
+                                }
                             }
                         }
                     }
                 }
             }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    model.cancelMovement()
+                }
+            }
             .navigationDestination(item: $model.comparison) { file in
-                ProgressChanges(session: session, file: file, open: {
-                    model.comparison = nil
-                    model.visible = false
-                    move(file.id, nil)
-                }, actions: {
-                    if let fresh = model.snapshot?.files
-                        .first(where: { $0.target == file.target })
-                    {
-                        commands.actions(fresh)
-                    } else {
-                        Text("This item changed. Return to progress to inspect its latest state.")
+                if let reading = model.displayedComparison, reading.file.target == file.target {
+                    ProgressChanges(
+                        session: session,
+                        reading: reading,
+                        open: {
+                            model.comparison = nil
+                            model.visible = false
+                            move(file.id, nil)
+                        },
+                        actions: {
+                            if let fresh = snapshot?.files
+                                .first(where: { $0.target == file.target })
+                            {
+                                commands.actions(fresh)
+                            } else {
+                                Text(
+                                    "This item changed. Return to progress to inspect its latest state.",
+                                )
+                            }
+                        },
+                    )
+                    .id(file.target)
+                    .onScrollPhaseChange { _, phase in
+                        if phase == .interacting {
+                            model.cancelMovement()
+                        }
                     }
-                })
-                .task(id: file.target) {
-                    if scene == .active {
-                        model.visit(session, file: file)
+                    .task(id: file.target) {
+                        if scene == .active {
+                            model.visit(session, file: file)
+                        }
                     }
                 }
             }
             .navigationTitle("Review progress")
             .toolbar { Button("Done") { model.visible = false } }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let file = model.preparing {
+                Button("Opening " + file.path + " · Cancel jump") { model.cancelMovement() }
+            }
+        }
+        .confirmationDialog(
+            "Wrap to the first remaining item?",
+            isPresented: $model.wrapInPanel,
+            presenting: model.wrap,
+        ) { file in
+            Button("Open " + file.path) { openIfRemaining(file) }
         }
     }
 
@@ -316,6 +481,17 @@ struct ProgressControls: ViewModifier {
         if let bookmark, bookmark.restoredFileID == nil {
             model.notice = "The file at your last position changed. Its earlier link is under Last positions."
         }
+        if let local, local.hasDecisions {
+            guard let first = local.remaining.first else { model.visible = true; return }
+            if let bookmark,
+               bookmark.restoredFileID == first.id
+            {
+                move(first.id, bookmark.location)
+            } else {
+                open(first)
+            }
+            return
+        }
         switch snapshot.resume(from: bookmark) {
             case let .place(id, location): move(id, location)
             case let .remaining(file): open(file)
@@ -324,22 +500,32 @@ struct ProgressControls: ViewModifier {
     }
 
     private func move(_ id: String, _ place: ProgressReview?) {
+        if let restore = origin.capturePlanComparison?() {
+            model.returnToPlanChanges = restore
+        }
         model.awaitingFile = current?.id == id ? nil : id
         jump(id, place)
     }
 
-    private func next(_ snapshot: ProgressSnapshot) {
-        guard let next = snapshot.next(after: current?.id) else { return }
-        if next.wrap {
-            model.wrap = next.file
+    private func advance(_ file: ProgressFile, _ wrap: Bool) {
+        if wrap {
+            model.wrap = file
         } else {
-            open(next.file)
+            openIfRemaining(file)
         }
     }
 
+    private func openIfRemaining(_ file: ProgressFile) {
+        guard let fresh = local?.remaining.first(where: { $0.target == file.target }) else {
+            model.notice = "The next item changed. Check Review progress."
+            return
+        }
+        model.rememberComparison()
+        open(fresh)
+    }
+
     private func showComparison(_ file: ProgressFile) {
-        model.visible = true
-        model.comparison = file
+        model.showComparison(file)
     }
 
     private func open(_ file: ProgressFile) {
@@ -358,6 +544,7 @@ struct ReadingScroll: ViewModifier {
     func body(content: Content) -> some View {
         content.onScrollPhaseChange { _, phase in
             if phase == .interacting {
+                commands?.model.cancelMovement()
                 commands?.model.position.moved = true
             }
         }
@@ -373,7 +560,29 @@ extension EnvironmentValues {
     let model: ProgressUI
     let page: Bool
     let folded: (String) -> Int?
+    let local: LocalProgress?
+    let decide: (ProgressTarget, ProgressAction) -> Void
     let showComparison: (ProgressFile) -> Void
+
+    private func enabled(_ file: ProgressFile) -> Bool {
+        file.editable && file.state == .remaining && file.issue == nil && !model.writing &&
+            local?.waiting(file.id) == false
+    }
+
+    func mark(_ file: ProgressFile) -> ReviewDecisionCommand? {
+        guard enabled(file) else { return nil }
+        return .init(title: file.decisionTitle(page: page, folded: folded(file.id))) {
+            decide(file.target, file.withdrawn ? .acknowledge : .review)
+        }
+    }
+
+    func skip(_ file: ProgressFile) -> ReviewDecisionCommand? {
+        guard !file.withdrawn, enabled(file) else { return nil }
+        return .init(title: file.skipTitle(page: page, folded: folded(file.id))) { decide(
+            file.target,
+            .skip,
+        ) }
+    }
 
     @ViewBuilder func actions(_ file: ProgressFile) -> some View {
         if let issue = file.issue {
@@ -382,34 +591,41 @@ extension EnvironmentValues {
         if let reason = file.reason {
             Text(verbatim: reason)
         }
-        if file.editable {
+        if local?.waiting(file.id) == true {
+            Text(local?.status(file.id) ?? "Waiting for the mini")
+        } else if file.editable {
             if file.state == .remaining {
-                Button(file.decisionTitle(page: page, folded: folded(file.id))) {
-                    model.mark(
-                        session,
-                        target: file.target,
-                        action: file.withdrawn ? .acknowledge : .review,
-                    )
-                }.disabled(file.issue != nil || model.writing)
+                let mark = mark(file)
+                Button(file.decisionTitle(page: page, folded: folded(file.id))) { mark?.perform() }
+                    .disabled(mark == nil)
                 if !file.withdrawn {
-                    Button(page ? "Skip page" : "Skip file") { model.mark(
-                        session,
-                        target: file.target,
-                        action: .skip,
-                    ) }
-                    .disabled(file.issue != nil || model.writing)
+                    let skip = skip(file)
+                    Button(file.skipTitle(page: page, folded: folded(file.id))) { skip?.perform() }
+                        .disabled(skip == nil)
                 }
             } else {
-                Button("Mark unreviewed") {
-                    model.mark(session, target: file.target, action: .reset)
-                }
-                .disabled(model.writing)
+                Button("Mark unreviewed") { decide(file.target, .reset) }
+                    .disabled(model.writing)
             }
         } else {
             Text("Historical view · Open the latest version to decide")
         }
         if file.canCompare, model.comparison == nil {
             Button("Compare with my last decision") { showComparison(file) }
+        }
+    }
+}
+
+extension ProgressTarget {
+    fileprivate var currentReviewURL: URL {
+        switch review {
+            case let .pull(destination): destination.id.appURL
+            case let .plan(destination):
+                ReviewDestination(
+                    reviewID: destination.reviewID,
+                    pageID: fileID,
+                    association: destination.association,
+                ).url
         }
     }
 }

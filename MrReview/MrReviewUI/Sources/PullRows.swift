@@ -94,6 +94,7 @@ struct PullRow: Identifiable {
 struct PullProjection {
     let rows: [PullRow]
     let total: Int
+    let changes: [ChangeStop]
     let hunks: Int
     let missing: [String]
     let jump: PullPosition?
@@ -110,6 +111,7 @@ struct PullProjection {
         revealed: Set<PullPosition> = [],
     ) {
         var all = PullRow.aligned(patch, split: split)
+        changes = ChangeStop.stops(in: all)
         total = all.count
         hunks = all.last?.hunk ?? 0
         var missing: [String] = []

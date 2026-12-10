@@ -105,12 +105,15 @@ final class DisplayedReview {
     var comparison = ReviewComparisonState()
     var comparisonPage: String
     var comparisonStart: String?
-    var drift = false
 
     init(reader: ReaderState, revision: ReviewRevision?) {
         self.reader = reader
         self.revision = revision
         comparisonPage = reader.page.id
+    }
+
+    var navigationID: UUID {
+        showingChanges ? comparison.navigationID : reader.navigationID
     }
 
     var pageID: String {
@@ -119,7 +122,7 @@ final class DisplayedReview {
 
     var section: String? {
         if showingChanges {
-            return comparison.section ?? comparisonStart
+            return comparison.section
         }
         guard let top = reader.top,
               let index = reader.page.blocks.firstIndex(where: { $0.id == top }) else { return nil }
@@ -280,7 +283,9 @@ final class ReviewDetailModel {
                     reader.toggleFocus()
                 }
                 if let link = selection.link {
-                    current.drift = link.digest.map { $0 != content.digest } ?? false
+                    if let expected = link.digest, expected != content.digest {
+                        throw ReviewClientError.changed
+                    }
                     if earlier == nil || content.pages.contains(where: { $0.id == link.pageID }) {
                         reader.open(page: link.pageID, section: link.section)
                     }
@@ -298,6 +303,7 @@ final class ReviewDetailModel {
                 current.comparisonPage = page
                 current.comparisonStart = section
                 current.comparison = ReviewComparisonState()
+                current.comparison.section = section
                 current.showingChanges = true
             }
             displayed = current

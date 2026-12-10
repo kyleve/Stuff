@@ -7,33 +7,67 @@ struct PullFeed: View {
     let patch: @MainActor (String, Int) async throws -> PullPatch
     let image: @MainActor (String, PullSide) async throws -> Data
     @Environment(\.reviewStyle) private var style
+    @Environment(\.reviewColumns) private var columns
+    @State private var reflowAnchor: PullPosition?
     @State private var wide = false
-    @State private var ready = false
+    private struct JumpLayout: Equatable {
+        let id: UUID
+        let size: CGSize
+    }
+
+    @State private var laidOutSize: CGSize = .zero
+    @State private var jump: Task<Void, Never>?
+
+    private var movement: ReviewMovement {
+        func action(_ direction: Int) -> (@MainActor () -> Void)? {
+            guard reader.canStep(direction) else { return nil }
+            return {
+                jump?.cancel()
+                jump = Task { await reader.step(direction, patch: patch) }
+            }
+        }
+        return ReviewMovement(previous: action(-1), next: action(1))
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     PullHeader(reader: reader).id(PullPosition(file: ""))
-                        .atTop { reader.top = .init(file: "") }
+                        .readingPosition(.init(file: ""), reader: reader)
                     ForEach(reader.entries) { entry in
                         VStack(alignment: .leading, spacing: 0) {
                             section(entry)
                         }
                         .id(entry.id)
-                        .atTop { reader.top = entry.id }
+                        .readingPosition(entry.id, reader: reader)
                     }
                 }
                 .scrollTargetLayout()
             }
+            // Let the scroll view keep its leading row through text reflow.
+            // Its estimate can lag on long jumps. Geometry reports the actual
+            // reading position to links, shortcuts and bookmarks.
+            .scrollPosition(id: $reflowAnchor, anchor: .top)
             .modifier(ReadingScroll())
-            .onScrollGeometryChange(for: Bool.self) {
-                $0.containerSize.height > 0 && $0.contentSize.height > 0
-            } action: { _, value in ready = value }
-            .task(id: ready ? reader.scroll?.id : nil) {
-                guard ready, let request = reader.scroll else { return }
+            .modifier(ReadingKeys(navigation: reader.navigationID))
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    jump?.cancel()
+                    reader.leaveLinkedPosition()
+                }
+            }
+            .onScrollGeometryChange(for: CGSize.self) {
+                $0.containerSize.height > 0 ? $0.contentSize : .zero
+            } action: { _, size in laidOutSize = size }
+            .task(id: reader.scroll.map { JumpLayout(id: $0.id, size: laidOutSize) }) {
+                guard laidOutSize.height > 0, !Task.isCancelled,
+                      let request = reader.scroll else { return }
+                // Retry on actual layout changes until geometry confirms the
+                // destination. A lazy stack can still have the old patch height.
+                reflowAnchor = request.position
                 proxy.scrollTo(request.position, anchor: .top)
-                reader.scroll = nil
+                reader.scrolled(request)
             }
         }
         .onGeometryChange(for: Bool.self) { [threshold = style.diff.minimumSplitWidth] in
@@ -56,9 +90,29 @@ struct PullFeed: View {
                 _ = try? await patch(next, 3)
             }
         }
-        .onChange(of: reader.splitPreferred) { _, enabled in reader.setSplit(wide && enabled) }
+        .onAppear {
+            if let columns {
+                reader.splitPreferred = columns.splitPreferred
+            }
+        }
+        .onChange(of: reader.splitPreferred) { _, enabled in
+            columns?.splitPreferred = enabled
+            reader.setSplit(wide && enabled)
+        }
         .safeAreaInset(edge: .top, spacing: 0) { strip }
+        .environment(\.changeMovement, movement)
+        .environment(\.threadCommands, ThreadCommands.pull(reader))
+        .focusedSceneValue(\.reviewThreads, ThreadCommands.pull(reader))
+        .onDisappear { jump?.cancel() }
+        .onChange(of: reader.code?.presented) { _, _ in jump?.cancel() }
+        .onChange(of: reader.code?.path) { _, _ in jump?.cancel() }
         .toolbar { PullToolbar(reader: reader, wide: wide) }
+        .modifier(ReviewNavigator(
+            title: "Files",
+            prompt: "Find a changed file",
+        ) { query, select in
+            PullFileList(reader: reader, query: query, select: select)
+        })
         .modifier(CodePanel(reader: reader))
         .sheet(item: $reader.explaining) { PullRuleExplanation(reader: reader, target: $0) }
         .sheet(isPresented: $reader.previewing) { PullRulePreviewView(reader: reader) }
@@ -75,7 +129,6 @@ struct PullFeed: View {
         ) {
             Button("OK") { reader.overrideFailure = nil }
         } message: { Text(reader.overrideFailure ?? "") }
-        .sheet(isPresented: $reader.filesOpen) { PullFileList(reader: reader) }
         .sheet(isPresented: $reader.focusOpen) {
             NavigationStack {
                 List {
@@ -171,11 +224,9 @@ private struct PullToolbar: ToolbarContent {
                     .keyboardShortcut("[")
             }
             if let code = reader.code {
-                Button("Code discussion", systemSymbol: .bubbleLeft) { code.open() }
+                Button("Code discussion", systemSymbol: .bubbleLeft) { code.presented.toggle() }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
             }
-            Button("Files", systemSymbol: .listBullet) { reader.filesOpen = true }
-                .keyboardShortcut("j")
             Menu {
                 if wide {
                     Toggle("Side by side", isOn: $reader.splitPreferred)
@@ -206,18 +257,18 @@ private struct PullToolbar: ToolbarContent {
 }
 
 extension View {
-    /// After a long jump, SwiftUI can drop the scroll-target visibility
-    /// callback as the lazy stack estimates the heights of intervening rows.
-    /// Report only the row crossing the reading edge. One point absorbs
-    /// subpixel movement while larger patches settle.
-    fileprivate func atTop(action: @escaping () -> Void) -> some View {
-        onGeometryChange(for: Bool.self) { proxy in
-            let frame = proxy.frame(in: .scrollView)
-            return frame.minY <= 1 && frame.maxY > 1
-        } action: { visible in
-            if visible {
-                action()
-            }
+    /// Track geometry on the lazy rows themselves. Scroll-target callbacks
+    /// can miss a distant jump while SwiftUI estimates intervening heights.
+    fileprivate func readingPosition(_ id: PullPosition, reader: PullReader) -> some View {
+        onGeometryChange(for: PullReader.Visibility.self) { proxy in
+            guard let viewport = proxy.bounds(of: .scrollView) else { return .outside }
+            let frame = CGRect(origin: .zero, size: proxy.size)
+            guard frame.intersects(viewport) else { return .outside }
+            return frame.minY <= viewport.minY + 1 && frame.maxY > viewport
+                .minY + 1 ? .leading : .visible
+        } action: { visibility in
+            reader.visibility(visibility, of: id)
         }
+        .onDisappear { reader.visibility(.outside, of: id) }
     }
 }

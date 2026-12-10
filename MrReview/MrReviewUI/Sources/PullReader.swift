@@ -50,6 +50,21 @@ final class PullReader {
     private(set) var split = false
     private(set) var target: PullDestination?
     private var waiting = false
+
+    var awaitingLink: Bool {
+        (linkedThread != nil || waiting || scroll != nil) && warning == nil
+    }
+
+    /// Loading a distant patch or thread may finish after a manual scroll.
+    /// Keep its highlight but retire the automatic jump.
+    func leaveLinkedPosition() {
+        linkedThread = nil
+        waiting = false
+        scroll = nil
+        requestedRow = nil
+        top = leadingRow ?? top
+    }
+
     // A split row can pair an addition with a deletion. Remember which
     // coordinate entered it until the reader actually moves elsewhere.
     private var splitOrigin: PullPosition?
@@ -57,7 +72,68 @@ final class PullReader {
     var top: PullPosition?
     var scroll: Scroll?
     var warning: String?
-    var filesOpen = false
+
+    // The last file may be too short to put a requested line at the leading
+    // edge. Keep that line as the reading position only while it is visible.
+    // Publish just the effective position, never every row crossing the viewport.
+    @ObservationIgnored private var requestedRow: PullPosition?
+    @ObservationIgnored private var leadingRow: PullPosition?
+    @ObservationIgnored private var visibleRows = Set<PullPosition>()
+
+    enum Visibility {
+        case outside
+        case visible
+        case leading
+    }
+
+    func visibility(_ visibility: Visibility, of row: PullPosition) {
+        if visibility == .outside {
+            visibleRows.remove(row)
+        } else {
+            visibleRows.insert(row)
+        }
+        if visibility == .leading {
+            leadingRow = row
+        } else if leadingRow == row {
+            leadingRow = nil
+        }
+        updatePosition()
+    }
+
+    func shows(_ anchor: CodeAnchor) -> Bool {
+        let file = anchor.target.fileID
+        guard !isHidden(file) else { return false }
+        guard let first = anchor.lines?.lowerBound else {
+            return visibleRows.contains { $0.file == file }
+        }
+        guard let projection = projections[file] else { return false }
+        return visibleRows.contains { position in
+            guard let index = projection.byID[position] else { return false }
+            let row = projection.rows[index]
+            return row.omitted == 0 && row.intersects(anchor.side, first ... first)
+        }
+    }
+
+    func scrolled(_ request: Scroll) {
+        guard scroll?.id == request.id else { return }
+        requestedRow = request.position
+        updatePosition()
+    }
+
+    private func updatePosition() {
+        let visibleTarget = requestedRow.flatMap { visibleRows.contains($0) ? $0 : nil }
+        // A scroll request can precede layout of a newly loaded patch. Only
+        // retire it when that row reaches the viewport, even at the bottom.
+        if let visibleTarget, scroll?.position == visibleTarget {
+            scroll = nil
+        }
+        let next = visibleTarget ?? leadingRow
+        if top != next {
+            top = next
+        }
+    }
+
+    var changeRequest: UUID?
     var focusOpen = false
     var splitPreferred = false
 
@@ -199,6 +275,7 @@ final class PullReader {
         }
         navigationID = UUID()
         if remember {
+            linkedThread = nil
             history.append(Return(
                 position: top,
                 only: only,
@@ -208,7 +285,6 @@ final class PullReader {
             ))
         }
         let previous = target?.fileID
-        filesOpen = false
         focusOpen = false
         warning = nil
         target = next
@@ -227,6 +303,7 @@ final class PullReader {
     func back() {
         guard let saved = history.popLast() else { return }
         navigationID = UUID()
+        linkedThread = nil
         warning = nil
         target = saved.target
         waiting = false
@@ -270,12 +347,13 @@ final class PullReader {
     func toggleFocus() {
         only.toggle()
         rebuild()
-        restore(top)
+        restore(scroll?.position ?? top)
     }
 
     func setSplit(_ enabled: Bool) {
         guard split != enabled else { return }
-        let old = !enabled && top == pairedRow ? splitOrigin ?? top : top
+        let position = scroll?.position ?? top
+        let old = !enabled && position == pairedRow ? splitOrigin ?? position : position
         split = enabled
         rebuild()
         restore(old)
@@ -358,7 +436,7 @@ final class PullReader {
 
     func rebuildRules() {
         rebuild()
-        restore(top)
+        restore(scroll?.position ?? top)
     }
 
     private func rebuild() {

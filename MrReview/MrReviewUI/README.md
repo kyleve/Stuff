@@ -2,7 +2,13 @@
 
 Use one `ReviewLaunch` per app process, call `start()` at boot and report aggregate foreground activity with `setActive(_:)`. Each `ReviewWindow` hosts the LifecycleKit container, Broadway root and its own navigation. Cold links wait for local restoration and pairing. The library accepts pasted links through the same parser.
 
-Use the pages menu to jump to included pages or headings. Relative Markdown links stay inside the supplied series. External links, unsupported blocks and missing figures keep a local explanation or source fallback. Selectable prose retains Markdown run positions so a comment can point back to the original bytes. Agents still edit the plan in Markdown. Interface copy is currently English.
+On Mac, opening a review from another app brings forward the most recently used window showing that destination. A PR number alone requires a fresh comparison check. If the mini cannot verify it, a separate window can offer a dated saved copy. A more specific link also checks the current location and any requested discussion. Closing a thread or scrolling to another file changes which links match.
+
+On iPhone, an external link opens in the current window. Back returns to the previous review. Pasting a link and choosing an original position in Review progress also stay in the current window on Mac. A draft link with a digest opens only those bytes. If that copy is gone, choose **Open Latest Draft** explicitly.
+
+On a wide window, Inbox and the current review’s navigator sit beside the reader. Narrow the window and Inbox hides first. Use the system sidebar button to bring it back. **Files** or **Pages and Sections** toggles the navigator when it fits and opens a searchable list when it doesn’t. Choose **Wider column** in the navigator menu for long paths. New windows start with the last explicit column and diff layout choices on this device. Already open windows keep their own layout.
+
+Use **Pages and Sections** to search across the plan or jump to a heading on the current page. Relative Markdown links stay inside the supplied series. External links, unsupported blocks and missing figures keep a local explanation or source fallback. Selectable prose retains Markdown run positions so a comment can point back to the original bytes. Agents still edit the plan in Markdown. Interface copy is currently English.
 
 Use **Connection** to check for a Mac update or open InstallerKit on the phone. The same controls are available during pairing and launch recovery. **Reset Review Data** keeps pairing. After a reset, check **Recovered text** against each destination before sending anything again. If the mini is unavailable, copies remain readable while reconnection waits. **Forget Mac** removes this connection. Revoke the device separately on the mini.
 
@@ -11,6 +17,14 @@ The clock menu opens **Versions and Change Notes**. Step through named revisions
 Expand **Changed inputs** in a version’s notes to see which paths changed against each parent. **Jump to Change** moves between edits in the comparison. If two revisions share a parent, the version list marks them as siblings. You can compare them in either direction. Before reconciliation, stepping follows only unambiguous edges. A damaged history keeps verified revisions available by explicit selection and disables stepping.
 
 The focus list includes unplaced questions. **Focus Only** keeps marked blocks and their ancestor headings. Open an individual gap to restore context. The toolbar changes to **Show Full Plan** while filtering. Keyboard shortcuts include ⌘O for a pasted link, ⌘R to refresh the library, ⇧⌘F for the filter, ⇧⌘J for the focus list and ⌥⌘↑ or ⌥⌘↓ to step between marks.
+
+## Review from the keyboard
+
+On Mac, use **Review → Focus Reader** (⌃⌘L), then J or K to move between changes. ⇧⌘↓ and ⇧⌘↑ do the same thing. In a patch, each hunk is a stop and each image has one stop. The strip still has one segment per file. In a plan, move by section, including when comparing revisions. Use ⌘J to search Files or Pages. Typing and selecting text keep their native keys.
+
+The Review menu includes thread navigation, drafting a reply and closing the discussion. Use ⌃⌘M to mark, ⌃⌘S to skip, ⌃⌘N for the next remaining item and ⌃⌘Z to undo a review decision. Ordinary ⌘Z stays with the editor. The same actions are available through the reader, discussion and progress controls.
+
+Open **About Mr Review** from Connection, pairing or the Mac app menu. The app shows its build, required API, update action and bundled license notices even when the mini is offline.
 
 ## Read a pull request
 
@@ -32,7 +46,7 @@ Open a file’s level menu for a temporary change across paired devices. **Reset
 
 ## Discuss code
 
-Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
+Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The discussion opens beside the patch when space permits and in a sheet on the phone. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
 
 Select exact draft versions, preview their targets and choose **Submit to GitHub** to publish a comment review. Finish an unrelated pending review on GitHub. After an interruption, inspect **GitHub delivery** and use **Check GitHub**. Continue only the recorded submission after checking its contents. Resolution and reopening are separate GitHub actions. Rendered plans keep their own Git-backed discussions.
 
@@ -42,13 +56,15 @@ Select exact draft versions, preview their targets and choose **Submit to GitHub
 
 Open **Review progress** to mark an entire file or plan page, skip it, reset it, or undo the last decision. The disclosure includes folded and offscreen material. Reading and following links move the blue location marker only. Check marks show completed items, slashes show skips and diamonds flag returned work. Discussions and sign-off stay separate.
 
+Mark or skip saves on this device and opens the next remaining item. If only earlier items remain, choose whether to wrap. Use Back to return. Offline, stay where you are if the next item is missing. Decisions waiting for the mini stay separate from confirmed totals. If the mini rejects one, open **Review progress** and choose **Find in current review**. A matching path helps you locate the change. Inspect it before deciding again.
+
 **Resume review** uses the last reliable position on the same version or the first remaining item after a change. For a previously completed file, inspect the change since your decision or open the full current patch. An interrupted file reopens in full if it changes. **Progress and saved positions** lists remaining items, withdrawals, queued work and explicit handoffs from another device.
 
 ## Discuss a plan
 
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.
 
-Open **Discussion and guidance** (⇧⌘D) for the current conversation beside any version. A phone opens the same controls in a sheet. Follow markers or browse the entire series, including resolved threads and items that need placement. **Return to reading** restores folds after a temporary jump. Thread and note links open in the receiving window and require access to the plan.
+Open **Discussion and guidance** (⇧⌘D) for the current conversation beside any version. A phone opens the same controls in a sheet. Follow markers or browse the entire series, including resolved threads and items that need placement. **Return to reading** restores folds after a temporary jump. Thread and note links require access to the plan.
 
 **Drafts** shows private versions, pending sends and recent receipts. Drafts autosave. Two devices can keep independent edits of the same draft. Sending both deliberately adds a follow-up. A lost receipt can leave a send waiting even after the Mac has written it. Retry sync before creating another message. Copy anything unsent before forgetting a Mac or resetting the device. If the plan cannot open, choose **Connection → Saved text** under its title to recover draft and pending message text directly from this device.
 

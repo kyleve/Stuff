@@ -59,10 +59,13 @@ struct ReviewStrip<Target: Hashable>: View {
     let jump: (Target) -> Void
     @Environment(\.reviewStyle) private var style
     @Environment(\.reviewProgress) private var progress
+    @Environment(\.localProgress) private var localProgress
     private var states: [String: ProgressFile] {
         Dictionary(uniqueKeysWithValues: (progress?.files ?? []).map { ($0.id, $0) })
     }
 
+    @Environment(\.changeMovement) private var movement
+    @Environment(\.threadCommands) private var threads
     @GestureState private var preview: Int?
     @State private var choices: [Int] = []
     @State private var choosing = false
@@ -73,39 +76,41 @@ struct ReviewStrip<Target: Hashable>: View {
             VStack(spacing: 0) {
                 HStack {
                     Menu {
+                        if let threads {
+                            Section("Discussion") { ThreadButtons(commands: threads) }
+                        }
                         ForEach(map.stops) { stop in
-                            Button([stop.title, states[stop.group]?.statusLabel].compactMap(\.self)
+                            Button([
+                                stop.title,
+                                localProgress?.status(stop.group) ?? states[stop.group]?
+                                    .statusLabel,
+                            ].compactMap(\.self)
                                 .joined(separator: " · ")) { jump(stop.id) }
                         }
                     } label: {
                         Text(verbatim: title).lineLimit(2).truncationMode(.middle)
                     }.accessibilityLabel("Jump in review").accessibilityValue(title)
                     Spacer()
-                    if map.stops.count > 1 {
+                    if map.stops.count > 1 || movement?.previous != nil || movement?.next != nil {
                         Button { step(-1) } label: {
                             Label("Previous", systemSymbol: .chevronUp).frame(
                                 minWidth: 44,
                                 minHeight: 44,
                             ).contentShape(Rectangle())
                         }
-                        .disabled(index == 0).keyboardShortcut(
-                            .upArrow,
-                            modifiers: [.command, .shift],
-                        )
+                        .disabled(!canStep(-1))
                         Button { step(1) } label: { Label("Next", systemSymbol: .chevronDown).frame(
                             minWidth: 44,
                             minHeight: 44,
                         ).contentShape(Rectangle()) }
-                            .disabled(index + 1 == map.stops.count).keyboardShortcut(
-                                .downArrow,
-                                modifiers: [.command, .shift],
-                            )
+                            .disabled(!canStep(1))
                     }
                 }
                 .font(.subheadline)
                 .labelStyle(.iconOnly)
                 if let progress {
-                    Text(progress.counts).font(.caption).foregroundStyle(.secondary)
+                    Text(localProgress?.counts ?? progress.counts).font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 track
             }
@@ -125,7 +130,18 @@ struct ReviewStrip<Target: Hashable>: View {
         return [map.stops[index].title, detail].compactMap(\.self).joined(separator: " · ")
     }
 
+    private func canStep(_ delta: Int) -> Bool {
+        if let movement {
+            return delta > 0 ? movement.next != nil : movement.previous != nil
+        }
+        return map.stops.indices.contains(index + delta)
+    }
+
     private func step(_ delta: Int) {
+        if let movement {
+            (delta > 0 ? movement.next : movement.previous)?()
+            return
+        }
         if map.stops.indices.contains(index + delta) {
             jump(map.stops[index + delta].id)
         }
@@ -162,8 +178,10 @@ struct ReviewStrip<Target: Hashable>: View {
                         with: .color(fill),
                     )
                     if let file, width >= 10 {
-                        let symbol = file.state == .remaining ? (file.changed ? "◆" : "") : file
-                            .state == .skipped ? "╱" : "✓"
+                        let symbol = localProgress?
+                            .symbol(file.id) ??
+                            (file.state == .remaining ? (file.changed ? "◆" : "") : file
+                                .state == .skipped ? "╱" : "✓")
                         context.draw(
                             Text(verbatim: symbol).font(.caption.bold()),
                             at: CGPoint(x: x + width / 2, y: mid),
@@ -201,8 +219,13 @@ struct ReviewStrip<Target: Hashable>: View {
         .frame(height: style.diff.touchHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reading position")
-        .accessibilityValue([title, states[map.stops[index].group]?.statusLabel, progress?.counts]
-            .compactMap(\.self).joined(separator: " · "))
+        .accessibilityValue([
+            title,
+            localProgress?.status(map.stops[index].group) ?? states[map.stops[index].group]?
+                .statusLabel,
+            localProgress?.counts ?? progress?.counts,
+        ]
+        .compactMap(\.self).joined(separator: " · "))
         .accessibilityAdjustableAction { direction in step(direction == .increment ? 1 : -1) }
     }
 }

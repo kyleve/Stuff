@@ -13,8 +13,13 @@ extension ReviewNavigation {
         // Access loss invalidates Home's projection globally. A window reading
         // a different source can keep its scroll, editor and navigation stack.
         if let removed = path.firstIndex(where: { push in
-            guard case let .plan(plan) = push else { return false }
-            return !InboxTarget.passage(plan).permitted(registrations, plans: plans)
+            switch push {
+                case let .plan(plan), let .link(.plan(plan), _):
+                    !InboxTarget.passage(plan).permitted(registrations, plans: plans)
+                case let .link(.pull(_, pinned), _):
+                    pinned.map { !registrations.contains($0.registration) } ?? false
+                case .pull: false
+            }
         }) {
             path.removeSubrange(removed...)
         }
@@ -45,6 +50,7 @@ extension ReviewNavigation {
     }
 
     func clearInboxRoute() {
+        checkCurrentLink = false
         fromInbox = false
         openOutbox = false
         inboxPlan = nil

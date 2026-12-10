@@ -80,7 +80,17 @@ public struct ReviewWindow: View {
     private let launch: ReviewLaunch
     private let inspect: (() -> Void)?
 
-    public init(launch: ReviewLaunch, inspect: (() -> Void)?) {
+    private let window: UUID
+    private let windows: ReviewWindows
+
+    public init(
+        launch: ReviewLaunch,
+        inspect: (() -> Void)?,
+        window: UUID,
+        windows: ReviewWindows,
+    ) {
+        self.window = window
+        self.windows = windows
         self.launch = launch
         self.inspect = inspect
     }
@@ -96,7 +106,12 @@ public struct ReviewWindow: View {
             }
             .id(session.generation)
         }
-        .onOpenURL { navigation.open($0) }
+        .modifier(ReviewLinkRouting(
+            launch: launch,
+            window: window,
+            windows: windows,
+            navigation: navigation,
+        ))
         .reviewRoot()
     }
 }

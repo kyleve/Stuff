@@ -11,6 +11,7 @@ enum LibrarySelection: Hashable {
 }
 
 enum ReviewPush: Hashable {
+    case link(ReviewLink, UUID)
     case plan(ReviewDestination)
     case pull(PullID)
 }
@@ -22,9 +23,12 @@ final class ReviewNavigation {
         let nonce = UUID()
     }
 
+    let location = WindowLocation()
+
     var selection: LibrarySelection? {
         didSet {
             if oldValue != selection {
+                location.cancel()
                 clearInboxRoute()
                 resumeOnOpen = nil
                 request = nil
@@ -34,9 +38,17 @@ final class ReviewNavigation {
         }
     }
 
-    var path: [ReviewPush] = []
+    var path: [ReviewPush] = [] {
+        didSet {
+            if oldValue != path {
+                location.cancel()
+            }
+        }
+    }
+
     var column = NavigationSplitViewColumn.sidebar
     var request: Request?
+    var checkCurrentLink = false
     var pinned: PullDestination?
     var observedAccess: UUID?
     var fromInbox = false
@@ -46,32 +58,24 @@ final class ReviewNavigation {
     var draftAssociation: PullAssociation?
     var inboxRegistration: UUID?
     var resumeOnOpen: UUID?
-    var opening = UUID()
+    var opening = UUID() {
+        didSet {
+            if oldValue != opening {
+                location.cancel()
+            }
+        }
+    }
+
     var message: String?
     var pasting = false
     var settings = false
 
     func open(_ url: URL) {
-        if let target = ReviewDestination(url: url) {
-            selection = .plan(target.reviewID)
-            request = Request(target: target)
-        } else if let target = PullDestination(url: url) {
-            selection = .pull(target.id)
-            pinned = target
-        } else if let id = PullID(url: url) {
-            selection = .pull(id)
-            pinned = nil
-        } else {
+        guard let link = ReviewLink(url) else {
             message = "Check the plan, pull request, version or discussion link."
             return
         }
-        clearInboxRoute()
-        resumeOnOpen = nil
-        opening = UUID()
-        path = []
-        column = .detail
-        pasting = false
-        settings = false
+        open(link)
     }
 }
 
@@ -82,6 +86,7 @@ struct LibraryWindow: View {
     let forget: () async throws -> Void
     @Environment(\.scenePhase) private var scene
     @State private var sceneID: String?
+    @State private var columns = ReviewColumns()
     @State private var home = InboxModel()
     @State private var all = false
     @State private var query = ""
@@ -185,7 +190,7 @@ struct LibraryWindow: View {
     }
 
     private var library: some View {
-        NavigationSplitView(preferredCompactColumn: $navigation.column) {
+        ReviewSplit(columns: columns, navigation: navigation) {
             List(selection: $navigation.selection) {
                 Picker("Browse", selection: $all) {
                     Text("Home").tag(false)
@@ -256,6 +261,15 @@ struct LibraryWindow: View {
                 selected
                     .navigationDestination(for: ReviewPush.self) { next in
                         switch next {
+                            case let .link(.pull(id, pinned), _): pull(
+                                    id,
+                                    pinned: pinned,
+                                    linked: true,
+                                )
+                            case let .link(.plan(destination), _): LinkedPlan(
+                                    session: session,
+                                    destination: destination,
+                                )
                             case let .pull(id): pull(id, pinned: nil)
                             case let .plan(destination): LinkedPlan(
                                     session: session,
@@ -265,6 +279,7 @@ struct LibraryWindow: View {
                     }
             }
         }
+        .modifier(ReviewWorkspace(columns: columns))
         .task(id: session.pullRefresh) {
             guard session.pullRegistrations != nil else { return }
             let access = session.inboxAccess
@@ -286,11 +301,14 @@ struct LibraryWindow: View {
         pinned: PullDestination?,
         resume: UUID? = nil,
         inbox: Bool = false,
+        linked: Bool = false,
     ) -> some View {
         PullDetail(
             session: session,
             id: id,
             pinned: pinned,
+            verifyCurrentBeforeReading: pinned == nil &&
+                (linked || (inbox && navigation.checkCurrentLink)),
             requiredRegistration: inbox ? navigation.inboxRegistration : nil,
             inboxCode: inbox ? navigation.inboxCode : nil,
             resumeOnOpen: resume,
@@ -313,7 +331,7 @@ struct LibraryWindow: View {
                         "Plan unavailable",
                         systemSymbol: .document,
                         description: Text("Refresh the library or check the checkout on your Mac."),
-                    )
+                    ).onAppear { navigation.location.pending = nil }
                 }
             case nil:
                 ContentUnavailableView("Choose a review", systemSymbol: .document)
@@ -362,12 +380,14 @@ private struct LinkedPlan: View {
     }
 
     var body: some View {
-        if destination.association != nil,
-           let summary = session.reviews.first(where: { $0.id == destination.reviewID })
-        {
+        if let summary = session.reviews.first(where: { $0.id == destination.reviewID }) {
             AvailablePlan(session: session, summary: summary, navigation: navigation)
         } else {
-            ContentUnavailableView("Registered plan unavailable", systemSymbol: .document)
+            ContentUnavailableView(
+                "Plan unavailable",
+                systemSymbol: .document,
+                description: Text("Refresh the library or check the checkout on your Mac."),
+            )
         }
     }
 }
@@ -423,7 +443,7 @@ private struct AvailablePlan: View {
                 Text("To recover drafts, open Connection and expand Saved text.")
             } actions: {
                 Button("Refresh") { Task { await session.refresh() } }
-            }
+            }.onAppear { navigation.location.pending = nil }
         } else if let association = navigation.association {
             RegisteredPlan(
                 session: session,
@@ -451,6 +471,7 @@ private struct RegisteredPlan: View {
     let summary: ReviewSummary
     let navigation: ReviewNavigation
     let association: PullAssociation
+    @Environment(\.windowLocation) private var location
     @State private var verified = false
     @State private var problem: String?
 
@@ -491,7 +512,7 @@ private struct RegisteredPlan: View {
         } actions: {
             Button("Refresh") { Task { await session.refresh() } }
             Link("Open on GitHub", destination: association.id.url)
-        }
+        }.onAppear { location?.pending = nil }
     }
 }
 
@@ -511,7 +532,7 @@ struct ReviewRecipient {
     }
 }
 
-private struct ReviewSceneID: UIViewRepresentable {
+struct ReviewSceneID: UIViewRepresentable {
     @Binding var id: String?
 
     final class Probe: UIView {

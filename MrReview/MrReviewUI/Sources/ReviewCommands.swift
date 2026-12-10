@@ -1,0 +1,138 @@
+import SwiftUI
+import UIKit
+
+extension FocusedValues {
+    @Entry var focusReader: (() -> Void)?
+    @Entry var reviewNavigator: (() -> Void)?
+    @Entry var reviewMovement: ReviewMovement?
+    @Entry var reviewThreads: ThreadCommands?
+}
+
+extension EnvironmentValues {
+    @Entry var changeMovement: ReviewMovement?
+    @Entry var threadCommands: ThreadCommands?
+}
+
+struct ReviewMovement {
+    let previous: (@MainActor () -> Void)?
+    let next: (@MainActor () -> Void)?
+
+    static func direction(_ key: KeyEquivalent, modifiers: EventModifiers) -> Int? {
+        switch (key, modifiers) {
+            case ("j", []), (.downArrow, [.command, .shift]): 1
+            case ("k", []), (.upArrow, [.command, .shift]): -1
+            default: nil
+        }
+    }
+}
+
+/// A selectable UIKit passage can own the insertion point while SwiftUI still
+/// reports focus on its enclosing scroll view. Ask the actual responder before
+/// handling a key. This also covers marked text during input composition.
+@MainActor final class ReadingResponder: NSObject {
+    private(set) var acceptsText = false
+
+    static var editing: Bool {
+        let probe = ReadingResponder()
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.identifyReviewInput(_:)),
+            to: nil,
+            from: probe,
+            for: nil,
+        )
+        return probe.acceptsText
+    }
+
+    func identify(_ responder: UIResponder) {
+        acceptsText = responder is any UIKeyInput || responder is any UITextInput
+    }
+}
+
+extension UIResponder {
+    @objc fileprivate func identifyReviewInput(_ probe: ReadingResponder) {
+        probe.identify(self)
+    }
+}
+
+/// Attach only to the scrolling surface. Search fields, selectable text,
+/// inspectors and sheets own their own focus and native editing commands.
+struct ReadingKeys: ViewModifier {
+    let navigation: UUID
+    @Environment(\.changeMovement) private var movement
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused($focused)
+            .focusedValue(\.reviewMovement, focused && !voiceOver ? movement : nil)
+            .focusedSceneValue(\.focusReader) { focused = true }
+            .onChange(of: navigation) { _, _ in
+                if !voiceOver, !ReadingResponder.editing {
+                    focused = true
+                }
+            }
+            .onKeyPress(keys: ["j", "k", .upArrow, .downArrow], phases: [.down, .repeat]) { press in
+                guard focused, !voiceOver, !ReadingResponder.editing,
+                      let direction = ReviewMovement.direction(
+                          press.key,
+                          modifiers: press.modifiers,
+                      ),
+                      let run = direction > 0 ? movement?.next : movement?.previous
+                else { return .ignored }
+                run()
+                return .handled
+            }
+    }
+}
+
+public struct ReviewCommands: Commands {
+    @FocusedValue(\.focusReader) private var focusReader
+    @FocusedValue(\.showReviewAbout) private var about
+    @FocusedValue(\.reviewMovement) private var movement
+    @FocusedValue(\.reviewNavigator) private var navigator
+    @FocusedValue(\.reviewDecisions) private var decisions
+    @FocusedValue(\.reviewThreads) private var threads
+
+    public init() {}
+
+    public var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Mr Review") { about?() }.disabled(about == nil)
+        }
+        CommandMenu("Review") {
+            Button("Files or Pages") { navigator?() }.disabled(navigator == nil)
+                .keyboardShortcut("j")
+            Button("Focus Reader") { focusReader?() }.disabled(focusReader == nil)
+                .keyboardShortcut("l", modifiers: [.control, .command])
+            // Keep arrow equivalents in the focused key handler. A global
+            // shortcut can consume text selection before its action runs.
+            if let movement {
+                Button("Previous Change (K or ⇧⌘↑)") { movement.previous?() }
+                    .disabled(movement.previous == nil)
+                Button("Next Change (J or ⇧⌘↓)") { movement.next?() }
+                    .disabled(movement.next == nil)
+            } else {
+                Button("Focus the reader to move with J and K") {}.disabled(true)
+            }
+            Divider()
+            ThreadButtons(commands: threads, shortcuts: true, focusReader: focusReader)
+            Divider()
+            decision("Mark Reviewed", decisions?.mark, "m")
+            decision("Skip", decisions?.skip, "s")
+            decision("Next Remaining", decisions?.next, "n")
+            decision("Undo Review Decision", decisions?.undo, "z")
+        }
+    }
+
+    private func decision(
+        _ fallback: String,
+        _ command: ReviewDecisionCommand?,
+        _ key: KeyEquivalent,
+    ) -> some View {
+        Button(command?.title ?? fallback) { command?.perform() }
+            .disabled(command == nil)
+            .keyboardShortcut(key, modifiers: [.control, .command])
+    }
+}

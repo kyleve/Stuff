@@ -145,6 +145,7 @@
                             loadBefore: { _ in Data() },
                             loadAfter: { _ in Data() },
                             state: display.comparison,
+                            display: display,
                         )
                         .navigationTitle("Changes")
                         .navigationBarTitleDisplayMode(.inline)

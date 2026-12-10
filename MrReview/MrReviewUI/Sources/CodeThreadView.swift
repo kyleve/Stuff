@@ -2,6 +2,7 @@ import MrReviewAPI
 import SwiftUI
 
 struct CodeThreadView: View {
+    @Environment(\.horizontalSizeClass) private var width
     let reader: PullReader
     let code: CodeReader
     let id: String
@@ -25,7 +26,9 @@ struct CodeThreadView: View {
                         }
                         if let anchor = code.anchor(for: thread) {
                             Button("Show in this comparison") {
-                                code.presented = false
+                                if width == .compact {
+                                    code.presented = false
+                                }
                                 reader.go(anchor.destination)
                             }
                         } else {

@@ -8,6 +8,7 @@ import SwiftUI
 @main
 struct MrReviewApp: App {
     @Environment(\.scenePhase) private var activity
+    @UIApplicationDelegateAdaptor(ReviewWindows.self) private var windows
     private let runtime: any ApplicationRuntime
     #if targetEnvironment(macCatalyst)
         private let updates = MacUpdates()
@@ -33,27 +34,29 @@ struct MrReviewApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            runtime.root()
+        WindowGroup(for: UUID.self) { id in
+            runtime.root(window: id.wrappedValue, windows: windows)
+                .modifier(ReviewAboutPresentation())
             #if targetEnvironment(macCatalyst)
                 .environment(\.checkForReviewUpdates, updates?.checkAction)
             #endif
-        }
-        // Aggregate activity here so one background window cannot stop another's refresh.
-        .onChange(of: activity, initial: true) { _, value in
-            runtime.setActive(value == .active)
-        }
+        } defaultValue: { UUID() }
+            // Aggregate activity here so one background window cannot stop another's refresh.
+            .onChange(of: activity, initial: true) { _, value in
+                runtime.setActive(value == .active)
+            }
         #if targetEnvironment(macCatalyst)
-        .commands {
-            CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
-        }
+            .commands {
+                ReviewCommands()
+                CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
+            }
         #endif
     }
 }
 
 @MainActor
 protocol ApplicationRuntime: AnyObject {
-    func root() -> AnyView
+    func root(window: UUID, windows: ReviewWindows) -> AnyView
     func setActive(_ active: Bool)
 }
 
@@ -68,8 +71,8 @@ private final class RegularRuntime: ApplicationRuntime {
         launch.start()
     }
 
-    func root() -> AnyView {
-        AnyView(ReviewWindow(launch: launch, inspect: inspect))
+    func root(window: UUID, windows: ReviewWindows) -> AnyView {
+        AnyView(ReviewWindow(launch: launch, inspect: inspect, window: window, windows: windows))
     }
 
     func setActive(_ active: Bool) {

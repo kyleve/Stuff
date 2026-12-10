@@ -1,0 +1,183 @@
+import Foundation
+import MrReviewAPI
+import MrReviewCore
+import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var localProgress: LocalProgress?
+}
+
+/// Keep the mini's rows intact. A pending decision can change where the reader
+/// goes next, but it cannot count as a confirmed review or enable Undo.
+struct LocalProgress {
+    let snapshot: ProgressSnapshot
+
+    private enum Decision {
+        case pending(ProgressAction)
+        case accepted(ProgressAction)
+    }
+
+    private let byID: [String: ProgressFile]
+    private var decisions = [String: Decision]()
+    private var issues = Set<String>()
+    private var rejected = Set<UUID>()
+
+    init(
+        snapshot: ProgressSnapshot,
+        pending: [ProgressWrite],
+        problems: [UUID: String],
+        uncertain: Set<UUID>,
+        accepted: [ProgressWrite],
+        paths: [UUID: String],
+    ) {
+        self.snapshot = snapshot
+        byID = Dictionary(uniqueKeysWithValues: snapshot.files.map { ($0.id, $0) })
+        for write in accepted where byID[write.target.fileID]?.target == write.target {
+            decisions[write.target.fileID] = .accepted(write.action)
+        }
+        for write in pending
+            where write.isDecision && write.target.review.sameReview(as: snapshot.review)
+        {
+            if problems[write.id] != nil, !uncertain.contains(write.id) {
+                rejected.insert(write.id)
+                // GitHub file handles change with every comparison. A unique
+                // prior path can locate an issue but never carries a decision.
+                if let id = snapshot.locate(write.target, previousPath: paths[write.id])?.id {
+                    issues.insert(id)
+                }
+            } else if byID[write.target.fileID]?.target == write.target {
+                decisions[write.target.fileID] = .pending(write.action)
+            }
+        }
+    }
+
+    @MainActor init(snapshot: ProgressSnapshot, session: ReviewSession) {
+        self.init(
+            snapshot: snapshot,
+            pending: session.pendingProgress,
+            problems: session.progressIssues,
+            uncertain: session.uncertainProgress,
+            accepted: session.acceptedProgress,
+            paths: session.decisionPaths,
+        )
+    }
+
+    func file(_ id: String) -> ProgressFile? {
+        byID[id]
+    }
+
+    func waiting(_ id: String) -> Bool {
+        decisions[id] != nil
+    }
+
+    func covers(_ write: ProgressWrite) -> Bool {
+        let target = write.target
+        guard !rejected.contains(write.id), let row = byID[target.fileID],
+              row.target.review == target.review,
+              row.target.fingerprint == target.fingerprint else { return false }
+        if waiting(row.id) {
+            return row.target == target
+        }
+        // The mini rotates generation when it applies a decision. Its refresh
+        // can arrive while the next patch is loading. Only the requested outcome
+        // on the same bytes may finish that jump after rotation.
+        switch write.action {
+            case .review: return row.state == .reviewed
+            case .skip: return row.state == .skipped
+            case .acknowledge: return row.state == .acknowledged
+            case .reset, .undo, .opened, .bookmark: return false
+        }
+    }
+
+    var hasDecisions: Bool {
+        !decisions.isEmpty
+    }
+
+    var awaitingRefresh: Bool {
+        decisions.values.contains {
+            if case .accepted = $0 {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    func status(_ id: String) -> String? {
+        guard let file = byID[id] else { return nil }
+        switch decisions[id] {
+            case let .pending(action): return action.label + " · Pending"
+            case let .accepted(action): return action.label + " · Awaiting refresh"
+            case nil: return issues.contains(id) ? "Check decision · " + file.statusLabel : file
+            .statusLabel
+        }
+    }
+
+    func symbol(_ id: String) -> String? {
+        switch decisions[id] {
+            case .pending: "…"
+            case .accepted: "↻"
+            case nil: issues.contains(id) ? "!" : nil
+        }
+    }
+
+    var remaining: [ProgressFile] {
+        snapshot.files.filter { $0.state == .remaining && !waiting($0.id) }
+    }
+
+    var counts: String {
+        guard hasDecisions else { return snapshot.counts }
+        let confirmed = snapshot.files.filter { !waiting($0.id) }
+        let reviewed = confirmed.count { $0.state == .reviewed }
+        let skipped = confirmed.count { $0.state == .skipped }
+        let accepted = decisions.values.count {
+            if case .accepted = $0 {
+                true
+            } else {
+                false
+            }
+        }
+        let pending = decisions.count - accepted
+        var labels = ["\(reviewed) reviewed"]
+        if skipped > 0 {
+            labels.append("\(skipped) skipped")
+        }
+        if pending > 0 {
+            labels.append("\(pending) pending")
+        }
+        if accepted > 0 {
+            labels.append("\(accepted) accepted, awaiting refresh")
+        }
+        labels.append("\(remaining.count) left to read")
+        return labels.joined(separator: " · ")
+    }
+
+    func next(after id: String?) -> (file: ProgressFile, wrap: Bool)? {
+        snapshot.next(after: id, excluding: Set(decisions.keys))
+    }
+}
+
+extension ProgressAction {
+    fileprivate var label: String {
+        switch self {
+            case .review: "Mark reviewed"
+            case .skip: "Skip"
+            case .acknowledge: "Acknowledge withdrawal"
+            case .undo: "Undo"
+            case .reset: "Mark unreviewed"
+            case .opened, .bookmark: "Reading position"
+        }
+    }
+}
+
+extension ProgressSnapshot {
+    func locate(_ target: ProgressTarget, previousPath: String?) -> ProgressFile? {
+        guard target.review.sameReview(as: review) else { return nil }
+        if let exact = files.first(where: { $0.id == target.fileID }) {
+            return exact
+        }
+        guard let previousPath else { return nil }
+        let matches = files.filter { $0.path.utf8.elementsEqual(previousPath.utf8) }
+        return matches.count == 1 ? matches.first : nil
+    }
+}

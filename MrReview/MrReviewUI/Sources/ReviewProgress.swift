@@ -24,15 +24,20 @@ extension ProgressSnapshot {
         return "\(remaining.count) remaining · \(skipped) skipped · \(files.count) total"
     }
 
-    func next(after current: String?) -> (file: ProgressFile, wrap: Bool)? {
+    func next(
+        after current: String?,
+        excluding: Set<String> = [],
+    ) -> (file: ProgressFile, wrap: Bool)? {
         let start = current.flatMap { id in files.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
-        if let file = files.dropFirst(start).first(where: { $0.state == .remaining }) {
+        if let file = files.dropFirst(start)
+            .first(where: { $0.state == .remaining && !excluding.contains($0.id) })
+        {
             return (
                 file,
                 false,
             )
         }
-        return remaining.first.map { ($0, true) }
+        return remaining.first(where: { !excluding.contains($0.id) }).map { ($0, true) }
     }
 
     enum ReturnPoint: Equatable {
@@ -97,7 +102,14 @@ extension ProgressFile {
         if withdrawn {
             return "Acknowledge withdrawal"
         }
-        let prefix = "Mark \(name) reviewed"
+        return title("Mark \(name) reviewed", page: page, folded: folded)
+    }
+
+    func skipTitle(page: Bool, folded: Int?) -> String {
+        title(page ? "Skip page" : "Skip file", page: page, folded: folded)
+    }
+
+    private func title(_ prefix: String, page: Bool, folded: Int?) -> String {
         guard let folded else { return prefix + " · Includes all folded and offscreen content" }
         guard folded > 0 else { return prefix + " · Includes offscreen content" }
         let units = page ? (folded == 1 ? "block" : "blocks") : (folded == 1 ? "line" : "lines")
@@ -173,6 +185,25 @@ final class ProgressUI {
     var comparison: ProgressFile?
     var wrap: ProgressFile?
     var writing = false
+    var movement = DecisionMovement()
+    var wrapOnReader: Bool {
+        get { !visible && wrap != nil }
+        set {
+            if !newValue {
+                wrap = nil
+            }
+        }
+    }
+
+    var wrapInPanel: Bool {
+        get { visible && wrap != nil }
+        set {
+            if !newValue {
+                wrap = nil
+            }
+        }
+    }
+
     var startingBookmark: ProgressBookmark?
     var position = ReadingPosition()
     private var opened = Set<ProgressTarget>()
@@ -198,21 +229,126 @@ final class ProgressUI {
         }
     }
 
-    func mark(_ session: ReviewSession, target: ProgressTarget, action: ProgressAction) {
-        guard !writing else { return }
-        writing = true
-        Task {
-            defer { writing = false }
-            do {
-                let receipt = try await session.mark(.init(target: target, action: action))
-                if let receipt {
-                    notice = receipt.applied ? nil : "The file changed. Check its current state before deciding again."
-                } else {
-                    notice = "Saved on this device. Waiting for the mini."
-                }
-                await refresh(session, source: target.review)
-            } catch { notice = explanation(error) }
+    var atEnd = false
+    var preparing: ProgressFile?
+    struct PreparedComparison {
+        let target: ProgressTarget
+        let value: ProgressComparison
+    }
+
+    var preparedComparison: PreparedComparison?
+    var displayedComparison: ComparisonReading?
+    var previousComparison: ComparisonReading?
+    var returnToPlanChanges: (() -> Void)?
+
+    func showComparison(_ file: ProgressFile) {
+        let prepared = preparedComparison?.target == file.target ? preparedComparison?.value : nil
+        preparedComparison = nil
+        displayedComparison = ComparisonReading(file: file, value: prepared)
+        visible = true
+        comparison = file
+    }
+
+    func rememberComparison() {
+        if let displayedComparison, displayedComparison.file.target == comparison?.target {
+            previousComparison = displayedComparison
         }
+    }
+
+    func returnToComparison() {
+        guard let previousComparison else { return }
+        self.previousComparison = nil
+        preparedComparison = nil
+        displayedComparison = previousComparison
+        visible = true
+        comparison = previousComparison.file
+    }
+
+    private var saving: Task<Void, Never>?
+
+    func cancelMovement() {
+        movement.cancel()
+        // The decision must still reach disk. Only a destination read may be
+        // cancelled after the save is durable.
+        if preparing != nil {
+            saving?.cancel()
+        }
+    }
+
+    @discardableResult func mark(
+        _ session: any DecisionWriter,
+        write: ProgressWrite,
+        origin: DecisionOrigin,
+        advance: @escaping @MainActor (ProgressFile, Bool) -> Void,
+    ) -> Task<Void, Never>? {
+        guard !writing else { return nil }
+        if let issue = origin.draftIssue() {
+            notice = issue
+            return nil
+        }
+        let position = origin.position()
+        let generation = session.generation
+        movement.begin(write)
+        writing = true
+        atEnd = false
+        notice = nil
+        let task = Task {
+            defer {
+                preparing = nil
+                saving = nil
+                writing = false
+                movement.cancel()
+            }
+            do {
+                let saved = try await session.queueDecision(write)
+                guard movement.permits(saved), session.generation == generation,
+                      origin.position() == position, origin.draftIssue() == nil,
+                      let progress = session.localProgress(write.target.review),
+                      progress.covers(write) else { return }
+                guard let next = progress.next(after: write.target.fileID) else {
+                    atEnd = true
+                    return
+                }
+                preparing = next.file
+                let available: Bool
+                let comparison: ProgressComparison?
+                if next.file.preferComparison || next.file.withdrawn {
+                    comparison = next.file.canCompare ? try await session
+                        .compare(next.file.target) : nil
+                    available = true
+                } else {
+                    comparison = nil
+                    available = try await origin.available(next.file)
+                }
+                guard movement.consume(saved), session.generation == generation,
+                      origin.position() == position, origin.draftIssue() == nil,
+                      let current = session.localProgress(write.target.review),
+                      current.covers(write),
+                      let stillNext = current.next(after: write.target.fileID),
+                      stillNext.file.target == next.file.target,
+                      stillNext.wrap == next.wrap else { return }
+                guard available else {
+                    notice = "Saved here. " + next.file.path + " is unavailable offline. Choose a saved item in Review progress or reconnect."
+                    return
+                }
+                preparedComparison = comparison.map { PreparedComparison(
+                    target: next.file.target,
+                    value: $0,
+                ) }
+                advance(stillNext.file, stillNext.wrap)
+            } catch {
+                guard !Task.isCancelled, session.generation == generation else { return }
+                if let preparing {
+                    notice = "Saved here. " + preparing
+                        .path + " is unavailable. " + explanation(error)
+                        + " Choose another item in Review progress."
+                } else {
+                    notice = explanation(error)
+                }
+            }
+        }
+        saving = task
+        return task
     }
 
     func visit(_ session: ReviewSession, file: ProgressFile) {

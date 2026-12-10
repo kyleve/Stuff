@@ -8,6 +8,18 @@ struct ReaderView: View {
     @Environment(\.reviewStyle) private var style
 
     @State private var laidOut = false
+    @Environment(\.discussionReader) private var discussion
+
+    private var movement: ReviewMovement? {
+        guard let location = reader.planMap.location(reader.position) else { return nil }
+        let stops = reader.planMap.map.stops
+        func action(_ delta: Int) -> (@MainActor () -> Void)? {
+            let index = location.index + delta
+            guard stops.indices.contains(index) else { return nil }
+            return { reader.show(stops[index].id) }
+        }
+        return ReviewMovement(previous: action(-1), next: action(1))
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -24,8 +36,15 @@ struct ReaderView: View {
                 .padding(style.reader.inset)
                 .frame(maxWidth: .infinity)
             }
-            .scrollPosition(id: $reader.top, anchor: .top)
+            .scrollPosition(id: $reader.viewport, anchor: .top)
             .modifier(ReadingScroll())
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    reader.beganScrolling()
+                    discussion?.pendingLink = nil
+                }
+            }
+            .modifier(ReadingKeys(navigation: reader.navigationID))
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.containerSize.height > 0 && geometry.contentSize.height > 0
             } action: { _, ready in laidOut = ready }
@@ -43,6 +62,9 @@ struct ReaderView: View {
                 ) { reader.show($0) }
             }
         }
+        .environment(\.changeMovement, movement)
+        .environment(\.threadCommands, discussion.map { ThreadCommands.plan($0) })
+        .focusedSceneValue(\.reviewThreads, discussion.map { ThreadCommands.plan($0) })
         .navigationTitle(reader.page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ReaderToolbar(reader: reader) }
@@ -69,6 +91,7 @@ struct ReaderView: View {
             Button("OK") {}
         } message: { Text(reader.message ?? "") }
         .environment(\.openURL, OpenURLAction { url in reader.follow(url); return .handled })
+        .modifier(PlanNavigator(reader: reader))
     }
 
     private var pageHeader: some View {

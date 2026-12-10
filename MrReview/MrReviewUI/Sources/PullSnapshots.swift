@@ -5,6 +5,32 @@
 
     public enum PullSnapshots: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
+            // Inbox and the scrolling patch have full-content coverage below.
+            // Compare the same open editor in two bounded tablet windows.
+            SnapshotCase(
+                name: "ReviewColumns",
+                configurations: SnapshotConfiguration.combinations(devices: [
+                    .viewport(
+                        name: "wide",
+                        size: CGSize(width: 1500, height: 930),
+                        layoutTraits: .init(
+                            horizontalSizeClass: .regular,
+                            verticalSizeClass: .regular,
+                            interfaceIdiom: .pad,
+                        ),
+                    ),
+                    .viewport(
+                        name: "narrow",
+                        size: CGSize(width: 1200, height: 930),
+                        layoutTraits: .init(
+                            horizontalSizeClass: .regular,
+                            verticalSizeClass: .regular,
+                            interfaceIdiom: .pad,
+                        ),
+                    ),
+                ]),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { ReviewWindowExample() }
             SnapshotCase(name: "Inbox", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],
@@ -145,6 +171,62 @@
                     .navigationTitle("#21")
                     .navigationBarTitleDisplayMode(.inline)
             }.reviewRoot()
+        }
+    }
+
+    struct ReviewWindowExample: View {
+        @State private var columns = ReviewColumns()
+        @State private var navigation = ReviewNavigation()
+        @State private var reader: PullReader
+
+        init() {
+            let sample = CodeExample()
+            let reader = PullReader(sample.review, discussion: sample.service)
+            reader.display(PullRuleExample().patch)
+            let draft = sample.draft
+            reader.code?.state = sample.state([draft])
+            reader.code?.edit(draft.anchor, thread: draft.threadID, saved: draft)
+            _reader = State(initialValue: reader)
+        }
+
+        var body: some View {
+            ReviewSplit(columns: columns, navigation: navigation) {
+                List {
+                    let summary = reader.review.metadata.summary
+                    let current = InboxRow(
+                        id: "snapshot",
+                        version: "1",
+                        section: .owner,
+                        source: "sample/Stuff #539",
+                        title: summary.title,
+                        reason: "One private draft",
+                        target: .pull(
+                            summary.id,
+                            registration: reader.review.repository.registration,
+                        ),
+                    )
+                    InboxRows(
+                        rows: [current] + InboxExample.rows,
+                        query: "",
+                        open: { _ in },
+                        remind: { _ in },
+                        cancel: { _ in },
+                    )
+                }
+                .navigationTitle("Inbox")
+            } detail: {
+                NavigationStack {
+                    PullFeed(
+                        reader: reader,
+                        patch: { _, _ in PullRuleExample().patch },
+                        image: { _, _ in Data() },
+                    )
+                    .navigationTitle("#539")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+            .environment(\.timeZone, .gmt)
+            .reviewRoot()
         }
     }
 

@@ -113,6 +113,10 @@ extension CodeReader {
 extension PullReader {
     func openLinkedThread() {
         guard let code, let target = linkedThread, let id = target.threadID else { return }
+        guard !code.presented else {
+            linkedThread = nil
+            return
+        }
         guard let thread = code.feedback?.threads.first(where: { $0.id == id }) else {
             warning = "The linked GitHub thread is unavailable. Refresh the discussion or inspect it on GitHub."
             return

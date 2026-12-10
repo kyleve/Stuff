@@ -2,6 +2,7 @@
     import Inspector
     import MrReviewCore
     import MrReviewServiceStorage
+    import MrReviewUI
     import SwiftUI
 
     @MainActor
@@ -17,7 +18,7 @@
 
         func setActive(_: Bool) {}
 
-        func root() -> AnyView {
+        func root(window _: UUID, windows _: ReviewWindows) -> AnyView {
             let copy = copy
             let canInspect = canInspect
             let configuration = InspectorConfiguration(

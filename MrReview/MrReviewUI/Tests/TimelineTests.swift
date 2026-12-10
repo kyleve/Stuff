@@ -119,7 +119,7 @@ struct TimelineTests {
         #expect(display.showingChanges)
     }
 
-    @Test func missingBaseNeverFallsBackToTheDraftAndDraftDriftIsVisible() async throws {
+    @Test func missingBaseAndChangedDraftRequireAnExplicitChoice() async throws {
         let model = ReviewDetailModel()
         await model.load(.init(revision: nil, base: "missing")) { _, _ in
             Issue.record("An unknown base must fail before reading either side")
@@ -134,9 +134,11 @@ struct TimelineTests {
             digest: "older",
         )
         await model.load(.init(revision: nil, base: nil, link: link)) { _, _ in content("draft") }
+        #expect(model.displayed == nil)
+        #expect(model.problem != nil)
+        await model.load(.init(revision: nil, base: nil, link: link)) { _, _ in content("older") }
         let current = try #require(model.displayed)
-        #expect(current.drift)
-        #expect(ReviewDestination(url: current.link("review"))?.digest == "draft")
+        #expect(ReviewDestination(url: current.link("review"))?.digest == "older")
     }
 
     @Test func choosingTheOpenVersionRetiresAFailedLinkBeforeTheNextCatchUp() async {

@@ -55,6 +55,22 @@ struct CodeReaderTests {
         #expect(anchor.lines == 10 ... 10)
     }
 
+    @Test func visibleInlineReplyMatchesOnlyWhileItsSourceRemainsVisible() throws {
+        let reader = PullReader(sample.review, discussion: sample.service)
+        let code = try #require(reader.code)
+        code.state = sample.state([])
+        let anchor = try #require(code.anchor(for: sample.thread))
+        let link = ReviewLink.pull(anchor.target.id, code.link(sample.thread))
+        reader.display(PullRuleExample().patch)
+        reader.visibility(.leading, of: .init(file: anchor.target.fileID))
+        let line = PullPosition(file: anchor.target.fileID, side: .new, line: 10)
+        reader.visibility(.visible, of: line)
+        code.edit(anchor, thread: sample.thread.id)
+        #expect(link.matches(reader.windowLink))
+        reader.visibility(.outside, of: line)
+        #expect(!link.matches(reader.windowLink))
+    }
+
     @Test func directThreadLinkRevealsTheExactDestinationAfterRefresh() throws {
         let code = CodeReader(sample.review, service: sample.service)
         code.state = sample.state([])

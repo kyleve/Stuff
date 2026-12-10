@@ -162,6 +162,66 @@ struct PullReaderTests {
         #expect(reader.target == link)
     }
 
+    @Test func aLatePatchKeepsTheUsersNewReadingPosition() {
+        let value = review
+        let pin = PullReader(value).destination(file.id, side: .new, lines: 1 ... 1)
+        let reader = PullReader(value, pinned: pin)
+        reader.leaveLinkedPosition()
+        reader.top = .init(file: second.id)
+        reader.display(patch)
+        #expect(reader.scroll == nil)
+        #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+    }
+
+    @Test func aSplitRowOnlyMatchesTheSelectedSideUntilTheReaderMovesAway() {
+        let value = review
+        let pin = PullReader(value).destination(file.id, side: .new, lines: 1 ... 1)
+        let reader = PullReader(value, pinned: pin)
+        reader.display(patch)
+        reader.setSplit(true)
+        reader.top = .init(file: file.id, side: .old, line: 1)
+        let other = reader.destination(file.id, side: .old, lines: 1 ... 1)
+        #expect(ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+        #expect(!ReviewLink.pull(pin.id, other).matches(reader.windowLink))
+        reader.top = .init(file: file.id, side: .old, line: 2)
+        #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+    }
+
+    @Test func aVisibleClampedJumpDrivesLinksBookmarksAndTheNextChange() throws {
+        let reader = PullReader(review)
+        let pin = reader.destination(second.id, side: .old, lines: 1 ... 1)
+        reader.display(.init(file: second, lines: [
+            .init(kind: .header, old: nil, new: nil, text: "@@"),
+            .init(kind: .deletion, old: 1, new: nil, text: "last"),
+        ], issue: nil))
+        reader.visibility(.leading, of: .init(file: file.id))
+        reader.go(pin)
+        let scroll = try #require(reader.scroll)
+        reader.scrolled(scroll)
+        #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+        reader.visibility(.visible, of: scroll.position)
+        #expect(reader.current == 1)
+        #expect(reader.place == .pull(pin))
+        #expect(ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+        #expect(!reader.canStep(1))
+        reader.leaveLinkedPosition()
+        #expect(reader.current == 0)
+        #expect(!ReviewLink.pull(pin.id, pin).matches(reader.windowLink))
+    }
+
+    @Test func aFoldIsNotAVisibleLineOrAnExactBookmark() throws {
+        let example = PullRuleExample()
+        let reader = example.reader()
+        let gap = try #require(reader.projections[example.file.id]?.rows.first { $0.omitted > 0 })
+        let number = try #require(gap.id.line)
+        let link = reader.destination(example.file.id, side: gap.id.side, lines: number ... number)
+        reader.visibility(.leading, of: gap.id)
+        #expect(!ReviewLink.pull(link.id, link).matches(reader.windowLink))
+        #expect(reader.place == .pull(reader.destination(example.file.id)))
+        reader.reveal(gap)
+        #expect(ReviewLink.pull(link.id, link).matches(reader.windowLink))
+    }
+
     @Test func secondJumpInSameFileLandsOnTheRequestedLine() {
         let reader = PullReader(review)
         reader.display(patch)
@@ -182,6 +242,29 @@ struct PullReaderTests {
             return patch
         }
         #expect(reader.patches[file.id] == patch)
+    }
+
+    @Test func aShortLastFileKeepsItsVisibleLinkedLineWhenTheScrollIsClamped() throws {
+        let value = review
+        let pin = PullReader(value).destination(second.id, side: .old, lines: 1 ... 1)
+        let reader = PullReader(value, pinned: pin)
+        let first = patch
+        let last = PullPatch(file: second, lines: [
+            .init(kind: .header, old: nil, new: nil, text: "@@"),
+            .init(kind: .deletion, old: 1, new: nil, text: "last"),
+        ], issue: nil)
+        let host = UIHostingController(rootView: NavigationStack {
+            PullFeed(
+                reader: reader,
+                patch: { id, _ in id == first.file.id ? first : last },
+                image: { _, _ in Data() },
+            )
+        }.reviewRoot())
+        try show(host) { _ in
+            try waitFor { ReviewLink.pull(pin.id, pin).matches(reader.windowLink) }
+            #expect(reader.place == .pull(pin))
+            #expect(reader.current == 1)
+        }
     }
 
     @Test(arguments: [0, 2999])
@@ -304,5 +387,119 @@ struct PullReaderTests {
         let position = try #require(map.location(.init(page: page.id, block: "figure")))
         #expect(position.index == 2)
         #expect(position.fraction == 0.5)
+    }
+}
+
+extension PullReaderTests {
+    @Test func changeStopsUseThePinnedPatchAndKeepOneFileSegment() async {
+        let reader = PullReader(review)
+        let both = PullPatch(file: file, lines: patch.lines + [
+            .init(kind: .header, old: nil, new: nil, text: "@@"),
+            .init(kind: .addition, old: nil, new: 18, text: "late addition"),
+        ], issue: nil)
+        reader.top = .init(file: file.id)
+        await reader.step(1) { id, _ in
+            #expect(id == file.id)
+            return both
+        }
+        #expect(reader.target?.side == .old)
+        #expect(reader.target?.lines == 1 ... 1)
+        reader.setSplit(true)
+        reader.toggleFocus()
+        // The top edge can stay on the first hunk when the rest fits on screen.
+        await reader.step(1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.target?.lines == 18 ... 18)
+        #expect(reader.target?.side == .new)
+        #expect(reader.scroll?.position.line == 18)
+        #expect(reader.map.stops.count == 2)
+        await reader.step(-1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.target?.lines == 1 ... 1)
+        #expect(!reader.canStep(-1))
+        await reader.step(1) { _, _ in both }
+        await reader.step(1) { id, _ in
+            #expect(id == second.id)
+            return PullPatch(file: second, lines: [
+                .init(kind: .header, old: nil, new: nil, text: "@@"),
+                .init(kind: .deletion, old: 12, new: nil, text: "removed"),
+            ], issue: nil)
+        }
+        #expect(reader.target?.fileID == second.id)
+        #expect(!reader.canStep(1))
+        await reader.step(-1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.target?.lines == 18 ... 18)
+    }
+
+    @Test func failedOrSupersededChangeNeverMovesTheReader() async {
+        let reader = PullReader(review)
+        reader.display(patch)
+        reader.top = .init(file: file.id, side: .old, line: 2)
+        let origin = reader.navigationID
+        await reader.step(1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.warning != nil)
+        #expect(reader.navigationID == origin)
+        #expect(reader.scroll == nil)
+        await reader.step(1) { _, _ in
+            reader.go(reader.destination(file.id, side: .new, lines: 1 ... 1))
+            return PullPatch(file: second, lines: [], issue: nil)
+        }
+        #expect(reader.target?.fileID == file.id)
+        #expect(reader.scroll?.position.side == .new)
+        #expect(reader.patches[second.id] == nil)
+    }
+
+    @Test func plainNavigationDoesNotClaimModifiedTypingOrEditingKeys() {
+        #expect(ReviewMovement.direction("j", modifiers: []) == 1)
+        #expect(ReviewMovement.direction("k", modifiers: []) == -1)
+        #expect(ReviewMovement.direction("j", modifiers: [.command]) == nil)
+        #expect(ReviewMovement.direction("k", modifiers: [.option]) == nil)
+        #expect(ReviewMovement.direction(.upArrow, modifiers: [.shift]) == nil)
+        #expect(ReviewMovement.direction(.downArrow, modifiers: [.command, .shift]) == 1)
+    }
+}
+
+extension PullReaderTests {
+    @Test func keyboardLeavesUIKitEditingAndSelectionAlone() throws {
+        let host = UIViewController()
+        let field = UITextField()
+        let text = UITextView()
+        text.isEditable = false
+        text.isSelectable = true
+        text.text = "Select this passage."
+        host.view.addSubview(field)
+        host.view.addSubview(text)
+        try show(host) { _ in
+            #expect(field.becomeFirstResponder())
+            #expect(ReadingResponder.editing)
+            field.insertText("jk")
+            #expect(field.text == "jk")
+            #expect(text.becomeFirstResponder())
+            #expect(ReadingResponder.editing)
+            text.resignFirstResponder()
+            try waitFor { !ReadingResponder.editing }
+        }
+    }
+}
+
+extension PullReaderTests {
+    @Test func editingDuringAPatchReadCancelsOnlyTheDeferredJump() async throws {
+        let host = UIViewController()
+        let field = UITextField()
+        host.view.addSubview(field)
+        let reader = PullReader(review)
+        reader.top = .init(file: file.id)
+        try await show(host) { _ in
+            await reader.step(1) { _, _ in
+                #expect(field.becomeFirstResponder())
+                field.insertText("jk")
+                return patch
+            }
+            #expect(reader.target == nil)
+            #expect(field.isFirstResponder)
+            #expect(field.text == "jk")
+            reader.display(patch)
+            await reader.step(1) { _, _ in throw URLError(.notConnectedToInternet) }
+            #expect(reader.target?.lines == 1 ... 1)
+            field.resignFirstResponder()
+        }
     }
 }

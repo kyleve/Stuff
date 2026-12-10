@@ -161,11 +161,8 @@ struct CodePanel: ViewModifier {
     let reader: PullReader
     func body(content: Content) -> some View {
         if let code = reader.code {
-            @Bindable var code = code
             content
-                .sheet(isPresented: $code.presented) {
-                    CodeDiscussionView(reader: reader, code: code)
-                }
+                .modifier(ReviewPanelOwner(panel: .code(reader, code)))
                 .alert("Code discussion", isPresented: Binding(
                     get: { !code.presented && code.operationIssue != nil },
                     set: {

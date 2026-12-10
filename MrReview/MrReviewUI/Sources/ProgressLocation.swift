@@ -5,7 +5,7 @@ import SwiftUI
 extension PullReader {
     var place: ProgressReview? {
         guard let top, indices[top.file] != nil else { return nil }
-        return .pull(destination(top.file, side: top.side, lines: top.line.map { $0 ... $0 }))
+        return .pull(readingDestination)
     }
 
     func foldedLines(_ file: String) -> Int? {
@@ -38,8 +38,28 @@ extension DisplayedReview {
             section: section,
             digest: revision == nil ? reader.content.digest : nil,
             revision: revision?.id,
+            // The progress inventory belongs to the revision. A device bookmark
+            // also needs the chosen comparison base to reopen the same passage.
+            from: !root && showingChanges ? earlier?.id : nil,
             association: association,
         ))
+    }
+
+    func capturePlanComparison() -> (() -> Void)? {
+        guard showingChanges else { return nil }
+        let restoreReader = reader.returnFromDiscussion()
+        let state = comparison, page = comparisonPage, start = comparisonStart
+        let base = earlier, original = before
+        return { [weak self] in
+            guard let self else { return }
+            restoreReader()
+            earlier = base
+            before = original
+            comparison = state
+            comparisonPage = page
+            comparisonStart = start
+            showingChanges = true
+        }
     }
 
     func resume(_ id: String, _ location: ProgressReview?) {
@@ -50,6 +70,11 @@ extension DisplayedReview {
         }
         showingChanges = false
         reader.open(page: id, section: section)
+        if reader.focusOnly, reader.page.id == id, !reader.projection.hasTargets,
+           let gap = reader.rows.first(where: { !$0.omitted.isEmpty })
+        {
+            reader.expand(gap.id)
+        }
     }
 }
 
@@ -66,6 +91,54 @@ extension ProgressControls {
             navigationID: reader.navigationID,
             location: reader.place,
             folded: reader.foldedLines,
+            origin: .init(
+                position: {
+                    .pull(
+                        reader.navigationID,
+                        reader.top,
+                        reader.code?.editors.mapValues { $0.text } ?? [:],
+                        reader.code?.path ?? [],
+                        reader.code?.presented == true,
+                    )
+                },
+                draftIssue: {
+                    guard let editors = reader.code?.editors.values else { return nil }
+                    if editors.contains(where: { $0.failure != nil }) {
+                        return "A reply could not be saved. Retry it before moving."
+                    }
+                    return editors
+                        .contains(where: \.saving) ? "Wait for the reply to save, then try again." :
+                        nil
+                },
+                available: { next in
+                    guard let index = reader.indices[next.id] else { return false }
+                    let review = reader.review
+                    let file = review.diff.files[index]
+                    let context = reader.contexts[next.id] ?? 3
+                    if let patch = reader.patches[next.id], patch.issue == nil {
+                        return true
+                    }
+                    if try await session
+                        .savedForReading(review, file: file, context: context)
+                    {
+                        return true
+                    }
+                    // The last good connection can predate losing the network.
+                    // Warm just the missing destination through the normal cache.
+                    if file.isImage {
+                        for side in [PullSide.old, .new] where file[side]?.imageType != nil {
+                            _ = try await session.pullImage(review, fileID: file.id, side: side)
+                        }
+                        return true
+                    }
+                    let patch = try await session.pullPatch(
+                        review,
+                        fileID: file.id,
+                        context: context,
+                    )
+                    return patch.issue == nil
+                },
+            ),
             jump: reader.resume,
             resume: resume,
             latest: latest,
@@ -75,6 +148,7 @@ extension ProgressControls {
     static func plan(
         session: ReviewSession,
         display: DisplayedReview,
+        discussion: DiscussionReader,
         id: String,
         association: PullAssociation?,
         resume: UUID?,
@@ -83,7 +157,7 @@ extension ProgressControls {
         .init(
             session: session,
             source: display.progressSource(id, association: association, root: true),
-            navigationID: display.reader.navigationID,
+            navigationID: display.navigationID,
             location: display.progressSource(
                 id,
                 association: association,
@@ -93,6 +167,37 @@ extension ProgressControls {
                 guard display.reader.page.id == page, !display.showingChanges else { return nil }
                 return display.reader.rows.reduce(0) { $0 + $1.omitted.count }
             },
+            origin: .init(
+                position: {
+                    if display.showingChanges {
+                        return .comparison(
+                            display.comparison.navigationID,
+                            .init(page: display.comparisonPage, block: display.section),
+                            discussion.composer?.versionID,
+                            discussion.selected,
+                            discussion.presented,
+                        )
+                    }
+                    return .plan(
+                        display.reader.navigationID,
+                        display.reader.position,
+                        discussion.composer?.versionID,
+                        discussion.selected,
+                        discussion.presented,
+                    )
+                },
+                draftIssue: {
+                    let editors = discussion.unsaved + [discussion.composer].compactMap(\.self)
+                    if editors.contains(where: { $0.failure != nil }) {
+                        return "A reply could not be saved. Retry it before moving."
+                    }
+                    return editors
+                        .contains(where: \.saving) ? "Wait for the reply to save, then try again." :
+                        nil
+                },
+                available: { next in display.reader.content.pages.contains { $0.id == next.id } },
+                capturePlanComparison: display.capturePlanComparison,
+            ),
             jump: display.resume,
             resume: resume,
             latest: latest,

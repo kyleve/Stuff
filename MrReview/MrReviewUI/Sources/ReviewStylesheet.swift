@@ -33,6 +33,14 @@ struct MrReviewStylesheet: BStylesheet {
         var label = Font.caption.weight(.semibold)
     }
 
+    struct Columns: Equatable {
+        // Reserve readable space for the diff before allocating either list.
+        var minimumReader: CGFloat = 480
+        var inbox: CGFloat = 265
+        var navigator: CGFloat = 255
+        var wideNavigator: CGFloat = 330
+    }
+
     struct Discussion: Equatable {
         var fill = Color(.systemYellow).opacity(0.23)
         var selectedFill = Color(.systemYellow).opacity(0.52)
@@ -59,6 +67,7 @@ struct MrReviewStylesheet: BStylesheet {
         var margin: CGFloat = 14
     }
 
+    var columns = Columns()
     var diff = Diff()
     var reader = Reader()
     var mark = Mark()
@@ -78,6 +87,9 @@ struct MrReviewStylesheet: BStylesheet {
             mark.tint = .primary
         }
         if traits.contentSizeCategory.isAccessibilitySize {
+            columns.minimumReader = 600
+            columns.navigator = 310
+            columns.wideNavigator = 390
             diff.minimumSplitWidth = .infinity
             diff.gutter = 84
             reader.inset = 13
