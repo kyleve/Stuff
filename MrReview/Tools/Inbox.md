@@ -18,7 +18,7 @@ The local changes shortcut compares the current plan inputs and discussion files
 
 ## Refreshing GitHub
 
-All reviews lists open PRs from enabled repositories, including drafts. You can open one immediately. Home can list the PR as ready once it has a discussion or a file inventory. A discussion can arrive before the first patch download. Open that review to get a file count. Ready groups related PRs only when the mini has verified their stack membership. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can keep a closed PR visible.
+All reviews lists open PRs from enabled repositories, including drafts. You can open one immediately. Home can list the PR as ready once it has a discussion or a file inventory. A discussion can arrive before the first patch download. Open that review to get a file count. Ready groups related PRs only when the mini has verified their stack membership. When GitHub keeps a merged parent in the stack and retargets its child to the parent’s base branch, the stack still links to both PRs. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can keep a closed PR visible.
 
 As Home refreshes, the service checks discussions one PR at a time, sharing the work across windows. The mini saves each result as it arrives so a restart preserves that work. During the check, even a second window sees the previous discussions. Home publishes routine results together when the check ends. New messages on a known discussion, explicit decisions and lost access can update Home immediately. A failed source can remain pending for notification purposes after the refresh indicator clears.
 

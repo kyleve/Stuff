@@ -449,9 +449,13 @@ struct GitHubPulls: Sendable {
         var members: [PullSummary] = []
         for (offset, entry) in ordered.enumerated() {
             let member = try entry.pullRequest.summary(in: enabled.source)
-            guard entry.position == offset + 1,
-                  members.last == nil || members.last?.headRef == member.baseRef
-            else { throw Access.stale }
+            guard entry.position == offset + 1 else { throw Access.stale }
+            if let parent = members.last, member.baseRef != parent.headRef {
+                // After a parent's merge, GitHub can keep it in the stack
+                // and retarget its child to the branch the parent merged into.
+                guard parent.state == "MERGED", member.baseRef == parent.baseRef
+                else { throw Access.stale }
+            }
             members.append(member)
         }
         guard members.contains(target), Set(members.map(\.id)).count == members.count

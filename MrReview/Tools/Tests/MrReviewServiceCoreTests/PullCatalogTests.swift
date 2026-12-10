@@ -23,12 +23,13 @@ enum Fixture {
     static func pull(
         _ number: Int,
         base: String? = nil,
+        state: String = "OPEN",
         repository: String = "repo",
         extra: String = "",
     ) -> String {
         """
         {"repository":{"id":"\(repository)"},"number":\(number),"title":"PR \(number)",
-        "state":"OPEN","isDraft":\(number == 2),"baseRefName":"\(base ?? "branch-\(number - 1)")",
+        "state":"\(state)","isDraft":\(number == 2),"baseRefName":"\(base ?? "branch-\(number - 1)")",
         "headRefName":"branch-\(number)","baseRefOid":"\(String(repeating: "a", count: 40))",
         "headRefOid":"\(String(repeating: "b", count: 40))","body":"Summary"\(extra)}
         """
@@ -132,6 +133,40 @@ enum Fixture {
             #expect(metadata.issue != nil)
         }
     }
+}
+
+private func retargetedStack(parentState: String, childBase: String) throws -> PullMetadata {
+    let parent = Fixture.pull(418, base: "main", state: parentState)
+    let child = Fixture.pull(458, base: childBase)
+    let entries = """
+    {"position":1,"pullRequest":\(parent)},{"position":2,"pullRequest":\(child)}
+    """
+    let page = Fixture.page(entries, more: false)
+    let stack = #","stack":{"id":"stack","entries":\#(page)}"#
+    let github = GitHubPulls { args in
+        let membership = args.contains { $0.contains("entries(") }
+        let target = Fixture.pull(458, base: childBase, extra: membership ? stack : "")
+        return Fixture.response(#","pullRequest":\#(target)"#)
+    }
+    return try github.metadata(Fixture.enabled, number: 458)
+}
+
+@Test func childRetargetedToMergedParentsBaseKeepsVerifiedStackHistory() throws {
+    let metadata = try retargetedStack(parentState: "MERGED", childBase: "main")
+    #expect(metadata.issue == nil)
+    #expect(metadata.stack.map(\.id.number) == [418, 458])
+    #expect(metadata.stack.map(\.state) == ["MERGED", "OPEN"])
+}
+
+@Test(arguments: [("OPEN", "main"), ("CLOSED", "main"), ("MERGED", "unrelated")])
+func retargetingWithoutAMatchingMergeKeepsOnlyTheSelectedReview(
+    parentState: String,
+    childBase: String,
+) throws {
+    let metadata = try retargetedStack(parentState: parentState, childBase: childBase)
+    #expect(metadata.summary.id.number == 458)
+    #expect(metadata.stack.isEmpty)
+    #expect(metadata.issue != nil)
 }
 
 @Test func changedAccountDuringStackReadCannotReturnEvenTheSelectedTitle() throws {
