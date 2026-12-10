@@ -169,9 +169,9 @@ def _roots(window: str) -> list[str]:
 
 
 def _dependencies(array: str) -> set[str]:
-    # Selection spans destinations. Keep Catalyst edges so a plug-in change
-    # reaches its host tests even when previewing the graph on another platform.
-    condition = r"\s*,\s*condition:\s*\.when\(\s*\[\s*\.catalyst\s*\]\s*\)"
+    # A platform-specific updater still has a host. Include its tests regardless
+    # of which destination is running the selection command.
+    condition = r"\s*,\s*condition:\s*\.when\(\s*\[\s*\.(?:catalyst|ios)\s*\]\s*\)"
     pattern = rf'\.(external|target)\(\s*name:\s*"(\w+)"(?:{condition})?\s*\)'
     if re.sub(pattern, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported target dependency expression")

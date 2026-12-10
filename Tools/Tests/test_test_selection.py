@@ -286,7 +286,10 @@ let project = Project(
     targets: [
         .target(name: "Plugin", product: .bundle, sources: .paths(["//Plugin/Sources/**"])),
         .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"]),
-                dependencies: [.target(name: "Plugin", condition: .when([.catalyst]))]),
+                dependencies: [
+                    .target(name: "Plugin", condition: .when([.catalyst])),
+                    .external(name: "UI", condition: .when([.ios])),
+                ]),
         .target(name: "AppTests", product: .unitTests, sources: .paths(["//App/Tests/**"]),
                 dependencies: [.target(name: "App")]),
     ],
@@ -369,6 +372,12 @@ cat package-fixture.json
         report = self.preview()
         self.assertEqual("affected", report["mode"])
         self.assertEqual(["AppTests"], report["selected"])
+
+    def test_preview_follows_ios_only_library_to_its_host_tests(self):
+        self.write("Shared/UI/Sources/Updates.swift", "new")
+        report = self.preview()
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["AppTests", "UISnapshotTests", "UITests"], report["selected"])
 
     def test_preview_combines_app_hosted_and_shared_tests(self):
         self.write("App/Sources/Feature.swift", "new")
