@@ -103,12 +103,160 @@ import Testing
 
     @Test func groupsKeepParentOrderAndAllIndependentReasons() {
         let rows = Array(InboxExample.rows.reversed())
-        let groups = InboxGroup.groups(rows, section: .ready, query: "")
+        let groups = InboxGroup.sections(rows, query: "")[.ready] ?? []
         #expect(groups.count == 1)
-        #expect(groups.first?.rows.map(\.id) == ["32", "33"])
-        #expect(InboxGroup.groups(rows, section: .owner, query: "").count == 2)
-        #expect(InboxGroup.groups(rows, section: .owner, query: "Receipt").first?.rows.first?
+        #expect(groups.first?.entries.map(\.first.id) == ["32", "33"])
+        #expect(InboxGroup.sections(rows, query: "")[.owner]?.count == 2)
+        #expect(InboxGroup.sections(rows, query: "Receipt")[.owner]?.first?.entries.first?.first
             .id == "reply")
+    }
+
+    @Test func aPullHasOneHomeDestinationAcrossSectionsAndSearchKeepsItsThreads() throws {
+        let rows = InboxExample.discussion
+        let ready = try #require(rows.last)
+        let sections = InboxGroup.sections(rows.reversed(), query: "Receipt.swift")
+        #expect(sections.count == 1)
+        let groups = try #require(sections[.owner])
+        #expect(groups.count == 1)
+        let entry = try #require(groups.first?.entries.first)
+        #expect(entry.target == ready.target)
+        #expect(entry.needsDisclosure)
+        #expect(entry.summary == "3 open threads · 2 files left")
+        #expect(Set(entry.reasons) == Set(rows))
+        #expect(entry.reasons
+            .contains {
+                $0.detail.title == "Receipt.swift:18" && $0.detail
+                    .subtitle == "Can we reuse the saved receipt?"
+            })
+        let unfiltered = InboxGroup.sections(rows, query: "")
+        #expect(unfiltered[.ready] == nil)
+        #expect(unfiltered[.owner]?.first?.entries.first?.id == entry.id)
+    }
+
+    @Test func groupingPreservesDraftPullStatusAlongsideThreadAndFileCounts() throws {
+        let rows = InboxExample.discussion
+        let listing = try #require(rows.last)
+        let draft = InboxRow(
+            id: listing.id,
+            version: listing.version,
+            section: .ready,
+            source: listing.source,
+            title: listing.title,
+            reason: "Draft · Files remaining",
+            remaining: 1,
+            target: listing.target,
+        )
+        let sections = try InboxGroup.sections([#require(rows.first), draft], query: "")
+        let entry = try #require(sections[.owner]?.first?.entries.first)
+        #expect(entry.summary == "1 open thread · Draft PR · 1 file left")
+        #expect(draft.detail.title == draft.reason)
+    }
+
+    @Test func evenOneThreadOpensTheReviewByTitleAndKeepsItsExactShortcut() throws {
+        let thread = try #require(InboxExample.discussion.first)
+        guard case let .code(code) = thread.target
+        else { Issue.record("Expected a thread"); return }
+        let sections = InboxGroup.sections([thread], query: "")
+        let entry = try #require(sections[.owner]?.first?.entries.first)
+        #expect(entry.target == .pull(code.id, registration: code.registration))
+        #expect(entry.reasons.first?.target == thread.target)
+        #expect(entry.needsDisclosure)
+    }
+
+    @Test func sameTitleAndNumberCannotJoinDifferentRepositoriesOrRegistrations() {
+        let a = UUID(), b = UUID()
+        let rows = [("a/Books", a), ("b/Books", a), ("a/Books", b)].map { name, registration in
+            InboxRow(
+                id: name + registration.uuidString,
+                version: "1",
+                section: .ready,
+                source: name,
+                title: "Same",
+                reason: "Ready",
+                target: .pull(.init(repository: name, number: 2), registration: registration),
+            )
+        }
+        #expect(InboxGroup.sections(rows, query: "")[.ready]?.count == 3)
+    }
+
+    @Test func savedWorkAndRemindersRetainTheirOwnVersionAndDeviceBookmark() throws {
+        let rows = InboxExample.discussion
+        let ready = try #require(rows.last)
+        guard case let .pull(id, registration) = ready.target
+        else { Issue.record("Expected a PR"); return }
+        let pin = PullDestination(
+            id: id,
+            registration: registration,
+            comparison: "older",
+            fileID: "file",
+            side: .old,
+            lines: 3 ... 3,
+        )
+        let bookmark = ProgressBookmark(
+            deviceID: "mac",
+            deviceName: "Laptop",
+            currentDevice: false,
+            location: .pull(pin),
+            target: .init(
+                review: .pull(pin),
+                fileID: "file",
+                fingerprint: "a",
+                generation: UUID(),
+            ),
+            sequence: 1,
+            saved: .distantPast,
+            restoredFileID: nil,
+        )
+        let resume = InboxRow(
+            id: "resume",
+            version: "1",
+            section: .resume,
+            source: "Laptop",
+            title: "Continue",
+            reason: "Continue reviewing",
+            target: .bookmark(bookmark),
+        )
+        let saved = InboxRow(
+            id: "draft",
+            version: "1",
+            section: .saved,
+            source: id.repository,
+            title: "Draft",
+            reason: "Saved",
+            target: .code(.init(
+                id: id,
+                registration: registration,
+                draft: UUID(),
+            )),
+        )
+        let reminder = InboxRow(
+            id: "later",
+            version: "v",
+            section: .snoozed,
+            source: ready.source,
+            title: ready.title,
+            reason: ready.reason,
+            target: ready.target,
+            choice: UUID(),
+            due: .distantFuture,
+        )
+        let sections = InboxGroup.sections(
+            rows.dropLast() + [saved, resume, reminder],
+            query: "Laptop",
+        )
+        let entry = try #require(sections[.owner]?.first?.entries.first)
+        let alone = InboxGroup.sections([resume], query: "")[.resume]?.first?.entries.first
+        #expect(alone?.target == resume.target)
+        #expect(alone?.needsDisclosure == false)
+        let active = InboxGroup.sections([saved, reminder], query: "")
+        #expect(active[.saved]?.first?.entries.first?.reasons.count == 2)
+        #expect(active[.snoozed] == nil)
+        #expect(entry.reasons.contains(resume))
+        #expect(entry.reasons.contains(saved))
+        let change = try #require(entry.reasons.first { $0.id == reminder.id }).reminder(nil)
+        #expect(change.rowID == reminder.id && change.version == reminder.version && change
+            .expected == reminder.choice)
+        #expect(sections.count == 1)
     }
 
     @Test func snoozeRetainsTheVersionAndThePriorChoice() {

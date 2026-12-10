@@ -5,6 +5,47 @@
 
     struct InboxExample: View {
         var interrupted = false
+        var showDetails = false
+
+        static var discussion: [InboxRow] {
+            let registration = UUID()
+            let id = PullID(repository: "example/Books", number: 64)
+            let title = "Keep one copy of each book"
+            let source = "example/Books #64"
+            let questions = [
+                "Downloads.swift:42 · What happens if the connection drops here?",
+                "Receipt.swift:18 · Can we reuse the saved receipt?",
+                "BooksTests.swift:87 · Please cover a second retry.",
+            ]
+            let threads = questions.enumerated().map { index, detail in
+                InboxRow(
+                    id: "thread-\(index)",
+                    version: "1",
+                    section: .owner,
+                    source: source,
+                    title: title,
+                    reason: "Decision open on a GitHub thread · " + detail,
+                    target: .code(.init(
+                        id: id,
+                        registration: registration,
+                        threadID: "thread-\(index)",
+                    )),
+                )
+            }
+            return threads + [.init(
+                id: "ready",
+                version: "1",
+                section: .ready,
+                source: source,
+                title: title,
+                reason: "Files remaining",
+                remaining: 2,
+                target: .pull(
+                    id,
+                    registration: registration,
+                ),
+            )]
+        }
 
         static var rows: [InboxRow] {
             let registration = UUID()
@@ -69,7 +110,8 @@
         }
 
         var body: some View {
-            let rows = Self.rows
+            let reasons = Self.discussion
+            let rows = reasons + Self.rows
             let status = InboxStatus(
                 connection: interrupted ? .interrupted(URLError(.notConnectedToInternet)) :
                     .current,
@@ -88,11 +130,11 @@
             NavigationStack {
                 List {
                     InboxRows(
-                        rows: rows,
-                        query: "",
-                        open: { _ in },
+                        sections: InboxGroup.sections(rows, query: ""),
+                        open: { _, _ in },
                         remind: { _ in },
                         cancel: { _ in },
+                        expanded: showDetails ? Set(reasons.map(InboxEntry.ID.init)) : [],
                     )
                 }
                 .listStyle(.sidebar)

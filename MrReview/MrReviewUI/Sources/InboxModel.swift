@@ -17,36 +17,6 @@ extension InboxSection {
     }
 }
 
-struct InboxGroup: Identifiable {
-    enum ID: Hashable {
-        case stack(String)
-        case row(String)
-    }
-
-    let id: ID
-    var rows: [InboxRow]
-
-    static func groups(_ rows: [InboxRow], section: InboxSection, query: String) -> [Self] {
-        var result: [Self] = []
-        var indices: [ID: Int] = [:]
-        for row in rows where row.section == section {
-            guard query.isEmpty || [row.title, row.reason, row.source].joined(separator: " ")
-                .localizedCaseInsensitiveContains(query) else { continue }
-            let key: ID = section == .ready ? row.stackID
-                .map(ID.stack) ?? .row(row.id) : .row(row.id)
-            if let index = indices[key] {
-                result[index].rows.append(row)
-            } else {
-                indices[key] = result.count; result.append(.init(id: key, rows: [row]))
-            }
-        }
-        for i in result.indices where result[i].rows.count > 1 {
-            result[i].rows.sort { ($0.stackPosition ?? .max) < ($1.stackPosition ?? .max) }
-        }
-        return result
-    }
-}
-
 extension InboxRow {
     func reminder(_ date: Date?) -> InboxChange {
         .init(rowID: id, version: version, expected: choice, due: date)

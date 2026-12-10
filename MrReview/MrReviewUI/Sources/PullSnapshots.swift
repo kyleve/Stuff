@@ -35,6 +35,10 @@
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],
             ), settle: .settledAtLeast(minDuration: 0.6)) { InboxExample() }
+            SnapshotCase(name: "InboxDetails", configurations: SnapshotConfiguration.combinations(
+                devices: [.iPhoneFullContent],
+                layoutTraits: [.phonePortrait],
+            ), settle: .settledAtLeast(minDuration: 0.6)) { InboxExample(showDetails: true) }
             SnapshotCase(name: "SavedInbox", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],
@@ -217,7 +221,10 @@
             reader.code?.edit(draft.anchor, thread: draft.threadID, saved: draft)
             _reader = State(initialValue: reader)
             let selected = ReviewNavigation()
-            selected.inboxRowID = "snapshot"
+            selected.inboxRowID = .pull(
+                sample.review.metadata.summary.id,
+                sample.review.repository.registration,
+            )
             _navigation = State(initialValue: selected)
         }
 
@@ -238,9 +245,8 @@
                         ),
                     )
                     InboxRows(
-                        rows: [current] + InboxExample.rows,
-                        query: "",
-                        open: { _ in },
+                        sections: InboxGroup.sections([current] + InboxExample.rows, query: ""),
+                        open: { _, _ in },
                         remind: { _ in },
                         cancel: { _ in },
                     )

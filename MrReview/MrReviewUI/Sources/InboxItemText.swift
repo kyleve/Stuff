@@ -5,15 +5,27 @@ import SwiftUI
 struct InboxItemText: View {
     let item: InboxRow
     let selected: Bool
+    let detailNumber: Int?
     @Environment(\.reviewStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.sidebar.spacing) {
-            Text(verbatim: item.title).font(.body.weight(.medium))
-                .lineLimit(style.sidebar.titleLines)
+            if let detailNumber {
+                let detail = item.detail
+                Text(verbatim: (detail.needsNumber ? "\(detailNumber). " : "") + detail.title)
+                    .font(.callout)
+                    .truncationMode(.middle)
+            } else {
+                Text(verbatim: item.title).font(.body.weight(.medium))
+                    .lineLimit(style.sidebar.titleLines)
+            }
             Group {
-                Text(verbatim: item.source).truncationMode(.middle)
-                Text(verbatim: item.reason)
+                if detailNumber == nil {
+                    Text(verbatim: item.source).truncationMode(.middle)
+                    Text(verbatim: item.reason)
+                } else if let subtitle = item.detail.subtitle {
+                    Text(verbatim: subtitle)
+                }
                 if let remaining = item.remaining {
                     Text("\(remaining) remaining")
                 }

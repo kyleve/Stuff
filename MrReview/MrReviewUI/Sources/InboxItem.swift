@@ -8,11 +8,13 @@ struct InboxItem: View {
     let remind: (InboxRow) -> Void
     let cancel: (InboxRow) -> Void
     let blocked: Bool
+    var detailNumber: Int?
     @Environment(\.libraryNavigation) private var navigation
     @Environment(\.reviewStyle) private var style
 
     private var selected: Bool {
-        navigation?.inboxRowID == item.id && navigation?.path.isEmpty == true
+        detailNumber == nil && navigation?.inboxRowID == InboxEntry.ID(item) && navigation?.path
+            .isEmpty == true
     }
 
     private var symbol: SFSymbol {
@@ -29,11 +31,12 @@ struct InboxItem: View {
     var body: some View {
         Button { open(item) } label: {
             Label {
-                InboxItemText(item: item, selected: selected)
+                InboxItemText(item: item, selected: selected, detailNumber: detailNumber)
             } icon: {
                 Image(systemSymbol: symbol)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, detailNumber == nil ? 0 : style.reader.inset)
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(selected ? .isSelected : [])

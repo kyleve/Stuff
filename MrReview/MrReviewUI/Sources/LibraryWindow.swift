@@ -51,7 +51,7 @@ final class ReviewNavigation {
     var checkCurrentLink = false
     var pinned: PullDestination?
     var observedAccess: UUID?
-    var inboxRowID: InboxRow.ID?
+    var inboxRowID: InboxEntry.ID?
     var fromInbox = false
     var openOutbox = false
     var inboxPlan: InboxTarget?
@@ -219,11 +219,11 @@ struct LibraryWindow: View {
                         query: query,
                         reviews: reviews,
                         status: status,
-                        open: { row in
+                        open: { target, id in
                             let previous = navigation.opening
-                            navigation.open(row.target, session: session)
+                            navigation.open(target, session: session)
                             if previous != navigation.opening {
-                                navigation.inboxRowID = row.id
+                                navigation.inboxRowID = id
                             }
                         },
                         outbox: { id, association in navigation.showOutbox(

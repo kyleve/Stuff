@@ -4,21 +4,20 @@ import SFSafeSymbols
 import SwiftUI
 
 struct InboxRows: View {
-    let rows: [InboxRow]
-    let query: String
-    let open: (InboxRow) -> Void
+    let sections: [InboxSection: [InboxGroup]]
+    let open: (InboxTarget, InboxEntry.ID) -> Void
     let remind: (InboxRow) -> Void
     let cancel: (InboxRow) -> Void
     var blocked: (InboxRow) -> Bool = { _ in false }
-    @State private var collapsed: Set<InboxGroup.ID> = []
+    @State var expanded: Set<InboxEntry.ID> = []
+    @State var collapsed: Set<InboxGroup.ID> = []
 
     var body: some View {
         ForEach(InboxSection.allCases.filter { $0 != .activity }, id: \.self) { section in
-            let groups = InboxGroup.groups(rows, section: section, query: query)
-            if !groups.isEmpty {
+            if let groups = sections[section] {
                 Section(section.label) {
                     ForEach(groups) { group in
-                        if group.rows.count > 1, let first = group.rows.first {
+                        if group.entries.count > 1, let first = group.entries.first {
                             DisclosureGroup(isExpanded: Binding(
                                 get: { !collapsed.contains(group.id) },
                                 set: { expanded in
@@ -29,7 +28,7 @@ struct InboxRows: View {
                                     }
                                 },
                             )) {
-                                ForEach(group.rows, content: row)
+                                ForEach(group.entries, content: row)
                             } label: {
                                 VStack(alignment: .leading) {
                                     if case let .pull(id, _) = first
@@ -39,11 +38,11 @@ struct InboxRows: View {
                                     } else {
                                         Text(verbatim: first.source)
                                     }
-                                    Text("\(group.rows.count) pull requests remaining")
+                                    Text("\(group.entries.count) pull requests remaining")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
-                        } else if let item = group.rows.first {
+                        } else if let item = group.entries.first {
                             row(item)
                         }
                     }
@@ -52,8 +51,30 @@ struct InboxRows: View {
         }
     }
 
-    private func row(_ item: InboxRow) -> some View {
-        InboxItem(item: item, open: open, remind: remind, cancel: cancel, blocked: blocked(item))
+    @ViewBuilder private func row(_ entry: InboxEntry) -> some View {
+        if entry.needsDisclosure {
+            InboxPullItem(entry: entry, expanded: $expanded, open: { open(entry.target, entry.id) })
+            if expanded.contains(entry.id) {
+                ForEach(Array(entry.reasons.enumerated()), id: \.element.id) { index, reason in
+                    InboxItem(
+                        item: reason,
+                        open: { open($0.target, entry.id) },
+                        remind: remind,
+                        cancel: cancel,
+                        blocked: blocked(reason),
+                        detailNumber: index + 1,
+                    )
+                }
+            }
+        } else {
+            InboxItem(
+                item: entry.first,
+                open: { open($0.target, entry.id) },
+                remind: remind,
+                cancel: cancel,
+                blocked: blocked(entry.first),
+            )
+        }
     }
 }
 
@@ -63,11 +84,12 @@ struct HomeInbox: View {
     let query: String
     let reviews: [ReviewSummary]
     let status: InboxStatus
-    let open: (InboxRow) -> Void
+    let open: (InboxTarget, InboxEntry.ID) -> Void
     let outbox: (String, PullAssociation?) -> Void
 
     var body: some View {
         let rows = model.rows(session)
+        let sections = InboxGroup.sections(rows, query: query)
         Group {
             if let issue = session.notificationIssue {
                 VStack(alignment: .leading) {
@@ -131,17 +153,11 @@ struct HomeInbox: View {
                 } else if !query.isEmpty, status.phase == .checked {
                     Text("No matching inbox items.")
                 }
-            } else if !query.isEmpty,
-                      !InboxSection.allCases.contains(where: {
-                          $0 != .activity && !InboxGroup.groups(rows, section: $0, query: query)
-                              .isEmpty
-                      })
-            {
+            } else if !query.isEmpty, sections.isEmpty {
                 Text("No matching inbox items.")
             }
             InboxRows(
-                rows: rows,
-                query: query,
+                sections: sections,
                 open: open,
                 remind: { model.reminder = $0 },
                 cancel: { model.save(session, $0, due: nil) },

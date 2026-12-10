@@ -28,7 +28,7 @@
 
         init() {
             let selected = ReviewNavigation()
-            selected.inboxRowID = "reply"
+            selected.inboxRowID = .reason("reply")
             _navigation = State(initialValue: selected)
         }
 
@@ -45,9 +45,11 @@
                         target: .plan("review"),
                     )
                     InboxRows(
-                        rows: [current] + InboxExample.rows.filter { $0.id != current.id },
-                        query: "",
-                        open: { _ in },
+                        sections: InboxGroup.sections(
+                            [current] + InboxExample.rows.filter { $0.id != current.id },
+                            query: "",
+                        ),
+                        open: { _, _ in },
                         remind: { _ in },
                         cancel: { _ in },
                     )
