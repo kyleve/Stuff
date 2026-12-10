@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**For review · [Move through a large review](07-ios.md).** On a wide Mac, keep the inbox, files and discussion beside the diff. Follow a chat link without displacing a draft. Mark or skip a file or plan page to move immediately, even offline. This is the next design. The installed apps still use the earlier controls.
+**Implemented on the branch · [Move through a large review](07-ios.md#implementation-and-checks).** On a wide Mac, keep the inbox, files and discussion beside the diff. Follow a chat link without displacing a draft. Mark or skip a file or plan page to move immediately, even offline. The installed apps still use the earlier controls. The next check is to try the new ones on the laptop and phone together.
 
 **In progress · [Ship updates without pairing again](06-api.md).** API 0013 is implemented and rehearsed locally. The mini still runs 0011. Expect one last pairing per device at the coordinated switch. Later Mac UI fixes can ship independently.
 
@@ -310,7 +310,7 @@ Follow the rows in order. Phase 05 now comes before 04a. Use the implemented rea
 | 4f | [Open reviews without waiting for a refresh](04f-performance.md) · executing | Prepare on the mini, read locally and refresh changed resources. |
 | 6 | [Ship updates and keep pairing](06-api.md) · executing | Update one app independently. Coordinate both downloads when the API changes. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
-| 7 | [Finish navigation and delivery](07-ios.md) · draft | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
+| 7 | [Finish navigation and delivery](07-ios.md) · executing | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
 | 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · outline · after v1 | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
@@ -776,7 +776,7 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 ### Moving through a review
 
-The owner answered these in chat on December 9, 2026 while refining [07](07-ios.md). They settle the interaction choices for the draft. The physical trial remains open.
+The owner answered these in chat on December 9, 2026 while refining [07](07-ios.md). They settle the interaction choices for the reader. The physical trial remains open.
 
 - **Q-50 · Closed.** A Mac link should bring forward an exact destination already on screen. Otherwise give it a new window so the current work stays put. See [link routing](07-ios.md#open-a-review-from-chat) for R-12 and R-30.
 - **Q-51 · Closed.** Keep both the inbox and this review’s navigator visible where they fit. Hide the inbox first as the window narrows so the file list, change and reply can stay together. See the [width comparison](07-ios.md#keep-the-diff-in-view) for R-24 and R-27.
@@ -790,6 +790,8 @@ The owner settled three follow-up cases in the same discussion.
 - **Q-56 · Closed · R-12.** For a [link naming only the PR](07-ios.md#open-a-review-from-chat), bring forward a window showing its verified current comparison and preserve the reading position. Open a new window if there is no verified match. This keeps an older or uncertain comparison available.
 
 ## Change log
+
+- **December 9 · Implement navigation before the device trial.** The owner requested [07](07-ios.md#implementation-and-checks). The app now keeps the selected change and an unfinished reply together as the window narrows. A short last file can be fully visible below another file, so review actions follow the selected destination while it remains visible. General PR links ask the mini for a fresh comparison. Normal inbox reads still use the fast path. Keep the installed checks open.
 
 - **December 9 · Keep your place during a review.** The owner chose the device checks, Mac columns, link behavior, keyboard navigation and automatic advance in [07](07-ios.md). [05a](05a-phone.md) now collects evidence for that design. Phase 06 still owns the scheduled upgrade.
 
@@ -863,7 +865,7 @@ The owner settled three follow-up cases in the same discussion.
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Plan [phase 07](07-ios.md#resume-point) on #714.** The owner requested design discussion and settled Q-09 and Q-50 through Q-56. Codex revised and reviewed the draft. Revisit readiness with the 05a results. Implementation awaits a separate request. Keep the 06 and 05a installation work in order.
+**Try [phase 07](07-ios.md#implementation-and-checks) on the installed devices.** Codex integrated the routing, layout and progress work in the mr-review-pr-reader checkout on `codex/mr-review` and owns verification and reporting on #714. The owner requested implementation before the device trial. The next step is the scheduled 06 switch, then 05a and the remaining 07 checks. Use a mini build that includes the fresh PR lookup. No release or live switch was requested in this pass.
 
 **Schedule the [phase 06 handoff](../../MrReview/Tools/Upgrade0013.md).** Codex coordinated the app, service and release work in the reader worktree on `codex/mr-review`. See the [revision 17 implementation, rehearsal and remaining checks](06-api.md#implementation-and-rehearsal). The release command reuses the existing InstallerKit listing. Publication, switching the mini and discarding private work remain separate owner decisions. Keep #714 unlabeled until the owner requests downloads.
 

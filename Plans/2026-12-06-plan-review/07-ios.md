@@ -1,12 +1,12 @@
 # 07 — Keep your place while reviewing on Mac and iPhone
 
-- **Status** draft · The owner chose the interactions. Implementation awaits the [phone trial](05a-phone.md) and a separate request.
+- **Status** executing · [Implemented on #714](#implementation-and-checks). Installed acceptance remains open through the [phone trial](05a-phone.md).
 - **Before this** [06](06-api.md) upgrades the installed apps. [05a](05a-phone.md) tests the installed reader as you switch devices away from home.
 - **After this** [08](08-visualizations.md) builds specialized viewers on the finished review surfaces.
 
 Imagine working through #714. You have a reply half written beside a change in `ReviewSession.swift`. A chat link arrives for another file. Open it, check the change and close that window. Your original line and reply are still together. Finish the file and the reader takes you straight to the next one.
 
-Today the Mac keeps the inbox in the sidebar, opens Files in a sheet and sends a link to the window that receives it. This phase changes those interactions in the existing Catalyst and iOS app. Git, agent work and publication stay on the mini.
+The installed 0011 app opens Files in a sheet and sends a link to the window that receives it. The branch adds a second navigator and chooses a Mac window for each external link. Git, agent work and publication stay on the mini.
 
 The owner chose the [devices](README.md#later-decisions) and [review interactions](README.md#moving-through-a-review). The same rule applies to a file and a plan page. Save the mark on this device, move immediately and let the upload finish independently.
 
@@ -28,7 +28,7 @@ Open a discussion alongside the selected passage or line. Let the owner close ei
 2. If the file list no longer fits, offer the same destinations through **Files** or the plan navigator. Keep the discussion beside the source while possible.
 3. At compact widths use native push navigation and a discussion sheet. On iPhone start here. Dismiss the sheet to return to the exact passage. Preserve the draft, selection and keyboard focus through a resize or rotation.
 
-Restore automatically hidden columns when there is room. Respect a column the reviewer explicitly closed. Proposed defaults keep preferred widths, visibility and diff layout on this device. Each open window keeps its own presentation. Reusable content rules remain in [`.mrreview`](README.md#where-settings-live).
+Restore automatically hidden columns when there is room. Respect a column the reviewer explicitly closed. New windows start with this device’s preferred navigator width, column visibility and diff layout. Each open window keeps its own presentation. Reusable content rules remain in [`.mrreview`](README.md#where-settings-live).
 
 Use native split navigation, toolbars and the system inspector with [Liquid Glass](README.md#native-navigation-and-liquid-glass). The drawing illustrates space allocation. Let the platform place and style controls. Use Broadway for content. Keep the full continuous diff and file order as the navigator follows scrolling. Changing the highlighted row must never jump the reader.
 
@@ -81,7 +81,7 @@ Use the Mac menu bar to expose the same commands as the visible controls. Keep s
 
 Plain keys belong to the focused reader only. Leave search, text selection commands, editable controls, sheets, accessibility navigation and input composition alone. Typing “jk” into a reply must insert both letters and leave the diff still. In an editor, Undo edits text. Test the modified arrow keys there too. Give every shortcut a visible alternative.
 
-The [current PR map](../../MrReview/MrReviewUI/Sources/PullReader.swift) has one stop per file. Add the [change stops from 04a](04a-pr-reader.md#find-your-place) for keyboard and visible Previous and Next actions. In a file with two hunks, J at the first reaches the second. K returns. Both share one file segment and one decision. Use the pinned patch already loaded. If a jump needs more data, load that destination on demand and preserve the current position on failure or cancellation.
+The [PR map](../../MrReview/MrReviewUI/Sources/PullReader.swift) has one segment per file. Keyboard and visible Previous and Next actions use the [change stops from 04a](04a-pr-reader.md#find-your-place). In a file with two hunks, J at the first reaches the second. K returns. Both share one file segment and one decision. Use the pinned patch already loaded. If a jump needs more data, load that destination on demand and preserve the current position on failure or cancellation.
 
 ## Move after a decision
 
@@ -91,7 +91,7 @@ Before leaving, preserve any unfinished reply beside its original target. If sav
 
 Suppose A remains unread, B is current, C is reviewed and D remains unread. Mark B and open D. Skip D and offer to wrap to A, following the existing **Next remaining** rule. Declining leaves D visible. When nothing remains, stay on the last item and show the counts, skipped work and unresolved discussions. The owner still controls sign-off.
 
-Use the order of the open review, starting from the item just decided, even when the action came from a list or comparison. Include folded and out-of-focus items. Reveal a hidden target temporarily and preserve the filter for return. Use the existing comparison for returned work and show a withdrawal when it comes next. Never cross into another PR, change the pinned revision, acknowledge a withdrawal or resolve a thread as a side effect.
+When advancing out of a named comparison, **Return to plan changes** restores that comparison. Use the order of the open review, starting from the item just decided, even when the action came from a list or comparison. Include folded and out-of-focus items. Reveal a hidden target temporarily and preserve the filter for return. Use the existing comparison for returned work and show a withdrawal when it comes next. Never cross into another PR, change the pinned revision, acknowledge a withdrawal or resolve a thread as a side effect.
 
 ### When to move
 
@@ -112,7 +112,7 @@ Queue the upload and advance **as soon as the local save succeeds**, online or o
 | The mini rejects a queued mark after a push | Put the affected item back among outstanding work when still undecided. Link to the issue and current version. Leave the reader where they are. |
 | The owner moves, starts typing, leaves the window or follows another link while the save is in flight | Keep the saved decision. Cancel that jump. An acknowledgement, retry or relaunch never performs a second jump. |
 
-Keep the decision visible through the gap between saving and refreshing. Today the queue can remove an accepted write before the new progress snapshot is stored. Persist enough evidence of acceptance when retiring the write to bridge that gap. Clear it when an authoritative read started after acceptance replaces the local view. Honor newer decisions, changed versions, revocation and store replacement. Never transfer a mark to a different version. Test losing connectivity immediately after acceptance, then reopening and marking the next file before refresh. Also finish an older read after the new snapshot is saved. Reopen and verify that the old read did not overwrite it.
+Keep the decision visible through the gap between saving and refreshing. An accepted write can leave the queue before the new progress snapshot is stored. Persist enough evidence of acceptance when retiring the write to bridge that gap. Clear it when an authoritative read started after acceptance replaces the local view. Honor newer decisions, changed versions, revocation and store replacement. Never transfer a mark to a different version. Test losing connectivity immediately after acceptance, then reopening and marking the next file before refresh. Also finish an older read after the new snapshot is saved. Reopen and verify that the old read did not overwrite it.
 
 Only the initiating window can advance. Keep a return path to the previous location. Undo, Mark unreviewed, scrolling, sync from another device and opening a link never trigger this movement.
 
@@ -151,7 +151,7 @@ Check the actual bundled resource in an [app-hosted test](../../Where/Where/Test
 
 ## Build in this order
 
-After [05a](05a-phone.md), add any failures from the trial to the checks below. Keep the shared API and file decision format unless the trial exposes a missing capability. Keep the [v1 scope boundaries](README.md#not-required-and-explicitly-avoided). This phase finishes [US-06](README.md#user-stories), including R-11, R-12, R-18 through R-22, R-24, R-26 and R-30. Work in [#714](https://github.com/kyleve/Stuff/pull/714). Update the reader guide with each change.
+The owner requested the independent implementation before [05a](05a-phone.md). Add any failures from that trial to the checks below. Keep the shared API and file decision format unless the trial exposes a missing capability. Keep the [v1 scope boundaries](README.md#not-required-and-explicitly-avoided). This phase finishes [US-06](README.md#user-stories), including R-11, R-12, R-18 through R-22, R-24, R-26 and R-30. Work in [#714](https://github.com/kyleve/Stuff/pull/714). Update the reader guide with each change.
 
 1. **Route external links before changing a window.** Start at [MrReviewApp](../../MrReview/App/Sources/MrReviewApp.swift), [ReviewLaunch](../../MrReview/MrReviewUI/Sources/ReviewLaunch.swift) and [LibraryWindow](../../MrReview/MrReviewUI/Sources/LibraryWindow.swift). Share the session, track each scene’s actual target and discard closed or retired destinations. Verify that Catalyst can activate a matching scene without first replacing the receiving scene. Test two rapid identical links, two different ones, closure during loading, lost access and an active editor in the other window. Compare an original-position jump with an external link to the same destination.
 2. **Adapt the columns.** Reuse the inbox, existing file and page destinations, and reader selection. Adapt the code discussion sheet in [CodeMarkers](../../MrReview/MrReviewUI/Sources/CodeMarkers.swift) alongside the existing plan inspector. Test a long mixed PR, a standalone plan and a PR without a plan. Shrink and widen during a reply. Verify selection, Back, focus, scroll and manual hiding. Capture both widths with the same data.
@@ -170,6 +170,32 @@ Use [the repository checks](README.md#how-to-build-and-check-each-pr-phase). Reg
 
 Keep the [single app target](../../Apps/Project.swift), signing, entitlements and custom scheme. Use the [release guide](../../MrReview/Tools/MacUpdates/Release.md) and [distribution guidance](../../.agents/references/targets.md). Verify the installed Mac can also use a local service without Tailscale. Document mismatch, reconnect and removal. Reuse verified 06 results where applicable. On disposable installations reset review data without re-pairing, then revoke just one device and check the sibling still works. Keep experiments away from live grants, drafts and real GitHub submissions unless separately authorized. No public store release is required.
 
+## Implementation and checks
+
+The [reader guide](../../MrReview/MrReviewUI/README.md) describes the controls. The [wide capture](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/PullSnapshotTests/pull.ReviewColumns_wide.png) and [narrow capture](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/PullSnapshotTests/pull.ReviewColumns_narrow.png) use the same sample PR and reply. These are simulator fixtures. On the laptop, repeat the resize while typing.
+
+| What to try | Why it works |
+| --- | --- |
+| Open a link to a PR that just received a push. | [Window routing](../../MrReview/MrReviewUI/Sources/ReviewWindows.swift) rechecks the displayed destination. A general PR link uses a fresh lookup on the mini. A regular inbox open can still reuse metadata. Use the service from this change when upgrading. An earlier 0013 service lacks the new route and cannot verify a match. |
+| Select a short last hunk, then mark the file. | The last hunk may fit below the preceding file. [The reader](../../MrReview/MrReviewUI/Sources/PullReader.swift) waits for the row to become visible and keeps the deliberate selection until you move. The navigator, bookmark and decision then refer to the same file. |
+| Mark two items while a bookmark is uploading. | [The device queue](../../MrReview/MrReviewCore/Sources/ProgressSession.swift) saves each decision before upload. Only the initiating window can advance. If it needs uncached content, it waits for that destination and offers cancellation. The decision stays queued. |
+| Reopen after the mini accepted a mark but the connection dropped before refresh. | The device saves acceptance with removal of the write. [Progress](../../MrReview/MrReviewUI/Sources/LocalProgress.swift) separates pending, accepted and confirmed counts. A later authoritative read replaces the local evidence. A rejected decision leads back to the affected work. |
+| Use J and K in a comparison, then type them in a reply. | The focused reader handles movement. The responder keeps editing and text selection keys. Review Undo has its own shortcut. The app never submits a reply as a side effect. |
+
+The wire identifier stays at 0013. Decisions, receipts, reset fencing and publication authority keep the existing protocol. The extra read only requests fresher metadata. The new ordering is local to a device and its windows. Deterministic tests cover delayed reads, saves, receipts and interrupted jumps. No shared transition in the store replacement model changed.
+
+### Verification on the branch
+
+December 9 · The owner asked to implement revision 18. [The implementation through `3041b33dc`](https://github.com/kyleve/Stuff/compare/2a0a647211361c2edb4e697ed1199829f6685ad2...3041b33dccd49fce9326422555e2831718457b7d) includes About, the service and client storage, then the reader and its regression tests. Use that comparison to review just this phase.
+
+- Regenerated with `./ide --no-open`. Ran `./test MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests --record never` on iPhone 17 with iOS 27.2. All 179 app, core and UI tests and five snapshot tests covering 27 references passed. The three ordinary bundles also passed on iPad Pro 13-inch (M5) with iPadOS 27.2. Both were simulators. The mounted resize test repeated the width change and checked the same editor and keyboard focus. The layout captures show the same reply at 1500 and 1200 points.
+- Ran `./test MrReviewHostTests` across the verification passes. The final host rerun used `--skip-architecture` because the iPhone run covered architecture. All 13 API, 68 document and 139 service tests passed, along with the renderer, command, transport and updater checks. One earlier run failed when a service test tried to reacquire its temporary installation lock. The full host rerun passed without a lock change. The cause remains unconfirmed.
+- Mac Catalyst Debug and Release compiled with signing disabled. In an isolated sandboxed Debug copy on the mini, opened About and read a bundled license without pairing. This used a separate app identity and scheme. The iPhone simulator recognized a synthetic review URL and asked to open the app. That prompt alone does not verify delivery from chat. Swift formatting, architecture checks, `./attribution --check` and `git diff --check` passed.
+
+Independent review and the first device simulations caught failures worth repeating. A reply pushed over the diff until the split view owned its inspector. A scene delegate forwarded back to itself at launch. A freshly accepted decision changed the row generation during a destination read. The reader now checks the same content and outcome across that refresh. Returning to a comparison keeps its loaded evidence even after a decision invalidates the old request. Unloaded images can still need a connection. A delayed keyboard jump must leave an editor alone. An ordinary cached PR listing could identify the wrong window just after a push, which led to the separate fresh read.
+
+An iPad cold jump intermittently stayed at the summary when the patch arrived after layout. The reader now keeps the scroll request until the destination is visible and retries when the content size changes. The focused reader suite passed three consecutive iPad runs after that fix, followed by the complete ordinary suite.
+
 ## Resume point
 
-December 9, 2026 · The owner settled device coverage and the main review interactions before the phone trial. This supersedes the earlier deferral of Q-09. Keep Q-47’s shared work and device bookmarks with independent window presentation. The owner confirmed immediate movement after local queueing, the same behavior for plan pages and reuse of a verified current window for a general PR link. No design question from this pass remains unanswered. After 06 and 05a, update the checks with actual device results and revisit readiness. This draft authorizes no implementation or release.
+Keep this phase executing. Schedule the [06 upgrade](../../MrReview/Tools/Upgrade0013.md) with the owner, then run [05a](05a-phone.md) and the [installed checks](#verify-installation-and-updates). Record the exact builds and any failures here. In particular, exercise links from the real chat client, focus across two Mac windows, iPhone rotation, VoiceOver, offline handoff between devices and both update channels. Check both review channels before sign-off. No installed switch, release, pairing change or real GitHub submission was part of this implementation pass.
