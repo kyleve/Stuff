@@ -217,6 +217,7 @@ extension Library {
         _ id: PullID,
         source: PullRepository,
         token: String?,
+        fresh: Bool = false,
     ) async throws -> PreparedPull {
         preparation.opening[source.registration] = id.number
         defer {
@@ -224,7 +225,7 @@ extension Library {
                 preparation.opening[source.registration] = nil
             }
         }
-        try await discoverForRead(id, source: source, token: token)
+        try await discoverForRead(id, source: source, token: token, fresh: fresh)
         let observation = pullObservations[source.registration]
         let observed = observation?.comparisonMetadata(id.number)
         let metadata: PullMetadata = if let observed {

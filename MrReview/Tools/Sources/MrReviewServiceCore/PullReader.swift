@@ -143,9 +143,13 @@ extension Library {
         return try result.get()
     }
 
-    func pullReview(id: PullID, token: String? = nil) async throws -> PullReview {
+    func pullReview(
+        id: PullID,
+        token: String? = nil,
+        fresh: Bool = false,
+    ) async throws -> PullReview {
         let source = try pullSource(id: id, token: token)
-        let prepared = try await currentComparison(id, source: source, token: token)
+        let prepared = try await currentComparison(id, source: source, token: token, fresh: fresh)
         let pin = prepared.pin
         let comparison = prepared.comparison
         let selected = pullObservations[source.registration]?.comparisonMetadata(id.number)

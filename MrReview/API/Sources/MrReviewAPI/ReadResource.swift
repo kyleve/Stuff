@@ -36,10 +36,17 @@ public struct ReadResource: Sendable {
             case let .progress(.read(review)):
                 path = ["progress"]
                 add("target", review.url.absoluteString)
-            case let .open(id):
+            case let .open(id), let .openCurrent(id):
                 guard PullID.validRepository(id.repository), id.number > 0 else { return nil }
-                path = ["pulls"] + id.repository.split(separator: "/")
+                let base = ["pulls"] + id.repository.split(separator: "/")
                     .map(String.init) + [String(id.number)]
+                // A distinct path makes older services fail closed. A general
+                // link must never treat an ordinary cached open as verification.
+                if case .openCurrent = operation {
+                    path = base + ["current"]
+                } else {
+                    path = base
+                }
             case let .pinned(value):
                 path = ["comparisons"]
                 add("target", value.url.absoluteString)
@@ -90,11 +97,13 @@ public struct ReadResource: Sendable {
                 case ["rules", "version"]: return .ruleVersion
                 case ["progress", "version"]: return .progress(.version)
                 default:
-                    guard path.count == 4, path.first == "pulls",
+                    let fresh = path.count == 5 && path.last == "current"
+                    guard path.count == 4 || fresh, path.first == "pulls",
                           let number = Int(path[3]), number > 0 else { return nil }
                     let repo = path[1] + "/" + path[2]
                     guard PullID.validRepository(repo) else { return nil }
-                    return .open(PullID(repository: repo, number: number))
+                    let id = PullID(repository: repo, number: number)
+                    return fresh ? .openCurrent(id) : .open(id)
             }
         }
         guard let raw = fields.removeValue(forKey: "target"),

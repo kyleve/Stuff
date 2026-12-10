@@ -243,6 +243,7 @@ struct Library: Equatable, Sendable {
 @ModelActor
 actor DeviceStore {
     private static let byteLimit = 128 * 1024 * 1024
+    var recentProgressReads = [ProgressReview: Int]()
     var nextPullRead = 0
     var activePullReads = Set<Int>()
     var recentPullWrites = [PullRowKey: Int]()

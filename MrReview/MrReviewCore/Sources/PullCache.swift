@@ -160,6 +160,7 @@ extension DeviceStore {
         // Keep ordering only while an earlier callback could still arrive.
         let oldest = activePullReads.min() ?? nextPullRead
         recentPullWrites = recentPullWrites.filter { $0.value > oldest }
+        recentProgressReads = recentProgressReads.filter { $0.value > oldest }
     }
 
     func savePull(
@@ -192,5 +193,29 @@ extension DeviceStore {
         if let read {
             recentPullWrites[row] = read
         }
+    }
+}
+
+extension DeviceStore {
+    /// Check the pinned cache without fetching a patch or decoding images. A
+    /// missing side of a changed snapshot still needs the mini.
+    func savedForReading(
+        _ review: PullReview,
+        file: PullFile,
+        context: Int,
+        scope: String,
+    ) throws -> Bool {
+        let keys: [PullCacheKey] = if file.isImage {
+            [PullSide.old, .new].filter { file[$0]?.imageType != nil }
+                .map { .image(review.diff.id, file.id, $0) }
+        } else {
+            [.patch(review.diff.id, file.id, context)]
+        }
+        for key in keys {
+            if try pullRow(key, scope: scope, registration: review.repository.registration) == nil {
+                return false
+            }
+        }
+        return true
     }
 }

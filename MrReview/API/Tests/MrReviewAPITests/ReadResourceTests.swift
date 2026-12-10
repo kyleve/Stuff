@@ -24,6 +24,7 @@ import Testing
         .sources,
         .listings,
         .open(id),
+        .openCurrent(id),
         .pinned(pin),
         .ruleVersion,
         .progress(.version),

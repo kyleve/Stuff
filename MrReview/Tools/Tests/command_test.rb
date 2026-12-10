@@ -373,6 +373,7 @@ class CommandTest
     link = command('link', "Plans/#{PLAN}/README.md", '--section', 'decision')
     check(link.start_with?("mrreview://plan/#{first['id']}/") && !link.include?(@token), 'Bad destination')
     command('link', "Plans/#{PLAN}/README.md", '--section', 'missing', success: false)
+    request('/api/pulls/Example/Reader/1/current', status: 401, token: nil)
     request('/api/pulls', status: 401, token: nil, post: { sources: {} })
     request('/api/pulls', status: 426, build: 'wrong', post: { sources: {} })
     check(request('/api/pulls', post: { sources: {} }) == [source], 'Paired sources differ from the mini')

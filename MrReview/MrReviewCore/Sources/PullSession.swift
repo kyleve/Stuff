@@ -232,22 +232,30 @@ extension ReviewSession {
         )
     }
 
-    public func pullReview(
+    /// A general PR link needs a fresh identity before reusing a window. The
+    /// first page carries the same immutable comparison as the full inventory.
+    public func currentComparison(_ id: PullID) async throws -> PullDestination {
+        let start = try await firstPage(id, pinned: nil, fresh: true)
+        _ = try PullInventory(start)
+        return PullDestination(
+            id: start.metadata.summary.id,
+            registration: start.repository.registration,
+            comparison: start.page.request.comparison,
+            fileID: nil,
+            side: nil,
+            lines: nil,
+        )
+    }
+
+    private func firstPage(
         _ id: PullID,
-        pinned: PullDestination? = nil,
-        preview: (PullReviewStart) -> Void = { _ in },
-    ) async throws -> PullReview {
-        if pullRegistrations == nil {
-            await refresh()
-        }
-        let epoch = generation
-        guard let grant else { throw ReviewClientError.unavailable }
+        pinned: PullDestination?,
+        fresh: Bool,
+    ) async throws -> PullReviewStart {
         let registration = pinned?.registration
         guard pinned == nil || pinned?.id == id else { throw ReviewClientError.changed }
-        let query: PullQuery = pinned.map(PullQuery.pinned) ?? .open(id)
-        let read = await store.beginPullRead()
-        defer { Task { await store.finishPullRead(read) } }
-        guard generation == epoch else { throw ReviewClientError.superseded }
+        let query: PullQuery = pinned
+            .map(PullQuery.pinned) ?? (fresh ? .openCurrent(id) : .open(id))
         let data = try await pullBytes(query, registration: registration)
         let start = try JSONDecoder().decode(PullReviewStart.self, from: data)
         let source = start.repository.registration
@@ -260,6 +268,25 @@ extension ReviewSession {
         if case let .pinned(target) = query, target.comparison != start.page.request.comparison {
             throw ReviewClientError.changed
         }
+        return start
+    }
+
+    public func pullReview(
+        _ id: PullID,
+        pinned: PullDestination? = nil,
+        fresh: Bool = false,
+        preview: (PullReviewStart) -> Void = { _ in },
+    ) async throws -> PullReview {
+        if pullRegistrations == nil {
+            await refresh()
+        }
+        let epoch = generation
+        guard let grant else { throw ReviewClientError.unavailable }
+        let read = await store.beginPullRead()
+        defer { Task { await store.finishPullRead(read) } }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        let start = try await firstPage(id, pinned: pinned, fresh: fresh)
+        let source = start.repository.registration
         var inventory = try PullInventory(start)
         if inventory.next != nil {
             preview(start)
@@ -278,7 +305,7 @@ extension ReviewSession {
             registration: source,
             read: read,
         )
-        if case .open = query {
+        if pinned == nil {
             try validPull(source, epoch: epoch)
             try await store.savePull(
                 Data(review.diff.id.utf8),

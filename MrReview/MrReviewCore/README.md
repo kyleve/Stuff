@@ -10,11 +10,13 @@ Ephemeral HTTPS and WebSocket sessions refuse redirects. For the exact Tailscale
 
 Use `history(_:)` to list named revisions. The client follows the service’s continuation header with the same history digest and publishes the list after the last page arrives. A damaged archive can return only verified entries with a separate warning. Supply an entry to `read(_:allowOlderCopy:revision:)` and its ID to `image(reviewID:digest:assetID:revision:)` to request that capture. A missing historical body or figure stays unavailable. Only a draft can fall back to an older cached draft.
 
-A displayed draft stays pinned when its inputs change. The service rejects requests for figures from a superseded draft. A previously cached figure can still display. Open the latest draft or a matching named revision to load an uncached figure.
+For a link with a draft digest, use `linkedDraft(_:digest:)`. It checks the authorized cache for the exact copy and fails if the requested draft is unavailable. A displayed draft stays pinned when its inputs change. The service rejects requests for figures from a superseded draft. A previously cached figure can still display. Open the latest draft or a matching named revision to load an uncached figure.
 
 REST owns inventory and cursor recovery. A WebSocket hint schedules another pull. One in-flight pull gathers a complete batch in memory, then commits its inventory and cursor atomically. Interruption replays from the last complete checkpoint. Foreground polling also catches missing hints. After a successful update, removed plans lose their cached bodies and figures. Revocation retires the pairing. An offline device can only learn about revocation on reconnect.
 
 The private SwiftData store excludes cloud backup. It keeps a 128 MiB payload budget for discussions, history, recently saved reads and figures, favoring history and document bodies. Figures load on demand, so a never-opened or evicted figure may be unavailable offline. **Reset Review Data** keeps the pairing. Copy important unsynced work first. Forgetting or confirmed revocation removes pairing and private copies.
+
+Use `queueDecision(_:)` to advance the initiating window once a mark or skip is durable. A reply to an upload can arrive after that window closes. Retire an accepted write and store its receipt together. Keep the exact target out of remaining work until a read begun after acceptance saves fresh rows. Concurrent readers share those rows. An older response cannot replace them. Uncertain uploads keep their original IDs for retry. A rejected action retains its path for navigation only.
 
 ## Store replacement
 
@@ -40,7 +42,7 @@ Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library
 
 The app restores Home and listings for the last authorized pairing before contacting the mini. Windows share Home and concurrent reads of the same listing, file or rule version. Closing the last interested window cancels that file request. SwiftData keeps complete comparisons, patches and requested images under the pairing and repository registration. Large payloads can use external storage within the same cache budget. An exact patch or image can be read again without a network round trip.
 
-The store orders overlapping writes separately for each cache entry. Opening an older link preserves its exact comparison. Only opens by PR number update the saved latest pointer.
+Use `currentComparison(_:)` to check a general PR link against a window. It asks the mini for a fresh GitHub observation and leaves the saved latest pointer alone. A new window opened from that general link also requests fresh metadata. Ordinary inbox opens can use the recent listing. The store orders overlapping writes separately for each cache entry. Opening an older link preserves its exact comparison. Only opens by PR number update the saved latest pointer.
 
 A saved comparison labels its age and omits plan shortcuts until the mini verifies them. The first page of a large comparison can be previewed while the rest loads. Only a complete, validated inventory supports review actions. Source retirement removes its cache. An embedded plan carries its binding through queued discussion operations, so a replacement cannot receive an old send.
 
@@ -56,3 +58,7 @@ Queue file decisions, visits and device bookmarks before sending. A failed mark 
 A socket hint and the 15-second foreground poll share one refresh task. It samples the service versions before reading. A change during a read survives for the next pass. Each service start creates new versions. A manual refresh also asks the mini to scan disk. A minute between full reconciliations bounds the delay for time-based Home changes while active. Pending device work still gets delivery attempts when the versions match.
 
 A private HTTP validator saves bytes only after the service confirms a read. The pairing owns a separate in-memory cache of up to 64 responses and 8 MiB. Only the device store supplies offline reads. A Home response carries its check time, so an unchanged version usually saves the entire Home request.
+
+## Bundled credits
+
+`ReviewCredits.bundled` decodes the app’s CreditKit report once on first access. The result retains failures so About can distinguish missing or unreadable credits from a populated report.

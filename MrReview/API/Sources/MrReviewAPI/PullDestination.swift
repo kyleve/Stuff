@@ -111,6 +111,7 @@ public enum PullQuery: Codable, Sendable {
     case sources
     case listings
     case open(PullID)
+    case openCurrent(PullID)
     case pinned(PullDestination)
     case files(PullPageRequest)
     case patch(PullRead, context: Int)

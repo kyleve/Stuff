@@ -83,6 +83,15 @@ private actor Script: ReviewTransport {
         allowInbox = false
     }
 
+    private var inventory: ProgressSnapshot?
+    private var rejectProgress = false
+
+    func publishProgress(_ value: ProgressSnapshot, reject: Bool) {
+        inventory = value
+        rejectProgress = reject
+    }
+
+    private(set) var currentOpens = 0
     private(set) var progressAttempts = [UUID]()
     func pull(_ query: PullQuery) async throws -> Data {
         if let comparison {
@@ -95,6 +104,9 @@ private actor Script: ReviewTransport {
                             .summary],
                         issue: nil,
                     )])
+                case .openCurrent:
+                    currentOpens += 1
+                    return try JSONEncoder().encode(PullReviewStart(comparison))
                 case .open, .pinned:
                     return try JSONEncoder().encode(PullReviewStart(comparison))
                 case let .files(request):
@@ -132,14 +144,21 @@ private actor Script: ReviewTransport {
                 emptySelection: false,
             ))
         }
+        if case .progress(.read) = query {
+            guard let inventory, !offline else { throw URLError(.notConnectedToInternet) }
+            await pauseIfRequested()
+            return try JSONEncoder().encode(inventory)
+        }
         if case let .progress(.write(write)) = query {
             progressAttempts.append(write.id)
-            if progressAttempts.count == 1 {
+            await pauseIfRequested()
+            guard !offline else { throw URLError(.networkConnectionLost) }
+            if inventory == nil, progressAttempts.count == 1 {
                 throw ReviewClientError.server(503)
             }
             return try JSONEncoder().encode(ProgressReceipt(
                 id: write.id,
-                applied: write.action != .opened,
+                applied: write.action != .opened && !rejectProgress,
                 version: UUID(),
             ))
         }
@@ -549,6 +568,49 @@ struct SessionRecoveryTests {
             focus: [],
             plans: [.init(series: "private", phase: nil, destination: nil, issue: nil)],
         )
+    }
+
+    @Test func linkedDraftOnlyOpensTheRequestedBytesEvenAfterTheLibraryMoves() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let original = try await session.linkedDraft(first.id, digest: first.digest)
+            let newer = ReviewSummary(
+                id: first.id,
+                title: "Changed",
+                series: first.series,
+                digest: "newer",
+            )
+            await script.enqueue(.init(reviews: [newer], removed: [], cursor: "2", reset: false))
+            await session.refresh()
+            await script.takeOffline()
+            #expect(try await session.linkedDraft(first.id, digest: first.digest) == original)
+            await #expect(throws: ReviewClientError.changed) {
+                try await session.linkedDraft(first.id, digest: "missing")
+            }
+        }
+    }
+
+    @Test func windowLookupChecksTheMiniWithoutChangingSavedLatest() async throws {
+        try await withStore { _, _, _, script, session in
+            let registration = UUID()
+            let old = fixture("old", registration: registration)
+            let id = old.metadata.summary.id
+            await script.publishPull(old)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.pullReview(id)
+            await script.publishPull(fixture("new", count: 257, registration: registration))
+            #expect(await script.currentOpens == 0)
+            let pin = try await session.currentComparison(id)
+            #expect(await script.currentOpens == 1)
+            #expect(pin.comparison == "new")
+            #expect(pin.registration == registration)
+            #expect(try await session.savedPullReview(id, pinned: nil)?.diff.id == "old")
+            _ = try await session.pullReview(id, fresh: true)
+            #expect(await script.currentOpens == 2)
+            #expect(try await session.savedPullReview(id, pinned: nil)?.diff.id == "new")
+        }
     }
 
     @Test func oldListingCannotOverwriteNewerResultsOnDisk() async throws {
@@ -1231,6 +1293,143 @@ struct SessionRecoveryTests {
             let id = try #require(session.recoveredText.keys.first)
             try await session.discardRecoveredText(id)
             #expect(try await store.recovered(scope).isEmpty)
+        }
+    }
+
+    private func progressInventory() -> ProgressSnapshot {
+        let review = ProgressReview.plan(.init(
+            reviewID: first.id,
+            pageID: "one",
+            digest: first.digest,
+        ))
+        let files = ["one", "two", "three"].map {
+            ProgressFile(
+                path: $0,
+                target: .init(review: review, fileID: $0, fingerprint: $0, generation: UUID()),
+                state: .remaining,
+            )
+        }
+        return .init(review: review, version: UUID(), current: true, files: files)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func twoDecisionsSaveDuringABlockedBookmarkAndSurviveLostConnectionAfterAcceptance(
+    ) async throws {
+        try await withStore { url, store, vault, script, session in
+            let snapshot = progressInventory()
+            let firstMark = ProgressWrite(target: snapshot.files[0].target, action: .review)
+            let secondMark = ProgressWrite(target: snapshot.files[1].target, action: .skip)
+            await script.publishProgress(snapshot, reject: false)
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.progress(snapshot.review)
+            let scope = try #require(vault.load()?.scope)
+            await script.pauseNext()
+            let sending = Task {
+                try await session.bookmark(
+                    snapshot.review,
+                    target: firstMark.target,
+                    move: session.reserveBookmark(snapshot.review),
+                )
+            }
+            await script.waitUntilPaused()
+            let firstID = try await session.queueDecision(firstMark)
+            #expect(firstID == firstMark.id)
+            let secondID = try await session.queueDecision(secondMark)
+            #expect(secondID == secondMark.id)
+            let pending = try await store.progressQueue(scope)
+            #expect(pending.writes.filter(\.isDecision) == [firstMark, secondMark])
+            #expect(await script.progressAttempts.count == 1)
+            await script.resume()
+            try await sending.value
+            #expect(session.pendingProgress.isEmpty)
+            #expect(session.acceptedProgress == [firstMark, secondMark])
+            await session.shutdown()
+            await script.takeOffline()
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let other = ReviewSession(
+                store: reopened,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await other.restore()
+            #expect(try await other.progress(snapshot.review) == snapshot)
+            #expect(other.acceptedProgress == [firstMark, secondMark])
+            let third = ProgressWrite(target: snapshot.files[2].target, action: .review)
+            _ = try await other.queueDecision(third)
+            #expect(other.pendingProgress == [third])
+            #expect(other.acceptedProgress == [firstMark, secondMark])
+            #expect(other.decisionPaths[third.id] == "three")
+            await other.shutdown()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func oldReadCannotClearAcceptanceOrReplaceNewerRowsAcrossRestart() async throws {
+        try await withStore { url, _, vault, script, session in
+            let initial = progressInventory()
+            let marked = initial.files[0]
+            let write = ProgressWrite(target: marked.target, action: .review)
+            let updated = ProgressSnapshot(
+                review: initial.review,
+                version: UUID(),
+                current: true,
+                files: [
+                    .init(path: marked.path, target: marked.target, state: .reviewed),
+                    initial.files[1],
+                ],
+            )
+            await script.publishProgress(initial, reject: false)
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.progress(initial.review)
+            await script.pauseNext()
+            let beforeAcceptance = Task { try await session.progress(initial.review) }
+            await script.waitUntilPaused()
+            _ = try await session.mark(write)
+            await script.resume()
+            _ = try await beforeAcceptance.value
+            #expect(session.acceptedProgress == [write])
+            await script.pauseNext()
+            let late = Task { try await session.progress(initial.review) }
+            await script.waitUntilPaused()
+            await script.publishProgress(updated, reject: false)
+            _ = try await session.progress(initial.review)
+            #expect(session.acceptedProgress.isEmpty)
+            await script.resume()
+            #expect(try await late.value == updated)
+            let scope = try #require(vault.load()?.scope)
+            await session.shutdown()
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let saved = try await reopened.progressQueue(scope)
+            #expect(saved.snapshots == [updated])
+            #expect(saved.accepted == [])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func lateRejectionIsActionableAndRetirementCannotPublishAnOldReceipt() async throws {
+        try await withStore { _, _, _, script, session in
+            let snapshot = progressInventory()
+            let request = ProgressWrite(target: snapshot.files[0].target, action: .skip)
+            await script.publishProgress(snapshot, reject: true)
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.progress(snapshot.review)
+            _ = try await session.mark(request)
+            #expect(session.progressIssues[request.id] != nil)
+            #expect(!session.uncertainProgress.contains(request.id))
+            #expect(session.acceptedProgress.isEmpty)
+            await script.publishProgress(snapshot, reject: false)
+            await script.pauseNext()
+            let late = Task { try await session.retryProgress(request.id) }
+            await script.waitUntilPaused()
+            try await session.disconnect()
+            await script.resume()
+            await #expect(throws: ReviewClientError.superseded) { try await late.value }
+            #expect(session.acceptedProgress.isEmpty)
+            #expect(session.savedProgress(snapshot.review) == nil)
         }
     }
 

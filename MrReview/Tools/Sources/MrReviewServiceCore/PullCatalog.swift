@@ -298,6 +298,7 @@ extension Library {
         _ enabled: EnabledRepository,
         now: ContinuousClock.Instant,
         prefetch: Bool = false,
+        fresh: Bool = false,
     ) async {
         let id = enabled.source.registration
         if denied(enabled.source) {
@@ -310,7 +311,7 @@ extension Library {
             // Start the next observation a polling tick early. Readers can
             // still use the previous one until it expires. Honor failure backoff.
             let lead: Duration = prefetch && observation.latest?.issue == nil ? .seconds(10) : .zero
-            if observation.latest != nil, now.advanced(by: lead) < observation.nextCheck {
+            if !fresh, observation.latest != nil, now.advanced(by: lead) < observation.nextCheck {
                 return
             }
             if let pending = observation.pending {
@@ -403,11 +404,24 @@ extension Library {
         }
     }
 
-    func discoverForRead(_ id: PullID, source: PullRepository, token: String?) async throws {
+    func discoverForRead(
+        _ id: PullID,
+        source: PullRepository,
+        token: String?,
+        fresh: Bool,
+    ) async throws {
         let repository = try enabled(id.repository)
         guard repository.source == source else { throw Access.stale }
-        if listening {
-            await discover(repository, now: .now)
+        if fresh {
+            // A poll already in flight could have selected the old head before
+            // the tap. Wait for publication, then require a read begun after
+            // the tap. Concurrent taps can share that later read.
+            await pullObservations[source.registration]?.pending?.value
+            try Task.checkCancellation()
+            guard try pullSource(id: id, token: token) == source else { throw Access.stale }
+        }
+        if listening || fresh {
+            await discover(repository, now: .now, fresh: fresh)
         }
         guard try pullSource(id: id, token: token) == source else { throw Access.stale }
     }

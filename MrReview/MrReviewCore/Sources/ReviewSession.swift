@@ -56,7 +56,12 @@ public final class ReviewSession {
     public internal(set) var progressRefresh = UUID()
     public internal(set) var pendingProgress = [ProgressWrite]()
     public internal(set) var progressIssues = [UUID: String]()
-    var sendingProgress = false
+    public internal(set) var acceptedProgress = [ProgressWrite]()
+    public internal(set) var uncertainProgress = Set<UUID>()
+    public internal(set) var decisionPaths = [UUID: String]()
+    var progressSnapshots = [ProgressReview: ProgressSnapshot]()
+    @ObservationIgnored var displayedProgressRevision: UInt64?
+    @ObservationIgnored var sendingProgress: UUID?
     public internal(set) var pendingInbox = [InboxRequest]()
     public internal(set) var inboxIssues = [UUID: String]()
     public internal(set) var recoveredText = [UUID: String]()
@@ -159,8 +164,7 @@ public final class ReviewSession {
         try presentQueue(inbox, epoch: generation)
         recoveredText = try await store.recovered(saved.scope)
         let progress = try await store.progressQueue(saved.scope)
-        pendingProgress = progress.writes
-        progressIssues = progress.problems
+        try displayProgress(progress, epoch: generation)
         pullRegistrations = try await Set(store.pullSources(scope: saved.scope).map(\.registration))
         if let page = retainedInbox(inbox) {
             inboxPage = page
@@ -248,6 +252,12 @@ public final class ReviewSession {
         recoveredText = [:]
         pendingProgress = []
         progressIssues = [:]
+        acceptedProgress = []
+        uncertainProgress = []
+        decisionPaths = [:]
+        progressSnapshots = [:]
+        displayedProgressRevision = nil
+        sendingProgress = nil
         progressRefresh = UUID()
         pullRegistrations = nil
         ruleReads.cancel()
@@ -596,6 +606,30 @@ public final class ReviewSession {
             await handle(error)
             throw error
         }
+    }
+
+    /// A saved draft link may still be readable after the mini has moved on.
+    /// Only an explicit request for the latest draft can substitute other bytes.
+    public func linkedDraft(_ reviewID: String, digest: String) async throws -> ReviewContent {
+        guard let grant, let review = reviews.first(where: { $0.id == reviewID }), !review.paused
+        else { throw ReviewClientError.unavailable }
+        let epoch = generation
+        if let saved = try await store.content(
+            scope: grant.scope,
+            review: reviewID,
+            digest: digest,
+        ) {
+            try check(epoch, reviewID)
+            return saved
+        }
+        try check(epoch, reviewID)
+        guard reviews.first(where: { $0.id == reviewID })?.digest == digest else {
+            throw ReviewClientError.changed
+        }
+        let content = try await read(reviewID, allowOlderCopy: false)
+        try check(epoch, reviewID)
+        guard content.digest == digest else { throw ReviewClientError.changed }
+        return content
     }
 
     public func read(

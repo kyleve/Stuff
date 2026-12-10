@@ -11,6 +11,7 @@ private final class Remote: PullGitTransfer {
         var body = "Summary"
         var calls = 0
         var transfers = 0
+        var beforeListing: @Sendable () throws -> Void = {}
         var beforeFetch: @Sendable () throws -> Void = {}
     }
 
@@ -51,6 +52,7 @@ private final class Remote: PullGitTransfer {
             }
             let first = item(2, head: snapshot.head)
             if args.contains(where: { $0.contains("pullRequests(") }) {
+                try snapshot.beforeListing()
                 var items = [first]
                 if let head = snapshot.secondHead {
                     items.append(item(3, head: head))
@@ -101,13 +103,53 @@ extension CatalogFixture {
 extension Library {
     /// Start on the library actor so the reader reaches the in-flight
     /// capture before the test releases the transfer.
-    fileprivate func startOpening(token: String) -> Task<PullReview, Error> {
-        Task.immediate { try await pullReview(id: Fixture.id, token: token) }
+    fileprivate func startOpening(token: String, fresh: Bool = false) -> Task<PullReview, Error> {
+        Task.immediate { try await pullReview(id: Fixture.id, token: token, fresh: fresh) }
     }
 
     fileprivate func completePreparation() async {
         await preparation.worker?.value
     }
+}
+
+@Test(.timeLimit(.minutes(1)))
+func chatOpenRequiresAListingStartedAfterTheTapEvenDuringAPoll() async throws {
+    let remote = try Remote()
+    let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let token = fixture.token
+    await library.observePulls()
+    let first = try await library.pullReview(id: Fixture.id, token: token)
+
+    // Hold an observation that has already seen the old head. A normal inbox
+    // open can still use that head, but the tap must wait for a later read.
+    let (began, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    remote.state.withLock {
+        $0.beforeListing = {
+            signal.finish()
+            guard release.wait(timeout: .now() + 20) == .success else { throw Access.unavailable }
+        }
+    }
+    async let poll: Void = library.observePulls(now: .now.advanced(by: .seconds(120)))
+    for await _ in began {}
+    let next = try remote.git.withLock { git in
+        try git.write("file", "third\n")
+        return try git.commit("refs/pull/2/head")
+    }
+    remote.state.withLock {
+        $0.head = next
+        $0.beforeListing = {}
+    }
+    #expect(try await library.pullReview(id: Fixture.id, token: token).diff.head == first.diff.head)
+    let opening = await library.startOpening(token: token, fresh: true)
+    release.signal()
+    await poll
+    #expect(try await opening.value.diff.head == next)
+    #expect(try await library.pullReview(id: Fixture.id, token: token).diff.head == next)
+    await library.shutdown()
 }
 
 @Test func discoveryPreparesBeforeOpeningAndReusesExactCommitsAcrossEditsAndRestart() async throws {

@@ -257,6 +257,12 @@ struct Listener: Sendable {
                     id: id,
                     token: token,
                 )))
+            case let .openCurrent(id): return try await Self
+            .json(PullReviewStart(library.pullReview(
+                id: id,
+                token: token,
+                fresh: true,
+            )))
             case let .pinned(destination): return try await Self
             .json(PullReviewStart(library.pinnedReview(
                 destination,
@@ -445,6 +451,8 @@ struct Listener: Sendable {
         router.get("/api/repositories") { request, _ in await respond(request) }
         router.get("/api/pulls") { request, _ in await respond(request) }
         router.get("/api/pulls/:owner/:repo/:number") { request, _ in await respond(request) }
+        router
+            .get("/api/pulls/:owner/:repo/:number/current") { request, _ in await respond(request) }
         router.get("/api/progress") { request, _ in await respond(request) }
         router.get("/api/progress/version") { request, _ in await respond(request) }
         router.get("/api/rules/version") { request, _ in await respond(request) }
