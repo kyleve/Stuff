@@ -377,10 +377,11 @@ private final class PublicationFixture {
         PairingOffer.self,
         from: library.perform(.pair(local: true)),
     )
-    let token = try await library.redeem(
+    let receipt = try await library.redeem(
         ReviewPairRequest(code: offer.code, deviceName: "Reader"),
         on: .local,
-    ).token
+    )
+    let token = receipt.token
     _ = try await library.perform(.catalog(.enable(id.repository)))
     let register = LocalCommand.catalog(.plan(.register, id.repository, series, nil))
     if bindFirst {
@@ -401,8 +402,38 @@ private final class PublicationFixture {
     if !bindFirst {
         _ = try await library.perform(register)
     }
+    // A compatible rollback keeps the current registration, even if review
+    // data must be replaced. A write from before revocation can still arrive
+    // after restart. The missing reference must still block clearance below.
+    let grant = try await library.authorize(token)
+    _ = try await library.perform(.revoke(grant.id))
     await library.shutdown()
     withExtendedLifetime(subscription) {}
+    _ = try Checkpoints.reset(
+        at: installation.store,
+        checkout: installation.checkoutIdentity(identity),
+        confirm: true,
+        holding: lock,
+    )
+    let reopened = try Library(
+        installation: installation,
+        identity: installation.open(holding: lock, register: false),
+        initialPort: 8787,
+        github: github,
+    )
+    try await reopened.start(port: 8787)
+    do {
+        _ = try await reopened.dispatch(
+            token: token,
+            generation: receipt.generation,
+            observation: DeviceObservation(app: "1.0 (1)", platform: "ios"),
+        ) {
+            Issue.record("Dispatched a delayed write from a revoked phone")
+            throw Access.invalid
+        }
+        Issue.record("Accepted a revoked credential")
+    } catch Access.revoked {}
+    await reopened.shutdown()
 
     #expect(try paired().signOff.status == "unknown")
     struct Inputs: Decodable {
