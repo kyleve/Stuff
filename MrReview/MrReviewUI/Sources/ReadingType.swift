@@ -25,6 +25,14 @@ extension MrReviewStylesheet.Reader {
             headingInset = points(16, .body)
         }
 
+        func heading(level: Int) -> Font {
+            switch level {
+                case 1: title
+                case 2: heading
+                default: subheading
+            }
+        }
+
         var body: Font {
             .system(size: pointSize, design: .serif)
         }

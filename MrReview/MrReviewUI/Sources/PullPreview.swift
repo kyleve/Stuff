@@ -10,7 +10,7 @@ struct PullPreview: View {
     let target: String?
     let failure: String?
     let retry: () -> Void
-    @State private var text: String?
+    @State private var excerpt: PullPatch?
     @Environment(\.reviewStyle) private var style
 
     private var file: PullFile? {
@@ -28,7 +28,7 @@ struct PullPreview: View {
                     loaded: start.page.files.count,
                     total: start.page.total,
                     file: file,
-                    text: text,
+                    excerpt: excerpt,
                     failure: failure,
                     retry: retry,
                 )
@@ -43,10 +43,14 @@ struct PullPreview: View {
             do {
                 let patch = try await session.previewPatch(start, file: file)
                 guard !Task.isCancelled else { return }
-                text = PullPreviewSummary.excerpt(patch)
+                excerpt = PullPatch(
+                    file: patch.file,
+                    lines: Array(patch.lines.prefix(80)),
+                    issue: patch.issue,
+                )
             } catch {
                 if !Task.isCancelled {
-                    text = explanation(error)
+                    excerpt = PullPatch(file: file, lines: [], issue: explanation(error))
                 }
             }
         }

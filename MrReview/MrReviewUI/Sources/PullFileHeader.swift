@@ -50,6 +50,12 @@ struct PullFileHeader: View {
 
     private var controls: some View {
         HStack(spacing: style.diff.margin) {
+            if reader.prose[file.id] != nil {
+                Button(reader.showsProse(file.id) ? "Show source" : "Show formatted") {
+                    reader.toggleSource(file.id)
+                }
+                .diffPill()
+            }
             PullEditCounts(file: file)
             if let code = reader.code {
                 CodeMarks(code: code, marks: code.marks[file.id] ?? [])

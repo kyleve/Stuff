@@ -243,6 +243,7 @@ private struct PullToolbar: ToolbarContent {
                 if wide {
                     Toggle("Side by side", isOn: $reader.splitPreferred)
                 }
+                ReadingSizeMenu()
                 Button("Review focus") { reader.focusOpen = true }
                 Button(reader.only ? "Show full diff" : "Focus only", action: reader.toggleFocus)
                     .disabled(!reader.only && !reader.review.focus

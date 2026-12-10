@@ -12,7 +12,7 @@ Home keeps saved reviews available while the mini checks discussions. New PRs ap
 
 In the inbox, open a row’s context menu or swipe for reminder actions. Files show their names first and include the folder when names repeat. Search still matches the full path, including the old path of a rename.
 
-Use **Reading Size** in a plan or comparison to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Reading size works alongside Dynamic Type. Selecting a phrase still attaches to the original Markdown.
+Use **Reading Size** in a plan, comparison or the PR’s **Review options** menu to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Reading size works alongside Dynamic Type. Selecting a phrase still attaches to the original Markdown.
 
 Use **Pages and Sections** to search across the plan or jump to a heading on the current page. Relative Markdown links stay inside the supplied series. External links, unsupported blocks and missing figures keep a local explanation or source fallback. Selectable prose retains Markdown run positions so a comment can point back to the original bytes. Agents still edit the plan in Markdown. Interface copy is currently English.
 
@@ -40,6 +40,10 @@ Choose a PR from an enabled repository or paste its GitHub or Mr Review link wit
 
 On a first visit by number, the app can show the last listed title and branches while the mini prepares the comparison. On return, read the saved comparison while the app checks for changes. If the head moved, choose **Open current comparison** when you are ready to switch. On a first visit to a large PR, the preview shows the first page and an excerpt of the first or linked text patch if available. Wait for the complete file list before marking anything reviewed.
 
+PR descriptions and posted discussion messages render Markdown with the same serif type as plans. Expand **Full description** for the whole PR body. **Markdown source** shows the original when formatting changes the text. Web links in messages and descriptions can open HTTPS destinations. The app shows image descriptions without downloading remote images.
+
+Markdown files in any PR use the same reading style, even without a registered plan. Plain text files also use serif type and keep their literal contents. The diff formats one source line at a time so line numbers, comments, links and folds stay in place. It prints link destinations beside their labels. In a formatted unified diff, the line number menu also includes the original line for shared context. Tables with leading pipes and visible fenced code stay in source form. A patch can omit the start of a block. Use **Show source** in the file header to check exact formatting, then **Show formatted** to return. For the full document with figures, open a registered plan through **Plans**.
+
 Read straight down the unified patch. Text can appear before its fold rules arrive. The reader can fetch the next text patch as you read. Images load on demand. Open **Files** (⌘J) to search or jump. A wide window also offers **Side by side**. Share a file from its header or a source line from its number. A linked comparison can become unavailable when the mini no longer has its objects.
 
 The strip sits beside the title when it fits and takes the full row below it when space is tight. Each segment represents one file or plan page. Wider segments mean more changed lines or more plan text. The thicker segment is open. The blue pin follows your place within it. Small breaks show changes or sections where there is room.
@@ -58,7 +62,7 @@ Open **File options → Change for this PR** for a temporary change across paire
 
 ## Discuss code
 
-Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The discussion opens beside the patch when space permits and in a sheet on the phone. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
+Opening an ordinary review leaves the discussion closed. Opening a specific thread or draft brings it into view. Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The discussion opens beside the patch when space permits and in a sheet on the phone. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
 
 The discussion keeps the reply editor below the conversation. **Preview this draft** takes a single saved reply to confirmation when no other selection conflicts. Use **All drafts** to manage a group. Opening a preview leaves the reply private.
 

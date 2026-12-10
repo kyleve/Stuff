@@ -38,6 +38,19 @@ final class PullReader {
     }
 
     private(set) var entries: [Entry] = []
+    private(set) var prose = [String: PullProse]()
+    private var sourceFiles = Set<String>()
+
+    func showsProse(_ file: String) -> Bool {
+        prose[file] != nil && !sourceFiles.contains(file)
+    }
+
+    func toggleSource(_ file: String) {
+        if !sourceFiles.insert(file).inserted {
+            sourceFiles.remove(file)
+        }
+    }
+
     private(set) var patches: [String: PullPatch] = [:]
     private(set) var projections: [String: PullProjection] = [:]
     private(set) var errors: [String: String] = [:]
@@ -499,6 +512,7 @@ final class PullReader {
             return
         }
         patches[file] = patch
+        prose[file] = PullProse(patch)
         requests[file] = nil
         project(file)
         compose()

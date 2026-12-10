@@ -87,6 +87,17 @@
             ), settle: .settledAtLeast(minDuration: 0.6)) {
                 PullRuleExample().sample(expanded: true)
             }
+            SnapshotCase(
+                name: "Markdown",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ) + SnapshotConfiguration.combinations(
+                    devices: [.iPadFullContent],
+                    layoutTraits: [.tabletPortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { MarkdownPatchExample.view() }
             SnapshotCase(name: "Unified", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

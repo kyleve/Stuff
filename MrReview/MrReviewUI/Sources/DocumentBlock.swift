@@ -20,7 +20,7 @@ struct DocumentBlock: View {
         switch block.kind {
             case .heading:
                 Text(block.text ?? block.source)
-                    .font(headingFont)
+                    .font(style.reader.type.heading(level: block.level))
                     .padding(.top, block.level == 1 ? 0 : style.reader.type.headingInset)
                     .accessibilityAddTraits(.isHeader)
                     .textSelection(.enabled)
@@ -43,7 +43,7 @@ struct DocumentBlock: View {
             case .list:
                 VStack(alignment: .leading, spacing: style.reader.paragraphSpacing) {
                     ForEach(lines.indices, id: \.self) { index in
-                        Text(inlineMarkdown(listItem(lines[index])))
+                        Text(inlineMarkdown(markdownListItem(lines[index])))
                     }
                 }
                 .font(style.reader.body)
@@ -59,32 +59,24 @@ struct DocumentBlock: View {
         }
     }
 
-    private var headingFont: Font {
-        switch block.level {
-            case 1: style.reader.type.title
-            case 2: style.reader.type.heading
-            default: style.reader.type.subheading
-        }
-    }
-
     private var lines: [String] {
         block.source.components(separatedBy: "\n")
     }
+}
 
-    private func listItem(_ line: String) -> String {
-        let indent = line.prefix(while: \.isWhitespace)
-        let text = line.dropFirst(indent.count)
-        guard let start = text.first, "-*+".contains(start),
-              text.dropFirst().first == " " else { return line }
-        let body = text.dropFirst(2)
-        if body.hasPrefix("[ ] ") {
-            return indent + "☐ " + body.dropFirst(4)
-        }
-        if body.lowercased().hasPrefix("[x] ") {
-            return indent + "☑︎ " + body.dropFirst(4)
-        }
-        return indent + "• " + body
+func markdownListItem(_ line: String) -> String {
+    let indent = line.prefix(while: \.isWhitespace)
+    let text = line.dropFirst(indent.count)
+    guard let start = text.first, "-*+".contains(start),
+          text.dropFirst().first == " " else { return line }
+    let body = text.dropFirst(2)
+    if body.hasPrefix("[ ] ") {
+        return indent + "☐ " + body.dropFirst(4)
     }
+    if body.lowercased().hasPrefix("[x] ") {
+        return indent + "☑︎ " + body.dropFirst(4)
+    }
+    return indent + "• " + body
 }
 
 struct CodeBlock: View {
@@ -99,11 +91,15 @@ struct CodeBlock: View {
     }
 }
 
-private struct MarkdownTable: View {
-    let source: String
+struct MarkdownTable: View {
+    let rows: [[AttributedString]]
     @Environment(\.reviewStyle) private var style
-    private var cells: [[String]] {
-        source.split(separator: "\n").enumerated().compactMap { index, line in
+    init(rows: [[AttributedString]]) {
+        self.rows = rows
+    }
+
+    init(source: String) {
+        rows = source.split(separator: "\n").enumerated().compactMap { index, line in
             guard index != 1 else { return nil }
             var value = line.trimmingCharacters(in: .whitespaces)
             if value.hasPrefix("|") {
@@ -120,12 +116,11 @@ private struct MarkdownTable: View {
                     fields[fields.count - 1].append(character)
                 }
             }
-            return fields.map { $0.trimmingCharacters(in: .whitespaces) }
+            return fields.map { inlineMarkdown($0.trimmingCharacters(in: .whitespaces)) }
         }
     }
 
     var body: some View {
-        let rows = cells
         ScrollView(.horizontal) {
             Grid(
                 alignment: .topLeading,
@@ -135,11 +130,13 @@ private struct MarkdownTable: View {
                 ForEach(rows.indices, id: \.self) { index in
                     GridRow {
                         ForEach(rows[index].indices, id: \.self) { column in
-                            Text(inlineMarkdown(rows[index][column]))
-                                .font(index == 0 ? style.reader.body.bold() : style.reader.body)
-                                .lineSpacing(style.reader.lineSpacing)
-                                .frame(maxWidth: style.reader.width / 2, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                            readingText(
+                                rows[index][column],
+                                font: index == 0 ? style.reader.body.bold() : style.reader.body,
+                            )
+                            .lineSpacing(style.reader.lineSpacing)
+                            .frame(maxWidth: style.reader.width / 2, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if index == 0 {

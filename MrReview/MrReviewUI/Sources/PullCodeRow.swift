@@ -36,6 +36,7 @@ struct PullCodeRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(row.level == .critical ? style.diff.critical : row.focused ? style.mark
             .fill : Color.clear)
+        .background(reader.showsProse(row.file) ? style.reader.paper : Color.clear)
         .overlay(alignment: .leading) {
             if row.selected || row.focused {
                 Rectangle().fill(row.selected ? style.diff.marker : style.mark.tint)
@@ -62,18 +63,25 @@ struct PullCodeRow: View {
 
     private func cell(_ line: PullLine?, side: PullSide) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            if !reader.split || side == .old {
-                number(line?.old, side: .old)
-            }
-            if !reader.split || side == .new {
-                number(line?.new, side: .new)
+            if !reader.split, reader.showsProse(row.file), let line {
+                // Give prose one gutter. On shared context the menu still
+                // offers both versions for comments, ranges and links.
+                number(line.new ?? line.old, side: side, previous: line.new == nil ? nil : line.old)
+            } else {
+                if !reader.split || side == .old {
+                    number(line?.old, side: .old)
+                }
+                if !reader.split || side == .new {
+                    number(line?.new, side: .new)
+                }
             }
             if let line {
                 Text(line.kind == .addition ? "+" : line.kind == .deletion ? "−" : " ")
                     .foregroundStyle(line.kind == .addition ? style.diff.plus : style.diff.minus)
-                Text(verbatim: line.text).textSelection(.enabled).fixedSize(
-                    horizontal: false,
-                    vertical: true,
+                PullLineText(
+                    line: line,
+                    side: side,
+                    prose: reader.showsProse(row.file) ? reader.prose[row.file] : nil,
                 )
             }
         }
@@ -83,28 +91,14 @@ struct PullCodeRow: View {
             .diff.removed : .clear)
     }
 
-    private func number(_ value: Int?, side: PullSide) -> some View {
+    private func number(_ value: Int?, side: PullSide, previous: Int? = nil) -> some View {
         Group {
             if let value {
                 Menu {
-                    if let code = reader.code, let index = reader.indices[row.file] {
-                        CodeLineActions(
-                            reader: reader,
-                            code: code,
-                            file: reader.review.diff.files[index],
-                            side: side,
-                            line: value,
-                        )
+                    actions(value, side: side)
+                    if let previous {
+                        Menu("Before line \(previous)") { actions(previous, side: .old) }
                     }
-                    if reader.classification(row.file) != nil {
-                        Button("Why this rule?") {
-                            reader.explaining = .init(file: row.file, side: side, line: value)
-                        }
-                    }
-                    ShareLink(
-                        "Share this line",
-                        item: reader.destination(row.file, side: side, lines: value ... value).url,
-                    )
                 } label: {
                     Text(verbatim: String(value)).font(.footnote.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -119,5 +113,26 @@ struct PullCodeRow: View {
             }
         }
         .frame(width: style.diff.gutter, alignment: .trailing)
+    }
+
+    @ViewBuilder private func actions(_ value: Int, side: PullSide) -> some View {
+        if let code = reader.code, let index = reader.indices[row.file] {
+            CodeLineActions(
+                reader: reader,
+                code: code,
+                file: reader.review.diff.files[index],
+                side: side,
+                line: value,
+            )
+        }
+        if reader.classification(row.file) != nil {
+            Button("Why this rule?") {
+                reader.explaining = .init(file: row.file, side: side, line: value)
+            }
+        }
+        ShareLink(
+            "Share this line",
+            item: reader.destination(row.file, side: side, lines: value ... value).url,
+        )
     }
 }

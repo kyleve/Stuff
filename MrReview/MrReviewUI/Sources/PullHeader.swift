@@ -5,7 +5,6 @@ import SwiftUI
 struct PullHeader: View {
     let reader: PullReader
     @Environment(\.reviewStyle) private var style
-    @State private var expanded = false
     private var metadata: PullMetadata {
         reader.review.metadata
     }
@@ -20,19 +19,14 @@ struct PullHeader: View {
                 "\(summary.id.repository)  #\(summary.id.number) · \(summary.draft ? "Draft" : summary.state.capitalized) · \(reader.review.diff.files.count) \(reader.review.diff.files.count == 1 ? "file" : "files")",
             )
             .font(.subheadline).foregroundStyle(.secondary)
-            Text(verbatim: summary.title).font(.title.bold())
+            Text(verbatim: summary.title).font(style.reader.type.heading)
+                .frame(maxWidth: style.reader.width, alignment: .leading)
             Text(
                 "\(summary.headRef) (\(reader.review.diff.head.prefix(8))) → \(summary.baseRef) (\(reader.review.diff.base.prefix(8)))",
             )
             .font(.footnote.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             if let body = metadata.body, !body.isEmpty {
-                let collapsible = body.count > 140 || body.contains("\n")
-                Text(verbatim: body).lineLimit(expanded || !collapsible ? nil : 4)
-                    .textSelection(.enabled)
-                if collapsible {
-                    Button(expanded ? "Show less" : "Full description") { expanded.toggle() }
-                        .diffPill()
-                }
+                ReviewProse(source: body, collapsible: true)
             }
             if let issue = metadata.issue {
                 Text(issue).font(.callout)

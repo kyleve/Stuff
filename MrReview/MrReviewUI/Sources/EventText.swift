@@ -5,16 +5,13 @@ import SwiftUI
 struct EventText: View {
     let event: DiscussionEvent
     var promote: (() -> Void)?
-    @Environment(\.reviewStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading) {
             EventAuthor(event: event, promote: promote)
             EventContext(event: event)
             if !event.body.isEmpty {
-                Text(verbatim: event.body)
-                    .lineSpacing(style.discussion.lineSpacing)
-                    .textSelection(.enabled)
+                ReviewProse(source: event.body, collapsible: false)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

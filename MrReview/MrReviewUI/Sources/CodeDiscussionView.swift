@@ -125,7 +125,8 @@ struct CodeDiscussionView: View {
                         VStack(alignment: .leading) {
                             Text(verbatim: thread.path).font(.headline)
                             Text(thread.status).font(.caption)
-                            Text(verbatim: thread.messages.first?.body ?? "No readable message")
+                            ReviewExcerpt(source: thread.messages.first?
+                                .body ?? "No readable message")
                                 .lineLimit(3)
                         }
                     }
@@ -162,7 +163,6 @@ extension CodeThread {
 
 struct CodeMessageView: View {
     let message: CodeMessage
-    @Environment(\.reviewStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -170,9 +170,7 @@ struct CodeMessageView: View {
                 HStack(alignment: .firstTextBaseline) { byline }
                 VStack(alignment: .leading) { byline }
             }
-            Text(verbatim: message.body)
-                .lineSpacing(style.discussion.lineSpacing)
-                .textSelection(.enabled)
+            ReviewProse(source: message.body, collapsible: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
