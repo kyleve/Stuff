@@ -146,7 +146,7 @@ struct InboxCodeReasons {
         }
         for thread in feedback.threads {
             let visible = thread.messages.filter { $0.state != "PENDING" }
-            guard let last = visible.last else { continue }
+            guard let first = visible.first, let last = visible.last else { continue }
             let direct = !last.mine && visible.dropLast().contains(where: \.mine)
             let decision = !thread.resolved && thread.canResolve
             guard decision || direct else { continue }
@@ -168,7 +168,7 @@ struct InboxCodeReasons {
                 ["thread", thread.id],
                 version,
                 decision ? .owner : .activity,
-                reason,
+                reason + " · " + thread.inboxDetail(opening: first.body),
                 target,
                 remote: true,
                 alert: decision && !last.mine,
@@ -176,6 +176,33 @@ struct InboxCodeReasons {
             )
         }
         return result
+    }
+}
+
+extension CodeThread {
+    /// A thread can move without new activity. Keep its display location out
+    /// of the version used for reminders and the signal used for alerts.
+    fileprivate func inboxDetail(opening: String) -> String {
+        var location = path.components(separatedBy: .newlines).joined(separator: " ")
+        if let range = lines ?? originalLines {
+            location += ":\(range.lowerBound)"
+            if range.lowerBound != range.upperBound {
+                location += "–\(range.upperBound)"
+            }
+            if lines == nil {
+                location += " (original)"
+            }
+        }
+
+        // Two threads can share a line. Include a short preview of the first
+        // published message. Bound the work even for long combining sequences.
+        let limit = 96
+        let prefix = opening.unicodeScalars.prefix(limit)
+        var preview = String(prefix).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if prefix.endIndex != opening.endIndex {
+            preview += "…"
+        }
+        return preview.isEmpty ? location : location + " · " + preview
     }
 }
 

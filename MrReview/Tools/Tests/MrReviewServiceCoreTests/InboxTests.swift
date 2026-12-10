@@ -282,6 +282,8 @@ private func pull(_ number: Int, baseRef: String? = nil) -> PullSummary {
     )
     func facts(
         updated: String,
+        lines: ClosedRange<Int>? = 18 ... 18,
+        opening: String = "Keep the\nreceipt?",
         outdated: Bool = false,
         resolved: Bool = false,
         stale: Bool = false,
@@ -290,7 +292,7 @@ private func pull(_ number: Int, baseRef: String? = nil) -> PullSummary {
             id: "one",
             author: "owner",
             mine: true,
-            body: "Question",
+            body: opening,
             url: id.url,
             updated: "then",
             reviewID: nil,
@@ -308,13 +310,24 @@ private func pull(_ number: Int, baseRef: String? = nil) -> PullSummary {
             replyTo: "one",
             state: "SUBMITTED",
         )
+        let pending = CodeMessage(
+            id: "pending",
+            author: "owner",
+            mine: true,
+            body: "Unpublished draft",
+            url: id.url,
+            updated: "then",
+            reviewID: nil,
+            replyTo: nil,
+            state: "PENDING",
+        )
         let thread = CodeThread(
             id: "thread",
-            path: "File",
-            side: nil,
+            path: "Sources/Store.swift",
+            side: .new,
             startSide: nil,
-            lines: nil,
-            originalLines: nil,
+            lines: lines,
+            originalLines: 8 ... 10,
             originalCommit: "head",
             quote: "",
             resolved: resolved,
@@ -322,7 +335,7 @@ private func pull(_ number: Int, baseRef: String? = nil) -> PullSummary {
             canReply: true,
             canResolve: true,
             canReopen: true,
-            messages: [mine, reply],
+            messages: [pending, mine, reply],
         )
         var journal = CodeJournal()
         journal.questions = [answer]
@@ -341,7 +354,21 @@ private func pull(_ number: Int, baseRef: String? = nil) -> PullSummary {
     #expect(original.allSatisfy { $0.signal != nil })
     let edited = try facts(updated: "second")
     #expect(original[1].signal != edited[1].signal)
-    #expect(try facts(updated: "first", outdated: true)[1].signal == original[1].signal)
+    #expect(original[1]
+        .reason == "Decision open on a GitHub thread · Sources/Store.swift:18 · Keep the receipt?")
+    let moved = try facts(updated: "first", lines: nil, outdated: true)[1]
+    #expect(moved
+        .reason ==
+        "Decision open on an outdated GitHub thread · Sources/Store.swift:8–10 (original) · Keep the receipt?")
+    #expect(moved.signal == original[1].signal)
+    var choices = InboxChoices()
+    try choices.save(change(original[1]), rows: original)
+    let snoozed = try choices.render(moved, now: now)
+    #expect(snoozed.section == .snoozed)
+    #expect(try snoozed.alert == (choices.render(original[1], now: now)).alert)
+    #expect(snoozed.target == original[1].target)
+    let long = try facts(updated: "first", opening: String(repeating: "x", count: 500))[1]
+    #expect(long.reason.hasSuffix("…") && long.reason.count < 200)
     #expect(try facts(updated: "first", resolved: true)[1].section == .activity)
     let stale = try facts(updated: "first", stale: true)
     let candidate = try InboxChoices().render(stale[1], now: now)

@@ -1,6 +1,6 @@
 # How Home decides what needs attention
 
-Home reads registered plan discussions, worker records, private drafts and the enabled GitHub repositories. A single review can have several reasons to appear. Opening a row does not claim a request, post a comment, resolve a decision, mark a file read or approve a plan.
+Home reads registered plan discussions, worker records, private drafts and the enabled GitHub repositories. A single review can have several reasons to appear. Home groups a PR’s reasons under one title in the first section that applies. For example, an open decision puts the PR in Waiting on me even if it also has files left to review. Open the title to read the PR or expand it to choose a particular thread, draft or reminder. Opening a row does not claim a request, post a comment, resolve a decision, mark a file read or approve a plan.
 
 ## When a local edit appears
 
@@ -18,11 +18,13 @@ The local changes shortcut compares the current plan inputs and discussion files
 
 ## Refreshing GitHub
 
-All reviews lists open PRs from enabled repositories, including drafts. You can open one immediately. Home adds it to Ready when it has a discussion or a file inventory. A discussion can arrive before the first patch download. Open that review to get a file count. Only verified stack membership controls grouping. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can still appear separately.
+All reviews lists open PRs from enabled repositories, including drafts. You can open one immediately. Home can list the PR as ready once it has a discussion or a file inventory. A discussion can arrive before the first patch download. Open that review to get a file count. Ready groups related PRs only when the mini has verified their stack membership. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can keep a closed PR visible.
 
 As Home refreshes, the service checks discussions one PR at a time, sharing the work across windows. The mini saves each result as it arrives so a restart preserves that work. During the check, even a second window sees the previous discussions. Home publishes routine results together when the check ends. New messages on a known discussion, explicit decisions and lost access can update Home immediately. A failed source can remain pending for notification purposes after the refresh indicator clears.
 
 The mini usually rechecks open discussions after three minutes, stack membership after fifteen and closed discussions with outstanding work after thirty. A failed check can retry after a minute. A temporary outage leaves previously verified items marked stale. A confirmed loss of access hides the affected details. Refreshing Home never sends feedback to GitHub.
+
+GitHub thread entries show the file, the line when available and a short excerpt from the first published message. A thread that has lost its current line can show the original location. Moving a thread alone leaves its reminder and alert unchanged.
 
 ## Saving a reminder
 
