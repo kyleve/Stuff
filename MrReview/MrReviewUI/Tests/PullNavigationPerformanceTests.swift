@@ -7,13 +7,13 @@ import UIKit
 
 @MainActor
 struct PullNavigationPerformanceTests {
-    @Test func jumpWhileNeighboringPatchesLoad() throws {
+    @Test func jumpWhileNeighboringPatchesLoad() async throws {
         let fixture = try CachedReview(count: 240)
         let start = ContinuousClock.now
-        try navigate(PullReader(fixture.review), fixture: fixture, farFile: 210, start: start)
+        try await navigate(PullReader(fixture.review), fixture: fixture, farFile: 210, start: start)
     }
 
-    @Test func revisitFilesWithTheirPatchesAlreadyDisplayed() throws {
+    @Test func revisitFilesWithTheirPatchesAlreadyDisplayed() async throws {
         let fixture = try CachedReview(count: 750)
         let reader = PullReader(fixture.review)
         // Preload only the neighborhoods of the opening, near and far files.
@@ -22,7 +22,94 @@ struct PullNavigationPerformanceTests {
             let id = fixture.review.diff.files[index].id
             try reader.display(#require(fixture.patches[id]))
         }
-        try navigate(reader, fixture: fixture, farFile: 710, start: .now)
+        try await navigate(reader, fixture: fixture, farFile: 710, start: .now)
+    }
+
+    @Test func tallViewportKeepsShortFilesAndFoldedHeadersReadable() async throws {
+        let fixture = try CachedReview(count: 40, linesPerFile: 1)
+        let reader = PullReader(fixture.review)
+        let files = fixture.review.diff.files
+        for (index, file) in files.enumerated() {
+            // Seed patches before mounting, so this measures the reader's
+            // visible rows independently of response arrival order.
+            try reader.display(#require(fixture.patches[file.id]))
+            if index.isMultiple(of: 2) {
+                reader.toggleFile(file.id)
+                try #require(reader.isHidden(file.id))
+            }
+        }
+
+        let size = CGSize(width: 1200, height: 1800)
+        let columns = ReviewColumns()
+        columns.resized(size.width)
+        let host = UIHostingController(rootView: NavigationStack {
+            CachedFeed(reader: reader, fixture: fixture).environment(\.reviewColumns, columns)
+        }.reviewRoot())
+        host.traitOverrides.horizontalSizeClass = .regular
+        host.traitOverrides.verticalSizeClass = .regular
+        try await show(host, loadAndPlaceView: false) { host in
+            let container = try #require(host.parent?.view)
+            host.view.frame = CGRect(origin: .zero, size: size)
+            container.addSubview(host.view)
+            defer { host.view.removeFromSuperview() }
+
+            let frames = Frames()
+            let link = CADisplayLink(target: frames, selector: #selector(Frames.advance))
+            link.add(to: .main, forMode: .common)
+            defer { link.invalidate() }
+
+            @MainActor func readable(from start: Int) -> Bool {
+                // A cached patch or a spacer in the right position does not
+                // count. Require six headers and the actual line in each
+                // unfolded file to intersect the mounted scroll viewport.
+                (start ..< start + 6).allSatisfy { index in
+                    let id = files[index].id
+                    let line = PullPosition(file: id, side: .new, line: 1)
+                    return reader.isVisible(.init(file: id)) &&
+                        reader.isVisible(line) == !index.isMultiple(of: 2)
+                }
+            }
+            @MainActor func staysReadable(from start: Int) async throws {
+                let beginning = frames.count
+                try await waitForAsync {
+                    frames.count - beginning >= 8 || !readable(from: start)
+                }
+                try #require(
+                    readable(from: start),
+                    "Rows disappeared while the viewport was at rest.",
+                )
+            }
+            try await waitForAsync { readable(from: 0) }
+            try await staysReadable(from: 0)
+
+            @MainActor func scroll(to start: Int, direction: CGFloat) async throws {
+                let document = try #require(diffScroll(
+                    in: host.view,
+                    widerThan: columns.navigatorWidth,
+                ))
+                for _ in 0 ..< 40 {
+                    if readable(from: start) {
+                        try await staysReadable(from: start)
+                        return
+                    }
+                    let inset = document.adjustedContentInset
+                    let end = document.contentSize.height - document.bounds.height + inset.bottom
+                    let next = max(-inset.top, min(end, document.contentOffset.y + direction * 160))
+                    let began = frames.count
+                    document.setContentOffset(
+                        .init(x: document.contentOffset.x, y: next),
+                        animated: false,
+                    )
+                    try await waitForAsync { frames.count - began >= 2 }
+                }
+                throw TestHostError(
+                    "Could not scroll into the six files beginning at \(files[start].path).",
+                )
+            }
+            try await scroll(to: 16, direction: 1)
+            #expect(!reader.isVisible(.init(file: files[0].id)))
+            try await scroll(to: 0, direction: -1)
+        }
     }
 
     /// Keep the same wide layout on phone and tablet simulators. Include the
@@ -32,7 +119,7 @@ struct PullNavigationPerformanceTests {
         fixture: CachedReview,
         farFile: Int,
         start: ContinuousClock.Instant,
-    ) throws {
+    ) async throws {
         let columns = ReviewColumns()
         let size = CGSize(width: 1200, height: 850)
         columns.resized(size.width)
@@ -43,15 +130,15 @@ struct PullNavigationPerformanceTests {
         }.reviewRoot())
         host.traitOverrides.horizontalSizeClass = .regular
         host.traitOverrides.verticalSizeClass = .regular
-        try show(host, loadAndPlaceView: false) { host in
+        try await show(host, loadAndPlaceView: false) { host in
             let container = try #require(host.parent?.view)
             host.view.frame = CGRect(origin: .zero, size: size)
             container.addSubview(host.view)
             defer { host.view.removeFromSuperview() }
 
             let files = fixture.review.diff.files
-            try measure("open", from: start, reader: reader) {
-                reader.top != nil && reader.patches[files[0].id] != nil
+            try await measure("open", from: start, reader: reader) {
+                reader.top != nil && reader.section(files[0].id)?.patch != nil
             }
             // Move past the summary, then advance through the first patch.
             // The wide scroll view belongs to the diff. The file list is narrower.
@@ -63,7 +150,7 @@ struct PullNavigationPerformanceTests {
                     CGPoint(x: 0, y: scroll.contentOffset.y + (step == 1 ? 600 : 180)),
                     animated: false,
                 )
-                try measure("scroll \(step)", from: start, reader: reader) {
+                try await measure("scroll \(step)", from: start, reader: reader) {
                     guard let top = reader.top else { return false }
                     return top.file == files[0].id && top.line != nil && top != before
                 }
@@ -72,9 +159,9 @@ struct PullNavigationPerformanceTests {
                 let file = files[index]
                 let start = ContinuousClock.now
                 reader.go(reader.destination(file.id))
-                try measure("jump \(index)", from: start, reader: reader) {
-                    reader.scroll == nil && reader.top?.file == file.id && reader
-                        .patches[file.id] != nil
+                try await measure("jump \(index)", from: start, reader: reader) {
+                    reader.scroll == nil && reader.top?.file == file.id && reader.section(file.id)?
+                        .patch != nil
                 }
             }
         }
@@ -87,7 +174,7 @@ struct PullNavigationPerformanceTests {
         from start: ContinuousClock.Instant,
         reader: PullReader,
         until visible: () -> Bool,
-    ) throws {
+    ) async throws {
         let frames = Frames()
         let link = CADisplayLink(target: frames, selector: #selector(Frames.advance))
         link.add(to: .main, forMode: .common)
@@ -96,7 +183,7 @@ struct PullNavigationPerformanceTests {
         // patches load. Cross a display refresh before declaring the jump done.
         var ready: Int?
         do {
-            try waitFor(timeout: 15) {
+            try await waitForAsync(timeout: .seconds(15)) {
                 guard visible() else {
                     ready = nil
                     return false
@@ -109,7 +196,7 @@ struct PullNavigationPerformanceTests {
             }
         } catch {
             throw TestHostError(
-                "Failed to finish \(name). Visible \(String(describing: reader.top)), requested \(String(describing: reader.scroll?.position)), loaded \(reader.patches.count) files. \(error)",
+                "Failed to finish \(name). Visible \(String(describing: reader.top)), requested \(String(describing: reader.scroll?.position)), loaded \(reader.sections.count { $0.patch != nil }) files. \(error)",
             )
         }
         let elapsed = start.duration(to: .now)

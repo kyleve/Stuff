@@ -50,7 +50,7 @@ struct PullFileHeader: View {
 
     private var controls: some View {
         HStack(spacing: style.diff.margin) {
-            if reader.prose[file.id] != nil {
+            if reader.section(file.id)?.prose != nil {
                 Button(reader.showsProse(file.id) ? "Show source" : "Show formatted") {
                     reader.toggleSource(file.id)
                 }

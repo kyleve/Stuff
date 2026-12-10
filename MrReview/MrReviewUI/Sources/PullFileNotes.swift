@@ -51,7 +51,9 @@ struct PullFileNotes: View {
         {
             Text(verbatim: message)
         }
-        if hidden, let issue = reader.errors[file.id] ?? reader.patches[file.id]?.issue {
+        if hidden,
+           let issue = reader.section(file.id)?.issue ?? reader.section(file.id)?.patch?.issue
+        {
             Label(issue, systemSymbol: .exclamationmarkTriangle)
         }
         PullRuleNotes(reader: reader, file: file)

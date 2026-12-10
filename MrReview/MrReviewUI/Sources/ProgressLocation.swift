@@ -22,7 +22,7 @@ extension PullReader {
                   added + deleted > 0 else { return nil }
             return added + deleted
         }
-        guard let rows = projections[file]?.rows else { return nil }
+        guard let rows = section(file)?.projection?.rows else { return nil }
         return rows.reduce(0) { $0 + $1.foldedSourceLines }
     }
 
@@ -127,8 +127,8 @@ extension ProgressControls {
                     guard let index = reader.indices[next.id] else { return false }
                     let review = reader.review
                     let file = review.diff.files[index]
-                    let context = reader.contexts[next.id] ?? 3
-                    if let patch = reader.patches[next.id], patch.issue == nil {
+                    let context = reader.section(next.id)?.context ?? 3
+                    if let patch = reader.section(next.id)?.patch, patch.issue == nil {
                         return true
                     }
                     if try await session

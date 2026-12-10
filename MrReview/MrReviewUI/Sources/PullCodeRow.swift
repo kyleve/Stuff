@@ -64,7 +64,7 @@ struct PullCodeRow: View {
     private func cell(_ line: PullLine?, side: PullSide) -> some View {
         HStack(alignment: .firstTextBaseline) {
             if !reader.split, reader.showsProse(row.file), let line {
-                // Give prose one gutter. On shared context the menu still
+                // Give prose one gutter. On shared context the number still
                 // offers both versions for comments, ranges and links.
                 number(line.new ?? line.old, side: side, previous: line.new == nil ? nil : line.old)
             } else {
@@ -81,7 +81,7 @@ struct PullCodeRow: View {
                 PullLineText(
                     line: line,
                     side: side,
-                    prose: reader.showsProse(row.file) ? reader.prose[row.file] : nil,
+                    prose: reader.showsProse(row.file) ? reader.section(row.file)?.prose : nil,
                 )
             }
         }
@@ -94,45 +94,18 @@ struct PullCodeRow: View {
     private func number(_ value: Int?, side: PullSide, previous: Int? = nil) -> some View {
         Group {
             if let value {
-                Menu {
-                    actions(value, side: side)
-                    if let previous {
-                        Menu("Before line \(previous)") { actions(previous, side: .old) }
-                    }
-                } label: {
-                    Text(verbatim: String(value)).font(.footnote.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                .menuIndicator(.hidden)
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(side == .old ? "Before" : "After") line \(value)")
+                PullLineNumber(
+                    reader: reader,
+                    file: row.file,
+                    side: side,
+                    value: value,
+                    previous: previous,
+                )
             } else {
                 // Preserve both source columns on additions and deletions.
                 Text("0").hidden()
             }
         }
         .frame(width: style.diff.gutter, alignment: .trailing)
-    }
-
-    @ViewBuilder private func actions(_ value: Int, side: PullSide) -> some View {
-        if let code = reader.code, let index = reader.indices[row.file] {
-            CodeLineActions(
-                reader: reader,
-                code: code,
-                file: reader.review.diff.files[index],
-                side: side,
-                line: value,
-            )
-        }
-        if reader.classification(row.file) != nil {
-            Button("Why this rule?") {
-                reader.explaining = .init(file: row.file, side: side, line: value)
-            }
-        }
-        ShareLink(
-            "Share this line",
-            item: reader.destination(row.file, side: side, lines: value ... value).url,
-        )
     }
 }

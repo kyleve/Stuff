@@ -37,25 +37,23 @@ final class PullReader {
         let kind: Kind
     }
 
-    private(set) var entries: [Entry] = []
-    private(set) var prose = [String: PullProse]()
-    private var sourceFiles = Set<String>()
+    /// Each section lives as long as this immutable comparison. Other files' views
+    /// do not observe its patch, layout, or retry state.
+    let sections: [PullFileSection]
+
+    func section(_ file: String) -> PullFileSection? {
+        indices[file].map { sections[$0] }
+    }
 
     func showsProse(_ file: String) -> Bool {
-        prose[file] != nil && !sourceFiles.contains(file)
+        guard let section = section(file) else { return false }
+        return section.prose != nil && !section.source
     }
 
     func toggleSource(_ file: String) {
-        if !sourceFiles.insert(file).inserted {
-            sourceFiles.remove(file)
-        }
+        section(file)?.source.toggle()
     }
 
-    private(set) var patches: [String: PullPatch] = [:]
-    private(set) var projections: [String: PullProjection] = [:]
-    private(set) var errors: [String: String] = [:]
-    private(set) var contexts: [String: Int] = [:]
-    private(set) var requests: [String: UUID] = [:]
     private(set) var expanded: Set<String> = []
     private var collapsed = Set<String>()
     private var revealed = [String: Set<PullPosition>]()
@@ -124,10 +122,10 @@ final class PullReader {
         // A line outside the first patch needs a second read with more context.
         // Its status row may be offscreen until that very line is available.
         let destination = waiting ? target?.fileID : scroll?.position.file
-        guard let file = destination, let index = indices[file],
-              !review.diff.files[index].isImage, !isHidden(file),
-              patches[file] == nil || requests[file] != nil, errors[file] == nil else { return nil }
-        return PatchRequest(file: file, request: requests[file])
+        guard let file = destination, let section = section(file), !section.file.isImage,
+              !isHidden(file), section.patch == nil || section.request != nil,
+              section.issue == nil else { return nil }
+        return PatchRequest(file: file, request: section.request)
     }
 
     var missedPosition: Bool {
@@ -167,10 +165,8 @@ final class PullReader {
         case leading
     }
 
-    /// Catalyst can report hundreds of intermediate rows during one layout.
-    /// Changing the selected file inside that callback lays out the list and
-    /// reader again before the main thread can handle another event. Accumulate
-    /// geometry privately and publish just the final viewport after layout.
+    /// The collection can replace several visible cells during one layout.
+    /// Accumulate their positions before updating progress and file selection.
     func recordVisibility(_ visibility: Visibility, of row: PullPosition) {
         if visibility == .outside {
             visibleRows.remove(row)
@@ -182,6 +178,10 @@ final class PullReader {
         } else if leadingRow == row {
             leadingRow = nil
         }
+        scheduleViewportUpdate()
+    }
+
+    private func scheduleViewportUpdate() {
         guard !publicationPending else { return }
         publicationPending = true
         RunLoop.main.perform(inModes: [.common]) { [weak self] in
@@ -193,7 +193,7 @@ final class PullReader {
         guard publicationPending else { return }
         publicationPending = false
         if let first = review.diff.files.first {
-            firstHeaderVisible = visibleRows.contains(PullPosition(file: first.id))
+            firstHeaderVisible = isVisible(PullPosition(file: first.id))
         }
         updatePosition()
     }
@@ -207,13 +207,17 @@ final class PullReader {
         }
     }
 
+    func isVisible(_ row: PullPosition) -> Bool {
+        visibleRows.contains(row)
+    }
+
     func shows(_ anchor: CodeAnchor) -> Bool {
         let file = anchor.target.fileID
         guard !isHidden(file) else { return false }
         guard let first = anchor.lines?.lowerBound else {
             return visibleRows.contains { $0.file == file }
         }
-        guard let projection = projections[file] else { return false }
+        guard let projection = section(file)?.projection else { return false }
         return visibleRows.contains { position in
             guard let index = projection.byID[position] else { return false }
             let row = projection.rows[index]
@@ -223,8 +227,8 @@ final class PullReader {
 
     func nextAlignment(for request: Scroll) -> Scroll.Alignment? {
         guard scroll === request else { return nil }
-        // A distant lazy jump can miss while SwiftUI measures nearby rows.
-        // Give the estimate a few corrections, then stop layout changes from
+        // Newly measured cells can displace the destination after a jump.
+        // Allow a few corrections, then stop layout changes from
         // driving an endless series of jumps to an unreachable row.
         let maximumAttempts = 6
         guard request.attempts < maximumAttempts else {
@@ -258,7 +262,7 @@ final class PullReader {
                   patchNavigation == navigationID, let leadingRow,
                   let destination = indices[requestedJump.position.file],
                   (indices[leadingRow.file] ?? -1) < destination,
-                  entries.contains(where: { $0.id == requestedJump.position })
+                  contains(requestedJump.position)
         {
             // A neighboring patch can expand above a header after it first
             // arrives. Reuse the same bounded request if layout pushed us
@@ -315,6 +319,7 @@ final class PullReader {
         self.rules = rules
         self.review = review
         let files = review.diff.files
+        sections = files.map { PullFileSection(file: $0) }
         sidebarNames = SidebarFileNames(paths: files.map(\.path))
         indices = Dictionary(uniqueKeysWithValues: files.enumerated().map { (
             $0.element.id,
@@ -332,7 +337,9 @@ final class PullReader {
                 ),
             )
         })
-        compose()
+        for section in sections {
+            compose(section)
+        }
         if let pinned, pinned.fileID != nil {
             go(pinned, remember: false)
         }
@@ -344,6 +351,7 @@ final class PullReader {
         guard next.repository == review.repository,
               next.metadata.summary.id == review.metadata.summary.id,
               next.diff == review.diff else { return false }
+        guard next != review else { return true }
         let changed = next.focus != review.focus
         review = next
         code?.review = next
@@ -359,11 +367,11 @@ final class PullReader {
         // before speculating and never request full images in the background.
         let files = review.diff.files
         guard scroll == nil, files.indices.contains(current + 1),
-              patches[files[current].id] != nil || files[current]
+              sections[current].patch != nil || files[current]
                   .isImage || isHidden(files[current].id)
         else { return nil }
         let next = files[current + 1]
-        guard !next.isImage, !isHidden(next.id), patches[next.id] == nil else { return nil }
+        guard !next.isImage, !isHidden(next.id), section(next.id)?.patch == nil else { return nil }
         return next.id
     }
 
@@ -372,13 +380,13 @@ final class PullReader {
     }
 
     var currentRow: PullRow? {
-        guard let top, let projection = projections[top.file],
+        guard let top, let projection = section(top.file)?.projection,
               let i = projection.byID[top] else { return nil }
         return projection.rows[i]
     }
 
     var fraction: Double {
-        guard let row = currentRow, let projection = projections[row.file] else { return 0 }
+        guard let row = currentRow, let projection = section(row.file)?.projection else { return 0 }
         // A split row can represent two positions in the original patch.
         // Preserve the addition when that side brought the reader here.
         if row.id == pairedRow, splitOrigin?.side == .new, splitOrigin?.line == row.after?.new,
@@ -391,7 +399,7 @@ final class PullReader {
 
     func changeLabel(_ index: Int, fraction: Double?) -> String? {
         guard map.stops.indices.contains(index),
-              let projection = projections[map.stops[index].id] else { return nil }
+              let projection = sections[index].projection else { return nil }
         let hunk: Int? = if let fraction {
             projection.changes.change(at: fraction)?.hunk
         } else {
@@ -403,7 +411,7 @@ final class PullReader {
 
     func changeTicks(_ index: Int) -> [Double] {
         guard map.stops.indices.contains(index),
-              let projection = projections[map.stops[index].id] else { return [] }
+              let projection = sections[index].projection else { return [] }
         return projection.changes.dropFirst().map(\.start)
     }
 
@@ -470,16 +478,14 @@ final class PullReader {
         }
         scroll = Scroll(position: .init(file: file))
         // Following a file header normally changes only the reading position.
-        // Replacing every entry makes SwiftUI reconcile the whole diff. Rebuild
-        // only when a line highlight or a fold can change the displayed rows.
+        // Refresh affected sections when a highlight or fold changes their rows.
         guard previous?.lines != nil || next.lines != nil || wasHidden ||
             wasExpanded != expanded.contains(file) || previous?.fileID.map(isHidden) == true
         else { return }
         if let previous = previous?.fileID, previous != file {
-            project(previous)
+            rebuild(previous)
         }
-        project(file)
-        compose()
+        rebuild(file)
     }
 
     func back() {
@@ -562,8 +568,7 @@ final class PullReader {
         if waiting || scroll != nil {
             leaveLinkedPosition()
         }
-        project(file)
-        compose()
+        rebuild(file)
     }
 
     func toggleFocus() {
@@ -585,10 +590,9 @@ final class PullReader {
 
     func restore(_ position: PullPosition?) {
         guard let position else { return }
-        var restored = entries
-            .contains { $0.id == position } ? position : PullPosition(file: position.file)
+        var restored = contains(position) ? position : PullPosition(file: position.file)
         if !isHidden(position.file), let number = position.line,
-           let rows = projections[position.file]?.rows,
+           let rows = section(position.file)?.projection?.rows,
            let match = rows.first(where: { $0.intersects(position.side, number ... number) })
         {
             restored = match.id
@@ -597,23 +601,24 @@ final class PullReader {
     }
 
     func retry(_ file: String, more: Bool = false) {
+        guard let section = section(file) else { return }
         if more {
-            contexts[file] = min(100_000, max(100, (contexts[file] ?? 3) * 5))
+            section.context = min(100_000, max(100, section.context * 5))
         }
-        errors[file] = nil
-        requests[file] = UUID()
+        section.issue = nil
+        section.request = UUID()
     }
 
     func load(_ file: String, using fetch: (Int) async throws -> PullPatch) async {
-        guard !isHidden(file), errors[file] == nil,
-              patches[file] == nil || requests[file] != nil else { return }
-        let request = requests[file]
+        guard let section = section(file), !isHidden(file), section.issue == nil,
+              section.patch == nil || section.request != nil else { return }
+        let request = section.request
         do {
-            let patch = try await fetch(contexts[file] ?? 3)
-            guard !Task.isCancelled, requests[file] == request else { return }
-            guard let index = indices[file], review.diff.files[index] == patch.file else {
+            let patch = try await fetch(section.context)
+            guard !Task.isCancelled, section.request == request else { return }
+            guard section.file == patch.file else {
                 let issue = "The patch does not match this comparison."
-                errors[file] = issue
+                section.issue = issue
                 if waiting, target?.fileID == file {
                     warning = issue
                 }
@@ -622,9 +627,9 @@ final class PullReader {
             display(patch)
         } catch {
             if !Task.isCancelled,
-               requests[file] == request
+               section.request == request
             {
-                errors[file] = error.localizedDescription
+                section.issue = error.localizedDescription
                 if waiting, target?.fileID == file {
                     warning = error.localizedDescription
                 }
@@ -634,27 +639,37 @@ final class PullReader {
 
     func display(_ patch: PullPatch) {
         let file = patch.file.id
-        guard let index = indices[file], review.diff.files[index] == patch.file else { return }
-        if let issue = patch.issue, patches[file]?.lines.isEmpty == false {
+        guard let index = indices[file], let section = section(file),
+              section.file == patch.file else { return }
+        if let issue = patch.issue, section.patch?.lines.isEmpty == false {
             // Keep the original comparison if a larger context exceeds a limit.
-            errors[file] = issue
+            section.issue = issue
             if waiting, target?.fileID == file {
                 warning = issue
             }
-            requests[file] = nil
+            section.request = nil
+            return
+        }
+        guard section.patch != patch else {
+            // A larger-context retry can return the same text. Complete its link
+            // lookup and clear its request without replacing any rows.
+            if section.request != nil {
+                section.request = nil
+                if let projection = section.projection {
+                    resolveLink(in: section, projection: projection, patch: patch)
+                }
+            }
             return
         }
         if let requestedJump, let destination = indices[requestedJump.position.file],
-           index < destination, visibleRows.contains(requestedJump.position),
-           patches[file] != patch
+           index < destination, visibleRows.contains(requestedJump.position)
         {
             patchNavigation = navigationID
         }
-        patches[file] = patch
-        prose[file] = PullProse(patch)
-        requests[file] = nil
-        project(file)
-        compose()
+        section.patch = patch
+        section.prose = PullProse(patch)
+        section.request = nil
+        rebuild(file)
     }
 
     func rulesChanged(_ file: String) {
@@ -664,8 +679,7 @@ final class PullReader {
         {
             expanded.insert(file)
         }
-        project(file)
-        compose()
+        rebuild(file)
         if scroll == nil, position?.file == file {
             restore(position)
         }
@@ -676,49 +690,54 @@ final class PullReader {
         restore(scroll?.position ?? top)
     }
 
+    private func contains(_ position: PullPosition) -> Bool {
+        section(position.file)?.entries.contains { $0.id == position } == true
+    }
+
     private func rebuild() {
-        for file in patches.keys {
-            project(file)
+        for section in sections {
+            rebuild(section.file.id)
         }
-        compose()
     }
 
-    /// Every scroll target must be a direct child. A nested, variable-size
-    /// group can make SwiftUI construct preceding files to reach a deep link.
-    private func compose() {
-        var result: [Entry] = []
-        for file in review.diff.files {
-            result.append(Entry(id: .init(file: file.id), file: file, kind: .header))
-            let status = PullPosition(file: file.id, ordinal: -2)
-            // Text stays readable without folds while mutable rules load.
-            // Wait before requesting expensive images that may stay hidden.
-            if rulesPending(file.id) {
-                result.append(Entry(
-                    id: .init(file: file.id, ordinal: -3),
-                    file: file,
-                    kind: .checking,
-                ))
-                if file.isImage {
-                    continue
-                }
-            }
-            if isHidden(file.id) {
-                continue
-            }
+    private func rebuild(_ file: String) {
+        guard let section = section(file) else { return }
+        if let patch = section.patch {
+            project(section, patch: patch)
+        }
+        compose(section)
+    }
+
+    private func compose(_ section: PullFileSection) {
+        let file = section.file
+        var result = [Entry(id: .init(file: file.id), file: file, kind: .header)]
+        defer { section.entries = result }
+        let status = PullPosition(file: file.id, ordinal: -2)
+        // Text stays readable without folds while mutable rules load.
+        // Wait before requesting expensive images that may stay hidden.
+        if rulesPending(file.id) {
+            result.append(Entry(
+                id: .init(file: file.id, ordinal: -3),
+                file: file,
+                kind: .checking,
+            ))
             if file.isImage {
-                result.append(Entry(id: status, file: file, kind: .image))
-            } else {
-                result.append(Entry(id: status, file: file, kind: .status))
-                for row in projections[file.id]?.rows ?? [] {
-                    result.append(Entry(id: row.id, file: file, kind: .line(row)))
-                }
+                return
             }
         }
-        entries = result
+        guard !isHidden(file.id) else { return }
+        if file.isImage {
+            result.append(Entry(id: status, file: file, kind: .image))
+        } else {
+            result.append(Entry(id: status, file: file, kind: .status))
+            for row in section.projection?.rows ?? [] {
+                result.append(Entry(id: row.id, file: file, kind: .line(row)))
+            }
+        }
     }
 
-    private func project(_ file: String) {
-        guard let patch = patches[file] else { return }
+    private func project(_ section: PullFileSection, patch: PullPatch) {
+        let file = section.file.id
         let value = PullProjection(
             patch: patch,
             split: split,
@@ -730,7 +749,16 @@ final class PullReader {
                 .contains(file) || showEverything || isSettings(file) || ruleFailures[file] != nil,
             revealed: revealed[file] ?? [],
         )
-        projections[file] = value
+        section.projection = value
+        resolveLink(in: section, projection: value, patch: patch)
+    }
+
+    private func resolveLink(
+        in section: PullFileSection,
+        projection value: PullProjection,
+        patch: PullPatch,
+    ) {
+        let file = section.file.id
         guard waiting, target?.fileID == file else { return }
         if let jump = value.jump {
             waiting = false
@@ -744,8 +772,8 @@ final class PullReader {
                 pairedRow = jump
             }
             scroll = Scroll(position: jump)
-        } else if (contexts[file] ?? 3) < 100_000, patch.issue == nil {
-            contexts[file] = 100_000
+        } else if section.context < 100_000, patch.issue == nil {
+            section.context = 100_000
             retry(file)
             warning = "Looking for that range beyond the changed lines…"
         } else {

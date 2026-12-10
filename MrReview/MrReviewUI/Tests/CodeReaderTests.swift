@@ -1,6 +1,7 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
+import Observation
 import TestHostSupport
 import Testing
 
@@ -32,6 +33,45 @@ struct CodeReaderTests {
         #expect(!code.canPreview)
         code.state = sample.state([sample.draft])
         #expect(code.selected.isEmpty)
+    }
+
+    @Test func unchangedDiscussionRecoversWithoutInvalidatingTheDiff() async {
+        let initial = sample.state([sample.draft])
+        var fail = false
+        let code = CodeReader(sample.review, service: .init(
+            load: {
+                if fail {
+                    throw CancellationError()
+                }
+                return initial
+            },
+            change: { _ in initial },
+            preview: { _ in throw CancellationError() },
+        ))
+        await code.refresh()
+        code.selected = Set(initial.drafts.map(\.version))
+        withObservationTracking {
+            _ = code.state
+            _ = code.marks[sample.anchor.target.fileID]
+        } onChange: { Issue.record("A repeated discussion refresh invalidated the diff") }
+        fail = true
+        await code.refresh()
+        #expect(code.issue != nil)
+        fail = false
+        await code.refresh()
+        #expect(code.issue == nil)
+        #expect(code.selected == Set(initial.drafts.map(\.version)))
+    }
+
+    @Test func unrelatedWorkspaceChangesLeaveFileMarksAlone() {
+        let code = CodeReader(sample.review, service: sample.service)
+        let draft = sample.draft
+        code.state = sample.state([draft])
+        withObservationTracking {
+            _ = code.marks[draft.anchor.target.fileID]
+        } onChange: { Issue.record("A pending review changed the file's inline marks") }
+        code.state = sample.state([draft], pending: true)
+        #expect(code.feedback?.pending.isEmpty == false)
     }
 
     @Test func discussionInsideAFoldStillOpensTheOriginalSide() throws {

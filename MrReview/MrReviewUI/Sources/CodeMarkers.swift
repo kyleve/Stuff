@@ -2,8 +2,8 @@ import MrReviewAPI
 import SFSafeSymbols
 import SwiftUI
 
-struct CodeMark: Identifiable {
-    enum Kind {
+struct CodeMark: Identifiable, Equatable {
+    enum Kind: Equatable {
         case thread(CodeThread)
         case draft(CodeDraft)
         case question(CodeExchange)
@@ -108,53 +108,6 @@ struct CodeMarks: View {
         }
         .font(.subheadline)
         .foregroundStyle(Color.accentColor)
-    }
-}
-
-struct CodeLineActions: View {
-    let reader: PullReader
-    let code: CodeReader
-    let file: PullFile
-    let side: PullSide
-    let line: Int
-
-    var body: some View {
-        Button("Comment on GitHub · Private draft") {
-            if let anchor = reader
-                .codeAnchor(file, side: side, lines: line ... line)
-            {
-                code.edit(anchor)
-            }
-        }
-        Button("Ask privately") {
-            if let anchor = reader
-                .codeAnchor(file, side: side, lines: line ... line)
-            {
-                code.open(.question(
-                    anchor,
-                    nil,
-                ))
-            }
-        }
-        if let start = code.rangeStart, start.target.fileID == file.id, start.side == side {
-            Button("Draft GitHub comment through here") { reader.finishRange(
-                file: file,
-                side: side,
-                line: line,
-                ask: false,
-            ) }
-            Button("Ask privately through here") { reader.finishRange(
-                file: file,
-                side: side,
-                line: line,
-                ask: true,
-            ) }
-        }
-        Button("Start range here") { code.rangeStart = reader.codeAnchor(
-            file,
-            side: side,
-            lines: line ... line,
-        ) }
     }
 }
 

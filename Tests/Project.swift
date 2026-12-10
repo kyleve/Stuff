@@ -127,7 +127,13 @@ let project = Project(
             bundleIdSuffix: "mrreviewui",
             productDependency: "MrReviewUI",
             sources: .paths(["//MrReview/MrReviewUI/Tests/**"]),
-            extraPackageProducts: ["MrReviewAPI", "MrReviewCore", "BroadwayCore", "BroadwayUI"],
+            extraPackageProducts: [
+                "MrReviewAPI",
+                "MrReviewCore",
+                "BroadwayCore",
+                "BroadwayUI",
+                "AccessibilitySnapshotParser",
+            ],
         ),
         unitTests(
             name: "MrReviewUISnapshotTests",

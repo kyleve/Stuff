@@ -243,7 +243,7 @@ struct ProgressUITests {
         let original = reader.destination(example.file.id, side: .new, lines: 9 ... 9)
         reader.resume(example.file.id, .pull(original))
         #expect(reader.target == original)
-        #expect(reader.projections[example.file.id]?.rows
+        #expect(reader.section(example.file.id)?.projection?.rows
             .contains { $0.selected && $0.omitted == 0 } == true)
     }
 }

@@ -136,7 +136,7 @@
             reader.splitPreferred = true
             reader.setSplit(true)
             if expanded,
-               let gap = reader.projections[file.id]?.rows.first(where: { $0.omitted > 0 })
+               let gap = reader.section(file.id)?.projection?.rows.first(where: { $0.omitted > 0 })
             {
                 reader.reveal(gap)
             }

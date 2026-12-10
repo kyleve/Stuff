@@ -30,7 +30,7 @@ extension PullReader {
               blob.rawPath.elementsEqual(blob.path.utf8) else { return nil }
         var quote = ""
         if let side, let lines {
-            guard let patch = patches[file.id] else { return nil }
+            guard let patch = section(file.id)?.patch else { return nil }
             var selected = [String]()
             for line in patch.lines {
                 guard let n = side == .old ? line.old : line.new,

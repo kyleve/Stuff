@@ -83,108 +83,9 @@ struct PullFeed: View {
     }
 }
 
-/// Keep scroll state and patch layout inside the document. Moving between
-/// lines should not rebuild the file navigator, inspector or toolbar.
-private struct PullDocument: View {
-    let reader: PullReader
-    let patch: @MainActor (String, Int) async throws -> PullPatch
-    let image: @MainActor (String, PullSide) async throws -> Data
-    @State private var position = ScrollPosition(idType: PullPosition.self)
-    private struct JumpLayout: Equatable {
-        let id: UUID
-        let size: CGSize
-        let leading: PullPosition?
-    }
-
-    @State private var viewportSize: CGSize = .zero
-
-    var body: some View {
-        let pending = reader.jumpPatch
-        let request = pending == nil ? reader.scroll : nil
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                PullHeader(reader: reader).id(PullPosition(file: ""))
-                    .readingPosition(.init(file: ""), reader: reader)
-                ForEach(reader.entries) { entry in
-                    VStack(alignment: .leading, spacing: 0) {
-                        section(entry)
-                    }
-                    .id(entry.id)
-                    .readingPosition(entry.id, reader: reader)
-                }
-            }.scrollTargetLayout()
-        }
-        .scrollPosition($position, anchor: .top)
-        .onChange(of: position.isPositionedByUser) { _, byUser in
-            if byUser {
-                reader.userPositionedViewport()
-            }
-        }
-        .modifier(ReadingScroll())
-        .modifier(ReadingKeys(navigation: reader.navigationID))
-        .modifier(PullReadingControls(reader: reader, patch: patch))
-        // The lazy stack refines its estimated document height even after the
-        // requested row is visible. Publishing each estimate can keep Catalyst
-        // laying out the reader for seconds without handling another event.
-        // Only a change to the viewport itself matters for positioning.
-        .onScrollGeometryChange(for: CGSize.self) {
-            $0.containerSize
-        } action: { _, size in viewportSize = size }
-        // A jump into an unloaded file used to scroll to a short placeholder.
-        // Its replacement and neighboring patches could move the destination
-        // again on every layout pass. Give SwiftUI the real rows before jumping.
-        .overlay(alignment: .top) {
-            if let pending, let index = reader.indices[pending.file] {
-                OpeningPatch(path: reader.review.diff.files[index].path) {
-                    reader.leaveLinkedPosition()
-                }
-            }
-        }
-        .task(id: pending) {
-            if let file = pending?.file, reader.jumpPatch == pending {
-                await reader.load(file) { try await patch(file, $0) }
-            }
-        }
-        .task(id: request.map { JumpLayout(
-            id: $0.id,
-            size: viewportSize,
-            leading: reader.top,
-        ) }) {
-            guard viewportSize.height > 0, !Task.isCancelled, let request,
-                  let alignment = reader.nextAlignment(for: request) else { return }
-            position.scrollTo(id: request.position, anchor: alignment == .top ? .top : .center)
-            reader.scrolled(request)
-        }
-    }
-
-    @ViewBuilder private func section(_ entry: PullReader.Entry) -> some View {
-        let file = entry.file
-        switch entry.kind {
-            case .header:
-                PullFileHeader(reader: reader, file: file)
-            case .checking:
-                ProgressView("Checking review rules")
-                    .padding()
-                    .task { await reader.readRules(file.id) }
-            case .image:
-                SnapshotComparison(reader: reader, file: file) { try await image(file.id, $0) }
-                    .padding()
-            case .status:
-                VisiblePatch(reader: reader, file: file, patch: patch)
-            case let .line(row):
-                if row.omission != nil {
-                    PullGap(reader: reader, row: row)
-                }
-                if row.omitted == 0 {
-                    PullCodeRow(reader: reader, row: row)
-                }
-        }
-    }
-}
-
 /// Only the strip and keyboard commands need the exact reading position
 /// between jumps. The document observes it while correcting a pending jump.
-private struct PullReadingControls: ViewModifier {
+struct PullReadingControls: ViewModifier {
     let reader: PullReader
     let patch: @MainActor (String, Int) async throws -> PullPatch
     @State private var jump: Task<Void, Never>?
@@ -202,12 +103,7 @@ private struct PullReadingControls: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onScrollPhaseChange { _, phase in
-                if phase == .interacting {
-                    jump?.cancel()
-                    reader.leaveLinkedPosition()
-                }
-            }
+            .environment(\.cancelPullMovement) { jump?.cancel() }
             .safeAreaInset(edge: .top, spacing: 0) { strip }
             .environment(\.changeMovement, movement)
             .onDisappear { jump?.cancel() }
@@ -307,64 +203,6 @@ private struct PullToolbar: ToolbarContent {
     }
 }
 
-extension View {
-    /// Track geometry on the lazy rows themselves. Scroll-target callbacks
-    /// can miss a distant jump while SwiftUI estimates intervening heights.
-    fileprivate func readingPosition(_ id: PullPosition, reader: PullReader) -> some View {
-        onGeometryChange(for: PullReader.Visibility.self) { proxy in
-            guard let viewport = proxy.bounds(of: .scrollView) else { return .outside }
-            let frame = CGRect(origin: .zero, size: proxy.size)
-            guard frame.intersects(viewport) else { return .outside }
-            return frame.minY <= viewport.minY + 1 && frame.maxY > viewport
-                .minY + 1 ? .leading : .visible
-        } action: { visibility in
-            reader.recordVisibility(visibility, of: id)
-        }
-        .onDisappear { reader.recordVisibility(.outside, of: id) }
-    }
-}
-
-private struct OpeningPatch: View {
-    let path: String
-    let cancel: () -> Void
-
-    var body: some View {
-        Button(action: cancel) {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text("Opening " + path).lineLimit(1).truncationMode(.middle)
-                Text("Cancel")
-            }
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .background(.regularMaterial, in: Capsule())
-        .padding()
-    }
-}
-
-/// Lazy stacks mount rows above the viewport to estimate their heights. Loading
-/// those patches inserts lines above the destination, which can expose another
-/// placeholder and walk the reader backwards through the whole review.
-private struct VisiblePatch: View {
-    let reader: PullReader
-    let file: PullFile
-    let patch: @MainActor (String, Int) async throws -> PullPatch
-    @State private var visible = false
-
-    var body: some View {
-        let needed = visible && reader.scroll == nil && reader.jumpPatch?.file != file.id
-        PullPatchStatus(reader: reader, file: file)
-            .onGeometryChange(for: Bool.self) { proxy in
-                guard let viewport = proxy.bounds(of: .scrollView) else { return false }
-                return CGRect(origin: .zero, size: proxy.size).intersects(viewport)
-            } action: { visible = $0 }
-            .task(id: needed ? PullReader.PatchRequest(
-                file: file.id,
-                request: reader.requests[file.id],
-            ) : nil) {
-                guard needed else { return }
-                await reader.load(file.id) { try await patch(file.id, $0) }
-            }
-    }
+extension EnvironmentValues {
+    @Entry var cancelPullMovement: (@MainActor () -> Void)?
 }

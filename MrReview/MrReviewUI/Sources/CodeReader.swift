@@ -30,14 +30,18 @@ final class CodeReader {
     var review: PullReview
     let paths: [Data: [PullFile]]
     let service: CodeService
+    private var workspace: CodeWorkspace?
     var state: CodeWorkspace? {
-        didSet {
-            marks = indexMarks()
+        get { workspace }
+        set {
+            guard workspace != newValue else { return }
+            workspace = newValue
+            marks.replace(with: indexMarks())
             selected.formIntersection(drafts.map(\.version))
         }
     }
 
-    private(set) var marks = [String: [CodeMark]]()
+    let marks: CodeMarkIndex
     var issue: String?
     var operationIssue: String?
     var deliveryFocus: UUID?
@@ -55,6 +59,7 @@ final class CodeReader {
 
     init(_ review: PullReview, service: CodeService) {
         self.review = review
+        marks = CodeMarkIndex(files: review.diff.files)
         var matches = [Data: [PullFile]]()
         for file in review.diff.files {
             for path in Set([file.old?.rawPath, file.new?.rawPath].compactMap(\.self)) {
@@ -119,7 +124,9 @@ final class CodeReader {
 
     private func accept(_ result: CodeWorkspace) {
         state = result
-        issue = nil
+        if issue != nil {
+            issue = nil
+        }
     }
 
     /// Autosaves can finish while another window is submitting or this window

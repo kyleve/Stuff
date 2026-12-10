@@ -5,6 +5,7 @@ import SwiftUI
 struct PullHeader: View {
     let reader: PullReader
     @Environment(\.reviewStyle) private var style
+    @Environment(\.libraryNavigation) private var navigation
     private var metadata: PullMetadata {
         reader.review.metadata
     }
@@ -52,10 +53,9 @@ struct PullHeader: View {
                     if member.id == summary.id {
                         Text("#\(member.id.number) · \(member.title) · Current").bold()
                     } else {
-                        NavigationLink(
-                            "#\(member.id.number) · \(member.title)",
-                            value: ReviewPush.pull(member.id),
-                        )
+                        Button("#\(member.id.number) · \(member.title)") {
+                            navigation?.path.append(.pull(member.id))
+                        }
                     }
                 }
             }
@@ -65,7 +65,7 @@ struct PullHeader: View {
     @ViewBuilder private var plans: some View {
         if !reader.review.plans.isEmpty {
             DisclosureGroup("Plans (\(reader.review.plans.count))") {
-                PullPlans(reader: reader)
+                PullPlans(reader: reader) { navigation?.path.append(.plan($0)) }
             }
         }
     }
@@ -94,7 +94,7 @@ private struct PullDiscussionSummary: View {
 
 struct PullPlans: View {
     let reader: PullReader
-    var open: ((ReviewDestination) -> Void)?
+    let open: (ReviewDestination) -> Void
 
     var body: some View {
         ForEach(reader.review.plans.indices, id: \.self) { index in
@@ -102,11 +102,7 @@ struct PullPlans: View {
             let title = [plan.series, plan.phase].compactMap(\.self)
                 .joined(separator: " · ")
             if let target = plan.destination {
-                if let open {
-                    Button(title) { open(target) }
-                } else {
-                    NavigationLink(title, value: ReviewPush.plan(target))
-                }
+                Button(title) { open(target) }
             } else {
                 Text(verbatim: title)
             }

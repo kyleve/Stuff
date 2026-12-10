@@ -10,7 +10,9 @@ struct PullPatchStatus: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            if let problem = reader.errors[file.id] ?? reader.patches[file.id]?.issue {
+            if let problem = reader.section(file.id)?.issue ?? reader.section(file.id)?.patch?
+                .issue
+            {
                 Text(verbatim: problem)
                 if let url = reader.source(file, side: .old) {
                     Link(
@@ -25,23 +27,23 @@ struct PullPatchStatus: View {
                     )
                 }
                 Button("Retry") { reader.retry(file.id) }
-            } else if reader.patches[file.id] == nil {
+            } else if reader.section(file.id)?.patch == nil {
                 ProgressView("Loading changes").frame(minHeight: 100)
-            } else if reader.projections[file.id]?.rows.isEmpty == true {
+            } else if reader.section(file.id)?.projection?.rows.isEmpty == true {
                 Text("No text edits in this file.")
             }
-            if let reasons = reader.projections[file.id]?.missing, !reasons.isEmpty {
+            if let reasons = reader.section(file.id)?.projection?.missing, !reasons.isEmpty {
                 Text("Focus outside loaded context").bold()
                 Text(verbatim: reasons.joined(separator: "\n"))
             }
-            if reader.patches[file.id] != nil {
+            if reader.section(file.id)?.patch != nil {
                 Button("More context", systemSymbol: .arrowUpAndDown) { reader.retry(
                     file.id,
                     more: true,
                 ) }
                 .diffPill()
                 .accessibilityHint("Load more unchanged lines from the server")
-                .disabled((reader.contexts[file.id] ?? 3) >= 100_000)
+                .disabled((reader.section(file.id)?.context ?? 3) >= 100_000)
             }
         }.padding(style.diff.margin).font(.callout)
     }

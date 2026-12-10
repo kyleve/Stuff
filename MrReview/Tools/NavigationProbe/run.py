@@ -107,10 +107,19 @@ def main() -> None:
         help="reuse an existing Debug-maccatalyst products directory",
     )
     parser.add_argument("--files", type=int, default=750)
-    parser.add_argument("--lines", type=int, default=300)
+    parser.add_argument("--lines", type=int, help="default 300, or 48 with --routes")
+    parser.add_argument(
+        "--routes",
+        action="store_true",
+        help="check continuous scrolling, exact line links and return navigation",
+    )
     args = parser.parse_args()
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         parser.error("Run on an Apple silicon Mac in a logged-in GUI session.")
+    if args.lines is None:
+        args.lines = 48 if args.routes else 300
+    if args.routes and args.lines < 24:
+        parser.error("Use at least 24 lines per file with --routes.")
     if args.files < 64 or args.lines < 1:
         parser.error("Use at least 64 files and one line per file.")
     with tempfile.TemporaryDirectory(prefix="mr-review-navigation-") as temporary:
@@ -119,8 +128,11 @@ def main() -> None:
         try:
             # Catalyst can exit before opening a scene. Require the measured
             # result as well as a successful exit from the temporary app.
+            arguments = [str(binary), str(args.files), str(args.lines)]
+            if args.routes:
+                arguments.append("--routes")
             result = subprocess.run(
-                [str(binary), str(args.files), str(args.lines)],
+                arguments,
                 timeout=120,
                 stdout=subprocess.PIPE,
                 text=True,

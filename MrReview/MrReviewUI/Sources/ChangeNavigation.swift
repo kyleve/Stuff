@@ -40,7 +40,7 @@ extension PullReader {
         // A second key can arrive before the first jump reaches the viewport.
         guard let position = scroll?.position ?? top,
               let index = indices[position.file] else { return nil }
-        let projection = projections[position.file]
+        let projection = section(position.file)?.projection
         let hunk = projection?.byID[position].flatMap { projection?.rows[$0].hunk }
         return (index, hunk)
     }
@@ -50,7 +50,7 @@ extension PullReader {
         guard !files.isEmpty else { return nil }
         guard let here = changePosition else { return direction > 0 ? (0, nil) : nil }
         let file = files[here.index]
-        let stops = projections[file.id]?.changes ?? []
+        let stops = section(file.id)?.projection?.changes ?? []
         if let hunk = here.hunk {
             let next = direction > 0 ? stops.first { $0.hunk > hunk } : stops
                 .last { $0.hunk < hunk }
@@ -58,7 +58,7 @@ extension PullReader {
                 return (here.index, next)
             }
         } else if direction > 0, !file.isImage,
-                  !stops.isEmpty || patches[file.id] == nil
+                  !stops.isEmpty || section(file.id)?.patch == nil
         {
             return (here.index, stops.first)
         }
@@ -106,7 +106,7 @@ extension PullReader {
         moveFailure = nil
         // A slow patch must not pull focus back from a search or reply.
         // An explicit button press on already loaded content still works.
-        let loading = !file.isImage && patches[file.id] == nil
+        let loading = !file.isImage && section(file.id)?.patch == nil
         let drafts = code?.editors.mapValues { $0.text }
         let editing = loading && ReadingResponder.editing
         func stillHere() -> Bool {
@@ -117,7 +117,7 @@ extension PullReader {
         }
         if loading {
             do {
-                let loaded = try await patch(file.id, contexts[file.id] ?? 3)
+                let loaded = try await patch(file.id, section(file.id)?.context ?? 3)
                 guard stillHere() else { return }
                 guard loaded.file == file else {
                     moveFailure = file.path + " · The patch does not match this comparison."
@@ -140,7 +140,7 @@ extension PullReader {
             }
         }
         guard stillHere() else { return }
-        let stop = select(projections[file.id]?.changes ?? [])
+        let stop = select(section(file.id)?.projection?.changes ?? [])
         if let stop {
             go(destination(file.id, side: stop.side, lines: stop.line ... stop.line))
         } else {

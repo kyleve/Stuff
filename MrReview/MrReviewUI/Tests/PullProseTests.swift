@@ -11,8 +11,8 @@ struct PullProseTests {
         reader.display(patch)
         let file = patch.file.id
         #expect(reader.showsProse(file))
-        let rows = try #require(reader.projections[file]?.rows)
-        let prose = try #require(reader.prose[file])
+        let rows = try #require(reader.section(file)?.projection?.rows)
+        let prose = try #require(reader.section(file)?.prose)
         let title = try #require(prose.passage(patch.lines[1], side: .new))
         #expect(title.role == .heading(1))
         #expect(String(title.text.characters) == "Offline reading")
@@ -25,11 +25,11 @@ struct PullProseTests {
         #expect(!reader.showsProse(file))
         reader.display(patch)
         #expect(!reader.showsProse(file))
-        #expect(reader.projections[file]?.rows.map(\.id) == rows.map(\.id))
+        #expect(reader.section(file)?.projection?.rows.map(\.id) == rows.map(\.id))
         reader.setSplit(true)
         reader.toggleSource(file)
         #expect(reader.showsProse(file))
-        let pair = try #require(reader.projections[file]?.rows
+        let pair = try #require(reader.section(file)?.projection?.rows
             .first { $0.before?.kind == .deletion })
         #expect(pair.before == patch.lines[3])
         #expect(pair.after == patch.lines[4])

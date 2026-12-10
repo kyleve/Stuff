@@ -81,7 +81,7 @@ struct PullReaderTests {
         reader.leaveLinkedPosition()
         reader.display(patch)
         #expect(reader.rulesPending(file.id))
-        #expect(reader.entries.contains {
+        #expect(reader.sections.flatMap(\.entries).contains {
             if case .line = $0.kind {
                 true
             } else {
@@ -103,7 +103,7 @@ struct PullReaderTests {
         #expect(reader.update(checked))
         #expect(reader.review.plans == checked.plans)
         #expect(reader.top == position)
-        #expect(reader.patches[file.id] == patch)
+        #expect(reader.section(file.id)?.patch == patch)
         #expect(!reader.update(review)) // Different registration, even with identical files.
         #expect(reader.review == checked)
         reader.top = .init(file: second.id)
@@ -132,7 +132,7 @@ struct PullReaderTests {
         reader.display(patch)
         reader.top = .init(file: file.id, side: .new, line: 1)
         reader.setSplit(true)
-        let split = try #require(reader.projections[file.id])
+        let split = try #require(reader.section(file.id)?.projection)
         #expect(split.rows.count == 4)
         #expect(split.rows[1].before?.text == "one")
         #expect(split.rows[1].after?.text == "three")
@@ -143,7 +143,7 @@ struct PullReaderTests {
         #expect(reader.scroll?.position == split.rows[1].id)
         reader.top = split.rows[1].id
         reader.setSplit(false)
-        #expect(reader.projections[file.id]?.rows.count == 5)
+        #expect(reader.section(file.id)?.projection?.rows.count == 5)
         #expect(reader.scroll?.position == PullPosition(file: file.id, side: .new, line: 1))
     }
 
@@ -155,7 +155,7 @@ struct PullReaderTests {
         reader.display(patch)
         #expect(reader.scroll?.position == PullPosition(file: file.id, side: .old, line: 2))
         reader.toggleFocus()
-        let rows = try #require(reader.projections[file.id]?.rows)
+        let rows = try #require(reader.section(file.id)?.projection?.rows)
         #expect(rows.contains { $0.selected && $0.before?.text == "two" && $0.omitted == 0 })
         #expect(rows.contains { $0.reasons == ["Check addition"] })
         #expect(reader.isHidden(second.id))
@@ -299,7 +299,8 @@ struct PullReaderTests {
     @Test func aFoldIsNotAVisibleLineOrAnExactBookmark() throws {
         let example = PullRuleExample()
         let reader = example.reader()
-        let gap = try #require(reader.projections[example.file.id]?.rows.first { $0.omitted > 0 })
+        let gap = try #require(reader.section(example.file.id)?.projection?.rows
+            .first { $0.omitted > 0 })
         let number = try #require(gap.id.line)
         let link = reader.destination(example.file.id, side: gap.id.side, lines: number ... number)
         reader.visibility(.leading, of: gap.id)
@@ -324,8 +325,8 @@ struct PullReaderTests {
         #expect(reader.topFile == file.id)
 
         withObservationTracking {
-            _ = reader.entries
-            _ = reader.projections
+            _ = reader.sections.flatMap(\.entries)
+            _ = reader.sections.map(\.projection)
         } onChange: {
             Issue.record("An ordinary file jump rebuilt the diff")
         }
@@ -339,13 +340,15 @@ struct PullReaderTests {
         let reader = PullReader(review)
         reader.display(patch)
         reader.go(reader.destination(file.id, side: .old, lines: 1 ... 1))
-        #expect(reader.projections[file.id]?.rows.contains(where: \.selected) == true)
+        #expect(reader.section(file.id)?.projection?.rows.contains(where: \.selected) == true)
         reader.go(reader.destination(second.id))
-        #expect(reader.projections[file.id]?.rows.contains(where: \.selected) == false)
+        #expect(reader.section(file.id)?.projection?.rows.contains(where: \.selected) == false)
         reader.toggleFile(file.id)
-        #expect(!reader.entries.contains { $0.id.file == file.id && $0.id.line != nil })
+        #expect(!reader.sections.flatMap(\.entries)
+            .contains { $0.id.file == file.id && $0.id.line != nil })
         reader.go(reader.destination(file.id))
-        #expect(reader.entries.contains { $0.id.file == file.id && $0.id.line != nil })
+        #expect(reader.sections.flatMap(\.entries)
+            .contains { $0.id.file == file.id && $0.id.line != nil })
     }
 
     @Test func aJumpPreparesOnlyItsDestinationAndManualScrollingCancelsIt() {
@@ -376,12 +379,12 @@ struct PullReaderTests {
         )
         await reader.load(file.id) { _ in .init(file: wrong, lines: [], issue: nil) }
         #expect(reader.jumpPatch == nil)
-        #expect(reader.errors[file.id] != nil)
-        #expect(reader.patches[file.id] == nil)
+        #expect(reader.section(file.id)?.issue != nil)
+        #expect(reader.section(file.id)?.patch == nil)
         reader.retry(file.id)
         await reader.load(file.id) { _ in patch }
-        #expect(reader.errors[file.id] == nil)
-        #expect(reader.patches[file.id] == patch)
+        #expect(reader.section(file.id)?.issue == nil)
+        #expect(reader.section(file.id)?.patch == patch)
     }
 
     @Test func anUnreachableJumpStopsAndLateRetriesCannotMoveTheNextRequest() throws {
@@ -451,12 +454,12 @@ struct PullReaderTests {
             reader.retry(file.id, more: true)
             return patch
         }
-        #expect(reader.patches.isEmpty)
+        #expect(reader.sections.allSatisfy { $0.patch == nil })
         await reader.load(file.id) { context in
             #expect(context > 3)
             return patch
         }
-        #expect(reader.patches[file.id] == patch)
+        #expect(reader.section(file.id)?.patch == patch)
     }
 
     @Test func aShortLastFileKeepsItsVisibleLinkedLineWhenTheScrollIsClamped() throws {
@@ -557,12 +560,12 @@ struct PullReaderTests {
             } catch {
                 Issue
                     .record(
-                        "Expected old line 75, reached \(String(describing: reader.top)), requested \(String(describing: reader.scroll)), loaded \(reader.patches.keys.sorted().prefix(12))",
+                        "Expected old line 75, reached \(String(describing: reader.top)), requested \(String(describing: reader.scroll)), loaded \(reader.sections.filter { $0.patch != nil }.prefix(12).map(\.id))",
                     )
             }
             if intervening > 0 {
                 // A jump may prefetch neighbors, but must skip the middle.
-                #expect(reader.patches[String(intervening / 2)] == nil)
+                #expect(reader.section(String(intervening / 2))?.patch == nil)
             }
         }
     }
@@ -571,7 +574,7 @@ struct PullReaderTests {
         let reader = PullReader(review)
         reader.display(patch)
         reader.toggleFocus()
-        let rows = try #require(reader.projections[file.id]?.rows)
+        let rows = try #require(reader.section(file.id)?.projection?.rows)
         #expect(rows.contains { $0.before?.old == 2 && !$0.focused && $0.omitted == 0 })
         #expect(rows.contains { $0.after?.new == 1 && $0.focused })
         #expect(rows.contains { $0.omitted == 1 })
@@ -582,14 +585,14 @@ struct PullReaderTests {
         reader.display(patch)
         let target = reader.destination(file.id, side: .new, lines: 1 ... 8)
         reader.go(target)
-        #expect(reader.projections[file.id]?.jump == nil)
+        #expect(reader.section(file.id)?.projection?.jump == nil)
         #expect(reader.source(file, side: .new, lines: target.lines)?
             .absoluteString == "https://github.com/owner/project/blob/h/A.swift#L1-L8")
         await reader.load(file.id) { context in
             #expect(context > 3)
             return PullPatch(file: file, lines: [], issue: "Too large")
         }
-        #expect(reader.patches[file.id] == patch)
+        #expect(reader.section(file.id)?.patch == patch)
         #expect(reader.warning == "Too large")
     }
 
@@ -639,7 +642,8 @@ extension PullReaderTests {
             .jump(file.id, fraction: boundary) { _, _ in throw URLError(.notConnectedToInternet) }
         let position = try #require(reader.scroll?.position)
         #expect(position == PullPosition(file: file.id, side: .new, line: 18))
-        let row = try #require(reader.projections[file.id]?.rows.first { $0.id == position })
+        let row = try #require(reader.section(file.id)?.projection?.rows
+            .first { $0.id == position })
         #expect(row.selected && row.omitted == 0)
         reader.top = position
         #expect(reader.changeLabel(reader.current, fraction: nil) == "Change 2/2")
@@ -798,7 +802,7 @@ extension PullReaderTests {
         }
         #expect(reader.target?.fileID == file.id)
         #expect(reader.scroll?.position.side == .new)
-        #expect(reader.patches[second.id] == nil)
+        #expect(reader.section(second.id)?.patch == nil)
     }
 
     @Test func plainNavigationDoesNotClaimModifiedTypingOrEditingKeys() {
