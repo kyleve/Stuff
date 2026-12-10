@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**In progress · [Ship updates without pairing again](06-api.md).** Expect one last pairing when we leave 0011. After that, a Mac UI fix can ship independently and even a review data reset should preserve trusted devices.
+**In progress · [Ship updates without pairing again](06-api.md).** API 0013 is implemented and rehearsed locally. The mini still runs 0011. Expect one last pairing per device at the coordinated switch. Later Mac UI fixes can ship independently.
 
 Continue in [#714](https://github.com/kyleve/Stuff/pull/714). The earlier stack links preserve review history. PR review and faster reads are implemented. We still need to measure the [installed experience](04f-performance.md#first-visit-results) on the laptop and phone.
 
@@ -833,9 +833,9 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Execute [phase 06](06-api.md) against revision 17.** The owner asked to proceed. The implemented reader and laptop service are available. Their installed trials stay open. Codex coordinates the protocol, service, app and release work on `codex/mr-review` and records the combined results here. Build and rehearse the upgrade before scheduling the switch from 0011. Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
+**Schedule the [phase 06 handoff](../../MrReview/Tools/Upgrade0013.md).** Codex coordinated the app, service and release work in the reader worktree on `codex/mr-review`. See the [revision 17 implementation, rehearsal and remaining checks](06-api.md#implementation-and-rehearsal). The release command reuses the existing InstallerKit listing. Publication, switching the mini and discarding private work remain separate owner decisions. Keep #714 unlabeled until the owner requests downloads.
 
-**Phase 06 review.** The owner agreed to the revised sequence and upgrade policy. The proposed release command uses the existing InstallerKit PR download when a phone build is needed. Publication, switching the mini and discarding private work remain separate decisions.
+Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
 
 **Check the installed apps together.** Keep Mac build 3 and [iPhone build 1](05a-phone.md#first-phone-download) if already installed. Both match the mini on 0011. Wait for the [06 release](06-api.md#upgrade-guidance) to install fresh copies. At that switch, pair each device once. Open this plan and the same PR on both, quit and reopen. Reuse those pairings in the phone trial.
 
