@@ -63,6 +63,12 @@ protocol ApplicationRuntime: AnyObject {
 private final class RegularRuntime: ApplicationRuntime {
     let launch = ReviewLaunch()
     let inspect: (() -> Void)?
+    #if !targetEnvironment(macCatalyst)
+        private let updates = PhoneUpdates(
+            info: Bundle.main.infoDictionary ?? [:],
+            defaults: .standard,
+        )
+    #endif
 
     init(inspect: (() -> Void)?) {
         self.inspect = inspect
@@ -71,7 +77,12 @@ private final class RegularRuntime: ApplicationRuntime {
     }
 
     func root(window: UUID, windows: ReviewWindows) -> AnyView {
-        AnyView(ReviewWindow(launch: launch, inspect: inspect, window: window, windows: windows))
+        let root = ReviewWindow(launch: launch, inspect: inspect, window: window, windows: windows)
+        #if targetEnvironment(macCatalyst)
+            return AnyView(root)
+        #else
+            return AnyView(root.environment(\.reviewUpdatePage, updates?.page))
+        #endif
     }
 
     func setActive(_ active: Bool) {

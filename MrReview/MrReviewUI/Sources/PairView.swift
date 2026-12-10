@@ -13,6 +13,9 @@ struct PairView: View {
     let pair: (ReviewServer, ReviewPairRequest) async throws -> Void
     @State private var help = false
     @State private var about = false
+    #if !targetEnvironment(macCatalyst)
+        @State private var updates = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -31,11 +34,18 @@ struct PairView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Pairing Help") { help = true }
-                        ReviewUpdateButton()
+                        #if targetEnvironment(macCatalyst)
+                            ReviewUpdateButton()
+                        #else
+                            Button("App Updates") { updates = true }
+                        #endif
                         Button("About Mr Review") { about = true }
                     } label: { Label("More options", systemSymbol: .ellipsis) }
                 }
             }
+            #if !targetEnvironment(macCatalyst)
+            .navigationDestination(isPresented: $updates) { ReviewUpdatePage() }
+            #endif
             .navigationDestination(isPresented: $about) { ReviewAbout() }
             .sheet(isPresented: $help) { PairHelp(inspect: inspect) }
         }

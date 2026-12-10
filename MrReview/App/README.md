@@ -4,9 +4,11 @@ The same SwiftUI app runs on iPhone, iPad and Mac Catalyst. The laptop needs the
 
 ## Install on iPhone or iPad
 
-Open [Mr Review on the install site](https://kyleve.github.io/Stuff/apps/mrreview/) in Safari on a registered device. Choose the open PR channel for the build you want and tap Install. The shared homepage shows main builds. Return to the app page for later builds on the same PR.
+For the first install on a registered device, open [Mr Review on the install site](https://kyleve.github.io/Stuff/apps/mrreview/) in Safari. Choose the build you want and tap **Install**. If your installed version still opens the website for updates, get the new build there once.
 
-Connect Tailscale before pairing. Check the service and app use the same Mr Review API version. The Mac and phone can have different download numbers. **Open InstallerKit** is available from Connection, pairing and launch recovery. For the switch from 0011, follow the [coordinated upgrade guide](../Tools/Upgrade0013.md). The install site is public. Keep the private service address and pairing codes off the site.
+For later updates, open **Connection → App Updates** in Mr Review. Check the installed channel or choose **Other Builds** to browse active PRs and retained builds. Select a build and tap its install button to bring up the iOS confirmation. You can also reach **App Updates** from the pairing screen’s **More options** menu and during launch recovery, even without a connection to the mini.
+
+Connect Tailscale before pairing. Check the service and app use the same Mr Review API version. The Mac and phone can have different download numbers. For the switch from 0011, follow the [coordinated upgrade guide](../Tools/Upgrade0013.md). The install site is public. Keep the private service address and pairing codes off the site.
 
 For publication, follow the [InstallerKit setup](../../Tools/InstallerKit/README.md#automated-signing-setup) from the trusted controller on main. Use app ID `mrreview`. The `installable` label also publishes other enabled apps on the same PR. Only the iOS development build uses the distribution profile and installer metadata. Mac updates continue through Sparkle.
 

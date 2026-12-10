@@ -6,6 +6,8 @@
       "manifest": "Package.swift",
       "resolved": "Package.resolved",
       "shippedFrom": [
+        "InstallerKit",
+        "InstallerKitUI",
         "MrReviewUI",
         "MrReviewServiceStorage",
         "Inspector",

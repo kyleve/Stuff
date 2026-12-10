@@ -4,9 +4,28 @@ import SwiftUI
     extension EnvironmentValues {
         @Entry public var checkForReviewUpdates: (@MainActor @Sendable () -> Void)?
     }
+#else
+    extension EnvironmentValues {
+        @Entry public var reviewUpdatePage: (@MainActor @Sendable () -> AnyView)?
+    }
+
+    struct ReviewUpdatePage: View {
+        @Environment(\.reviewUpdatePage) private var page
+
+        var body: some View {
+            if let page {
+                page()
+            } else {
+                Text(
+                    "This build can’t check for updates. Install a development build from the Mr Review install site to use App Updates.",
+                )
+                .navigationTitle("App Updates")
+            }
+        }
+    }
 #endif
 
-/// The app supplies Sparkle. The mini can report a mismatch, but it cannot
+/// The app supplies the updater. The mini can report a mismatch, but it cannot
 /// choose where either platform obtains an executable.
 struct ReviewUpdateButton: View {
     #if targetEnvironment(macCatalyst)
@@ -22,9 +41,7 @@ struct ReviewUpdateButton: View {
                 Text("Install a signed Mac release to use automatic updates.")
             }
         #else
-            if let page = URL(string: "https://kyleve.github.io/Stuff/apps/mrreview/") {
-                Link("Open InstallerKit", destination: page)
-            }
+            NavigationLink("App Updates") { ReviewUpdatePage() }
         #endif
     }
 }

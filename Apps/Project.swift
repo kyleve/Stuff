@@ -418,6 +418,8 @@ let project = Project(
             dependencies: [
                 .target(name: "MrReviewUpdates", condition: .when([.catalyst])),
                 .external(name: "Inspector"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
+                .external(name: "InstallerKitUI", condition: .when([.ios])),
                 .external(name: "MrReviewCore"),
                 .external(name: "MrReviewServiceStorage"),
                 .external(name: "MrReviewUI"),
@@ -439,6 +441,7 @@ let project = Project(
             sources: .paths(["//MrReview/App/Tests/**"]),
             dependencies: [
                 .target(name: "MrReview"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
                 .external(name: "MrReviewCore"),
                 .external(name: "CreditKit"),
             ],

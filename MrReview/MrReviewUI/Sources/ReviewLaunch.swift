@@ -99,7 +99,11 @@ public struct ReviewWindow: View {
         LifecycleContainer(launch.runner, isPresentationVisible: activity == .active) { _ in
             ProgressView("Opening Mr Review")
         } failure: { failure in
-            LaunchFailure(error: failure.error, inspect: inspect)
+            #if targetEnvironment(macCatalyst)
+                LaunchFailure(error: failure.error, inspect: inspect)
+            #else
+                NavigationStack { LaunchFailure(error: failure.error, inspect: inspect) }
+            #endif
         } content: { session in
             LibraryWindow(session: session, navigation: navigation, inspect: inspect) {
                 try await launch.forget(session)

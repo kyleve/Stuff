@@ -71,7 +71,9 @@ For a shareable comparison use `./mr-review link Plans/SERIES/PAGE.md --revision
 
 On Mac, use **Mr Review → Check for Updates…** in a [packaged build](Tools/MacUpdates/README.md). The private feed works even when the review service requires a newer client.
 
-On iPhone, use the [Mr Review InstallerKit page](https://kyleve.github.io/Stuff/apps/mrreview/) when a compatible download is available. For either app, check the [API version](API/README.md) when connecting. A newer download can use the same API. A mismatch pauses sync. Install compatible software and retry with the saved pairing.
+On iPhone or iPad, open **Connection → App Updates** to check your installed channel or browse other builds. For a first install or an older version that opens Safari, use the [install site](https://kyleve.github.io/Stuff/apps/mrreview/).
+
+On either platform, check the [API version](API/README.md) when connecting. A newer download can use the same API. A mismatch pauses sync. Install compatible software and retry with the saved pairing.
 
 For the first switch from 0011 follow the [one-time handoff](Tools/Upgrade0013.md). Keep that installation intact until you have accounted for work on every device. Its reset command removes pairing. The new installation requires one new code per device.
 
