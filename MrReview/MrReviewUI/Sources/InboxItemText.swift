@@ -13,10 +13,10 @@ struct InboxItemText: View {
             if let detailNumber {
                 let detail = item.detail
                 Text(verbatim: (detail.needsNumber ? "\(detailNumber). " : "") + detail.title)
-                    .font(.callout)
+                    .font(ReviewFont.callout)
                     .truncationMode(.middle)
             } else {
-                Text(verbatim: item.title).font(.body.weight(.medium))
+                Text(verbatim: item.title).font(ReviewFont.body.weight(.medium))
                     .lineLimit(style.sidebar.titleLines)
             }
             Group {
@@ -46,11 +46,12 @@ struct InboxItemText: View {
                     Text(bookmark.saved, style: .relative)
                 }
             }
-            .font(.caption)
+            .font(ReviewFont.caption)
             .foregroundStyle(selected ? style.sidebar.selectedText : Color.secondary)
             .lineLimit(style.sidebar.detailLines)
             if item.stale {
-                Label("Last known state", systemSymbol: .exclamationmarkTriangle).font(.caption)
+                Label("Last known state", systemSymbol: .exclamationmarkTriangle)
+                    .font(ReviewFont.caption)
             }
         }
     }

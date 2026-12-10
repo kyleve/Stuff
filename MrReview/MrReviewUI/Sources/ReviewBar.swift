@@ -99,7 +99,7 @@ struct ReviewBar: View {
                     Text(verbatim: path).lineLimit(1).truncationMode(.middle)
                 }
             }
-            .font(.caption)
+            .font(ReviewFont.caption)
             .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
@@ -110,7 +110,7 @@ struct ReviewBar: View {
 
     @ViewBuilder private var scope: some View {
         if let scope = state.scope {
-            Text(verbatim: scope).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: scope).font(ReviewFont.caption).foregroundStyle(.secondary)
         }
     }
 

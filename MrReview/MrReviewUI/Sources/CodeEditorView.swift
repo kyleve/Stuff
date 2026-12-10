@@ -30,7 +30,7 @@ struct CodeEditorView: View {
     private var destination: some View {
         let id = editor.anchor.target.id
         return VStack(alignment: .leading) {
-            Text("\(id.repository) #\(id.number) · GitHub").font(.headline)
+            Text("\(id.repository) #\(id.number) · GitHub").font(ReviewFont.headline)
             CodeAnchorView(anchor: editor.anchor)
         }
     }
@@ -43,7 +43,7 @@ private struct CodeReplyHistory: View {
 
     var body: some View {
         if let thread = code.feedback?.threads.first(where: { $0.id == id }) {
-            Text(thread.status).font(.caption).foregroundStyle(.secondary)
+            Text(thread.status).font(ReviewFont.caption).foregroundStyle(.secondary)
             ForEach(thread.messages) { CodeMessageView(message: $0) }
             CodeThreadActions(reader: reader, code: code, thread: thread)
         } else {
@@ -68,7 +68,7 @@ private struct CodeComposer: View {
         }
         .discussionEditor()
         CodeSaveStatus(code: code, editor: editor)
-            .font(.footnote)
+            .font(ReviewFont.footnote)
     }
 }
 

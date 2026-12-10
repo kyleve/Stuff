@@ -25,7 +25,7 @@ struct PullPreviewSummary: View {
             ReviewExcerpt(source: body).lineLimit(4)
         }
         if let file {
-            Text(verbatim: file.path).font(.headline)
+            Text(verbatim: file.path).font(ReviewFont.headline)
             if let excerpt {
                 PatchExcerpt(patch: excerpt)
             }
@@ -51,7 +51,7 @@ private struct PatchExcerpt: View {
                 // Keep the whole source excerpt selectable, including diff markers.
                 Text(verbatim: patch.lines.map { $0.previewMarker + $0.text }
                     .joined(separator: "\n"))
-                    .font(.body.monospaced()).textSelection(.enabled)
+                    .font(ReviewFont.body.monospaced()).textSelection(.enabled)
             }
             if prose != nil {
                 Button(showingSource ? "Show formatted" : "Show source") { showingSource.toggle() }

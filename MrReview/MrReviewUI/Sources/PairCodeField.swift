@@ -15,7 +15,7 @@ struct PairCodeField: View {
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .textFieldStyle(.plain)
-                .font(.title2.monospacedDigit())
+                .font(ReviewFont.title2.monospacedDigit())
                 .multilineTextAlignment(.center)
                 .focused($editing)
                 .frame(minHeight: style.launch.codeHeight)
@@ -44,8 +44,9 @@ struct PairCodeField: View {
 
 private struct PairCodeLabel: View {
     var body: some View {
-        let label = Text("Pairing code").font(.subheadline.weight(.semibold))
-        let expiry = Text("Valid for 5 minutes").font(.caption).foregroundStyle(.secondary)
+        let label = Text("Pairing code").font(ReviewFont.subheadline.weight(.semibold))
+        let expiry = Text("Valid for 5 minutes").font(ReviewFont.caption)
+            .foregroundStyle(.secondary)
         ViewThatFits(in: .horizontal) {
             HStack { label; Spacer(); expiry }
             VStack(alignment: .leading) { label; expiry }
@@ -62,7 +63,7 @@ private struct CodeSlots: View {
         HStack(spacing: style.launch.gap) {
             ForEach(0 ..< 6, id: \.self) { i in
                 Text(i < count ? "•" : "–")
-                    .font(.title2)
+                    .font(ReviewFont.title2)
                     .foregroundStyle(i < count ? Color.primary : Color.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(

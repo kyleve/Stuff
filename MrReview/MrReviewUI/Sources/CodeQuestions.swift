@@ -142,6 +142,7 @@ struct CodeAnswerView: View {
 private struct AnswerSelection: UIViewRepresentable {
     let answer: String
     @Binding var excerpt: String
+    @Environment(\.fontResolutionContext) private var fontContext
 
     func makeCoordinator() -> Coordinator {
         Coordinator($excerpt)
@@ -153,13 +154,16 @@ private struct AnswerSelection: UIViewRepresentable {
         view.isEditable = false
         view.isScrollEnabled = false
         view.backgroundColor = .clear
-        view.font = .preferredFont(forTextStyle: .body)
-        view.adjustsFontForContentSizeCategory = true
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.selection = $excerpt
+        // Use the same Dynamic Type and Bold Text settings as the surrounding answer.
+        let font = ReviewFont.body.resolve(in: fontContext).ctFont as UIFont
+        if view.font != font {
+            view.font = font
+        }
         if view.text != answer {
             view.text = answer
         }

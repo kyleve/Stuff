@@ -27,7 +27,7 @@ struct DraftList: View {
                 Text(
                     "Separate edits stay private until you send them. Sending an edited version of the same comment adds a follow-up.",
                 )
-                .font(.footnote)
+                .font(ReviewFont.footnote)
             }
             Section("Waiting for the Mac mini") {
                 ForEach(box.pending) { mutation in
@@ -43,7 +43,7 @@ struct DraftList: View {
                         { reader.discardPending(mutation.id)
                         }
                     } else {
-                        Text("On this device · Awaiting receipt").font(.caption)
+                        Text("On this device · Awaiting receipt").font(ReviewFont.caption)
                     }
                 }
             }
@@ -69,7 +69,7 @@ private struct DraftLabel: View {
         VStack(alignment: .leading) {
             if let form = try? JSONDecoder().decode(DiscussionDraft.self, from: draft.payload) {
                 if let association = form.association {
-                    Text(verbatim: association.reviewLabel).font(.caption)
+                    Text(verbatim: association.reviewLabel).font(ReviewFont.caption)
                 }
                 Text(form.title + " · " + (form.anchor?.page ?? form.scope.label))
                 Text(verbatim: String(form.body.prefix(100)))
@@ -77,7 +77,7 @@ private struct DraftLabel: View {
                 Text("Unreadable draft")
             }
             Text((local ? "On this device" : "Saved on Mac mini") + " · " + draft.versionID
-                .prefix(8)).font(.caption)
+                .prefix(8)).font(ReviewFont.caption)
         }
     }
 }

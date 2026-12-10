@@ -97,7 +97,8 @@ private struct ClearanceSection: View {
 
     var body: some View {
         Section(title) {
-            Text(current ? result.status.capitalized : "Unknown · Recheck required").font(.headline)
+            Text(current ? result.status.capitalized : "Unknown · Recheck required")
+                .font(ReviewFont.headline)
             ForEach(result.blockers.indices, id: \.self) {
                 ClearanceMessage(text: result.blockers[$0])
             }

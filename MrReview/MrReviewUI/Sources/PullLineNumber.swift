@@ -14,9 +14,10 @@ struct PullLineNumber: View {
 
     var body: some View {
         Button { showing = true } label: {
-            Text(verbatim: String(value)).font(.footnote.monospacedDigit())
+            Text(verbatim: String(value)).font(ReviewFont.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: style.diff.gutter, alignment: .trailing)
+                .frame(minHeight: style.diff.lineNumberTargetHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

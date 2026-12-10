@@ -54,7 +54,7 @@ struct DocumentBlock: View {
             case .table: MarkdownTable(source: block.source)
             case .rule: Divider()
             case .raw:
-                Text("Unsupported formatting. Showing Markdown.").font(.caption)
+                Text("Unsupported formatting. Showing Markdown.").font(ReviewFont.caption)
                 CodeBlock(text: block.source)
         }
     }

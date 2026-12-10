@@ -106,7 +106,7 @@ struct CodeMarks: View {
             Image(systemSymbol: .bubbleLeftFill)
             Text("\(marks.count)")
         }
-        .font(.subheadline)
+        .font(ReviewFont.subheadline)
         .foregroundStyle(Color.accentColor)
     }
 }

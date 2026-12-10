@@ -15,7 +15,7 @@ struct BatchConfirmation: View {
                     Text("Branch · " + preview.batch.branch)
                     Text("Latest draft · " + String(preview.inputs.draft.prefix(12)))
                     Text("Checkout and branch · " + (preview.inputs.registration ?? "Unknown"))
-                        .font(.caption.monospaced()).textSelection(.enabled)
+                        .font(ReviewFont.caption.monospaced()).textSelection(.enabled)
                 }
                 Section("Work requested") {
                     if preview.selected
@@ -27,7 +27,7 @@ struct BatchConfirmation: View {
                         .filter { preview.selected.contains($0.id) })
                     { item in
                         VStack(alignment: .leading) {
-                            Text(item.label).font(.headline)
+                            Text(item.label).font(ReviewFont.headline)
                             Text(verbatim: item.body)
                         }
                     }
@@ -47,14 +47,15 @@ struct BatchConfirmation: View {
                         "Reviewed files, including unchanged files (\(preview.batch.files.count))",
                     ) {
                         ForEach(preview.batch.files, id: \.self) {
-                            Text(verbatim: $0).font(.caption.monospaced())
+                            Text(verbatim: $0).font(ReviewFont.caption.monospaced())
                         }
                     }
                 }
                 if !preview.batch.removedInputs.isEmpty {
                     Section("Files removed from the plan") {
                         ForEach(preview.batch.removedInputs.keys.sorted(), id: \.self) { path in
-                            Text(verbatim: path).font(.callout.monospaced()).textSelection(.enabled)
+                            Text(verbatim: path).font(ReviewFont.callout.monospaced())
+                                .textSelection(.enabled)
                         }
                     }
                 }
@@ -82,7 +83,7 @@ private struct BatchDelivery: View {
             }
             ForEach(preview.problems.indices, id: \.self) { Text(preview.problems[$0]) }
             if reader.canPreviewBatch, let request = preview.request(current: reader.batchInputs) {
-                Text(request).font(.footnote).textSelection(.enabled)
+                Text(request).font(ReviewFont.footnote).textSelection(.enabled)
                 Text(
                     "Paste the request into your planning chat, or use the Mac command to send it to the linked Codex conversation. Check the conversation before sending it again.",
                 )

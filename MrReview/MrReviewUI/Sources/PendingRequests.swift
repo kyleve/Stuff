@@ -26,7 +26,7 @@ struct PendingRequests: View {
         if !pending.isEmpty {
             Section("Pending requests") {
                 ForEach(pending) { request in
-                    Text(request.handler == .batch ? "Batch" : "Ask now").font(.headline)
+                    Text(request.handler == .batch ? "Batch" : "Ask now").font(ReviewFont.headline)
                     Text(events.first { $0.id == request.openingID && $0.guidance != nil }?
                         .body ?? events.first { $0.id == request.id }?.body ?? request.id)
                     if request.started {

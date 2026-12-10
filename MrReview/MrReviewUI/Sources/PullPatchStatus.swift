@@ -45,6 +45,6 @@ struct PullPatchStatus: View {
                 .accessibilityHint("Load more unchanged lines from the server")
                 .disabled((reader.section(file.id)?.context ?? 3) >= 100_000)
             }
-        }.padding(style.diff.margin).font(.callout)
+        }.padding(style.diff.margin).font(ReviewFont.callout)
     }
 }

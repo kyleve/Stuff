@@ -41,13 +41,13 @@ struct NavigatorDestination<Detail: View>: View {
                         Text(verbatim: status)
                     }
                 }
-                .font(.caption)
+                .font(ReviewFont.caption)
                 .foregroundStyle(.secondary)
             }
         } icon: {
-            Image(systemSymbol: symbol).font(.subheadline).foregroundStyle(.secondary)
+            Image(systemSymbol: symbol).font(ReviewFont.subheadline).foregroundStyle(.secondary)
         }
-        .font(id == nil ? .subheadline : .body)
+        .font(id == nil ? ReviewFont.subheadline : ReviewFont.body)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -67,7 +67,7 @@ struct NavigatorProgress: View {
             } label: {
                 VStack(alignment: .leading) {
                     Text("Review progress")
-                    Text(verbatim: counts).font(.caption)
+                    Text(verbatim: counts).font(ReviewFont.caption)
                 }
             }
         }

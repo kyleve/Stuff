@@ -352,9 +352,9 @@ private struct PullSection: View {
                 NavigationLink(value: LibrarySelection.pull(pull.id)) {
                     Label {
                         VStack(alignment: .leading) {
-                            Text(verbatim: pull.title).font(.body.weight(.medium))
+                            Text(verbatim: pull.title).font(ReviewFont.body.weight(.medium))
                             Text("#\(pull.id.number) · \(pull.draft ? "Draft" : pull.state)")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(ReviewFont.caption).foregroundStyle(.secondary)
                         }
                     } icon: { Image(systemSymbol: .arrowTriangleBranch) }
                 }
@@ -424,7 +424,7 @@ struct ConnectionStatus: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.footnote)
+        .font(ReviewFont.footnote)
         .buttonStyle(.borderless)
         .accessibilityElement(children: .contain)
     }

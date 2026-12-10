@@ -19,7 +19,7 @@ struct ReviewStripMenu<Target: Hashable>: View {
             }
         } label: {
             let name = Text(verbatim: name).fontWeight(.medium)
-            let position = Text(verbatim: position).font(.caption).monospacedDigit()
+            let position = Text(verbatim: position).font(ReviewFont.caption).monospacedDigit()
                 .foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack { name; position }.fixedSize()

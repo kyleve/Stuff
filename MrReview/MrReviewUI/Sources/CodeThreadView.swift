@@ -50,13 +50,15 @@ private struct CodeThreadOrigin: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(thread.status).font(.headline)
-            Text(verbatim: thread.path).font(.subheadline).textSelection(.enabled)
+            Text(thread.status).font(ReviewFont.headline)
+            Text(verbatim: thread.path).font(ReviewFont.subheadline).textSelection(.enabled)
             if let lines = thread.originalLines {
-                Text("Original lines \(lines.lowerBound)–\(lines.upperBound)").font(.caption)
+                Text("Original lines \(lines.lowerBound)–\(lines.upperBound)")
+                    .font(ReviewFont.caption)
             }
             if let commit = thread.originalCommit {
-                Text("Original commit \(commit)").font(.caption).foregroundStyle(.secondary)
+                Text("Original commit \(commit)").font(ReviewFont.caption)
+                    .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
             CodeQuote(text: thread.quote)

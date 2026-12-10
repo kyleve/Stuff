@@ -11,7 +11,7 @@ struct PairHelp: View {
                     Text(
                         "Open Terminal on the Mac that hosts your reviews. Run the pairing command from the repository folder.",
                     )
-                    Text(verbatim: "./mr-review pair").font(.body.monospaced())
+                    Text(verbatim: "./mr-review pair").font(ReviewFont.body.monospaced())
                         .textSelection(.enabled)
                     Text(
                         "If you installed the command in your home folder, run `~/.local/bin/mr-review pair` instead.",

@@ -32,7 +32,7 @@ struct PullGap: View {
                 )
             }
         }
-        .font(.subheadline)
+        .font(ReviewFont.subheadline)
         .padding(.horizontal, style.diff.margin)
         .padding(.vertical, style.diff.lineInset)
     }
@@ -88,7 +88,7 @@ struct PullGap: View {
 
 extension View {
     func diffPill() -> some View {
-        font(.subheadline.weight(.medium))
+        font(ReviewFont.subheadline.weight(.medium))
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .tint(.primary)

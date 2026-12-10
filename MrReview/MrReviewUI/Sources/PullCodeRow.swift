@@ -10,7 +10,7 @@ struct PullCodeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(row.reasons.indices, id: \.self) { i in
-                Text("Focus · \(row.reasons[i])").font(.callout.weight(.semibold))
+                Text("Focus · \(row.reasons[i])").font(ReviewFont.callout.weight(.semibold))
                     .padding(.vertical, style.mark.inset)
                     .padding(.horizontal, style.diff.margin).foregroundStyle(style.mark.tint)
             }
@@ -18,7 +18,7 @@ struct PullCodeRow: View {
                 Button("Critical", systemSymbol: .exclamationmarkTriangle) {
                     reader.explaining = row.coordinate
                 }
-                .font(.subheadline.bold()).buttonStyle(.plain)
+                .font(ReviewFont.subheadline.bold()).buttonStyle(.plain)
                 .accessibilityHint("Explain this review rule")
                 .padding(.horizontal, style.diff.margin)
                 .padding(.vertical, style.diff.lineInset)
@@ -48,7 +48,7 @@ struct PullCodeRow: View {
     @ViewBuilder private var content: some View {
         if row.before?.kind == .header || row.before?.kind == .note {
             Text(verbatim: row.before?.text ?? "").foregroundStyle(.secondary)
-                .font(.footnote.monospaced())
+                .font(ReviewFont.footnote.monospaced())
                 .padding(.vertical, style.diff.lineInset)
         } else if reader.split {
             HStack(alignment: .top, spacing: 0) {

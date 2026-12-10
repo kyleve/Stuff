@@ -60,7 +60,7 @@ private struct ProseControls: View {
                     .diffPill()
             }
             Button(showingSource ? "Show formatted" : "Markdown source") { showingSource.toggle() }
-                .font(.caption).buttonStyle(.borderless)
+                .font(ReviewFont.caption).buttonStyle(.borderless)
         }
     }
 }

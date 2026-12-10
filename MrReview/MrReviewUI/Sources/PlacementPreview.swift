@@ -12,10 +12,10 @@ struct PlacementPreview: View {
         let quotedInline = !anchor.spans.isEmpty && excerpt != nil
         VStack(alignment: .leading) {
             if let quote = anchor.quote, !quotedInline {
-                Text("Selected words · “\(quote)”").font(.callout)
+                Text("Selected words · “\(quote)”").font(ReviewFont.callout)
             }
             Text(anchor.spans.isEmpty ? "Whole passage" : "Exact selection")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(ReviewFont.caption).foregroundStyle(.secondary)
                 .accessibilityValue(quotedInline ? anchor.quote
                     .map { "Selected words, " + $0 } ?? "" : "")
             MarginQuote(rule: style.discussion.passageRule) {

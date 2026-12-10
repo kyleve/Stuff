@@ -98,8 +98,8 @@ private struct ReviewDestinationPreview: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(verbatim: title).font(.subheadline).lineLimit(4).truncationMode(.middle)
-            Text(verbatim: progress).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: title).font(ReviewFont.subheadline).lineLimit(4).truncationMode(.middle)
+            Text(verbatim: progress).font(ReviewFont.caption).foregroundStyle(.secondary)
         }
         .padding(style.strip.previewInset)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: style.strip.previewInset))

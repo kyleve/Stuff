@@ -58,7 +58,7 @@ struct ReviewFigure: View {
             } else {
                 ProgressView("Loading figure")
             }
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            Text(caption).font(ReviewFont.caption).foregroundStyle(.secondary)
             if image == nil, failure != nil {
                 CodeBlock(text: block.source)
             } else if block.kind == .diagram {

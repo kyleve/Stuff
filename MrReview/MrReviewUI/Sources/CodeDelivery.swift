@@ -105,7 +105,7 @@ struct CodeSubmissionView: View {
                     if let id = draft.threadID,
                        let thread = preview.replies.first(where: { $0.id == id })
                     {
-                        Text(thread.status).font(.caption)
+                        Text(thread.status).font(ReviewFont.caption)
                         if thread.messages.count > 1 {
                             DisclosureGroup("Earlier messages") {
                                 ForEach(thread.messages.dropLast()) { CodeMessageView(message: $0) }
@@ -114,7 +114,7 @@ struct CodeSubmissionView: View {
                         if let latest = thread.messages.last {
                             CodeMessageView(message: latest)
                         }
-                        Text("Your reply").font(.headline)
+                        Text("Your reply").font(ReviewFont.headline)
                     }
                     Text(verbatim: draft.publicationBody).textSelection(.enabled)
                 }

@@ -66,7 +66,8 @@ struct CodeDiscussionView: View {
                 Text(verbatim: issue)
             }
             if let feedback = code.feedback {
-                Text("Last complete GitHub read \(feedback.refreshed.formatted())").font(.caption)
+                Text("Last complete GitHub read \(feedback.refreshed.formatted())")
+                    .font(ReviewFont.caption)
                 if !code
                     .current
                 {
@@ -94,7 +95,7 @@ struct CodeDiscussionView: View {
                 .isEmpty
             {
                 Text("Open Plans in the PR header for separate Git-backed discussions.")
-                    .font(.footnote)
+                    .font(ReviewFont.footnote)
             }
         }
     }
@@ -106,7 +107,7 @@ struct CodeDiscussionView: View {
                     NavigationLink(value: CodeReader.Page.exchange(exchange.id)) {
                         VStack(alignment: .leading) {
                             Text(verbatim: exchange.question.text)
-                            Text(verbatim: exchange.question.anchor.label).font(.caption)
+                            Text(verbatim: exchange.question.anchor.label).font(ReviewFont.caption)
                             if let issue = exchange.issue {
                                 Text(verbatim: issue)
                             }
@@ -123,8 +124,8 @@ struct CodeDiscussionView: View {
                 ForEach(feedback.threads) { thread in
                     NavigationLink(value: CodeReader.Page.thread(thread.id)) {
                         VStack(alignment: .leading) {
-                            Text(verbatim: thread.path).font(.headline)
-                            Text(thread.status).font(.caption)
+                            Text(verbatim: thread.path).font(ReviewFont.headline)
+                            Text(thread.status).font(ReviewFont.caption)
                             ReviewExcerpt(source: thread.messages.first?
                                 .body ?? "No readable message")
                                 .lineLimit(3)
@@ -177,9 +178,9 @@ struct CodeMessageView: View {
 
     @ViewBuilder private var byline: some View {
         Link(message.author ?? "GitHub", destination: message.url)
-            .font(.headline).tint(.primary)
+            .font(ReviewFont.headline).tint(.primary)
         Text([message.state, message.updated].compactMap(\.self).joined(separator: " · "))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(ReviewFont.caption).foregroundStyle(.secondary)
     }
 }
 
@@ -188,9 +189,9 @@ struct CodeAnchorView: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(verbatim: anchor.label).font(.subheadline).textSelection(.enabled)
+            Text(verbatim: anchor.label).font(ReviewFont.subheadline).textSelection(.enabled)
             Text(verbatim: String(anchor.commit.prefix(12)))
-                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                .font(ReviewFont.caption.monospaced()).foregroundStyle(.secondary)
             CodeQuote(text: anchor.quote)
         }
     }
@@ -203,7 +204,7 @@ struct CodeQuote: View {
     var body: some View {
         if !text.isEmpty {
             MarginQuote(rule: style.discussion.codeRule) {
-                Text(verbatim: text).font(.callout.monospaced()).textSelection(.enabled)
+                Text(verbatim: text).font(ReviewFont.callout.monospaced()).textSelection(.enabled)
             }
         }
     }

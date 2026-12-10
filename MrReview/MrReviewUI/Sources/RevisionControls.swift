@@ -15,29 +15,29 @@ struct RevisionLabel: View {
                     if model.timeline.siblings(of: earlier)
                         .contains(where: { $0.id == display.revision?.id })
                     {
-                        Text("Sibling revisions · View change notes").font(.caption)
+                        Text("Sibling revisions · View change notes").font(ReviewFont.caption)
                     } else {
-                        Text("View both versions and their change notes").font(.caption)
+                        Text("View both versions and their change notes").font(ReviewFont.caption)
                     }
                 } else {
                     Text(display.title).bold()
                     if let revision = display.revision,
                        !model.timeline.siblings(of: revision).isEmpty
                     {
-                        Text("Sibling revision").font(.caption)
+                        Text("Sibling revision").font(ReviewFont.caption)
                     }
                     if display.revision == nil, !model.timeline.incomplete, !model.timeline.forked,
                        let latest = model.timeline.tips.first,
                        latest.digest == display.reader.content.digest
                     {
-                        Text("Identical to \(latest.title)").font(.caption)
+                        Text("Identical to \(latest.title)").font(ReviewFont.caption)
                     }
                 }
             }
             .multilineTextAlignment(.center)
             .lineLimit(2)
         }
-        .font(.subheadline)
+        .font(ReviewFont.subheadline)
     }
 }
 
@@ -132,22 +132,23 @@ struct RevisionList: View {
                                 }
                             }
                             .buttonStyle(.borderless)
-                            Text(String(revision.id.prefix(8))).font(.caption.monospaced())
+                            Text(String(revision.id.prefix(8)))
+                                .font(ReviewFont.caption.monospaced())
                             if model.timeline.forked,
                                model.timeline.tips.contains(where: { $0.id == revision.id })
                             {
-                                Text("Branch tip").font(.caption.bold())
+                                Text("Branch tip").font(ReviewFont.caption.bold())
                             }
                             let siblings = model.timeline.siblings(of: revision)
                             if !siblings.isEmpty {
                                 Text("Sibling of " + siblings.map(\.title).joined(separator: ", "))
-                                    .font(.caption)
+                                    .font(ReviewFont.caption)
                             }
                             if !revision.parents.isEmpty {
                                 Text("Follows " + revision.parents.map { id in
                                     model.timeline.revisions.first { $0.id == id }?
                                         .title ?? String(id.prefix(8))
-                                }.joined(separator: ", ")).font(.caption)
+                                }.joined(separator: ", ")).font(ReviewFont.caption)
                             }
                             RevisionNotes(item: revision, showsTitle: false)
                         }
@@ -180,22 +181,22 @@ private struct RevisionNotes: View {
     var body: some View {
         VStack(alignment: .leading) {
             if showsTitle {
-                Text(item.title).font(.headline)
+                Text(item.title).font(ReviewFont.headline)
             }
-            Text("\(item.author) · \(item.created.formatted())").font(.caption)
+            Text("\(item.author) · \(item.created.formatted())").font(ReviewFont.caption)
                 .foregroundStyle(.secondary)
             Text(verbatim: item.explanation).textSelection(.enabled)
             if !item.changes.isEmpty {
                 DisclosureGroup("Changed inputs (\(item.changes.count))") {
                     ForEach(item.changes, id: \.self) { change in
                         VStack(alignment: .leading) {
-                            Text(verbatim: change.path).font(.body.monospaced())
+                            Text(verbatim: change.path).font(ReviewFont.body.monospaced())
                             let action = change.before == nil ? "Added" : change
                                 .after == nil ? "Removed" : "Modified"
                             if item.parents.count > 1, let parent = change.parent {
-                                Text("\(action) since \(parent.prefix(8))").font(.caption)
+                                Text("\(action) since \(parent.prefix(8))").font(ReviewFont.caption)
                             } else {
-                                Text(action).font(.caption)
+                                Text(action).font(ReviewFont.caption)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

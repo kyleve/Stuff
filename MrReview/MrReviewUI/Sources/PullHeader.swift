@@ -19,18 +19,19 @@ struct PullHeader: View {
             Text(
                 "\(summary.id.repository)  #\(summary.id.number) · \(summary.draft ? "Draft" : summary.state.capitalized) · \(reader.review.diff.files.count) \(reader.review.diff.files.count == 1 ? "file" : "files")",
             )
-            .font(.subheadline).foregroundStyle(.secondary)
+            .font(ReviewFont.subheadline).foregroundStyle(.secondary)
             Text(verbatim: summary.title).font(style.reader.type.heading)
                 .frame(maxWidth: style.reader.width, alignment: .leading)
             Text(
                 "\(summary.headRef) (\(reader.review.diff.head.prefix(8))) → \(summary.baseRef) (\(reader.review.diff.base.prefix(8)))",
             )
-            .font(.footnote.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            .font(ReviewFont.footnote.monospaced()).foregroundStyle(.secondary)
+            .textSelection(.enabled)
             if let body = metadata.body, !body.isEmpty {
                 ReviewProse(source: body, collapsible: true)
             }
             if let issue = metadata.issue {
-                Text(issue).font(.callout)
+                Text(issue).font(ReviewFont.callout)
             }
             if let code = reader.code {
                 PullDiscussionSummary(code: code)
@@ -87,7 +88,7 @@ private struct PullDiscussionSummary: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.subheadline)
+        .font(ReviewFont.subheadline)
         .foregroundStyle(.secondary)
     }
 }
@@ -107,7 +108,7 @@ struct PullPlans: View {
                 Text(verbatim: title)
             }
             if let issue = plan.issue {
-                Text(verbatim: issue).font(.caption)
+                Text(verbatim: issue).font(ReviewFont.caption)
             }
         }
     }
@@ -124,7 +125,7 @@ struct PullFocusList: View {
                 }
             } else {
                 Text(verbatim: focus.reason)
-                Text(focus.issue ?? "No verified target").font(.caption)
+                Text(focus.issue ?? "No verified target").font(ReviewFont.caption)
             }
         }
     }

@@ -119,11 +119,11 @@ struct PullDetail: View {
             } else if loading || (reader == nil && failure == nil) {
                 if pinned == nil, let latest {
                     VStack(alignment: .leading, spacing: style.reader.spacing) {
-                        Text(verbatim: latest.title).font(.title2.bold())
+                        Text(verbatim: latest.title).font(ReviewFont.title2.bold())
                         Text(
                             "Last listed · \(latest.headRef) (\(latest.head.prefix(8))) → \(latest.baseRef)",
                         )
-                        .font(.caption)
+                        .font(ReviewFont.caption)
                         ProgressView("Preparing comparison")
                     }
                     .padding()
@@ -179,19 +179,19 @@ struct PullDetail: View {
             Text(
                 "Opened \(readAt.formatted())",
             )
-            .font(.caption)
+            .font(ReviewFont.caption)
         }
         if loading {
             ProgressView("Checking comparison")
         }
         if let failure {
-            Text(failure).font(.caption)
+            Text(failure).font(ReviewFont.caption)
             Button("Retry") { request = UUID() }
         }
         if changed || (latest != nil && latest != reader.review.metadata.summary) {
             Button("Pull request changed · Open current comparison", action: refresh)
         } else if pinned != nil, !current {
-            Text("Linked comparison").font(.caption)
+            Text("Linked comparison").font(ReviewFont.caption)
         }
     }
 

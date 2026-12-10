@@ -28,9 +28,9 @@ private struct EventAuthor: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading) {
-                Text(event.actor.label).font(.headline)
+                Text(event.actor.label).font(ReviewFont.headline)
                 Text(event.action.title + " · " + event.timestamp)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(ReviewFont.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Menu {
@@ -52,7 +52,7 @@ private struct EventContext: View {
 
     var body: some View {
         if case .reattach = event.action, let context = event.context {
-            Text(context.anchor.page + " · " + context.anchor.versionLabel).font(.caption)
+            Text(context.anchor.page + " · " + context.anchor.versionLabel).font(ReviewFont.caption)
             PlacementPreview(
                 anchor: context.anchor,
                 source: context.excerpt,
@@ -60,10 +60,10 @@ private struct EventContext: View {
             )
         }
         if event.isMessage, event.viewed == nil || event.viewed != event.context?.anchor.version {
-            Text(event.viewedLabel).font(.caption).foregroundStyle(.secondary)
+            Text(event.viewedLabel).font(ReviewFont.caption).foregroundStyle(.secondary)
         }
         if let follows = event.follows {
-            Text("Follow-up to \(follows.prefix(8))").font(.caption)
+            Text("Follow-up to \(follows.prefix(8))").font(ReviewFont.caption)
         }
         if let guidance = event.guidance {
             Text(guidance.kind.rawValue.capitalized + " · " + guidance.scope.label)

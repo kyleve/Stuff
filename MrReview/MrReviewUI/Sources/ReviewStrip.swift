@@ -47,11 +47,11 @@ struct ReviewStrip<Target: Hashable>: View {
                 StripLayout(title: title, track: track, arrows: arrows, stops: map.stops.count)
                     .zIndex(1)
                 if bar == nil, let counts {
-                    Text(counts).font(.caption).foregroundStyle(.secondary)
+                    Text(counts).font(ReviewFont.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, style.reader.inset)
-            .font(.subheadline)
+            .font(ReviewFont.subheadline)
             .tint(.primary)
         }
     }

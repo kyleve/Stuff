@@ -119,15 +119,16 @@ struct PullReadingControls: ViewModifier {
                 }
                 if let issue = code.issue ?? code.state?.issue {
                     Button("Discussion needs attention · \(issue)") { code.open() }.lineLimit(2)
-                        .font(.caption)
+                        .font(ReviewFont.caption)
                 }
             }
             if let failure = reader.moveFailure {
-                Text(failure).font(.caption)
+                Text(failure).font(ReviewFont.caption)
             } else if reader.missedPosition {
-                Text("Couldn’t reach that position. Open the file or link again.").font(.caption)
+                Text("Couldn’t reach that position. Open the file or link again.")
+                    .font(ReviewFont.caption)
             } else if let warning = reader.warning {
-                Text(warning).font(.caption)
+                Text(warning).font(ReviewFont.caption)
                 if let target = reader.target, let id = target.fileID,
                    let index = reader.indices[id], let side = target.side,
                    let url = reader.source(

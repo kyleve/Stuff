@@ -37,7 +37,7 @@ struct ThreadList: View {
                     Text(
                         "Only the owner can resolve a thread. Open threads block sign-off and completion.",
                     )
-                    .font(.footnote)
+                    .font(ReviewFont.footnote)
                     ForEach(discussion.issues.indices, id: \.self) {
                         Text(discussion.issues[$0]).textSelection(.enabled)
                     }
@@ -51,12 +51,12 @@ struct ThreadList: View {
                     } label: {
                         VStack(alignment: .leading) {
                             Text(thread.label)
-                            Text(thread.anchor.page).font(.caption)
+                            Text(thread.anchor.page).font(ReviewFont.caption)
                             if thread
                                 .placement ==
                                 nil
                             {
-                                Text("Needs placement in this version").font(.caption)
+                                Text("Needs placement in this version").font(ReviewFont.caption)
                             }
                         }
                     }

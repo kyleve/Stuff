@@ -34,7 +34,7 @@ struct PlanCommentForm: View {
             }
             PlanPublicationNotice()
         }
-        .font(.footnote)
+        .font(ReviewFont.footnote)
     }
 }
 
@@ -46,7 +46,7 @@ private struct PlanReplyContext: View {
     var body: some View {
         let thread = reader.discussion?.threads.first { $0.id == reply.threadID }
         if let viewed = editor.form.viewed {
-            Text("Replying from " + viewed.label).font(.caption)
+            Text("Replying from " + viewed.label).font(ReviewFont.caption)
         } else if let thread, let version = reader.viewedVersion(for: thread) {
             Text("This draft has no recorded reading version.")
             Button("Use " + version.label) { editor.form.viewed = version }
@@ -75,8 +75,8 @@ private struct PlanComposer: View {
             PlanSendActions(reader: reader, editor: editor)
         }
         .discussionEditor()
-        Label("Private draft", systemSymbol: .lock).font(.footnote)
-        DraftStatus(reader: reader, editor: editor).font(.footnote)
+        Label("Private draft", systemSymbol: .lock).font(ReviewFont.footnote)
+        DraftStatus(reader: reader, editor: editor).font(ReviewFont.footnote)
     }
 }
 

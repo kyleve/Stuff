@@ -83,7 +83,7 @@ private struct CreditLabel: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text(verbatim: credit.name)
-            Text(verbatim: "\(credit.version) · \(credit.license.name)").font(.caption)
+            Text(verbatim: "\(credit.version) · \(credit.license.name)").font(ReviewFont.caption)
                 .foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true)
     }

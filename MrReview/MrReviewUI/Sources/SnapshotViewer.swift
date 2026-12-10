@@ -42,7 +42,7 @@ struct SnapshotViewer: View {
                         "=",
                         modifiers: [.option],
                     )
-                }.font(.caption)
+                }.font(ReviewFont.caption)
             }
             canvas.frame(height: compact ? style.diff.thumbnailHeight : style.diff.imageHeight)
             if mode == .difference {
@@ -73,7 +73,7 @@ struct SnapshotViewer: View {
             if let image = after?.image {
                 Text("After · \(image.width) × \(image.height)")
             }
-        }.font(.caption).monospacedDigit()
+        }.font(ReviewFont.caption).monospacedDigit()
     }
 
     private var controls: some View {
@@ -135,7 +135,7 @@ struct SnapshotViewer: View {
                 Text(
                     "Some translucent pixels look equal after decoding. Rounding can hide small color changes in the original files.",
                 )
-                .font(.callout)
+                .font(ReviewFont.callout)
             }
             Text(
                 "\(result.changed) changed decoded pixels (bright) · \(result.onlyBefore) before only and \(result.onlyAfter) after only (striped)",
@@ -143,7 +143,7 @@ struct SnapshotViewer: View {
             Text(
                 "Dim pixels match after conversion to 16-bit premultiplied sRGB. The top left corners align at native resolution. Pixel changes alone cannot tell you whether a change was intended.",
             )
-            .font(.caption)
+            .font(ReviewFont.caption)
         }
     }
 }

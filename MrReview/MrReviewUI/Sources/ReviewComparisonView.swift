@@ -506,7 +506,7 @@ struct ReviewComparisonView: View {
 ) -> some View {
     if let asset {
         Text("\(label) · \(asset.byteCount) bytes · \(asset.digest.prefix(12))")
-            .font(.caption).textSelection(.enabled)
+            .font(ReviewFont.caption).textSelection(.enabled)
         if let source = asset.source {
             DisclosureGroup("\(label) source") { CodeBlock(text: source) }
         }
@@ -573,7 +573,7 @@ private struct ComparisonRow: View {
                     }
                 }
             } else if let passage = run.later.first {
-                Text("Unchanged").font(.caption).foregroundStyle(.secondary)
+                Text("Unchanged").font(ReviewFont.caption).foregroundStyle(.secondary)
                 DiscussablePassage(
                     pageID: pageID,
                     block: passage.block,
@@ -610,7 +610,7 @@ private struct ComparisonRow: View {
         VStack(alignment: .leading, spacing: style.reader.spacing) {
             Text(passages.isEmpty ? absent : label).font(style.reader.subheading)
             ForEach(passages, id: \.block.id) { passage in
-                Text("Line \(passage.block.line)").font(.caption)
+                Text("Line \(passage.block.line)").font(ReviewFont.caption)
                     .id(ReviewComparisonState.HeadingTarget(
                         page: pageID,
                         run: run.id,

@@ -34,7 +34,8 @@ struct PairFields: View {
             .overlay(border.strokeBorder(Color(.separator)))
             PairCodeField(code: $draft.code)
             if draft.request.code.count >= 6, !draft.request.isValid {
-                Text("Use a short device name and enter exactly six digits.").font(.footnote)
+                Text("Use a short device name and enter exactly six digits.")
+                    .font(ReviewFont.footnote)
             }
         }
     }
@@ -53,7 +54,7 @@ private struct PairFieldRow<Field: View>: View {
                 .frame(minWidth: style.launch.iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading) {
-                Text(title).font(.caption).foregroundStyle(style.launch.secondary)
+                Text(title).font(ReviewFont.caption).foregroundStyle(style.launch.secondary)
                     .accessibilityHidden(true)
                 field
             }
@@ -72,14 +73,14 @@ private struct PairAddressSummary: View {
                draft.address != server.endpoint.absoluteString
             {
                 Text(verbatim: server.endpoint.absoluteString)
-                    .font(.footnote.monospaced())
+                    .font(ReviewFont.footnote.monospaced())
                     .textSelection(.enabled)
             }
         } else if !draft.address.isEmpty {
             Text(
                 "Copy the full Tailscale name or the local address with its certificate fingerprint.",
             )
-            .font(.footnote)
+            .font(ReviewFont.footnote)
         }
     }
 }

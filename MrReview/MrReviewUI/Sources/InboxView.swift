@@ -39,7 +39,7 @@ struct InboxRows: View {
                                         Text(verbatim: first.source)
                                     }
                                     Text("\(group.entries.count) pull requests remaining")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(ReviewFont.caption).foregroundStyle(.secondary)
                                 }
                             }
                         } else if let item = group.entries.first {
@@ -112,7 +112,7 @@ struct HomeInbox: View {
                             Text(
                                 "Dismiss forgets this local request. It cannot reverse a change already saved on the mini.",
                             )
-                            .font(.caption)
+                            .font(ReviewFont.caption)
                             HStack {
                                 Button("Retry") { model.recover(session, id: id, retry: true) }
                                 Button("Dismiss") { model.recover(session, id: id, retry: false) }

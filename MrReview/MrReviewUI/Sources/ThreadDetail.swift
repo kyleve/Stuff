@@ -21,14 +21,15 @@ struct ThreadDetail: View {
                 ReplyPrompt(title: "Reply…") { reader.reply(to: thread) }
                     .disabled(reader.sending || reader.viewedVersion(for: thread) == nil)
                 Label("Plan discussion", systemSymbol: .bubbleLeft)
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(ReviewFont.footnote).foregroundStyle(.secondary)
             }
         }
     }
 
     @ViewBuilder private var conversation: some View {
         VStack(alignment: .leading) {
-            Text(thread.resolved ? "Plan thread · Resolved" : "Plan thread · Open").font(.headline)
+            Text(thread.resolved ? "Plan thread · Resolved" : "Plan thread · Open")
+                .font(ReviewFont.headline)
             if let original = thread.events.first?.context {
                 OriginalPassage(
                     reader: reader,
@@ -74,7 +75,7 @@ private struct PlanThreadActions: View {
             }
         }
         if thread.resolved {
-            Text("Request any cancelled work again after reopening.").font(.footnote)
+            Text("Request any cancelled work again after reopening.").font(ReviewFont.footnote)
         }
     }
 

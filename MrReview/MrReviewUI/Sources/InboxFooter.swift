@@ -93,7 +93,7 @@ struct InboxFooter: View {
                     }
                     Image(systemSymbol: .chevronRight).accessibilityHidden(true)
                 }
-                .font(.footnote)
+                .font(ReviewFont.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal)
                 .frame(minHeight: 44)

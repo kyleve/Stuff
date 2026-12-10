@@ -73,7 +73,7 @@ struct PairForm: View {
         VStack(alignment: .leading, spacing: style.launch.spacing) {
             PairIntroduction()
             if pendingLink {
-                Text("Your review link will open after pairing.").font(.subheadline)
+                Text("Your review link will open after pairing.").font(ReviewFont.subheadline)
             }
             PairFields(draft: $draft).disabled(changingPairing)
             if let failure {
@@ -81,14 +81,14 @@ struct PairForm: View {
                 Text(
                     "If pairing was interrupted, check the device list on your Mac before trying again. Pairing Help explains how.",
                 )
-                .font(.subheadline)
+                .font(ReviewFont.subheadline)
             } else if case let .interrupted(error) = connection {
                 Text(explanation(error))
             }
             Text(
                 "This device can read private drafts, post comments and resolve threads in all current and future reviews on this Mac.",
             )
-            .font(.footnote).foregroundStyle(style.launch.secondary)
+            .font(ReviewFont.footnote).foregroundStyle(style.launch.secondary)
             PairActions(
                 busy: changingPairing,
                 ready: draft.server != nil && draft.request.isValid,
@@ -116,7 +116,8 @@ private struct PairIntroduction: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.launch.gap) {
-            Text("Pair with your Mac").font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text("Pair with your Mac").font(ReviewFont.title.bold())
+                .accessibilityAddTraits(.isHeader)
             Text(
                 "Run `./mr-review pair` on the Mac that hosts your reviews. Check the address against Terminal before entering the code.",
             )
@@ -136,7 +137,7 @@ private struct PairActions: View {
         VStack {
             Button(action: submit) {
                 Text(busy ? "Connecting…" : "Pair as Owner")
-                    .font(.headline)
+                    .font(ReviewFont.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -144,7 +145,7 @@ private struct PairActions: View {
             .controlSize(.large)
             .disabled(busy || !ready)
             Button("Where do I find the code?", action: help)
-                .font(.subheadline)
+                .font(ReviewFont.subheadline)
                 .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity)

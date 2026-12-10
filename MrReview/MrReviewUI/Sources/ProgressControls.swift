@@ -158,7 +158,7 @@ struct ProgressControls: ViewModifier {
                 } else if let banner {
                     Button(banner) {
                         model.visible = true
-                    }.font(.caption)
+                    }.font(ReviewFont.caption)
                 }
             }
             .sheet(isPresented: $model.visible, onDismiss: { model.comparison = nil }) { panel }
@@ -380,7 +380,7 @@ struct ProgressControls: ViewModifier {
                     Text(
                         "The mini keeps comparisons needed for review. Unreferenced comparisons expire after 30 days.",
                     )
-                    .font(.footnote)
+                    .font(ReviewFont.footnote)
                     Section("Last positions") {
                         if let earlier = model.startingBookmark,
                            !snapshot.bookmarks.contains(earlier)

@@ -97,7 +97,7 @@ struct ReaderView: View {
 
     private var pageHeader: some View {
         VStack(alignment: .leading) {
-            Text(reader.page.path).font(.subheadline).foregroundStyle(.secondary)
+            Text(reader.page.path).font(ReviewFont.subheadline).foregroundStyle(.secondary)
             if reader.focusOnly, !reader.projection.hasTargets {
                 Text("No focus areas on this page. Expand a gap to read the surrounding text.")
             }
@@ -132,7 +132,7 @@ private struct ReadingRowView: View {
                     "Show \(row.omitted.count) hidden \(row.omitted.count == 1 ? "block" : "blocks")",
                     systemSymbol: .chevronDown,
                 )
-                .font(.callout)
+                .font(ReviewFont.callout)
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
@@ -154,7 +154,7 @@ private struct ReadingRowView: View {
                             .font(style.mark.label)
                             .foregroundStyle(style.mark.tint)
                         Text(verbatim: mark.item.reason)
-                            .font(.system(.callout, design: .serif))
+                            .font(ReviewFont.serifCallout)
                     }
                     .accessibilityElement(children: .combine)
                 }

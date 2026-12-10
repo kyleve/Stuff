@@ -84,7 +84,7 @@ private struct GuidanceTarget: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(context.anchor.page + " · " + context.anchor.versionLabel).font(.caption)
+            Text(context.anchor.page + " · " + context.anchor.versionLabel).font(ReviewFont.caption)
             PlacementPreview(anchor: context.anchor, source: context.excerpt)
         }
     }

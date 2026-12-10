@@ -75,7 +75,7 @@ struct AnswerAvailability: View {
                 )
             }
         }
-        .font(.footnote)
+        .font(ReviewFont.footnote)
     }
 }
 
@@ -89,12 +89,12 @@ struct AnswerHistory: View {
             .filter { $0.threadID == threadID && $0.requestID == messageID } ?? []
         ForEach(jobs, id: \.assignmentID) { job in
             VStack(alignment: .leading) {
-                Text("Ask now · " + job.state.label).font(.headline)
+                Text("Ask now · " + job.state.label).font(ReviewFont.headline)
                 if !job.message.isEmpty {
                     Text(verbatim: job.message)
                 }
                 if !reader.connected || reader.activity.answersError != nil {
-                    Text("Last known status").font(.caption)
+                    Text("Last known status").font(ReviewFont.caption)
                 }
             }
         }

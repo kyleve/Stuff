@@ -16,7 +16,7 @@ struct PullLineActions: View {
             controls.fixedSize(horizontal: false, vertical: true)
             ScrollView { controls }
         }
-        .font(.body)
+        .font(ReviewFont.body)
         .padding()
         .presentationCompactAdaptation(.popover)
         .onDisappear {
@@ -38,7 +38,7 @@ struct PullLineActions: View {
                 .pickerStyle(.segmented)
             } else {
                 Text(side == .old ? "Before line \(line)" : "After line \(line)")
-                    .font(.headline)
+                    .font(ReviewFont.headline)
             }
             let activeSide: PullSide = before ? .old : side
             let activeLine = before ? previous ?? line : line

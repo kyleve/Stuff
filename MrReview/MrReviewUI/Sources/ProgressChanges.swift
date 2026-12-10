@@ -41,7 +41,7 @@ struct ProgressChanges<Actions: View>: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: style.reader.spacing) {
-                Text(verbatim: file.path).font(.headline)
+                Text(verbatim: file.path).font(ReviewFont.headline)
                 if !file.withdrawn {
                     Button("Open full current change", action: open)
                 }
@@ -55,7 +55,7 @@ struct ProgressChanges<Actions: View>: View {
                     }
                     ForEach(comparison.parts.indices, id: \.self) { index in
                         let part = comparison.parts[index]
-                        Text(verbatim: part.title).font(.headline)
+                        Text(verbatim: part.title).font(ReviewFont.headline)
                             .id(ComparisonReading.Position.part(index))
                         if let issue = part.issue {
                             Text(verbatim: issue)

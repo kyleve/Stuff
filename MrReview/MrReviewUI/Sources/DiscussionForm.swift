@@ -83,7 +83,7 @@ struct PlanPublicationNotice: View {
         Text(
             "Saved discussion and guidance can travel with the branch when you request publication.",
         )
-        .font(.footnote)
+        .font(ReviewFont.footnote)
     }
 }
 

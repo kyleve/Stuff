@@ -14,7 +14,7 @@ Home shows each PR once. Select its title to open the review. Expand the chevron
 
 For reminders, open the specific item’s context menu or swipe on it. Expand a grouped PR first. Files show their names first and include the folder when names repeat. Search still matches the full path, including the old path of a rename.
 
-Use **Reading Size** in a plan, comparison or the PR’s **Review options** menu to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Reading size works alongside Dynamic Type. Selecting a phrase still attaches to the original Markdown.
+Use **Reading Size** in a plan, comparison or the PR’s **Review options** menu to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Standard starts at 18 points for prose. Reading Size changes the document, while Dynamic Type scales both the document and the surrounding lists and controls. Selecting a phrase still attaches to the original Markdown.
 
 Use **Pages and Sections** to search across the plan or jump to a heading on the current page. Relative Markdown links stay inside the supplied series. External links, unsupported blocks and missing figures keep a local explanation or source fallback. Selectable prose retains Markdown run positions so a comment can point back to the original bytes. Agents still edit the plan in Markdown. Interface copy is currently English.
 

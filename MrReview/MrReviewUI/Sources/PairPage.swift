@@ -49,7 +49,7 @@ private struct PairTitle: View {
                 .accessibilityAddTraits(.isHeader)
             if wide {
                 Text("Read plans, review code,\nand leave notes in the margins.")
-                    .font(.system(.body, design: .serif))
+                    .font(ReviewFont.serifBody)
                     .foregroundStyle(.secondary)
             }
         }

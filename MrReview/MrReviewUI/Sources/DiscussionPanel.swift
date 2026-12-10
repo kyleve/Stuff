@@ -90,7 +90,7 @@ private struct DiscussionStatus: View {
                 Text(notice)
             }
         }
-        .font(.footnote)
+        .font(ReviewFont.footnote)
         .frame(maxWidth: .infinity)
         .background(.background)
     }

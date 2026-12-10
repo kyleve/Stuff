@@ -217,16 +217,16 @@ struct ReviewDetail: View {
     private func status(_ display: DisplayedReview) -> some View {
         VStack {
             if let association = discussion.association {
-                Text(verbatim: association.reviewLabel).font(.footnote)
+                Text(verbatim: association.reviewLabel).font(ReviewFont.footnote)
             }
             if case .interrupted = session.connection {
                 ConnectionStatus(session: session)
             }
             if let warning = summary.historyIssue {
-                Label(warning, systemSymbol: .exclamationmarkTriangle).font(.footnote)
+                Label(warning, systemSymbol: .exclamationmarkTriangle).font(ReviewFont.footnote)
             }
             if let issue = model.problem ?? model.historyProblem ?? summary.issue {
-                Text(issue).font(.footnote)
+                Text(issue).font(ReviewFont.footnote)
                 Button("Retry", action: retry)
             }
             if (display.revision == nil ? display.reader.content.digest : draftAtSelection) !=
@@ -243,7 +243,7 @@ struct ReviewDetail: View {
                     Text(
                         "This version is absent from the refreshed history. You are reading the copy opened in this window.",
                     )
-                    .font(.footnote)
+                    .font(ReviewFont.footnote)
                 }
             }
             if model.loading {

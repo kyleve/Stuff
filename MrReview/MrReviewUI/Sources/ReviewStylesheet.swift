@@ -2,6 +2,23 @@ import BroadwayCore
 import BroadwayUI
 import SwiftUI
 
+/// Scale the system text roles so Dynamic Type, Bold Text and platform font
+/// metrics continue to apply. The smallest labels keep an 11-point base.
+enum ReviewFont {
+    static let bodyScale: CGFloat = 15.0 / 17.0
+    static let body = Font.body.scaled(by: bodyScale)
+    static let headline = Font.headline.scaled(by: bodyScale)
+    static let subheadline = Font.subheadline.scaled(by: 13.0 / 15.0)
+    static let callout = Font.callout.scaled(by: 14.0 / 16.0)
+    static let footnote = Font.footnote.scaled(by: 11.0 / 13.0)
+    static let caption = Font.caption.scaled(by: 11.0 / 12.0)
+    static let title = Font.title.scaled(by: 26.0 / 28.0)
+    static let title2 = Font.title2.scaled(by: 20.0 / 22.0)
+    static let serifBody = Font.system(.body, design: .serif).scaled(by: bodyScale)
+    static let serifCallout = Font.system(.callout, design: .serif).scaled(by: 14.0 / 16.0)
+    static let serifLargeTitle = Font.system(.largeTitle, design: .serif).scaled(by: 32.0 / 34.0)
+}
+
 struct ReadingTheme: BTheme {
     static let defaultValue = ReadingTheme()
     var paragraphSpacing: CGFloat = 4
@@ -28,8 +45,8 @@ struct MrReviewStylesheet: BStylesheet {
             type.lineSpacing
         }
 
-        var subheading = Font.headline
-        var code = Font.callout.monospaced()
+        var subheading = ReviewFont.headline
+        var code = ReviewFont.callout.monospaced()
         var codeFill = Color(.secondarySystemBackground)
         var radius: CGFloat = 10
         var maxFigureHeight: CGFloat = 470
@@ -43,7 +60,7 @@ struct MrReviewStylesheet: BStylesheet {
         var actionSize: CGFloat = 44
         var badgeInset: CGFloat = 7
         var inset = ReadingTheme.defaultValue.markInset
-        var label = Font.caption.weight(.semibold)
+        var label = ReviewFont.caption.weight(.semibold)
     }
 
     struct Sidebar: Equatable {
@@ -102,8 +119,8 @@ struct MrReviewStylesheet: BStylesheet {
         var paper = Color(red: 1, green: 0.988, blue: 0.96)
         var largeArt = CGSize(width: 184, height: 167)
         var smallArt = CGSize(width: 105, height: 95)
-        var largeTitle = Font.system(size: 47, design: .serif)
-        var smallTitle = Font.system(.largeTitle, design: .serif)
+        var largeTitle = Font.system(size: 45, design: .serif)
+        var smallTitle = ReviewFont.serifLargeTitle
         var gap: CGFloat = 8
         var radius: CGFloat = 15
         var rowInset: CGFloat = 13
@@ -150,6 +167,7 @@ struct MrReviewStylesheet: BStylesheet {
         var fileSpacing: CGFloat = 26
         var lineInset: CGFloat = 5
         var gutter: CGFloat = 48
+        var lineNumberTargetHeight: CGFloat = 18
         var margin: CGFloat = 14
     }
 
@@ -172,12 +190,18 @@ struct MrReviewStylesheet: BStylesheet {
         strip.distinguishReviewed = traits.accessibility.shouldDifferentiateWithoutColor
         launch.largeTitle = .system(
             size: BScaledDimension
-                .value(47, relativeTo: .largeTitle, category: traits.contentSizeCategory),
+                .value(45, relativeTo: .largeTitle, category: traits.contentSizeCategory),
             design: .serif,
         )
         launch.codeHeight = max(
             48,
             BScaledDimension.value(40, relativeTo: .title2, category: traits.contentSizeCategory),
+        )
+        // Keep the line-number button tall enough to select as its glyph gets smaller.
+        diff.lineNumberTargetHeight = BScaledDimension.value(
+            diff.lineNumberTargetHeight,
+            relativeTo: .footnote,
+            category: traits.contentSizeCategory,
         )
         if traits.mode == .dark {
             launch.paper = Color(red: 0.145, green: 0.142, blue: 0.13)
@@ -220,6 +244,7 @@ extension EnvironmentValues {
 
 extension View {
     func reviewRoot(themes: BThemes = BThemes()) -> some View {
-        broadwayRoot(themes: themes)
+        font(ReviewFont.body)
+            .broadwayRoot(themes: themes)
     }
 }

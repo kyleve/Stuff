@@ -35,7 +35,7 @@ struct InboxPullItem: View {
                 }
             } label: {
                 Image(systemSymbol: showing ? .chevronDown : .chevronForward)
-                    .font(.caption.weight(.semibold))
+                    .font(ReviewFont.caption.weight(.semibold))
                     .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
                     .contentShape(Rectangle())
             }
@@ -56,17 +56,18 @@ private struct InboxPullLabel: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: style.sidebar.spacing) {
-                Text(verbatim: entry.title).font(.body.weight(.medium))
+                Text(verbatim: entry.title).font(ReviewFont.body.weight(.medium))
                     .lineLimit(style.sidebar.titleLines)
                 Group {
                     Text(verbatim: entry.source).truncationMode(.middle)
                     Text(verbatim: entry.summary)
                 }
-                .font(.caption)
+                .font(ReviewFont.caption)
                 .foregroundStyle(selected ? style.sidebar.selectedText : Color.secondary)
                 .lineLimit(style.sidebar.detailLines)
                 if entry.reasons.contains(where: \.stale) {
-                    Label("Last known state", systemSymbol: .exclamationmarkTriangle).font(.caption)
+                    Label("Last known state", systemSymbol: .exclamationmarkTriangle)
+                        .font(ReviewFont.caption)
                 }
             }
         } icon: {

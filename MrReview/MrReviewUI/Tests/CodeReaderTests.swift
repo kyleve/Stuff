@@ -2,12 +2,53 @@ import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
 import Observation
+import SwiftUI
 import TestHostSupport
 import Testing
+import UIKit
 
 @MainActor
 struct CodeReaderTests {
     let sample = CodeExample()
+
+    @Test func privateAnswerUsesCompactBodyAndKeepsSelectionAsTypeGrows() throws {
+        let answer = "Keep these words in the draft."
+        let exchange = CodeExchange(
+            question: .init(
+                id: UUID(),
+                anchor: sample.anchor,
+                origin: .init(id: "example", label: "Example"),
+                previous: nil,
+                text: "Which words?",
+            ),
+            answer: answer,
+            issue: nil,
+        )
+        let code = CodeReader(sample.review, service: sample.service)
+        func content(_ size: DynamicTypeSize) -> some View {
+            CodeAnswerView(code: code, exchange: exchange).reviewRoot().dynamicTypeSize(size)
+        }
+        let host = UIHostingController(rootView: content(.large))
+        try show(host) { _ in
+            @MainActor func answerView() -> UITextView? {
+                hostedAccessibilityObjects(in: host.view).compactMap { $0 as? UITextView }
+                    .first { $0.text == answer }
+            }
+            try waitFor { answerView()?.font != nil }
+            let view = try #require(answerView())
+            let base = try #require(view.font)
+            let standard = UIFont.preferredFont(
+                forTextStyle: .body,
+                compatibleWith: UITraitCollection(preferredContentSizeCategory: .large),
+            )
+            #expect(base.pointSize < standard.pointSize)
+            let range = (answer as NSString).range(of: "these words")
+            view.selectedRange = range
+            host.rootView = content(.accessibility2)
+            try waitFor { (answerView()?.font?.pointSize ?? 0) > base.pointSize }
+            #expect(answerView()?.selectedRange == range)
+        }
+    }
 
     @Test func rangesUseOriginalSourceAcrossFoldsAndLayouts() throws {
         let example = PullRuleExample(), reader = example.reader()

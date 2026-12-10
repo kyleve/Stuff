@@ -17,10 +17,10 @@ extension MrReviewStylesheet.Reader {
             func points(_ value: CGFloat, _ role: UIFont.TextStyle) -> CGFloat {
                 BScaledDimension.value(value * size.scale, relativeTo: role, category: category)
             }
-            pointSize = points(20, .body)
-            title = .system(size: points(41, .largeTitle), weight: .bold, design: .serif)
-            heading = .system(size: points(28, .title2), weight: .semibold, design: .serif)
-            subheading = .system(size: points(23, .headline), weight: .semibold, design: .serif)
+            pointSize = points(18, .body)
+            title = .system(size: points(39, .largeTitle), weight: .bold, design: .serif)
+            heading = .system(size: points(26, .title2), weight: .semibold, design: .serif)
+            subheading = .system(size: points(21, .headline), weight: .semibold, design: .serif)
             blockSpacing = points(19, .body)
             headingInset = points(16, .body)
         }

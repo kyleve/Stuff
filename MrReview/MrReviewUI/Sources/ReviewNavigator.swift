@@ -128,7 +128,7 @@ private struct NavigatorHeader: View {
 
     var body: some View {
         HStack {
-            Text(title).font(.headline)
+            Text(title).font(ReviewFont.headline)
             Spacer()
             Menu {
                 Toggle("Wider column", isOn: $columns.wideNavigator)

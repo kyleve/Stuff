@@ -41,6 +41,7 @@ struct PullCellContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .font(ReviewFont.body)
         .id(entry?.id ?? PullPosition(file: ""))
     }
 }

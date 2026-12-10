@@ -72,9 +72,9 @@ struct OriginalPassage: View {
                 Text("Needs placement in this version")
             }
             Text(context.anchor.page + " · " + context.anchor.versionLabel)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(ReviewFont.caption).foregroundStyle(.secondary)
             if let heading = context.heading {
-                Text(heading).font(.headline)
+                Text(heading).font(ReviewFont.headline)
             }
             PlacementPreview(
                 anchor: context.anchor,

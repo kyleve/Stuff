@@ -33,7 +33,7 @@ struct PullRuleExplanation: View {
                     } else {
                         Text("Inherited · \(decision.inherited.rawValue)")
                     }
-                    Text("Override version · \(result.version.uuidString)").font(.caption)
+                    Text("Override version · \(result.version.uuidString)").font(ReviewFont.caption)
                         .textSelection(.enabled)
                     if let level = decision.override {
                         Text("This PR · \(level.rawValue)")
@@ -116,7 +116,8 @@ struct PullRuleExplanation: View {
                     VStack(alignment: .leading) {
                         Text(verbatim: match.name + " · " + match.level
                             .rawValue + (i == values.count - 1 ? " · Winner" : ""))
-                        Text(verbatim: match.path + " line " + String(match.line)).font(.caption)
+                        Text(verbatim: match.path + " line " + String(match.line))
+                            .font(ReviewFont.caption)
                         if let reason = match.reason {
                             Text(verbatim: reason)
                         }

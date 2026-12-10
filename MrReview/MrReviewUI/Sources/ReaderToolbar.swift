@@ -65,7 +65,7 @@ struct FocusList: View {
                             if let page = reader.content.pages
                                 .first(where: { $0.id == target.page })
                             {
-                                Text(page.path).font(.caption).foregroundStyle(.secondary)
+                                Text(page.path).font(ReviewFont.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -76,12 +76,13 @@ struct FocusList: View {
                         if let excerpt = mark.item.excerpt {
                             Text(verbatim: excerpt).italic()
                         }
-                        Text(mark.item.issue ?? "This note has no matching passage.").font(.caption)
+                        Text(mark.item.issue ?? "This note has no matching passage.")
+                            .font(ReviewFont.caption)
                         if let page = reader.content.pages
                             .first(where: { $0.id == mark.item.sourcePageID })
                         {
                             Text(page.path + (mark.item.sourceLine.map { " · line \($0)" } ?? ""))
-                                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                                .font(ReviewFont.caption.monospaced()).foregroundStyle(.secondary)
                         }
                     }
                 }

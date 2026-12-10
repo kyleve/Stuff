@@ -21,7 +21,7 @@ struct PullFileHeader: View {
                 }
             }
             PullFileNotes(reader: reader, file: file)
-                .font(.subheadline)
+                .font(ReviewFont.subheadline)
             Divider()
         }
         .padding(.horizontal, style.diff.margin)
@@ -36,15 +36,15 @@ struct PullFileHeader: View {
                     Text(verbatim: file.path).multilineTextAlignment(.leading)
                 } icon: {
                     Image(systemSymbol: hidden ? .chevronForward : .chevronDown)
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(ReviewFont.subheadline).foregroundStyle(.secondary)
                 }
-                .font(.headline)
+                .font(ReviewFont.headline)
             }
             .buttonStyle(.plain)
             .accessibilityValue(hidden ? "Collapsed" : "Expanded")
             .accessibilityHint(hidden ? "Show file" : "Hide file")
         } else {
-            Text(verbatim: file.path).font(.headline).textSelection(.enabled)
+            Text(verbatim: file.path).font(ReviewFont.headline).textSelection(.enabled)
         }
     }
 
@@ -82,6 +82,6 @@ private struct PullEditCounts: View {
                     .accessibilityLabel("\(removed) deletions")
             }
         }
-        .font(.subheadline.monospacedDigit())
+        .font(ReviewFont.subheadline.monospacedDigit())
     }
 }

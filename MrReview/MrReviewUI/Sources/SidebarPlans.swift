@@ -13,16 +13,16 @@ struct SidebarPlans: View {
                 NavigationLink(value: LibrarySelection.plan(review.id)) {
                     Label {
                         VStack(alignment: .leading) {
-                            Text(review.title).font(.body.weight(.medium))
-                            Text(review.series).font(.caption)
+                            Text(review.title).font(ReviewFont.body.weight(.medium))
+                            Text(review.series).font(ReviewFont.caption)
                                 .foregroundStyle(.secondary)
                             if let issue = review.issue {
                                 Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                    .font(.caption)
+                                    .font(ReviewFont.caption)
                             }
                             if let issue = review.historyIssue {
                                 Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                    .font(.caption)
+                                    .font(ReviewFont.caption)
                             }
                         }
                     } icon: { Image(systemSymbol: .docText) }

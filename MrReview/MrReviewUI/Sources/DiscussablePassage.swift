@@ -110,7 +110,7 @@ private struct PassageMenu: View {
         } label: {
             Label("Discuss \(name)", systemSymbol: .plusBubble)
                 .labelStyle(.iconOnly)
-                .font(.callout)
+                .font(ReviewFont.callout)
                 .foregroundStyle(.secondary)
                 .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
                 .contentShape(.rect)
