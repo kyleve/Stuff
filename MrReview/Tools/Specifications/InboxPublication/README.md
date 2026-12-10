@@ -20,18 +20,28 @@ The December 9 client uses one main actor for all windows. Each branch of `Turn`
 
 The bound permits one pairing replacement, one source replacement, one plan removal and two or three admitted reads. We assume unique identities and synchronous invalidation when the device learns of access loss. The model starts without a saved page and ends with an idle step after all bounded work. It checks safety and deadlocks without fairness or a promise of network progress. It excludes detecting remote changes, disk contents after restart, notification delivery, PR windows and write authorization. Recheck the mapping if ownership moves across an await.
 
+## Replacing review data while keeping the grant
+
+Phase 06 adds a separate lifetime for review data. A phone can still be paired to the same mini and authorized for the same repository after its store disappears. Once the client learns of the replacement, it must clear the visible inbox and retire the outstanding read before resuming. The model represents that invalidation by clearing the current ticket. The client can also advance its local session epoch. An upload already on its way to the mini has different rules, checked in [StoreReplacement](../StoreReplacement/README.md).
+
+With `ResetStore` enabled, the client can observe one replacement between any two turns. `store` and `capturedStore` let the invariant distinguish pages across it. They are independent of pairing, source and ticket. The negative control keeps the ticket. A read starts, suspends while saving, the store changes, and the callback displays the retired page despite unchanged credentials. The checked design invalidates the ticket. These bounds cover publication once a change is known, excluding time to detect a remote reset.
+
 ## Results
 
 | Configuration | Reads | Generated / distinct states | Depth | Result |
 | --- | ---: | ---: | ---: | --- |
+| Reset.cfg | 2 | 11,863 / 3,560 | 12 | Exhausted, no violations or deadlocks |
+| RetainedRead.cfg | 2 | 105 / 67 | 5 | Expected violation of VisibleIsAuthorized |
 | Current.cfg | 2 | 2,751 / 926 | 11 | Exhausted, no violations or deadlocks |
 | Retry.cfg | 3 | 14,804 / 4,427 | 14 | Exhausted, no violations or deadlocks |
 | MissingGuard.cfg | 2 | 65 / 43 | 5 | Expected violation of VisibleIsAuthorized |
 | Reachable.cfg | 3 | 12,853 / 4,220 | 13 | Expected violation of NoLateCompletionAfterRetry |
 
-In the broken trace the first read reaches the store, the pairing retires and its callback exposes the page. In the reachability trace the original callback waits through re-pairing, a failed read, repository replacement and a successful retry. The original callback is rejected and page three stays visible. The two expected failures stop at their witnesses.
+In the broken trace the first read reaches the store, the pairing retires and its callback exposes the page. In the reachability trace the original callback waits through re-pairing, a failed read, repository replacement and a successful retry. The original callback is rejected and page three stays visible. The expected failures stop at their witnesses.
 
 Run `./test MrReviewCoreTests` for the [deterministic client tests](../../../MrReviewCore/Tests/SessionRecoveryTests.swift). `aRetiredInboxReadCannotReplaceItsSuccessor` holds the network response across invalidation and a replacement read, then exercises the later store callback boundary directly. `losingAnEmptySourceAlsoPurgesCachedDiagnostics` checks retirement without a visible row. `retiredPullCannotPublishIntoReplacementPairing` checks a suspended library read across re-pairing.
+
+In phase 06, `sameGrantResetRetiresSuspendedHomeAndQuarantinesQueuedWork` suspends a Home read, observes a service reset with the same token and explicitly resumes the old publication callback. [ReviewSession](../../../MrReviewCore/Sources/ReviewSession.swift) retires the session and clears read ownership before replacing its local store. The test checks that the old page cannot return to the view or disk.
 
 ## Reproduce from the repository root
 
@@ -51,13 +61,13 @@ cp MrReview/Tools/Specifications/InboxPublication/*.{tla,cfg} "$run"
 cd "$run"
 mise --yes --no-config x java@temurin-21.0.8+9.0.LTS -- \
   java -cp "$jar" pcal.trans -nocfg -unixEOL InboxPublication
-for model in Current Retry MissingGuard Reachable; do
+for model in Current Retry MissingGuard Reachable Reset RetainedRead; do
   exit_code=0
   mise --yes --no-config x java@temurin-21.0.8+9.0.LTS -- \
     java -XX:+UseParallelGC -Xmx1g -jar "$jar" -workers 1 -difftrace \
     -metadir "$model.states" -config "$model.cfg" InboxPublication > "$model.log" 2>&1 || exit_code=$?
   case "$model" in
-    MissingGuard) grep -F 'Invariant VisibleIsAuthorized is violated.' "$model.log" ;;
+    MissingGuard|RetainedRead) grep -F 'Invariant VisibleIsAuthorized is violated.' "$model.log" ;;
     Reachable) grep -F 'Invariant NoLateCompletionAfterRetry is violated.' "$model.log" ;;
     *) test "$exit_code" = 0 ;;
   esac

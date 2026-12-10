@@ -23,6 +23,17 @@
       "config": "Reachable.cfg",
       "expect": "fail",
       "outputContains": "Invariant NoLateCompletionAfterRetry is violated."
+    },
+    {
+      "name": "Reset",
+      "config": "Reset.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "RetainedRead",
+      "config": "RetainedRead.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant VisibleIsAuthorized is violated."
     }
   ]
 }

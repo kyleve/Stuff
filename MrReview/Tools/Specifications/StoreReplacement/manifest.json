@@ -1,0 +1,40 @@
+{
+  "source": "pluscal",
+  "module": "StoreReplacement.tla",
+  "cases": [
+    {
+      "name": "One",
+      "config": "One.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Two",
+      "config": "Two.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "UncheckedUpload",
+      "config": "UncheckedUpload.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoStaleEffect is violated."
+    },
+    {
+      "name": "UncheckedReplacement",
+      "config": "UncheckedReplacement.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRollback is violated."
+    },
+    {
+      "name": "LostPredecessor",
+      "config": "LostPredecessor.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CanResume is violated."
+    },
+    {
+      "name": "Recovered",
+      "config": "Recovered.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRecoveryWitness is violated."
+    }
+  ]
+}
