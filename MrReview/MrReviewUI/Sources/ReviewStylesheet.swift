@@ -95,7 +95,21 @@ struct MrReviewStylesheet: BStylesheet {
     }
 
     struct Launch: Equatable {
-        var width: CGFloat = 490
+        var width: CGFloat = 440
+        var splitWidth: CGFloat = 700
+        var secondary = Color.primary.opacity(0.70)
+        var coverFraction: CGFloat = 0.43
+        var paper = Color(red: 1, green: 0.988, blue: 0.96)
+        var largeArt = CGSize(width: 184, height: 167)
+        var smallArt = CGSize(width: 105, height: 95)
+        var largeTitle = Font.system(size: 47, design: .serif)
+        var smallTitle = Font.system(.largeTitle, design: .serif)
+        var gap: CGFloat = 8
+        var radius: CGFloat = 15
+        var rowInset: CGFloat = 13
+        var iconWidth: CGFloat = 22
+        var codeRadius: CGFloat = 10
+        var codeHeight: CGFloat = 48
         var inset: CGFloat = 22
         var spacing: CGFloat = 18
     }
@@ -156,7 +170,17 @@ struct MrReviewStylesheet: BStylesheet {
         let traits = context.traits
         reader.type = .init(size: theme.size, category: traits.contentSizeCategory)
         strip.distinguishReviewed = traits.accessibility.shouldDifferentiateWithoutColor
+        launch.largeTitle = .system(
+            size: BScaledDimension
+                .value(47, relativeTo: .largeTitle, category: traits.contentSizeCategory),
+            design: .serif,
+        )
+        launch.codeHeight = max(
+            48,
+            BScaledDimension.value(40, relativeTo: .title2, category: traits.contentSizeCategory),
+        )
         if traits.mode == .dark {
+            launch.paper = Color(red: 0.145, green: 0.142, blue: 0.13)
             strip.remaining = Color.secondary.opacity(0.60)
             strip.current = Color.blue.opacity(0.52)
             diff.plus = Color(red: 0.51, green: 0.86, blue: 0.61)
@@ -164,12 +188,14 @@ struct MrReviewStylesheet: BStylesheet {
             reader.paper = Color(red: 0.095, green: 0.094, blue: 0.09)
         }
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            launch.secondary = .primary
             sidebar.selection = Color(red: 0.04, green: 0.25, blue: 0.55)
             reader.paper = Color(.systemBackground)
             mark.ruleWidth = 5
             mark.tint = .primary
         }
         if traits.contentSizeCategory.isAccessibilitySize {
+            launch.splitWidth = .infinity
             discussion.stackSendActions = true
             decisionBar.useMenu = true
             sidebar.titleLines = nil

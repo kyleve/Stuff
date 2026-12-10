@@ -1,5 +1,6 @@
 import MrReviewAPI
 import MrReviewCore
+import SFSafeSymbols
 import SwiftUI
 import UIKit
 
@@ -8,103 +9,36 @@ struct PairView: View {
     let changingPairing: Bool
     let inspect: (() -> Void)?
     let pendingLink: Bool
+    var initial = PairDraft(.current)
     let pair: (ReviewServer, ReviewPairRequest) async throws -> Void
-    @Environment(\.reviewStyle) private var style
-    @State private var address = ""
-    @State private var device = ""
-    @State private var code = ""
-    @State private var failure: (any Error)?
-
-    private var server: ReviewServer? {
-        try? ReviewServer(address: address.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    private var request: ReviewPairRequest {
-        ReviewPairRequest(
-            code: code,
-            deviceName: device.trimmingCharacters(in: .whitespacesAndNewlines),
-        )
-    }
+    @State private var help = false
+    @State private var about = false
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: style.launch.spacing) {
-                    Text("Pair with your Mac").font(.title2.bold())
-                    Text(
-                        "Run `./mr-review pair` on the Mac that hosts your reviews. Check the address against its terminal before entering the code.",
-                    )
-                    .textSelection(.enabled)
-                    if pendingLink {
-                        Text("Your review link will open after pairing.")
-                    }
-                    PairFields(address: $address, device: $device, code: $code)
-                        .disabled(changingPairing)
-                    if let server {
-                        Text(verbatim: server.endpoint.absoluteString).font(.body.monospaced())
-                    } else if !address.isEmpty {
-                        Text(
-                            "Copy the full Tailscale name or the local address with its certificate fingerprint.",
-                        )
-                    }
-                    if !device.isEmpty, !code.isEmpty, !request.isValid {
-                        Text("Use a short device name and enter exactly six digits.")
-                    }
-                    Text(
-                        "This device can read private drafts, post comments and resolve threads in every review on this Mac, including future reviews.",
-                    )
-                    PairButton(
-                        changingPairing: changingPairing,
-                        server: server,
-                        request: request,
-                        submit: submit,
-                    )
-                    if let failure {
-                        Text(explanation(failure))
-                        Text(
-                            "If pairing was interrupted, check `./mr-review devices` on the Mac. Revoke any unused entry before requesting another code.",
-                        )
-                    } else if case let .interrupted(error) = connection {
-                        Text(explanation(error))
-                    }
-                    Divider()
-                    RecoveryActions(inspect: inspect, context: .unpaired)
-                    NavigationLink("About Mr Review") { ReviewAbout() }
+            PairPage {
+                PairForm(
+                    connection: connection,
+                    changingPairing: changingPairing,
+                    pendingLink: pendingLink,
+                    draft: initial,
+                    help: { help = true },
+                    pair: pair,
+                )
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Pairing Help") { help = true }
+                        ReviewUpdateButton()
+                        Button("About Mr Review") { about = true }
+                    } label: { Label("More options", systemSymbol: .ellipsis) }
                 }
-                .padding(style.launch.inset)
-                .frame(maxWidth: style.launch.width)
-                .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Mr Review")
+            .navigationDestination(isPresented: $about) { ReviewAbout() }
+            .sheet(isPresented: $help) { PairHelp(inspect: inspect) }
         }
-    }
-
-    private func submit(_ server: ReviewServer, _ request: ReviewPairRequest) {
-        code = ""
-        failure = nil
-        // A submitted exchange belongs to the shared session, even if the
-        // window that sent it closes before the reply arrives.
-        Task {
-            do { try await pair(server, request) }
-            catch { failure = error }
-        }
-    }
-}
-
-private struct PairButton: View {
-    let changingPairing: Bool
-    let server: ReviewServer?
-    let request: ReviewPairRequest
-    let submit: (ReviewServer, ReviewPairRequest) -> Void
-
-    var body: some View {
-        Button(changingPairing ? "Connecting…" : "Pair as Owner") {
-            if let server, request.isValid {
-                submit(server, request)
-            }
-        }
-        .buttonStyle(.borderedProminent)
-        .disabled(changingPairing || server == nil || !request.isValid)
     }
 }
 
@@ -131,6 +65,31 @@ private struct PairButton: View {
                     changingPairing: false,
                     inspect: nil,
                     pendingLink: true,
+                    initial: PairDraft(.phone),
+                    pair: { _, _ in },
+                ).reviewRoot()
+            }
+            SnapshotCase(
+                name: "TitlePage",
+                configurations: SnapshotConfiguration.combinations(devices: [
+                    .viewport(
+                        name: "wide",
+                        size: CGSize(width: 920, height: 680),
+                        layoutTraits: .init(
+                            horizontalSizeClass: .regular,
+                            verticalSizeClass: .regular,
+                            interfaceIdiom: .pad,
+                        ),
+                    ),
+                ]),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                PairView(
+                    connection: .unpaired,
+                    changingPairing: false,
+                    inspect: nil,
+                    pendingLink: false,
+                    initial: PairDraft(.tablet, address: "mini.example.ts.net", code: "001234"),
                     pair: { _, _ in },
                 ).reviewRoot()
             }
