@@ -181,6 +181,8 @@ Rows sort by the sum of added and deleted lines, largest first. File count break
 
 Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
 
+For files under the top-level `Plans/` directory, **Plan revision history** counts everything saved under `Plans/<plan>/review/versions/`, including copies, inventories and change notes. **Plans** counts the remaining plan material, including pages, illustrations and discussion. Snapshot references keep their existing categories.
+
 ## Documentation-only CI
 
 [`ci_changes.py`](ci_changes.py) selects validation for GitHub Actions and CircleCI.
