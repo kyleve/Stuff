@@ -38,7 +38,11 @@ On a first visit by number, the app can show the last listed title and branches 
 
 Read straight down the unified patch. Text can appear before its fold rules arrive. The reader can fetch the next text patch as you read. Images load on demand. Open **Files** (⌘J) to search or jump. A wide window also offers **Side by side**. Share a file from its header or a source line from its number. A linked comparison can become unavailable when the mini no longer has its objects.
 
-The strip follows the visible passage. Its width estimates changed lines per file or source length per plan section. Drag to preview and release to jump. Use the title menu or ⇧⌘↑ and ⇧⌘↓ for precise stops. This indicates location only. **Focus only** (⇧⌘F) keeps the author’s marked changes and allows you to reveal context. Unplaced questions remain in **Review focus**.
+The strip sits beside the title when it fits and takes the full row below it when space is tight. Each segment represents one file or plan page. Wider segments mean more changed lines or more plan text. The thicker segment is open. The blue pin follows your place within it. Small breaks show changes or sections where there is room.
+
+Hover or drag to preview a destination. Release to jump to the change or section. Drag away before releasing to cancel. If several destinations share a point, choose one from the list. A patch that hasn’t loaded yet can only preview the file. The reader finds the change when the patch arrives. The title menu lists every file or section and its status.
+
+**Focus only** (⇧⌘F) keeps the author’s marked changes and allows you to reveal context. Unplaced questions remain in **Review focus**.
 
 For a static snapshot, compare both images at the same scale, flip between them or move the overlay divider. Pinch or use the zoom buttons, then drag either enlarged image to pan both. **Fit** restores the original framing. In the overlay, ⌥− and ⌥= adjust the divider. **Pixel difference** compares 16-bit premultiplied sRGB pixels at native size. The reader flags matching translucent pixels because ImageIO can round their colors before comparison. Bright pixels changed, stripes mark areas present on only one side and unchanged pixels are dim. A missing side cannot establish equality. Rotated, animated or oversized images can be unavailable.
 
@@ -62,7 +66,7 @@ Select exact draft versions, preview their targets and choose **Submit to GitHub
 
 Use **Skip** or **Reviewed** at the bottom of the reader. Both cover the whole current file or page, including hidden material. The bar gives the folded count when known. At accessibility text sizes, open **Review** for the same actions and their full scope. At a PR summary, look for the name of the first file before deciding. Its header must be visible.
 
-Open **Review progress** to mark an entire file or plan page, skip it, reset it, or undo the last decision. The disclosure includes folded and offscreen material. Reading and following links move the blue location marker only. Check marks show completed items, slashes show skips and diamonds flag returned work. Discussions and sign-off stay separate.
+Open **Review progress** to mark an entire file or plan page, skip it, reset it, or undo the last decision. The disclosure includes folded and offscreen material. Reading and following links move the blue location marker only. Green shows completed items, diagonal stripes show skips and an orange dot flags returned work. With Differentiate Without Color, a line also runs through completed segments. Vertical stripes mean a decision is waiting for confirmation. A red square flags a decision to check. Discussions and sign-off stay separate.
 
 Mark or skip saves on this device and opens the next remaining item. If only earlier items remain, choose whether to wrap. Use Back to return. Offline, stay where you are if the next item is missing. Decisions waiting for the mini stay separate from confirmed totals. If the mini rejects one, open **Review progress** and choose **Find in current review**. A matching path helps you locate the change. Inspect it before deciding again.
 

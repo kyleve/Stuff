@@ -49,10 +49,28 @@
                 ),
                 settle: .settledAtLeast(minDuration: 0.6),
             ) { PartialComparisonExample() }
-            SnapshotCase(name: "ReviewProgress", configurations: SnapshotConfiguration.combinations(
-                devices: [.iPhoneFullContent],
-                layoutTraits: [.phonePortrait],
-            )) { ProgressExample() }
+            SnapshotCase(
+                name: "ReviewProgress",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ) + SnapshotConfiguration.combinations(devices: [
+                    .viewport(
+                        name: "wide",
+                        size: CGSize(width: 820, height: 460),
+                        layoutTraits: .init(
+                            horizontalSizeClass: .regular,
+                            verticalSizeClass: .regular,
+                            interfaceIdiom: .pad,
+                        ),
+                    ),
+                ]) + SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    colorSchemes: [.dark],
+                    dynamicTypes: [.accessibility1],
+                    layoutTraits: [.phonePortrait],
+                ),
+            ) { ProgressExample() }
             SnapshotCase(name: "GitHubPreview", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

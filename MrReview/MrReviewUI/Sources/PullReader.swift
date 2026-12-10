@@ -71,6 +71,9 @@ final class PullReader {
     private var pairedRow: PullPosition?
     var top: PullPosition?
     var scroll: Scroll?
+    // A failed move leaves the previous target selected. Only a warning about
+    // that target can offer its exact GitHub source as a fallback.
+    var moveFailure: String?
     var warning: String?
 
     // The last file may be too short to put a requested line at the leading
@@ -124,6 +127,10 @@ final class PullReader {
             let row = projection.rows[index]
             return row.omitted == 0 && row.intersects(anchor.side, first ... first)
         }
+    }
+
+    func retrying(_ request: Scroll) -> Bool {
+        scroll?.id == request.id && requestedRow == request.position
     }
 
     func scrolled(_ request: Scroll) {
@@ -185,10 +192,10 @@ final class PullReader {
             $0.offset,
         ) })
         focus = Dictionary(grouping: review.focus.filter { $0.fileID != nil }, by: { $0.fileID! })
-        map = ReviewMap(files.enumerated().map { i, file in
+        map = ReviewMap(files.map { file in
             .init(
                 id: file.id,
-                title: "\(file.path) · File \(i + 1) of \(files.count)",
+                title: file.path,
                 group: file.id,
                 weight: min(file.additions ?? 0, Int.max / 2) + min(
                     file.deletions ?? 0,
@@ -243,13 +250,32 @@ final class PullReader {
 
     var fraction: Double {
         guard let row = currentRow, let projection = projections[row.file] else { return 0 }
-        return Double(row.ordinal) / Double(max(1, projection.total - 1))
+        // A split row can represent two positions in the original patch.
+        // Preserve the addition when that side brought the reader here.
+        if row.id == pairedRow, splitOrigin?.side == .new, splitOrigin?.line == row.after?.new,
+           let pairedIndex = row.pairedIndex
+        {
+            return Double(pairedIndex) / Double(projection.total)
+        }
+        return Double(row.patchIndex) / Double(projection.total)
     }
 
-    var change: String? {
-        guard let row = currentRow, row.hunk > 0,
-              let projection = projections[row.file] else { return nil }
-        return "Change \(row.hunk) of \(projection.hunks)"
+    func changeLabel(_ index: Int, fraction: Double?) -> String? {
+        guard map.stops.indices.contains(index),
+              let projection = projections[map.stops[index].id] else { return nil }
+        let hunk: Int? = if let fraction {
+            projection.changes.change(at: fraction)?.hunk
+        } else {
+            current == index ? currentRow?.hunk : nil
+        }
+        guard let hunk, hunk > 0 else { return nil }
+        return "Change \(hunk)/\(projection.hunks)"
+    }
+
+    func changeTicks(_ index: Int) -> [Double] {
+        guard map.stops.indices.contains(index),
+              let projection = projections[map.stops[index].id] else { return [] }
+        return projection.changes.dropFirst().map(\.start)
     }
 
     func source(_ file: PullFile, side: PullSide, lines: ClosedRange<Int>? = nil) -> URL? {
@@ -284,7 +310,7 @@ final class PullReader {
 
     func go(_ next: PullDestination, remember: Bool = true) {
         guard let file = next.fileID, indices[file] != nil else {
-            warning = "This file is missing from the selected comparison."
+            moveFailure = "This file is missing from the selected comparison."
             return
         }
         navigationID = UUID()
@@ -302,6 +328,7 @@ final class PullReader {
         collapsed.remove(file)
         let previous = target?.fileID
         focusOpen = false
+        moveFailure = nil
         warning = nil
         target = next
         waiting = next.lines != nil
@@ -320,6 +347,7 @@ final class PullReader {
         guard let saved = history.popLast() else { return }
         navigationID = UUID()
         linkedThread = nil
+        moveFailure = nil
         warning = nil
         target = saved.target
         waiting = false

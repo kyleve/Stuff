@@ -113,12 +113,8 @@ struct LocalProgress {
         }
     }
 
-    func symbol(_ id: String) -> String? {
-        switch decisions[id] {
-            case .pending: "…"
-            case .accepted: "↻"
-            case nil: issues.contains(id) ? "!" : nil
-        }
+    func needsAttention(_ id: String) -> Bool {
+        issues.contains(id) && !waiting(id)
     }
 
     var remaining: [ProgressFile] {

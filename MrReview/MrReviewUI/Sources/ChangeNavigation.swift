@@ -5,19 +5,33 @@ import MrReviewAPI
 /// folded presentation can all change the displayed row number.
 struct ChangeStop: Equatable {
     let hunk: Int
+    let start: Double
     let side: PullSide
     let line: Int
 
-    static func stops(in rows: [PullRow]) -> [Self] {
+    static func stops(in rows: [PullRow], patchCount: Int) -> [Self] {
         var result = [Self]()
-        for row in rows where row.isEdit && result.last?.hunk != row.hunk {
+        // The header and leading context belong to the upcoming edit. Measure
+        // before folding so a hidden hunk is still reachable by dragging.
+        var start = 0.0
+        for row in rows {
+            if row.before?.kind == .header {
+                start = Double(row.patchIndex) / Double(patchCount)
+            }
+            guard row.isEdit, result.last?.hunk != row.hunk else { continue }
             if let old = row.before?.old {
-                result.append(Self(hunk: row.hunk, side: .old, line: old))
+                result.append(Self(hunk: row.hunk, start: start, side: .old, line: old))
             } else if let new = row.after?.new {
-                result.append(Self(hunk: row.hunk, side: .new, line: new))
+                result.append(Self(hunk: row.hunk, start: start, side: .new, line: new))
             }
         }
         return result
+    }
+}
+
+extension [ChangeStop] {
+    func change(at fraction: Double) -> ChangeStop? {
+        last { $0.start <= fraction }
     }
 }
 
@@ -61,11 +75,35 @@ extension PullReader {
         patch: @MainActor (String, Int) async throws -> PullPatch,
     ) async {
         guard let next = nextStop(direction) else { return }
-        let file = review.diff.files[next.index]
+        await move(to: review.diff.files[next.index], patch: patch) { changes in
+            next.stop ?? (direction > 0 ? changes.first : changes.last)
+        }
+    }
+
+    func jump(
+        _ file: String,
+        fraction: Double?,
+        patch: @MainActor (String, Int) async throws -> PullPatch,
+    ) async {
+        guard !Task.isCancelled, let index = indices[file] else { return }
+        guard let fraction else {
+            go(destination(file))
+            return
+        }
+        await move(to: review.diff.files[index], patch: patch) { $0.change(at: fraction) }
+    }
+
+    private func move(
+        to file: PullFile,
+        patch: @MainActor (String, Int) async throws -> PullPatch,
+        select: ([ChangeStop]) -> ChangeStop?,
+    ) async {
+        guard !Task.isCancelled else { return }
         let origin = navigationID
         let position = top
         let request = UUID()
         changeRequest = request
+        moveFailure = nil
         // A slow patch must not pull focus back from a search or reply.
         // An explicit button press on already loaded content still works.
         let loading = !file.isImage && patches[file.id] == nil
@@ -82,13 +120,13 @@ extension PullReader {
                 let loaded = try await patch(file.id, contexts[file.id] ?? 3)
                 guard stillHere() else { return }
                 guard loaded.file == file else {
-                    warning = "The patch does not match this comparison."
+                    moveFailure = file.path + " · The patch does not match this comparison."
                     return
                 }
                 if let problem = loaded.issue, loaded.lines.isEmpty,
                    max(file.additions ?? 0, file.deletions ?? 0) > 0
                 {
-                    warning = problem
+                    moveFailure = file.path + " · " + problem
                     return
                 }
                 display(loaded)
@@ -96,14 +134,13 @@ extension PullReader {
                 if stillHere(),
                    !(error is CancellationError)
                 {
-                    warning = error.localizedDescription
+                    moveFailure = file.path + " · " + error.localizedDescription
                 }
                 return
             }
         }
         guard stillHere() else { return }
-        let changes = projections[file.id]?.changes
-        let stop = next.stop ?? (direction > 0 ? changes?.first : changes?.last)
+        let stop = select(projections[file.id]?.changes ?? [])
         if let stop {
             go(destination(file.id, side: stop.side, lines: stop.line ... stop.line))
         } else {

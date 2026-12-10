@@ -68,11 +68,15 @@ struct PullFeed: View {
             ) }) {
                 guard laidOutSize.height > 0, !Task.isCancelled,
                       let request = reader.scroll else { return }
-                // A lazy stack can correct its estimate and land several lines past
-                // the target without changing total height. Retry when the leading
-                // row changes too. Visibility or manual scrolling ends the request.
-                reflowAnchor = request.position
-                proxy.scrollTo(request.position, anchor: .top)
+                // A distant lazy-stack estimate can leave the requested line just
+                // above the viewport, even after retrying at the same top edge.
+                // On a retry, leave room for the estimate to move either way.
+                if request.position.line != nil, reader.retrying(request) {
+                    proxy.scrollTo(request.position, anchor: .center)
+                } else {
+                    reflowAnchor = request.position
+                    proxy.scrollTo(request.position, anchor: .top)
+                }
                 reader.scrolled(request)
             }
         }
@@ -161,7 +165,9 @@ struct PullFeed: View {
                         .font(.caption)
                 }
             }
-            if let warning = reader.warning {
+            if let failure = reader.moveFailure {
+                Text(failure).font(.caption)
+            } else if let warning = reader.warning {
                 Text(warning).font(.caption)
                 if let target = reader.target, let id = target.fileID,
                    let index = reader.indices[id], let side = target.side,
@@ -178,8 +184,12 @@ struct PullFeed: View {
                 map: reader.map,
                 index: reader.current,
                 fraction: reader.fraction,
-                detail: reader.change,
-                jump: { reader.go(reader.destination($0)) },
+                detail: reader.changeLabel,
+                ticks: reader.changeTicks,
+                jump: { file, fraction in
+                    jump?.cancel()
+                    jump = Task { await reader.jump(file, fraction: fraction, patch: patch) }
+                },
             )
         }
         .background(.background)

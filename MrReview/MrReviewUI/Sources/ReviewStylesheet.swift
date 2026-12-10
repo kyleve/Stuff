@@ -100,10 +100,31 @@ struct MrReviewStylesheet: BStylesheet {
         var spacing: CGFloat = 18
     }
 
+    struct Strip: Equatable {
+        var height: CGFloat = 6
+        var selectedHeight: CGFloat = 11
+        var gap: CGFloat = 3
+        var pin = Color.blue
+        var reviewed = Color(.systemGreen).mix(with: .primary, by: 0.2)
+        var remaining = Color.secondary.opacity(0.34)
+        var current = Color.blue.opacity(0.24)
+        var inlineSpacing: CGFloat = 16
+        var target: CGFloat = 44
+        var distinguishReviewed = false
+
+        /// Give dense comparisons the whole row sooner. Individual files can
+        /// still share a point, in which case the reader offers a chooser.
+        func minimumWidth(for stops: Int) -> CGFloat {
+            max(210, CGFloat(stops) * 5)
+        }
+
+        var previewInset: CGFloat = 10
+    }
+
+    var strip = Strip()
+
     struct Diff: Equatable {
-        var track: CGFloat = 3
         var marker = Color.blue
-        var touchHeight: CGFloat = 34
         var minimumSplitWidth: CGFloat = 820
         var imageHeight: CGFloat = 380
         var critical = Color.orange.opacity(0.2)
@@ -134,7 +155,10 @@ struct MrReviewStylesheet: BStylesheet {
         mark.inset = theme.markInset
         let traits = context.traits
         reader.type = .init(size: theme.size, category: traits.contentSizeCategory)
+        strip.distinguishReviewed = traits.accessibility.shouldDifferentiateWithoutColor
         if traits.mode == .dark {
+            strip.remaining = Color.secondary.opacity(0.60)
+            strip.current = Color.blue.opacity(0.52)
             diff.plus = Color(red: 0.51, green: 0.86, blue: 0.61)
             diff.minus = Color(red: 1, green: 0.60, blue: 0.55)
             reader.paper = Color(red: 0.095, green: 0.094, blue: 0.09)

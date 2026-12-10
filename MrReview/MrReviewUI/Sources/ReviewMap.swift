@@ -1,6 +1,4 @@
-import MrReviewAPI
-import SFSafeSymbols
-import SwiftUI
+import Foundation
 
 /// Keep geometry in source units. A fold or a different text width must not
 /// move all the stops that follow it.
@@ -15,7 +13,31 @@ struct ReviewMap<Target: Hashable> {
     let stops: [Stop]
     let starts: [Double]
 
-    init(_ stops: [Stop]) {
+    enum Unit {
+        case file
+        case page
+    }
+
+    let unit: Unit
+    let groups: [Range<Int>]
+    let groupIndex: [Int]
+
+    init(_ stops: [Stop], unit: Unit = .file) {
+        self.unit = unit
+        // A plan page has one review decision, even when it has many section stops.
+        var groups: [Range<Int>] = []
+        var indices: [Int] = []
+        for i in stops.indices {
+            if i == 0 || stops[i].group != stops[i - 1].group {
+                groups.append(i ..< i + 1)
+            } else {
+                let last = groups.count - 1
+                groups[last] = groups[last].lowerBound ..< i + 1
+            }
+            indices.append(groups.count - 1)
+        }
+        self.groups = groups
+        groupIndex = indices
         self.stops = stops
         var total = 0.0
         let offsets = stops.map { stop in
@@ -28,6 +50,24 @@ struct ReviewMap<Target: Hashable> {
     func location(_ index: Int, fraction: Double) -> Double {
         guard stops.indices.contains(index) else { return 0 }
         return starts[index] + (starts[index + 1] - starts[index]) * min(1, max(0, fraction))
+    }
+
+    func fraction(_ x: Double, in range: Range<Int>) -> Double {
+        let start = starts[range.lowerBound]
+        let span = starts[range.upperBound] - start
+        return span > 0 ? min(1, max(0, (x - start) / span)) : 0
+    }
+
+    func position(_ index: Int) -> String {
+        let group = groupIndex[index]
+        switch unit {
+            case .file: return "File \(group + 1)/\(groups.count)"
+            case .page:
+                let sections = groups[group]
+                let page = "Page \(group + 1)/\(groups.count)"
+                guard sections.count > 1 else { return page }
+                return page + " · Section \(index - sections.lowerBound + 1)/\(sections.count)"
+        }
     }
 
     func index(_ x: Double) -> Int? {
@@ -48,185 +88,5 @@ struct ReviewMap<Target: Hashable> {
         guard width > 0, let first = index(x - 0.5 / width),
               let last = index(x + 0.5 / width) else { return [] }
         return Array(first ... last)
-    }
-}
-
-struct ReviewStrip<Target: Hashable>: View {
-    let map: ReviewMap<Target>
-    let index: Int
-    let fraction: Double
-    var detail: String?
-    let jump: (Target) -> Void
-    @Environment(\.reviewStyle) private var style
-    @Environment(\.reviewProgress) private var progress
-    @Environment(\.localProgress) private var localProgress
-    @Environment(\.reviewBar) private var bar
-    private var states: [String: ProgressFile] {
-        Dictionary(uniqueKeysWithValues: (progress?.files ?? []).map { ($0.id, $0) })
-    }
-
-    @Environment(\.changeMovement) private var movement
-    @Environment(\.threadCommands) private var threads
-    @GestureState private var preview: Int?
-    @State private var choices: [Int] = []
-    @State private var choosing = false
-
-    var body: some View {
-        if map.stops.indices.contains(index) {
-            let states = states
-            VStack(spacing: 0) {
-                HStack {
-                    Menu {
-                        if let threads {
-                            Section("Discussion") { ThreadButtons(commands: threads) }
-                        }
-                        ForEach(map.stops) { stop in
-                            Button([
-                                stop.title,
-                                localProgress?.status(stop.group) ?? states[stop.group]?
-                                    .statusLabel,
-                            ].compactMap(\.self)
-                                .joined(separator: " · ")) { jump(stop.id) }
-                        }
-                    } label: {
-                        Text(verbatim: title).lineLimit(2).truncationMode(.middle)
-                    }.accessibilityLabel("Jump in review").accessibilityValue(title)
-                    Spacer()
-                    if map.stops.count > 1 || movement?.previous != nil || movement?.next != nil {
-                        Button { step(-1) } label: {
-                            Label("Previous", systemSymbol: .chevronUp).frame(
-                                minWidth: 44,
-                                minHeight: 44,
-                            ).contentShape(Rectangle())
-                        }
-                        .disabled(!canStep(-1))
-                        Button { step(1) } label: { Label("Next", systemSymbol: .chevronDown).frame(
-                            minWidth: 44,
-                            minHeight: 44,
-                        ).contentShape(Rectangle()) }
-                            .disabled(!canStep(1))
-                    }
-                }
-                .font(.subheadline)
-                .labelStyle(.iconOnly)
-                .tint(.primary)
-                if bar == nil, let progress {
-                    Text(localProgress?.counts ?? progress.counts).font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                track
-            }
-            .padding(.horizontal, style.reader.inset)
-            .confirmationDialog("Choose a destination", isPresented: $choosing) {
-                ForEach(choices.filter(map.stops.indices.contains), id: \.self) { i in
-                    Button(map.stops[i].title) { jump(map.stops[i].id) }
-                }
-            }
-        }
-    }
-
-    private var title: String {
-        if let preview, map.stops.indices.contains(preview) {
-            return map.stops[preview].title
-        }
-        return [map.stops[index].title, detail].compactMap(\.self).joined(separator: " · ")
-    }
-
-    private func canStep(_ delta: Int) -> Bool {
-        if let movement {
-            return delta > 0 ? movement.next != nil : movement.previous != nil
-        }
-        return map.stops.indices.contains(index + delta)
-    }
-
-    private func step(_ delta: Int) {
-        if let movement {
-            (delta > 0 ? movement.next : movement.previous)?()
-            return
-        }
-        if map.stops.indices.contains(index + delta) {
-            jump(map.stops[index + delta].id)
-        }
-    }
-
-    private var track: some View {
-        let states = states
-        return GeometryReader { area in
-            Canvas { context, size in
-                let height = style.diff.track
-                let mid = size.height / 2
-                for i in map.stops.indices {
-                    let x = size.width * map.starts[i]
-                    let gap: CGFloat = i == map.stops.count - 1 || map.stops[i + 1].group != map
-                        .stops[i].group ? 3 : 1
-                    let width = max(1, size.width * map.starts[i + 1] - x - gap)
-                    let file = states[map.stops[i].group]
-                    let fill: Color = switch file?.state {
-                        case .reviewed, .acknowledged: .green.opacity(0.7)
-                        case .skipped: .orange.opacity(0.75)
-                        default: .secondary.opacity(0.28)
-                    }
-                    context.fill(
-                        Path(
-                            roundedRect: CGRect(
-                                x: x,
-                                y: mid - height / 2,
-                                width: width,
-                                height: height,
-                            ),
-                            cornerRadius: 1,
-                        ),
-                        with: .color(fill),
-                    )
-                    if let file, width >= 10 {
-                        let symbol = localProgress?
-                            .symbol(file.id) ??
-                            (file.state == .remaining ? (file.changed ? "◆" : "") : file
-                                .state == .skipped ? "╱" : "✓")
-                        context.draw(
-                            Text(verbatim: symbol).font(.caption.bold()),
-                            at: CGPoint(x: x + width / 2, y: mid),
-                        )
-                    }
-                }
-                let x = min(
-                    size.width - 2,
-                    max(2, size.width * map.location(index, fraction: fraction)),
-                )
-                context.fill(
-                    Path(CGRect(x: x - 2, y: mid - 6, width: 4, height: 12)),
-                    with: .color(style.diff.marker),
-                )
-            }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .updating($preview) { value, state, _ in
-                    state = map.index(value.location.x / max(1, area.size.width))
-                }
-                .onEnded { value in
-                    guard abs(value.location.y - area.size.height / 2) < area.size.height,
-                          (0 ... area.size.width).contains(value.location.x) else { return }
-                    let hits = map.candidates(
-                        value.location.x / area.size.width,
-                        width: area.size.width,
-                    )
-                    if hits.count == 1, let i = hits.first {
-                        jump(map.stops[i].id)
-                    } else if hits.count > 1 {
-                        choices = hits; choosing = true
-                    }
-                })
-        }
-        .frame(height: style.diff.touchHeight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Reading position")
-        .accessibilityValue([
-            title,
-            localProgress?.status(map.stops[index].group) ?? states[map.stops[index].group]?
-                .statusLabel,
-            localProgress?.counts ?? progress?.counts,
-        ]
-        .compactMap(\.self).joined(separator: " · "))
-        .accessibilityAdjustableAction { direction in step(direction == .increment ? 1 : -1) }
     }
 }

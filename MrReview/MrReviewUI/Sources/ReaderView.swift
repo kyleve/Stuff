@@ -60,7 +60,7 @@ struct ReaderView: View {
                     map: reader.planMap.map,
                     index: location.index,
                     fraction: location.fraction,
-                ) { reader.show($0) }
+                ) { passage, _ in reader.show(passage) }
             }
         }
         .environment(\.changeMovement, movement)

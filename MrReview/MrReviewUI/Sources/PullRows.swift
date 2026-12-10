@@ -11,6 +11,8 @@ struct PullPosition: Hashable {
 struct PullRow: Identifiable {
     let file: String
     let ordinal: Int
+    let patchIndex: Int
+    let pairedIndex: Int?
     let hunk: Int
     let before: PullLine?
     let after: PullLine?
@@ -36,7 +38,7 @@ struct PullRow: Identifiable {
         if let n = after?.new {
             return PullPosition(file: file, side: .new, line: n)
         }
-        return PullPosition(file: file, ordinal: ordinal)
+        return PullPosition(file: file, ordinal: patchIndex)
     }
 
     func intersects(_ side: PullSide?, _ range: ClosedRange<Int>?) -> Bool {
@@ -51,13 +53,16 @@ struct PullRow: Identifiable {
         let lines = patch.lines
         var rows = [Self]()
         var hunk = 0, i = 0
-        func append(_ a: PullLine?, _ b: PullLine?) {
+        func append(_ before: Int?, _ after: Int?) {
+            guard let index = before ?? after else { return }
             rows.append(Self(
                 file: patch.file.id,
                 ordinal: rows.count,
+                patchIndex: index,
+                pairedIndex: after != index ? after : nil,
                 hunk: hunk,
-                before: a,
-                after: b,
+                before: before.map { lines[$0] },
+                after: after.map { lines[$0] },
             ))
         }
         while i < lines.count {
@@ -65,10 +70,10 @@ struct PullRow: Identifiable {
             switch line.kind {
                 case .header:
                     hunk += 1
-                    append(line, nil)
-                case .note: append(line, nil)
-                case .context: append(line, line)
-                case .addition: append(nil, line)
+                    append(i, nil)
+                case .note: append(i, nil)
+                case .context: append(i, i)
+                case .addition: append(nil, i)
                 case .deletion:
                     if split {
                         let start = i
@@ -81,13 +86,13 @@ struct PullRow: Identifiable {
                         }
                         for offset in 0 ..< max(middle - start, i - middle) {
                             append(
-                                start + offset < middle ? lines[start + offset] : nil,
-                                middle + offset < i ? lines[middle + offset] : nil,
+                                start + offset < middle ? start + offset : nil,
+                                middle + offset < i ? middle + offset : nil,
                             )
                         }
                         continue
                     }
-                    append(line, nil)
+                    append(i, nil)
             }
             i += 1
         }
@@ -115,8 +120,8 @@ struct PullProjection {
         revealed: Set<PullPosition> = [],
     ) {
         var all = PullRow.aligned(patch, split: split)
-        changes = ChangeStop.stops(in: all)
-        total = all.count
+        total = patch.lines.count
+        changes = ChangeStop.stops(in: all, patchCount: total)
         hunks = all.last?.hunk ?? 0
         var missing: [String] = []
         let whole = focus.contains { $0.lines == nil && $0.issue == nil }

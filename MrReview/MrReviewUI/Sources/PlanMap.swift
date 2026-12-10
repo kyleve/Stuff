@@ -13,7 +13,7 @@ struct PlanMap {
     init(_ pages: [ReviewDocument]) {
         var stops: [ReviewMap<Passage>.Stop] = []
         var locations: [Passage: Location] = [:]
-        for (pageIndex, page) in pages.enumerated() {
+        for page in pages {
             var starts = page.blocks.indices.filter { page.blocks[$0].kind == .heading }
             if starts.first != 0 {
                 starts.insert(0, at: 0)
@@ -22,7 +22,7 @@ struct PlanMap {
                 let end = section + 1 < starts.count ? starts[section + 1] : page.blocks.endIndex
                 let blocks = page.blocks[first ..< end]
                 let heading = blocks.first?.kind == .heading ? blocks.first?.text ?? blocks.first?
-                    .source : "Introduction"
+                    .source : page.title
                 let target = Passage(page: page.id, block: blocks.first?.id)
                 let total = blocks.reduce(0) { $0 + max(1, $1.source.utf8.count) }
                 var offset = 0
@@ -39,14 +39,11 @@ struct PlanMap {
                     )
                     offset += max(1, block.source.utf8.count)
                 }
-                let pageLabel = pages.count > 1 ? "Page \(pageIndex + 1) of \(pages.count)" : "This page"
-                let sectionLabel = starts
-                    .count > 1 ? " · Section \(section + 1) of \(starts.count)" : ""
-                let title = pageLabel + sectionLabel + " · " + (heading ?? page.title)
+                let title = heading ?? page.title
                 stops.append(.init(id: target, title: title, group: page.id, weight: total))
             }
         }
-        map = ReviewMap(stops)
+        map = ReviewMap(stops, unit: .page)
         self.locations = locations
     }
 

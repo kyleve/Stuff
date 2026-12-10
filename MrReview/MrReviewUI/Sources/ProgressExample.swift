@@ -25,7 +25,8 @@
                 example("Before the push", changed: false)
                 Divider()
                 example("After the push", changed: true)
-                Text("◆ Changed · ✓ Reviewed · ╱ Skipped").font(.footnote)
+                Text("Dot above the strip = changed · Green = reviewed · Stripes = skipped")
+                    .font(.footnote)
             }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(.background)
                 .reviewRoot()
         }
@@ -63,7 +64,9 @@
             ) })
             return VStack(alignment: .leading) {
                 Text(verbatim: title).font(.headline)
-                ReviewStrip(map: map, index: 3, fraction: 0.375, detail: "2 of 4") { _ in }
+                ReviewStrip(map: map, index: 3, fraction: 0.375, detail: { i, fraction in
+                    i == 3 ? "Change \(min(4, Int((fraction ?? 0.375) * 4) + 1))/4" : nil
+                }, ticks: { $0 == 3 ? [0.25, 0.5, 0.75] : [] }) { _, _ in }
                     .environment(
                         \.reviewProgress,
                         ProgressSnapshot(

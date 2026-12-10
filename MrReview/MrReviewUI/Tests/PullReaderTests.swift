@@ -394,12 +394,139 @@ struct PullReaderTests {
 }
 
 extension PullReaderTests {
-    @Test func changeStopsUseThePinnedPatchAndKeepOneFileSegment() async {
-        let reader = PullReader(review)
-        let both = PullPatch(file: file, lines: patch.lines + [
+    private var twoChanges: PullPatch {
+        PullPatch(file: file, lines: patch.lines + [
             .init(kind: .header, old: nil, new: nil, text: "@@"),
             .init(kind: .addition, old: nil, new: 18, text: "late addition"),
         ], issue: nil)
+    }
+
+    @Test func previewAndJumpUseTheSameHunkBoundaryThroughFolds() async throws {
+        let reader = PullReader(review)
+        reader.display(twoChanges)
+        let boundary = 5.0 / 7
+        #expect(reader.changeTicks(0) == [boundary])
+        reader.toggleFocus()
+        #expect(reader.changeTicks(0) == [boundary])
+        #expect(reader.changeLabel(0, fraction: boundary.nextDown) == "Change 1/2")
+        #expect(reader.changeLabel(0, fraction: boundary) == "Change 2/2")
+        #expect(reader.target == nil)
+        await reader
+            .jump(file.id, fraction: boundary) { _, _ in throw URLError(.notConnectedToInternet) }
+        let position = try #require(reader.scroll?.position)
+        #expect(position == PullPosition(file: file.id, side: .new, line: 18))
+        let row = try #require(reader.projections[file.id]?.rows.first { $0.id == position })
+        #expect(row.selected && row.omitted == 0)
+        reader.top = position
+        #expect(reader.changeLabel(reader.current, fraction: nil) == "Change 2/2")
+        await reader.jump(file.id, fraction: 0) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.scroll?.position == PullPosition(file: file.id, side: .old, line: 1))
+        await reader
+            .jump(file.id, fraction: nil) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.scroll?.position == PullPosition(file: file.id))
+        reader.top = reader.scroll?.position
+        #expect(reader.changeLabel(0, fraction: nil) == nil)
+        #expect(reader.changeLabel(0, fraction: 0) == "Change 1/2")
+    }
+
+    @Test func coldStripJumpResolvesOnceAndKeepsOneBackEntry() async {
+        let reader = PullReader(review)
+        reader.top = .init(file: second.id)
+        reader.toggleFile(file.id)
+        #expect(reader.changeLabel(0, fraction: 0.9) == nil)
+        await reader.jump(file.id, fraction: 0.9) { _, _ in
+            #expect(reader.current == 1)
+            #expect(reader.scroll == nil)
+            #expect(!reader.canGoBack)
+            #expect(reader.isHidden(file.id))
+            return twoChanges
+        }
+        #expect(!reader.isHidden(file.id))
+        #expect(reader.target == reader.destination(file.id, side: .new, lines: 18 ... 18))
+        #expect(reader.scroll?.position.line == 18)
+        reader.back()
+        #expect(reader.scroll?.position == PullPosition(file: second.id))
+        #expect(reader.isHidden(file.id))
+        #expect(!reader.canGoBack)
+    }
+
+    @Test func resizingKeepsThePatchPositionAndHunkBoundaries() {
+        let reader = PullReader(review)
+        reader.display(twoChanges)
+        let addition = PullPosition(file: file.id, side: .new, line: 1)
+        reader.top = addition
+        let pin = reader.fraction
+        let boundaries = reader.changeTicks(0)
+        #expect(pin == 3.0 / 7)
+        #expect(reader.changeLabel(0, fraction: 0.69) == "Change 1/2")
+        reader.setSplit(true)
+        reader.top = reader.scroll?.position
+        #expect(reader.top?.side == .old)
+        #expect(reader.fraction == pin)
+        #expect(reader.changeTicks(0) == boundaries)
+        #expect(reader.changeLabel(0, fraction: 0.69) == "Change 1/2")
+        reader.setSplit(false)
+        reader.top = reader.scroll?.position
+        #expect(reader.top == addition)
+        #expect(reader.fraction == pin)
+    }
+
+    @Test func typingCancelsAColdScrubWithoutMovingTheReader() async throws {
+        let host = UIViewController()
+        let field = UITextField()
+        host.view.addSubview(field)
+        let reader = PullReader(review)
+        try await show(host) { _ in
+            await reader.jump(file.id, fraction: 0.9) { _, _ in
+                #expect(field.becomeFirstResponder())
+                field.insertText("draft")
+                return twoChanges
+            }
+            #expect(field.isFirstResponder)
+            #expect(field.text == "draft")
+            #expect(reader.scroll == nil)
+            #expect(reader.target == nil)
+            #expect(!reader.canGoBack)
+            reader.display(twoChanges)
+            await reader
+                .jump(file.id, fraction: 0.9) { _, _ in throw URLError(.notConnectedToInternet) }
+            #expect(reader.scroll?.position.line == 18)
+            field.resignFirstResponder()
+        }
+    }
+
+    @Test func failedOrSupersededScrubLeavesTheNewerSelectionAlone() async throws {
+        let reader = PullReader(review)
+        let selected = reader.destination(second.id, side: .old, lines: 12 ... 12)
+        reader.display(PullPatch(file: second, lines: [
+            .init(kind: .deletion, old: 12, new: nil, text: "removed"),
+        ], issue: nil))
+        reader.go(selected, remember: false)
+        let request = try #require(reader.scroll)
+        reader.visibility(.leading, of: request.position)
+        reader.scrolled(request)
+        await reader
+            .jump(file.id, fraction: 0.9) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.moveFailure?.contains(file.path) == true)
+        #expect(reader.warning == nil)
+        #expect(reader.target == selected)
+        #expect(reader.current == 1)
+        #expect(reader.scroll == nil)
+        #expect(!reader.canGoBack)
+        await reader.jump(file.id, fraction: 0.9) { _, _ in
+            await reader.jump(file.id, fraction: 0) { _, _ in twoChanges }
+            return twoChanges
+        }
+        #expect(reader.target == reader.destination(file.id, side: .old, lines: 1 ... 1))
+        #expect(reader.scroll?.position.line == 1)
+        #expect(reader.moveFailure == nil)
+        reader.back()
+        #expect(!reader.canGoBack)
+    }
+
+    @Test func changeStopsUseThePinnedPatchAndKeepOneFileSegment() async {
+        let reader = PullReader(review)
+        let both = twoChanges
         reader.top = .init(file: file.id)
         await reader.step(1) { id, _ in
             #expect(id == file.id)
@@ -438,7 +565,7 @@ extension PullReaderTests {
         reader.top = .init(file: file.id, side: .old, line: 2)
         let origin = reader.navigationID
         await reader.step(1) { _, _ in throw URLError(.notConnectedToInternet) }
-        #expect(reader.warning != nil)
+        #expect(reader.moveFailure != nil)
         #expect(reader.navigationID == origin)
         #expect(reader.scroll == nil)
         await reader.step(1) { _, _ in
