@@ -12,6 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from sparkle_tools import ensure_tools, sparkle_version
 
@@ -62,9 +63,47 @@ def build(team):
         "-derivedDataPath",
         derived,
         f"DEVELOPMENT_TEAM={team}",
+        # Match InstallerKit's optimized Debug archives while keeping local
+        # Xcode builds easy to step through. Put the app code in the executable
+        # so one dSYM covers the image reported in a spindump.
+        "SWIFT_OPTIMIZATION_LEVEL=-O",
+        "GCC_OPTIMIZATION_LEVEL=s",
+        "DEBUG_INFORMATION_FORMAT=dwarf-with-dsym",
+        "ENABLE_DEBUG_DYLIB=NO",
         "build",
     )
     return derived / "Build/Products/Debug-maccatalyst/MrReview.app"
+
+
+def arm_uuid(image):
+    lines = output("xcrun", "dwarfdump", "--uuid", image).decode().splitlines()
+    ids = []
+    for line in lines:
+        parts = line.split()
+        if parts[:1] == ["UUID:"] and parts[2:3] == ["(arm64)"]:
+            ids.append(UUID(parts[1]))
+    require(len(ids) == 1, f"Expected one arm64 UUID in {image}")
+    return ids[0]
+
+
+def keep_symbols(app, products, number):
+    # A failed publication can rebuild the same number with different UUIDs.
+    # Retain each image separately so a retry cannot replace earlier symbols.
+    plugin = app / "Contents/PlugIns/MrReviewUpdates.bundle"
+    for bundle, configuration in ((app, "Debug-maccatalyst"), (plugin, "Debug")):
+        image = arm_uuid(bundle / "Contents/MacOS" / bundle.stem)
+        source = products / configuration / (bundle.name + ".dSYM")
+        directory = HOME / "Symbols" / str(number) / str(image)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        saved = directory / source.name
+        if saved.exists():
+            require(arm_uuid(saved) == image, f"Wrong saved symbols for {bundle.name}")
+            continue
+        with tempfile.TemporaryDirectory(dir=directory) as temp:
+            copy = Path(temp) / source.name
+            shutil.copytree(source, copy, symlinks=True)
+            require(arm_uuid(copy) == image, f"Wrong symbols for {bundle.name}")
+            copy.rename(saved)
 
 
 def configure_release(app, stage, number, url, sdk):
@@ -217,8 +256,10 @@ def stage_release(destination, number, url, notes, team, sdk):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         stage = Path(temp)
         app = stage / "MrReview.app"
-        run("ditto", build(team), app)
+        built = build(team)
+        run("ditto", built, app)
         configure_release(app, stage, number, url, sdk)
+        keep_symbols(app, built.parent.parent, number)
         releases = stage / "release"
         releases.mkdir()
         archive = releases / f"MrReview-{number}.zip"

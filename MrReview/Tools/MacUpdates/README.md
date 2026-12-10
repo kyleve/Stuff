@@ -8,6 +8,12 @@ The mini publishes an Apple Development build for registered Apple silicon Macs 
 
 Only published builds enable updates. The signed app supplies the feed address and public key. Changing the paired review server cannot redirect updates. The first download is development-signed and unnotarized. If Gatekeeper blocks it, verify the archive hash with the publisher before using [Apple’s per-app approval](https://support.apple.com/guide/mac-help/mh40617/mac).
 
+## Profile a shipped build
+
+Sparkle and InstallerKit both distribute optimized Debug builds, like Where. They pass `SWIFT_OPTIMIZATION_LEVEL=-O` and `GCC_OPTIMIZATION_LEVEL=s` when building the app and dependencies. Debug features and development signing stay enabled. Ordinary Xcode Debug builds keep their normal settings.
+
+For new Mac builds the publisher keeps the app and updater plug-in dSYMs on the mini in `~/Library/Application Support/MrReviewUpdates/Symbols/<build>/<image UUID>/`, outside the downloads directory. It checks the arm64 UUID of each signed executable before staging the ZIP. A retry can produce a different binary under the same build number. Match the image UUID from the spindump or crash report with `xcrun dwarfdump --uuid PATH_TO_DSYM`. Keep this directory when clearing DerivedData.
+
 ## Prepare a publisher once
 
 Follow the [laptop signing guide](../../App/README.md#build-for-the-laptop). Keep the same signing team, bundle ID and Keychain groups. The development profile must cover each destination. Use Developer ID and notarization before general distribution.
@@ -33,7 +39,7 @@ python3 MrReview/Tools/MacUpdates/publish.py --team YOUR_TEAM_ID \
   --build 2 --notes 'Adds review shortcuts. Works with service mr-review-0006.'
 ```
 
-The number orders Mac downloads independently of the API version. The command regenerates the workspace, builds Debug Catalyst, sets the feed and signing key, signs the app and verifies the original entitlements. The plug-in carries its own generated credits. Sparkle signs both the full archive and a single-release feed with embedded notes. The publisher verifies both signatures, installs the immutable ZIP and replaces the feed last. Keep older ZIPs available for downloads already in progress. To correct a bad release, publish a higher number. If the first publication crashes before writing any feed, move the confirmed unpublished ZIP aside and retry. If an established feed goes missing, restore its signed copy first. Never overwrite an existing numbered download.
+The number orders Mac downloads independently of the API version. The command regenerates the workspace, builds optimized Debug Catalyst, sets the feed and signing key, signs the app and verifies the original entitlements. The plug-in carries its own generated credits. Sparkle signs both the full archive and a single-release feed with embedded notes. The publisher verifies both signatures, installs the immutable ZIP and replaces the feed last. Keep older ZIPs available for downloads already in progress. To correct a bad release, publish a higher number. If the first publication crashes before writing any feed, move the confirmed unpublished ZIP aside and retry. If an established feed goes missing, restore its signed copy first. Never overwrite an existing numbered download.
 
 For the first release, [configure private hosting](Hosting.md) for the output directory. After every release, read the feed over Tailscale, download the printed ZIP and compare its hash with the local file. Give first-time installers both the link and the hash. Test **Check for Updates…** from an older installed copy, install, reopen a paired plan and check again. A Mac update leaves the mini’s service, checkout and phone app alone.
 

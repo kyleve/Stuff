@@ -21,6 +21,66 @@ class PublicationTests(unittest.TestCase):
             <enclosure url="{self.url}MrReview-4.zip" length="3" sparkle:edSignature="test"/>
             </item></channel></rss>""")
 
+    @patch.object(publish, "run")
+    def test_publisher_optimizes_debug_and_generates_symbols(self, run):
+        app = publish.build("TEAM")
+        args = run.call_args.args
+        self.assertEqual(args[args.index("-configuration") + 1], "Debug")
+        self.assertEqual(app.parent.name, "Debug-maccatalyst")
+        for setting in (
+            "DEVELOPMENT_TEAM=TEAM",
+            "SWIFT_OPTIMIZATION_LEVEL=-O",
+            "GCC_OPTIMIZATION_LEVEL=s",
+            "DEBUG_INFORMATION_FORMAT=dwarf-with-dsym",
+            "ENABLE_DEBUG_DYLIB=NO",
+        ):
+            self.assertIn(setting, args)
+
+    @patch.object(publish, "output")
+    def test_only_matching_app_and_plugin_symbols_survive_outside_downloads(
+        self, output
+    ):
+        products = self.root / "Build Products"
+        app = self.root / "stage/MrReview.app"
+        first = "a6d60633-8f6c-436f-b5f7-e5df0a129abe"
+        second = "69f49f9a-e0c6-4816-996e-2242df2f4828"
+        plugin = "60c11ae7-ad43-40bc-afda-f5dd8b9f706e"
+        app_symbols = products / "Debug-maccatalyst/MrReview.app.dSYM"
+        plugin_symbols = products / "Debug/MrReviewUpdates.bundle.dSYM"
+        for symbols in (app_symbols, plugin_symbols):
+            symbols.mkdir(parents=True)
+        (app_symbols / "uuid").write_text(first)
+        (plugin_symbols / "uuid").write_text(plugin)
+        current = second
+
+        def dump(tool, command, flag, image):
+            self.assertEqual((tool, command, flag), ("xcrun", "dwarfdump", "--uuid"))
+            if image.suffix == ".dSYM":
+                identity = (image / "uuid").read_text()
+            else:
+                identity = {"MrReview": current, "MrReviewUpdates": plugin}[image.name]
+            return f"UUID: {identity.upper()} (arm64) {image}\n".encode()
+
+        output.side_effect = dump
+        with patch.object(publish, "HOME", self.root):
+            with self.assertRaisesRegex(ValueError, "Wrong symbols"):
+                publish.keep_symbols(app, products, 5)
+            saved = self.root / "Symbols/5"
+            self.assertFalse((saved / second / app_symbols.name).exists())
+            current = first
+            publish.keep_symbols(app, products, 5)
+            current = second
+            (app_symbols / "uuid").write_text(second)
+            publish.keep_symbols(app, products, 5)
+            for identity, bundle in (
+                (first, app_symbols),
+                (second, app_symbols),
+                (plugin, plugin_symbols),
+            ):
+                self.assertEqual(
+                    (saved / identity / bundle.name / "uuid").read_text(), identity
+                )
+
     def test_requires_https_and_the_expected_download_path(self):
         self.assertEqual(publish.base_url(self.url.rstrip("/")), self.url)
         for value in [
