@@ -791,6 +791,8 @@ The owner settled three follow-up cases in the same discussion.
 
 ## Change log
 
+- **Make the page easier to read.** After seeing the phase 07 layout, the owner approved the [reader redesign](07-ios.md#read-the-page-and-keep-the-discussion-beside-it). The page uses adjustable serif prose. The sidebars keep navigation and conversation close by. A reviewer can fold noisy edits and mark or skip a whole file or page from the bottom of the reader. The device trial still needs to check these controls.
+
 - **December 9 · Implement navigation before the device trial.** The owner requested [07](07-ios.md#implementation-and-checks). The app now keeps the selected change and an unfinished reply together as the window narrows. A short last file can be fully visible below another file, so review actions follow the selected destination while it remains visible. General PR links ask the mini for a fresh comparison. Normal inbox reads still use the fast path. Keep the installed checks open.
 
 - **December 9 · Keep your place during a review.** The owner chose the device checks, Mac columns, link behavior, keyboard navigation and automatic advance in [07](07-ios.md). [05a](05a-phone.md) now collects evidence for that design. Phase 06 still owns the scheduled upgrade.
@@ -864,6 +866,8 @@ The owner settled three follow-up cases in the same discussion.
 ## Planning checkpoint
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
+
+**Review the [reading changes](07-ios.md#read-the-page-and-keep-the-discussion-beside-it).** Codex owns the UI integration, checks and handoff on #714. The owner approved the mockups and requested implementation on the same branch. Keep the installed trial open.
 
 **Try [phase 07](07-ios.md#implementation-and-checks) on the installed devices.** Codex integrated the routing, layout and progress work in the mr-review-pr-reader checkout on `codex/mr-review` and owns verification and reporting on #714. The owner requested implementation before the device trial. The next step is the scheduled 06 switch, then 05a and the remaining 07 checks. Use a mini build that includes the fresh PR lookup. No release or live switch was requested in this pass.
 

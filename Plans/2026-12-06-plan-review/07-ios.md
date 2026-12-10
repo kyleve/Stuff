@@ -12,9 +12,21 @@ The owner chose the [devices](README.md#later-decisions) and [review interaction
 
 ## Review focus
 
+- [Reading and deciding](#read-the-page-and-keep-the-discussion-beside-it). Select a few words after changing the reading size. Does the thread quote the right words? Fold part of a file and check what **Reviewed** covers.
+
 - [Moving offline](#when-to-move). Can you tell which decisions the mini has confirmed and find a rejected one without losing a new reply?
 - [Reaching the end](#move-after-a-decision). Is it clear where you will land if the remaining work is folded, offline or earlier in the review?
 - [Matching a window](#open-a-review-from-chat). Can you open a general PR link and then a specific thread link without displacing a draft?
+
+## Read the page and keep the discussion beside it
+
+The owner liked the arrangement of the columns but found the actions as prominent as the writing. Keep native navigation and toolbars. Give the page room to read. These [plan](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/ReaderSnapshotTests/reader.Paper_wide.png) and [code](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/PullSnapshotTests/pull.ReviewColumns_wide.png) captures show sample reviews in the same size window. The earlier diagram below explains which column gives way.
+
+- **Find your place.** Use sidebar rows with a selected item, a short title and secondary context. Show folders when filenames repeat. Keep full paths searchable. Put occasional actions such as reminders in context menus.
+- **Read a plan.** Center a left-aligned column on a warm white page in light mode. Use a dark page in dark mode. Start with 20-point New York and about 32 points between baselines at standard text size. Limit the line length on wide screens. Keep code monospaced and give figures room. All windows on this device share the Reading Size setting. Text also scales with Dynamic Type.
+- **Read a thread.** Highlight the passage and put its marker in the margin. Repeat the quote above the conversation. Keep author, time and replies in the system font. Open the editor at the bottom when the reviewer starts a reply. Show where it will go. GitHub still needs explicit submission.
+- **Read a patch.** Use a disclosure chevron for a file and a small pill to show or hide a run of lines. Keep nearby edits in view. Preserve warnings, critical counts and access to discussions. Explain the rule on demand. Loading more context is a separate action.
+- **Decide.** Keep Skip and Reviewed under the reader. Both use the same commands as the keyboard and cover the whole item. Show folded counts when known. At accessibility sizes put the actions and their scope in one menu so the reader stays visible.
 
 ## Keep the diff in view
 
@@ -195,6 +207,20 @@ December 9 · The owner asked to implement revision 18. [The implementation thro
 Independent review and the first device simulations caught failures worth repeating. A reply pushed over the diff until the split view owned its inspector. A scene delegate forwarded back to itself at launch. A freshly accepted decision changed the row generation during a destination read. The reader now checks the same content and outcome across that refresh. Returning to a comparison keeps its loaded evidence even after a decision invalidates the old request. Unloaded images can still need a connection. A delayed keyboard jump must leave an editor alone. An ordinary cached PR listing could identify the wrong window just after a push, which led to the separate fresh read.
 
 An iPad cold jump intermittently stayed at the summary when the patch arrived after layout. The reader now keeps the scroll request until the destination is visible and retries when the content size changes. The focused reader suite passed three consecutive iPad runs after that fix, followed by the complete ordinary suite.
+
+### Reader redesign checks
+
+The owner approved the [reading changes](#read-the-page-and-keep-the-discussion-beside-it) after revision 19. The [implementation](https://github.com/kyleve/Stuff/compare/85cf673ad3e0acffcc7e0c8c71e6ce4b4db0e06e...3bdab0bce01c04247c29eea265c763fdae7ca4d3) includes the reader guide, tests and simulator captures. A readability pass clarified the light and dark pages and which windows share the size setting. The technical pass checked those choices against the app.
+
+Independent review found three cases to repeat on the installed builds.
+
+- At a PR summary, a missing scroll position could temporarily point a decision at the first file during a jump. The bar names that file only when its header and the summary are visible and the jump has settled.
+- Folding the destination while a saved decision was loading the next patch could reopen that file. A deliberate fold now cancels the jump and keeps the decision.
+- Quoting the passage once removed the separate spoken selection. The scope label now gives VoiceOver the exact words. Listen on both devices and check that choosing a sidebar row opens the intended item.
+
+The first iPad run missed a cold link in a 3,001-file diff. It reached line 81 instead of 75. The reader now retries an outstanding jump when the leading row changes, even if the total height stays the same. The test requires confirmed visibility. All 21 tests in the reader suite passed on three consecutive iPad runs after the fix.
+
+Ran `./test MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests --record never --no-generate` on iPhone 17. All 189 ordinary tests and five snapshot tests covering 28 references passed. Repeated the three ordinary bundles with `--device 'iPad Pro 13-inch (M5)' --no-generate --skip-architecture`. All 189 passed. Both runs used 27.2 simulators. Unsigned Catalyst Debug and Release builds, architecture, SwiftFormat, SF Symbols and whitespace checks passed. The installed trial remains open.
 
 ## Resume point
 
