@@ -197,6 +197,39 @@ func transferAwayAndBackSuppressesThePausedReply() async throws {
 }
 
 @Test(.timeLimit(.minutes(1)))
+func activePlanAnswerKeepsItsGrantUntilTheProviderFinishes() async throws {
+    let model = HeldModel()
+    var calls = model.calls.makeAsyncIterator()
+    let fixture = try await WorkerFixture(model: model)
+    try await fixture.submit(fixture.post())
+    let paused = try #require(await calls.next())
+    let running = await fixture.library.runningAnswer?.task
+    let task = try #require(running)
+    let request = ReviewGenerationRequest(
+        device: fixture.grant.generation.device,
+        replacement: UUID(),
+    )
+    let observation = DeviceObservation(app: nil, platform: nil)
+    await #expect(throws: Access.unavailable) {
+        try await fixture.library.negotiate(
+            token: fixture.grant.token,
+            request: request,
+            observation: observation,
+        )
+    }
+    paused.reply.resume(returning: "Authorized answer")
+    await task.value
+    let accepted = try await fixture.library.negotiate(
+        token: fixture.grant.token,
+        request: request,
+        observation: observation,
+    )
+    #expect(accepted.device == request.replacement)
+    #expect(try fixture.docs.discussion(series: fixture.series).threads.first?.events.count == 2)
+    await fixture.finish()
+}
+
+@Test(.timeLimit(.minutes(1)))
 func revokedGrantCannotPublishAnInFlightAnswer() async throws {
     let model = HeldModel()
     var calls = model.calls.makeAsyncIterator()
@@ -265,9 +298,13 @@ func restartRechecksPermissionAndRecoversExactlyOneAnswer() async throws {
     try await fixture.submit(request)
     let interrupted = try #require(await firstCalls.next())
     let interruptedTask = await fixture.library.runningAnswer?.task
-    await fixture.library.shutdown()
+    let shutdown = Task { await fixture.library.shutdown() }
+    while await !(fixture.library.isStopped) {
+        await Task.yield()
+    }
     interrupted.reply.resume(returning: "Do not deliver the interrupted call.")
     await interruptedTask?.value
+    await shutdown.value
     let resumed = HeldModel()
     var calls = resumed.calls.makeAsyncIterator()
     let lock = try #require(try fixture.installation.lock())
@@ -455,4 +492,42 @@ func codexAnswersFromHistoryAndTheCheckout() async throws {
     #expect(try await fixture.submit(request).replayed)
     #expect(try fixture.docs.discussion(series: fixture.series).threads.first?.events.count == 2)
     await fixture.finish()
+}
+
+@Test func missingRegistrationOrDamagedPinCannotStartAFreshInstallation() async throws {
+    let fixture = try await WorkerFixture(model: HeldModel())
+    await fixture.library.shutdown()
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let installation = fixture.installation
+    let files = FileManager.default
+    let pin = installation.home.appending(path: "identity.pin")
+    let fingerprint = try Data(contentsOf: pin)
+    let saved = fixture.root.appending(path: "missing-registration")
+    let lock = try #require(try installation.lock())
+    try files.moveItem(at: installation.generation, to: saved)
+    #expect(throws: HostProblem.self) {
+        try installation.open(holding: lock, register: true)
+    }
+    #expect(!files.fileExists(atPath: installation.generation.path))
+    #expect(try Data(contentsOf: pin) == fingerprint)
+    try files.removeItem(at: pin)
+    #expect(throws: HostProblem.self) {
+        try installation.open(holding: lock, register: true)
+    }
+    try files.moveItem(at: saved, to: installation.generation)
+    #expect(throws: HostProblem.self) {
+        try installation.open(holding: lock, register: true)
+    }
+    for damaged in [fingerprint.prefix(8), Data(repeating: 48, count: 64)] {
+        try damaged.write(to: pin)
+        #expect(throws: HostProblem.self) {
+            try installation.open(holding: lock, register: false)
+        }
+        #expect(throws: HostProblem.self) {
+            try installation.upgrade(from: ReviewBuild.id, holding: lock)
+        }
+    }
+    try fingerprint.write(to: pin)
+    let original = try installation.open(holding: lock, register: false)
+    #expect(Data(original.fingerprint.utf8) == fingerprint)
 }

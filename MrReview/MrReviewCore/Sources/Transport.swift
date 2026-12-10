@@ -5,6 +5,7 @@ import Security
 import Synchronization
 
 protocol ReviewTransport: Sendable {
+    func recoverGeneration() async throws -> ReviewGeneration
     func versions() async throws -> ReviewVersions?
     func indexedChanges(since cursor: String?) async throws -> ReviewChanges
     func pull(_ query: PullQuery) async throws -> Data
@@ -24,6 +25,11 @@ protocol ReviewTransport: Sendable {
 }
 
 extension ReviewTransport {
+    func recoverGeneration() async throws -> ReviewGeneration {
+        throw ReviewClientError
+            .invalidResponse
+    }
+
     func versions() async throws -> ReviewVersions? {
         nil
     }
@@ -210,14 +216,20 @@ final class PairedTransport: ReviewTransport {
         outgoing.httpBody = try JSONEncoder().encode(request)
         let result = try await receive(outgoing, session: session, operation: .pair)
         let receipt = try JSONDecoder().decode(ReviewPairReceipt.self, from: result.data)
-        return try ReviewPairing(server: server, token: receipt.token).validated()
+        return try ReviewPairing(
+            server: server,
+            token: receipt.token,
+            generation: receipt.generation,
+        ).validated()
     }
 
-    private func request(
+    func request(
         _ path: [String],
         query: [URLQueryItem],
         socket: Bool,
     ) throws -> URLRequest {
+        guard pairing.pendingDevice == nil || path == ["generation"]
+        else { throw ReviewClientError.replacedStore }
         guard path.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("/") }),
               var url = URLComponents(url: pairing.endpoint, resolvingAgainstBaseURL: false)
         else { throw ReviewClientError.invalidResponse }
@@ -228,7 +240,46 @@ final class PairedTransport: ReviewTransport {
         var request = URLRequest(url: endpoint)
         request.setValue("Bearer " + pairing.token, forHTTPHeaderField: "Authorization")
         request.setValue(ReviewBuild.id, forHTTPHeaderField: "X-Mr-Review-Build")
+        request.setValue(
+            pairing.generation.service.uuidString,
+            forHTTPHeaderField: "X-Mr-Review-Service",
+        )
+        request.setValue(
+            pairing.generation.device.uuidString,
+            forHTTPHeaderField: "X-Mr-Review-Device",
+        )
+        #if targetEnvironment(macCatalyst) || os(macOS)
+            request.setValue("mac", forHTTPHeaderField: "X-Mr-Review-Platform")
+        #else
+            request.setValue("ios", forHTTPHeaderField: "X-Mr-Review-Platform")
+        #endif
+        request.setValue(Self.appVersion, forHTTPHeaderField: "X-Mr-Review-App")
         return request
+    }
+
+    private static let appVersion: String = {
+        func field(_ name: String) -> String? {
+            Bundle.main.object(forInfoDictionaryKey: name) as? String
+        }
+        let version = field("CFBundleShortVersionString") ?? "development"
+        let build = field("CFBundleVersion") ?? "unknown"
+        var label = "\(version) (\(build))"
+        if let channel = field("InstallerChannel"), let run = field("InstallerRun"),
+           let attempt = field("InstallerAttempt"), ![channel, run, attempt].contains("unknown")
+        {
+            label += " \(channel)/\(run)-\(attempt)"
+        }
+        return label.utf8.count <= 128 && label.utf8.allSatisfy { (32 ... 126).contains($0) }
+            ? label : "development"
+    }()
+
+    func recoverGeneration() async throws -> ReviewGeneration {
+        let change = ReviewGenerationRequest(
+            device: pairing.generation.device,
+            replacement: pairing.pendingDevice,
+        )
+        let result = try await exchange(["generation"], body: JSONEncoder().encode(change))
+        return try JSONDecoder().decode(ReviewGeneration.self, from: result.data)
     }
 
     func pull(_ query: PullQuery) async throws -> Data {
@@ -292,9 +343,15 @@ final class PairedTransport: ReviewTransport {
     /// An unknown credential there says nothing about the original registration.
     static func check(_ http: HTTPURLResponse, operation: Operation) throws {
         guard let build = http.value(forHTTPHeaderField: "X-Mr-Review-Build") else {
+            if http.statusCode == 426 || http.statusCode == 200 || http.statusCode == 304 {
+                throw ReviewClientError.differentBuild("unknown")
+            }
             throw ReviewClientError.server(http.statusCode)
         }
         guard build == ReviewBuild.id else { throw ReviewClientError.differentBuild(build) }
+        if http.statusCode == 409, http.value(forHTTPHeaderField: "X-Mr-Review-Reset") == "1" {
+            throw ReviewClientError.replacedStore
+        }
         switch http.statusCode {
             case 200: return
             case 401 where operation == .pair: throw ReviewClientError.invalidCode

@@ -10,6 +10,7 @@ public enum ReviewClientError: Error, Equatable {
     case unavailable
     case invalidResponse
     case changed
+    case replacedStore
     case storageFormat
     case superseded
     case differentBuild(String)
@@ -37,8 +38,26 @@ extension ReviewPairing {
     }
 
     /// Re-pairing at the same port must never reopen a previous grant's offline copy.
-    var scope: String {
+    var trustScope: String {
         SHA256.hash(data: Data("\(server.address)\n\(token)".utf8)).hex
+    }
+
+    /// Every persisted queue and cached result is bound to both stores. A pending
+    /// replacement cannot expose either the old queue or work under its successor.
+    var scope: String {
+        trustScope + "/" + generation.service.uuidString + "/" + generation.device.uuidString
+            + (pendingDevice.map { "/pending/" + $0.uuidString } ?? "")
+    }
+
+    func preparingReset() -> Self {
+        // A replacement acknowledgement can be lost. No ordinary request can
+        // use that replacement until the acknowledgement and snapshot are saved.
+        Self(
+            server: server,
+            token: token,
+            generation: generation,
+            pendingDevice: pendingDevice ?? UUID(),
+        )
     }
 }
 

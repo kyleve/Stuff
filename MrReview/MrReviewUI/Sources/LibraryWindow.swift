@@ -192,6 +192,9 @@ struct LibraryWindow: View {
                     Text("All reviews").tag(true)
                 }.pickerStyle(.segmented)
                 ConnectionStatus(session: session)
+                if !session.recoveredText.isEmpty {
+                    Button("Check recovered text in Connection") { navigation.settings = true }
+                }
                 if !all {
                     HomeInbox(session: session, model: home, query: query, open: { row in
                         navigation.open(row.target, session: session)
@@ -371,6 +374,7 @@ private struct LinkedPlan: View {
 
 struct ConnectionStatus: View {
     let session: any DiscussionSession
+    var showUpdate = true
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -385,6 +389,12 @@ struct ConnectionStatus: View {
                         systemSymbol: .exclamationmarkTriangle,
                     )
                     Text(explanation(error))
+                    if case .differentBuild = error as? ReviewClientError {
+                        if showUpdate {
+                            ReviewUpdateButton()
+                        }
+                        Button("Retry") { Task { await session.refresh() } }
+                    }
             }
             if let date = session.checked {
                 Text("Last synced \(date.formatted(date: .abbreviated, time: .shortened))")
@@ -392,7 +402,8 @@ struct ConnectionStatus: View {
             }
         }
         .font(.footnote)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.borderless)
+        .accessibilityElement(children: .contain)
     }
 }
 

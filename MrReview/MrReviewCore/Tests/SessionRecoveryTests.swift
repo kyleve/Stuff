@@ -10,12 +10,28 @@ private final class TestVault: PairingVault {
         value.withLock { $0 }
     }
 
-    func replace(with newValue: ReviewPairing?) {
+    let locked = Mutex(false)
+
+    func replace(with newValue: ReviewPairing?) throws {
+        if locked.withLock({ $0 }) {
+            throw ReviewClientError.keychain(-25308)
+        }
         value.withLock { $0 = newValue }
     }
 }
 
 private actor Script: ReviewTransport {
+    private var replacements = [Result<ReviewGeneration, ReviewClientError>]()
+
+    func onRecovery(_ result: Result<ReviewGeneration, ReviewClientError>) {
+        replacements.append(result)
+    }
+
+    func recoverGeneration() throws -> ReviewGeneration {
+        guard !replacements.isEmpty else { throw ReviewClientError.invalidResponse }
+        return try replacements.removeFirst().get()
+    }
+
     private var stamps: ReviewVersions?
     private(set) var inboxReads = 0
     private(set) var versionReads = 0
@@ -183,7 +199,11 @@ private actor Script: ReviewTransport {
         guard request.code == "012345", request.deviceName == "Laptop" else {
             throw ReviewClientError.invalidCode
         }
-        return ReviewPairing(server: server, token: String(repeating: "b", count: 64))
+        return ReviewPairing(
+            server: server,
+            token: String(repeating: "b", count: 64),
+            generation: .init(service: UUID(), device: UUID()),
+        )
     }
 
     private func pauseIfRequested() async {
@@ -333,7 +353,11 @@ private actor Script: ReviewTransport {
         )
     }
 
+    nonisolated let subscriptions = AsyncStream<Void>
+        .makeStream(bufferingPolicy: .bufferingNewest(1))
+
     func observe(_: @escaping @Sendable () async -> Void) async throws {
+        subscriptions.continuation.yield(())
         throw URLError(.notConnectedToInternet)
     }
 }
@@ -681,7 +705,7 @@ struct SessionRecoveryTests {
                     registration: first.registration,
                 )
             }
-            try await reopened.clear()
+            try await reopened.clear(retiring: nil)
             let remaining = try await reopened.pullSources(scope: "one")
             #expect(remaining.isEmpty)
         }
@@ -793,6 +817,336 @@ struct SessionRecoveryTests {
             #expect(next.pendingInbox.isEmpty)
             #expect(!next.showingSavedInbox)
             #expect(await script.reminderAttempts == [change.id, change.id])
+        }
+    }
+
+    @Test(.timeLimit(
+        .minutes(1),
+    )) func sameGrantResetRetiresSuspendedHomeAndQuarantinesQueuedWork() async throws {
+        try await withStore { url, store, vault, script, session in
+            await script.connectInbox()
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "old", reset: true))
+            try await pair(session)
+            let previous = try #require(vault.load())
+            let next = ReviewGeneration(service: UUID(), device: previous.generation.device)
+            let epoch = session.generation
+            let saved = try #require(session.inboxPage)
+            let draft = ReviewDraft(
+                draftID: "draft",
+                versionID: "v",
+                parentVersionID: nil,
+                payload: Data("private reply".utf8),
+            )
+            _ = try await store.edit(scope: previous.scope, review: first.id) { box in
+                box.changes.append(.save(draft))
+            }
+            let change = InboxChange(rowID: "old", version: "one", expected: nil, due: .now)
+            // Hold one callback after the network read. Also replay the later
+            // ordering, where the save finished but publication was suspended.
+            await script.holdNextInbox()
+            let oldRead = Task { try await session.freshInbox() }
+            await script.waitUntilPaused()
+            let ticket = session.inboxRead
+            _ = try await store.updateInbox(previous.scope) { $0.pending.append(.save(change)) }
+            await script.fail(.replacedStore)
+            await script.onRecovery(.success(next))
+            await script.enqueue(.init(reviews: [second], removed: [], cursor: "new", reset: true))
+            await session.refresh()
+            await script.resume()
+            _ = await oldRead.result
+            let replacement = try #require(vault.load())
+            #expect(replacement.token == previous.token)
+            #expect(replacement.generation == next)
+            #expect(session.reviews == [second])
+            #expect(session.generation != epoch)
+            #expect(throws: ReviewClientError.superseded) {
+                try session.publishInbox(saved, epoch: epoch, ticket: ticket)
+            }
+            await #expect(throws: ReviewClientError.superseded) {
+                _ = try await store.updateInbox(previous.scope) { $0.page = saved }
+            }
+            #expect(session.inboxPage == nil)
+            #expect(session.pendingInbox.isEmpty)
+            #expect(await script.reminderAttempts.isEmpty)
+            #expect(await script.cursors.last! == nil)
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            #expect(try await reopened.inboxQueue(previous.scope).page == nil)
+            #expect(try await reopened.queues(scope: replacement.scope).isEmpty)
+            let text = try await reopened.recovered(replacement.scope)
+            #expect(text == session.recoveredText)
+            #expect(Array(text.values) == ["Plan one\nprivate reply"])
+        }
+    }
+
+    @Test func interruptedResetKeepsOnlyCopyableDraftsAcrossRestart() async throws {
+        try await withStore { url, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "old", reset: true))
+            try await pair(session)
+            let previous = try #require(vault.load())
+            let guidance = ReviewDraft(
+                draftID: "draft",
+                versionID: "v",
+                parentVersionID: nil,
+                payload: Data(
+                    #"{"body":"Use Swift","source":"README","reason":"Reuse","excerpt":"private source"}"#
+                        .utf8,
+                ),
+                destination: "thread-1",
+            )
+            _ = try await store.edit(scope: previous.scope, review: first.id) { box in
+                box.changes.append(.save(guidance))
+                try box.enqueue(.init(action: .guide(
+                    anchor: nil,
+                    body: "Use Swift",
+                    kind: .hint,
+                    scope: .series,
+                    source: "README",
+                    reason: "Reuse",
+                )), draft: guidance)
+                try box.enqueue(.init(action: .adopt(
+                    noteID: "note",
+                    expected: "digest",
+                    reason: "Keep this reason",
+                )), draft: nil)
+            }
+            let anchor = CodeAnchor(
+                target: PullRead(
+                    id: PullID(repository: "team/repo", number: 5),
+                    registration: UUID(),
+                    comparison: "pin",
+                    fileID: "opaque",
+                ),
+                commit: "abc",
+                path: "Sources/File.swift",
+                side: .old,
+                lines: 4 ... 7,
+                quote: "private source",
+            )
+            let reply = CodeDraft(
+                id: UUID(),
+                version: UUID(),
+                parent: nil,
+                anchor: anchor,
+                threadID: "reply-1",
+                body: "Check this",
+                includesAgentText: false,
+            )
+            try await store.queueCode(reply, scope: previous.scope)
+            let expected = [
+                "Plan one\nKeep this reason",
+                "Plan one\nthread-1\nUse Swift\nREADME\nReuse",
+                "team/repo #5\nSources/File.swift\nCommit abc\nBefore lines 4–7\nReply to reply-1\nCheck this",
+            ]
+            await script.fail(.replacedStore)
+            await script.onRecovery(.failure(.server(503)))
+            await session.refresh()
+            #expect(session.paired && session.recovering)
+            #expect(session.grant == nil)
+            #expect(session.recoveredText.values.sorted() == expected)
+            await session.shutdown()
+
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let resumed = ReviewSession(
+                store: reopened,
+                vault: vault,
+                redeem: { try await script.redeem(server: $0, request: $1) },
+                connect: { _ in script },
+            )
+            try await resumed.restore()
+            #expect(resumed.recovering)
+            #expect(resumed.grant == nil)
+            #expect(resumed.reviews.isEmpty)
+            #expect(resumed.recoveredText.values.sorted() == expected)
+            await script.onRecovery(.success(.init(
+                service: UUID(),
+                device: previous.generation.device,
+            )))
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            await resumed.refresh()
+            #expect(!resumed.recovering)
+            #expect(resumed.recoveredText.values.sorted() == expected)
+            let replacement = try #require(vault.load())
+            #expect(try await reopened.pendingCode(replacement.scope).isEmpty)
+            #expect(resumed.outbox(first.id).pending.isEmpty)
+            await resumed.shutdown()
+        }
+    }
+
+    @Test func lostDeviceAcknowledgementAndSecondOfflineResetReuseTheSameReplacement() async throws {
+        try await withStore { url, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "old", reset: true))
+            try await pair(session)
+            let previous = try #require(vault.load())
+            let draft = ReviewDraft(
+                draftID: "draft",
+                versionID: "v",
+                parentVersionID: nil,
+                payload: Data("keep me".utf8),
+            )
+            _ = try await store
+                .edit(scope: previous.scope, review: first.id) { $0.changes.append(.save(draft)) }
+            await session.shutdown()
+
+            @MainActor func reset() throws {
+                try ReviewStorage.resetDevice(
+                    .recoverText,
+                    vault: vault,
+                    directory: url.deletingLastPathComponent(),
+                ) {
+                    try ReviewStorage.makeContainer(at: url)
+                }
+            }
+            @MainActor func relaunch() async throws -> ReviewSession {
+                let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+                let client = ReviewSession(
+                    store: reopened,
+                    vault: vault,
+                    redeem: { try await script.redeem(server: $0, request: $1) },
+                    connect: { _ in script },
+                )
+                try await client.restore()
+                return client
+            }
+
+            try reset()
+            let pending = try #require(vault.load())
+            let replacement = try #require(pending.pendingDevice)
+            #expect(pending.generation == previous.generation)
+            #expect(pending.token == previous.token)
+            let offline = try await relaunch()
+            await script.onRecovery(.failure(.server(503)))
+            await offline.refresh()
+            #expect(vault.load() == pending)
+            #expect(offline.reviews.isEmpty)
+            await offline.shutdown()
+
+            try reset()
+            #expect(vault.load() == pending)
+            let resumed = try await relaunch()
+            let accepted = ReviewGeneration(
+                service: previous.generation.service,
+                device: replacement,
+            )
+            await script.onRecovery(.success(accepted))
+            // Even a successful replacement cannot enable writes until the full
+            // authorized inventory arrives.
+            await script.fail(.server(503))
+            await resumed.refresh()
+            #expect(vault.load() == pending)
+            #expect(resumed.reviews.isEmpty)
+            await script.onRecovery(.success(accepted))
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            await resumed.refresh()
+            #expect(vault.load()?.generation == accepted)
+            #expect(vault.load()?.pendingDevice == nil)
+            #expect(resumed.reviews == [first])
+            #expect(resumed.outbox(first.id).drafts.isEmpty)
+            #expect(Array(resumed.recoveredText.values) == ["Plan one\nkeep me"])
+            await resumed.shutdown()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func foregroundDuringReplacementStartsLiveUpdatesWithTheNewGrant() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "old", reset: true))
+            try await pair(session)
+            await session.shutdown()
+            let pending = try #require(vault.load()).preparingReset()
+            try vault.replace(with: pending)
+            let resumed = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: { try await script.redeem(server: $0, request: $1) },
+                connect: { _ in script },
+            )
+            try await resumed.restore()
+            let device = try #require(pending.pendingDevice)
+            await script.onRecovery(.success(.init(
+                service: pending.generation.service,
+                device: device,
+            )))
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            await script.pauseNext()
+            let refresh = Task { await resumed.refresh() }
+            await script.waitUntilPaused()
+            resumed.setActive(true)
+            await script.resume()
+            await refresh.value
+            var subscriptions = script.subscriptions.stream.makeAsyncIterator()
+            let started: Void? = await subscriptions.next()
+            #expect(started != nil)
+            #expect(resumed.grant?.pairing.generation.device == device)
+            await resumed.shutdown()
+        }
+    }
+
+    @Test func restartBetweenSavingRecoveredTextAndUpdatingKeychainDoesNotLoseOrReplayIt(
+    ) async throws {
+        try await withStore { url, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "old", reset: true))
+            try await pair(session)
+            let original = try #require(vault.load())
+            let replacement = ReviewGeneration(service: UUID(), device: original.generation.device)
+            let draft = ReviewDraft(
+                draftID: "d",
+                versionID: "v",
+                parentVersionID: nil,
+                payload: Data("please check".utf8),
+                destination: "thread-1",
+            )
+            _ = try await store
+                .edit(scope: original.scope, review: first.id) { $0.changes.append(.save(draft)) }
+            vault.locked.withLock { $0 = true }
+            await script.fail(.replacedStore)
+            await script.onRecovery(.success(replacement))
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            await session.refresh()
+            #expect(vault.load() == original)
+            #expect(session.reviews.isEmpty)
+            #expect(Array(session.recoveredText.values) == ["Plan one\nthread-1\nplease check"])
+            await session.shutdown()
+
+            vault.locked.withLock { $0 = false }
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            let resumed = ReviewSession(
+                store: reopened,
+                vault: vault,
+                redeem: { try await script.redeem(server: $0, request: $1) },
+                connect: { _ in script },
+            )
+            try await resumed.restore()
+            #expect(resumed.recovering)
+            #expect(Array(resumed.recoveredText.values) == ["Plan one\nthread-1\nplease check"])
+            await script.onRecovery(.success(replacement))
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "new", reset: true))
+            await resumed.refresh()
+            #expect(vault.load()?.generation == replacement)
+            #expect(Array(resumed.recoveredText.values) == ["Plan one\nthread-1\nplease check"])
+            #expect(resumed.outbox(first.id).drafts.isEmpty)
+            await resumed.shutdown()
+        }
+    }
+
+    @Test func lockedKeychainBlocksEvenAnExplicitDataResetBeforeErasure() async throws {
+        try await withStore { url, _, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "one", reset: true))
+            try await pair(session)
+            let original = try #require(vault.load())
+            await session.shutdown()
+            vault.locked.withLock { $0 = true }
+            #expect(throws: ReviewClientError.keychain(-25308)) {
+                try ReviewStorage.resetDevice(
+                    .eraseData,
+                    vault: vault,
+                    directory: url.deletingLastPathComponent(),
+                ) {
+                    try ReviewStorage.makeContainer(at: url)
+                }
+            }
+            #expect(vault.load() == original)
+            let reopened = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
+            #expect(try await reopened.load(scope: original.scope).reviews == [first])
         }
     }
 

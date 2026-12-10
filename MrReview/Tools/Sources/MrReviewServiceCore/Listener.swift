@@ -59,6 +59,21 @@ struct Listener: Sendable {
         return String(value.dropFirst(7))
     }
 
+    private func generation(_ head: HTTPRequest) -> ReviewGeneration? {
+        let fields = head.headerFields
+        guard let service = UUID(uuidString: fields[HTTPField.Name("X-Mr-Review-Service")!] ?? ""),
+              let device = UUID(uuidString: fields[HTTPField.Name("X-Mr-Review-Device")!] ?? "")
+        else { return nil }
+        return ReviewGeneration(service: service, device: device)
+    }
+
+    private func observation(_ head: HTTPRequest) -> DeviceObservation {
+        DeviceObservation(
+            app: head.headerFields[HTTPField.Name("X-Mr-Review-App")!],
+            platform: head.headerFields[HTTPField.Name("X-Mr-Review-Platform")!],
+        )
+    }
+
     private func pair(_ request: Request) async -> Response {
         do {
             try checkRoute(request.head)
@@ -104,7 +119,10 @@ struct Listener: Sendable {
         let message: String
         if error is TransportProblem {
             status = .upgradeRequired
-            message = "Install matching Mr Review builds."
+            message = "This service requires API \(ReviewBuild.id). Update the incompatible app or service."
+        } else if error is StaleGeneration {
+            status = .conflict
+            message = "Review storage changed. Reconnect and check pending work before sending."
         } else if let issue = error as? DiscussionError {
             message = issue.localizedDescription
             switch issue {
@@ -132,6 +150,9 @@ struct Listener: Sendable {
             return Response(status: .internalServerError)
         }
         var response = reply(data, type: "application/json", status: status)
+        if error is StaleGeneration {
+            response.headers[HTTPField.Name("X-Mr-Review-Reset")!] = "1"
+        }
         if error as? Access == .revoked {
             response.headers[HTTPField.Name("X-Mr-Review-Revoked")!] = "1"
         }
@@ -142,19 +163,13 @@ struct Listener: Sendable {
         _ request: Request,
         path: [String],
         token: String,
+        data: Data,
     ) async throws -> ReadResponse {
         guard path.count == 5, path.prefix(3) == ["", "api", "reviews"],
               ["drafts", "discussion", "answers", "batch"].contains(path[4]),
               request.headers[.contentType]?.lowercased() == "application/json"
         else { throw Access.invalid }
         try await library.selected(path[3], token: token)
-        let data: Data
-        do {
-            let bytes = try await request.body.collect(upTo: DiscussionCommand.limit)
-            data = Data(bytes.readableBytesView)
-        } catch { throw Access.invalid }
-        // A device may have been revoked while streaming the body. Both apply
-        // methods recheck the grant and checkout on the serial executor.
         do {
             if path[4] == "answers" {
                 let retry = try JSONDecoder().decode(ImmediateRetry.self, from: data)
@@ -264,14 +279,58 @@ struct Listener: Sendable {
 
     private func respond(_ request: Request) async -> Response {
         do {
-            return try await resource(request).response(to: request.head)
+            let token = try credentials(request.head)
+            let generation = generation(request.head)
+            let observation = observation(request.head)
+            let negotiate = request.head.method == .post && request.head.path == "/api/generation"
+            if negotiate {
+                _ = try await library.authorize(token)
+            } else {
+                try await library.authorize(token, generation: generation)
+            }
+            let data: Data
+            if request.head.method == .post {
+                guard request.headers[.contentType]?.lowercased() == "application/json"
+                else { throw Access.invalid }
+                let limit = request.head.path == "/api/pulls" ? 4 * 1024 * 1024 : DiscussionCommand
+                    .limit
+                do {
+                    let bytes = try await request.body.collect(upTo: negotiate ? 1024 : limit)
+                    data = Data(bytes.readableBytesView)
+                } catch { throw Access.invalid }
+            } else {
+                data = Data()
+            }
+            let response: ReadResponse
+            if negotiate {
+                let change: ReviewGenerationRequest
+                do { change = try JSONDecoder().decode(ReviewGenerationRequest.self, from: data) }
+                catch { throw Access.invalid }
+                response = try await Self.json(library.negotiate(
+                    token: token,
+                    request: change,
+                    observation: observation,
+                ))
+            } else {
+                response = try await library.dispatch(
+                    token: token,
+                    generation: generation,
+                    observation: observation,
+                ) {
+                    try await resource(request, token: token, data: data)
+                }
+            }
+            return response.response(to: request.head)
         } catch {
             return Self.failure(error, diagnostics: library.diagnostics)
         }
     }
 
-    private func resource(_ request: Request) async throws -> ReadResponse {
-        let token = try credentials(request.head)
+    private func resource(
+        _ request: Request,
+        token: String,
+        data: Data,
+    ) async throws -> ReadResponse {
         guard let target = request.head.path, target.utf8.count <= 4096,
               let url = URLComponents(string: target), url.fragment == nil,
               url.scheme == nil, url.host == nil else { throw Access.invalid }
@@ -281,20 +340,12 @@ struct Listener: Sendable {
         if request.head.method == .post {
             guard query.isEmpty else { throw Access.invalid }
             if path == ["", "api", "pulls"] {
-                guard request.headers[.contentType]?.lowercased() == "application/json"
-                else { throw Access.invalid }
-                _ = try await library.authorize(token)
                 let query: PullQuery
-                do {
-                    let bytes = try await request.body.collect(upTo: 4 * 1024 * 1024)
-                    query = try JSONDecoder().decode(
-                        PullQuery.self,
-                        from: Data(bytes.readableBytesView),
-                    )
-                } catch { throw Access.invalid }
+                do { query = try JSONDecoder().decode(PullQuery.self, from: data) }
+                catch { throw Access.invalid }
                 return try await pull(query, token: token)
             }
-            return try await write(request, path: path, token: token)
+            return try await write(request, path: path, token: token, data: data)
         }
         guard request.head.method == .get else { throw Access.denied }
         if path == ["", "api", "changes"], query.isEmpty {
@@ -387,6 +438,7 @@ struct Listener: Sendable {
     ) throws -> some Service {
         let router = Router()
         router.post("/api/pair") { request, _ in await pair(request) }
+        router.post("/api/generation") { request, _ in await respond(request) }
         router.post("/api/pulls") { request, _ in await respond(request) }
         router.get("/api/changes") { request, _ in await respond(request) }
         router.get("/api/inbox") { request, _ in await respond(request) }
@@ -425,9 +477,11 @@ struct Listener: Sendable {
         ) { request, _, _ in
             guard request.method == .get, request.path == "/api/events",
                   let token = try? credentials(request),
-                  await (try? library.authorize(token)) != nil else { return .dontUpgrade }
+                  let generation = generation(request),
+                  await (try? library.authorize(token, generation: generation)) != nil
+            else { return .dontUpgrade }
             return .upgrade([:]) { inbound, outbound, _ in
-                let hints = try await library.subscribe(token: token)
+                let hints = try await library.subscribe(token: token, generation: generation)
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     group.addTask {
                         for try await _ in inbound {
@@ -436,7 +490,7 @@ struct Listener: Sendable {
                     }
                     group.addTask {
                         for await _ in hints {
-                            _ = try await library.authorize(token)
+                            try await library.authorize(token, generation: generation)
                             try await outbound.write(.text("refresh"))
                         }
                     }

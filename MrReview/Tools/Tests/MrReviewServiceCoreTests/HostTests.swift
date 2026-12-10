@@ -53,13 +53,13 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
         pairedAt: Date(),
     ))
     do {
-        let store = try Checkpoints(url: url, checkout: "A", initialPort: 9876)
+        let store = try Checkpoints(url: url, checkout: "A", createIfMissing: true)
         try store.save(expected)
     }
-    let reopened = try Checkpoints(url: url, checkout: "A", initialPort: nil)
+    let reopened = try Checkpoints(url: url, checkout: "A")
     #expect(reopened.current == expected)
     #expect(throws: HostProblem.self) {
-        try Checkpoints(url: url, checkout: "B", initialPort: 9876)
+        try Checkpoints(url: url, checkout: "B", createIfMissing: true)
     }
 }
 
@@ -73,7 +73,7 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
         let url = directory.appending(path: "fixture.store")
         _ = try ServiceFixture.seed(url: url)
         _ = try ServiceFixture.seed(url: url)
-        let reopened = try Checkpoints(url: url, checkout: "fixture", initialPort: nil)
+        let reopened = try Checkpoints(url: url, checkout: "fixture")
         #expect(reopened.current.registrations["example"]?.id == "demo")
         #expect(reopened.current.grants.isEmpty)
     }
@@ -108,8 +108,8 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
     let url = directory.appending(path: "recovery.store")
     let original = LibraryState(checkout: "fixture", port: 0)
     do {
-        _ = try Checkpoints(url: url, checkout: "fixture", initialPort: 8787)
-        let store = try Checkpoints(url: url, checkout: "fixture", initialPort: nil) { _ in
+        _ = try Checkpoints(url: url, checkout: "fixture", createIfMissing: true)
+        let store = try Checkpoints(url: url, checkout: "fixture") { _ in
             throw Access.unavailable
         }
         var change = original
@@ -123,7 +123,7 @@ private func summary(_ id: Int, digest: String) -> ReviewSummary {
         #expect(throws: Access.unavailable) { try store.save(change) }
         #expect(store.current == original)
     }
-    let reopened = try Checkpoints(url: url, checkout: "fixture", initialPort: nil)
+    let reopened = try Checkpoints(url: url, checkout: "fixture")
     #expect(reopened.current == original)
 }
 

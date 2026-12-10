@@ -122,7 +122,7 @@ extension DeviceStore {
         if try pullRow(.sources, scope: scope, registration: nil)?.bytes == bytes {
             return
         }
-        try transaction {
+        try transaction(scope: scope) {
             for row in try modelContext.fetch(FetchDescriptor<CachedPull>()) {
                 if row.scope == scope,
                    row.registration.map(allowed.contains) != true
@@ -177,7 +177,7 @@ extension DeviceStore {
         else {
             throw ReviewClientError.superseded
         }
-        try transaction {
+        try transaction(scope: scope) {
             if let old = try pullRow(key, scope: scope, registration: registration) {
                 modelContext.delete(old)
             }

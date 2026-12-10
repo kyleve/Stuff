@@ -86,6 +86,7 @@ public enum ReviewStorage {
             DeviceProgress.self,
             DeviceInbox.self,
             RecoveredProse.self,
+            RetiredDevice.self,
             CachedRead.self,
             CachedImage.self,
             CachedHistory.self,
@@ -139,22 +140,74 @@ public enum ReviewStorage {
         return try ModelContainer(for: schema, configurations: [configuration])
     }
 
-    /// A broken format may prevent opening SwiftData. Reset at cold launch before any
-    /// container exists. Keep the request latched on failure so cleanup can be retried.
+    /// Finish before either launch mode opens the store. A failed reset remains
+    /// pending, including when Keychain is locked or protected files are unavailable.
+    enum Reset: String {
+        case recoverText
+        case eraseData
+        case forget
+    }
+
     private static let resetKey = "MrReview.resetOnLaunch"
 
-    @MainActor public static func requestReset() {
-        UserDefaults.standard.set(true, forKey: resetKey)
+    @MainActor public static func requestReset(discardText: Bool) {
+        UserDefaults.standard.set(
+            (discardText ? Reset.eraseData : .recoverText).rawValue,
+            forKey: resetKey,
+        )
+    }
+
+    @MainActor static func cancelScheduledReset() {
+        UserDefaults.standard.removeObject(forKey: resetKey)
+    }
+
+    @MainActor public static func requestForget() {
+        UserDefaults.standard.set(Reset.forget.rawValue, forKey: resetKey)
     }
 
     @MainActor public static func finishPendingReset() throws {
-        guard UserDefaults.standard.bool(forKey: resetKey) else { return }
-        ReviewNotices.live.reset()
-        try KeychainVault().replace(with: nil)
-        if FileManager.default.fileExists(atPath: directory.path) {
-            try FileManager.default.removeItem(at: directory)
+        guard let value = UserDefaults.standard.object(forKey: resetKey) else { return }
+        // A legacy boolean authorized a different erasure. Ask again in recovery.
+        guard let name = value as? String, let reset = Reset(rawValue: name) else {
+            throw ReviewClientError.storageFormat
         }
+        try resetDevice(
+            reset,
+            vault: KeychainVault(),
+            directory: directory,
+            container: makeContainer,
+        )
+        ReviewNotices.live.reset()
         UserDefaults.standard.removeObject(forKey: resetKey)
+    }
+
+    @MainActor static func resetDevice(
+        _ reset: Reset,
+        vault: any PairingVault,
+        directory: URL,
+        container: () throws -> ModelContainer,
+    ) throws {
+        if reset == .forget {
+            // Also works for a pre-0013 credential that cannot be decoded.
+            try vault.replace(with: nil)
+        } else if let saved = try vault.load() {
+            let pending = saved.preparingReset()
+            try vault.replace(with: pending)
+            if reset == .recoverText {
+                let context = try ModelContext(container())
+                context.autosaveEnabled = false
+                _ = try ReviewRecovery.replace(in: context, pairing: pending, snapshot: nil)
+                return
+            }
+        } else if reset == .recoverText {
+            // A missing Keychain item cannot authorize discarding unread local work.
+            throw ReviewClientError.invalidPairing
+        }
+        do {
+            try FileManager.default.removeItem(at: directory)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            // A previous attempt already removed this directory.
+        }
     }
 }
 
@@ -208,7 +261,7 @@ actor DeviceStore {
               let checked = library.checked else { throw ReviewClientError.invalidResponse }
         let data = try JSONEncoder().encode(library.reviews)
         let permitted = Set(library.reviews.map(\.id))
-        try transaction {
+        try transaction(scope: scope) {
             for row in try modelContext
                 .fetch(FetchDescriptor<LibraryCheckpoint>())
             {
@@ -257,44 +310,49 @@ actor DeviceStore {
         }
     }
 
-    func clear() throws {
-        try transaction {
-            try modelContext.delete(model: DeviceProgress.self)
-            try modelContext.delete(model: DeviceInbox.self)
-            try modelContext.delete(model: RecoveredProse.self)
-            try modelContext.delete(model: CachedPull.self)
-            try modelContext.delete(model: PendingCodeText.self)
-            for row in try modelContext
-                .fetch(FetchDescriptor<PrivateQueue>())
-            {
-                modelContext.delete(row)
-            }
-            for row in try modelContext
-                .fetch(FetchDescriptor<CachedDiscussion>())
-            {
-                modelContext.delete(row)
-            }
-            for history in try modelContext
-                .fetch(FetchDescriptor<CachedHistory>())
-            {
-                modelContext.delete(history)
-            }
-            for row in try modelContext
-                .fetch(FetchDescriptor<CachedRead>())
-            {
-                modelContext.delete(row)
-            }
-            for row in try modelContext
-                .fetch(FetchDescriptor<CachedImage>())
-            {
-                modelContext.delete(row)
-            }
-            for row in try modelContext
-                .fetch(FetchDescriptor<LibraryCheckpoint>())
-            {
-                modelContext.delete(row)
-            }
+    func clear(retiring scope: String?) throws {
+        if let scope {
+            retiredScopes.insert(scope)
         }
+        try transaction { try ReviewRecovery.erase(in: modelContext) }
+    }
+
+    /// A cancelled task can still reach the actor after a store switch. Fence
+    /// every mutation here, including inbox saves that remove unrelated rows.
+    private var retiredScopes = Set<String>()
+
+    func needsRecovery(_ pairing: ReviewPairing) throws -> Bool {
+        if pairing.pendingDevice != nil {
+            return true
+        }
+        return try modelContext.fetch(FetchDescriptor<RetiredDevice>())
+            .contains { $0.scope == pairing.scope }
+    }
+
+    func suspend(_ pairing: ReviewPairing) throws -> [UUID: String] {
+        retiredScopes.insert(pairing.scope)
+        if try !needsRecovery(pairing) {
+            try transaction { modelContext.insert(RetiredDevice(scope: pairing.scope)) }
+        }
+        return try ReviewRecovery.copies(in: modelContext, pairing: pairing)
+    }
+
+    func replace(
+        previous: ReviewPairing,
+        pairing: ReviewPairing,
+        snapshot: Library,
+    ) throws -> [UUID: String] {
+        guard previous.trustScope == pairing.trustScope, previous.scope != pairing.scope else {
+            throw ReviewClientError.invalidResponse
+        }
+        let recovered = try ReviewRecovery.replace(
+            in: modelContext,
+            pairing: pairing,
+            snapshot: snapshot,
+            retiring: previous.scope,
+        )
+        retiredScopes.insert(previous.scope)
+        return recovered
     }
 
     func history(scope: String, review: String, digest: String) throws -> [ReviewRevision]? {
@@ -318,7 +376,7 @@ actor DeviceStore {
     ) throws {
         try checkAccess(scope: scope, review: review)
         let bytes = try JSONEncoder().encode(revisions)
-        try transaction {
+        try transaction(scope: scope) {
             for row in try modelContext.fetch(FetchDescriptor<CachedHistory>(predicate: #Predicate {
                 $0.scope == scope && $0.reviewID == review
             })) {
@@ -360,7 +418,7 @@ actor DeviceStore {
     ) throws {
         try checkAccess(scope: scope, review: review)
         let bytes = try JSONEncoder().encode(content)
-        try transaction {
+        try transaction(scope: scope) {
             let digest = content.digest
             for old in try modelContext.fetch(FetchDescriptor<CachedRead>(
                 predicate: #Predicate {
@@ -400,7 +458,7 @@ actor DeviceStore {
         try checkAccess(scope: scope, review: review)
         guard try image(scope: scope, review: review, digest: digest, asset: asset) == nil
         else { return }
-        try transaction {
+        try transaction(scope: scope) {
             modelContext.insert(CachedImage(
                 scope: scope,
                 reviewID: review,
@@ -471,7 +529,12 @@ actor DeviceStore {
         }
     }
 
-    func transaction(_ apply: () throws -> Void) throws {
+    func transaction(scope: String, _ apply: () throws -> Void) throws {
+        guard !retiredScopes.contains(scope) else { throw ReviewClientError.superseded }
+        try transaction(apply)
+    }
+
+    private func transaction(_ apply: () throws -> Void) throws {
         do {
             try apply()
             try modelContext.save()

@@ -25,6 +25,10 @@ enum LocalCommand: Codable, Sendable {
     )
 }
 
+private struct ProtocolVersion: Decodable {
+    let build: String
+}
+
 private struct Envelope: Codable {
     let build: String
     let command: LocalCommand
@@ -237,12 +241,13 @@ final class Control: Sendable {
             let reply: Reply
             do {
                 let data = try Self.receive(from: fd, limit: 384 * 1024)
-                let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-                guard envelope.build == ReviewBuild.id else {
+                let version = try JSONDecoder().decode(ProtocolVersion.self, from: data)
+                guard version.build == ReviewBuild.id else {
                     throw HostProblem(
-                        "Build mismatch. Service \(ReviewBuild.id), command \(envelope.build). Install matching builds.",
+                        "API mismatch. Service \(ReviewBuild.id), command \(version.build). Install compatible tools.",
                     )
                 }
+                let envelope = try JSONDecoder().decode(Envelope.self, from: data)
                 reply = try await .success(library.perform(envelope.command))
             } catch {
                 reply = .failure(explanation(error))

@@ -1,7 +1,5 @@
 import Foundation
 import MrReviewAPI
-import MrReviewServiceStorage
-import SwiftData
 
 extension ReviewSummary {
     /// A heading or diagnostic can span a whole page. Cap display text before
@@ -56,6 +54,17 @@ struct DeviceGrant: Codable, Equatable {
     let tokenHash: String
     let deviceName: String
     let pairedAt: Date
+    var device = UUID()
+    var previous: UUID?
+    var retired = Set<UUID>()
+    var observation: DeviceObservation?
+}
+
+struct DeviceObservation: Codable, Equatable {
+    let api: String
+    let appBuild: String?
+    let platform: String?
+    let lastSeen: Date
 }
 
 /// Every paired device sees the same plans, drafts and answers. Keep one
@@ -125,6 +134,32 @@ struct InventoryHistory: Codable, Equatable {
 }
 
 struct LibraryState: Codable, Equatable {
+    /// Only fields required across a review reset belong to the registration.
+    /// ReviewSnapshot owns the other fields and may change format independently.
+    private enum CodingKeys: String, CodingKey {
+        case worktrees
+        case code
+        case proposals
+        case checkout
+        case port
+        case pulls
+        case registrations
+        case grants
+        case revokedTokenHashes
+        case drafts
+        case answers
+    }
+
+    mutating func pauseAnswers(for device: String? = nil) {
+        for (review, ledger) in answers {
+            for (id, job) in ledger.permissions
+                where job.active && (device == nil || job.grantID == device)
+            {
+                answers[review]?.permissions[id]?.finish(.needsPermission)
+            }
+        }
+    }
+
     var worktrees: [RegisteredWorktree]?
     var progress: ProgressLedger?
     var code: [String: CodeJournal]?
@@ -156,74 +191,4 @@ enum Access: Error {
     case unavailable
     case invalid
     case unsupported
-}
-
-/// All SwiftData values stay on the service executor. Failed saves leave the
-/// in-memory authority and subscriptions at the previously committed snapshot.
-final class Checkpoints {
-    private let context: ModelContext
-    private let checkpoint: ServiceCheckpoint
-    private let persist: (ModelContext) throws -> Void
-    private(set) var current: LibraryState
-
-    init(
-        url: URL,
-        checkout: String,
-        initialPort: Int?,
-        persist: @escaping (ModelContext) throws -> Void = { try $0.save() },
-    ) throws {
-        self.persist = persist
-        let container = try ServiceStorage.makeContainer(url: url)
-        context = ModelContext(container)
-        context.autosaveEnabled = false
-        let rows = try context.fetch(FetchDescriptor<ServiceCheckpoint>())
-        guard rows.count <= 1 else { throw HostProblem("The private registration is ambiguous.") }
-        if let row = rows.first {
-            current = try JSONDecoder().decode(LibraryState.self, from: row.state)
-            guard current.checkout == checkout else {
-                throw HostProblem(
-                    "Checkout or branch changed. Restore it or explicitly reset the old registration before serving this one.",
-                )
-            }
-            checkpoint = row
-        } else {
-            guard initialPort != nil
-            else { throw HostProblem("Start the service before using its registration.") }
-            // Port zero marks an installation that has never completed binding.
-            current = LibraryState(checkout: checkout, port: 0)
-            checkpoint = try ServiceCheckpoint(
-                state: JSONEncoder().encode(current),
-                registrationCount: 0,
-                grantCount: 0,
-            )
-            context.insert(checkpoint)
-            try persist(context)
-        }
-    }
-
-    /// Recovery must work after a branch switch or retirement of the last
-    /// registration. The caller holds the exclusive installation lock.
-    static func pending(at url: URL, holding _: Ownership) throws -> [String: [ReviewDraft]] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
-        try Installation.secureDirectory(url.deletingLastPathComponent())
-        let container = try ServiceStorage.makeContainer(url: url)
-        let rows = try ModelContext(container).fetch(FetchDescriptor<ServiceCheckpoint>())
-        guard rows.count == 1, let row = rows.first else { throw Access.unavailable }
-        let snapshot = try JSONDecoder().decode(LibraryState.self, from: row.state)
-        return snapshot.drafts.mapValues(\.drafts).filter { !$0.value.isEmpty }
-    }
-
-    func save(_ state: LibraryState) throws {
-        guard state != current else { return }
-        checkpoint.state = try JSONEncoder().encode(state)
-        checkpoint.registrationCount = state.registrations.count
-        checkpoint.grantCount = state.grants.count
-        do {
-            try persist(context)
-            current = state
-        } catch {
-            context.rollback()
-            throw error
-        }
-    }
 }

@@ -34,7 +34,7 @@ extension DeviceStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let bytes = try encoder.encode(draft)
-        try transaction {
+        try transaction(scope: scope) {
             let version = draft.version
             let query =
                 FetchDescriptor<PendingCodeText>(predicate: #Predicate {
@@ -49,7 +49,7 @@ extension DeviceStore {
     }
 
     func deliveredCode(_ version: UUID, scope: String) throws {
-        try transaction {
+        try transaction(scope: scope) {
             let query =
                 FetchDescriptor<PendingCodeText>(predicate: #Predicate {
                     $0.scope == scope && $0.version == version
@@ -150,6 +150,12 @@ extension ReviewSession {
                     pullRefresh = UUID()
                 }
             } catch {
+                if let failure = error as? ReviewClientError {
+                    switch failure {
+                        case .replacedStore, .differentBuild, .rejected: throw failure
+                        default: break
+                    }
+                }
                 if offline(error) || generation != epoch {
                     throw error
                 }

@@ -12,13 +12,54 @@ struct ReviewSessionTests {
         #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(untrusted) }
         let server = try ReviewServer(address: "mini.example.ts.net")
         for candidate in ["012345", token, token + "\n"] {
-            let value = ReviewPairing(server: server, token: candidate)
+            let value = ReviewPairing(
+                server: server,
+                token: candidate,
+                generation: .init(service: UUID(), device: UUID()),
+            )
             let text = try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
             if candidate == token {
                 #expect(try ReviewPairing.parse(text) == value)
             } else {
                 #expect(throws: ReviewClientError.invalidPairing) { try ReviewPairing.parse(text) }
             }
+        }
+    }
+
+    @Test func transportBindsBothStoresAndRefusesOrdinaryRequestsDuringReplacement() throws {
+        let generation = ReviewGeneration(service: UUID(), device: UUID())
+        let pairing = try ReviewPairing(
+            server: ReviewServer(address: "mini.example.ts.net"),
+            token: "private",
+            generation: generation,
+        )
+        let client = PairedTransport(pairing)
+        for socket in [false, true] {
+            let request = try client.request(
+                [socket ? "events" : "sync"],
+                query: [],
+                socket: socket,
+            )
+            #expect(request.value(forHTTPHeaderField: "X-Mr-Review-Build") == ReviewBuild.id)
+            #expect(request.value(forHTTPHeaderField: "X-Mr-Review-Service") == generation.service
+                .uuidString)
+            #expect(request.value(forHTTPHeaderField: "X-Mr-Review-Device") == generation.device
+                .uuidString)
+            #expect(request.value(forHTTPHeaderField: "X-Mr-Review-App") != nil)
+        }
+        let pending = PairedTransport(pairing.preparingReset())
+        #expect(throws: ReviewClientError.replacedStore) {
+            try pending.request(["pulls"], query: [], socket: false)
+        }
+        _ = try pending.request(["generation"], query: [], socket: false)
+        let reset = try #require(HTTPURLResponse(
+            url: pairing.endpoint,
+            statusCode: 409,
+            httpVersion: nil,
+            headerFields: ["X-Mr-Review-Build": ReviewBuild.id, "X-Mr-Review-Reset": "1"],
+        ))
+        #expect(throws: ReviewClientError.replacedStore) {
+            try PairedTransport.check(reset, operation: .write)
         }
     }
 

@@ -160,7 +160,7 @@ extension DeviceStore {
         try change(&value)
         value.sequence += 1
         let bytes = try JSONEncoder().encode(value)
-        try transaction {
+        try transaction(scope: scope) {
             if let row {
                 row.bytes = bytes
             } else {
@@ -191,7 +191,7 @@ extension DeviceStore {
     ) throws {
         try checkAccess(scope: scope, review: review)
         let bytes = try JSONEncoder().encode(discussion)
-        try transaction {
+        try transaction(scope: scope) {
             for row in try modelContext
                 .fetch(FetchDescriptor<CachedDiscussion>(predicate: #Predicate {
                     $0.scope == scope && $0.reviewID == review

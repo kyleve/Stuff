@@ -1,9 +1,21 @@
 import Foundation
 
-/// Stamp one coordinated set of app and host artifacts. This stays independent of the checkout
-/// being read.
+/// The wire contract is independent of app release numbers and local store formats.
+/// Keep the existing header spelling so older peers can report the version mismatch.
 public enum ReviewBuild {
-    public static let id = "mr-review-0012"
+    public static let id = "mr-review-0013"
+
+    /// Use ordering for upgrade direction and to prevent downgrades. Connections
+    /// still require the exact identifier, including its canonical spelling.
+    public static func number(_ value: String) -> Int? {
+        let prefix = "mr-review-"
+        let digits = value.dropFirst(prefix.count)
+        guard value.hasPrefix(prefix), digits.count >= 4,
+              digits.utf8.allSatisfy({ (48 ... 57).contains($0) }),
+              digits.count == 4 || digits.first != "0"
+        else { return nil }
+        return Int(digits)
+    }
 }
 
 public enum BlockKind: String, Codable, Sendable {

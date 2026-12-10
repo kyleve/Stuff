@@ -33,15 +33,20 @@ struct MrReviewApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { runtime.root() }
-            // Aggregate activity here so one background window cannot stop another's refresh.
-            .onChange(of: activity, initial: true) { _, value in
-                runtime.setActive(value == .active)
-            }
+        WindowGroup {
+            runtime.root()
+            #if targetEnvironment(macCatalyst)
+                .environment(\.checkForReviewUpdates, updates?.checkAction)
+            #endif
+        }
+        // Aggregate activity here so one background window cannot stop another's refresh.
+        .onChange(of: activity, initial: true) { _, value in
+            runtime.setActive(value == .active)
+        }
         #if targetEnvironment(macCatalyst)
-            .commands {
-                CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
-            }
+        .commands {
+            CommandGroup(after: .appInfo) { MacUpdates.MenuItem(updates: updates) }
+        }
         #endif
     }
 }

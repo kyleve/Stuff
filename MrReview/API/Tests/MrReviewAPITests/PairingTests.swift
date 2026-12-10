@@ -78,3 +78,29 @@ func rejectsAmbiguousServersEvenFromStorage(_ address: String) throws {
         #expect(!ReviewPairRequest(code: "001234", deviceName: name).isValid)
     }
 }
+
+@Test func anOlderPairingCannotAcquireFreshStoreIdentitiesByDecoding() {
+    let old = Data(#"{"server":"mini.example.ts.net","token":"old"}"#.utf8)
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(ReviewPairing.self, from: old)
+    }
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(ReviewPairReceipt.self, from: old)
+    }
+}
+
+@Test func onlyOrderRecognizedAPIVersionsForUpgradeAdvice() {
+    #expect(ReviewBuild.number(ReviewBuild.id) != nil)
+    #expect(ReviewBuild.number("mr-review-0011") == 11)
+    #expect(ReviewBuild.number("mr-review-10000") == 10000)
+    for other in [
+        "0011",
+        "mr-review-+011",
+        "mr-review-١٢٣٤",
+        "mr-review-11",
+        "mr-review-00011",
+        "mr-review-0011 beta",
+    ] {
+        #expect(ReviewBuild.number(other) == nil)
+    }
+}

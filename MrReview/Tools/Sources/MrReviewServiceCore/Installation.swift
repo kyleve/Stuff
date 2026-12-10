@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import MrReviewAPI
+import MrReviewDocuments
 import NIOSSL
 
 struct HostProblem: Error, Sendable {
@@ -24,8 +25,7 @@ func secret() -> String {
     hex((0 ..< 32).map { _ in UInt8.random(in: .min ... .max) })
 }
 
-/// The lock sits outside the disposable generation. A reset cannot unlink an
-/// active lock and let a second process acquire a new one at the same path.
+/// The installation lock outlives both review resets and API upgrades.
 struct Installation: Sendable {
     let checkout: URL
     let home: URL
@@ -34,7 +34,7 @@ struct Installation: Sendable {
     }
 
     var store: URL {
-        generation.appending(path: "reviews.store")
+        generation.appending(path: "trust.store")
     }
 
     var socket: URL {
@@ -70,11 +70,10 @@ struct Installation: Sendable {
 
     func lock() throws -> Ownership? {
         try Self.secureDirectory(home)
-        let fd = Darwin.open(
-            home.appending(path: "owner.lock").path,
-            O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW,
-            0o600,
-        )
+        let path = home.appending(path: "owner.lock").path
+        let flags = O_RDWR | O_CLOEXEC | O_NOFOLLOW
+        let created = Darwin.open(path, flags | O_CREAT | O_EXCL, 0o600)
+        let fd = created < 0 && errno == EEXIST ? Darwin.open(path, flags) : created
         guard fd >= 0 else { throw HostProblem("Cannot open the service lock.") }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
             let busy = errno == EWOULDBLOCK
@@ -84,50 +83,109 @@ struct Installation: Sendable {
             }
             throw HostProblem("Cannot acquire the service lock.")
         }
-        return Ownership(fd: fd)
+        let lock = Ownership(fd: fd)
+        if created >= 0 {
+            // Checkout commands can record these before the first serve.
+            // A missing registration in an established home must never look
+            // like permission to create an empty delivery journal.
+            let existing = try FileManager.default.contentsOfDirectory(atPath: home.path)
+            if Set(existing).isSubset(of: [
+                "owner.lock",
+                "agents",
+                "clearance",
+                "observed-reviews",
+            ]) {
+                try Self.unregistered.write(to: pin, options: .withoutOverwriting)
+            }
+        }
+        return lock
     }
 
-    func reset(holding _: Ownership) throws {
-        try ClearanceReports.reset(home: home)
-        try AgentBindings(self).reset()
+    private static let unregistered = Data("awaiting first registration".utf8)
+    private var pin: URL {
+        home.appending(path: "identity.pin")
+    }
+
+    private func requirePin(_ expected: Data) throws {
+        guard (try? Data(contentsOf: pin)) == expected else {
+            throw HostProblem(
+                "Missing or mismatched installation identity. Keep the home intact. Recover the original registration and verify its grants and GitHub delivery records before serving.",
+            )
+        }
+    }
+
+    private var stamp: URL {
+        generation.appending(path: "build")
+    }
+
+    func checkoutIdentity(_ identity: Identity) throws -> String {
+        try PlanLibrary(root: checkout).checkoutIdentity + ":" + identity.fingerprint
+    }
+
+    private func verify(api: String) throws -> Identity {
         let fm = FileManager.default
-        let retiring = home.appending(path: "retiring")
-        if fm.fileExists(atPath: retiring.path) {
-            try fm.removeItem(at: retiring)
+        guard !fm.fileExists(atPath: home.appending(path: "retiring").path),
+              fm.fileExists(atPath: generation.path)
+        else {
+            throw HostProblem(
+                "No usable registration. Start the service in the intended checkout or recover the original home.",
+            )
         }
-        if fm.fileExists(atPath: generation.path) {
-            try Self.secureDirectory(generation)
-            try fm.moveItem(at: generation, to: retiring)
-            try fm.removeItem(at: retiring)
+        try Self.secureDirectory(generation)
+        let actual = try String(contentsOf: stamp, encoding: .utf8)
+        guard actual == api else {
+            throw HostProblem(
+                "API mismatch. Registration \(actual), expected \(api). Use matching tools. Keep the private home intact.",
+            )
         }
+        guard fm.fileExists(atPath: store.path) else {
+            throw HostProblem(
+                "Protected registration missing. Do not recreate grants or restore older credentials. Check the installation and preserve its home.",
+            )
+        }
+        let identity = try Identity(directory: generation)
+        try requirePin(Data(identity.fingerprint.utf8))
+        return identity
+    }
+
+    /// Only an explicit stopped-service upgrade may advance the API. Decode
+    /// the registration and its snapshot with the new executable first.
+    func upgrade(from api: String, holding _: Ownership) throws {
+        // Older decoders may ignore newer delivery holds or revocations. A
+        // successful decode alone cannot establish that a downgrade is safe.
+        guard let source = ReviewBuild.number(api), source >= 13,
+              let destination = ReviewBuild.number(ReviewBuild.id), destination >= source
+        else {
+            throw HostProblem(
+                "Cannot upgrade a legacy, unknown or newer API in place. Keep the registration intact and use matching tools.",
+            )
+        }
+        let identity = try verify(api: api)
+        _ = try Checkpoints(url: store, checkout: checkoutIdentity(identity))
+        try Data(ReviewBuild.id.utf8).write(to: stamp, options: .atomic)
     }
 
     func open(holding _: Ownership, register: Bool) throws -> Identity {
         let fm = FileManager.default
-        guard !fm.fileExists(atPath: home.appending(path: "retiring").path) else {
-            throw HostProblem(
-                "Reset was interrupted. Finish with reset --confirm before continuing.",
-            )
-        }
-        let stamp = generation.appending(path: "build")
-        if !fm.fileExists(atPath: generation.path) {
-            guard register
-            else {
+        if register, !fm.fileExists(atPath: generation.path) {
+            try requirePin(Self.unregistered)
+            guard !fm.fileExists(atPath: home.appending(path: "retiring").path) else {
                 throw HostProblem(
-                    "No registration. Start ./mr-review serve in the intended checkout first.",
+                    "An earlier reset was interrupted. Preserve the home and use its original tools.",
                 )
             }
             try Self.secureDirectory(generation)
             try Identity.generate(in: generation)
-            try Data(ReviewBuild.id.utf8).write(to: stamp, options: .atomic)
-        }
-        try Self.secureDirectory(generation)
-        guard (try? Data(contentsOf: stamp)) == Data(ReviewBuild.id.utf8) else {
-            throw HostProblem(
-                "This private installation belongs to another build or setup failed. Use the matching build or explicitly reset after saving private work.",
+            let identity = try Identity(directory: generation)
+            _ = try Checkpoints(
+                url: store,
+                checkout: checkoutIdentity(identity),
+                createIfMissing: true,
             )
+            try Data(ReviewBuild.id.utf8).write(to: stamp, options: .atomic)
+            try Data(identity.fingerprint.utf8).write(to: pin, options: .atomic)
         }
-        return try Identity(directory: generation)
+        return try verify(api: ReviewBuild.id)
     }
 }
 

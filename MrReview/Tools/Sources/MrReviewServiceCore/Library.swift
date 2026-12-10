@@ -23,7 +23,7 @@ actor Library {
 
     nonisolated let diagnostics: Diagnostics
     let codeWork = PullWork()
-    var codeTasks = [UUID: Task<Void, Never>]()
+    var codeTasks = [UUID: (grantID: String, task: Task<Void, Never>)]()
     var codeBusy = [String: CodeActivity]()
     let discussionClient: GitHubDiscussion
     let inboxWork = PullWork()
@@ -50,6 +50,7 @@ actor Library {
     private let remote: ReviewServer?
     private var pairing = PairingWindow()
     private(set) var summaries: [ReviewSummary] = []
+    var activeRequests = [String: Int]()
     private var subscriptions: [UUID: Subscription] = [:]
     private var lastRefresh: Date?
     private let hosting: Bool
@@ -87,7 +88,6 @@ actor Library {
         store = try Checkpoints(
             url: installation.store,
             checkout: documents.checkoutIdentity + ":" + identity.fingerprint,
-            initialPort: initialPort,
         )
         fingerprint = identity.fingerprint
     }
@@ -110,17 +110,22 @@ actor Library {
         preparation.worker?.cancel()
         preparation.active.values.forEach { $0.cancel() }
         inboxTask?.cancel()
-        for task in codeTasks.values {
+        stopped = true
+        let answers = codeTasks.values.map(\.task) + [runningAnswer?.task].compactMap(\.self)
+        for task in answers {
             task.cancel()
         }
-        stopped = true
         pullObservations.values.forEach { $0.pending?.cancel() }
         pullObservations.removeAll()
-        runningAnswer?.task.cancel()
         for subscription in subscriptions.values {
             subscription.continuation.finish()
         }
         subscriptions.removeAll()
+        // A provider may already have passed its last authorization check.
+        // Keep ownership until it can no longer dispatch or return a result.
+        for task in answers {
+            await task.value
+        }
         // Discussion reads may be recovering an interrupted write. Keep the
         // installation lock until the worker has left those directories.
         _ = await pendingScan?.result
@@ -337,14 +342,18 @@ actor Library {
         guard pairing.consume(request, on: route, now: .now) else { throw Access.unauthorized }
         let token = secret()
         var next = state
-        next.grants.append(DeviceGrant(
+        let grant = DeviceGrant(
             id: UUID().uuidString,
             tokenHash: digest(Data(token.utf8)),
             deviceName: request.deviceName.trimmingCharacters(in: .whitespacesAndNewlines),
             pairedAt: Date(),
-        ))
+        )
+        next.grants.append(grant)
         try store.save(next)
-        return ReviewPairReceipt(token: token)
+        return ReviewPairReceipt(
+            token: token,
+            generation: ReviewGeneration(service: store.service, device: grant.device),
+        )
     }
 
     func authorize(_ token: String) throws -> DeviceGrant {
@@ -356,6 +365,17 @@ actor Library {
         guard let grant = state.grants.first(where: { $0.tokenHash == hash })
         else { throw Access.unauthorized }
         return grant
+    }
+
+    func closeSubscriptions(grantID: String) {
+        for subscription in subscriptions.values where subscription.grantID == grantID {
+            subscription.continuation.finish()
+        }
+    }
+
+    func subscribe(token: String, generation: ReviewGeneration?) throws -> AsyncStream<Void> {
+        try authorize(token, generation: generation)
+        return try subscribe(token: token)
     }
 
     func subscribe(token: String) throws -> AsyncStream<Void> {
@@ -648,7 +668,7 @@ actor Library {
                     (stale ? "degraded (checkout reconciliation failed, retrying)" : "ready") : "stopped"
                 let route = remote.map { " · Serve \($0.address)" } ?? ""
                 return Data(
-                    "\(status) · build \(ReviewBuild.id) · \(summaries.count) plans · port \(state.port)\(route) · reconciled \(lastRefresh?.ISO8601Format() ?? "never")"
+                    "\(status) · API \(ReviewBuild.id) · \(summaries.count) plans · port \(state.port)\(route) · reconciled \(lastRefresh?.ISO8601Format() ?? "never")"
                         .utf8,
                 )
             case .list:
@@ -683,6 +703,10 @@ actor Library {
                     id: $0.id,
                     deviceName: $0.deviceName,
                     pairedAt: $0.pairedAt.ISO8601Format(),
+                    lastSeen: $0.observation?.lastSeen.ISO8601Format(),
+                    api: $0.observation?.api,
+                    appBuild: $0.observation?.appBuild,
+                    platform: $0.observation?.platform,
                 ) })
             case let .revoke(id):
                 var next = state
@@ -777,4 +801,8 @@ private struct DeviceSummary: Encodable {
     let id: String
     let deviceName: String
     let pairedAt: String
+    let lastSeen: String?
+    let api: String?
+    let appBuild: String?
+    let platform: String?
 }

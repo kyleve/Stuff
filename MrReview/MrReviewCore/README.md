@@ -6,7 +6,7 @@ Call `ReviewSession.open()` once per process. Use the address from the trusted t
 
 A successful exchange grants full owner access. The app stores the returned bearer and validated server together in this device’s Keychain before the first sync. A failed first pull can then resume normally. If the exchange reply is lost or Keychain rejects the save, follow [device recovery](../App/README.md#recovery-and-inspection).
 
-Ephemeral HTTPS and WebSocket sessions refuse redirects. For the exact Tailscale name they use system trust and hostname checks, allowing normal certificate renewal. For loopback they check the leaf against the terminal’s SHA-256 fingerprint and validate it as the sole anchor. Both paths verify the build before accepting a REST result. A mismatched build, denied route or unknown credential preserves queued work. Only a matching service that explicitly confirms revocation retires the pairing. If another checkout took over the same address, restore the original service registration to resume, or copy unsent work before forgetting this pairing.
+Ephemeral HTTPS and WebSocket sessions refuse redirects. For the exact Tailscale name they use system trust and hostname checks, allowing normal certificate renewal. For loopback they check the leaf against the terminal’s SHA-256 fingerprint and validate it as the sole anchor. Both paths require exact API equality before accepting a REST result. Download versions are diagnostic. An API mismatch, denied route or unknown credential preserves queued work. Only a matching service that explicitly confirms revocation retires the pairing. If another checkout took over the same address, restore the original service registration to resume, or copy unsent work before forgetting this pairing.
 
 Use `history(_:)` to list named revisions. The client follows the service’s continuation header with the same history digest and publishes the list after the last page arrives. A damaged archive can return only verified entries with a separate warning. Supply an entry to `read(_:allowOlderCopy:revision:)` and its ID to `image(reviewID:digest:assetID:revision:)` to request that capture. A missing historical body or figure stays unavailable. Only a draft can fall back to an older cached draft.
 
@@ -14,7 +14,15 @@ A displayed draft stays pinned when its inputs change. The service rejects reque
 
 REST owns inventory and cursor recovery. A WebSocket hint schedules another pull. One in-flight pull gathers a complete batch in memory, then commits its inventory and cursor atomically. Interruption replays from the last complete checkpoint. Foreground polling also catches missing hints. After a successful update, removed plans lose their cached bodies and figures. Revocation retires the pairing. An offline device can only learn about revocation on reconnect.
 
-The private SwiftData store excludes cloud backup. It keeps a 128 MiB payload budget for discussions, history, recently saved reads and figures, favoring history and document bodies. Figures load on demand, so a never-opened or evicted figure may be unavailable offline. **Reset Local Data** discards this device’s pairing, drafts, pending sends and cache at next launch. Save important unsynced text first.
+The private SwiftData store excludes cloud backup. It keeps a 128 MiB payload budget for discussions, history, recently saved reads and figures, favoring history and document bodies. Figures load on demand, so a never-opened or evicted figure may be unavailable offline. **Reset Review Data** keeps the pairing. Copy important unsynced work first. Forgetting or confirmed revocation removes pairing and private copies.
+
+## Store replacement
+
+Every authenticated request carries the API version and both store identities. A queue belongs to the credential, service store and device store that created it. Changing a download number leaves that scope intact. A successful pairing stores the starting identities with the credential.
+
+At cold reset, save the proposed replacement device ID in Keychain before clearing anything. Reuse the same predecessor and replacement across interruptions, even a second offline reset. While this change is pending the transport can only ask the mini to acknowledge it. When the mini reports its own reset, use the same exchange without requesting a new device ID.
+
+Invalidate suspended readers and persist the retired scope before contacting the service. A restart can still show copyable text for this credential in Connection while the handshake is pending. Fetch an authorized inventory through a fresh transport and replace the local snapshot. Keep recoverable text separately. Only then advance Keychain and make the new transport available to writers. If a crash separates the store save from Keychain, repeat the handshake and retain text already recovered under the same credential. A reset cannot settle an uncertain GitHub send. Check the original review and delivery status first.
 
 ## Editing offline
 
@@ -24,7 +32,7 @@ The queue has no cache eviction policy. A transport failure keeps the exact oper
 
 Refresh before confirming a batch or sharing a question with Codex. Replay the saved permission and agent ID unchanged after interruption. If the Mac rejects a changed binding, review the question and authorize a new request. Check the linked conversation before resending a copied batch. Treat a stale or offline clearance report as historical.
 
-The reader uses private store format 3. Before changing from an older format, save unsynced work with the old app. Choose **Reset Local Data** in the new app, restart and pair again.
+The reader uses private store format 3. Before changing from an older format, save unsynced work with the old app. Use the [device recovery instructions](../App/README.md#recovery-and-inspection) in the new app.
 
 Run `./test MrReviewCoreTests`. For a transport check, pair a disposable library, open a figure, edit the draft on the Mac and confirm a refresh offer. Stop and restart the service. A different loopback certificate at the same address must fail until paired explicitly.
 

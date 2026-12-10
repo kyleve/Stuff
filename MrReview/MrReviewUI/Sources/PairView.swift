@@ -68,7 +68,7 @@ struct PairView: View {
                         Text(explanation(error))
                     }
                     Divider()
-                    RecoveryActions(inspect: inspect)
+                    RecoveryActions(inspect: inspect, context: .unpaired)
                 }
                 .padding(style.launch.inset)
                 .frame(maxWidth: style.launch.width)
@@ -186,7 +186,7 @@ struct ConnectionSettings: View {
                 if let endpoint = session.endpoint {
                     Section("Full owner access") {
                         Text(verbatim: endpoint.absoluteString).textSelection(.enabled)
-                        ConnectionStatus(session: session)
+                        ConnectionStatus(session: session, showUpdate: false)
                         Text(
                             "Forgetting this Mac removes local data. To revoke this device, run `./mr-review devices` and `./mr-review revoke ID` on the Mac.",
                         )
@@ -198,7 +198,7 @@ struct ConnectionSettings: View {
                         Section(review.title) {
                             Text("\(box.drafts.count) drafts · \(box.pending.count) pending sends")
                             Text(
-                                "Copy or sync anything you want to keep. Forgetting this Mac or resetting the device erases local copies, including unsent work.",
+                                "Copy or sync anything you want to keep. A reset retires pending actions. Forgetting this Mac also removes all local copies.",
                             )
                             SavedReviewText(box: box)
                         }
@@ -207,14 +207,14 @@ struct ConnectionSettings: View {
                 if !session.recoveredText.isEmpty {
                     Section("Recovered text") {
                         Text(
-                            "These private copies came from checkouts that are no longer available. Copy anything you want to keep. Nothing here will be resent.",
+                            "These private copies survived a reset or a change in access. Check the original discussion before sending again. Nothing here will be resent automatically.",
                         )
                         ForEach(
                             session.recoveredText.keys.sorted { $0.uuidString < $1.uuidString },
                             id: \.self,
                         ) { id in
                             if let value = session.recoveredText[id] {
-                                RecoveredCopy(value: value) {
+                                RecoveredCopy(value: value, canDiscard: !session.recovering) {
                                     do { try await session.discardRecoveredText(id) }
                                     catch { problem = explanation(error) }
                                 }
@@ -237,6 +237,7 @@ struct ConnectionSettings: View {
                     }
                 }
                 Button("Forget Mac…", role: .destructive) { confirming = true }
+                    .disabled(session.changingPairing)
                     .confirmationDialog(
                         "Remove pairing, cached reviews, private drafts and pending sends from this device?",
                         isPresented: $confirming,
@@ -252,7 +253,7 @@ struct ConnectionSettings: View {
                 if let problem {
                     Text(problem)
                 }
-                RecoveryActions(inspect: inspect)
+                RecoveryActions(inspect: inspect, context: .connection)
             }
             .task(id: session.pullRefresh) {
                 do { queuedCode = try await session.unsentCodeText() }
@@ -270,6 +271,7 @@ struct ConnectionSettings: View {
 
 private struct RecoveredCopy: View {
     let value: String
+    let canDiscard: Bool
     let discard: () async -> Void
     @State private var confirming = false
 
@@ -278,6 +280,7 @@ private struct RecoveredCopy: View {
             Text(verbatim: value).textSelection(.enabled)
             Button("Copy text") { UIPasteboard.general.string = value }
             Button("Discard…", role: .destructive) { confirming = true }
+                .disabled(!canDiscard)
                 .confirmationDialog(
                     "Discard this local copy?",
                     isPresented: $confirming,

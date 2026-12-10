@@ -16,7 +16,7 @@ extension Library {
                 return CodeExchange(
                     question: entry.question,
                     answer: nil,
-                    issue: "The mini restarted. Ask again to start a new request.",
+                    issue: "The answer was interrupted. Ask again to start a new request.",
                 )
             }
             return entry

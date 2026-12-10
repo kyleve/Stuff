@@ -40,13 +40,21 @@
             _ = plugin?.perform(observe, with: changed as AnyObject)
         }
 
+        var checkAction: (@MainActor @Sendable () -> Void)? {
+            guard plugin != nil, canCheck else { return nil }
+            return { [weak self] in
+                guard let self, self.canCheck else { return }
+                _ = self.plugin?.perform(Self.check)
+            }
+        }
+
         struct MenuItem: View {
             let updates: MacUpdates?
 
             var body: some View {
                 if let updates {
-                    if let plugin = updates.plugin {
-                        Button("Check for Updates…") { _ = plugin.perform(MacUpdates.check) }
+                    if updates.plugin != nil {
+                        Button("Check for Updates…") { updates.checkAction?() }
                             .disabled(!updates.canCheck)
                     } else {
                         Button("Reinstall Mr Review to Restore Updates") {}.disabled(true)

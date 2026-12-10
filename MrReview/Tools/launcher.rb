@@ -63,9 +63,11 @@ module MrReviewLauncher
                                      Except inputs and stop, read private review JSON from stdin
     link Plans/SERIES/PAGE.md [--worktree UUID] [--section ANCHOR] [--revision ID] [--from ID] [--thread ID | --note ID]
                                      Print a verified Mr Review destination
+    audit-0011                       Check a stopped 0011 backup for unresolved GitHub actions
     export-drafts                    Print private draft versions as JSON while stopped
-    reset --confirm [--discard-drafts]
-                                     Erase the private registration while stopped
+    upgrade-api --from OLD_API --confirm  Advance a stopped, compatible registration
+    reset --preview | --confirm
+                                     Clear review progress and preferences while stopped, keeping pairing and private work
 
     FILE must be absolute in a private directory outside the checkout (mktemp -d).
     Use full IDs, comma separated for --order. See the guide for reconciliation.
@@ -156,7 +158,7 @@ module MrReviewLauncher
       end
     when 'pair'
       rest.empty? || rest == ['--local']
-    when 'status', 'list', 'devices', 'export-drafts'
+    when 'status', 'list', 'devices', 'export-drafts', 'audit-0011'
       rest.empty?
     when 'read'
       !rest.first.to_s.empty? && (rest.length == 1 || (rest.length == 3 && rest[1] == '--worktree'))
@@ -198,8 +200,10 @@ module MrReviewLauncher
       end
     when 'link'
       options?(rest, %w[--section --revision --from --thread --note --worktree], [])
+    when 'upgrade-api'
+      rest.length == 3 && rest.first == '--from' && !rest[1].empty? && rest.last == '--confirm'
     when 'reset'
-      rest == ['--confirm'] || rest == %w[--confirm --discard-drafts]
+      rest == ['--confirm'] || rest == ['--preview']
     else
       false
     end

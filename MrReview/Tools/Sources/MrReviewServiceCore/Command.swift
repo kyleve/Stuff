@@ -103,40 +103,43 @@ public enum HostCommand {
                     agent: agent,
                 )
                 return nil
+            case "audit-0011" where args.count == 1:
+                return try installation.auditPreviousRelease()
             case "export-drafts" where args.count == 1:
                 guard let lock = try installation.lock() else {
                     throw HostProblem("Stop the service before exporting private drafts.")
                 }
                 defer { withExtendedLifetime(lock) {} }
+                _ = try installation.open(holding: lock, register: false)
                 let drafts = try Checkpoints.pending(at: installation.store, holding: lock)
                 return try JSONEncoder().encode(drafts)
+            case "upgrade-api":
+                guard args.count == 4, args[1] == "--from", !args[2].isEmpty,
+                      args[3] == "--confirm" else { throw Access.invalid }
+                guard let lock = try installation.lock() else {
+                    throw HostProblem("Stop the service before advancing its API.")
+                }
+                defer { withExtendedLifetime(lock) {} }
+                try installation.upgrade(from: args[2], holding: lock)
+                return Data("Registration now uses API \(ReviewBuild.id).".utf8)
             case "reset":
-                let discard = args == ["reset", "--confirm", "--discard-drafts"]
-                guard discard || args == ["reset", "--confirm"] else {
+                let confirm = args == ["reset", "--confirm"]
+                guard confirm || args == ["reset", "--preview"] else {
                     throw HostProblem(
-                        "Reset discards grants, identity, cache and any private work. Stop the service and use reset --confirm to accept that loss.",
+                        "Inspect reset --preview before clearing review progress and preferences. Pairing and private work stay registered.",
                     )
                 }
                 guard let lock = try installation.lock()
                 else { throw HostProblem("Stop the active owner before resetting.") }
                 defer { withExtendedLifetime(lock) {} }
-                if !discard {
-                    let drafts: [String: [ReviewDraft]]
-                    do { drafts = try Checkpoints.pending(at: installation.store, holding: lock) }
-                    catch {
-                        throw HostProblem(
-                            "Cannot verify private drafts. Preserve the registration and use its matching build to export them, or explicitly reset --confirm --discard-drafts.",
-                        )
-                    }
-                    let count = drafts.values.reduce(0) { $0 + $1.count }
-                    guard count == 0 else {
-                        throw HostProblem(
-                            "\(count) private draft versions remain. Save a private copy with export-drafts before using reset --confirm --discard-drafts.",
-                        )
-                    }
-                }
-                try installation.reset(holding: lock)
-                return Data("Private registration cleared. Restart and pair again.".utf8)
+                let identity = try installation.open(holding: lock, register: false)
+                let report = try Checkpoints.reset(
+                    at: installation.store,
+                    checkout: installation.checkoutIdentity(identity),
+                    confirm: confirm,
+                    holding: lock,
+                )
+                return Data(report.utf8)
             case "status" where args.count == 1: command = .status
             case "list" where args.count == 1: command = .list
             case "devices" where args.count == 1: command = .devices

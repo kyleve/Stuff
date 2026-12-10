@@ -2,7 +2,9 @@
 
 The app, command and Mac service compile the same value types. The root package includes the sources for Apple clients. The standalone package also builds on Linux so document validation stays independent of the app.
 
-Stamp one `ReviewBuild.id` for each coordinated set of artifacts. Change it when producing the next set, including local builds that change the contract. Never derive it from the plan checkout at runtime.
+`ReviewBuild.id` identifies the API contract. Require exact equality on every connection, including reconnects. Advance it when either peer would misinterpret an operation. Independent app releases can share it. Read it from the trusted installation. Each store checks its own format separately.
+
+Pairing returns the service and device store identifiers. Preserve both with the credential. Send them in `X-Mr-Review-Service` and `X-Mr-Review-Device` on ordinary authenticated requests and socket upgrades. After a reset use authenticated `POST /api/generation` to check the service identifier or acknowledge a device replacement. An unanswered replacement must retry with the original two device identifiers. Hold work from a retired store for reconciliation. A fresh authorized read is required before writing again.
 
 `ReviewDestination` parses navigation only. Check the paired service, current device, exact review and page before opening content. Report drift for a live digest. Reject unsupported options until their feature exists. `ReviewPairing` contains a secret and belongs in protected local storage.
 

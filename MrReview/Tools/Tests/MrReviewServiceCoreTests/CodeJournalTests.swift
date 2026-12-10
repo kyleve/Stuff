@@ -106,8 +106,15 @@ private final class ExcerptAgent: AnswerModel {
     }
 }
 
-@Test(.timeLimit(.minutes(1)), arguments: [false, true])
-func privateCodeAnswerChecksTheOriginAgainBeforeDelivery(rebind: Bool) async throws {
+private enum AnswerOutcome: CaseIterable, Sendable {
+    case deliver
+    case rebind
+    case shutdown
+    case revoke
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: AnswerOutcome.allCases)
+private func privateCodeAnswerChecksAuthorityThroughDelivery(outcome: AnswerOutcome) async throws {
     let agent = ExcerptAgent()
     let host = try await RuleFixture(model: agent)
     let target = try await host.read()
@@ -141,20 +148,47 @@ func privateCodeAnswerChecksTheOriginAgainBeforeDelivery(rebind: Bool) async thr
     var calls = agent.calls.stream.makeAsyncIterator()
     _ = try await library.code(pin, operation: .ask(question), token: token)
     let (prompt, reply) = try #require(await calls.next())
-    let task = await library.codeTasks[question.id]
-    if rebind {
-        agent.routeID.withLock { $0 = UUID().uuidString }
+    let running = await library.codeTasks
+    let task = try #require(running[question.id]?.task)
+    let grant = try await library.authorize(token)
+    let replacement = ReviewGenerationRequest(device: grant.device, replacement: UUID())
+    let observation = DeviceObservation(app: nil, platform: nil)
+    // The provider has checked its authorization and the HTTP request ended.
+    // It can still send the excerpt until the task returns.
+    await #expect(throws: Access.unavailable) {
+        try await library.negotiate(token: token, request: replacement, observation: observation)
+    }
+    var shutdown: Task<Void, Never>?
+    switch outcome {
+        case .deliver: break
+        case .rebind: agent.routeID.withLock { $0 = UUID().uuidString }
+        case .shutdown:
+            shutdown = Task { await library.shutdown() }
+            while await !(library.isStopped) {
+                await Task.yield()
+            }
+        case .revoke:
+            _ = try await library.perform(.revoke(grant.id))
     }
     reply.resume(returning: "Only the selected line was available.")
-    await task?.value
+    await task.value
+    await shutdown?.value
     #expect(prompt.contains("Explain this change") && prompt.contains("reader.txt"))
     #expect(!prompt.contains("Unrelated private checkout text"))
-    if !rebind {
+    if outcome == .deliver {
         _ = try await library.code(pin, operation: .ask(question), token: token)
+        let accepted = try await library.negotiate(
+            token: token,
+            request: replacement,
+            observation: observation,
+        )
+        #expect(accepted.device == replacement.replacement)
     }
     let records = try #require(await library.state.code?.values.first)
     #expect(records.questions.count == 1)
-    #expect((records.questions.first?.answer != nil) == !rebind)
+    #expect((records.questions.first?.answer != nil) == (outcome == .deliver))
+    // A stale failure callback cannot write a synthetic error into the journal.
+    #expect((records.questions.first?.issue != nil) == (outcome == .rebind))
     #expect(records.drafts.isEmpty && records.submissions.isEmpty)
     await library.shutdown()
 }

@@ -94,19 +94,46 @@ public struct ReviewPairRequest: Codable, Equatable, Sendable {
     }
 }
 
-public struct ReviewPairReceipt: Codable, Equatable, Sendable {
-    public let token: String
+/// A grant can outlive either store. Carry both identities through a request, including retries.
+public struct ReviewGeneration: Codable, Equatable, Hashable, Sendable {
+    public let service: UUID
+    public let device: UUID
 
-    public init(token: String) {
-        self.token = token
+    public init(service: UUID, device: UUID) {
+        self.service = service
+        self.device = device
     }
 }
 
-/// Keep this credential in the device Keychain. Requiring the new server field also
-/// prevents an older, restricted pairing from being interpreted as an owner session.
+/// A nil replacement asks for the current service generation. A device reset persists
+/// the same predecessor and replacement until the mini acknowledges the transition.
+public struct ReviewGenerationRequest: Codable, Equatable, Sendable {
+    public let device: UUID
+    public let replacement: UUID?
+
+    public init(device: UUID, replacement: UUID? = nil) {
+        self.device = device
+        self.replacement = replacement
+    }
+}
+
+public struct ReviewPairReceipt: Codable, Equatable, Sendable {
+    public let token: String
+    public let generation: ReviewGeneration
+
+    public init(token: String, generation: ReviewGeneration) {
+        self.token = token
+        self.generation = generation
+    }
+}
+
+/// Store this value in Keychain. A credential without its original store identities
+/// cannot authorize replay. Decoding such a credential must fail without erasing it.
 public struct ReviewPairing: Codable, Equatable, Sendable {
     public let server: ReviewServer
     public let token: String
+    public let generation: ReviewGeneration
+    public let pendingDevice: UUID?
 
     public var endpoint: URL {
         server.endpoint
@@ -116,8 +143,15 @@ public struct ReviewPairing: Codable, Equatable, Sendable {
         server.fingerprint
     }
 
-    public init(server: ReviewServer, token: String) {
+    public init(
+        server: ReviewServer,
+        token: String,
+        generation: ReviewGeneration,
+        pendingDevice: UUID? = nil,
+    ) {
         self.server = server
         self.token = token
+        self.generation = generation
+        self.pendingDevice = pendingDevice
     }
 }

@@ -40,7 +40,7 @@ extension DeviceStore {
         try edit(&queue)
         let data = try JSONEncoder().encode(queue)
         if try progressRow(scope)?.bytes != data {
-            try transaction {
+            try transaction(scope: scope) {
                 if let row = try progressRow(scope) {
                     row.bytes = data
                 } else {
@@ -248,7 +248,7 @@ extension ReviewSession {
                     break
                 }
                 switch error as? ReviewClientError {
-                    case .rejected, .differentBuild: throw error
+                    case .rejected, .differentBuild, .replacedStore: throw error
                     case .changed, .unavailable, .superseded, .server(403), .server(400):
                         problem = "This review no longer accepts the saved action. Reopen the current version."
                     default:

@@ -28,6 +28,7 @@ class CommandTest
   def initialize(directory)
     @checkout = File.join(directory, 'data checkout é')
     @logs = []
+    @generations = {}
     alias_path = File.join(directory, 'alias')
     File.symlink(directory, alias_path)
     @env = { 'MR_REVIEW_HOME' => File.join(alias_path, 'private') }
@@ -89,7 +90,7 @@ class CommandTest
     launch_until_ready(*options)
     status = command('status')
     check(status.start_with?('ready'), 'Readiness was published too early')
-    @build = status[/build (\S+)/, 1]
+    @build = status[/API (\S+)/, 1]
   end
 
   def stop(signal = 'TERM')
@@ -115,6 +116,14 @@ class CommandTest
     ssl
   end
 
+  def generation_headers(token)
+    value = @generations[token]
+    return [] unless value
+
+    ["X-Mr-Review-Service: #{value.fetch('service')}", "X-Mr-Review-Device: #{value.fetch('device')}",
+     'X-Mr-Review-App: 1.0 (4)', 'X-Mr-Review-Platform: mac']
+  end
+
   def request(path, status: 200, host: "127.0.0.1:#{@port}", token: @token, build: @build, headers: [], capture: nil, upgrade: false, post: nil, proxy: false, revoked: false)
     connection = proxy ? UNIXSocket.open(@proxy) : socket
     method = post ? 'POST' : 'GET'
@@ -122,6 +131,7 @@ class CommandTest
     fields = ["#{method} #{path} HTTP/1.1", "Host: #{host}", "X-Mr-Review-Build: #{build}", *headers]
     fields.concat(['Content-Type: application/json', "Content-Length: #{data.bytesize}"]) if post
     fields << "Authorization: Bearer #{token}" if token
+    fields.concat(generation_headers(token)) unless path == '/api/generation'
     if upgrade
       key = Base64.strict_encode64(OpenSSL::Random.random_bytes(16))
       fields.concat(['Connection: Upgrade', 'Upgrade: websocket', "Sec-WebSocket-Key: #{key}", 'Sec-WebSocket-Version: 13'])
@@ -148,7 +158,9 @@ class CommandTest
     body = connection.read(Integer(response_headers.fetch('content-length')))
     connection.close
     body = Zlib.gunzip(body) if response_headers['content-encoding'] == 'gzip'
-    response_headers['content-type'] == 'image/png' ? body : JSON.parse(body)
+    result = response_headers['content-type'] == 'image/png' ? body : JSON.parse(body)
+    @generations[result.fetch('token')] = result.fetch('generation') if path == '/api/pair' && actual == 200
+    result
   end
 
   def offer(*options, wrapper: false)
@@ -336,7 +348,7 @@ class CommandTest
     UNIXSocket.open(sockets.find { |path| File.socket?(path) }) do |ipc|
       ipc.write(JSON.generate(build: 'wrong', command: { status: {} }))
       ipc.close_write
-      check(ipc.read.include?('Build mismatch'), 'Forwarded build mismatch accepted')
+      check(ipc.read.include?('API mismatch'), 'Forwarded build mismatch accepted')
     end
     command('serve', success: false)
     command('reset', '--confirm', success: false)
@@ -456,8 +468,19 @@ class CommandTest
     original_build = File.binread(stamp)
     File.write(stamp, 'other-build')
     command('status', success: false)
-    command('reset', success: false)
-    File.binwrite(stamp, original_build)
+    command('reset', '--confirm', success: false)
+    command('upgrade-api', '--from', original_build, '--confirm', success: false)
+    check(File.binread(stamp) == 'other-build', 'Mismatched API changed the stamp')
+    ['other-build', 'mr-review-0011', 'mr-review-9999'].each do |incompatible|
+      File.write(stamp, incompatible)
+      command('upgrade-api', '--from', incompatible, '--confirm', success: false)
+      check(File.binread(stamp) == incompatible, 'Unknown, legacy or newer API was overwritten')
+    end
+    # 0013 is the first reusable registration. This also tests a retry after
+    # the stamp was written but the release command missed the acknowledgement.
+    File.write(stamp, 'mr-review-0013')
+    command('upgrade-api', '--from', 'mr-review-0013', '--confirm', wrapper: true)
+    check(File.binread(stamp) == original_build, 'Explicit API upgrade failed')
     start
     request('/api/sync', status: 401, revoked: true)
     request('/api/pair', token: nil, post: { code: abandoned['code'], deviceName: 'Mac' }, status: 401)
@@ -491,15 +514,23 @@ class CommandTest
       check([@token, PLAN, 'Private fixture', @checkout].none? { |value| File.read(log).include?(value) }, 'Private log output')
     end
     pause = JSON.parse(command('maintenance', 'pause', "Plans/#{PLAN}")).fetch('pauseID')
+    old_generation = @generations.fetch(sibling)
+    old_reviews = JSON.parse(command('list'))
     command('reset', '--confirm')
     check(File.read(@draft) == "# Revised\n", 'Reset damaged the checkout')
     start
-    previous = @pin
-    replacement = pair('After reset')
-    check(previous != @pin, 'Reset reused identity')
-    request('/api/sync', status: 401, token: sibling)
-    request('/api/sync', status: 401, token: @token)
-    check(request('/api/sync', token: replacement)['reviews'].none? { |r| r['id'] == first['id'] }, 'Reused retired link')
+    replacement = sibling
+    capture = {}
+    request('/api/sync', token: sibling, status: 409, capture: capture)
+    check(capture['x-mr-review-reset'] == '1', 'Reset lacked a generation warning')
+    request('/api/events', token: sibling, upgrade: true, status: 400)
+    request('/api/sync', status: 401, token: @token, revoked: true)
+    current = request('/api/generation', token: sibling, post: { device: old_generation['device'] })
+    check(current['device'] == old_generation['device'] && current['service'] != old_generation['service'], 'Wrong store replaced')
+    @generations[sibling] = current
+    restored = request('/api/sync', token: sibling)['reviews']
+    check(restored.map { |r| r['id'] } == old_reviews.map { |r| r['id'] }, 'Reset changed registration IDs')
+    check(restored.none? { |r| r['id'] == first['id'] }, 'Reused retired link')
     paused = JSON.parse(command('maintenance', 'status', "Plans/#{PLAN}"))
     check(paused['paused'] && paused['pauseID'] == pause, 'Reset silently resumed a partial repair')
     listing = request('/api/sync', token: replacement).fetch('reviews').find { |row| row['series'] == PLAN }

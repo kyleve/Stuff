@@ -164,7 +164,7 @@ extension Library {
         }
         guard let (id, job) = candidates.min(by: { $0.1.queuedAt < $1.1.queuedAt }) else { return }
         let task = Task { await runAnswer(job, id: id) }
-        runningAnswer = RunningAnswer(replyID: job.replyID, task: task)
+        runningAnswer = RunningAnswer(replyID: job.replyID, grantID: job.grantID, task: task)
     }
 
     private func checkpoint(_ job: AnswerPermission, id: String) throws {
@@ -263,5 +263,6 @@ extension Library {
 
 struct RunningAnswer {
     let replyID: String
+    let grantID: String
     let task: Task<Void, Never>
 }

@@ -625,3 +625,64 @@ private enum PageCase: CaseIterable {
     #expect(Library.deliveryLane(source, 17) != Library.deliveryLane(restored, 18))
     #expect(Library.codeKey(source.source, 17) != Library.codeKey(replacement, 17))
 }
+
+@Test func leavingAnOldRegistrationCannotBypassAnUncertainGitHubAction() throws {
+    let ledger = try Ledger()
+    let initial = thread([message("first", "Question", state: "SUBMITTED")])
+    let preview = try ledger.client.preview(
+        source: source,
+        review: review,
+        feedback: feedback(threads: [initial]),
+        drafts: [draft(reply: "thread")],
+    )
+    var submission = CodeSubmission(id: UUID(), preview: preview)
+    submission.stage = .uncertain
+    submission.outstanding = .create
+    var journal = CodeJournal()
+    journal.submissions = [submission]
+    func audit(_ journal: CodeJournal) throws -> String {
+        try PreviousRelease(checkout: "fixture", drafts: [:], code: ["retired": journal]).report()
+    }
+    #expect(throws: HostProblem.self) { try audit(journal) }
+    journal.submissions = []
+    var action = CodeThreadAction(id: UUID(), scope: scope(), thread: initial, resolve: true)
+    action.stage = .uncertain
+    journal.actions = [action]
+    #expect(throws: HostProblem.self) { try audit(journal) }
+    action.stage = .observed
+    journal.actions = [action]
+    #expect(try audit(journal).contains("No unresolved GitHub actions"))
+}
+
+@Test func reviewResetPreservesTheOriginalGitHubDeliveryHold() throws {
+    let ledger = try Ledger()
+    let preview = try ledger.client.preview(
+        source: source,
+        review: review,
+        feedback: feedback(threads: [thread([message("first", "Question", state: "SUBMITTED")])]),
+        drafts: [draft(reply: "thread")],
+    )
+    var submission = CodeSubmission(id: UUID(), preview: preview)
+    submission.stage = .uncertain
+    submission.outstanding = .create
+    var journal = CodeJournal()
+    journal.submissions = [submission]
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let installation = Installation(checkout: root, parent: root.appending(path: "private"))
+    let lock = try #require(try installation.lock())
+    try Installation.secureDirectory(installation.generation)
+    let url = installation.store
+    do {
+        let store = try Checkpoints(url: url, checkout: "checkout", createIfMissing: true)
+        var next = store.current
+        next.code = ["retired": journal]
+        try store.save(next)
+    }
+    _ = try Checkpoints.reset(at: url, checkout: "checkout", confirm: true, holding: lock)
+    let reopened = try Checkpoints(url: url, checkout: "checkout")
+    #expect(reopened.current.code == ["retired": journal])
+    #expect(throws: HostProblem.self) {
+        try PreviousRelease(checkout: "checkout", drafts: [:], code: reopened.current.code).report()
+    }
+}

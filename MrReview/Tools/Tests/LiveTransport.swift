@@ -159,6 +159,7 @@ private enum LiveTransport {
                 fingerprint: String(repeating: "0", count: 64),
             ),
             token: pairing.token,
+            generation: pairing.generation,
         ))
         do {
             _ = try await wrong.changes(since: nil)

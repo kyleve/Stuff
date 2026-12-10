@@ -22,7 +22,7 @@ struct ReadResponse {
             // The continuation is part of the representation, even on empty pages.
             let tag = "W/\"" + digest(bytes) + "-" + digest(Data((next ?? "").utf8)) + "\""
             headers[.cacheControl] = "private, no-cache"
-            headers[.vary] = "Authorization, Accept-Encoding, X-Mr-Review-Build"
+            headers[.vary] = "Authorization, Accept-Encoding, X-Mr-Review-Build, X-Mr-Review-Service, X-Mr-Review-Device"
             headers[HTTPField.Name("ETag")!] = tag
             if let validators = request.headerFields[.ifNoneMatch],
                validators.split(separator: ",").contains(where: {

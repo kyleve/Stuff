@@ -15,8 +15,15 @@ public final class ReviewSession {
     }
 
     struct Grant: Sendable {
-        let endpoint: URL
-        let scope: String
+        let pairing: ReviewPairing
+        var endpoint: URL {
+            pairing.endpoint
+        }
+
+        var scope: String {
+            pairing.scope
+        }
+
         let transport: any ReviewTransport
     }
 
@@ -31,6 +38,13 @@ public final class ReviewSession {
     private let redeem: Redeem
     private let connect: @Sendable (ReviewPairing) -> any ReviewTransport
     private(set) var grant: Grant?
+    // A suspended credential may retry the handshake, but no reader or
+    // writer can use it to reopen work under the retired generation.
+    private var suspended: Grant?
+    public var recovering: Bool {
+        suspended != nil
+    }
+
     private var library = Library()
     var queues: [String: ReviewOutbox] = [:]
     public private(set) var connection = Connection.unpaired
@@ -63,11 +77,11 @@ public final class ReviewSession {
     @ObservationIgnored let fileReads = SharedReads<PullRowKey, PullPayload>()
     public private(set) var changingPairing = false
     public var paired: Bool {
-        grant != nil
+        grant != nil || recovering
     }
 
     public var endpoint: URL? {
-        grant?.endpoint
+        (grant ?? suspended)?.endpoint
     }
 
     public var reviews: [ReviewSummary] {
@@ -103,10 +117,22 @@ public final class ReviewSession {
     }
 
     public static func open() async throws -> ReviewSession {
+        // Keychain can survive removing the app or its private directory. Never
+        // silently reuse the previous device identity for a newly created store.
+        let vault = KeychainVault()
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: ReviewStorage.storeURL.path)
+        } catch let error as CocoaError
+            where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile
+        {
+            if let saved = try vault.load(), saved.pendingDevice == nil {
+                try vault.replace(with: saved.preparingReset())
+            }
+        }
         let store = try await openStore()
         let session = ReviewSession(
             store: store,
-            vault: KeychainVault(),
+            vault: vault,
             redeem: PairedTransport.redeem(server:request:),
             connect: { PairedTransport($0) },
         )
@@ -121,6 +147,12 @@ public final class ReviewSession {
 
     func restore() async throws {
         guard let saved = try vault.load() else { return }
+        if try await store.needsRecovery(saved) {
+            suspended = Grant(pairing: saved, transport: connect(saved))
+            recoveredText = try await store.suspend(saved)
+            connection = .checking
+            return
+        }
         library = try await store.load(scope: saved.scope)
         queues = try await store.queues(scope: saved.scope)
         let inbox = try await store.inboxQueue(saved.scope)
@@ -136,7 +168,7 @@ public final class ReviewSession {
         }
         // A malformed disposable listing must not prevent pairing recovery.
         savedListings = await (try? store.savedListings(scope: saved.scope)) ?? []
-        grant = Grant(endpoint: saved.endpoint, scope: saved.scope, transport: connect(saved))
+        grant = Grant(pairing: saved, transport: connect(saved))
         connection = .checking
     }
 
@@ -153,8 +185,7 @@ public final class ReviewSession {
             // the first pull so a dropped connection can resume without pairing again.
             try vault.replace(with: pairing)
             grant = Grant(
-                endpoint: pairing.endpoint,
-                scope: pairing.scope,
+                pairing: pairing,
                 transport: connect(pairing),
             )
             generation = UUID()
@@ -171,15 +202,17 @@ public final class ReviewSession {
         guard !changingPairing else { throw ReviewClientError.superseded }
         changingPairing = true
         defer { changingPairing = false }
+        let scope = (grant ?? suspended)?.scope
         retire()
         do { try vault.replace(with: nil) }
         catch {
             // Even if Keychain is locked, a revoked grant must not reopen
             // private bytes from the previous checkpoint at cold launch.
-            try await store.clear()
+            try await store.clear(retiring: scope)
             throw error
         }
-        try await store.clear()
+        ReviewStorage.cancelScheduledReset()
+        try await store.clear(retiring: scope)
     }
 
     public func setActive(_ value: Bool) {
@@ -223,6 +256,7 @@ public final class ReviewSession {
         savedListings = []
         pullRefresh = UUID()
         grant = nil
+        suspended = nil
         library = Library()
         queues.removeAll()
         connection = .unpaired
@@ -239,15 +273,21 @@ public final class ReviewSession {
         observing = nil
     }
 
-    private func startIfNeeded() {
-        guard active, let grant, polling == nil else { return }
+    private func startIfNeeded(afterFailure: Bool = false) {
+        // Foregrounding during recovery would start polling without a socket.
+        // Let the handshake finish and start both against the replacement.
+        guard active, paired, polling == nil, !(recovering && changingPairing) else { return }
         let epoch = generation
         polling = Task { [weak self] in
+            if afterFailure {
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            }
             while !Task.isCancelled, self?.generation == epoch {
                 await self?.checkForChanges()
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
+        guard let grant else { return }
         observing = Task { [weak self] in
             var delay = 1
             while !Task.isCancelled, self?.generation == epoch {
@@ -278,7 +318,7 @@ public final class ReviewSession {
     }
 
     func checkForChanges() async {
-        guard let grant else { return }
+        guard !changingPairing, let grant = grant ?? suspended else { return }
         if let pulling {
             needsAnotherPull = true
             await pulling.value
@@ -291,12 +331,23 @@ public final class ReviewSession {
                     pulling = nil
                 }
             }
+            guard generation == epoch else { return }
+            if recovering {
+                await replaceStores(grant)
+                return
+            }
             repeat {
                 needsAnotherPull = false
                 do {
                     let scan = requestedScan
                     requestedScan = false
-                    try await reconcile(grant, epoch: epoch, scan: scan)
+                    do {
+                        try await reconcile(grant, epoch: epoch, scan: scan)
+                    } catch ReviewClientError.replacedStore {
+                        guard generation == epoch else { return }
+                        await replaceStores(grant)
+                        return
+                    }
                     guard generation == epoch else { return }
                     connection = .current
                 } catch {
@@ -307,6 +358,72 @@ public final class ReviewSession {
         }
         pulling = task
         await task.value
+    }
+
+    /// Only a confirmed reset (or this device's saved replacement request)
+    /// enters here. A mismatch, unknown token or transport failure leaves all
+    /// queues alone. Fetch through a separate transport so cached 304 bodies
+    /// from the previous store cannot enter the new inventory.
+    private func replaceStores(_ previous: Grant) async {
+        guard !changingPairing else { return }
+        changingPairing = true
+        let original = previous.pairing
+        let copies = recoveredText
+
+        // Retire before the first suspension. Even a completed inbox save may
+        // still be waiting to publish on the main actor. Detach the current pull
+        // so retirement cannot cancel its own replacement handshake.
+        if recovering {
+            stopObservers()
+        } else {
+            pulling = nil
+            retire()
+            suspended = previous
+            recoveredText = copies
+        }
+        connection = .checking
+        let transition = generation
+        do {
+            let text = try await store.suspend(original)
+            guard generation == transition else { throw ReviewClientError.superseded }
+            // Keep expanded copies stable during background retries.
+            if recoveredText.values.sorted() != text.values.sorted() {
+                recoveredText = text
+            }
+            let replacement = try await previous.transport.recoverGeneration()
+            guard replacement.device == (original.pendingDevice ?? original.generation.device),
+                  replacement != original.generation
+            else { throw ReviewClientError.invalidResponse }
+            guard generation == transition else { throw ReviewClientError.superseded }
+            let pairing = ReviewPairing(
+                server: original.server,
+                token: original.token,
+                generation: replacement,
+            )
+            let next = Grant(pairing: pairing, transport: connect(pairing))
+            let snapshot = try await Self.collect(Library(), from: next.transport, scan: true)
+            guard generation == transition else { throw ReviewClientError.superseded }
+            let recovered = try await store.replace(
+                previous: original,
+                pairing: pairing,
+                snapshot: snapshot,
+            )
+            guard generation == transition else { throw ReviewClientError.superseded }
+            try vault.replace(with: pairing)
+            recoveredText = recovered
+            library = snapshot
+            suspended = nil
+            grant = next
+            notices?.attach(self)
+            connection = .checking
+            changingPairing = false
+            startIfNeeded()
+        } catch {
+            changingPairing = false
+            guard generation == transition else { return }
+            await handle(error)
+            startIfNeeded(afterFailure: true)
+        }
     }
 
     /// Sample before reading. A change during any await remains visible on
@@ -368,7 +485,7 @@ public final class ReviewSession {
                 guard generation == epoch else { throw ReviewClientError.superseded }
                 if let client = error as? ReviewClientError {
                     switch client {
-                        case .rejected, .differentBuild: throw client
+                        case .rejected, .differentBuild, .replacedStore: throw client
                         default: break
                     }
                 }

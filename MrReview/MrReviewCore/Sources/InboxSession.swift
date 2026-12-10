@@ -50,7 +50,7 @@ extension DeviceStore {
         if try inboxRow(scope)?.bytes == data {
             return queue
         }
-        try transaction {
+        try transaction(scope: scope) {
             if let row = try inboxRow(scope) {
                 row.bytes = data
             } else {

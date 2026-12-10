@@ -21,6 +21,7 @@ class DiscussionTransport < CommandTest
     send_both
     check_agent_access
     switch_branches
+    replace_during_upload
     revoke_during_upload
     recover_private_work
     puts 'Mr Review discussion and draft checks passed.'
@@ -161,12 +162,46 @@ class DiscussionTransport < CommandTest
     end
   end
 
+  def replace_during_upload
+    stream = request('/api/events', token: @phone, upgrade: true, status: 101)
+    hint(stream)
+    socket = self.socket
+    body = JSON.generate(save(draft('Late send after phone reset')))
+    headers = ["POST #{@drafts} HTTP/1.1", "Host: 127.0.0.1:#{@port}", "X-Mr-Review-Build: #{@build}",
+               *generation_headers(@phone), "Authorization: Bearer #{@phone}", 'Content-Type: application/json',
+               'Connection: close', "Content-Length: #{body.bytesize}"]
+    socket.write(headers.join("\r\n") + "\r\n\r\n" + body[0, 1])
+    old = @generations.fetch(@phone)
+    change = { device: old.fetch('device'), replacement: SecureRandom.uuid }
+    updated = request('/api/generation', token: @phone, post: change)
+    check(updated['service'] == old['service'], 'Phone reset changed the service')
+    frame = Timeout.timeout(5) { stream.read(2) }
+    check(frame.nil? || frame.getbyte(0) == 136, 'Old phone stream survived replacement')
+    socket.write(body[1..])
+    check(socket.gets.to_s.include?('409'), 'Accepted stale upload')
+    request('/api/changes', status: 409, token: @phone)
+    request('/api/sync', token: @desktop)
+    stop
+    start
+    check(request('/api/generation', token: @phone, post: change) == updated, 'Lost acknowledgement after restart')
+    request('/api/generation', token: @phone, post: change.merge(device: SecureRandom.uuid), status: 409)
+    request('/api/generation', token: @phone, post: { device: updated['device'], replacement: old['device'] }, status: 409)
+    @generations[@phone] = updated
+    check(request(@drafts, token: @phone).empty?, 'Stale draft survived')
+    device = JSON.parse(command('devices')).first
+    check(device['lastSeen'] && device['api'] == @build && device['platform'] == 'mac' && device['appBuild'] == '1.0 (4)',
+          'Missing last authenticated release')
+  ensure
+    socket&.close
+    stream&.close
+  end
+
   def revoke_during_upload
     grant = JSON.parse(command('devices')).last
     socket = self.socket
     body = JSON.generate(save(draft('Revoked before body completed')))
     headers = ["POST #{@drafts} HTTP/1.1", "Host: 127.0.0.1:#{@port}", "X-Mr-Review-Build: #{@build}",
-               "Authorization: Bearer #{@desktop}", 'Content-Type: application/json',
+               *generation_headers(@desktop), "Authorization: Bearer #{@desktop}", 'Content-Type: application/json',
                'Connection: close', "Content-Length: #{body.bytesize}"]
     socket.write(headers.join("\r\n") + "\r\n\r\n" + body[0, 1])
     command('revoke', grant.fetch('id'))
@@ -182,10 +217,16 @@ class DiscussionTransport < CommandTest
     pending = draft('Still unsent')
     request(@drafts, token: @phone, post: save(pending))
     stop
-    command('reset', '--confirm', success: false)
+    preview = command('reset', '--preview')
+    check(preview.include?('1 plan drafts'), 'Preview missed private drafts')
     exported = JSON.parse(command('export-drafts'))
     check(exported[@review['id']] == [pending], 'Reset lost private work')
-    command('reset', '--confirm', '--discard-drafts')
+    command('reset', '--confirm')
+    check(JSON.parse(command('export-drafts')) == exported, 'Reset erased a protected draft')
+    start
+    request(@drafts, token: @phone, post: save(pending), status: 409)
+    @generations[@phone] = request('/api/generation', token: @phone, post: { device: @generations[@phone]['device'] })
+    check(request(@drafts, token: @phone) == [pending], 'Existing pairing or draft failed after reset')
     check(!File.exist?(@marker), 'Untrusted checkout executed')
   end
 end

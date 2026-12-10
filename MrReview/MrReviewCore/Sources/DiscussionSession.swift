@@ -175,7 +175,9 @@ extension ReviewSession {
                 if let issue = error as? ReviewClientError {
                     // The whole connection changed after the inventory pull.
                     // Stop draining other plans and let refresh report the cause.
-                    if issue == .rejected || issue == .server(401) || issue == .server(403) {
+                    if issue == .replacedStore || issue == .rejected || issue == .server(401) ||
+                        issue == .server(403)
+                    {
                         throw issue
                     }
                     if case .differentBuild = issue {

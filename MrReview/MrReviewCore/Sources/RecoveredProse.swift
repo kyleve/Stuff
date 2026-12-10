@@ -17,29 +17,38 @@ final class RecoveredProse {
 
 extension ReviewOutbox {
     var recoverable: [String] {
+        recoverable(includeDestination: false)
+    }
+
+    func recoverable(includeDestination: Bool) -> [String] {
         var saved = [String]()
         func add(_ text: String?) {
             guard let text,!text.isEmpty,!saved.contains(text) else { return }
             saved.append(text)
         }
-        func recover(_ draft: ReviewDraft) {
-            if let fields = try? JSONSerialization
+        func prose(_ draft: ReviewDraft) -> String? {
+            let text: String? = if let fields = try? JSONSerialization
                 .jsonObject(with: draft.payload) as? [String: Any]
             {
-                // The composer stores its editable fields beside remote placement
-                // metadata. Only take the author's text from that envelope.
-                add(["title", "body", "reason"].compactMap { fields[$0] as? String }
-                    .filter { !$0.isEmpty }.joined(separator: "\n"))
+                // Only keep editable fields. An excerpt can contain remote source.
+                ["title", "body", "source", "reason"].compactMap { fields[$0] as? String }
+                    .filter { !$0.isEmpty }.joined(separator: "\n")
             } else {
-                add(String(data: draft.payload, encoding: .utf8))
+                String(data: draft.payload, encoding: .utf8)
             }
+            guard let text, !text.isEmpty else { return nil }
+            if includeDestination, let target = draft.destination, !target.isEmpty {
+                return target + "\n" + text
+            }
+            return text
         }
         for draft in drafts where localVersionIDs.contains(draft.versionID) {
-            recover(draft)
+            add(prose(draft))
         }
         for send in sends {
-            if let draft = send.draft {
-                recover(draft)
+            if let draft = send.draft, let text = prose(draft) {
+                add(text)
+                continue
             }
             switch send.mutation.action {
                 case let .post(_, body, _, _, _, _, _), let .reply(_, _, _, _, body), let .evidence(
@@ -48,7 +57,8 @@ extension ReviewOutbox {
                     body,
                     _,
                 ): add(body)
-                case let .guide(_, body, _, _, _, _, _, _, reason): add(body); add(reason)
+                case let .guide(_, body, _, _, source, _, _, _, reason):
+                    add([body, source, reason].compactMap(\.self).joined(separator: "\n"))
                 case let .reconcile(_, _, reason), let .adopt(_, _, reason), let .decline(
                     _,
                     _,
@@ -66,7 +76,7 @@ extension DeviceStore {
         let rows = try modelContext
             .fetch(FetchDescriptor<RecoveredProse>(predicate: #Predicate { $0.scope == scope }))
         if let discard, let row = rows.first(where: { $0.id == discard }) {
-            try transaction { modelContext.delete(row) }
+            try transaction(scope: scope) { modelContext.delete(row) }
         }
         return Dictionary(uniqueKeysWithValues: rows.filter { $0.id != discard }.map { (
             $0.id,
