@@ -30,6 +30,43 @@ extension PullRead {
     }
 }
 
+@Test func inboxKeepsASnoozeMadeBeforeTheFirstDiscussionCheck() async throws {
+    let host = try await RuleFixture()
+    let library = host.library
+    let listing = try #require(await library.pullCatalog(token: host.token).first)
+    let summary = try #require(listing.pulls.first)
+    let source = listing.repository
+    let key = Library.codeKey(source, summary.id.number)
+    // Reproduce the Ready identity shipped before Home waited for a first
+    // discussion. No inventory or feedback has reached this installation.
+    var projection = InboxProjection()
+    projection.facts = try [InboxFact(
+        key: [key, "ready"],
+        version: inboxDigest([inboxDigest(summary), "-1"]),
+        section: .ready,
+        source: source.name,
+        title: summary.title,
+        reason: "Inventory uninspected",
+        target: .pull(summary.id, registration: source.registration),
+    )]
+    var cache = InboxState()
+    try projection.ordered(activity: &cache.activity, now: .now)
+    let ready = try #require(projection.facts.first)
+    let change = InboxChange(
+        rowID: ready.id,
+        version: ready.version,
+        expected: nil,
+        due: .distantFuture,
+    )
+    try cache.choices.save(change, rows: projection.facts)
+    projection.facts = try await library.facts(listing, cached: cache)
+    try projection.ordered(activity: &cache.activity, now: .now)
+    let page = try projection.page(choices: cache.choices, after: nil, now: .now)
+    let row = try #require(page.rows.first { $0.id == ready.id })
+    #expect(row.section == .snoozed && row.due == change.due && row.version == ready.version)
+    await library.shutdown()
+}
+
 @Test func inboxListingOutagePreservesTheVerifiedCountAndReminder() async throws {
     let host = try await RuleFixture()
     let library = host.library

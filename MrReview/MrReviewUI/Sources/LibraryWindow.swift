@@ -92,7 +92,6 @@ struct LibraryWindow: View {
     @State private var all = false
     @State private var query = ""
     @State private var pullFailure: String?
-    @State private var refreshed: Date?
     private var authorized: [PullListing] {
         session.savedListings
             .filter { session.pullRegistrations?.contains($0.repository.registration) == true }
@@ -140,7 +139,6 @@ struct LibraryWindow: View {
             // checkout even when that checkout contributed no visible row.
             home = InboxModel()
             pullFailure = nil
-            refreshed = nil
             navigation.retireInbox(
                 plans: Set(session.reviews.map(\.id)),
                 registrations: session.pullRegistrations ?? [],
@@ -190,66 +188,64 @@ struct LibraryWindow: View {
         navigation.open(delivery.target, session: session)
     }
 
+    private var sync: InboxStatus {
+        let problems = [home.problem, session.inboxFailure.map { explanation($0) }, pullFailure]
+            .compactMap(\.self) + authorized.compactMap { listing in
+                listing.issue.map { "\(listing.repository.name) · \($0)" }
+            }
+        return InboxStatus(
+            connection: session.connection,
+            showingSaved: session.showingSavedInbox,
+            page: session.inboxPage,
+            problems: problems,
+        )
+    }
+
     private var library: some View {
-        ReviewSplit(columns: columns, navigation: navigation) {
+        let status = sync
+        return ReviewSplit(columns: columns, navigation: navigation) {
             List(selection: $navigation.selection) {
                 Picker("Browse", selection: $all) {
                     Text("Home").tag(false)
                     Text("All reviews").tag(true)
                 }.pickerStyle(.segmented)
-                ConnectionStatus(session: session)
                 if !session.recoveredText.isEmpty {
                     Button("Check recovered text in Connection") { navigation.settings = true }
                 }
                 if !all {
-                    HomeInbox(session: session, model: home, query: query, open: { row in
-                        let previous = navigation.opening
-                        navigation.open(row.target, session: session)
-                        if previous != navigation.opening {
-                            navigation.inboxRowID = row.id
-                        }
-                    }, outbox: { id, association in navigation.showOutbox(
-                        id,
-                        association: association,
-                    ) }, all: { query = ""; all = true })
+                    HomeInbox(
+                        session: session,
+                        model: home,
+                        query: query,
+                        reviews: reviews,
+                        status: status,
+                        open: { row in
+                            let previous = navigation.opening
+                            navigation.open(row.target, session: session)
+                            if previous != navigation.opening {
+                                navigation.inboxRowID = row.id
+                            }
+                        },
+                        outbox: { id, association in navigation.showOutbox(
+                            id,
+                            association: association,
+                        ) },
+                    )
                 } else {
-                    if let pullFailure {
-                        Text(pullFailure).font(.caption)
-                    }
-                    if let refreshed, !authorized.isEmpty {
-                        Text("Last pull request check \(refreshed.formatted())").font(.caption)
-                    }
                     ForEach(authorized, id: \.repository.registration) { listing in
                         PullSection(listing: listing, query: query)
                     }
-                    Section("Plans") {
-                        ForEach(reviews) { review in
-                            NavigationLink(value: LibrarySelection.plan(review.id)) {
-                                Label {
-                                    VStack(alignment: .leading) {
-                                        Text(review.title).font(.body.weight(.medium))
-                                        Text(review.series).font(.caption)
-                                            .foregroundStyle(.secondary)
-                                        if let issue = review.issue {
-                                            Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                                .font(.caption)
-                                        }
-                                        if let issue = review.historyIssue {
-                                            Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                                .font(.caption)
-                                        }
-                                    }
-                                } icon: { Image(systemSymbol: .docText) }
-                            }
-                        }
-                        if reviews.isEmpty, session.checked != nil {
-                            Text(query
-                                .isEmpty ? "No plans found." : "No matching plans.")
-                        }
-                    }
+                    SidebarPlans(reviews: reviews, query: query, checked: session.checked != nil)
                 }
             }
             .listStyle(.sidebar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                InboxFooter(status: status) {
+                    home.problem = nil
+                    Task { await session.refresh() }
+                }
+                .id(session.inboxAccess)
+            }
             .navigationTitle(all ? "All reviews" : "Inbox")
             .searchable(text: $query, prompt: "Find a plan or pull request")
             .refreshable { await session.refresh() }
@@ -295,7 +291,6 @@ struct LibraryWindow: View {
             do {
                 _ = try await session.pullListings()
                 guard !Task.isCancelled, access == session.inboxAccess else { return }
-                refreshed = Date()
                 pullFailure = nil
             } catch {
                 if !Task.isCancelled, access == session.inboxAccess {
@@ -353,9 +348,6 @@ private struct PullSection: View {
     let query: String
     var body: some View {
         Section(listing.repository.name) {
-            if let issue = listing.issue {
-                Text(issue).font(.caption)
-            }
             ForEach(listing.pulls.filter(matches)) { pull in
                 NavigationLink(value: LibrarySelection.pull(pull.id)) {
                     Label {

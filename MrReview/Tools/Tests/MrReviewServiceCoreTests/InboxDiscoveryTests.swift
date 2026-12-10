@@ -46,14 +46,21 @@ func inboxDiscoversDraftsWithoutAPatchAndRechecksEditedRepliesBeforeSnoozing() a
     let token = fixture.token
     let initial = try await library.inbox(.read(after: nil), token: token)
     #expect(initial.baselinePending)
-    #expect(initial.rows
-        .contains { $0.section == .ready && $0.reason.contains("Draft") && $0.remaining == nil })
+    #expect(initial.refreshing == true)
+    #expect(initial.issues.isEmpty)
+    #expect(initial.rows.contains { $0.section == .ready && $0.title == "Example" })
+    #expect(!initial.rows.contains { $0.section == .ready && $0.title == "PR 2" })
     await library.inboxTask?.value
     let received = try await library.inbox(.read(after: nil), token: token)
     #expect(!received.baselinePending)
+    #expect(received.refreshing == false)
+    #expect(received.rows
+        .contains { $0.section == .ready && $0.reason.contains("Draft") && $0.remaining == nil })
     let reply = try #require(received.rows.first { $0.section == .owner })
     let alert = try #require(reply.alert)
+    let before = try await library.versions(token: token)
     #expect(try await library.verifyAlert(alert.id, token: token).target == reply.target)
+    #expect(try await library.versions(token: token) == before)
     source.withLock { $0 = "edited" }
     await #expect(throws: Access.stale) { try await library.verifyAlert(alert.id, token: token) }
     let old = InboxChange(

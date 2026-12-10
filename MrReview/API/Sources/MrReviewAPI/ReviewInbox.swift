@@ -130,6 +130,9 @@ public struct InboxPage: Codable, Hashable, Sendable {
     public let baselinePending: Bool
     public let pendingDiscussions: [PullID]
     public let emptySelection: Bool
+    /// Earlier 0013 servers and saved pages omit this signal. Pending discussions
+    /// alone can include failed checks even after a refresh finishes.
+    public let refreshing: Bool?
     public init(
         revision: String,
         next: String?,
@@ -139,6 +142,7 @@ public struct InboxPage: Codable, Hashable, Sendable {
         emptySelection: Bool,
         baselinePending: Bool = false,
         pendingDiscussions: [PullID] = [],
+        refreshing: Bool? = nil,
     ) {
         self.revision = revision
         self.next = next
@@ -148,6 +152,7 @@ public struct InboxPage: Codable, Hashable, Sendable {
         self.emptySelection = emptySelection
         self.baselinePending = baselinePending
         self.pendingDiscussions = pendingDiscussions
+        self.refreshing = refreshing
     }
 }
 

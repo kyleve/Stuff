@@ -92,6 +92,7 @@ extension Library {
             return sources.contains { Self.codeKey($0, number) == key }
         }
         expiredDiscussions.formIntersection(inbox.details.keys)
+        deferredInboxDetails = deferredInboxDetails.filter { inbox.details[$0.key] != nil }
         var projection = InboxProjection()
         projection.emptySelection = plans.ids.isEmpty && sources.isEmpty
         projection.facts = plans.facts
@@ -146,6 +147,12 @@ extension Library {
                 try inbox.choices.save(value, rows: projection.facts)
                 after = nil
         }
+        if let retryInboxAfter, now < retryInboxAfter, !probes.isEmpty {
+            probes.removeAll()
+            projection.issues
+                .append("The mini could not finish checking discussions. It will retry.")
+        }
+        projection.refreshing = inboxTask != nil || !probes.isEmpty
         let page = try projection.page(choices: inbox.choices, after: after, now: now)
         let changed = next.inbox?.choices != inbox.choices
         if next.inbox != inbox {

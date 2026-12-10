@@ -30,7 +30,10 @@ actor Library {
     var inboxTask: Task<Void, Never>?
     var inboxChecks = [String: UUID]()
     var expiredDiscussions = Set<String>()
-    var clearedDiscussionWarning = false
+    var retryInboxAfter: Date?
+    // Keep the last visible value for each background result until the sweep
+    // ends. The checkpoint already holds the new value in case the mini exits.
+    var deferredInboxDetails = [String: InboxDetail]()
     var preparation = PullPreparation()
     let pullWork: PullWork
     var worktreeDocuments = [UUID: PlanLibrary]()

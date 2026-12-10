@@ -8,6 +8,8 @@ On iPhone, an external link opens in the current window. Back returns to the pre
 
 On a wide window, Inbox and the current review’s navigator sit beside the reader. Narrow the window and Inbox hides first. Use the system sidebar button to bring it back. **Files** or **Pages and Sections** toggles the navigator when it fits and opens a searchable list when it doesn’t. Choose **Wider column** in the navigator menu for long paths. New windows start with the last explicit column and diff layout choices on this device. Already open windows keep their own layout.
 
+Home keeps saved reviews available while the mini checks discussions. New PRs appear in Ready for review after the mini has useful review data. Use **All reviews** or a direct link to open a listed PR sooner. When Home has no items, you can still open a plan there. Select the status at the bottom of the sidebar to inspect refresh problems or retry.
+
 In the inbox, open a row’s context menu or swipe for reminder actions. Files show their names first and include the folder when names repeat. Search still matches the full path, including the old path of a rename.
 
 Use **Reading Size** in a plan or comparison to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Reading size works alongside Dynamic Type. Selecting a phrase still attaches to the original Markdown.

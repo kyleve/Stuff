@@ -182,6 +182,7 @@ extension ReviewSession {
             emptySelection: first.emptySelection,
             baselinePending: first.baselinePending,
             pendingDiscussions: first.pendingDiscussions,
+            refreshing: first.refreshing,
         )
     }
 
@@ -210,6 +211,7 @@ extension ReviewSession {
             emptySelection: page.emptySelection,
             baselinePending: page.baselinePending,
             pendingDiscussions: page.pendingDiscussions,
+            refreshing: page.refreshing,
         )
     }
 

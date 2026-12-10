@@ -18,9 +18,11 @@ The local changes shortcut compares the current plan inputs and discussion files
 
 ## Refreshing GitHub
 
-An enabled repository contributes all open PRs, including drafts. A new PR can appear before its first patch download. An unknown count means the service still needs the inventory. Only verified stack membership controls grouping. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can still appear separately.
+All reviews lists open PRs from enabled repositories, including drafts. You can open one immediately. Home adds it to Ready when it has a discussion or a file inventory. A discussion can arrive before the first patch download. Open that review to get a file count. Only verified stack membership controls grouping. Closing a PR removes it from Ready once discovery confirms the closure. Outstanding decisions and saved work can still appear separately.
 
-As Home refreshes, the service checks discussions one PR at a time, sharing the work across windows. It usually rechecks open discussions after three minutes, stack membership after fifteen and closed discussions with outstanding work after thirty. A failed check can retry after a minute. A temporary outage leaves previously verified items marked stale. A confirmed loss of access hides the affected details. Refreshing Home never sends feedback to GitHub.
+As Home refreshes, the service checks discussions one PR at a time, sharing the work across windows. The mini saves each result as it arrives so a restart preserves that work. During the check, even a second window sees the previous discussions. Home publishes routine results together when the check ends. New messages on a known discussion, explicit decisions and lost access can update Home immediately. A failed source can remain pending for notification purposes after the refresh indicator clears.
+
+The mini usually rechecks open discussions after three minutes, stack membership after fifteen and closed discussions with outstanding work after thirty. A failed check can retry after a minute. A temporary outage leaves previously verified items marked stale. A confirmed loss of access hides the affected details. Refreshing Home never sends feedback to GitHub.
 
 ## Saving a reminder
 

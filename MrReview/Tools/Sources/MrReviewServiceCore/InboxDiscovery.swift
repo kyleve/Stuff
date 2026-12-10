@@ -7,19 +7,21 @@ struct InboxProbe: Sendable {
     let membership: Bool
 }
 
-/// Give the first page its open PRs immediately. Check one conversation at
-/// a time off the library executor. Multiple windows share this queue. No
-/// probe fetches a patch, creates a plan binding or changes a submission.
+/// Check conversations off the library executor. All windows share the
+/// sweep. Opening a PR directly never needs to wait for this queue.
 extension Library {
     func scheduleInbox(_ probes: [InboxProbe], token: String) {
         guard inboxTask == nil,!probes.isEmpty else { return }
         inboxTask = Task {
             defer {
                 inboxTask = nil
-                if clearedDiscussionWarning {
-                    clearedDiscussionWarning = false
-                    notify(changed: true, resource: .inbox)
+                let changed = deferredInboxDetails.contains { key, previous in
+                    state.inbox?.details[key]?.matchesContent(of: previous) == false
                 }
+                deferredInboxDetails.removeAll()
+                // Even an unchanged or interrupted check must retire the
+                // refreshing indicator on clients that saw this sweep start.
+                notify(changed: true, resource: changed ? .pulls : .inbox)
             }
             for probe in probes {
                 guard !Task.isCancelled,!isStopped else { return }
@@ -138,19 +140,34 @@ extension Library {
         }
         inbox.details[key] = detail
         next.inbox = inbox
-        try store.save(next)
-        // Identical replies can still clear visible “Checking discussion”
-        // warnings. Share one wakeup for those across the background sweep.
-        // New feedback and errors reach the reader immediately.
+        do {
+            try store.save(next)
+        } catch {
+            // GitHub failures normally carry a saved retry date. Without a
+            // checkpoint the final wakeup would retry immediately. Apply the
+            // same minute delay and fail closed if a denial could not be saved.
+            retryInboxAfter = Date().addingTimeInterval(60)
+            if unavailable {
+                lostAccess(probe.source)
+            }
+            throw error
+        }
+        // A second window, a plan edit or an unrelated hint can read Home
+        // mid-sweep. Keep projecting the prior discussion until publication.
+        // A targeted confirmation must see its fresh result immediately.
         let wasExpired = expiredDiscussions.remove(key) != nil
-        if !detail.matchesContent(of: previous) {
-            clearedDiscussionWarning = false
-            notify(changed: true, resource: .pulls)
-        } else if wasExpired, detail.failed == nil {
-            if inboxTask == nil {
+        let known = previous?.feedback ?? state.code?[key]?.feedback
+        if useInventory, inboxTask != nil, !detail.inaccessible,
+           previous?.inaccessible != true,
+           feedback?.hasIncomingMessage(since: known) != true
+        {
+            deferredInboxDetails[key] = previous ?? InboxDetail()
+        } else {
+            let visible = deferredInboxDetails.removeValue(forKey: key) ?? previous
+            if !detail.matchesContent(of: visible) {
+                notify(changed: true, resource: .pulls)
+            } else if wasExpired {
                 notify(changed: true, resource: .inbox)
-            } else {
-                clearedDiscussionWarning = true
             }
         }
     }
@@ -187,7 +204,8 @@ extension Library {
         }
         var details = [Int: InboxDetail]()
         for number in numbers {
-            details[number] = inbox.details[Self.codeKey(source, number)]
+            let key = Self.codeKey(source, number)
+            details[number] = deferredInboxDetails[key] ?? inbox.details[key]
         }
         let groups = stale ? [:] : try InboxStack.groups(
             repository: source,
@@ -229,7 +247,7 @@ extension Library {
             ).facts(journal, active: codeBusy[lane])
             let outstanding = reasons.contains { $0.section != .activity }
             guard summary != nil || outstanding else { continue }
-            if !stale,
+            if !stale, inboxChecks[key] == nil,
                now
                    .timeIntervalSince(lastAttempt) >= (failed ? 60 : interval) ||
                    (changed && !failed)
@@ -262,9 +280,6 @@ extension Library {
                 if journal.feedback == nil {
                     projection.baselinePending = true
                 }
-                if !failed, !stale {
-                    projection.issues.append("\(label) · Checking discussion.")
-                }
             }
             if !stale, groups[number] == nil, detail.stackIssue == nil, !detail.stack.isEmpty,
                summary != nil
@@ -285,9 +300,9 @@ extension Library {
             // Changing its count to unknown would cancel an unchanged snooze.
             let count = remaining(source: source, summary: summary)
             guard count != 0 || stale else { continue }
-            let reason = count == nil ? "Inventory uninspected" : "Files remaining"
+            let reason = count == nil ? "Open to review files" : "Files remaining"
             let version = try inboxDigest([inboxDigest(summary), String(count ?? -1)])
-            try projection.facts.append(InboxFact(
+            let ready = try InboxFact(
                 key: [key, "ready"],
                 version: version,
                 section: .ready,
@@ -299,7 +314,15 @@ extension Library {
                 stackID: groups[number]?.id,
                 position: groups[number]?.position,
                 stale: stale,
-            ))
+            )
+            // Wait for a discussion or inventory on first discovery. An older
+            // mini could already have shown this exact row. Removing it even
+            // briefly would invalidate its reminder when the check finishes.
+            if journal.feedback != nil || count != nil || inbox.activity[ready.id]?
+                .version == version
+            {
+                projection.facts.append(ready)
+            }
         }
         return probes
     }
@@ -323,6 +346,18 @@ extension InboxDetail {
 }
 
 extension CodeFeedback {
+    /// Importing existing conversations establishes a quiet baseline.
+    /// A later reply or edit by another reviewer can need attention now.
+    func hasIncomingMessage(since previous: Self?) -> Bool {
+        guard let previous else { return false }
+        func incoming(_ value: Self) -> Set<CodeMessage> {
+            let reviews = value.reviews.flatMap { [$0.summary] + $0.messages }
+            let messages = value.conversation + reviews + value.threads.flatMap(\.messages)
+            return Set(messages.filter { !$0.mine && $0.state != "PENDING" })
+        }
+        return !incoming(self).isSubset(of: incoming(previous))
+    }
+
     static func sameDiscussion(_ lhs: Self?, _ rhs: Self?) -> Bool {
         lhs?.scope == rhs?.scope && lhs?.threads == rhs?.threads &&
             lhs?.reviews == rhs?.reviews && lhs?.conversation == rhs?.conversation

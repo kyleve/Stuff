@@ -107,6 +107,11 @@ private func change(_ fact: InboxFact, expected: UUID? = nil, due: Date? = due) 
     let second = try projection.page(choices: InboxChoices(), after: next, now: due)
     #expect(first.rows.count == 64 && second.rows.count == 6 && second.next == nil)
     #expect(Set((first.rows + second.rows).map(\.id)).count == 70)
+    projection.refreshing = true
+    #expect(throws: Access.stale) {
+        try projection.page(choices: InboxChoices(), after: next, now: due)
+    }
+    projection.refreshing = false
     projection.facts.removeLast()
     #expect(throws: Access.stale) { try projection.page(
         choices: InboxChoices(),

@@ -75,7 +75,10 @@ private actor Script: ReviewTransport {
         pauseNext()
     }
 
-    func connectInbox() {
+    private var refreshingInbox = false
+
+    func connectInbox(refreshing: Bool = false) {
+        refreshingInbox = refreshing
         allowInbox = true
     }
 
@@ -142,6 +145,7 @@ private actor Script: ReviewTransport {
                 refreshed: .now,
                 issues: [],
                 emptySelection: false,
+                refreshing: refreshingInbox,
             ))
         }
         if case .progress(.read) = query {
@@ -856,7 +860,7 @@ struct SessionRecoveryTests {
 
     @Test func offlineReminderSurvivesRestartAndRetriesTheSameID() async throws {
         try await withStore { _, store, vault, script, session in
-            await script.connectInbox()
+            await script.connectInbox(refreshing: true)
             await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
             try await pair(session)
             _ = try await session.inbox()
@@ -873,10 +877,12 @@ struct SessionRecoveryTests {
             try await next.restore()
             #expect(next.pendingInbox.count == 1)
             #expect(next.inboxPage?.revision == "one")
+            #expect(next.inboxPage?.refreshing == true)
             #expect(next.showingSavedInbox)
             await script.connectInbox()
             _ = try await next.inbox()
             #expect(next.pendingInbox.isEmpty)
+            #expect(next.inboxPage?.refreshing == false)
             #expect(!next.showingSavedInbox)
             #expect(await script.reminderAttempts == [change.id, change.id])
         }

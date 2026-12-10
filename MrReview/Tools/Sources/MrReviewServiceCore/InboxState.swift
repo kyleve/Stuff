@@ -182,6 +182,7 @@ struct InboxProjection {
     var issues = [String]()
     var emptySelection = true
     var baselinePending = false
+    var refreshing = false
     var pendingDiscussions = [PullID]()
 
     /// Group only Ready rows. Recent activity ranks groups, while verified
@@ -250,6 +251,7 @@ struct InboxProjection {
             inboxDigest(problems),
             String(emptySelection),
             String(baselinePending),
+            String(refreshing),
             inboxDigest(pendingDiscussions),
         ])
         let start: Int
@@ -271,6 +273,7 @@ struct InboxProjection {
             emptySelection: emptySelection,
             baselinePending: baselinePending,
             pendingDiscussions: pendingDiscussions,
+            refreshing: refreshing,
         )
     }
 }

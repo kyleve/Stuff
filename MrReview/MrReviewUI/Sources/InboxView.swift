@@ -61,42 +61,20 @@ struct HomeInbox: View {
     let session: ReviewSession
     @Bindable var model: InboxModel
     let query: String
+    let reviews: [ReviewSummary]
+    let status: InboxStatus
     let open: (InboxRow) -> Void
     let outbox: (String, PullAssociation?) -> Void
-    let all: () -> Void
 
     var body: some View {
         let rows = model.rows(session)
-        let problem = model.problem ?? session.inboxFailure.map { explanation($0) }
-        let status = InboxStatus(
-            connection: session.connection,
-            showingSaved: session.showingSavedInbox,
-            problem: problem != nil,
-        )
         Group {
-            if !session.recoveredText.isEmpty {
-                Text(
-                    "Unsent text from a retired checkout is available in Connection under Recovered text.",
-                )
-            }
             if let issue = session.notificationIssue {
                 VStack(alignment: .leading) {
                     Text(verbatim: issue)
                     Button("Dismiss notification issue") { session.notificationIssue = nil }
                 }
             }
-            InboxSummary(
-                status: status,
-                problem: problem,
-                page: session.inboxPage,
-                rows: rows,
-                query: query,
-                retry: {
-                    model.problem = nil
-                    Task { await session.refresh() }
-                },
-                all: all,
-            )
             let pending = max(0, session.pendingInbox.count - session.inboxIssues.count)
             if pending > 0 {
                 Text("Inbox changes waiting for the mini · \(pending)")
@@ -137,6 +115,29 @@ struct HomeInbox: View {
                         }
                     }
                 }
+            }
+            if rows.allSatisfy({ $0.section == .activity }) {
+                if status.phase == .checked {
+                    if session.inboxPage?.emptySelection == true {
+                        Text(
+                            "Register a plan checkout or enable a GitHub repository on the Mac mini.",
+                        )
+                    } else {
+                        Text("Nothing due.")
+                    }
+                }
+                if !reviews.isEmpty {
+                    SidebarPlans(reviews: reviews, query: query, checked: session.checked != nil)
+                } else if !query.isEmpty, status.phase == .checked {
+                    Text("No matching inbox items.")
+                }
+            } else if !query.isEmpty,
+                      !InboxSection.allCases.contains(where: {
+                          $0 != .activity && !InboxGroup.groups(rows, section: $0, query: query)
+                              .isEmpty
+                      })
+            {
+                Text("No matching inbox items.")
             }
             InboxRows(
                 rows: rows,

@@ -69,31 +69,24 @@
         }
 
         var body: some View {
+            let rows = Self.rows
+            let status = InboxStatus(
+                connection: interrupted ? .interrupted(URLError(.notConnectedToInternet)) :
+                    .current,
+                showingSaved: interrupted,
+                page: InboxPage(
+                    revision: "saved",
+                    next: nil,
+                    rows: rows,
+                    refreshed: Date(timeIntervalSince1970: 1_796_817_600),
+                    issues: [],
+                    emptySelection: false,
+                    refreshing: true,
+                ),
+                problems: [],
+            )
             NavigationStack {
                 List {
-                    let rows = Self.rows
-                    if interrupted {
-                        InboxSummary(
-                            status: InboxStatus(
-                                connection: .interrupted(URLError(.notConnectedToInternet)),
-                                showingSaved: true,
-                                problem: false,
-                            ),
-                            problem: nil,
-                            page: InboxPage(
-                                revision: "saved",
-                                next: nil,
-                                rows: rows,
-                                refreshed: Date(timeIntervalSince1970: 1_796_817_600),
-                                issues: [],
-                                emptySelection: false,
-                            ),
-                            rows: rows,
-                            query: "",
-                            retry: {},
-                            all: {},
-                        )
-                    }
                     InboxRows(
                         rows: rows,
                         query: "",
@@ -101,6 +94,10 @@
                         remind: { _ in },
                         cancel: { _ in },
                     )
+                }
+                .listStyle(.sidebar)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    InboxFooter(status: status, retry: {})
                 }
                 .navigationTitle("Inbox")
             }.environment(\.timeZone, .gmt).reviewRoot()

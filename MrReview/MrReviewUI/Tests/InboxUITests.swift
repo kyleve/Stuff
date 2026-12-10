@@ -5,19 +5,65 @@ import MrReviewCore
 import Testing
 
 @MainActor struct InboxUITests {
-    @Test func interruptedSyncNeedsRetryEvenBeforeTheInboxRequestStarts() {
-        let offline = InboxStatus(
-            connection: .interrupted(URLError(.notConnectedToInternet)),
-            showingSaved: false,
-            problem: false,
+    private func page(
+        refreshing: Bool?,
+        pending: Bool = false,
+        issues: [String] = [],
+    ) -> InboxPage {
+        InboxPage(
+            revision: "one",
+            next: nil,
+            rows: [],
+            refreshed: .distantPast,
+            issues: issues,
+            emptySelection: false,
+            baselinePending: pending,
+            pendingDiscussions: pending ? [.init(repository: "example/Guides", number: 12)] : [],
+            refreshing: refreshing,
         )
-        #expect(offline.retry && !offline.current)
-        let starting = InboxStatus(connection: .checking, showingSaved: true, problem: false)
-        #expect(!starting.retry && !starting.current)
-        let failed = InboxStatus(connection: .current, showingSaved: true, problem: true)
-        #expect(failed.retry && !failed.current)
-        let fresh = InboxStatus(connection: .current, showingSaved: false, problem: false)
-        #expect(!fresh.retry && fresh.current)
+    }
+
+    @Test func connectionAndRecoveryTakePriorityOverCachedRefresh() {
+        let saved = page(refreshing: true)
+        func status(_ connection: ReviewSession.Connection, _ page: InboxPage?) -> InboxStatus {
+            InboxStatus(connection: connection, showingSaved: true, page: page, problems: [])
+        }
+        let offline = ReviewSession.Connection.interrupted(URLError(.notConnectedToInternet))
+        #expect(status(offline, nil).phase == .interrupted)
+        #expect(status(offline, saved).phase == .interrupted)
+        #expect(!status(offline, saved).issues.isEmpty)
+        #expect(status(.checking, nil).phase == .loading)
+        #expect(status(.checking, saved).phase == .refreshing)
+        let mismatch = ReviewClientError.differentBuild("new")
+        #expect(status(.interrupted(mismatch), saved).phase == .updateRequired)
+        let failed = InboxStatus(
+            connection: .current,
+            showingSaved: true,
+            page: saved,
+            problems: ["Retry"],
+        )
+        #expect(failed.phase == .incomplete)
+    }
+
+    @Test func onlyActiveWorkShowsRefreshingAndLegacyChecksStayQuiet() {
+        func status(_ page: InboxPage) -> InboxStatus {
+            InboxStatus(connection: .current, showingSaved: false, page: page, problems: [])
+        }
+        let checking = "example/Guides #12 · Checking discussion."
+        let failure = "example/Guides #32 · Discussion refresh incomplete."
+        let legacy = status(page(
+            refreshing: nil,
+            pending: true,
+            issues: [checking, failure, failure],
+        ))
+        #expect(legacy.phase == .refreshing)
+        #expect(legacy.issues == [failure])
+        #expect(status(page(refreshing: true)).phase == .refreshing)
+        let failed = status(page(refreshing: false, pending: true, issues: [failure]))
+        #expect(failed.phase == .incomplete)
+        #expect(failed.issues == [failure])
+        #expect(status(page(refreshing: false)).phase == .checked)
+        #expect(status(page(refreshing: nil)).phase == .checked)
     }
 
     @Test func preparingTitleRequiresOneMatchingAuthorizedListing() {
