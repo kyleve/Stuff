@@ -6,17 +6,28 @@ struct ReadingTheme: BTheme {
     static let defaultValue = ReadingTheme()
     var paragraphSpacing: CGFloat = 4
     var markInset: CGFloat = 13
+    var size = ReadingSize.standard
 }
 
 struct MrReviewStylesheet: BStylesheet {
     struct Reader: Equatable {
-        var width: CGFloat = 740
         var inset: CGFloat = 23
         var spacing: CGFloat = 16
         var paragraphSpacing = ReadingTheme.defaultValue.paragraphSpacing
-        var body = Font.body
-        var title = Font.system(.largeTitle, design: .serif, weight: .bold)
-        var heading = Font.title2.bold()
+        var paper = Color(red: 1, green: 0.996, blue: 0.98)
+        var type = ReadingType()
+        var width: CGFloat {
+            type.width
+        }
+
+        var body: Font {
+            type.body
+        }
+
+        var lineSpacing: CGFloat {
+            type.lineSpacing
+        }
+
         var subheading = Font.headline
         var code = Font.callout.monospaced()
         var codeFill = Color(.secondarySystemBackground)
@@ -28,10 +39,34 @@ struct MrReviewStylesheet: BStylesheet {
     struct Mark: Equatable {
         var tint = Color(.systemIndigo)
         var fill = Color(.systemIndigo).opacity(0.085)
-        var ruleWidth: CGFloat = 3
+        var ruleWidth: CGFloat = 2
+        var actionSize: CGFloat = 44
+        var badgeInset: CGFloat = 7
         var inset = ReadingTheme.defaultValue.markInset
         var label = Font.caption.weight(.semibold)
     }
+
+    struct Sidebar: Equatable {
+        var spacing: CGFloat = 2
+        var radius: CGFloat = 9
+        var rowInset: CGFloat = 1
+        var selection = Color(red: 0.08, green: 0.36, blue: 0.73)
+        var selectedText = Color.white
+        var titleLines: Int? = 2
+        var detailLines: Int? = 2
+        var searchInset: CGFloat = 8
+        var searchRadius: CGFloat = 10
+        var searchSpacing: CGFloat = 10
+    }
+
+    var sidebar = Sidebar()
+
+    struct DecisionBar: Equatable {
+        var useMenu = false
+        var inset: CGFloat = 8
+    }
+
+    var decisionBar = DecisionBar()
 
     struct Columns: Equatable {
         // Reserve readable space for the diff before allocating either list.
@@ -45,6 +80,18 @@ struct MrReviewStylesheet: BStylesheet {
         var fill = Color(.systemYellow).opacity(0.23)
         var selectedFill = Color(.systemYellow).opacity(0.52)
         var marginWidth: CGFloat = 370
+        var inset: CGFloat = 18
+        var gap: CGFloat = 24
+        var lineSpacing: CGFloat = 4
+        var quoteInset: CGFloat = 12
+        var ruleWidth: CGFloat = 3
+        var editorRadius: CGFloat = 14
+        var outlineWidth: CGFloat = 1
+        var background = Color(.secondarySystemBackground).opacity(0.45)
+        var outline = Color(.separator)
+        var passageRule = Color(.systemOrange)
+        var codeRule = Color.secondary
+        var stackSendActions = false
     }
 
     struct Launch: Equatable {
@@ -54,15 +101,19 @@ struct MrReviewStylesheet: BStylesheet {
     }
 
     struct Diff: Equatable {
-        var track: CGFloat = 6
+        var track: CGFloat = 3
         var marker = Color.blue
         var touchHeight: CGFloat = 34
         var minimumSplitWidth: CGFloat = 820
         var imageHeight: CGFloat = 380
         var critical = Color.orange.opacity(0.2)
         var thumbnailHeight: CGFloat = 120
-        var added = Color.green.opacity(0.13)
-        var removed = Color.red.opacity(0.13)
+        var added = Color.green.opacity(0.10)
+        var removed = Color.red.opacity(0.09)
+        var plus = Color(red: 0.10, green: 0.41, blue: 0.23)
+        var minus = Color(red: 0.62, green: 0.21, blue: 0.18)
+        var fileSpacing: CGFloat = 26
+        var lineInset: CGFloat = 5
         var gutter: CGFloat = 48
         var margin: CGFloat = 14
     }
@@ -82,11 +133,23 @@ struct MrReviewStylesheet: BStylesheet {
         reader.paragraphSpacing = theme.paragraphSpacing
         mark.inset = theme.markInset
         let traits = context.traits
+        reader.type = .init(size: theme.size, category: traits.contentSizeCategory)
+        if traits.mode == .dark {
+            diff.plus = Color(red: 0.51, green: 0.86, blue: 0.61)
+            diff.minus = Color(red: 1, green: 0.60, blue: 0.55)
+            reader.paper = Color(red: 0.095, green: 0.094, blue: 0.09)
+        }
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            sidebar.selection = Color(red: 0.04, green: 0.25, blue: 0.55)
+            reader.paper = Color(.systemBackground)
             mark.ruleWidth = 5
             mark.tint = .primary
         }
         if traits.contentSizeCategory.isAccessibilitySize {
+            discussion.stackSendActions = true
+            decisionBar.useMenu = true
+            sidebar.titleLines = nil
+            sidebar.detailLines = nil
             columns.minimumReader = 600
             columns.navigator = 310
             columns.wideNavigator = 390

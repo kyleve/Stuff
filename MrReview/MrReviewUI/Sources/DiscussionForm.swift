@@ -1,115 +1,114 @@
 import MrReviewAPI
 import MrReviewCore
+import SFSafeSymbols
 import SwiftUI
 
 struct DiscussionForm: View {
     let reader: DiscussionReader
-    @Bindable var editor: DiscussionComposer
-    @State private var discarding = false
+    let editor: DiscussionComposer
 
     var body: some View {
-        Form {
-            if let association = reader.association {
-                Section("Save to the registered plan") {
-                    Text(verbatim: association.reviewLabel)
-                    Text(
-                        "Registration \(association.binding.uuidString.prefix(8)) · Plan discussion on the Mac mini",
-                    )
-                }
-            }
-            AttachmentFields(reader: reader, editor: editor)
-            switch editor.form.purpose {
-                case .comment:
-                    Section("Your message") {
-                        if case let .comment(reply?) = editor.form.purpose {
-                            if let viewed = editor.form.viewed {
-                                Text("Replying from " + viewed.label).font(.caption)
-                            } else if let thread = reader.discussion?.threads
-                                .first(where: { $0.id == reply.threadID }),
-                                let version = reader.viewedVersion(for: thread)
-                            {
-                                Text("This draft has no recorded reading version.")
-                                Button("Use " + version.label) { editor.form.viewed = version }
-                            }
-                        }
-                        TextField(
-                            "Question or requested change",
-                            text: $editor.form.body,
-                            axis: .vertical,
-                        )
-                        .lineLimit(3...)
-                    }
-                case let .guidance(editing, promoted):
-                    GuidanceFields(
-                        reader: reader,
-                        editor: editor,
-                        editing: editing != nil,
-                        promoted: promoted,
-                    )
-                case let .decide(decision, _):
-                    DecisionFields(reader: reader, editor: editor, decision: decision)
-                case .reattach:
-                    Text("The original passage and history will stay visible.")
-            }
-            Section {
-                Text(
-                    "Saved discussion and guidance can travel with the branch when you request publication.",
-                )
-                .font(.footnote)
-                if case .comment = editor.form.purpose {
-                    Text(
-                        "Add to batch saves this for your next requested review. It starts no work.",
-                    )
-                    Button("Add to batch") { send(.batch) }
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(!ready)
-                    let version = editor.versionID
-                    AskButton(
-                        title: "Ask now",
-                        question: editor.form.body,
-                        permission: reader.answerAuthorization,
-                    ) { permission in
-                        reader.ask(editor, version: version, permission: permission)
-                    }
-                    .disabled(!ready)
-                    if !reader.canAsk {
-                        AnswerAvailability(reader: reader)
-                    }
-                } else {
-                    Button(editor.form.title) { send(.batch) }.disabled(!ready)
-                }
-            }
-            Section("Private draft") {
-                DraftStatus(reader: reader, editor: editor)
-                Button("Save for later") { reader.browse(.drafts) }.disabled(editor.current == nil)
-                Button("Discard draft…", role: .destructive) { discarding = true }
-                    .disabled(editor.current == nil)
-                    .confirmationDialog("Discard this version?", isPresented: $discarding) {
-                        Button("Discard", role: .destructive) {
-                            if let draft = editor.current {
-                                reader.discard(draft)
-                            }
-                        }
-                    }
+        Group {
+            if case let .comment(reply) = editor.form.purpose {
+                PlanCommentForm(reader: reader, editor: editor, reply: reply)
+            } else {
+                PlanActionForm(reader: reader, editor: editor)
             }
         }
         .disabled(reader.sending)
         .navigationTitle(editor.form.title)
         .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    private var ready: Bool {
-        editor.current != nil && editor.action(.batch) != nil
-    }
+struct PlanDraftDestination: View {
+    let reader: DiscussionReader
 
-    private func send(_ handler: DiscussionHandler) {
-        if let action = editor.action(handler) {
-            reader.submit(action, from: editor)
+    var body: some View {
+        if let association = reader.association {
+            Section("Save to the registered plan") {
+                Text(verbatim: association.reviewLabel)
+                Text(
+                    "Registration \(association.binding.uuidString.prefix(8)) · Plan discussion on the Mac mini",
+                )
+            }
         }
     }
 }
 
-private struct DraftStatus: View {
+private struct PlanActionForm: View {
+    let reader: DiscussionReader
+    let editor: DiscussionComposer
+
+    var body: some View {
+        Form {
+            PlanDraftDestination(reader: reader)
+            AttachmentFields(reader: reader, editor: editor)
+            fields
+            Section {
+                PlanPublicationNotice()
+                Button(editor.form.title) {
+                    if let action = editor.action(.batch) {
+                        reader.submit(action, from: editor)
+                    }
+                }.disabled(editor.current == nil || editor.action(.batch) == nil)
+            }
+            Section("Private draft") {
+                DraftStatus(reader: reader, editor: editor)
+                PlanDraftActions(reader: reader, editor: editor)
+            }
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        switch editor.form.purpose {
+            case .comment: EmptyView()
+            case let .guidance(editing, promoted):
+                GuidanceFields(
+                    reader: reader,
+                    editor: editor,
+                    editing: editing != nil,
+                    promoted: promoted,
+                )
+            case let .decide(decision, _):
+                DecisionFields(reader: reader, editor: editor, decision: decision)
+            case .reattach:
+                Text("The original passage and history will stay visible.")
+        }
+    }
+}
+
+struct PlanPublicationNotice: View {
+    var body: some View {
+        Text(
+            "Saved discussion and guidance can travel with the branch when you request publication.",
+        )
+        .font(.footnote)
+    }
+}
+
+struct PlanDraftActions: View {
+    let reader: DiscussionReader
+    let editor: DiscussionComposer
+    @State private var discarding = false
+
+    var body: some View {
+        Menu {
+            Button("Save for later") { reader.browse(.drafts) }.disabled(editor.current == nil)
+            Button("Discard draft…", role: .destructive) { discarding = true }
+                .disabled(editor.current == nil)
+        } label: { Label("Draft actions", systemSymbol: .ellipsis) }
+            .confirmationDialog("Discard this version?", isPresented: $discarding) {
+                Button("Discard", role: .destructive) {
+                    if let draft = editor.current {
+                        reader.discard(draft)
+                    }
+                }
+            }
+    }
+}
+
+struct DraftStatus: View {
     let reader: DiscussionReader
     let editor: DiscussionComposer
 

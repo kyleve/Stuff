@@ -187,6 +187,9 @@
             reader.code?.state = sample.state([draft])
             reader.code?.edit(draft.anchor, thread: draft.threadID, saved: draft)
             _reader = State(initialValue: reader)
+            let selected = ReviewNavigation()
+            selected.inboxRowID = "snapshot"
+            _navigation = State(initialValue: selected)
         }
 
         var body: some View {
@@ -213,6 +216,7 @@
                         cancel: { _ in },
                     )
                 }
+                .listStyle(.sidebar)
                 .navigationTitle("Inbox")
             } detail: {
                 NavigationStack {
@@ -221,6 +225,7 @@
                         patch: { _, _ in PullRuleExample().patch },
                         image: { _, _ in Data() },
                     )
+                    .environment(\.reviewBar, .example(page: false))
                     .navigationTitle("#539")
                     .navigationBarTitleDisplayMode(.inline)
                 }

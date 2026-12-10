@@ -114,7 +114,7 @@ extension PullReader {
             showEverything = false
             rebuildRules()
             if let returnPosition {
-                scroll = Scroll(position: returnPosition)
+                restore(returnPosition)
             }
             returnPosition = nil
         } else {

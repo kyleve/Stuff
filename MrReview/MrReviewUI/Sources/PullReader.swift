@@ -27,7 +27,6 @@ final class PullReader {
         enum Kind {
             case header
             case checking
-            case hidden
             case image
             case status
             case line(PullRow)
@@ -45,6 +44,7 @@ final class PullReader {
     private(set) var contexts: [String: Int] = [:]
     private(set) var requests: [String: UUID] = [:]
     private(set) var expanded: Set<String> = []
+    private var collapsed = Set<String>()
     private var revealed = [String: Set<PullPosition>]()
     private(set) var only = false
     private(set) var split = false
@@ -80,6 +80,15 @@ final class PullReader {
     @ObservationIgnored private var leadingRow: PullPosition?
     @ObservationIgnored private var visibleRows = Set<PullPosition>()
 
+    let sidebarNames: SidebarFileNames
+    private var firstHeaderVisible = false
+
+    var summaryFile: String? {
+        guard top == PullPosition(file: ""), firstHeaderVisible, linkedThread == nil, !waiting,
+              scroll == nil else { return nil }
+        return review.diff.files.first?.id
+    }
+
     enum Visibility {
         case outside
         case visible
@@ -87,6 +96,9 @@ final class PullReader {
     }
 
     func visibility(_ visibility: Visibility, of row: PullPosition) {
+        if let first = review.diff.files.first, row == PullPosition(file: first.id) {
+            firstHeaderVisible = visibility != .outside
+        }
         if visibility == .outside {
             visibleRows.remove(row)
         } else {
@@ -145,6 +157,7 @@ final class PullReader {
     private struct Return {
         let position: PullPosition?
         let only: Bool
+        let collapsed: Set<String>
         let expanded: Set<String>
         let revealed: [String: Set<PullPosition>]
         let target: PullDestination?
@@ -166,6 +179,7 @@ final class PullReader {
         self.rules = rules
         self.review = review
         let files = review.diff.files
+        sidebarNames = SidebarFileNames(paths: files.map(\.path))
         indices = Dictionary(uniqueKeysWithValues: files.enumerated().map { (
             $0.element.id,
             $0.offset,
@@ -279,11 +293,13 @@ final class PullReader {
             history.append(Return(
                 position: top,
                 only: only,
+                collapsed: collapsed,
                 expanded: expanded,
                 revealed: revealed,
                 target: target,
             ))
         }
+        collapsed.remove(file)
         let previous = target?.fileID
         focusOpen = false
         warning = nil
@@ -308,6 +324,7 @@ final class PullReader {
         target = saved.target
         waiting = false
         only = saved.only
+        collapsed = saved.collapsed
         expanded = saved.expanded
         revealed = saved.revealed
         rebuild()
@@ -323,23 +340,61 @@ final class PullReader {
             .contains { $0?.path.split(separator: "/").contains(".mrreview") == true }
     }
 
-    func isHidden(_ file: String) -> Bool {
+    func canFold(_ file: String) -> Bool {
         let result = classification(file)
-        guard !showEverything, !isSettings(file), !expanded.contains(file), target?.fileID != file,
-              result?.settings != true, result?.warnings.isEmpty != false,
-              ruleFailures[file] == nil,
+        return !showEverything && !isSettings(file) && result?.settings != true &&
+            result?.warnings.isEmpty != false && ruleFailures[file] == nil
+    }
+
+    func isHidden(_ file: String) -> Bool {
+        guard canFold(file) else { return false }
+        if collapsed.contains(file) {
+            return true
+        }
+        guard !expanded.contains(file), target?.fileID != file,
               !(focus[file]?.contains { $0.issue == nil } ?? false) else { return false }
-        return only || result?.level == .unimportant
+        return only || classification(file)?.level == .unimportant
     }
 
     func reveal(_ row: PullRow) {
         revealed[row.file, default: []].formUnion(row.reveals)
-        project(row.file)
-        compose()
+        refreshDisclosure(row.file)
+    }
+
+    func fold(_ row: PullRow) {
+        revealed[row.file]?.subtract(row.reveals)
+        refreshDisclosure(row.file)
     }
 
     func reveal(_ file: String) {
+        collapsed.remove(file)
         expanded.insert(file)
+        refreshDisclosure(file)
+    }
+
+    func toggleFile(_ file: String) {
+        guard canFold(file) else { return }
+        if isHidden(file) {
+            collapsed.remove(file)
+            // Reopening a manually collapsed file keeps its inline folds.
+            // A file hidden by a rule needs an explicit override to open.
+            if isHidden(file) {
+                expanded.insert(file)
+            }
+        } else {
+            collapsed.insert(file)
+        }
+        refreshDisclosure(file)
+    }
+
+    private func refreshDisclosure(_ file: String) {
+        // A decision may still be loading the next file. Keep the saved mark,
+        // but cancel its jump so it cannot reopen what the reviewer just folded.
+        navigationID = UUID()
+        changeRequest = nil
+        if waiting || scroll != nil {
+            leaveLinkedPosition()
+        }
         project(file)
         compose()
     }
@@ -361,11 +416,12 @@ final class PullReader {
         pairedRow = enabled ? scroll?.position : nil
     }
 
-    private func restore(_ position: PullPosition?) {
+    func restore(_ position: PullPosition?) {
         guard let position else { return }
         var restored = entries
             .contains { $0.id == position } ? position : PullPosition(file: position.file)
-        if let number = position.line, let rows = projections[position.file]?.rows,
+        if !isHidden(position.file), let number = position.line,
+           let rows = projections[position.file]?.rows,
            let match = rows.first(where: { $0.intersects(position.side, number ... number) })
         {
             restored = match.id
@@ -466,8 +522,9 @@ final class PullReader {
                 }
             }
             if isHidden(file.id) {
-                result.append(Entry(id: status, file: file, kind: .hidden))
-            } else if file.isImage {
+                continue
+            }
+            if file.isImage {
                 result.append(Entry(id: status, file: file, kind: .image))
             } else {
                 result.append(Entry(id: status, file: file, kind: .status))

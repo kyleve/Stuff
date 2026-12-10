@@ -50,6 +50,7 @@ extension ReviewNavigation {
     }
 
     func clearInboxRoute() {
+        inboxRowID = nil
         checkCurrentLink = false
         fromInbox = false
         openOutbox = false

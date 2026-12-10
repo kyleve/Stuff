@@ -326,7 +326,10 @@ struct PullReaderTests {
         }.reviewRoot())
         try show(host) { _ in
             do {
-                try waitFor { reader.top?.file == destination.file.id && reader.top?.line == 75 }
+                try waitFor {
+                    reader.top?.file == destination.file.id && reader.top?.line == 75 && reader
+                        .scroll == nil
+                }
             } catch {
                 Issue
                     .record(

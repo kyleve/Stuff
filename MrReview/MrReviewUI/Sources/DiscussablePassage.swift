@@ -28,26 +28,19 @@ struct DiscussablePassage<Content: View>: View {
         ) {
             let marks = marks(reader, target)
             let passage = PassageDiscussion(reader: reader, target: target, marks: marks)
-            VStack(alignment: .leading, spacing: style.reader.paragraphSpacing) {
-                HStack(alignment: .top) {
-                    content()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.passageDiscussion, passage)
-                        .background(marks.contains { $0.selection == nil } ? style.discussion
-                            .fill : .clear)
+            HStack(alignment: .top) {
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.passageDiscussion, passage)
+                    .background(marks.contains { $0.selection == nil } ? style.discussion
+                        .fill : .clear)
+                VStack(spacing: 0) {
+                    ForEach(marks) { mark in
+                        MarginMark(mark: mark, reader: reader)
+                    }
                     if reader.summary != nil {
                         PassageMenu(passage: passage)
                     }
-                }
-                ForEach(marks) { mark in
-                    Button {
-                        reader.open(mark.id, reveal: false, version: mark.anchor.version)
-                    } label: {
-                        Label(mark.label, systemSymbol: symbol(mark.id))
-                            .font(style.mark.label)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .accessibilityAddTraits(reader.selected == mark.id ? .isSelected : [])
                 }
             }
         } else {
@@ -66,17 +59,44 @@ struct DiscussablePassage<Content: View>: View {
         }
         return result
     }
+}
 
-    private func symbol(_ item: DiscussionItem) -> SFSymbol {
-        switch item {
-            case .thread: .bubbleLeft
-            case .note: .bookmark
+private struct MarginMark: View {
+    let mark: DiscussionMark
+    let reader: DiscussionReader
+    @Environment(\.reviewStyle) private var style
+
+    private var symbol: SFSymbol {
+        switch mark.id {
+            case .thread: .bubbleLeftFill
+            case .note: .bookmarkFill
         }
+    }
+
+    var body: some View {
+        let active = reader.selected == mark.id
+        Button {
+            reader.open(mark.id, reveal: false, version: mark.anchor.version)
+        } label: {
+            Label(mark.label, systemSymbol: symbol)
+                .labelStyle(.iconOnly)
+                .padding(style.mark.badgeInset)
+                .background(
+                    active ? style.discussion.selectedFill : style.discussion.fill,
+                    in: .rect(cornerRadius: style.reader.radius),
+                )
+                .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(mark.label)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
 private struct PassageMenu: View {
     let passage: PassageDiscussion
+    @Environment(\.reviewStyle) private var style
 
     var body: some View {
         let name = passage.target.name
@@ -87,11 +107,20 @@ private struct PassageMenu: View {
                 Button("Comment on this \(name)") { choose(false) }
                 Button("Add guidance") { choose(true) }
             }
-        } label: { Label("Discuss \(name)", systemSymbol: .bubbleLeftAndBubbleRight) }
-            .labelStyle(.iconOnly)
-            .accessibilityHint(
-                "Line from \(passage.target.anchor.page), \(passage.target.excerpt.prefix(80))",
-            )
+        } label: {
+            Label("Discuss \(name)", systemSymbol: .plusBubble)
+                .labelStyle(.iconOnly)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
+                .contentShape(.rect)
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .help("Discuss \(name)")
+        .accessibilityHint(
+            "Line from \(passage.target.anchor.page), \(passage.target.excerpt.prefix(80))",
+        )
     }
 
     private func choose(_ guidance: Bool) {

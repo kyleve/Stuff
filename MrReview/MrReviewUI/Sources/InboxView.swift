@@ -39,8 +39,8 @@ struct InboxRows: View {
                                     } else {
                                         Text(verbatim: first.source)
                                     }
-                                    Text("Stack · \(group.rows.count) pull requests remaining")
-                                        .font(.subheadline)
+                                    Text("\(group.rows.count) pull requests remaining")
+                                        .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         } else if let item = group.rows.first {
@@ -53,60 +53,7 @@ struct InboxRows: View {
     }
 
     private func row(_ item: InboxRow) -> some View {
-        HStack(alignment: .top) {
-            Button { open(item) } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: item.source).font(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: item.title).font(.headline)
-                    Text(verbatim: item.reason).font(.subheadline)
-                    if let remaining = item
-                        .remaining
-                    {
-                        Text("\(remaining) remaining").font(.caption)
-                    }
-                    if let due = item.due {
-                        Text("Reminder · \(due.formatted())").font(.caption)
-                    }
-                    if case let .bookmark(bookmark) = item.target {
-                        switch bookmark.location {
-                            case let .pull(pin):
-                                if let line = pin.lines?
-                                    .lowerBound
-                                {
-                                    Text("Line \(line)").font(.caption)
-                                }
-                            case let .plan(pin):
-                                if let section = pin
-                                    .section
-                                {
-                                    Text(verbatim: section).font(.caption)
-                                }
-                        }
-                        Text(bookmark.saved, style: .relative).font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if item
-                        .stale
-                    {
-                        Label("Last known state", systemSymbol: .exclamationmarkTriangle)
-                            .font(.caption)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    .accessibilityElement(children: .combine)
-            }.buttonStyle(.plain)
-            if [.owner, .ready, .agent, .snoozed].contains(item.section) {
-                Menu {
-                    Button(item.due == nil ? "Snooze…" : "Change reminder…") { remind(item) }
-                    if item.due != nil {
-                        Button("Bring back now") { cancel(item) }
-                    }
-                } label: {
-                    Label("Reminder for " + item.title, systemSymbol: .ellipsisCircle)
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.borderless).disabled(blocked(item))
-            }
-        }
+        InboxItem(item: item, open: open, remind: remind, cancel: cancel, blocked: blocked(item))
     }
 }
 

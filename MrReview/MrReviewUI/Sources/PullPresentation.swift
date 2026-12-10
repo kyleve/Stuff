@@ -103,44 +103,60 @@ extension PullRow {
                 }
             }
         }
-        var result = [Self]()
-        for row in rows {
-            let reason: String? = if protected
-                .contains(row.ordinal) ||
-                (!revealed.isEmpty && !revealed.isDisjoint(with: row.sourceIDs))
-            {
-                nil
-            } else if only {
-                "outside focus"
-            } else if row.level == .unimportant {
-                "unimportant"
-            } else if compact.contains(row.ordinal) {
-                "skim context"
-            } else {
-                nil
+        func reason(_ row: Self) -> String? {
+            if protected.contains(row.ordinal) {
+                return nil
             }
-            if let reason {
-                let sameDecision = rules.map { rules in
-                    result.last?.coordinate.decision(rules) == row.coordinate.decision(rules)
-                } ?? true
-                if result.last?.omission != reason || (reason == "unimportant" && !sameDecision) {
-                    var gap = row
-                    gap.omission = reason
-                    result.append(gap)
-                }
-                result[result.count - 1].omitted += 1
-                result[result.count - 1].reveals.formUnion(row.sourceIDs)
-                // Split replacements occupy one visual row but hide two changed
-                // lines. Context counts once even when shown on both sides.
-                result[result.count - 1].foldedSourceLines += max(1, row.editCount)
-                result[result.count - 1].hiddenEdits += row.editCount
-                if row
-                    .level == .critical
-                {
-                    result[result.count - 1].hiddenCritical += row.editCount
-                }
-            } else {
+            if only {
+                return "outside focus"
+            }
+            if row.level == .unimportant {
+                return "unimportant"
+            }
+            if compact.contains(row.ordinal) {
+                return "skim context"
+            }
+            return nil
+        }
+
+        // The first row owns the disclosure in either state. Use original
+        // coordinates so a resize can split a pair without losing either half.
+        var result = [Self]()
+        var start: Int?
+        for row in rows {
+            guard let reason = reason(row) else {
+                start = nil
                 result.append(row)
+                continue
+            }
+            let ids = row.sourceIDs
+            let open = !revealed.isDisjoint(with: ids)
+            let continues = start.map { index in
+                let first = result[index]
+                guard first.omission == reason, (first.omitted == 0) == open else { return false }
+                guard reason == "unimportant", let rules else { return true }
+                return first.coordinate.decision(rules) == row.coordinate.decision(rules)
+            } ?? false
+            if !continues {
+                start = result.count
+                var first = row
+                first.omission = reason
+                result.append(first)
+            } else if open {
+                result.append(row)
+            }
+            guard let start else { continue }
+            result[start].reveals.formUnion(ids)
+            // A split replacement has two source lines. Context appears twice
+            // but counts once. Hunk metadata is never itself a source line.
+            result[start].disclosureLines += row.isEdit ? row.editCount :
+                (row.before?.kind == .context ? 1 : 0)
+            if !open {
+                result[start].omitted += 1
+                result[start].hiddenEdits += row.editCount
+                if row.level == .critical {
+                    result[start].hiddenCritical += row.editCount
+                }
             }
         }
         return result

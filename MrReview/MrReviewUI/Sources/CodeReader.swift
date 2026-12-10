@@ -94,8 +94,12 @@ final class CodeReader {
     }
 
     var canPreview: Bool {
+        canPreview(selected)
+    }
+
+    private func canPreview(_ versions: Set<UUID>) -> Bool {
         current && issue == nil && state?.issue == nil && feedback?.pending.isEmpty == true &&
-            !selected.isEmpty && selected.isSubset(of: Set(drafts.filter(eligible).map(\.version)))
+            !versions.isEmpty && versions.isSubset(of: Set(drafts.filter(eligible).map(\.version)))
     }
 
     func refresh() async {
@@ -153,20 +157,48 @@ final class CodeReader {
         }
     }
 
-    func preview() {
-        guard canPreview, !busy else { return }
-        let versions = drafts.map(\.version).filter(selected.contains)
+    /// A shortcut from the editor must never replace a multi-draft selection
+    /// or preview an older save while the next edit is still being written.
+    func canPreview(_ editor: CodeEditor) -> Bool {
+        guard !busy, let version = previewVersion(editor) else { return false }
+        return canPreview([version])
+    }
+
+    private func previewVersion(_ editor: CodeEditor) -> UUID? {
+        guard presented, path.last == .editor(editor.id), editors[editor.id] === editor,
+              !editor.saving, editor.failure == nil, let version = editor.saved?.version,
+              selected.isEmpty || selected == [version] else { return nil }
+        return version
+    }
+
+    func preview(from editor: CodeEditor? = nil) {
+        guard !busy else { return }
+        let initial = selected
+        let versions: [UUID]
+        if let editor {
+            guard let version = previewVersion(editor) else { return }
+            versions = [version]
+        } else {
+            versions = drafts.map(\.version).filter(initial.contains)
+        }
+        let requested = Set(versions)
+        guard canPreview(requested) else { return }
         busy = true
         Task {
             defer { busy = false }
             do {
                 let result = try await service.preview(versions)
-                guard selected == Set(versions),
-                      Set(result.drafts.map(\.version)) == selected
+                if let editor {
+                    guard let version = previewVersion(editor), versions == [version]
+                    else { return }
+                }
+                guard selected == initial, canPreview(requested),
+                      Set(result.drafts.map(\.version)) == requested
                 else {
                     operationIssue = "The selection changed. Preview again."
                     return
                 }
+                selected = requested
                 path.append(.preview(UUID(), result))
             } catch {
                 operationIssue = explanation(error)

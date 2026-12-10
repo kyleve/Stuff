@@ -20,7 +20,11 @@ struct PullRow: Identifiable {
     var omitted = 0
     var omission: String?
     var reveals = Set<PullPosition>()
-    var foldedSourceLines = 0
+    var disclosureLines = 0
+    var foldedSourceLines: Int {
+        omitted > 0 ? disclosureLines : 0
+    }
+
     var hiddenEdits = 0
     var hiddenCritical = 0
     var level: PullCriticality?

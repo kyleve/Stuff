@@ -15,40 +15,30 @@ struct PullHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: style.reader.spacing) {
-            Text(verbatim: summary.title).font(.title2.bold())
+        VStack(alignment: .leading, spacing: style.diff.margin) {
             Text(
-                "\(summary.id.repository) · \(summary.draft ? "Draft" : summary.state) · \(reader.review.diff.files.count) \(reader.review.diff.files.count == 1 ? "file" : "files")",
+                "\(summary.id.repository)  #\(summary.id.number) · \(summary.draft ? "Draft" : summary.state.capitalized) · \(reader.review.diff.files.count) \(reader.review.diff.files.count == 1 ? "file" : "files")",
             )
+            .font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: summary.title).font(.title.bold())
             Text(
                 "\(summary.headRef) (\(reader.review.diff.head.prefix(8))) → \(summary.baseRef) (\(reader.review.diff.base.prefix(8)))",
             )
-            .font(.caption.monospaced()).textSelection(.enabled)
+            .font(.footnote.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             if let body = metadata.body, !body.isEmpty {
                 let collapsible = body.count > 140 || body.contains("\n")
                 Text(verbatim: body).lineLimit(expanded || !collapsible ? nil : 4)
                     .textSelection(.enabled)
                 if collapsible {
                     Button(expanded ? "Show less" : "Full description") { expanded.toggle() }
+                        .diffPill()
                 }
             }
             if let issue = metadata.issue {
                 Text(issue).font(.callout)
             }
             if let code = reader.code {
-                Button {
-                    code.open()
-                } label: {
-                    if let feedback = code.feedback {
-                        let threads = feedback.threads.count
-                        let drafts = code.drafts.count
-                        Text(
-                            "GitHub · \(threads) \(threads == 1 ? "thread" : "threads") · \(drafts) private \(drafts == 1 ? "draft" : "drafts")",
-                        )
-                    } else {
-                        Text("Code discussion · GitHub status unavailable")
-                    }
-                }
+                PullDiscussionSummary(code: code)
             }
             stack
             plans
@@ -84,6 +74,27 @@ struct PullHeader: View {
                 PullPlans(reader: reader)
             }
         }
+    }
+}
+
+private struct PullDiscussionSummary: View {
+    let code: CodeReader
+    var body: some View {
+        Button { code.open() } label: {
+            if let feedback = code.feedback {
+                let threads = feedback.threads.count
+                let drafts = code.drafts.count
+                Label(
+                    "GitHub · \(threads) \(threads == 1 ? "thread" : "threads") · \(drafts) private \(drafts == 1 ? "draft" : "drafts")",
+                    systemSymbol: .bubbleLeft,
+                )
+            } else {
+                Text("Code discussion · GitHub status unavailable")
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
     }
 }
 

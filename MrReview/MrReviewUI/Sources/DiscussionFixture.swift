@@ -25,14 +25,14 @@
         let page: ReviewDocument
         let value: ReviewDiscussion
 
-        init() {
+        init(fullPage: Bool = false) {
             let source = "Keep the **last saved copy** until the Mac confirms the replacement."
             let block = ReviewBlock(
                 id: "save",
                 kind: .paragraph,
                 source: source,
-                line: 3,
-                endLine: 3,
+                line: fullPage ? 7 : 3,
+                endLine: fullPage ? 7 : 3,
             )
             let page = ReviewDocument(
                 id: "page",
@@ -48,11 +48,55 @@
                         level: 1,
                         text: "Retry policy",
                     ),
+                ] + (fullPage ? [
+                    .init(
+                        id: "intro",
+                        kind: .paragraph,
+                        source: "A reviewer writes a comment on the train. The Mac saves it, but the phone loses its connection before it gets a receipt. When the phone reconnects, it needs to know whether to send the comment again.",
+                        line: 3,
+                        endLine: 3,
+                    ),
+                    .init(
+                        id: "keep",
+                        kind: .heading,
+                        source: "## Keep a local copy",
+                        line: 5,
+                        endLine: 5,
+                        level: 2,
+                        text: "Keep a local copy",
+                    ),
                     block,
-                ],
+                    .init(
+                        id: "retry",
+                        kind: .heading,
+                        source: "## Retry the same version",
+                        line: 9,
+                        endLine: 9,
+                        level: 2,
+                        text: "Retry the same version",
+                    ),
+                    .init(
+                        id: "receipt",
+                        kind: .paragraph,
+                        source: "Each saved version has an identifier. If the Mac has already seen that identifier, it returns the original receipt. The thread still contains one comment, even after several retries.",
+                        line: 11,
+                        endLine: 11,
+                    ),
+                ] : [block]),
             )
             self.page = page
-            content = ReviewContent(digest: "6ab8e7cf9132", pages: [page], focus: [], assets: [])
+            let checks = ReviewDocument(
+                id: "checks",
+                path: "02-checks.md",
+                title: "Device checks",
+                blocks: [],
+            )
+            content = ReviewContent(
+                digest: "6ab8e7cf9132",
+                pages: fullPage ? [page, checks] : [page],
+                focus: [],
+                assets: [],
+            )
             let anchor = DiscussionAnchor(
                 page: page.path,
                 blockID: block.id,

@@ -61,9 +61,68 @@ struct ReviewStyleTests {
         try show(host) { _ in
             try waitFor { probe.sheet?.mark.inset == 17 }
             #expect(probe.sheet?.reader.animateNavigation == false)
+            let base = try #require(probe.sheet?.reader.type)
             host.rootView = content(size: .accessibility3, spacing: 11)
             try waitFor {
                 probe.sheet?.mark.inset == 9 && probe.sheet?.reader.paragraphSpacing == 11
+            }
+            let enlarged = try #require(probe.sheet?.reader.type)
+            #expect(enlarged.pointSize > base.pointSize)
+            #expect(enlarged.lineSpacing > base.lineSpacing)
+        }
+    }
+
+    @Test func readerPreferenceReflowsSelectableProseAndSurvivesReopening() throws {
+        let name = UUID().uuidString
+        let store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let probe = Probe()
+        func content(_ window: Int) -> some View {
+            SelectableProse(source: "Keep **this** and `retry()`.")
+                .background(ProbeView(probe: probe))
+                .modifier(ReadingPreferences())
+                .defaultAppStorage(store)
+                .dynamicTypeSize(.large)
+                .id(window)
+        }
+        @MainActor func passage(in view: UIView) -> UITextView? {
+            if let text = view as? UITextView {
+                return text
+            }
+            for child in view.subviews {
+                if let result = passage(in: child) {
+                    return result
+                }
+            }
+            return nil
+        }
+        @MainActor func face(_ text: UITextView, _ word: String) -> UIFont? {
+            let offset = (text.text as NSString).range(of: word).location
+            guard offset != NSNotFound else { return nil }
+            return text.attributedText.attribute(.font, at: offset, effectiveRange: nil) as? UIFont
+        }
+        let host = UIHostingController(rootView: content(1))
+        try show(host) { _ in
+            try waitFor { probe.size != nil && passage(in: host.view) != nil }
+            let text = try #require(passage(in: host.view))
+            let base = try #require(face(text, "Keep"))
+            let serif = try #require(UIFont.systemFont(ofSize: base.pointSize).fontDescriptor
+                .withDesign(.serif))
+            #expect(base.familyName == UIFont(descriptor: serif, size: base.pointSize).familyName)
+            #expect(face(text, "this")?.fontDescriptor.symbolicTraits.contains(.traitBold) == true)
+            #expect(face(text, "retry")?.fontDescriptor.symbolicTraits
+                .contains(.traitMonoSpace) == true)
+            let selected = (text.text as NSString).range(of: "this")
+            text.selectedRange = selected
+            let size = try #require(probe.size)
+            size.wrappedValue = .larger
+            try waitFor { (face(text, "Keep")?.pointSize ?? 0) > base.pointSize }
+            #expect(text.selectedRange == selected)
+            let larger = try #require(face(text, "Keep"))
+            host.rootView = content(2)
+            try waitFor {
+                guard let reopened = passage(in: host.view), reopened !== text else { return false }
+                return face(reopened, "Keep")?.pointSize == larger.pointSize
             }
         }
     }
@@ -76,7 +135,6 @@ struct ReviewStyleTests {
         coordinator.apply(
             source,
             to: view,
-            font: .preferredFont(forTextStyle: .body),
             style: .default,
         )
         let selected = (view.text as NSString).range(of: "repeated words and a link")
@@ -84,11 +142,10 @@ struct ReviewStyleTests {
         view.selectedRange = selected
         let narrow = view.sizeThatFits(CGSize(width: 100, height: 800))
         var style = MrReviewStylesheet.default
-        style.reader.paragraphSpacing = 12
+        style.reader.type = .init(size: .larger)
         coordinator.apply(
             source,
             to: view,
-            font: .preferredFont(forTextStyle: .title2),
             style: style,
         )
         #expect(view.selectedRange == selected)
@@ -105,18 +162,23 @@ struct ReviewStyleTests {
             at: 0,
             effectiveRange: nil,
         ) as? NSParagraphStyle)
-        #expect(paragraph.lineSpacing == 12)
+        #expect(paragraph.lineSpacing == style.reader.lineSpacing)
     }
 }
 
-private final class Probe { var sheet: MrReviewStylesheet? }
+private final class Probe {
+    var sheet: MrReviewStylesheet?
+    var size: Binding<ReadingSize>?
+}
 
 private struct ProbeView: View {
     let probe: Probe
     @Environment(\.reviewStyle) private var style
+    @Environment(\.readingSize) private var size
     var body: some View {
         Color.clear.onChange(of: style, initial: true) { _, value in
             probe.sheet = value
+            probe.size = size
         }
     }
 }

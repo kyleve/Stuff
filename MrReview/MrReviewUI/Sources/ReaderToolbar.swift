@@ -16,6 +16,7 @@ struct ReaderToolbar: ToolbarContent {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            ReadingSizeMenu()
             if !reader.placed.isEmpty {
                 Button(
                     reader.focusOnly ? "Show Full Plan" : "Focus Only",

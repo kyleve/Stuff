@@ -125,6 +125,14 @@ struct LocalProgress {
         snapshot.files.filter { $0.state == .remaining && !waiting($0.id) }
     }
 
+    var barSummary: String {
+        let files = snapshot.files.filter { !$0.withdrawn }
+        let reviewed = files.count { $0.state == .reviewed && !waiting($0.id) }
+        let unit = snapshot.review
+            .page ? (files.count == 1 ? "page" : "pages") : (files.count == 1 ? "file" : "files")
+        return "\(reviewed) of \(files.count) \(unit) reviewed"
+    }
+
     var counts: String {
         guard hasDecisions else { return snapshot.counts }
         let confirmed = snapshot.files.filter { !waiting($0.id) }

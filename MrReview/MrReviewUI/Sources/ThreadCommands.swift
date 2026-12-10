@@ -42,10 +42,7 @@ struct ThreadCommands {
         }
         if code.presented, let index {
             let thread = threads[index]
-            if thread.canReply, let file = code.file(for: thread),
-               let anchor = code.anchor(for: thread) ?? reader.codeAnchor(file),
-               anchor.path.utf8.elementsEqual(thread.path.utf8)
-            {
+            if let anchor = reader.replyAnchor(for: thread) {
                 commands.reply = { code.edit(anchor, thread: thread.id) }
             }
         }

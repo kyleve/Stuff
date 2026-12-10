@@ -135,8 +135,10 @@
             let reader = reader()
             reader.splitPreferred = true
             reader.setSplit(true)
-            if expanded {
-                reader.reveal(file.id)
+            if expanded,
+               let gap = reader.projections[file.id]?.rows.first(where: { $0.omitted > 0 })
+            {
+                reader.reveal(gap)
             }
             return NavigationStack {
                 PullFeed(reader: reader, patch: { _, _ in patch }, image: { _, _ in Data() })

@@ -173,6 +173,11 @@ extension PullReader {
                 }
             }
         }
+        // A closed file is still a useful bookmark, but focusing this window
+        // for a file link would leave the requested content folded away.
+        if let file = here.fileID, isHidden(file) {
+            here = destination()
+        }
         let id = review.metadata.summary.id
         return .pull(id, .init(
             id: id,

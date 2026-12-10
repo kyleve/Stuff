@@ -36,7 +36,7 @@ struct CodeDiscussionView: View {
                         if let editor = code
                             .editors[id]
                         {
-                            CodeEditorView(code: code, editor: editor)
+                            CodeEditorView(reader: reader, code: code, editor: editor)
                         }
                     case let .question(anchor, previous):
                         CodeQuestionView(code: code, anchor: anchor, previous: previous)
@@ -162,24 +162,50 @@ extension CodeThread {
 
 struct CodeMessageView: View {
     let message: CodeMessage
+    @Environment(\.reviewStyle) private var style
+
     var body: some View {
         VStack(alignment: .leading) {
-            Link(message.author ?? "GitHub", destination: message.url)
-            Text([message.state, message.updated].compactMap(\.self).joined(separator: " · "))
-                .font(.caption)
-            Text(verbatim: message.body).textSelection(.enabled)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { byline }
+                VStack(alignment: .leading) { byline }
+            }
+            Text(verbatim: message.body)
+                .lineSpacing(style.discussion.lineSpacing)
+                .textSelection(.enabled)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var byline: some View {
+        Link(message.author ?? "GitHub", destination: message.url)
+            .font(.headline).tint(.primary)
+        Text([message.state, message.updated].compactMap(\.self).joined(separator: " · "))
+            .font(.caption).foregroundStyle(.secondary)
     }
 }
 
 struct CodeAnchorView: View {
     let anchor: CodeAnchor
+
     var body: some View {
         VStack(alignment: .leading) {
-            Text(verbatim: anchor.label).font(.headline)
-            Text(verbatim: String(anchor.commit.prefix(12))).font(.caption.monospaced())
-            if !anchor.quote.isEmpty {
-                Text(verbatim: anchor.quote).font(.callout.monospaced()).textSelection(.enabled)
+            Text(verbatim: anchor.label).font(.subheadline).textSelection(.enabled)
+            Text(verbatim: String(anchor.commit.prefix(12)))
+                .font(.caption.monospaced()).foregroundStyle(.secondary)
+            CodeQuote(text: anchor.quote)
+        }
+    }
+}
+
+struct CodeQuote: View {
+    let text: String
+    @Environment(\.reviewStyle) private var style
+
+    var body: some View {
+        if !text.isEmpty {
+            MarginQuote(rule: style.discussion.codeRule) {
+                Text(verbatim: text).font(.callout.monospaced()).textSelection(.enabled)
             }
         }
     }

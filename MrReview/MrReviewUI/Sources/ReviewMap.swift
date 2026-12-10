@@ -60,6 +60,7 @@ struct ReviewStrip<Target: Hashable>: View {
     @Environment(\.reviewStyle) private var style
     @Environment(\.reviewProgress) private var progress
     @Environment(\.localProgress) private var localProgress
+    @Environment(\.reviewBar) private var bar
     private var states: [String: ProgressFile] {
         Dictionary(uniqueKeysWithValues: (progress?.files ?? []).map { ($0.id, $0) })
     }
@@ -108,7 +109,8 @@ struct ReviewStrip<Target: Hashable>: View {
                 }
                 .font(.subheadline)
                 .labelStyle(.iconOnly)
-                if let progress {
+                .tint(.primary)
+                if bar == nil, let progress {
                     Text(localProgress?.counts ?? progress.counts).font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -162,8 +164,7 @@ struct ReviewStrip<Target: Hashable>: View {
                     let fill: Color = switch file?.state {
                         case .reviewed, .acknowledged: .green.opacity(0.7)
                         case .skipped: .orange.opacity(0.75)
-                        default: states.isEmpty && i == index ? .accentColor
-                        .opacity(0.55) : .secondary.opacity(0.45)
+                        default: .secondary.opacity(0.28)
                     }
                     context.fill(
                         Path(
@@ -193,7 +194,7 @@ struct ReviewStrip<Target: Hashable>: View {
                     max(2, size.width * map.location(index, fraction: fraction)),
                 )
                 context.fill(
-                    Path(CGRect(x: x - 2, y: mid - height, width: 4, height: height * 2)),
+                    Path(CGRect(x: x - 2, y: mid - 6, width: 4, height: 12)),
                     with: .color(style.diff.marker),
                 )
             }

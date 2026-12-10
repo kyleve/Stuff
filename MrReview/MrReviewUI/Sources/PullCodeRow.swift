@@ -1,4 +1,5 @@
 import MrReviewAPI
+import SFSafeSymbols
 import SwiftUI
 
 struct PullCodeRow: View {
@@ -14,24 +15,24 @@ struct PullCodeRow: View {
                     .padding(.horizontal, style.diff.margin).foregroundStyle(style.mark.tint)
             }
             if row.level == .critical {
-                Button("Critical · Why this rule?") { reader.explaining = row.coordinate }
-                    .font(.callout.bold()).padding(.horizontal, style.diff.margin)
+                Button("Critical", systemSymbol: .exclamationmarkTriangle) {
+                    reader.explaining = row.coordinate
+                }
+                .font(.subheadline.bold()).buttonStyle(.plain)
+                .accessibilityHint("Explain this review rule")
+                .padding(.horizontal, style.diff.margin)
+                .padding(.vertical, style.diff.lineInset)
             }
-            if row.before?.kind == .header || row.before?.kind == .note {
-                Text(verbatim: row.before?.text ?? "").foregroundStyle(.secondary)
-                    .padding(.horizontal)
-            } else if reader.split {
-                HStack(alignment: .top, spacing: 0) {
-                    cell(row.before, side: .old)
-                    Divider()
-                    cell(row.after, side: .new)
-                }.fixedSize(horizontal: false, vertical: true)
-            } else {
-                cell(row.after ?? row.before, side: row.after == nil ? .old : .new)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                content
+                if let code = reader.code {
+                    CodeMarks(code: code, marks: code.marks(in: row))
+                        .padding(.horizontal, style.diff.lineInset)
+                }
             }
+            .padding(.horizontal, style.diff.margin)
         }
         .font(style.reader.code)
-        .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(row.level == .critical ? style.diff.critical : row.focused ? style.mark
             .fill : Color.clear)
@@ -40,6 +41,22 @@ struct PullCodeRow: View {
                 Rectangle().fill(row.selected ? style.diff.marker : style.mark.tint)
                     .frame(width: style.mark.ruleWidth)
             }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if row.before?.kind == .header || row.before?.kind == .note {
+            Text(verbatim: row.before?.text ?? "").foregroundStyle(.secondary)
+                .font(.footnote.monospaced())
+                .padding(.vertical, style.diff.lineInset)
+        } else if reader.split {
+            HStack(alignment: .top, spacing: 0) {
+                cell(row.before, side: .old)
+                Divider()
+                cell(row.after, side: .new)
+            }.fixedSize(horizontal: false, vertical: true)
+        } else {
+            cell(row.after ?? row.before, side: row.after == nil ? .old : .new)
         }
     }
 
@@ -53,6 +70,7 @@ struct PullCodeRow: View {
             }
             if let line {
                 Text(line.kind == .addition ? "+" : line.kind == .deletion ? "−" : " ")
+                    .foregroundStyle(line.kind == .addition ? style.diff.plus : style.diff.minus)
                 Text(verbatim: line.text).textSelection(.enabled).fixedSize(
                     horizontal: false,
                     vertical: true,
@@ -60,6 +78,7 @@ struct PullCodeRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, style.diff.lineInset)
         .background(line?.kind == .addition ? style.diff.added : line?.kind == .deletion ? style
             .diff.removed : .clear)
     }
@@ -87,8 +106,10 @@ struct PullCodeRow: View {
                         item: reader.destination(row.file, side: side, lines: value ... value).url,
                     )
                 } label: {
-                    Text(verbatim: String(value)).foregroundStyle(.secondary)
+                    Text(verbatim: String(value)).font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
+                .menuIndicator(.hidden)
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(side == .old ? "Before" : "After") line \(value)")

@@ -78,35 +78,36 @@ extension CodeReader {
 
 struct CodeMarks: View {
     let code: CodeReader
-    let row: PullRow
-    var body: some View {
-        ForEach(code.marks(in: row)) { mark in
-            Button(mark.title, systemSymbol: .bubbleLeft) { mark.open(code) }
-                .font(.callout).padding(.horizontal)
-        }
-    }
-}
-
-struct CodeFileActions: View {
-    let reader: PullReader
-    let code: CodeReader
-    let file: PullFile
+    let marks: [CodeMark]
 
     var body: some View {
-        let marks = code.marks[file.id] ?? []
-        if !marks.isEmpty {
-            Menu("Discussions and drafts (\(marks.count))") {
-                ForEach(marks) { mark in
-                    Button(mark.title) { mark.open(code) }
+        if let first = marks.first {
+            Group {
+                if marks.count == 1 {
+                    Button { first.open(code) } label: { badge }
+                        .accessibilityLabel(Text(verbatim: first.title))
+                        .help(first.title)
+                } else {
+                    Menu {
+                        ForEach(marks) { mark in
+                            Button(mark.title) { mark.open(code) }
+                        }
+                    } label: { badge }
+                        .menuIndicator(.hidden)
+                        .accessibilityLabel("\(marks.count) discussions and drafts")
                 }
             }
+            .buttonStyle(.plain)
         }
-        if let anchor = reader.codeAnchor(file) {
-            Menu("Discuss file") {
-                Button("Comment on GitHub · Private draft") { code.edit(anchor) }
-                Button("Ask privately") { code.open(.question(anchor, nil)) }
-            }
+    }
+
+    private var badge: some View {
+        HStack {
+            Image(systemSymbol: .bubbleLeftFill)
+            Text("\(marks.count)")
         }
+        .font(.subheadline)
+        .foregroundStyle(Color.accentColor)
     }
 }
 

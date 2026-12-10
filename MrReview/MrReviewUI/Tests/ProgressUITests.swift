@@ -5,6 +5,33 @@ import Testing
 
 @MainActor
 struct ProgressUITests {
+    @Test func summaryOnlyOffersTheVisibleFirstFileWhileSettled() {
+        let example = PullRuleExample()
+        let reader = PullReader(example.review)
+        let header = PullPosition(file: example.file.id)
+        let summary = PullPosition(file: "")
+        reader.visibility(.leading, of: summary)
+        #expect(reader.summaryFile == nil)
+        reader.visibility(.visible, of: header)
+        #expect(reader.summaryFile == example.file.id)
+        #expect(reader.place == nil)
+        reader.scroll = .init(position: header)
+        #expect(reader.summaryFile == nil)
+        reader.scroll = nil
+        reader.visibility(.outside, of: summary)
+        #expect(reader.summaryFile == nil)
+        reader.visibility(.leading, of: summary)
+        reader.visibility(.outside, of: header)
+        #expect(reader.summaryFile == nil)
+    }
+
+    @Test func footerDescribesTheWholeDecision() {
+        #expect(ReviewBarState.scope(page: true, folded: 1) == "Whole page · 1 folded block")
+        #expect(ReviewBarState.scope(page: false, folded: 2) == "Whole file · 2 folded lines")
+        #expect(ReviewBarState.scope(page: false, folded: nil).contains("hidden"))
+        #expect(ReviewBarState.scope(page: true, folded: 0) == "Whole page")
+    }
+
     @Test func nextUsesOriginalOrderAndWrapsAcrossSkippedFiles() {
         let source = ProgressReview.pull(PullReader(PullRuleExample().review).destination())
         func file(_ path: String, _ state: ProgressState, changed: Bool = false) -> ProgressFile {
@@ -27,6 +54,15 @@ struct ProgressUITests {
             current: true,
             files: files,
         )
+        let local = LocalProgress(
+            snapshot: snapshot,
+            pending: [.init(target: files[3].target, action: .reset)],
+            problems: [:],
+            uncertain: [],
+            accepted: [],
+            paths: [:],
+        )
+        #expect(local.barSummary == "0 of 4 files reviewed")
         #expect(snapshot.remaining.map(\.id) == ["a", "c"])
         #expect(snapshot.next(after: "a")?.file.id == "c")
         #expect(snapshot.next(after: "c")?.wrap == true)
@@ -266,6 +302,35 @@ struct DecisionMovementTests {
         try await decide(0, .review)
         #expect(firstWindow.atEnd)
         #expect(visits == ["d", "a wrap"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func foldingDuringNextFileLoadKeepsDecisionAndCancelsJump() async throws {
+        let example = PullRuleExample()
+        let reader = PullReader(example.review)
+        let source = ProgressReview.pull(reader.destination())
+        let writer = SuspendedDecision(source: source)
+        let window = ProgressUI()
+        var jumped = false
+        let origin = DecisionOrigin(
+            position: { .pull(reader.navigationID, reader.top, [:], [], false) },
+            draftIssue: { nil },
+            available: { _ in
+                reader.toggleFile(example.file.id)
+                return true
+            },
+        )
+        let task = try #require(window.mark(
+            writer,
+            write: .init(target: writer.snapshot.files[0].target, action: .review),
+            origin: origin,
+        ) { _, _ in jumped = true })
+        await writer.wait()
+        writer.finish()
+        await task.value
+        #expect(reader.isHidden(example.file.id))
+        #expect(writer.localProgress(source)?.waiting("a") == true)
+        #expect(!jumped)
     }
 
     enum Interruption: CaseIterable, Sendable {

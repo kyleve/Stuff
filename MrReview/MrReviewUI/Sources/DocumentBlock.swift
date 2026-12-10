@@ -20,8 +20,8 @@ struct DocumentBlock: View {
         switch block.kind {
             case .heading:
                 Text(block.text ?? block.source)
-                    .font(block.level == 1 ? style.reader.title : block.level == 2 ? style.reader
-                        .heading : style.reader.subheading)
+                    .font(headingFont)
+                    .padding(.top, block.level == 1 ? 0 : style.reader.type.headingInset)
                     .accessibilityAddTraits(.isHeader)
                     .textSelection(.enabled)
             case .paragraph:
@@ -33,6 +33,8 @@ struct DocumentBlock: View {
                                 .drop(while: { $0 == ">" || $0 == " " }))))
                     }
                 }
+                .font(style.reader.body)
+                .lineSpacing(style.reader.lineSpacing)
                 .padding(.leading, style.mark.inset)
                 .overlay(alignment: .leading) {
                     Rectangle().fill(.secondary).frame(width: style.mark.ruleWidth)
@@ -44,6 +46,8 @@ struct DocumentBlock: View {
                         Text(inlineMarkdown(listItem(lines[index])))
                     }
                 }
+                .font(style.reader.body)
+                .lineSpacing(style.reader.lineSpacing)
                 .textSelection(.enabled)
             case .code: CodeBlock(text: block.text ?? block.source)
             case .diagram, .figure: ReviewFigure(block: block, load: loadFigure)
@@ -52,6 +56,14 @@ struct DocumentBlock: View {
             case .raw:
                 Text("Unsupported formatting. Showing Markdown.").font(.caption)
                 CodeBlock(text: block.source)
+        }
+    }
+
+    private var headingFont: Font {
+        switch block.level {
+            case 1: style.reader.type.title
+            case 2: style.reader.type.heading
+            default: style.reader.type.subheading
         }
     }
 
@@ -124,7 +136,8 @@ private struct MarkdownTable: View {
                     GridRow {
                         ForEach(rows[index].indices, id: \.self) { column in
                             Text(inlineMarkdown(rows[index][column]))
-                                .font(index == 0 ? .headline : style.reader.body)
+                                .font(index == 0 ? style.reader.body.bold() : style.reader.body)
+                                .lineSpacing(style.reader.lineSpacing)
                                 .frame(maxWidth: style.reader.width / 2, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

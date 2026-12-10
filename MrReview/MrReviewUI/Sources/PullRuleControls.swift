@@ -2,9 +2,14 @@ import MrReviewAPI
 import SFSafeSymbols
 import SwiftUI
 
+/// Keep the confirmation on the persistent menu button. The selected menu
+/// item disappears before the reviewer can confirm a criticality change.
 struct PullRuleControls: View {
     let reader: PullReader
     let file: PullFile
+    @Environment(\.localProgress) private var localProgress
+    @Environment(\.progressCommands) private var commands
+    @Environment(\.reviewProgress) private var progress
     @State private var pending: Override?
 
     struct Override {
@@ -14,62 +19,42 @@ struct PullRuleControls: View {
     }
 
     var body: some View {
-        if reader.usingRules {
-            if let result = reader.decisions[file.id] {
-                let rules = result.classification
-                if rules.settings {
-                    Label("Review settings · Always visible", systemSymbol: .gearshape)
-                }
-                Menu {
-                    Button("Why this rule?") { reader.explaining = .init(file: file.id) }
-                    if !rules.settings {
-                        Section("Only this PR") {
-                            ForEach(PullCriticality.allCases.reversed(), id: \.self) { level in
-                                Button(level.rawValue.capitalized) {
-                                    select(level, result)
-                                }
-                            }
-                            Button("Reset to repository rules") { select(nil, result) }
-                                .disabled(result.override == nil && result.suspended == nil)
-                        }
-                    }
-                } label: {
-                    let label = result.override.map { $0.rawValue.capitalized + " · This PR" }
-                        ?? rules.level.rawValue.capitalized
-                    Label(
-                        label,
-                        systemSymbol: rules
-                            .level == .critical ? .exclamationmarkTriangle : .chevronDown,
-                    )
-                }
-                .disabled(reader.saving.contains(file.id))
-                .confirmationDialog("Change this file for this PR?", isPresented: Binding(
-                    get: { pending != nil },
-                    set: {
-                        if !$0 {
-                            pending = nil
-                        }
-                    },
-                ), presenting: pending) { choice in
-                    Button("Apply to this file") { save(choice) }
-                } message: { choice in
-                    Text(
-                        "\(choice.count) critical items will lose their highlight. Repository rules stay unchanged.",
-                    )
-                }
-                if let suspended = result.suspended {
-                    Text("Override paused · \(suspended)")
-                }
-                ForEach(rules.warnings, id: \.self) { Text(verbatim: $0) }
-                if reader.only, !reader.showEverything, reader.isHidden(file.id),
-                   result.highlightCount(result.override) > 0
-                {
-                    Text("\(result.highlightCount(result.override)) critical items outside focus")
-                }
-            } else if let issue = reader.ruleFailures[file.id] {
-                Text("Showing the full file. \(issue)")
-                Button("Retry rules") { Task { await reader.readRules(file.id, force: true) } }
-            }
+        Menu {
+            actions
+        } label: {
+            Label("File options", systemSymbol: .ellipsis)
+        }
+        .labelStyle(.iconOnly)
+        .menuIndicator(.hidden)
+        .confirmationDialog(
+            "Change this file for this PR?",
+            isPresented: $pending.isPresent,
+            presenting: pending,
+        ) { choice in
+            Button("Apply to this file") { save(choice) }
+        } message: { choice in
+            Text(
+                "\(choice.count) critical items will lose their highlight. Repository rules stay unchanged.",
+            )
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Copy file path") { UIPasteboard.general.string = file.path }
+        if let code = reader.code, let anchor = reader.codeAnchor(file) {
+            Button("Comment on GitHub · Private draft") { code.edit(anchor) }
+            Button("Ask privately") { code.open(.question(anchor, nil)) }
+        }
+        if let commands, let item = progress?.files.first(where: { $0.id == file.id }) {
+            Menu(localProgress?.status(file.id) ?? item.statusLabel) { commands.actions(item) }
+        }
+        if reader.usingRules, let result = reader.decisions[file.id] {
+            PullLevelMenu(
+                reader: reader,
+                file: file,
+                result: result,
+                select: { select($0, result) },
+            )
         }
     }
 
@@ -88,48 +73,41 @@ struct PullRuleControls: View {
     }
 }
 
-struct PullGap: View {
+extension PullRuleControls.Override? {
+    fileprivate var isPresent: Bool {
+        get { self != nil }
+        set {
+            if !newValue {
+                self = nil
+            }
+        }
+    }
+}
+
+private struct PullLevelMenu: View {
     let reader: PullReader
     let file: PullFile
-    let row: PullRow?
+    let result: PullRuleResult
+    let select: (PullCriticality?) -> Void
 
     var body: some View {
-        VStack(alignment: .leading) {
-            if let row {
-                let count = row.omission == "unimportant" ? row.hiddenEdits : row.omitted
-                Button(
-                    "Show \(count) \(count == 1 ? "line" : "lines") · \(row.omission ?? "hidden")",
-                ) {
-                    reader.reveal(row)
+        Section("Review level · \(result.classification.level.rawValue.capitalized)") {
+            Button("Why this rule?") { reader.explaining = .init(file: file.id) }
+            if !result.classification.settings {
+                Menu("Change for this PR") {
+                    ForEach(PullCriticality.allCases.reversed(), id: \.self) { level in
+                        Button(level.rawValue.capitalized) { select(level) }
+                    }
+                    Button("Reset to repository rules") { select(nil) }
+                        .disabled(result.override == nil && result.suspended == nil)
                 }
-                if row
-                    .hiddenCritical >
-                    0
-                {
-                    Text("\(row.hiddenCritical) critical edits outside focus")
-                }
-                explanation(row.coordinate)
-            } else {
-                if let rules = reader.classification(file.id), rules.level == .unimportant {
-                    Text("Unimportant · \(rules.changedCount) changed lines")
-                    explanation(.init(file: file.id))
-                }
-                Button("Show full file") { reader.reveal(file.id) }
+                .disabled(reader.saving.contains(file.id))
             }
-        }.padding()
-    }
-
-    @ViewBuilder private func explanation(_ target: PullRuleTarget) -> some View {
-        if let rules = reader.classification(file.id) {
-            let decision = target.decision(rules)
-            if decision.override != nil {
-                Text("Temporary file override")
-            } else if target.line == nil, let reason = rules.foldReason {
-                Text(verbatim: reason)
-            } else if let match = decision.new.last ?? decision.old.last {
-                Text(verbatim: match.reason ?? match.name)
+            if result.classification.level == .skim, !reader.expanded.contains(file.id),
+               !reader.showEverything
+            {
+                Button("Expand skim preview") { reader.reveal(file.id) }
             }
-            Button("Why this rule?") { reader.explaining = target }
         }
     }
 }

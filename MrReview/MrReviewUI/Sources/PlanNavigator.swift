@@ -44,8 +44,9 @@ private struct PlanDestinations: View {
     }
 
     var body: some View {
+        let titles = Dictionary(grouping: pages, by: \.title)
         ScrollViewReader { proxy in
-            List {
+            List(selection: .constant(Optional(current))) {
                 NavigatorProgress(select: select)
                 ForEach(pages) { page in
                     let headings = Self.matchingHeadings(page, query: query, current: current)
@@ -58,7 +59,9 @@ private struct PlanDestinations: View {
                                 id: page.id,
                                 selected: page.id == current,
                             ) {
-                                Text(verbatim: page.path)
+                                if titles[page.title]?.count != 1 {
+                                    Text(verbatim: page.path)
+                                }
                                 let counts = DiscussionIndex
                                     .countLabel(discussion?.index.items(page: page.path) ?? [])
                                 if !counts.isEmpty {
@@ -66,6 +69,9 @@ private struct PlanDestinations: View {
                                 }
                             }
                         }
+                        .buttonStyle(.plain)
+                        .help(page.path)
+                        .tag(page.id)
                         .id(page.id)
                         PlanHeadings(
                             reader: reader,
@@ -89,9 +95,16 @@ private struct PlanDestinations: View {
         current: String,
     ) -> [ReviewBlock] {
         guard !query.isEmpty || current == page.id else { return [] }
+        let first = page.blocks.first
         return page.blocks.filter {
-            $0
-                .kind == .heading &&
+            // The page row already jumps to a matching first title. Keep the
+            // explicit heading in searches for precise jumps.
+            if query.isEmpty, $0.id == first?.id, $0.level == 1,
+               $0.text == page.title
+            {
+                return false
+            }
+            return $0.kind == .heading &&
                 (query.isEmpty || ($0.text ?? $0.source).localizedCaseInsensitiveContains(query))
         }
     }
@@ -128,6 +141,8 @@ private struct PlanHeadings: View {
                 }
                 .padding(.leading)
             }
+            .buttonStyle(.plain)
+            .selectionDisabled()
         }
     }
 }

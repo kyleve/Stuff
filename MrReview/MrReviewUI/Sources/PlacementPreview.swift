@@ -4,33 +4,36 @@ import SwiftUI
 struct PlacementPreview: View {
     let anchor: DiscussionAnchor
     let source: String
+    var code = false
     @Environment(\.reviewStyle) private var style
 
     var body: some View {
-        VStack(alignment: .leading, spacing: style.reader.paragraphSpacing) {
-            if let quote = anchor.quote {
+        let excerpt = preview
+        let quotedInline = !anchor.spans.isEmpty && excerpt != nil
+        VStack(alignment: .leading) {
+            if let quote = anchor.quote, !quotedInline {
                 Text("Selected words · “\(quote)”").font(.callout)
             }
-            Text(anchor.spans.isEmpty ? "Whole passage" : "Exact selection").font(.caption)
-            Text(preview).textSelection(.enabled)
+            Text(anchor.spans.isEmpty ? "Whole passage" : "Exact selection")
+                .font(.caption).foregroundStyle(.secondary)
+                .accessibilityValue(quotedInline ? anchor.quote
+                    .map { "Selected words, " + $0 } ?? "" : "")
+            MarginQuote(rule: style.discussion.passageRule) {
+                Text(excerpt ?? AttributedString(source))
+                    .font(code ? style.reader.code : style.reader.body)
+                    .textSelection(.enabled)
+            }.padding(.top, style.discussion.quoteInset)
         }
     }
 
-    private var preview: AttributedString {
+    private var preview: AttributedString? {
         let mapping = ProseMapping(source)
         var value = AttributedString(mapping.text.characters)
         if let quote = anchor.quote, !anchor.spans.isEmpty {
-            if let range = mapping.displayedRange(for: .init(quote: quote, spans: anchor.spans)),
-               let selected = Range(range, in: value)
-            {
-                value[selected].backgroundColor = style.discussion.selectedFill
-                value[selected].inlinePresentationIntent = .stronglyEmphasized
-            } else {
-                return AttributedString(source)
-            }
-        } else {
-            value.backgroundColor = style.discussion.selectedFill
-            value.inlinePresentationIntent = .stronglyEmphasized
+            guard let range = mapping.displayedRange(for: .init(quote: quote, spans: anchor.spans)),
+                  let selected = Range(range, in: value) else { return nil }
+            value[selected].backgroundColor = style.discussion.selectedFill
+            value[selected].inlinePresentationIntent = .stronglyEmphasized
         }
         return value
     }

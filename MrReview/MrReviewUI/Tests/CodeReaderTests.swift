@@ -120,6 +120,57 @@ struct CodeReaderTests {
         #expect(writes[2].body == "Second")
     }
 
+    @Test func editorPreviewRespectsOtherSelectionsAndStillNeedsExplicitSubmission() async throws {
+        let draft = sample.draft, other = sample.draft
+        let state = sample.state([draft, other])
+        let preview = sample.preview([draft])
+        var requests = [[UUID]]()
+        let code = CodeReader(sample.review, service: .init(
+            load: { state },
+            change: { _ in Issue.record("Preview must not submit"); return state },
+            preview: { versions in requests.append(versions); return preview },
+        ))
+        await code.refresh()
+        code.edit(draft.anchor, thread: draft.threadID, saved: draft)
+        let editor = try #require(code.editors.values.first)
+        code.selected = [other.version]
+        #expect(!code.canPreview(editor))
+        code.preview(from: editor)
+        #expect(code.selected == [other.version])
+        code.selected = []
+        #expect(code.canPreview(editor))
+        code.preview(from: editor)
+        try await waitForAsync { !code.busy }
+        #expect(requests == [[draft.version]])
+        #expect(code.selected == [draft.version])
+        guard case let .preview(_, frozen) = code.path.last else {
+            Issue.record("Missing preview for the exact saved draft")
+            return
+        }
+        #expect(try frozen.matchesExactly(preview))
+    }
+
+    @Test func lateEditorPreviewDoesNotReplaceAnotherConversation() async throws {
+        let draft = sample.draft
+        let state = sample.state([draft])
+        var release: CheckedContinuation<CodePreview, Never>?
+        let code = CodeReader(sample.review, service: .init(
+            load: { state },
+            change: { _ in state },
+            preview: { _ in await withCheckedContinuation { release = $0 } },
+        ))
+        await code.refresh()
+        code.edit(draft.anchor, thread: draft.threadID, saved: draft)
+        let editor = try #require(code.editors.values.first)
+        code.preview(from: editor)
+        try await waitForAsync { release != nil }
+        code.path = [.thread("another")]
+        release?.resume(returning: sample.preview([draft]))
+        try await waitForAsync { !code.busy }
+        #expect(code.path == [.thread("another")])
+        #expect(code.selected.isEmpty)
+    }
+
     @Test func refreshAndPreviewNeverSubmit() async throws {
         let draft = sample.draft
         let state = sample.state([draft])

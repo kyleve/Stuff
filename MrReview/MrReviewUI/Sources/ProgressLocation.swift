@@ -10,7 +10,15 @@ extension PullReader {
 
     func foldedLines(_ file: String) -> Int? {
         if isHidden(file) {
-            return classification(file).flatMap { $0.changedCount > 0 ? $0.changedCount : nil }
+            if let count = classification(file)?.changedCount, count > 0 {
+                return count
+            }
+            guard let index = indices[file] else { return nil }
+            let change = review.diff.files[index]
+            guard let added = change.additions, let deleted = change.deletions,
+                  added >= 0, deleted >= 0, added <= Int.max - deleted,
+                  added + deleted > 0 else { return nil }
+            return added + deleted
         }
         guard let rows = projections[file]?.rows else { return nil }
         return rows.reduce(0) { $0 + $1.foldedSourceLines }
@@ -89,6 +97,7 @@ extension ProgressControls {
             session: session,
             source: .pull(reader.destination()),
             navigationID: reader.navigationID,
+            summaryFile: reader.summaryFile,
             location: reader.place,
             folded: reader.foldedLines,
             origin: .init(
@@ -158,6 +167,7 @@ extension ProgressControls {
             session: session,
             source: display.progressSource(id, association: association, root: true),
             navigationID: display.navigationID,
+            summaryFile: nil,
             location: display.progressSource(
                 id,
                 association: association,

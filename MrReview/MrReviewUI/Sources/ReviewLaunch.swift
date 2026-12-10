@@ -112,6 +112,6 @@ public struct ReviewWindow: View {
             windows: windows,
             navigation: navigation,
         ))
-        .reviewRoot()
+        .modifier(ReadingPreferences())
     }
 }

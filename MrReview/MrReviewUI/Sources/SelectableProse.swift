@@ -53,14 +53,7 @@ struct SelectableProse: UIViewRepresentable {
                 (view as? PassageTextView)?.startComment(guidance: true) ?? false
             },
         ] : nil
-        let traits = UITraitCollection(preferredContentSizeCategory: context.environment
-            .sizeCategory.uiCategory)
-        context.coordinator.apply(
-            source,
-            to: view,
-            font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits),
-            style: style,
-        )
+        context.coordinator.apply(source, to: view, style: style)
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
@@ -76,13 +69,12 @@ struct SelectableProse: UIViewRepresentable {
         private var selected: DiscussionItem?
         private var links: [Int: URL] = [:]
         private var mapping: ProseMapping?
-        private var font: UIFont?
         private var style: MrReviewStylesheet?
 
-        func apply(_ source: String, to view: UITextView, font: UIFont, style: MrReviewStylesheet) {
+        func apply(_ source: String, to view: UITextView, style: MrReviewStylesheet) {
             let currentMarks = passage?.marks ?? []
             let active = passage?.reader.selected
-            guard source != mapping?.source || self.font != font || self.style != style ||
+            guard source != mapping?.source || self.style != style ||
                 currentMarks != marks || selected != active
             else { return }
             let selection = mapping?.source == source ? view.selectedRange : nil
@@ -90,27 +82,25 @@ struct SelectableProse: UIViewRepresentable {
             self.mapping = mapping
             marks = currentMarks
             selected = active
-            self.font = font
+            let font = style.reader.type.prose
             self.style = style
             let value = NSMutableAttributedString(string: String(mapping.text.characters))
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = style.reader.paragraphSpacing
+            paragraph.lineSpacing = style.reader.lineSpacing
             links.removeAll()
             for run in mapping.text.runs {
                 let range = NSRange(run.range, in: mapping.text)
                 let intent = run.inlinePresentationIntent ?? []
-                var descriptor = font.fontDescriptor
+                let descriptor = intent.contains(.code)
+                    ? UIFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular)
+                    .fontDescriptor
+                    : font.fontDescriptor
                 var traits = descriptor.symbolicTraits
                 if intent.contains(.stronglyEmphasized) {
                     traits.insert(.traitBold)
                 }
                 if intent.contains(.emphasized) {
                     traits.insert(.traitItalic)
-                }
-                if intent
-                    .contains(.code)
-                {
-                    descriptor = descriptor.withDesign(.monospaced) ?? descriptor
                 }
                 let face = UIFont(
                     descriptor: descriptor.withSymbolicTraits(traits) ?? descriptor,
@@ -248,25 +238,5 @@ private final class PassageTextView: UITextView {
     func startComment(guidance: Bool = false) -> Bool {
         (delegate as? SelectableProse.Coordinator)?
             .choose(selectedRange, guidance: guidance) ?? false
-    }
-}
-
-extension ContentSizeCategory {
-    fileprivate var uiCategory: UIContentSizeCategory {
-        switch self {
-            case .extraSmall: .extraSmall
-            case .small: .small
-            case .medium: .medium
-            case .large: .large
-            case .extraLarge: .extraLarge
-            case .extraExtraLarge: .extraExtraLarge
-            case .extraExtraExtraLarge: .extraExtraExtraLarge
-            case .accessibilityMedium: .accessibilityMedium
-            case .accessibilityLarge: .accessibilityLarge
-            case .accessibilityExtraLarge: .accessibilityExtraLarge
-            case .accessibilityExtraExtraLarge: .accessibilityExtraExtraLarge
-            case .accessibilityExtraExtraExtraLarge: .accessibilityExtraExtraExtraLarge
-            @unknown default: .large
-        }
     }
 }

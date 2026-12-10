@@ -8,6 +8,10 @@ On iPhone, an external link opens in the current window. Back returns to the pre
 
 On a wide window, Inbox and the current review’s navigator sit beside the reader. Narrow the window and Inbox hides first. Use the system sidebar button to bring it back. **Files** or **Pages and Sections** toggles the navigator when it fits and opens a searchable list when it doesn’t. Choose **Wider column** in the navigator menu for long paths. New windows start with the last explicit column and diff layout choices on this device. Already open windows keep their own layout.
 
+In the inbox, open a row’s context menu or swipe for reminder actions. Files show their names first and include the folder when names repeat. Search still matches the full path, including the old path of a rename.
+
+Use **Reading Size** in a plan or comparison to choose one of four sizes on this device. The page uses New York for prose and keeps code monospaced. Reading size works alongside Dynamic Type. Selecting a phrase still attaches to the original Markdown.
+
 Use **Pages and Sections** to search across the plan or jump to a heading on the current page. Relative Markdown links stay inside the supplied series. External links, unsupported blocks and missing figures keep a local explanation or source fallback. Selectable prose retains Markdown run positions so a comment can point back to the original bytes. Agents still edit the plan in Markdown. Interface copy is currently English.
 
 Use **Connection** to check for a Mac update or open InstallerKit on the phone. The same controls are available during pairing and launch recovery. **Reset Review Data** keeps pairing. After a reset, check **Recovered text** against each destination before sending anything again. If the mini is unavailable, copies remain readable while reconnection waits. **Forget Mac** removes this connection. Revoke the device separately on the mini.
@@ -40,19 +44,23 @@ For a static snapshot, compare both images at the same scale, flip between them 
 
 ## Review criticality
 
-The mini reads inherited \`.mrreview/review.toml\` settings from the comparison’s base. A critical edit has a label and highlight. Regular edits keep their context, skim previews trim context, and unimportant edits fold in place. Focus questions, unavailable inputs and settings changes stay discoverable. Open one fold locally or use **Show everything** to reveal the comparison. **Turn rules off** drops the classifications in this window.
+The mini reads inherited \`.mrreview/review.toml\` settings from the comparison’s base. A critical edit has a label and highlight. Regular edits keep their context, skim previews trim context, and unimportant edits fold in place. Focus questions, unavailable inputs and settings changes stay discoverable. Use the filename chevron to close or reopen a file. Its discussion count and any critical warning stay visible. A link to a line opens the file and reveals that line. **Show lines** and **Hide lines** change just the indicated span. **More context** asks the mini for additional unchanged lines. **Show everything** temporarily reveals the comparison. **Turn rules off** drops the classifications in this window.
 
-Open a file’s level menu for a temporary change across paired devices. **Reset to repository rules** restores the inherited decisions. The app asks before removing critical highlights. Use **Why this rule?** on a file, fold or line number to inspect both sides, then describe a reusable change and copy a request to your agent. The request includes the pinned example. Copying sends nothing. **Preview head rules** compares the base and proposed settings without temporary overrides or changes to the reader.
+Open **File options → Change for this PR** for a temporary change across paired devices. **Reset to repository rules** restores the inherited decisions. The app asks before removing critical highlights. Use **Why this rule?** in File options, the information button beside a fold, or the line number menu to inspect both sides, then describe a reusable change and copy a request to your agent. The request includes the pinned example. Copying sends nothing. **Preview head rules** compares the base and proposed settings without temporary overrides or changes to the reader.
 
 ## Discuss code
 
 Open **Code discussion** (⇧⌘D) for GitHub threads, PR conversation, private drafts and delivery receipts. The discussion opens beside the patch when space permits and in a sheet on the phone. The file menu and original line numbers offer **Comment on GitHub**. For several lines, choose **Start range here**, then the end on the same side. The reader keeps the original source through folds. Replies and new comments autosave privately. A device-only draft must sync before submission.
+
+The discussion keeps the reply editor below the conversation. **Preview this draft** takes a single saved reply to confirmation when no other selection conflicts. Use **All drafts** to manage a group. Opening a preview leaves the reply private.
 
 Select exact draft versions, preview their targets and choose **Submit to GitHub** to publish a comment review. Finish an unrelated pending review on GitHub. After an interruption, inspect **GitHub delivery** and use **Check GitHub**. Continue only the recorded submission after checking its contents. Resolution and reopening are separate GitHub actions. Rendered plans keep their own Git-backed discussions.
 
 **Ask privately** sends the selected excerpt and conversation context to the configured agent. Select words in a private answer to copy them into a new or existing draft. The editor keeps attribution. Only a later explicit GitHub submission shares the edited draft.
 
 ## Resume a review
+
+Use **Skip** or **Reviewed** at the bottom of the reader. Both cover the whole current file or page, including hidden material. The bar gives the folded count when known. At accessibility text sizes, open **Review** for the same actions and their full scope. At a PR summary, look for the name of the first file before deciding. Its header must be visible.
 
 Open **Review progress** to mark an entire file or plan page, skip it, reset it, or undo the last decision. The disclosure includes folded and offscreen material. Reading and following links move the blue location marker only. Check marks show completed items, slashes show skips and diamonds flag returned work. Discussions and sign-off stay separate.
 
@@ -65,6 +73,8 @@ Mark or skip saves on this device and opens the next remaining item. If only ear
 Every [paired device](../App/README.md#connect-and-check-the-installation) has full owner access. **Connection** shows the server and sync status. Select words in a paragraph and choose **Comment** (⌥⌘M) or **Add guidance**, or use the conversation menu beside a whole block. In a comparison, a removed passage keeps its earlier version. When Markdown formatting prevents an exact match, inspect the highlighted paragraph and explicitly accept it or select again. The original quote stays with the thread.
 
 Open **Discussion and guidance** (⇧⌘D) for the current conversation beside any version. A phone opens the same controls in a sheet. Follow markers or browse the entire series, including resolved threads and items that need placement. **Return to reading** restores folds after a temporary jump. Thread and note links require access to the plan.
+
+Choose **Reply** to start a private draft under the conversation. Opening a thread alone creates no draft. The discussion menu can show the original passage or share a link. Use a message’s menu to promote it to guidance.
 
 **Drafts** shows private versions, pending sends and recent receipts. Drafts autosave. Two devices can keep independent edits of the same draft. Sending both deliberately adds a follow-up. A lost receipt can leave a send waiting even after the Mac has written it. Retry sync before creating another message. Copy anything unsent before forgetting a Mac or resetting the device. If the plan cannot open, choose **Connection → Saved text** under its title to recover draft and pending message text directly from this device.
 

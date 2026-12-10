@@ -11,6 +11,8 @@ struct ReviewNavigator<Rows: View>: ViewModifier {
     let prompt: String
     @ViewBuilder let rows: (String, @escaping NavigatorSelection) -> Rows
     @Environment(\.reviewColumns) private var columns
+    @Environment(\.reviewBar) private var bar
+    @Environment(\.reviewStyle) private var style
     @State private var query = ""
     @State private var presenting = false
     @State private var selection: (@MainActor () -> Void)?
@@ -29,6 +31,11 @@ struct ReviewNavigator<Rows: View>: ViewModifier {
             }
             // Keep the reader mounted across every width and visibility change.
             content
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let bar {
+                        ReviewBar(state: bar)
+                    }
+                }
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -58,16 +65,26 @@ struct ReviewNavigator<Rows: View>: ViewModifier {
 
     private var destinations: some View {
         VStack(spacing: 0) {
-            TextField(prompt, text: $query)
-                .textFieldStyle(.roundedBorder)
-                .focused($searching)
-                .padding()
-                .onAppear {
-                    if focusRequested {
-                        searching = true
-                        focusRequested = false
-                    }
+            HStack {
+                Image(systemSymbol: .magnifyingglass).foregroundStyle(.secondary)
+                TextField(prompt, text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($searching)
+                if !query.isEmpty {
+                    Button("Clear search", systemSymbol: .xmarkCircleFill) { query = "" }
+                        .labelStyle(.iconOnly).tint(.secondary)
                 }
+            }
+            .padding(style.sidebar.searchInset)
+            .background(.quinary, in: RoundedRectangle(cornerRadius: style.sidebar.searchRadius))
+            .padding(.horizontal)
+            .padding(.vertical, style.sidebar.searchSpacing)
+            .onAppear {
+                if focusRequested {
+                    searching = true
+                    focusRequested = false
+                }
+            }
             rows(query) { action in
                 // A choice can push a plan, focus the reader or present
                 // Progress. Finish dismissing the phone sheet first.

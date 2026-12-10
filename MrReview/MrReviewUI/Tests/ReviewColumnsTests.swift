@@ -7,6 +7,21 @@ import UIKit
 
 @MainActor
 struct ReviewColumnsTests {
+    @Test func fileNamesOnlyNeedFoldersForCollisions() {
+        let names = SidebarFileNames(paths: [
+            "Tests/Reader.swift",
+            "App/Reader.swift",
+            "App/Home.swift",
+            "README.md",
+            "App/README.md",
+        ])
+        #expect(SidebarFileNames.name("App/Reader.swift") == "Reader.swift")
+        #expect(names.parent("Tests/Reader.swift") == "Tests/")
+        #expect(names.parent("App/Reader.swift") == "App/")
+        #expect(names.parent("App/Home.swift") == nil)
+        #expect(names.parent("README.md") == "/")
+    }
+
     @Test func resizeRestoresOnlyAutomaticallyHiddenLists() {
         let columns = ReviewColumns()
         let owner = UUID()

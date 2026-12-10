@@ -24,7 +24,7 @@ struct ReaderView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: style.reader.spacing) {
+                LazyVStack(alignment: .leading, spacing: style.reader.type.blockSpacing) {
                     pageHeader
                     ForEach(reader.rows) { row in
                         ReadingRowView(row: row, reader: reader, loadFigure: loadFigure)
@@ -53,6 +53,7 @@ struct ReaderView: View {
                 proxy.scrollTo(request.block, anchor: .top)
             }
         }
+        .background(style.reader.paper)
         .safeAreaInset(edge: .top, spacing: 0) {
             if let location = reader.planMap.location(reader.position) {
                 ReviewStrip(
@@ -96,7 +97,7 @@ struct ReaderView: View {
 
     private var pageHeader: some View {
         VStack(alignment: .leading) {
-            Text(reader.page.path).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text(reader.page.path).font(.subheadline).foregroundStyle(.secondary)
             if reader.focusOnly, !reader.projection.hasTargets {
                 Text("No focus areas on this page. Expand a gap to read the surrounding text.")
             }
@@ -132,8 +133,11 @@ private struct ReadingRowView: View {
                     systemSymbol: .chevronDown,
                 )
                 .font(.callout)
-                .frame(maxWidth: .infinity)
-            }.buttonStyle(.bordered)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(.secondary)
+            .controlSize(.small)
             if !hidden.isEmpty {
                 Button(DiscussionIndex.countLabel(hidden)) { discussion?.browse(
                     .discussions,
@@ -148,18 +152,18 @@ private struct ReadingRowView: View {
                     VStack(alignment: .leading) {
                         Label("Focus \(mark.number)", systemSymbol: .scope)
                             .font(style.mark.label)
-                        Text(verbatim: mark.item.reason).font(.callout)
+                            .foregroundStyle(style.mark.tint)
+                        Text(verbatim: mark.item.reason)
+                            .font(.system(.callout, design: .serif))
                     }
-                    .foregroundStyle(style.mark.tint)
                     .accessibilityElement(children: .combine)
                 }
                 block
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(style.mark.inset)
-            .background(style.mark.fill)
             .overlay(alignment: .leading) {
                 Rectangle().fill(style.mark.tint).frame(width: style.mark.ruleWidth)
+                    .offset(x: -style.mark.inset)
             }
         }
     }

@@ -23,6 +23,21 @@
             ) {
                 fixture(focused: true)
             }
+            SnapshotCase(
+                name: "Paper",
+                configurations: SnapshotConfiguration.combinations(devices: [
+                    .viewport(
+                        name: "wide",
+                        size: CGSize(width: 1500, height: 930),
+                        layoutTraits: .init(
+                            horizontalSizeClass: .regular,
+                            verticalSizeClass: .regular,
+                            interfaceIdiom: .pad,
+                        ),
+                    ),
+                ]),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { PaperExample() }
             SnapshotCase(name: "LargeText", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 colorSchemes: [.dark],
@@ -107,7 +122,13 @@
                 reader.toggleFocus()
             }
             let image = diagram()
-            return NavigationStack { ReaderView(reader: reader) { _ in image } }.reviewRoot()
+            return NavigationStack {
+                ReaderView(reader: reader) { _ in image }
+                    .environment(
+                        \.reviewBar,
+                        .example(page: true, total: 1, folded: focused ? 2 : 0),
+                    )
+            }.reviewRoot()
         }
 
         /// Draw the bundled example locally so capture never needs a running service.

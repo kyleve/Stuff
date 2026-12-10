@@ -47,6 +47,66 @@ struct PullRuleReaderTests {
         #expect(expanded.map(\.id) == PullRow.aligned(example.patch, split: false).map(\.id))
     }
 
+    @Test func disclosureCanCloseAgainWithoutHidingAdjacentChanges() throws {
+        let reader = example.reader()
+        let file = example.file.id
+        reader.setSplit(true)
+        let gap = try #require(reader.projections[file]?.rows.first { $0.omitted > 0 })
+        #expect(gap.disclosureLines == 2)
+        reader.reveal(gap)
+        #expect(reader.foldedLines(file) == 0)
+        let open = try #require(reader.projections[file]?.rows.first { $0.omission != nil })
+        #expect(open.id == gap.id)
+        #expect(open.disclosureLines == 2)
+        reader.fold(open)
+        let rows = try #require(reader.projections[file]?.rows)
+        #expect(rows.first { $0.id == gap.id }?.omitted == 1)
+        #expect(rows.last?.after?.new == 10)
+        #expect(rows.last?.level == .critical)
+        #expect(reader.foldedLines(file) == 2)
+    }
+
+    @Test func aLineLinkOpensAClosedFileAndBackRestoresItsFolds() throws {
+        let reader = example.reader()
+        let file = example.file.id
+        let header = PullPosition(file: file)
+        reader.visibility(.leading, of: header)
+        reader.toggleFile(file)
+        #expect(reader.entries.map(\.id) == [header])
+        let fileLink = reader.destination(file)
+        #expect(reader.place == .pull(fileLink))
+        #expect(!ReviewLink.pull(fileLink.id, fileLink).matches(reader.windowLink))
+        #expect(reader.foldedLines(file) == 4)
+        let target = reader.destination(file, side: .new, lines: 9 ... 9)
+        reader.go(target)
+        let position = try #require(reader.scroll?.position)
+        #expect(position == PullPosition(file: file, side: .new, line: 9))
+        #expect(reader.entries.contains { $0.id == position })
+        reader.back()
+        #expect(reader.scroll?.position == header)
+        #expect(reader.isHidden(file))
+        reader.toggleFile(file)
+        #expect(!reader.isHidden(file))
+        #expect(reader.foldedLines(file) == 2)
+    }
+
+    @Test func temporaryRevealAndProtectedSettingsRespectFileDisclosure() {
+        let reader = example.reader()
+        let file = example.file.id
+        reader.toggleRules()
+        reader.toggleFile(file)
+        #expect(reader.foldedLines(file) == 4)
+        reader.toggleEverything()
+        #expect(!reader.isHidden(file))
+        reader.toggleEverything()
+        #expect(reader.isHidden(file))
+        reader.toggleRules()
+        reader.install(example.result(settings: true), file: file)
+        reader.toggleFile(file)
+        #expect(!reader.isHidden(file))
+        #expect(reader.foldedLines(file) == 0)
+    }
+
     @Test func focusedHashRevealsItsPairAndCountsCriticalVersionsOutsideFocus() {
         let focus = PullFocus(
             reason: "Why did this hash change?",

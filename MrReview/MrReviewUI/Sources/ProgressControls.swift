@@ -7,6 +7,7 @@ struct ProgressControls: ViewModifier {
     let session: ReviewSession
     let source: ProgressReview
     let navigationID: UUID
+    let summaryFile: String?
     let location: ProgressReview?
     let folded: (String) -> Int?
     let origin: DecisionOrigin
@@ -31,6 +32,32 @@ struct ProgressControls: ViewModifier {
     private var current: ProgressFile? {
         guard let id = location?.file else { return nil }
         return snapshot?.files.first { $0.id == id && !$0.withdrawn }
+    }
+
+    /// A short PR may fit entirely below its summary. Name the first file on the
+    /// bar there without manufacturing a visit or a bookmark for its first line.
+    private func decisionFile(in local: LocalProgress?) -> ProgressFile? {
+        guard let id = location?.file ?? summaryFile, let file = local?.file(id),
+              !file.withdrawn else { return nil }
+        return file
+    }
+
+    private func bar(
+        _ local: LocalProgress,
+        _ file: ProgressFile?,
+        _ decisions: ReviewDecisions,
+    ) -> ReviewBarState {
+        let scope = decisions.mark == nil ? nil : file.map {
+            ReviewBarState.scope(page: source.page, folded: folded($0.id))
+        }
+        return ReviewBarState(
+            path: location == nil ? file?.path : nil,
+            summary: local.barSummary,
+            details: local.counts,
+            scope: scope,
+            decisions: decisions,
+            progress: { model.visible = true },
+        )
     }
 
     private var pending: [ProgressWrite] {
@@ -74,7 +101,8 @@ struct ProgressControls: ViewModifier {
         @Bindable var model = model
         let local = local
         let commands = commands
-        let decisions = decisions
+        let decisionFile = decisionFile(in: local)
+        let decisions = decisions(for: decisionFile, commands: commands)
         content
             .onChange(of: navigationID) { model.position.moved = true; model.cancelMovement() }
             .onChange(of: scene) { model.cancelMovement() }
@@ -89,13 +117,14 @@ struct ProgressControls: ViewModifier {
             .environment(\.reviewProgress, snapshot)
             .environment(\.localProgress, local)
             .environment(\.progressCommands, commands)
+            .environment(\.reviewBar, local.map { bar($0, decisionFile, decisions) })
             .focusedSceneValue(\.reviewDecisions, decisions)
             .toolbar {
                 Menu {
                     if let local {
                         Section(local.counts) {
-                            if let current {
-                                commands.actions(current)
+                            if let decisionFile {
+                                commands.actions(decisionFile)
                             }
                             if let undo = decisions
                                 .undo
@@ -245,8 +274,11 @@ struct ProgressControls: ViewModifier {
         )
     }
 
-    private var decisions: ReviewDecisions {
-        let item = model.comparison ?? current
+    private func decisions(
+        for decisionFile: ProgressFile?,
+        commands: ProgressCommands,
+    ) -> ReviewDecisions {
+        let item = model.comparison ?? decisionFile
         let unlocked = !model.writing && !model.visible
         var undo: ReviewDecisionCommand?
         if unlocked, let target = snapshot?.undo, local?.hasDecisions == false {

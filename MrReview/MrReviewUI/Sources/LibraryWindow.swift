@@ -51,6 +51,7 @@ final class ReviewNavigation {
     var checkCurrentLink = false
     var pinned: PullDestination?
     var observedAccess: UUID?
+    var inboxRowID: InboxRow.ID?
     var fromInbox = false
     var openOutbox = false
     var inboxPlan: InboxTarget?
@@ -202,7 +203,11 @@ struct LibraryWindow: View {
                 }
                 if !all {
                     HomeInbox(session: session, model: home, query: query, open: { row in
+                        let previous = navigation.opening
                         navigation.open(row.target, session: session)
+                        if previous != navigation.opening {
+                            navigation.inboxRowID = row.id
+                        }
                     }, outbox: { id, association in navigation.showOutbox(
                         id,
                         association: association,
@@ -220,18 +225,21 @@ struct LibraryWindow: View {
                     Section("Plans") {
                         ForEach(reviews) { review in
                             NavigationLink(value: LibrarySelection.plan(review.id)) {
-                                VStack(alignment: .leading) {
-                                    Text(review.title).font(.headline)
-                                    Text(review.series).font(.caption).foregroundStyle(.secondary)
-                                    if let issue = review.issue {
-                                        Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                            .font(.caption)
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(review.title).font(.body.weight(.medium))
+                                        Text(review.series).font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        if let issue = review.issue {
+                                            Label(issue, systemSymbol: .exclamationmarkTriangle)
+                                                .font(.caption)
+                                        }
+                                        if let issue = review.historyIssue {
+                                            Label(issue, systemSymbol: .exclamationmarkTriangle)
+                                                .font(.caption)
+                                        }
                                     }
-                                    if let issue = review.historyIssue {
-                                        Label(issue, systemSymbol: .exclamationmarkTriangle)
-                                            .font(.caption)
-                                    }
-                                }
+                                } icon: { Image(systemSymbol: .docText) }
                             }
                         }
                         if reviews.isEmpty, session.checked != nil {
@@ -241,6 +249,7 @@ struct LibraryWindow: View {
                     }
                 }
             }
+            .listStyle(.sidebar)
             .navigationTitle(all ? "All reviews" : "Inbox")
             .searchable(text: $query, prompt: "Find a plan or pull request")
             .refreshable { await session.refresh() }
@@ -349,11 +358,13 @@ private struct PullSection: View {
             }
             ForEach(listing.pulls.filter(matches)) { pull in
                 NavigationLink(value: LibrarySelection.pull(pull.id)) {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: pull.title).font(.headline)
-                        Text("#\(pull.id.number) · \(pull.draft ? "Draft" : pull.state)")
-                            .font(.caption)
-                    }
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: pull.title).font(.body.weight(.medium))
+                            Text("#\(pull.id.number) · \(pull.draft ? "Draft" : pull.state)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemSymbol: .arrowTriangleBranch) }
                 }
             }
         }

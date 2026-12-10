@@ -13,6 +13,7 @@ struct PullFeed: View {
     private struct JumpLayout: Equatable {
         let id: UUID
         let size: CGSize
+        let leading: PullPosition?
     }
 
     @State private var laidOutSize: CGSize = .zero
@@ -60,11 +61,16 @@ struct PullFeed: View {
             .onScrollGeometryChange(for: CGSize.self) {
                 $0.containerSize.height > 0 ? $0.contentSize : .zero
             } action: { _, size in laidOutSize = size }
-            .task(id: reader.scroll.map { JumpLayout(id: $0.id, size: laidOutSize) }) {
+            .task(id: reader.scroll.map { JumpLayout(
+                id: $0.id,
+                size: laidOutSize,
+                leading: reader.top,
+            ) }) {
                 guard laidOutSize.height > 0, !Task.isCancelled,
                       let request = reader.scroll else { return }
-                // Retry on actual layout changes until geometry confirms the
-                // destination. A lazy stack can still have the old patch height.
+                // A lazy stack can correct its estimate and land several lines past
+                // the target without changing total height. Retry when the leading
+                // row changes too. Visibility or manual scrolling ends the request.
                 reflowAnchor = request.position
                 proxy.scrollTo(request.position, anchor: .top)
                 reader.scrolled(request)
@@ -188,8 +194,6 @@ struct PullFeed: View {
                 ProgressView("Checking review rules")
                     .padding()
                     .task { await reader.readRules(file.id) }
-            case .hidden:
-                PullGap(reader: reader, file: file, row: nil)
             case .image:
                 SnapshotComparison(reader: reader, file: file) { try await image(file.id, $0) }
                     .padding()
@@ -202,12 +206,10 @@ struct PullFeed: View {
                         ) }
                     }
             case let .line(row):
-                if let code = reader.code {
-                    CodeMarks(code: code, row: row)
+                if row.omission != nil {
+                    PullGap(reader: reader, row: row)
                 }
-                if row.omitted > 0 {
-                    PullGap(reader: reader, file: file, row: row)
-                } else {
+                if row.omitted == 0 {
                     PullCodeRow(reader: reader, row: row)
                 }
         }
@@ -236,7 +238,12 @@ private struct PullToolbar: ToolbarContent {
                     .disabled(!reader.only && !reader.review.focus
                         .contains { $0.fileID != nil && $0.issue == nil })
                     .keyboardShortcut("f", modifiers: [.command, .shift])
-                if reader.rules != nil {
+                if reader.rules == nil {
+                    Button(
+                        reader.showEverything ? "Restore folds" : "Show everything",
+                        action: reader.toggleEverything,
+                    )
+                } else {
                     Section("Base rules · \(reader.review.diff.base.prefix(8))") {
                         Button(
                             reader.showEverything ? "Restore folds" : "Show everything",

@@ -248,6 +248,7 @@ struct ReviewComparisonView: View {
                 ProgressView("Comparing revisions")
             }
         }
+        .background(style.reader.paper)
         .task(id: edition) {
             guard !Task.isCancelled else { return }
             guard state.loaded != edition else {
@@ -405,6 +406,7 @@ struct ReviewComparisonView: View {
             state.observed(position, in: model)
         }
         .toolbar {
+            ReadingSizeMenu()
             Button(fold ? "Show Entire Comparison" : "Focus Only") {
                 // Keep the current scroll anchor on the collapsed gap that
                 // contains it. Opening the gap restores the same run.
