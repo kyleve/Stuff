@@ -58,16 +58,16 @@ struct ReviewSplit<Sidebar: View, Detail: View>: View {
 }
 
 struct ReviewInspector: ViewModifier {
-    @Bindable var columns: ReviewColumns
+    let columns: ReviewColumns
     @Environment(\.reviewStyle) private var style
 
     func body(content: Content) -> some View {
         content
             // Keep the inspector's NavigationStack outside the detail stack.
             // Otherwise opening a draft can push the editor over the entire diff.
-            .inspector(isPresented: $columns.inspecting) {
+            .inspector(isPresented: columns.inspectorPresentation) {
                 Group {
-                    switch columns.panel {
+                    switch columns.presentedPanel {
                         case let .plan(reader):
                             DiscussionPanel(reader: reader)
                                 .environment(\.discussionReader, reader)

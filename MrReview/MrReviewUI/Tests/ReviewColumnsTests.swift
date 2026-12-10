@@ -22,6 +22,93 @@ struct ReviewColumnsTests {
         #expect(names.parent("README.md") == "/")
     }
 
+    @Test func switchingReviewsDoesNotCarryInspectorVisibilityAcrossReaders() throws {
+        let columns = ReviewColumns()
+        let plan = DiscussionFixture().reader()
+        columns.appeared(UUID(), panel: .plan(plan))
+        let previous = columns.inspectorPresentation
+        #expect(previous.wrappedValue)
+
+        let sample = CodeExample()
+        let pull = PullReader(sample.review, discussion: sample.service)
+        let code = try #require(pull.code)
+        code.state = sample.state([])
+        columns.appeared(UUID(), panel: .code(pull, code))
+        previous.wrappedValue = true
+        columns.inspectorPresentation.wrappedValue = true
+        #expect(!columns.inspecting)
+
+        pull.revealInbox(.init(
+            id: sample.scope.id,
+            registration: sample.review.repository.registration,
+            threadID: sample.thread.id,
+        ))
+        previous.wrappedValue = false
+        #expect(columns.inspectorPresentation.wrappedValue)
+        #expect(code.path == [.thread(sample.thread.id)])
+        columns.inspectorPresentation.wrappedValue = false
+        #expect(!code.presented)
+
+        let plain = DiscussionReader(
+            session: DiscussionFixture(),
+            reviewID: "review",
+            model: ReviewDetailModel(),
+        )
+        columns.appeared(UUID(), panel: .plan(plain))
+        columns.inspectorPresentation.wrappedValue = true
+        #expect(!columns.inspecting)
+        plain.browse(.drafts)
+        #expect(columns.inspectorPresentation.wrappedValue)
+        columns.inspectorPresentation.wrappedValue = false
+        #expect(!plain.presented)
+    }
+
+    @Test func anOrdinaryReviewClosesTheMountedInspectorUntilADiscussionIsRequested() throws {
+        let columns = ReviewColumns()
+        let host = UIHostingController(rootView: ReviewSplit(
+            columns: columns,
+            navigation: ReviewNavigation(),
+        ) {
+            Text("Inbox")
+        } detail: {
+            NavigationStack { Text("Review") }
+        }.reviewRoot())
+        host.traitOverrides.userInterfaceIdiom = .pad
+        host.traitOverrides.horizontalSizeClass = .regular
+        host.traitOverrides.verticalSizeClass = .regular
+        try show(host, loadAndPlaceView: false) { host in
+            let container = try #require(host.parent?.view)
+            host.view.frame = CGRect(x: 0, y: 0, width: 1500, height: 930)
+            container.addSubview(host.view)
+            defer { host.view.removeFromSuperview() }
+            try waitFor { columns.width > 0 && split(in: host) != nil }
+            let controller = try #require(split(in: host))
+            let plan = DiscussionFixture().reader()
+            columns.appeared(UUID(), panel: .plan(plan))
+            try waitFor { controller.isShowing(.inspector) }
+
+            let sample = CodeExample()
+            let pull = PullReader(sample.review, discussion: sample.service)
+            let code = try #require(pull.code)
+            let draft = sample.draft
+            code.state = sample.state([draft])
+            columns.appeared(UUID(), panel: .code(pull, code))
+            try waitFor { !controller.isShowing(.inspector) }
+
+            code.edit(draft.anchor, thread: draft.threadID, saved: draft)
+            try waitFor {
+                controller.isShowing(.inspector) && input(host.view, containing: draft.body) != nil
+            }
+        }
+    }
+
+    private func split(in controller: UIViewController) -> UISplitViewController? {
+        if let split = controller as? UISplitViewController {
+            return split
+        }
+        return controller.children.lazy.compactMap { split(in: $0) }.first
+    }
+
     @Test func resizeRestoresOnlyAutomaticallyHiddenLists() {
         let columns = ReviewColumns()
         let owner = UUID()

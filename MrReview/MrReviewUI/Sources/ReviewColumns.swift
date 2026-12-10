@@ -19,23 +19,38 @@ final class ReviewColumns {
         case code(PullReader, CodeReader)
     }
 
-    private(set) var panel: Panel?
+    private var panel: Panel?
+
+    /// Keep the native inspector empty when an ordinary review replaces Home.
+    /// Registering a reader should not install its discussion navigation stack.
+    var presentedPanel: Panel? {
+        inspecting ? panel : nil
+    }
 
     var inspecting: Bool {
-        get {
-            switch panel {
-                case let .plan(reader): reader.presented
-                case let .code(_, code): code.presented
-                case nil: false
-            }
+        switch panel {
+            case let .plan(reader): reader.presented
+            case let .code(_, code): code.presented
+            case nil: false
         }
-        set {
-            switch panel {
-                case let .plan(reader): reader.presented = newValue
-                case let .code(_, code): code.presented = newValue
-                case nil: break
-            }
-        }
+    }
+
+    /// Only a reader action or discussion destination opens the inspector.
+    /// The window can dismiss it, but a visibility callback from the previous
+    /// review must never open or close a discussion in the next one.
+    var inspectorPresentation: Binding<Bool> {
+        guard inspecting, let owner = active else { return .constant(false) }
+        return Binding(
+            get: { self.active == owner && self.inspecting },
+            set: { visible in
+                guard !visible, self.active == owner else { return }
+                switch self.panel {
+                    case let .plan(reader): reader.presented = false
+                    case let .code(_, code): code.presented = false
+                    case nil: break
+                }
+            },
+        )
     }
 
     private var requestedInbox = false
