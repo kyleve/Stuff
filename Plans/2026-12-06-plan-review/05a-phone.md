@@ -1,7 +1,7 @@
 # 05a — Continue the same review on iPhone
 
 - **Status** outline
-- **Depends on** the [06 release](06-api.md), including the [faster reader](04f-performance.md) and [private laptop access](05-tailscale.md). Start once both updated devices pass the 06 installation checks. Earlier acceptance can stay open during this trial.
+- **Depends on** the [06 release](06-api.md), including the [faster reader](04f-performance.md) and [private laptop access](05-tailscale.md). Start once both updated devices pass the 06 installation checks. Outstanding laptop checks such as logout and reboot can stay open during this trial.
 - **Next** [Verify delivery on both platforms](07-ios.md)
 
 On the train, choose **Continue reviewing** to reopen the diagram you were reading on the laptop. Choose **Add to batch** on a plan question as the train loses signal. The phone can keep it queued across a restart. Only **Saved on Mac mini** means the comment reached the designated working tree. The open thread blocks sign-off until you resolve it. Saving does not publish it to GitHub. Request a batch when ready and read the reply on either device.
@@ -9,6 +9,8 @@ On the train, choose **Continue reviewing** to reopen the diagram you were readi
 The laptop already reviews over Tailscale. Use the separate phone pairing established in 06. Use the signed InstallerKit release. Check the API version on reconnect. App build numbers can differ. Keep the mini running without a desktop window. In the examples below, use the laptop for the Mac app and the mini for the service, checkout and agent.
 
 This trial covers [US-05 and US-06](README.md#user-stories) and [R-18](README.md#requirements). Reuse [05’s pairing and revocation checks](05-tailscale.md#offer-one-private-connection) on the phone. Test access across the worktrees selected in [04e](04e-inbox.md), including newly discovered plans. Record device, signing, network and interruption evidence separately from simulator results.
+
+Use the physical iPhone and Mac to test the installed behavior. Record both build numbers. When you lose your place or a draft, capture what you expected to reopen and what actually appeared. Carry those examples into [07](07-ios.md). The owner settled [device coverage](README.md#later-decisions) early. The new navigation and iPad simulator checks can wait for 07.
 
 ## Revoke each device independently
 
@@ -19,8 +21,6 @@ This trial covers [US-05 and US-06](README.md#user-stories) and [R-18](README.md
 - Keep Git, `gh`, agent credentials and the reply worker on the mini. Let the owner disable remote questions. **Add to batch** stays the default. **Ask now** permits one scoped reply. Keep plan replies open in Git-backed files and code answers in private draft storage. Use the copyable batch handoff unless a separately authorized planning connection is available. Only the owner resolves plan threads. Require a separate preview and explicit submission for GitHub feedback.
 
 ## Refinement and proof
-
-Use the 06 release and real laptop sessions to refine the handoff. Verify the signed InstallerKit download on a registered iPhone. Use this trial to settle the remaining device choices in [Q-09](README.md#later-decisions).
 
 - Off the home LAN, reconnect the phone, follow a chat link and compare a dirty draft with a named revision. Exercise **Focus only**, reveal a hidden thread and verify its location on the laptop. Resolve it on the phone and check the unpublished file and completion result on the mini.
 - Keep both apps open. Edit Markdown outside the app, push a commit and change GitHub feedback. Measure source discovery and device refresh separately. Confirm both clients converge without manual reload. Repeat during a Wi-Fi to cellular switch, with the phone asleep and with a missed hint.
@@ -37,9 +37,11 @@ The owner chose to retire the InstallerKit listing for [#696](https://github.com
 
 On December 8 the [InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) merged. The owner ran signing setup on the laptop. We followed the published manifest, downloaded the IPA and verified its signature, bundle ID and source. The [first release](https://github.com/kyleve/Stuff/actions/runs/48138064064) is version 1.0 (1) from [ea9d7879c](https://github.com/kyleve/Stuff/commit/ea9d7879ca7acb5104795fb380a7bf85dcc908aa). It shares service build 0011 with Mac build 3 and the [installed mini](05-tailscale.md#installed-service). InstallerKit and Sparkle number their downloads independently.
 
-For the initial pairing only, connect Tailscale. Run `~/.local/bin/mr-review pair` privately on the mini for each device in turn. Finish pairing one before requesting the next code. Each grants owner access. Keep the address and codes private. Open the plan and a PR, then quit and reopen to verify saved pairing.
+Follow the [06 handoff](../../MrReview/Tools/Upgrade0013.md) for the initial pairing and verified InstallerKit download. Reuse those credentials in this trial. Keep Tailscale connected for remote access except when deliberately testing interruptions.
 
 ## Resume point
+
+December 9, 2026 · Q-09 now fixes device coverage. Record build numbers, the interrupted task and the expected return location for any handoff problem. Reuse passing evidence in 07 when the relevant behavior is unchanged.
 
 December 9, 2026 · Refine against the rehearsed 06 release. Repeat a compatible app update, verify pairing survives and measure [time to read and time to catch up](04f-performance.md) over Tailscale. Record laptop and phone evidence separately.
 

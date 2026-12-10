@@ -4,16 +4,21 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
+**For review · [Move through a large review](07-ios.md).** On a wide Mac, keep the inbox, files and discussion beside the diff. Follow a chat link without displacing a draft. Mark or skip a file or plan page to move immediately, even offline. This is the next design. The installed apps still use the earlier controls.
+
 **In progress · [Ship updates without pairing again](06-api.md).** API 0013 is implemented and rehearsed locally. The mini still runs 0011. Expect one last pairing per device at the coordinated switch. Later Mac UI fixes can ship independently.
 
 Continue in [#714](https://github.com/kyleve/Stuff/pull/714). The earlier stack links preserve review history. PR review and faster reads are implemented. We still need to measure the [installed experience](04f-performance.md#first-visit-results) on the laptop and phone.
 
 ## Review focus
 
+- [Keep your place on Mac](07-ios.md#keep-the-diff-in-view). Which columns stay visible as the window narrows?
+- [Move after a decision](07-ios.md#move-after-a-decision). If the phone is offline, can you keep reading and still find a mark the mini later rejects?
+
 - [Ship a selected commit](06-api.md#ship-a-selected-commit). Can you update one device without disturbing another? What happens if only one download publishes?
 - [Recover an uncertain reply](06-api.md#a-reply-may-already-be-on-github). Can you tell what reached GitHub after a reset?
 
-- [Open a review without waiting](04f-performance.md). When the mini is busy, can you still read the last saved comparison and tell whether it is current?
+- [Open a review without waiting](04f-performance.md#reopen-a-pr). When the mini is busy, can you still read the last saved comparison and tell whether it is current?
 
 - [Try the snapshot request](#tools-for-agents). Can the agent show exactly which changes would fold while leaving the decision to publish with you?
 - [Follow the proposal behind the code](04a-pr-reader.md#follow-a-plan-through-a-stack). Can a reader revisit an old decision and leave a comment in the right place after the planning PR merges?
@@ -102,9 +107,11 @@ Use the system’s [Liquid Glass controls](https://developer.apple.com/documenta
 | Task | Wide Mac window or iPad | Compact iPhone |
 | --- | --- | --- |
 | Start at the inbox | Keep the list in the sidebar beside the selected destination | Open the list at the root and return to the same row with Back |
-| Choose a review, file or plan | Native split navigation with a collapsible sidebar | Push the selection on the navigation stack with standard back navigation |
+| Choose a review, file or plan | Keep the inbox and a separate navigator for this review beside the reader when space permits. Hide the inbox first. | Push the selection on the navigation stack with standard back navigation |
 | Change revision, compare or isolate focus | System toolbar with a revision picker, comparison and focus actions, keyboard equivalents and overflow | Keep frequent actions in native toolbar placements and put secondary choices in a menu |
 | Read or reply to a thread | Show the discussion alongside the selected content using an inspector where it fits | Present the same thread in a system sheet or push it. Return to the original passage |
+
+In [07](07-ios.md#review-from-the-keyboard), Mac menu commands follow the active window. Plain J and K move between changes only when the reader has keyboard focus. Typing in a reply, search field or editor always takes precedence.
 
 Keep plan text, figures, code and discussion legible on ordinary content surfaces. Reserve glass for controls and navigation. Use standard title bars, sidebar controls, search, menus, sheets and confirmations. Avoid painted replicas, stacked materials and custom blur bars. Preserve selection, edits and reading position when a window narrows or the system moves an action. Test keyboard, pointer, touch, VoiceOver, larger text, increased contrast, Reduce Transparency and Reduce Motion. Verify actual transitions on both platforms.
 
@@ -185,7 +192,9 @@ Use the same links on both platforms. The first component tells the app what to 
 | Example | Destination |
 | --- | --- |
 | `mrreview://plan/r7/p2?revision=002&from=001&thread=t7` | Page `p2` of plan review `r7`, comparing revisions `001` and `002` at thread `t7`. The IDs are abbreviated. Revision IDs remain stable when reading order changes. |
-| `mrreview://pr/kyleve/Stuff/665` | GitHub PR #665 in this repository, using the current authorized pairing. A pinned comparison or private destination also carries a service-bound review ID such as `review=r7` and the exact target. |
+| `mrreview://pr/kyleve/Stuff/665` | GitHub PR #665 in this repository, using the current authorized pairing. A pinned comparison or private destination also carries the registration UUID, comparison and exact target. |
+
+On Mac, bring forward a window already showing the exact linked destination. A link naming only the PR can reuse a verified current comparison without changing its reading position. Otherwise open a new window, including when the current version cannot be verified for a link naming only the PR. See [how to match a window](07-ios.md#open-a-review-from-chat).
 
 A plan can predate its PR and appear in several PRs. Give it its own destination. Check the service binding before resolving local IDs. Opening a link grants no access and performs no review action. Label drafts and detect drift. If no binding exists yet, give the source link and setup instructions. Never switch checkouts or widen access to make a link work.
 
@@ -263,6 +272,8 @@ Mark a whole file **Reviewed** or **Skipped**. In a rendered plan each Markdown 
 
 After a push, [Resume](04d-incremental-review.md#what-comes-back-into-view) opens remaining work. A changed file you left unfinished starts at the beginning of its full current diff. If you finished reviewing it, show what changed since that review. A skip returns in full on change. Keep folds reversible and count hidden material on the whole-file action. Open discussions still matter even at zero remaining files. Personal progress has no effect on sign-off.
 
+[Phase 07](07-ios.md#move-after-a-decision) moves the initiating reader to the next remaining file or plan page as soon as the device saves a mark or skip locally. Upload independently. Show pending decisions separately. Moving by itself records no decision. Keep the explicit wrap choice from [04d](04d-incremental-review.md#read-the-review-map) when only earlier items remain.
+
 ## Visualizations after v1
 
 A reviewer can learn more from watching two commands finish in the wrong order than from reading hundreds of changed lines. Keep the raw diff one action away and offer a second way to read the same change.
@@ -298,8 +309,8 @@ Follow the rows in order. Phase 05 now comes before 04a. Use the implemented rea
 | 4e | [Start at the review inbox](04e-inbox.md) · executing · [#693](https://github.com/kyleve/Stuff/pull/693) | Find what needs you, snooze a reminder or continue from another session. |
 | 4f | [Open reviews without waiting for a refresh](04f-performance.md) · executing | Prepare on the mini, read locally and refresh changed resources. |
 | 6 | [Ship updates and keep pairing](06-api.md) · executing | Update one app independently. Coordinate both downloads when the API changes. |
-| 5a | [Continue on iPhone](05a-phone.md) · outline | Pair the phone separately and verify the full inbox, PR review and handoff away from home. |
-| 7 | [Deliver the shared app](07-ios.md) · outline | Verify installation, adaptive controls and complete reviews on both platforms. |
+| 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
+| 7 | [Finish navigation and delivery](07-ios.md) · draft | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
 | 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · outline · after v1 | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
@@ -311,6 +322,8 @@ The laptop reopens a real plan after relaunch on the earlier build. The combined
 
 Keep loopback available throughout. Exercise compact layouts from the start. Rehearse updates in 06, try the complete workflow on a physical iPhone in 05a and verify delivery on both platforms in 07.
 
+The owner brought the design of [07](07-ios.md) forward. Refine it against the 05a results before implementation. The device list is settled. Use the trial to find navigation and recovery gaps on those devices.
+
 After 07, refine 08 against the shipped review surfaces. Use its real format and trust boundaries to refine 09. Prove isolation before enabling arbitrary author code. Keep both follow-ups independent of the initial reader and delivery checks.
 
 ### How to build and check each PR phase
@@ -319,7 +332,7 @@ Append focused commits to [#714](https://github.com/kyleve/Stuff/pull/714) for t
 
 Start at [Mr Review](../../MrReview/README.md). Keep the service and CLI in [Tools](../../MrReview/Tools/README.md), shared wire types in `MrReview/API`, deterministic document work in `Portable`, device state in `MrReviewCore` and presentation in `MrReviewUI`. Keep the app entry thin. Extend the existing [sync and recovery rules](SYNC.md) for every new read and save. Check owner access before work and again before returning slow results. Use matching API versions once 06 ships. Follow the [reset policy](#pre-release-updates) if private storage changes incompatibly.
 
-For each step below, add a deterministic fixture for its failure case. From the repository root run `./test MrReviewHostTests` for Mac changes. Use `./test --dry-run --base PARENT` then `./test --base PARENT` with the actual parent branch for the affected suites. Update the owning module guides and the mini setup instructions alongside the feature. Recheck [native controls](#native-navigation-and-liquid-glass), large text, keyboard and VoiceOver on wide Catalyst and compact iOS. Use the paired laptop against a disposable library for the end-to-end checks. Repeat critical reads over loopback. Test a restart, missed updates and revocation during a slow read. Reserve physical phone evidence for 05a.
+For each step below, add a deterministic fixture for its failure case. From the repository root run `./test MrReviewHostTests` for Mac changes. Use `./test --dry-run --base PARENT` then `./test --base PARENT` with the actual parent branch for the affected suites. Update the owning module guides and the mini setup instructions alongside the feature. Recheck [native controls](#native-navigation-and-liquid-glass), large text, keyboard and VoiceOver on wide Catalyst and compact iOS. Use the paired laptop against a disposable library for the end-to-end checks. Repeat critical reads over loopback. Test a restart, missed updates and revocation during a slow read. For the earlier PR work, use 05a for the full physical phone trial. Keep the installation checks in 06 and final device checks in 07.
 
 Keep test actions away from the owner’s live discussions, working branches and actual PRs unless separately authorized. Save sanitized evidence and record any missing trial. After verification review and publish through the repository workflow. A successful feature test leaves [plan sign-off](04-review.md#when-can-the-agent-declare-success) with the owner.
 
@@ -349,7 +362,7 @@ The owner reads on a laptop. The Mac mini stays home with the checkout, service 
 
 The Mac service controls app access to the designated worktree. The CLI and service share parsing, validation and writes so an agent can still handle a requested batch with the service stopped. The app owns navigation, native rendering, selection and draft input. Closing it never retires the checkout. Keep private code questions, unsent drafts, personal progress and temporary PR overrides outside Git. Read reusable rules from the selected repository revision. Only explicit submission sends code feedback to GitHub.
 
-Start with one checkout. Each paired installation has full owner access to the entire configured library, including future additions. [05](05-tailscale.md) pairs the laptop. [04a](04a-pr-reader.md) adds enabled repositories and explicit references to registered plans. [04e](04e-inbox.md) adds more selected standalone worktrees under the same service identity. [05a](05a-phone.md) pairs the phone. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
+Start with one checkout. Each paired installation has full owner access to the entire configured library, including future additions. [05](05-tailscale.md) pairs the laptop. [04a](04a-pr-reader.md) adds enabled repositories and explicit references to registered plans. [04e](04e-inbox.md) adds more selected standalone worktrees under the same service identity. [06](06-api.md) pairs each device at the switch. [05a](05a-phone.md) verifies the same phone pairing away from home. A future host could implement the same operations if it could supply the checkout, permissions and publication workflow.
 
 ## Mac service structure
 
@@ -481,7 +494,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-09 | Opt in to private HTTPS review over Tailscale. Reach the designated Mac mini checkout first from the laptop and later from the phone, pair each owner installation with a single-use code, allow individual revocation and retain standalone local operation. | 05 | [05](05-tailscale.md), [05a](05a-phone.md) |
 | R-10 | Authenticate the API and require the same API version from the first read. Offer the appropriate update on mismatch. After the one-time transition from 0011, preserve valid owner pairings through updates and explicit [review data resets](#pre-release-updates). Honor revocations. Identify the exact review, retry interrupted writes without duplicates and reject stale actions. | 05, 06 | [01](01-reader.md), [03](03-discussion.md), [06](06-api.md) |
 | R-11 | Review from a mobile app, including draft and history, figures, inline conversations, owner resolution and recovery after losing connectivity. | 06 | [05a](05a-phone.md), [07](07-ios.md) |
-| R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
+| R-12 | Every plan change gets a [direct chat link](#open-the-change-from-chat) when registered. Otherwise give the source and setup steps. Preserve the target across publication and both installations of Mr Review. Provide a Git or local source fallback. Open an external Mac link in an exact matching window or a new one. | 02, 03, 05, 06 | [01](01-reader.md), [02](02-history.md), [04](04-review.md), [05](05-tailscale.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
 | R-13 | List open PRs from enabled repositories and accept links. Read each stack member separately in one continuous patch. Start unified and offer side by side on wide screens. Show the actual base, head, changed files, source lines and gaps. Zoom, flip, overlay and compare snapshot pixels. | 07 | [04a](04a-pr-reader.md) |
 | R-14 | Embed the same plan reader for registered series. Show unregistered pages as ordinary diffs. Keep plans in separate PRs. Pin the phase and named proposal in each associated implementation PR. Share one agent-registered conversation across PRs. Leave branch preparation and reconciliation to the planning agent. Preserve standalone access, raw diffs, revision identity, local discussions and return position. | 07 | [04a](04a-pr-reader.md) |
 | R-15 | Let reviewers collapse by file name or path and by changed content. Use committed regex rules with temporary per-file overrides in each PR. Fold matching edits within a mixed hunk, explain matches and restore the full comparison. | 08 | [04b](04b-diff-rules.md) |
@@ -493,9 +506,9 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-21 | Author optional, Git-readable plan focus areas. Highlight them in the full reader and isolate them on demand. Preserve reasons, context, history, access to discussion and the complete review obligation. | 01, 03, 04, 06, 10 | [01](01-reader.md), [02](02-history.md), [03](03-discussion.md), [04](04-review.md), [06](06-api.md), [07](07-ios.md) |
 | R-22 | Surface existing PR review focus in code review. Highlight verifiable targets, retain unplaced notes, offer the same reversible view and preserve effective criticality and original coordinates. | 07, 08, 10 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05a](05a-phone.md)–[07](07-ios.md) |
 | R-23 | Use Swift for the Mac service, CLI and one iOS app with Mac Catalyst. Start both in 01. Follow Where’s thin app, Core and UI split. Use LifecycleKit and LifecycleKitUI for app launch. Share Mac operations between CLI and API. Share wire values with the app. Use SwiftData for private persistence and reuse repository inspection tooling. Keep the checkout on the Mac. | 05, 06, 11 | [01](01-reader.md), [05](05-tailscale.md), [05a](05a-phone.md)–[07](07-ios.md) |
-| R-24 | Use Broadway stylesheets for custom content and native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
+| R-24 | Use Broadway stylesheets for custom content and native Liquid Glass navigation, toolbars and app chrome across plan and PR review. Preserve review state and accessible controls through layout changes. Keep the inbox and review navigator together when wide. Hide the inbox first. Offer Mac menu shortcuts and reader keys that respect typing. | 04, 06, 07, 11 | [01](01-reader.md#build-the-native-reader), [07](07-ios.md) and every intervening UI change |
 | R-25 | Inherit committed `.mrreview` settings from root to directory. Share temporary file overrides privately across paired devices for that PR. Explain the effective level. Highlight critical changes, leave regular changes alone, preview skim changes compactly and fold unimportant changes by default. Preserve order and full review. | 07, 08, 10, 12 | [04a](04a-pr-reader.md), [04b](04b-diff-rules.md), [05a](05a-phone.md)–[07](07-ios.md) |
-| R-26 | Mark, skip or reset whole files and rendered plan pages only. Resume on either device. Preserve identical marks across unrelated edits and rebases. Compare a changed file with its completed review. Start changed unfinished or skipped files in full. Explain uncertain matches. Keep progress independent of clearance. | 06, 13 | [04d](04d-incremental-review.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
+| R-26 | Mark, skip or reset whole files and rendered plan pages only. Resume on either device. Preserve identical marks across unrelated edits and rebases. Compare a changed file with its completed review. Start changed unfinished or skipped files in full. Explain uncertain matches. Keep progress independent of clearance. Queue a mark or skip locally and immediately advance that window to the next remaining file or page. Distinguish pending and rejected decisions. Sync never moves a reader. | 06, 13 | [04d](04d-incremental-review.md), [05a](05a-phone.md), [06](06-api.md), [07](07-ios.md) |
 | R-27 | Make the inbox home in v1. Group open PRs with remaining work by stack. Show what needs me, what is ready to review, what awaits the agent and what I snoozed. Open exact targets. Share actions and reminders. Omit per-event read state. Offer native notifications. Respect access, report stale sources and keep progress and sign-off independent. | 05, 06, 11, 13, 14 | [04e](04e-inbox.md), [05a](05a-phone.md)–[07](07-ios.md) |
 | R-28 | Start REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md), [05a](05a-phone.md)–[07](07-ios.md) |
 | R-29 | Keep pending writes through disconnection and ordinary restart. Warn before discarding them during a pre-release reset. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
@@ -636,7 +649,7 @@ These questions were initially deferred on December 6, 2026. The v1 inbox settle
 | --- | --- | --- |
 | Q-07 | Closed · The owner chose one six-digit exchange and full owner access on every paired device. | [05](05-tailscale.md#offer-one-private-connection) uses Serve HTTPS and a revocable Keychain credential. This supersedes earlier plan filters and read-only pairings. Keep administrative commands on the mini. |
 | Q-08 | Closed · Which reviews should the paired app offer? | With [Q-21](#inbox-decision), plan for discovery across explicitly selected worktrees, shared by every paired device. A single selection still works. Refine selection and retirement in [04e](04e-inbox.md). Test one checkout in [05](05-tailscale.md), multiple selections in 04e and independent revocation in [05a](05a-phone.md) and preserved pairing after a review data reset in [06](06-api.md). |
-| Q-09 | Deferred · Which additional device layouts need release coverage? | Blocks finalizing [07](07-ios.md). Sparkle and InstallerKit are selected in [06](06-api.md). Use [05a](05a-phone.md) to settle remaining device coverage with the owner. |
+| Q-09 | Closed · Which devices must pass for v1? | Originally deferred to 05a. On December 9 the owner chose physical Mac and iPhone checks plus iPad simulator layouts. This settles coverage for R-11 and R-24 in [07](07-ios.md#verify-installation-and-updates). Installed evidence is still due. |
 
 ### PR review decisions
 
@@ -761,7 +774,24 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Q-49 · Closed December 9, 2026.** The owner requested the [first visit changes](04f-performance.md#shorten-the-first-visit). Keep the architecture. Reuse exact Git objects, let requested work proceed alongside discovery and prepare one text patch. The owner chose to rely on the mini’s persistent store and skip local imports.
 
+### Moving through a review
+
+The owner answered these in chat on December 9, 2026 while refining [07](07-ios.md). They settle the interaction choices for the draft. The physical trial remains open.
+
+- **Q-50 · Closed.** A Mac link should bring forward an exact destination already on screen. Otherwise give it a new window so the current work stays put. See [link routing](07-ios.md#open-a-review-from-chat) for R-12 and R-30.
+- **Q-51 · Closed.** Keep both the inbox and this review’s navigator visible where they fit. Hide the inbox first as the window narrows so the file list, change and reply can stay together. See the [width comparison](07-ios.md#keep-the-diff-in-view) for R-24 and R-27.
+- **Q-52 · Closed.** Offer native menu shortcuts and single keys such as J and K in the focused Mac reader. Leave typing alone. See [keyboard behavior](07-ios.md#review-from-the-keyboard) for R-24 and R-37.
+- **Q-53 · Closed.** Marking or skipping should move directly to the next remaining file. A separate advance action on every file would slow a long review. Keep whole-file decisions from Q-44. See the [advance rule](07-ios.md#move-after-a-decision) for R-26.
+
+The owner settled three follow-up cases in the same discussion.
+
+- **Q-54 · Closed · R-26.** [Advance after saving locally](07-ios.md#when-to-move). Queue the upload and move immediately so a poor connection never stalls reading. Show a later rejection beside the affected item without moving the current window.
+- **Q-55 · Closed · R-26.** [Advance on plan pages](07-ios.md#move-after-a-decision) exactly as on code files. The whole page is the unit of review.
+- **Q-56 · Closed · R-12.** For a [link naming only the PR](07-ios.md#open-a-review-from-chat), bring forward a window showing its verified current comparison and preserve the reading position. Open a new window if there is no verified match. This keeps an older or uncertain comparison available.
+
 ## Change log
+
+- **December 9 · Keep your place during a review.** The owner chose the device checks, Mac columns, link behavior, keyboard navigation and automatic advance in [07](07-ios.md). [05a](05a-phone.md) now collects evidence for that design. Phase 06 still owns the scheduled upgrade.
 
 - **December 9 · Reuse InstallerKit.** The owner simplified the phone step in [06](06-api.md#ship-a-selected-commit). Keep the shared publication label and existing signing rules. Mac updates can proceed independently.
 
@@ -833,6 +863,8 @@ The owner requested the full PR review design on December 7, 2026. Decisions her
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
+**Plan [phase 07](07-ios.md#resume-point) on #714.** The owner requested design discussion and settled Q-09 and Q-50 through Q-56. Codex revised and reviewed the draft. Revisit readiness with the 05a results. Implementation awaits a separate request. Keep the 06 and 05a installation work in order.
+
 **Schedule the [phase 06 handoff](../../MrReview/Tools/Upgrade0013.md).** Codex coordinated the app, service and release work in the reader worktree on `codex/mr-review`. See the [revision 17 implementation, rehearsal and remaining checks](06-api.md#implementation-and-rehearsal). The release command reuses the existing InstallerKit listing. Publication, switching the mini and discarding private work remain separate owner decisions. Keep #714 unlabeled until the owner requests downloads.
 
 Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
@@ -868,6 +900,14 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+### Review of Mac navigation and device coverage
+
+December 9, 2026 · Reviewed the phase 07 proposal, phone trial and overview against `d84cfb14b`. The owner settled the remaining questions about offline movement, plan pages and general PR links during review. Applied those answers throughout the draft.
+
+An independent readability pass found that pairing appeared to happen twice and the fate of a rejected mark was unclear. Rechecked the revised sequence and the worked example. It now follows the same files from an offline mark to an issue the reviewer can reopen.
+
+A separate technical pass found that the current map stops at files, in-app links can pass through the external handler and a receipt can arrive before the updated file list. The draft adds a two-hunk keyboard test, separates internal jumps and covers restart between acknowledgement and refresh. Checked both illustration widths. Small labels benefit from zoom on a phone. Fixed a pre-existing overview focus link that pointed to the whole performance page. Both reviewers rechecked the affected passages after the owner confirmed immediate local movement, page behavior and PR window reuse. The reader placed all 71 focus entries. Installed navigation, accessibility and handoff remain unverified.
 
 ### Review of independent updates
 

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="780" viewBox="0 0 1080 780" role="img" aria-labelledby="title desc">
+  <title id="title">The inbox hides first when a Mac review window narrows</title>
+  <desc id="desc">Two illustrative views of the same pull request at the same scale. The wide window shows the inbox, files and plans, diff and discussion. In the narrower window, Show inbox takes the place of the inbox column. The selected file, line 319, reading position and unfinished reply stay in place.</desc>
+  <style>
+    text { font: 18px Arial, sans-serif; fill: #193542 }
+    .heading { font-size: 32px; font-weight: bold }
+    .bold { font-weight: bold }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1px; fill: #516573 }
+    .muted { font-size: 16px; fill: #485f6b }
+    .selected { fill: #1458a3; font-weight: bold }
+    .code { font: 17px Menlo, monospace }
+    .light { fill: white; font-weight: bold }
+    .action { fill: #d0edff }
+  </style>
+  <defs>
+    <!-- Both windows use the same content and coordinates. Only the inbox changes. -->
+    <g id="review">
+      <text x="232" y="32" class="light">#714   Mr Review</text>
+      <text x="568" y="32" text-anchor="end" class="action">Mark reviewed</text>
+      <text x="612" y="32" class="light">Discussion</text>
+      <path d="M210 48V260 M592 48V260" stroke="#c7d3dc"/>
+
+      <text x="16" y="80" class="label">PLANS</text>
+      <text x="16" y="110">Phase 6 · Updates</text>
+      <text x="16" y="147" class="label">FILES</text>
+      <text x="16" y="174">Pairing.swift</text>
+      <path d="M174 166l5 5 10-12" stroke="#126143" stroke-width="3" fill="none"/>
+      <rect x="7" y="183" width="196" height="33" rx="6" fill="#ddecfa"/>
+      <text x="16" y="206" class="selected">ReviewSession.swift</text>
+      <text x="16" y="238">Transport.swift</text>
+
+      <text x="232" y="81" class="bold">ReviewSession.swift</text>
+      <text x="568" y="81" text-anchor="end" class="muted">File 2 of 3</text>
+      <rect x="232" y="97" width="74" height="6" rx="3" fill="#197452"/>
+      <rect x="310" y="97" width="174" height="6" rx="3" fill="#ccd9e1"/>
+      <rect x="488" y="97" width="80" height="6" rx="3" fill="#ccd9e1"/>
+      <rect x="381" y="90" width="5" height="20" rx="2" fill="#1458a3"/>
+      <rect x="211" y="152" width="380" height="35" fill="#e4f6eb"/>
+      <rect x="211" y="152" width="4" height="35" fill="#1458a3"/>
+      <text x="232" y="142" class="muted">318</text>
+      <text x="232" y="176" class="muted">319</text>
+      <text x="232" y="210" class="muted">320</text>
+      <text x="291" y="142" class="code">func refresh() async {</text>
+      <text x="270" y="176" class="code" style="fill:#126143">+</text>
+      <text x="326" y="176" class="code" style="fill:#126143">await sync()</text>
+      <text x="291" y="210" class="code">}</text>
+      <text x="232" y="241" class="muted">1 reviewed · 2 remaining</text>
+
+      <text x="612" y="81" class="bold">Kyle</text>
+      <text x="664" y="81" class="muted">Line 319</text>
+      <text x="612" y="112">Can this send a reply</text>
+      <text x="612" y="135">twice?</text>
+      <rect x="607" y="152" width="222" height="65" rx="7" fill="white" stroke="#859aa7"/>
+      <text x="619" y="178">Only if the retry loses</text>
+      <text x="619" y="201">its original ID.</text>
+      <path d="M728 184v20" stroke="#1458a3" stroke-width="2"/>
+      <text x="612" y="241" class="muted">Unsent draft</text>
+    </g>
+  </defs>
+
+  <rect width="1080" height="780" rx="14" fill="#eff3f6"/>
+  <text x="24" y="46" class="heading">Hide the inbox first</text>
+  <text x="1056" y="39" text-anchor="end" class="label">ILLUSTRATIVE MAC LAYOUTS</text>
+
+  <text x="24" y="85" class="bold">Wide window</text>
+  <text x="214" y="85">Browse the inbox and the files in this review side by side.</text>
+  <g transform="translate(24 104)">
+    <rect width="1032" height="260" rx="10" fill="white" stroke="#c7d3dc"/>
+    <path d="M10 0H1022Q1032 0 1032 10V48H0V10Q0 0 10 0" fill="#173443"/>
+    <text x="16" y="32" class="light">Inbox</text>
+    <text x="206" y="32" class="action">Hide inbox</text>
+    <path d="M190 48V260" stroke="#c7d3dc"/>
+    <text x="16" y="80" class="label">READY FOR REVIEW</text>
+    <rect x="7" y="94" width="176" height="64" rx="6" fill="#ddecfa"/>
+    <text x="16" y="119" class="selected">#714   Mr Review</text>
+    <text x="16" y="144" class="muted">2 files remaining</text>
+    <text x="16" y="193">#712   Where</text>
+    <text x="16" y="218" class="muted">New reply</text>
+    <use xlink:href="#review" x="190"/>
+  </g>
+
+  <text x="24" y="418" class="bold">Narrower window</text>
+  <text x="214" y="418">Hide the inbox first. The file list, selected line and reply stay in place.</text>
+  <g transform="translate(24 437)">
+    <rect width="174" height="260" rx="10" fill="none" stroke="#859aa7" stroke-dasharray="6 5"/>
+    <text x="87" y="123" text-anchor="middle" class="bold">Inbox hidden</text>
+    <text x="87" y="149" text-anchor="middle" class="muted">Use Show inbox</text>
+    <text x="87" y="170" text-anchor="middle" class="muted">to bring it back.</text>
+    <rect x="190" width="842" height="260" rx="10" fill="white" stroke="#c7d3dc"/>
+    <path d="M200 0H1022Q1032 0 1032 10V48H190V10Q190 0 200 0" fill="#173443"/>
+    <text x="206" y="32" class="action">Show inbox</text>
+    <use xlink:href="#review" x="190"/>
+  </g>
+
+  <text x="24" y="744">Mark or skip ReviewSession.swift to open Transport.swift next. Resizing keeps you on line 319.</text>
+</svg>
