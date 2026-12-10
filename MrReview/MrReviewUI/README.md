@@ -108,7 +108,7 @@ In **Review batch**, choose the requests to handle or select **Publication only*
 
 ## Verification
 
-Run `./test --only MrReviewUITests/PullNavigationPerformanceTests` to measure navigation with the file list pinned. The 240-file case loads patches on demand. The 750-file case starts with patches around the destinations already displayed. Both check that the requested file stays visible across a display refresh. Compare the printed open, scroll and jump times on the same simulator with the same test order. The tests exclude network time. Check the distributed Catalyst build on a Mac separately.
+Run `./test --only MrReviewUITests/PullNavigationPerformanceTests` to measure navigation with the file list pinned. The 240-file case loads patches on demand. The 750-file case starts with patches around the destinations already displayed. Both check that the requested file stays visible across a display refresh. Compare the printed open, scroll and jump times on the same simulator with the same test order. The tests exclude network time. On a Mac, run the [Catalyst navigation probe](../Tools/NavigationProbe/README.md) to catch sustained main-thread stalls with the native menus and sidebar mounted.
 
 Run `./test MrReviewUITests` and `./test --snapshots --only MrReviewUISnapshotTests`. The reader preview shares its fixtures with SnapshotKit. Check scrolling, selection, link handoff and real window behavior separately.
 
