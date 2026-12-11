@@ -1,6 +1,7 @@
 ---
 name: update-main
 description: Safely updates the primary, non-linked checkout of this repository to the latest origin/main. Use when the user explicitly invokes $update-main or asks to fast-forward their ordinary main checkout; never use for a Codex-managed or other linked worktree.
+disable-model-invocation: true
 ---
 
 # Update Main
