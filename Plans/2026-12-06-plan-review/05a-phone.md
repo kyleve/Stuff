@@ -33,13 +33,15 @@ Use the physical iPhone and Mac to test the installed behavior. Record both buil
 
 ## First phone download
 
-The owner chose to retire the InstallerKit listing for [#696](https://github.com/kyleve/Stuff/pull/696) when consolidating the PRs. GitHub keeps the [original Mr Review release asset](https://github.com/kyleve/Stuff/releases/tag/installer-mrreview-pr-696-48138064064-1). Keep an installed 0011 app while the mini runs 0011. For a fresh install, wait for the next coordinated release and use its InstallerKit page in Safari on a registered iPhone. The ongoing PR does not publish builds automatically.
+The owner chose to retire the InstallerKit listing for [#696](https://github.com/kyleve/Stuff/pull/696) when consolidating the PRs. GitHub keeps the [original Mr Review release asset](https://github.com/kyleve/Stuff/releases/tag/installer-mrreview-pr-696-48138064064-1). While the mini still ran 0011, existing installs stayed on that version and fresh installs waited for the coordinated release. At that point the ongoing PR did not publish builds.
 
 On December 8 the [InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) merged. The owner ran signing setup on the laptop. We followed the published manifest, downloaded the IPA and verified its signature, bundle ID and source. The [first release](https://github.com/kyleve/Stuff/actions/runs/48138064064) is version 1.0 (1) from [ea9d7879c](https://github.com/kyleve/Stuff/commit/ea9d7879ca7acb5104795fb380a7bf85dcc908aa). It shares service build 0011 with Mac build 3 and the [installed mini](05-tailscale.md#installed-service). InstallerKit and Sparkle number their downloads independently.
 
-Follow the [06 handoff](../../MrReview/Tools/Upgrade0013.md) for the initial pairing and verified InstallerKit download. Reuse those credentials in this trial. Keep Tailscale connected for remote access except when deliberately testing interruptions.
+The [06 handoff](../../MrReview/Tools/Upgrade0013.md) completed the one-time pairing. Reuse those credentials and the current [iPhone download](https://kyleve.github.io/Stuff/apps/mrreview/pr-714/) for this trial. Keep Tailscale connected for remote access except when deliberately testing interruptions.
 
 ## Resume point
+
+December 10, 2026 · The owner confirmed a private review opened on the actual phone and Mac on API 0013. Still exercise a review off the home LAN, queue a comment offline, relaunch, and confirm it reaches the Mac once. Work on the follow-up viewers can proceed alongside this trial.
 
 December 9, 2026 · Q-09 now fixes device coverage. Record build numbers, the interrupted task and the expected return location for any handoff problem. Reuse passing evidence in 07 when the relevant behavior is unchanged.
 

@@ -4,13 +4,14 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**Implemented on the branch · [Move through a large review](07-ios.md#implementation-and-checks).** On a wide Mac, keep the inbox, files and discussion beside the diff. Follow a chat link without displacing a draft. Mark or skip a file or plan page to move immediately, even offline. The installed apps still use the earlier controls. The next check is to try the new ones on the laptop and phone together.
+**Next feature work · [Built-in protocol views](08-visualizations.md) and [custom figures](09-custom-visualizations.md).** Start by opening the model from PR #263 and following a changed step back to its source. The first custom figure uses data shipped with the figure. A later step adds named inputs from the actual diff.
 
-**In progress · [Ship updates without pairing again](06-api.md).** API 0013 is implemented and rehearsed locally. The mini still runs 0011. Expect one last pairing per device at the coordinated switch. Later Mac UI fixes can ship independently.
-
-Continue in [#714](https://github.com/kyleve/Stuff/pull/714). The earlier stack links preserve review history. PR review and faster reads are implemented. We still need to measure the [installed experience](04f-performance.md#first-visit-results) on the laptop and phone.
+**V1 acceptance stays open.** The mini and the installed apps have made the move to API 0013. The owner has read reviews on both Mac and iPhone. The [phone handoff](05a-phone.md), [navigation and accessibility checks](07-ios.md#verify-installation-and-updates), and [installed performance measurements](04f-performance.md#first-visit-results) still need device evidence. Development continues in [#714](https://github.com/kyleve/Stuff/pull/714).
 
 ## Review focus
+
+- [Compare the model](08-visualizations.md#read-the-whole-change). Can you tell what changed and open the exact source even without a recorded run?
+- [Try the author’s figure](09-custom-visualizations.md#author-once-and-choose-where-it-appears). Can you tell which data the author supplied and what will happen before pressing Run?
 
 - [Keep your place on Mac](07-ios.md#keep-the-diff-in-view). Which columns stay visible as the window narrows?
 - [Move after a decision](07-ios.md#move-after-a-decision). If the phone is offline, can you keep reading and still find a mark the mini later rejects?
@@ -283,6 +284,8 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 | A recurring file type or a folder whose files belong together | Select a built-in viewer with inherited `.mrreview` settings. The first one explains TLA+ and PlusCal protocols, compares changes and steps through available counterexamples. |
 | An explanation specific to this proposal | Bundle HTML, JavaScript and assets with an ordinary readable fallback. Link the figure inline in plan Markdown or the PR body. Optionally offer it beside selected files and folders. |
 
+First compare the permission step in the two source revisions without a checker run. The next deliverable adds trace playback when a matching run is available.
+
 ![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](illustrations/model-trace.svg)
 
 [08](08-visualizations.md#build-the-shared-library-from-the-protocol-viewer) bundles D3 and Dagre in the app. Start with the TLA+ viewer and extract reusable ways to compare graphs, step through a trace and inspect variables. [09](09-custom-visualizations.md#reuse-a-view-in-a-plan-or-pr) makes those helpers and the underlying libraries available to authors in an isolated web view. The surrounding review stays native. A built-in viewer can explain a protocol without running it. Author code needs a deliberate action and demonstrated isolation. See the [measured example](#evidence-for-the-first-viewer).
@@ -293,7 +296,7 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 **V1 ends at 07.** Phases 08 and 09 are selected follow-ups. Neither is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
 
-Follow the rows in order. Phase 05 now comes before 04a. Use the implemented reader to prepare updates in 06. Run the physical phone trial in 05a once the new builds are available.
+The rows show the v1 delivery order. Work on the two visualization follow-ups can begin against the installed reader while v1 device acceptance continues.
 
 | Phase | Deliverable | What you can try |
 | --- | --- | --- |
@@ -311,20 +314,14 @@ Follow the rows in order. Phase 05 now comes before 04a. Use the implemented rea
 | 6 | [Ship updates and keep pairing](06-api.md) · executing | Update one app independently. Coordinate both downloads when the API changes. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
 | 7 | [Finish navigation and delivery](07-ios.md) · executing | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
-| 8 | [Visualize files and folders](08-visualizations.md) · outline · after v1 | Compare a protocol, inspect its cases and step through a recorded failure. |
-| 9 | [Embed custom visualizations](09-custom-visualizations.md) · outline · after v1 | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
+| 8 | [Visualize files and folders](08-visualizations.md) · ready · v1 follow-up | Compare a protocol, inspect its cases and step through a recorded failure. |
+| 9 | [Embed custom visualizations](09-custom-visualizations.md) · draft · v1 follow-up | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
 ### Planning horizon
 
-03 and 04 have implementation and test evidence. Keep them open for the installed walkthrough and owner decisions. [05](05-tailscale.md) is in progress. It uses the working paths in [#678](https://github.com/kyleve/Stuff/pull/678). Its laptop trial can supply missing acceptance evidence while sign-off remains open.
+The owner selected 08 and 09 next. Phase 08 provides the common viewer format and the first comparison. Phase 09 can prepare its example bundle and readable preview alongside it. Running custom code depends on the format from 08 and a successful isolation trial on each platform. Exact diff inputs follow the bundled-data example.
 
-The laptop reopens a real plan after relaunch on the earlier build. The combined PR includes the reader, rules, discussion, progress and inbox. Use the installed trial to check that opening, commenting and marking refer to the intended revision, including after a new push.
-
-Keep loopback available throughout. Exercise compact layouts from the start. Rehearse updates in 06, try the complete workflow on a physical iPhone in 05a and verify delivery on both platforms in 07.
-
-The owner brought the design of [07](07-ios.md) forward. Refine it against the 05a results before implementation. The device list is settled. Use the trial to find navigation and recovery gaps on those devices.
-
-After 07, refine 08 against the shipped review surfaces. Use its real format and trust boundaries to refine 09. Prove isolation before enabling arbitrary author code. Keep both follow-ups independent of the initial reader and delivery checks.
+Keep the v1 acceptance work independent. On the installed Mac and iPhone, resume a review, save an offline comment and reconnect. Reuse that evidence for 03–07 where it covers the same behavior. No phase advances to complete on the strength of the visualization work.
 
 ### How to build and check each PR phase
 
@@ -513,9 +510,9 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-28 | Start REST, authenticated WebSocket change hints, persistent caches and incremental recovery in 01. Detect outside edits. Recover after missed hints, expired cursors, restarts or changed access using REST alone. | 05, 06, 15 | [01](01-reader.md#keep-the-local-reader-current), [02](02-history.md), [sync design](SYNC.md), [05](05-tailscale.md), [05a](05a-phone.md)–[07](07-ios.md) |
 | R-29 | Keep pending writes through disconnection and ordinary restart. Warn before discarding them during a pre-release reset. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
 | R-30 | Share progress and private unsent drafts. Offer Continue reviewing with the originating device, time and one bookmark per device and review. Pin the comparison and location. Keep presentation local. Preserve concurrent edits and independent active windows. | 06, 13–15 | [03](03-discussion.md), [04c](04c-code-discussion.md)–[04e](04e-inbox.md), [07](07-ios.md) |
-| R-31 | After v1, select built-in file and folder viewers through inherited settings. Share a versioned format and build reusable views with bundled D3 and Dagre. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
+| R-31 | In 08, select built-in file and folder viewers through inherited settings. Share a versioned format and build reusable views with bundled D3 and Dagre. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
 | R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
-| R-33 | After v1, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Offer the shared libraries, documented helpers and examples. Preserve exact historical inputs and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
+| R-33 | In 09, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Offer the shared libraries, documented helpers and examples. Preserve exact historical inputs and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
 | R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
 | R-35 | Let reviewers and agents create attributed hints, preferences and requirements at a chosen scope. Preserve origin, changes and placement in Git across resolution, revisions and devices. | 02, 03, 15, 18 | [03](03-discussion.md#leave-guidance) |
 | R-36 | Collect applicable guidance on every handoff. Distinguish suggestions from decisions, explain deviations, check acceptance against current requirements and offer deliberate promotion to repository guidance. | 04, 18 | [04](04-review.md#use-guidance-during-work) |
@@ -529,11 +526,11 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | --- | --- | --- |
 | X-01 | Keep 01–04 local. In 05 opt in to Tailscale Serve for the laptop. Keep later PR features usable over that connection and locally. No public hosting, Funnel, LAN listener, general account system or multi-user editing. | The owner chose a private route to the existing Mac. |
 | X-02 | No in-app plan editor, **Apply now**, automatic publication or mirroring to GitHub. Only an explicit question can request an immediate answer. | The owner wants to discuss while reading and collect edits for a deliberate pass. |
-| X-03 | Keep plan code inert except for explicitly activated, isolated figures under R-34 after v1. Avoid storing discussion only in app state or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
+| X-03 | Keep plan code inert except for explicitly activated, isolated figures under R-34 in 09. Avoid storing discussion only in app state or relying on retained PR commits to recover versions. | A page can contain untrusted text. The durable record must travel with Git. |
 | X-04 | No separate cloud store for unpublished drafts, mobile Git credentials or general remote command access. | The Mac owns the checkout. A paired device can request a scoped reply. |
 | X-05 | Never run repository commands from review. Keep PR code inert apart from the same narrow R-34 exception. Display rules cannot change Git, submit, suppress blockers or narrow required review. | Reading preferences provide no evidence about correctness. |
 | X-06 | No Mobius dependency, automatic importance ranking, approval, request-changes submission or merge controls required in this extension. | Explicit rules determine presentation. No model ranking or sorting is needed. |
-| X-07 | Keep review native. No web review site or parallel desktop app. After v1 allow embedded web views solely for visualization regions under R-31–34. | The owner wants one native client to build, test and maintain. |
+| X-07 | Keep review native. No web review site or parallel desktop app. In 08 and 09 allow embedded web views solely for visualization regions under R-31–34. | The owner wants one native client to build, test and maintain. |
 
 ## Research and evidence
 
@@ -789,7 +786,13 @@ The owner settled three follow-up cases in the same discussion.
 - **Q-55 · Closed · R-26.** [Advance on plan pages](07-ios.md#move-after-a-decision) exactly as on code files. The whole page is the unit of review.
 - **Q-56 · Closed · R-12.** For a [link naming only the PR](07-ios.md#open-a-review-from-chat), bring forward a window showing its verified current comparison and preserve the reading position. Open a new window if there is no verified match. This keeps an older or uncertain comparison available.
 
+### Inputs for the first custom figure
+
+**Q-57 · Closed, December 10, 2026 · R-31–34.** The owner selected 08 and 09 for refinement while installed v1 checks remain open. For the first custom figure, the owner chose bundled data. Add exact, separately declared diff inputs afterward. File and folder placement alone gives a figure no access to source.
+
 ## Change log
+
+- **December 10 · Make the two viewer proposals implementable.** Use the pinned model in #263 to define the common format, source links and trace evidence. Deliver the custom download example with its own data before exposing selected diff inputs. Keep the installed v1 trial on the schedule.
 
 - **Make the page easier to read.** After seeing the phase 07 layout, the owner approved the [reader redesign](07-ios.md#read-the-page-and-keep-the-discussion-beside-it). The page uses adjustable serif prose. The sidebars keep navigation and conversation close by. A reviewer can fold noisy edits and mark or skip a whole file or page from the bottom of the reader. The device trial still needs to check these controls.
 
@@ -867,15 +870,9 @@ The owner settled three follow-up cases in the same discussion.
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Review the [reading changes](07-ios.md#read-the-page-and-keep-the-discussion-beside-it).** Codex owns the UI integration, checks and handoff on #714. The owner approved the mockups and requested implementation on the same branch. Keep the installed trial open.
+**Current planning handoff · December 10.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
 
-**Try [phase 07](07-ios.md#implementation-and-checks) on the installed devices.** Codex integrated the routing, layout and progress work in the mr-review-pr-reader checkout on `codex/mr-review` and owns verification and reporting on #714. The owner requested implementation before the device trial. The next step is the scheduled 06 switch, then 05a and the remaining 07 checks. Use a mini build that includes the fresh PR lookup. No release or live switch was requested in this pass.
-
-**Schedule the [phase 06 handoff](../../MrReview/Tools/Upgrade0013.md).** Codex coordinated the app, service and release work in the reader worktree on `codex/mr-review`. See the [revision 17 implementation, rehearsal and remaining checks](06-api.md#implementation-and-rehearsal). The release command reuses the existing InstallerKit listing. Publication, switching the mini and discarding private work remain separate owner decisions. Keep #714 unlabeled until the owner requests downloads.
-
-Use the installed release for the [04f measurements](04f-performance.md#first-visit-results), outstanding laptop checks and [05a phone trial](05a-phone.md). The earlier timings cover the service only.
-
-**Check the installed apps together.** Keep Mac build 3 and [iPhone build 1](05a-phone.md#first-phone-download) if already installed. Both match the mini on 0011. Wait for the [06 release](06-api.md#upgrade-guidance) to install fresh copies. At that switch, pair each device once. Open this plan and the same PR on both, quit and reopen. Reuse those pairings in the phone trial.
+**Keep the installed checks open.** The 0013 switch happened and both devices have opened a private review. Use the existing pairings for [05a](05a-phone.md), the outstanding [06 recovery checks](06-api.md#evidence-before-moving-on), the [07 hardware checks](07-ios.md#verify-installation-and-updates) and the [04f measurements](04f-performance.md#first-visit-results).
 
 **PR review implementation.** The owner requested 04a through 04e against revision twelve in [#687](https://github.com/kyleve/Stuff/pull/687). Codex coordinated the service, client and UI changes in the Mr Review reader worktree, ran the checks and published one draft per phase. The owner approved the dependent rebase after CI exposed two issues. The five review features come together in [#693](https://github.com/kyleve/Stuff/pull/693) at [944c9982a](https://github.com/kyleve/Stuff/commit/944c9982ac662d9199624d891a85d218091ce8c6). The coordinator keeps the paired copy of these notes uncommitted.
 
@@ -906,6 +903,8 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+December 10, 2026 · Reviewed phases 08 and 09 against the reader at `8064a88ac`. The independent readability pass clarified the difference between comparing source and playing a recorded trace, and made the sample download outcome explicit. The technical pass verified the two changed files, six unchanged case configurations and source locations in #263. It identified two missing checks. Open unchanged context read-only, and keep archived figures out of current PR attachments. The revised plan also uses one input inventory for both live and historical figures. Phase 08 is ready for implementation. Phase 09 stays draft while the common format and platform isolation are unverified. No viewer implementation or device acceptance is claimed here.
 
 ### Review of Mac navigation and device coverage
 

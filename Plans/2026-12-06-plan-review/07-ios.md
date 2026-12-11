@@ -2,11 +2,11 @@
 
 - **Status** executing · [Implemented on #714](#implementation-and-checks). Installed acceptance remains open through the [phone trial](05a-phone.md).
 - **Before this** [06](06-api.md) upgrades the installed apps. [05a](05a-phone.md) tests the installed reader as you switch devices away from home.
-- **After this** [08](08-visualizations.md) builds specialized viewers on the finished review surfaces.
+- **Alongside the installed trial** [08](08-visualizations.md) can build on the implemented review surfaces.
 
 Imagine working through #714. You have a reply half written beside a change in `ReviewSession.swift`. A chat link arrives for another file. Open it, check the change and close that window. Your original line and reply are still together. Finish the file and the reader takes you straight to the next one.
 
-The installed 0011 app opens Files in a sheet and sends a link to the window that receives it. The branch adds a second navigator and chooses a Mac window for each external link. Git, agent work and publication stay on the mini.
+The former 0011 app opened Files in a sheet and sent a link to the window that received it. The updated app adds a second navigator and chooses a Mac window for each external link. Git, agent work and publication stay on the mini.
 
 The owner chose the [devices](README.md#later-decisions) and [review interactions](README.md#moving-through-a-review). The same rule applies to a file and a plan page. Save the mark on this device, move immediately and let the upload finish independently.
 
@@ -224,4 +224,4 @@ Ran `./test MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTe
 
 ## Resume point
 
-Keep this phase executing. Schedule the [06 upgrade](../../MrReview/Tools/Upgrade0013.md) with the owner, then run [05a](05a-phone.md) and the [installed checks](#verify-installation-and-updates). Record the exact builds and any failures here. In particular, exercise links from the real chat client, focus across two Mac windows, iPhone rotation, VoiceOver, offline handoff between devices and both update channels. Check both review channels before sign-off. No installed switch, release, pairing change or real GitHub submission was part of this implementation pass.
+December 10, 2026 · Keep this phase executing. Use the paired 0013 apps for [05a](05a-phone.md) and the [installed checks](#verify-installation-and-updates). Record the exact builds and failures for real chat links, focus across two Mac windows, phone rotation, VoiceOver, offline handoff and compatible updates. Both devices have opened a private review. That establishes basic access. Check both review channels before sign-off.

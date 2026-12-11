@@ -1,13 +1,13 @@
 # 06 — Ship an update without pairing again
 
-- **Status** executing · [Implementation and rehearsal](#implementation-and-rehearsal) are ready for review. The installed switch is still open.
+- **Status** executing · [Implementation and rehearsal](#implementation-and-rehearsal) are ready for review. The 0013 switch is complete. Installed recovery checks remain open.
 - **Start from** the implemented [laptop service](05-tailscale.md) and [faster reader](04f-performance.md) in [#714](https://github.com/kyleve/Stuff/pull/714). Their installed checks can use this release.
 - **Next** [Continue on iPhone](05a-phone.md)
 - **Covers** [R-10, R-12, R-18, R-21 and R-26 through R-30](README.md#requirements)
 
 Imagine fixing the Mac toolbar. Run one release command for the Mac, take the Sparkle update and reopen the same review. The phone keeps working. The mini never restarts.
 
-There is **one last planned pairing** to get there. The installed 0011 service stores device access with disposable review data. The owner chose a fresh installation over maintaining an importer for those few devices. After that transition, even replacing the review database should leave a trusted laptop paired.
+The switch from 0011 to 0013 required one last pairing because 0011 kept device access with disposable review data. The owner chose a fresh installation for those few devices. With 0013, even replacing the review database should leave a trusted laptop paired.
 
 ## Review focus
 
@@ -134,7 +134,7 @@ This heading preserves the original rule linked from [01](01-reader.md). The sha
 
 ## Resume point
 
-**Schedule the first switch with the owner.** Keep the mini and both apps on 0011 until then. Use the [handoff](../../MrReview/Tools/Upgrade0013.md) to preserve work, verify the downloads and pair once per device. Leave #714 without the distribution label during ordinary development. Record the actual release identifiers and device results here before advancing.
+**December 10, 2026 · Verify recovery on the installed release.** The mini runs API 0013, and the owner confirmed private reads on both iPhone and Mac. Reuse those pairings for [05a](05a-phone.md) and the remaining recovery checks. Keep the [0011 upgrade guide](../../MrReview/Tools/Upgrade0013.md) as the record of the one-time transition.
 
 December 9, 2026 · Revision 17 passed the readiness check. The owner requested execution in [#714](https://github.com/kyleve/Stuff/pull/714). Start with the reset protocol and shared API. Rehearse with disposable installations. Keep 0011 running until a separate switch. Installed acceptance remains open.
 
