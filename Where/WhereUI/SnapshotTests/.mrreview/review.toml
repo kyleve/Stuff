@@ -1,0 +1,5 @@
+[[rules]]
+name = "Inspect light and dark"
+path = '^__Snapshots__/RecordingFeaturesViewSnapshotTests/gallery\.Paused_iPhone(_dark)?\.png$'
+criticality = "regular"
+reason = "Inspect the ordinary light and dark recording screens at full size."

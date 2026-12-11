@@ -1,0 +1,44 @@
+{
+  "author" : "Codex",
+  "base" : "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+  "created" : "2026-12-11T19:39:42Z",
+  "digest" : "995f8c6db87c78ae6f0aee1b3e6ef2b5231d89266f1edcd92c7221c72a7b6df0",
+  "format" : 2,
+  "guidance" : [
+    {
+      "byteCount" : 949,
+      "digest" : "f312d3a4ab62f06e846334910b64314792920de6a1c3caa24aab3b189d878f2c",
+      "eventID" : "16b45220-47d7-462c-9373-83f091b8c2dc",
+      "noteID" : "16b45220-47d7-462c-9373-83f091b8c2dc"
+    }
+  ],
+  "id" : "e1ea5e13-9649-469e-a9ca-a228d425b3d1",
+  "inputs" : [
+    {
+      "digest" : "4be371737c02f375e076898da75274c6d9775a8ced9f976e447b714890d15a6e",
+      "owner" : "e1ea5e13-9649-469e-a9ca-a228d425b3d1",
+      "path" : "01-recording-indicator.md"
+    },
+    {
+      "digest" : "87ba9a07f05b27f4a70187efba5d8608182cf1f8df38450f65ea0b6b06ca4738",
+      "owner" : "e1ea5e13-9649-469e-a9ca-a228d425b3d1",
+      "path" : "README.md"
+    },
+    {
+      "digest" : "b12e4262e2204269d3b66fe6ca0a54add08c229f6465b0a82acbd6c55e9a1fe0",
+      "owner" : "e1ea5e13-9649-469e-a9ca-a228d425b3d1",
+      "path" : "illustrations/permission-reply.svg"
+    }
+  ],
+  "logDigest" : "167fae3a25296ee1335ad21fd4149501978691e5d97c2e0c4428c5aa0ef0ac1c",
+  "order" : [
+    "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+    "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+    "e1ea5e13-9649-469e-a9ca-a228d425b3d1"
+  ],
+  "parents" : [
+    "39bf25c2-d662-43fa-baaa-d12c60dfd89f"
+  ],
+  "series" : "2026-12-11-recording-demo",
+  "title" : "Follow the two recorded executions"
+}

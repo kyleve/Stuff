@@ -1,0 +1,36 @@
+{
+  "author" : "Codex",
+  "created" : "2026-12-11T19:33:06Z",
+  "digest" : "bad8d5f0995139e70c7b26a3ea354ecd4ee645457e9bc030808e7453108d85fc",
+  "format" : 2,
+  "guidance" : [
+
+  ],
+  "id" : "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+  "inputs" : [
+    {
+      "digest" : "6100801b40fb77ff9697d834ab254e0bf0e869f830377bbd50f7db25f60de485",
+      "owner" : "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+      "path" : "01-recording-indicator.md"
+    },
+    {
+      "digest" : "74c5192c1d524f71ee7101c3620bc25628bc767299f57459f7356541d7e4b94a",
+      "owner" : "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+      "path" : "README.md"
+    },
+    {
+      "digest" : "eb83028798ac4429dd925b3636d4daa4a0bdb5fc2948a7095d1b4824fdcd5934",
+      "owner" : "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+      "path" : "illustrations/permission-reply.svg"
+    }
+  ],
+  "logDigest" : "c4b7addb06cdd7b337ff1082a54da1019084d1ff1b1fb4bf3b539412d3614066",
+  "order" : [
+    "cba6c8ee-f935-4bc6-90b5-1ea965ca7604"
+  ],
+  "parents" : [
+
+  ],
+  "series" : "2026-12-11-recording-demo",
+  "title" : "Turn off while permission is pending"
+}
