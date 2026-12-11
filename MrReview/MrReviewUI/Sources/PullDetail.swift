@@ -65,6 +65,7 @@ struct PullDetail: View {
                     image: { try await session.pullImage(reader.review, fileID: $0, side: $1)
                     },
                 )
+                .modifier(PullViewers(reader: reader, refresh: session.ruleRefresh))
                 .modifier(ProgressControls.pull(
                     session: session,
                     reader: reader,
@@ -206,6 +207,7 @@ struct PullDetail: View {
             pinned: target,
             rules: .live(session, review: review),
             discussion: .live(session, review),
+            viewerService: .live(session, review: review),
         )
     }
 

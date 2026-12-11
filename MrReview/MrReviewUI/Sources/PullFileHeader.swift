@@ -56,6 +56,9 @@ struct PullFileHeader: View {
                 }
                 .diffPill()
             }
+            if let browser = reader.viewers {
+                FileViewerButton(browser: browser, file: file)
+            }
             PullEditCounts(file: file)
             if let code = reader.code {
                 CodeMarks(code: code, marks: code.marks[file.id] ?? [])

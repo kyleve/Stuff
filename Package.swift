@@ -80,6 +80,7 @@ let package = Package(
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
             path: "MrReview/MrReviewUI/Sources",
+            resources: [.copy("ProtocolAssets")],
         ),
         .macro(
             name: "PeriscopeMacros",

@@ -44,6 +44,7 @@ enum ReviewLink: Hashable {
                     && wanted.id.repository.lowercased() == here.id.repository.lowercased()
                     && wanted.registration == here.registration
                     && wanted.comparison == here.comparison
+                    && (wanted.viewer == nil || wanted.viewer == here.viewer)
                     && (wanted.fileID == nil || wanted.fileID == here.fileID)
                     && (wanted.side == nil || wanted.side == here.side)
                     && (wanted.lines == nil || wanted.lines == here.lines)
@@ -154,6 +155,11 @@ extension PullReader {
     }
 
     var windowLink: ReviewLink {
+        if let browser = viewers, browser.presented != nil, !browser.preview,
+           let selected = browser.selection
+        {
+            return .pull(review.metadata.summary.id, destination(viewer: selected))
+        }
         var here = readingDestination
         var thread: String?
         if let code, code.presented {

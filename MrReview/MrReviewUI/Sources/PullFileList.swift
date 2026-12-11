@@ -35,6 +35,13 @@ struct PullFileList: View {
                         }
                     }
                 }
+                if let browser = reader.viewers {
+                    ViewerNavigator(
+                        browser: browser,
+                        query: query,
+                        select: select,
+                    )
+                }
                 Section("Changed files") {
                     ForEach(files) { file in
                         Button {

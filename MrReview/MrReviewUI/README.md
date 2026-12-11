@@ -30,6 +30,14 @@ Expand **Changed inputs** in a version’s notes to see which paths changed agai
 
 The focus list includes unplaced questions. **Focus Only** keeps marked blocks and their ancestor headings. Open an individual gap to restore context. The toolbar changes to **Show Full Plan** while filtering. Keyboard shortcuts include ⌘O for a pasted link, ⌘R to refresh the library, ⇧⌘F for the filter, ⇧⌘J for the focus list and ⌥⌘↑ or ⌥⌘↓ to step between marks.
 
+## Watch a protocol
+
+In a pull request, open **Files** and choose the model under **Folder views**, or choose **Visualize file** in the changed file’s header. The mini uses the viewer mappings in the PR’s base configuration. On an older PR such as #263, open **Review options → Preview head rules → Enable protocol views for this PR** to add a temporary mapping.
+
+Choose **Before**, **Compare** or **After**, then select a map node or use the native protocol and case lists. **Inspect source** opens text at its pinned revision. A changed file also offers **Open in diff** for the ordinary review actions. **Back to diff** preserves the reading position. The **Watch a recorded run** menu appears when the mini has matched evidence. Play or step through a run, inspect its changed values, and share the selected state. Open the recorded results to see the case, checker and counts behind it.
+
+The map runs the app’s packaged D3 Selection and Dagre scripts in a dedicated WebKit content world. The package copies `ProtocolAssets` into the MrReviewUI resource bundle. Its inventory pins each script digest and includes the D3 Selection, Dagre and Graphlib notices shown in About. The native lists and source remain available when the map cannot load.
+
 ## Review from the keyboard
 
 On Mac, use **Review → Focus Reader** (⌃⌘L), then J or K to move between changes. ⇧⌘↓ and ⇧⌘↑ do the same thing. In a patch, each hunk is a stop and each image has one stop. The strip still has one segment per file. In a plan, move by section, including when comparing revisions. Use ⌘J to search Files or Pages. Typing and selecting text keep their native keys.

@@ -14,6 +14,9 @@ struct PullRulePreviewView: View {
                 Text(
                     "Compare base \(reader.review.diff.base.prefix(8)) with proposed settings on \(reader.review.diff.head.prefix(8)). Both use this patch with temporary overrides set aside. Your reader stays unchanged.",
                 )
+                if let browser = reader.viewers {
+                    ViewerRuleOptions(browser: browser)
+                }
                 if let value {
                     if value.incompleteFiles != 0 {
                         Text(

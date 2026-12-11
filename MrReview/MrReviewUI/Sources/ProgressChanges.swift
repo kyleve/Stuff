@@ -45,6 +45,9 @@ struct ProgressChanges<Actions: View>: View {
                 if !file.withdrawn {
                     Button("Open full current change", action: open)
                 }
+                if case .pull = file.target.review, file.canCompare, !file.withdrawn {
+                    ProgressViewerControls(session: session, file: file)
+                }
                 if let comparison = reading.value {
                     Text("Before · \(comparison.before)").textSelection(.enabled)
                     Text("After · \(comparison.after)").textSelection(.enabled)

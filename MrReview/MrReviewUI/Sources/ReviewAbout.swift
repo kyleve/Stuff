@@ -54,6 +54,9 @@ struct ReviewAbout: View {
                         "Credits unavailable. The installed license report is missing, empty or unreadable.",
                     )
             }
+            if case let .success(release) = ProtocolAssets.release {
+                CreditSection(title: "Visualization libraries", credits: release.credits)
+            }
         }
         .navigationTitle("About Mr Review")
     }

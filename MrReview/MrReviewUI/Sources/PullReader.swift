@@ -6,6 +6,7 @@ import Observation
 final class PullReader {
     private(set) var navigationID = UUID()
     private(set) var review: PullReview
+    let viewers: PullViewerBrowser?
     let rules: PullRuleService?
     let code: CodeReader?
     var linkedThread: PullDestination?
@@ -63,7 +64,8 @@ final class PullReader {
     private var waiting = false
 
     var awaitingLink: Bool {
-        (linkedThread != nil || waiting || scroll != nil) && warning == nil && !missedPosition
+        (viewers?.pending != nil || linkedThread != nil || waiting || scroll != nil) && warning ==
+            nil && !missedPosition
     }
 
     /// Loading a distant patch or thread may finish after a manual scroll.
@@ -313,9 +315,11 @@ final class PullReader {
         pinned: PullDestination? = nil,
         rules: PullRuleService? = nil,
         discussion: CodeService? = nil,
+        viewerService: PullViewerService? = nil,
     ) {
         linkedThread = pinned?.threadID == nil ? nil : pinned
         code = discussion.map { CodeReader(review, service: $0) }
+        viewers = viewerService.map { PullViewerBrowser($0, initial: pinned?.viewer) }
         self.rules = rules
         self.review = review
         let files = review.diff.files
@@ -416,14 +420,29 @@ final class PullReader {
     }
 
     func source(_ file: PullFile, side: PullSide, lines: ClosedRange<Int>? = nil) -> URL? {
-        guard let blob = file[side], Data(blob.path.utf8) == blob.rawPath,
-              !blob.path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+        guard let blob = file[side], Data(blob.path.utf8) == blob.rawPath else { return nil }
+        return Self.sourceURL(
+            repository: review.repository.name,
+            revision: side == .old ? review.diff.mergeBase : review.diff.head,
+            path: blob.path,
+            lines: lines,
+        )
+    }
+
+    static func sourceURL(
+        repository: String,
+        revision: String,
+        path: String,
+        lines: ClosedRange<Int>?,
+    ) -> URL? {
+        guard !path.isEmpty, !path.hasPrefix("/"),
+              !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }),
+              !revision.contains("/"), !revision.isEmpty
         else { return nil }
         var parts = URLComponents()
         parts.scheme = "https"
         parts.host = "github.com"
-        let commit = side == .old ? review.diff.mergeBase : review.diff.head
-        parts.path = "/\(review.repository.name)/blob/\(commit)/\(blob.path)"
+        parts.path = "/\(repository)/blob/\(revision)/\(path)"
         if let lines {
             parts.fragment = "L\(lines.lowerBound)-L\(lines.upperBound)"
         }
@@ -434,6 +453,7 @@ final class PullReader {
         _ file: String? = nil,
         side: PullSide? = nil,
         lines: ClosedRange<Int>? = nil,
+        viewer: ViewerSelection? = nil,
     ) -> PullDestination {
         .init(
             id: review.metadata.summary.id,
@@ -442,6 +462,7 @@ final class PullReader {
             fileID: file,
             side: side,
             lines: lines,
+            viewer: viewer,
         )
     }
 
