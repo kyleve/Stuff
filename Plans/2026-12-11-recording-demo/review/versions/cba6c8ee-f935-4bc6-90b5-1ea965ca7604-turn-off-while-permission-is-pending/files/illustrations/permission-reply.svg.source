@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 285" role="img" aria-labelledby="title desc">
+  <title id="title">Two taps and a late permission reply</title>
+  <desc id="desc">Illustrative timeline from an On request to a late permission reply. The two designs have no specified final states yet.</desc>
+  <rect width="580" height="285" rx="14" fill="#faf8f4"/>
+  <text x="20" y="35" font-family="system-ui,sans-serif" font-size="24" font-weight="650" text-anchor="start" fill="#232e37">Recording permission</text>
+  <rect x="20" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
+  <text x="102" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Tap On</text>
+  <rect x="208" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
+  <text x="290" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Tap Off</text>
+  <rect x="396" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
+  <text x="478" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Permission returns</text>
+  <path d="M187 80 h15 m-6 -5 l6 5 -6 5" fill="none" stroke="#51616e" stroke-width="2"/>
+  <path d="M375 80 h15 m-6 -5 l6 5 -6 5" fill="none" stroke="#51616e" stroke-width="2"/>
+  <text x="20" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="start" fill="#232e37">At rest</text>
+  <text x="296" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="middle" fill="#232e37">Recorder</text>
+  <text x="479" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="middle" fill="#232e37">Indicator</text>
+  <rect x="20" y="152" width="540" height="50" rx="6" fill="#ece9e3"/>
+  <text x="31" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#232e37">Earlier behavior</text>
+  <text x="296" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="400" text-anchor="middle" fill="#232e37">Unspecified</text>
+  <text x="479" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="middle" fill="#232e37">Unspecified</text>
+  <rect x="20" y="209" width="540" height="50" rx="6" fill="#e4eee9"/>
+  <text x="31" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#232e37">Proposed behavior</text>
+  <text x="296" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="400" text-anchor="middle" fill="#232e37">Unspecified</text>
+  <text x="479" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="middle" fill="#232e37">Unspecified</text>
+</svg>
