@@ -1,4 +1,5 @@
 import Foundation
+import MrReviewAPI
 
 extension AttributedString {
     /// An image without alt text is an invisible attachment character.
@@ -21,17 +22,12 @@ extension AttributedString {
         return result
     }
 
-    /// GitHub text can contain arbitrary destinations. Keep image descriptions as text.
-    /// Only an explicit tap on an ordinary web link may leave the reader.
-    var reviewInline: AttributedString {
+    func resolvingReviewLinks(_ links: ReviewMarkdown.Links) -> AttributedString {
         var result = self
         result.imageURL = nil
         for (link, range) in runs[\.link] {
-            guard let link else { continue }
-            if link.scheme?.lowercased() != "https" || (link.host ?? "").isEmpty ||
-                link.user != nil || link.password != nil
-            {
-                result[range].link = nil
+            if let link {
+                result[range].link = links.destination(link)
             }
         }
         return result
@@ -42,6 +38,61 @@ extension AttributedString {
 /// code keep their context. SwiftUI Text draws inline styles but needs separate
 /// views for these block layouts.
 struct ReviewMarkdown {
+    enum Links: Equatable {
+        case web
+        case plan
+        case pull(PullID, revision: String)
+        case privateAnswer(CodeAnchor)
+
+        static func pull(_ summary: PullSummary) -> Self {
+            .pull(summary.id, revision: summary.head)
+        }
+
+        static func pull(_ anchor: CodeAnchor) -> Self {
+            .pull(anchor.target.id, revision: anchor.commit)
+        }
+
+        func destination(_ link: URL) -> URL? {
+            switch self {
+                case .web:
+                    return MarkdownTarget.isWeb(link) ? link : nil
+                case .plan:
+                    if MarkdownTarget.isWeb(link) {
+                        return link
+                    }
+                    guard let parts = URLComponents(url: link, resolvingAgainstBaseURL: false),
+                          parts.scheme == nil, parts.host == nil, parts.query == nil,
+                          !parts.path.hasPrefix("/"), !parts.path.contains("\\") else { return nil }
+                    return link
+                case let .pull(id, revision):
+                    // A fragment by itself belongs to the PR conversation on GitHub.
+                    if link.relativeString.hasPrefix("#"),
+                       let fragment = URLComponents(url: link, resolvingAgainstBaseURL: false)?
+                           .fragment
+                    {
+                        var page = URLComponents(url: id.url, resolvingAgainstBaseURL: false)
+                        page?.fragment = fragment
+                        return page?.url
+                    }
+                    return MarkdownTarget.repositoryURL(
+                        link,
+                        repository: id.repository,
+                        revision: revision,
+                        from: "",
+                    )
+                case let .privateAnswer(anchor):
+                    // An older exchange can outlive the comparison that's open now.
+                    guard !link.relativeString.hasPrefix("#") else { return nil }
+                    return MarkdownTarget.repositoryURL(
+                        link,
+                        repository: anchor.target.id.repository,
+                        revision: anchor.commit,
+                        from: "",
+                    )
+            }
+        }
+    }
+
     enum Block {
         case heading(Int, AttributedString)
         case paragraph(AttributedString, quoted: Bool)
@@ -53,7 +104,7 @@ struct ReviewMarkdown {
     let blocks: [Block]
     let transformed: Bool
 
-    init(_ source: String) {
+    init(_ source: String, links: Links = .web) {
         guard let parsed = try? AttributedString(markdown: source),
               !parsed.characters.isEmpty
         else {
@@ -62,7 +113,7 @@ struct ReviewMarkdown {
             return
         }
         transformed = !parsed.characters.elementsEqual(source)
-        let markdown = parsed.labelingEmptyImages.reviewInline
+        let markdown = parsed.labelingEmptyImages.resolvingReviewLinks(links)
         var result = [Block]()
         var items = Set<Int>()
         var table = Table()
@@ -123,15 +174,24 @@ struct ReviewMarkdown {
     /// A single Text can enforce one line budget across block boundaries in the
     /// loading preview and discussion list.
     var excerpt: AttributedString {
+        linearText(limit: 4)
+    }
+
+    /// A single selectable passage lets the owner copy across block boundaries in a private answer.
+    func linearText(limit: Int = .max) -> AttributedString {
         var result = AttributedString()
-        for block in blocks.prefix(4) {
+        for block in blocks.prefix(limit) {
             if !result.characters.isEmpty {
                 result += AttributedString("\n")
             }
             switch block {
-                case var .heading(_, title):
-                    title.inlinePresentationIntent = .stronglyEmphasized
-                    result += title
+                case let .heading(_, title):
+                    var heading = title
+                    for (intent, range) in title.runs[\.inlinePresentationIntent] {
+                        heading[range].inlinePresentationIntent = (intent ?? [])
+                            .union(.stronglyEmphasized)
+                    }
+                    result += heading
                 case let .paragraph(text, _): result += text
                 case let .code(source):
                     var code = AttributedString(source)
@@ -139,7 +199,7 @@ struct ReviewMarkdown {
                     result += code
                 case .rule: continue
                 case let .table(rows):
-                    for (index, row) in rows.prefix(4).enumerated() {
+                    for (index, row) in rows.prefix(limit).enumerated() {
                         if index > 0 {
                             result += AttributedString("\n")
                         }

@@ -5,18 +5,82 @@ import SwiftUI
 struct EventText: View {
     let event: DiscussionEvent
     var promote: (() -> Void)?
+    @Environment(\.discussionReader) private var reader
+    @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         VStack(alignment: .leading) {
             EventAuthor(event: event, promote: promote)
             EventContext(event: event)
             if !event.body.isEmpty {
+                let action = reader?.messageLinkAction(for: event, dismissPanel: width == .compact)
                 ReviewProse(source: event.body, collapsible: false)
+                    .environment(\.reviewMarkdownLinks, action == nil ? .web : .plan)
+                    .environment(\.openURL, action ?? openURL)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contextMenu {
             Button("Copy entry ID") { UIPasteboard.general.string = event.id }
+        }
+    }
+}
+
+extension DiscussionReader {
+    func messageLinkAction(for event: DiscussionEvent, dismissPanel: Bool) -> OpenURLAction? {
+        guard let display, let anchor = messageAnchor(for: event) else { return nil }
+        // A follow-up can discuss a different version from its thread's original passage.
+        // Only the matching source can supply a directory for a relative link.
+        guard !event.isMessage || event.viewed == anchor.version else { return nil }
+        let earlier: Bool
+        let content: ReviewContent
+        if display.revision?.id == anchor.revision, display.reader.content.digest == anchor.digest {
+            earlier = false
+            content = display.reader.content
+        } else if display.showingChanges, display.earlier?.id == anchor.revision,
+                  let before = display.before, before.digest == anchor.digest
+        {
+            earlier = true
+            content = before
+        } else {
+            return nil
+        }
+        guard let page = content.pages.first(where: { $0.path == anchor.page }) else { return nil }
+        return OpenURLAction { url in
+            if MarkdownTarget.isWeb(url) {
+                return .systemAction(url)
+            }
+            let follow = {
+                if display.showingChanges {
+                    return display.comparison.follow(url, from: page, earlier: earlier, in: display)
+                }
+                return display.reader.follow(PlanLinkTarget.resolve(url, from: page, in: content))
+            }
+            if dismissPanel, self.presented {
+                // A supplement or missing target can open another sheet or alert on a phone.
+                self.afterPanelDismissal = { _ = follow() }
+                self.presented = false
+                return .handled
+            }
+            return follow()
+        }
+    }
+
+    private func messageAnchor(for event: DiscussionEvent) -> DiscussionAnchor? {
+        if let context = event.context {
+            return context.anchor
+        }
+        switch event.action {
+            case let .post(anchor, _, _, _, _, _, _): return anchor
+            case let .reply(threadID, requestID, _, _, _):
+                // Resolve an agent's reply against the exact question it answered.
+                let thread = discussion?.threads.first { $0.id == threadID } ??
+                    earlier?.threads.first { $0.id == threadID }
+                guard let question = thread?.events.first(where: { $0.id == requestID }),
+                      case let .post(anchor, _, _, _, _, _, _) = question.action else { return nil }
+                return anchor
+            default: return nil
         }
     }
 }

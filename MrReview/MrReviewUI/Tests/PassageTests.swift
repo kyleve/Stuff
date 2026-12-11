@@ -100,6 +100,36 @@ struct PassageTests {
         #expect(reader.marks.first?.item.issue == "Missing")
     }
 
+    @Test func planWebLinksOpenOnlyExplicitHTTPSDestinations() throws {
+        let reader = fixture()
+        let url = try #require(URL(string: "https://example.com/read#setup"))
+        guard case let .web(destination) = PlanLinkTarget.resolve(
+            url,
+            from: reader.page,
+            in: reader.content,
+        ) else {
+            Issue.record("Expected a web destination")
+            return
+        }
+        #expect(destination == url)
+        for address in [
+            "file:///notes.md",
+            "//example.com/read",
+            "https://user@example.com/read",
+            "../../outside.md",
+        ] {
+            let link = try #require(URL(string: address))
+            guard case .unavailable = PlanLinkTarget.resolve(
+                link,
+                from: reader.page,
+                in: reader.content,
+            ) else {
+                Issue.record("Unexpected plan destination for \(address)")
+                continue
+            }
+        }
+    }
+
     @Test func linksResolveIncludedPathsOnlyAndWindowsStayIndependent() throws {
         let one = fixture()
         let two = fixture()

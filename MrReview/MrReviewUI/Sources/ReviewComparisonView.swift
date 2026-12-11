@@ -5,7 +5,6 @@ import SwiftUI
 
 @MainActor @Observable final class ReviewComparisonState {
     var section: String?
-    fileprivate var selected: String?
     fileprivate var focused = false
     fileprivate var expanded = Set<Int>()
     fileprivate var position: Int?
@@ -32,20 +31,64 @@ import SwiftUI
         let block: String
     }
 
-    func navigate(page: ReviewDocument, heading: ReviewBlock?, in display: DisplayedReview) {
+    func navigate(
+        page: ReviewDocument,
+        heading: ReviewBlock?,
+        in display: DisplayedReview,
+        earlier: Bool? = nil,
+    ) {
         navigationID = UUID()
         let anchor = heading?.anchor ?? heading?.id
-        if display.reader.content.pages.contains(where: { $0.id == page.id }) {
-            display.reader.show(Passage(page: page.id, block: heading?.id))
+        if let later = display.reader.content.pages.first(where: { $0.id == page.id }) {
+            let liveHeading = anchor.flatMap { key in
+                later.blocks.first { $0.anchor == key || $0.id == key }
+            }
+            display.reader.show(Passage(page: page.id, block: liveHeading?.id))
         }
-        selected = page.id
         display.comparisonPage = page.id
+        if let earlier, let heading, let before = display.before,
+           let exact = revealing(
+               heading.id,
+               earlier: earlier,
+               in: page.id,
+               before: before,
+               after: display.reader.content,
+           )
+        {
+            // A heading can move between runs or have the same anchor on both sides.
+            // Reveal the block from the revision that supplied the link.
+            exact.section = anchor
+            display.comparisonStart = nil
+            display.comparison = exact
+            return
+        }
         section = anchor
         if loaded?.page == page.id, let comparison {
             reveal(anchor, page: page.id, model: comparison)
         } else {
             display.comparisonStart = anchor
         }
+    }
+
+    func follow(
+        _ url: URL,
+        from page: ReviewDocument?,
+        earlier: Bool,
+        in display: DisplayedReview,
+    ) -> OpenURLAction.Result {
+        guard let page, let content = earlier ? display.before : display.reader.content else {
+            return display.reader.follow(.unavailable)
+        }
+        let target = PlanLinkTarget.resolve(url, from: page, in: content)
+        guard case let .page(destination, section) = target else {
+            return display.reader.follow(target)
+        }
+        let heading = section.flatMap { anchor in destination.blocks.first { $0.anchor == anchor } }
+        navigate(page: destination, heading: heading, in: display, earlier: earlier)
+        if section != nil, heading == nil {
+            display.reader.message = "This section is missing. Showing the start of the page."
+        }
+        return .handled
     }
 
     fileprivate func reveal(_ anchor: String?, page: String, model: ReviewComparison) {
@@ -135,7 +178,6 @@ import SwiftUI
         }) else { return nil }
         let temporary = ReviewComparisonState()
         temporary.focused = focused
-        temporary.selected = page
         temporary.comparison = model
         temporary.loaded = Edition(
             before: before.digest,
@@ -168,13 +210,21 @@ import SwiftUI
 
 struct ReviewComparisonView: View {
     let before: ReviewContent
-    let after: ReviewContent
-    let pageID: String
-    let section: String?
+    let display: DisplayedReview
     let loadBefore: FigureLoader
     let loadAfter: FigureLoader
-    @Bindable var state: ReviewComparisonState
-    var display: DisplayedReview?
+
+    private var after: ReviewContent {
+        display.reader.content
+    }
+
+    private var state: ReviewComparisonState {
+        display.comparison
+    }
+
+    private var section: String? {
+        display.comparisonStart
+    }
 
     @Environment(\.reviewStyle) private var style
     @Environment(\.discussionReader) private var discussion
@@ -185,7 +235,7 @@ struct ReviewComparisonView: View {
     }
 
     private var active: String {
-        display?.comparisonPage ?? state.selected ?? pageID
+        display.comparisonPage
     }
 
     private var edition: ReviewComparisonState.Edition {
@@ -194,16 +244,13 @@ struct ReviewComparisonView: View {
 
     private var selection: Binding<String> {
         Binding(get: { active }, set: { id in
-            if let display, let page = pages.first(where: { $0.id == id }) {
+            if let page = pages.first(where: { $0.id == id }) {
                 state.navigate(page: page, heading: nil, in: display)
-            } else {
-                state.selected = id
             }
         })
     }
 
-    private var movement: ReviewMovement? {
-        guard let display else { return nil }
+    private var movement: ReviewMovement {
         func action(_ direction: Int) -> (@MainActor () -> Void)? {
             guard let (page, heading) = state.adjacent(direction, pages: pages, page: active)
             else { return nil }
@@ -213,6 +260,7 @@ struct ReviewComparisonView: View {
     }
 
     var body: some View {
+        let controls = movement
         VStack(spacing: 0) {
             HStack {
                 Picker("Compare page", selection: selection) {
@@ -238,8 +286,8 @@ struct ReviewComparisonView: View {
                     .accessibilityValue("\(changes.count) on this page")
                     .disabled(changes.isEmpty)
                 }
-                if let movement, movement.previous != nil || movement.next != nil {
-                    ComparedSectionButtons(movement: movement)
+                if controls.previous != nil || controls.next != nil {
+                    ComparedSectionButtons(movement: controls)
                 }
             }
             if let comparison = state.comparison {
@@ -259,7 +307,7 @@ struct ReviewComparisonView: View {
             state.comparison = nil
             state.expanded = []
             let next = ReviewComparison(before: before, after: after, pageID: active)
-            if active == pageID, let section {
+            if let section {
                 state.reveal(section, page: active, model: next)
             } else {
                 state.scrollManually(in: next)
@@ -269,10 +317,9 @@ struct ReviewComparisonView: View {
             }
             state.comparison = next
         }
-        .environment(\.changeMovement, movement)
+        .environment(\.changeMovement, controls)
         .focusedSceneValue(\.reviewThreads, discussion.map { ThreadCommands.plan($0) })
-        .onChange(of: pageID) { _, id in state.selected = id }
-        .environment(\.openURL, OpenURLAction { _ in .discarded })
+        .modifier(ReaderLinkPresentation(reader: display.reader))
     }
 
     private func items(_ path: String) -> Set<DiscussionItem> {
@@ -313,6 +360,7 @@ struct ReviewComparisonView: View {
     }
 
     @ViewBuilder private func comparisonBody(_ model: ReviewComparison) -> some View {
+        @Bindable var state = display.comparison
         let marked = model.runs.contains(where: \.marked)
         let fold = state.focused && marked
         ScrollViewReader { proxy in
@@ -327,7 +375,7 @@ struct ReviewComparisonView: View {
                     } else if !model.runs.contains(where: \.changed) {
                         Text("The passages and figures on this page are unchanged.")
                     }
-                    if let section, active == pageID,
+                    if let section,
                        !model.runs.contains(where: { $0.contains(section) })
                     {
                         Text("The linked section is missing. Showing the page.")
@@ -361,6 +409,7 @@ struct ReviewComparisonView: View {
                                     run: run,
                                     loadBefore: loadBefore,
                                     loadAfter: loadAfter,
+                                    openEarlier: openURL(from: model.earlier, earlier: true),
                                 )
                                 .id(Identity(
                                     before: before.digest,
@@ -382,6 +431,7 @@ struct ReviewComparisonView: View {
                 .padding(style.reader.inset)
                 .frame(maxWidth: 2 * style.reader.width)
             }
+            .environment(\.openURL, openURL(from: model.later, earlier: false))
             .scrollPosition(id: $state.position, anchor: .top)
             .modifier(ReadingScroll())
             .modifier(ReadingKeys(navigation: state.navigationID))
@@ -430,6 +480,10 @@ struct ReviewComparisonView: View {
                 state.jump = state.position
             }.disabled(!marked)
         }
+    }
+
+    private func openURL(from page: ReviewDocument?, earlier: Bool) -> OpenURLAction {
+        OpenURLAction { url in state.follow(url, from: page, earlier: earlier, in: display) }
     }
 
     private struct Identity: Hashable {
@@ -520,6 +574,7 @@ private struct ComparisonRow: View {
     let run: ComparisonRun
     let loadBefore: FigureLoader
     let loadAfter: FigureLoader
+    let openEarlier: OpenURLAction
     @Environment(\.reviewStyle) private var style
     @Environment(\.dynamicTypeSize) private var type
     @State private var width: CGFloat = 0
@@ -546,7 +601,7 @@ private struct ComparisonRow: View {
                         color: .red,
                         earlier: true,
                         load: loadBefore,
-                    )
+                    ).environment(\.openURL, openEarlier)
                     side(
                         run.later,
                         label: "+ Added",

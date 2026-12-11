@@ -45,7 +45,9 @@ struct CodeDraftList: View {
                     {
                         Text("Separate version · \(draft.version.uuidString.prefix(8))")
                     }
-                    Text(verbatim: draft.publicationBody).lineLimit(4).textSelection(.enabled)
+                    ReviewExcerpt(source: draft.publicationBody)
+                        .environment(\.reviewMarkdownLinks, .pull(draft.anchor))
+                        .lineLimit(4).textSelection(.enabled)
                     Button(draft.threadID == nil ? "Edit draft" : "Edit reply") { code.edit(
                         draft.anchor,
                         thread: draft.threadID,

@@ -124,12 +124,9 @@ struct DiscussionSelectionTests {
         let host =
             UIHostingController(rootView: ReviewComparisonView(
                 before: before,
-                after: fixture.content,
-                pageID: page.id,
-                section: nil,
+                display: display,
                 loadBefore: { _ in Data() },
                 loadAfter: { _ in Data() },
-                state: display.comparison,
             )
             .environment(
                 \.discussionReader,
@@ -151,6 +148,139 @@ struct DiscussionSelectionTests {
                 #expect(anchor.revision == (view === old ? "first" : nil))
                 #expect(anchor.digest == (view === old ? "old" : fixture.content.digest))
                 #expect(anchor.spans.count == 1)
+            }
+        }
+    }
+
+    @Test(arguments: ["Earlier", "Later", "Shared"])
+    func mountedComparisonLinksFollowTheRenderedRevisionsDirectory(_ label: String) throws {
+        func content(_ edition: String) -> ReviewContent {
+            let home = ReviewDocument(
+                id: "home",
+                path: "\(edition)/home.md",
+                title: "Home",
+                blocks: [
+                    .init(
+                        id: "changed",
+                        kind: .paragraph,
+                        source: "\(edition) [Go](next.md#details)",
+                        line: 1,
+                        endLine: 1,
+                    ),
+                    .init(
+                        id: "shared",
+                        kind: .paragraph,
+                        source: "Shared [Go](next.md#details)",
+                        line: 3,
+                        endLine: 3,
+                    ),
+                ],
+            )
+            let next = ReviewDocument(
+                id: edition,
+                path: "\(edition)/next.md",
+                title: "Next",
+                blocks: [
+                    .init(
+                        id: "heading",
+                        kind: .heading,
+                        source: "## Details",
+                        line: 1,
+                        endLine: 1,
+                        level: 2,
+                        anchor: "details",
+                        text: "Details",
+                    ),
+                    .init(
+                        id: "instructions",
+                        kind: .paragraph,
+                        source: "\(edition) instructions.",
+                        line: 3,
+                        endLine: 3,
+                    ),
+                ],
+            )
+            return ReviewContent(digest: edition, pages: [home, next], focus: [], assets: [])
+        }
+
+        let before = content("Earlier"), after = content("Later")
+        let reader = ReaderState(content: after, page: after.pages[0])
+        let display = DisplayedReview(reader: reader, revision: nil)
+        display.before = before
+        display.showingChanges = true
+        let host = UIHostingController(rootView: ReviewComparisonView(
+            before: before,
+            display: display,
+            loadBefore: { _ in Data() },
+            loadAfter: { _ in Data() },
+        ).reviewRoot())
+        try show(host) { _ in
+            let source = { textViews(host.view).first { $0.text == "\(label) Go" } }
+            try waitFor { source() != nil }
+            let passage = try #require(source())
+            let coordinator = try #require(passage.delegate as? SelectableProse.Coordinator)
+            let open = try #require(coordinator.open)
+            try open(#require(URL(string: "next.md#details")))
+
+            let destination = label == "Earlier" ? "Earlier" : "Later"
+            try waitFor {
+                textViews(host.view).contains { $0.text == "\(destination) instructions." }
+            }
+            #expect(display.pageID == destination && display.section == "details")
+            #expect(reader.page.id == (label == "Earlier" ? "home" : "Later"))
+            #expect(reader.message == nil)
+        }
+    }
+
+    @Test func nativePlanHeadingOpensItsLinkedPage() async throws {
+        let heading = ReviewBlock(
+            id: "setup",
+            kind: .heading,
+            source: "## [Read guide](Guide.md#details)",
+            line: 1,
+            endLine: 1,
+            level: 2,
+            anchor: "setup",
+            text: "Read guide",
+        )
+        let home = ReviewDocument(
+            id: "home",
+            path: "Docs/README.md",
+            title: "Home",
+            blocks: [heading],
+        )
+        let guide = ReviewDocument(id: "guide", path: "Docs/Guide.md", title: "Guide", blocks: [
+            .init(
+                id: "details",
+                kind: .heading,
+                source: "## Details",
+                line: 1,
+                endLine: 1,
+                level: 2,
+                anchor: "details",
+                text: "Details",
+            ),
+        ])
+        let reader = ReaderState(
+            content: .init(digest: "fixture", pages: [home, guide], focus: [], assets: []),
+            page: home,
+        )
+        let host = UIHostingController(rootView: NavigationStack {
+            ReaderView(reader: reader) { _ in Data() }
+        }.reviewRoot())
+        try await show(host) { _ in
+            let window = try #require(host.view.window)
+            var link: NSObject?
+            try await waitForHostedState("Find the linked heading", in: window) {
+                link = hostedAccessibilityObjects(in: window).first {
+                    $0.accessibilityTraits.contains(.link) && $0.accessibilityLabel == "Read guide"
+                }
+                return link != nil
+            }
+            let control = try #require(link)
+            #expect(control.accessibilityActivate())
+            try await waitForHostedState("Open the linked section", in: window) {
+                reader.position == Passage(page: "guide", block: "details")
             }
         }
     }

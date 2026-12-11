@@ -11,6 +11,21 @@ func inlineMarkdown(_ source: String) -> AttributedString {
     )) ?? AttributedString(source)
 }
 
+private func planInlineMarkdown(_ source: String) -> AttributedString {
+    inlineMarkdown(source).labelingEmptyImages.resolvingReviewLinks(.plan)
+}
+
+extension ReviewBlock {
+    /// The server's plain title identifies this section in the navigator. Its source
+    /// retains the emphasis and destinations that belong in the heading on the page.
+    var formattedHeading: AttributedString {
+        if case let .heading(_, title)? = ReviewMarkdown(source, links: .plan).blocks.first {
+            return title
+        }
+        return planInlineMarkdown(text ?? source)
+    }
+}
+
 struct DocumentBlock: View {
     let block: ReviewBlock
     let loadFigure: FigureLoader
@@ -19,21 +34,22 @@ struct DocumentBlock: View {
     var body: some View {
         switch block.kind {
             case .heading:
-                Text(block.text ?? block.source)
-                    .font(style.reader.type.heading(level: block.level))
-                    .padding(.top, block.level == 1 ? 0 : style.reader.type.headingInset)
-                    .accessibilityAddTraits(.isHeader)
-                    .textSelection(.enabled)
+                readingText(
+                    block.formattedHeading,
+                    font: style.reader.type.heading(level: block.level),
+                )
+                .padding(.top, block.level == 1 ? 0 : style.reader.type.headingInset)
+                .accessibilityAddTraits(.isHeader)
+                .textSelection(.enabled)
             case .paragraph:
                 SelectableProse(source: block.source)
             case .quote:
                 VStack(alignment: .leading) {
                     ForEach(lines.indices, id: \.self) { index in
-                        Text(inlineMarkdown(String(lines[index]
-                                .drop(while: { $0 == ">" || $0 == " " }))))
+                        let text = lines[index].drop(while: { $0 == ">" || $0 == " " })
+                        readingText(planInlineMarkdown(String(text)), font: style.reader.body)
                     }
                 }
-                .font(style.reader.body)
                 .lineSpacing(style.reader.lineSpacing)
                 .padding(.leading, style.mark.inset)
                 .overlay(alignment: .leading) {
@@ -43,10 +59,12 @@ struct DocumentBlock: View {
             case .list:
                 VStack(alignment: .leading, spacing: style.reader.paragraphSpacing) {
                     ForEach(lines.indices, id: \.self) { index in
-                        Text(inlineMarkdown(markdownListItem(lines[index])))
+                        readingText(
+                            planInlineMarkdown(markdownListItem(lines[index])),
+                            font: style.reader.body,
+                        )
                     }
                 }
-                .font(style.reader.body)
                 .lineSpacing(style.reader.lineSpacing)
                 .textSelection(.enabled)
             case .code: CodeBlock(text: block.text ?? block.source)
@@ -91,6 +109,38 @@ struct CodeBlock: View {
     }
 }
 
+/// GFM uses an escaped pipe as cell text, including inside an inline code span.
+func markdownTableCells(_ source: String) -> [String] {
+    var line = source.trimmingCharacters(in: .whitespaces)[...]
+    if line.first == "|" {
+        line.removeFirst()
+    }
+    var cells = [String]()
+    var cell = ""
+    var endedWithPipe = false
+    var escaped = false
+    for character in line {
+        if character == "|" {
+            if escaped {
+                cell.removeLast()
+                cell.append(character)
+            } else {
+                cells.append(cell.trimmingCharacters(in: .whitespaces))
+                cell = ""
+            }
+            endedWithPipe = !escaped
+        } else {
+            endedWithPipe = false
+            cell.append(character)
+        }
+        escaped = character == "\\" && !escaped
+    }
+    if !endedWithPipe || cells.isEmpty {
+        cells.append(cell.trimmingCharacters(in: .whitespaces))
+    }
+    return cells
+}
+
 struct MarkdownTable: View {
     let rows: [[AttributedString]]
     @Environment(\.reviewStyle) private var style
@@ -99,24 +149,13 @@ struct MarkdownTable: View {
     }
 
     init(source: String) {
+        if case let .table(parsed)? = ReviewMarkdown(source, links: .plan).blocks.first {
+            rows = parsed
+            return
+        }
         rows = source.split(separator: "\n").enumerated().compactMap { index, line in
             guard index != 1 else { return nil }
-            var value = line.trimmingCharacters(in: .whitespaces)
-            if value.hasPrefix("|") {
-                value.removeFirst()
-            }
-            if value.hasSuffix("|") {
-                value.removeLast()
-            }
-            var fields = [""]
-            for character in value {
-                if character == "|", !fields[fields.count - 1].hasSuffix("\\") {
-                    fields.append("")
-                } else {
-                    fields[fields.count - 1].append(character)
-                }
-            }
-            return fields.map { inlineMarkdown($0.trimmingCharacters(in: .whitespaces)) }
+            return markdownTableCells(String(line)).map(planInlineMarkdown)
         }
     }
 

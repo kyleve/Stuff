@@ -429,7 +429,7 @@ final class PullReader {
         )
     }
 
-    static func sourceURL(
+    nonisolated static func sourceURL(
         repository: String,
         revision: String,
         path: String,
@@ -687,8 +687,12 @@ final class PullReader {
         {
             patchNavigation = navigationID
         }
-        section.patch = patch
-        section.prose = PullProse(patch)
+        section.display(patch, prose: PullProse(
+            patch,
+            repository: review.repository.name,
+            mergeBase: review.diff.mergeBase,
+            head: review.diff.head,
+        ))
         section.request = nil
         rebuild(file)
     }

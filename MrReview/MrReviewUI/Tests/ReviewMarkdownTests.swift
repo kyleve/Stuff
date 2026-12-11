@@ -1,4 +1,5 @@
 import Foundation
+import MrReviewAPI
 @testable import MrReviewUI
 import Testing
 
@@ -75,8 +76,71 @@ struct ReviewMarkdownTests {
         let page = ReviewMarkdown("- ![](https://example.org/shot.png)")
         #expect(String(page.excerpt.characters) == "• Image")
         #expect(page.excerpt.runs.allSatisfy { $0.imageURL == nil })
-        let patch = PullProse.Passage(markdown: "![](shot.png)")
+        let patch = PullProse.Passage(markdown: "![](shot.png)", resolve: { _ in nil })
         #expect(String(patch.text.characters) == "Image (shot.png)")
+    }
+
+    @Test func planHeadingsKeepOriginalTargetsAndInlineStyles() {
+        let heading = ReviewBlock(
+            id: "archived-heading",
+            kind: .heading,
+            source: "Read [the guide](../Guide.md#setup) and *notes*\n---",
+            line: 9,
+            endLine: 10,
+            level: 2,
+            anchor: "read-the-guide-and-notes",
+            text: "Read the guide and notes",
+        )
+        let text = heading.formattedHeading
+        #expect(String(text.characters) == "Read the guide and notes")
+        #expect(text.runs.contains { $0.link?.relativeString == "../Guide.md#setup" })
+        #expect(text.runs.contains { $0.inlinePresentationIntent == .emphasized })
+    }
+
+    @MainActor @Test func planTableKeepsRelativeLinksAndDisplaysImagesAsDescriptions() {
+        let table = MarkdownTable(source: """
+        | Docs | Diagram |
+        | --- | --- |
+        | [Setup](Guide.md#setup) | ![Figure](https://example.org/figure.png) |
+        """)
+        #expect(table.rows.count == 2)
+        #expect(table.rows.last?.first?.runs
+            .compactMap { $0.link?.relativeString } == ["Guide.md#setup"])
+        #expect(table.rows.last?.last?.characters.elementsEqual("Figure") == true)
+        #expect(table.rows.last?.last?.runs.allSatisfy { $0.imageURL == nil } == true)
+    }
+
+    @Test func pullDescriptionAndCommentLinksUseTheDisplayedRevision() {
+        let id = PullID(repository: "sample/Books", number: 24)
+        let page = ReviewMarkdown("""
+        Read [the guide](Docs/Guide.md#notes), [this discussion](#discussion),
+        and https://example.org/guide. `https://example.org/code` is code.
+        [Outside](../other) ![Figure](https://example.org/figure.png)
+        """, links: .pull(id, revision: "abc123"))
+        #expect(page.excerpt.runs.compactMap { $0.link?.absoluteString } == [
+            "https://github.com/sample/Books/blob/abc123/Docs/Guide.md#notes",
+            "https://github.com/sample/Books/pull/24#discussion",
+            "https://example.org/guide",
+        ])
+        #expect(page.excerpt.runs.allSatisfy { $0.imageURL == nil })
+    }
+
+    @Test func selectableAnswerKeepsTheWholeMessageAndInlineStylesAcrossBlocks() {
+        let page = ReviewMarkdown("""
+        ## Inspect `receipt`
+
+        - First
+        - Second
+        - Third
+
+        Read [the guide](https://example.org/guide).
+        """)
+        let full = page.linearText()
+        #expect(String(full.characters) ==
+            "Inspect receipt\n• First\n• Second\n• Third\nRead the guide.")
+        #expect(full.runs.contains { $0.inlinePresentationIntent == [.stronglyEmphasized, .code] })
+        #expect(full.runs.compactMap { $0.link?.absoluteString } == ["https://example.org/guide"])
+        #expect(page.excerpt.runs.allSatisfy { $0.link == nil })
     }
 
     @Test func linksCannotInvokeCommandsOrFetchEmbeddedImages() {

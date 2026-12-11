@@ -4,6 +4,7 @@ import SwiftUI
 struct PullPreviewSummary: View {
     @Environment(\.reviewStyle) private var style
     let metadata: PullMetadata
+    let mergeBase: String
     let loaded: Int
     let total: Int
     let file: PullFile?
@@ -23,11 +24,17 @@ struct PullPreviewSummary: View {
         }
         if let body = metadata.body {
             ReviewExcerpt(source: body).lineLimit(4)
+                .environment(\.reviewMarkdownLinks, .pull(metadata.summary))
         }
         if let file {
             Text(verbatim: file.path).font(ReviewFont.headline)
             if let excerpt {
-                PatchExcerpt(patch: excerpt)
+                PatchExcerpt(patch: excerpt, prose: PullProse(
+                    excerpt,
+                    repository: metadata.summary.id.repository,
+                    mergeBase: mergeBase,
+                    head: metadata.summary.head,
+                ))
             }
         }
     }
@@ -35,6 +42,7 @@ struct PullPreviewSummary: View {
 
 private struct PatchExcerpt: View {
     let patch: PullPatch
+    let prose: PullProse?
     @Environment(\.reviewStyle) private var style
 
     @State private var showingSource = false
@@ -43,8 +51,7 @@ private struct PatchExcerpt: View {
         if let issue = patch.issue {
             Text(verbatim: issue).textSelection(.enabled)
         } else {
-            let prose = PullProse(patch)
-            if let prose, !showingSource {
+            if !showingSource {
                 FormattedExcerpt(patch: patch, prose: prose)
                     .font(style.reader.code)
             } else {
@@ -53,25 +60,22 @@ private struct PatchExcerpt: View {
                     .joined(separator: "\n"))
                     .font(style.reader.code).textSelection(.enabled)
             }
-            if prose != nil {
-                Button(showingSource ? "Show formatted" : "Show source") { showingSource.toggle() }
-                    .diffPill()
-            }
+            Button(showingSource ? "Show formatted" : "Show raw patch") { showingSource.toggle() }
+                .diffPill()
         }
     }
 }
 
 private struct FormattedExcerpt: View {
     let patch: PullPatch
-    let prose: PullProse
+    let prose: PullProse?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(patch.lines.indices, id: \.self) { index in
                 let line = patch.lines[index]
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(verbatim: line.previewMarker)
-                    PullLineText(line: line, side: line.new == nil ? .old : .new, prose: prose)
+                PullChangeLine(line: line, side: line.new == nil ? .old : .new, prose: prose) {
+                    EmptyView()
                 }
             }
         }
@@ -83,7 +87,8 @@ extension PullLine {
         switch kind {
             case .addition: "+"
             case .deletion: "-"
-            case .context, .header, .note: " "
+            case .context: " "
+            case .header, .note: ""
         }
     }
 }
@@ -100,6 +105,7 @@ extension PullLine {
                     VStack(alignment: .leading, spacing: style.reader.spacing) {
                         PullPreviewSummary(
                             metadata: metadata,
+                            mergeBase: example.review.diff.mergeBase,
                             loaded: 256,
                             total: 312,
                             file: example.file,

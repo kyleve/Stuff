@@ -12,7 +12,8 @@ struct CodeReaderTests {
     let sample = CodeExample()
 
     @Test func privateAnswerUsesCompactBodyAndKeepsSelectionAsTypeGrows() throws {
-        let answer = "Keep these words in the draft."
+        let answer = "Keep [these words](Docs/Words.md) in the **draft**."
+        let displayed = "Keep these words in the draft."
         let exchange = CodeExchange(
             question: .init(
                 id: UUID(),
@@ -32,21 +33,40 @@ struct CodeReaderTests {
         try show(host) { _ in
             @MainActor func answerView() -> UITextView? {
                 hostedAccessibilityObjects(in: host.view).compactMap { $0 as? UITextView }
-                    .first { $0.text == answer }
+                    .first { $0.text == displayed }
             }
-            try waitFor { answerView()?.font != nil }
+            func firstFont(_ view: UITextView?) -> UIFont? {
+                view?.attributedText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont
+            }
+            try waitFor { firstFont(answerView()) != nil }
             let view = try #require(answerView())
-            let base = try #require(view.font)
+            let base = try #require(firstFont(view))
             let standard = UIFont.preferredFont(
                 forTextStyle: .body,
                 compatibleWith: UITraitCollection(preferredContentSizeCategory: .large),
             )
             #expect(base.pointSize < standard.pointSize)
-            let range = (answer as NSString).range(of: "these words")
+            let range = (displayed as NSString).range(of: "these words")
+            let url = try #require(view.attributedText.attribute(
+                .link,
+                at: range.location,
+                effectiveRange: nil,
+            ) as? URL)
+            #expect(url
+                .path ==
+                "/\(sample.anchor.target.id.repository)/blob/\(sample.anchor.commit)/Docs/Words.md")
+            let boldRange = (displayed as NSString).range(of: "draft")
+            let bold = try #require(view.attributedText.attribute(
+                .font,
+                at: boldRange.location,
+                effectiveRange: nil,
+            ) as? UIFont)
+            #expect(bold.fontDescriptor.symbolicTraits.contains(.traitBold))
             view.selectedRange = range
             host.rootView = content(.accessibility2)
-            try waitFor { (answerView()?.font?.pointSize ?? 0) > base.pointSize }
+            try waitFor { (firstFont(answerView())?.pointSize ?? 0) > base.pointSize }
             #expect(answerView()?.selectedRange == range)
+            #expect(view.selectedTextRange.flatMap(view.text(in:)) == "these words")
         }
     }
 

@@ -37,6 +37,7 @@ struct DiscussionPanel: View {
                 }
             }
         }
+        .onDisappear { reader.finishPanelDismissal() }
     }
 
     private var lists: some View {

@@ -68,6 +68,14 @@ final class DiscussionReader {
     }
 
     var presented = false
+    @ObservationIgnored var afterPanelDismissal: (() -> Void)?
+
+    func finishPanelDismissal() {
+        let action = afterPanelDismissal
+        afterPanelDismissal = nil
+        action?()
+    }
+
     var list = ListKind.discussions
     var selected: DiscussionItem?
     private var preferredVersion: DiscussionVersion?

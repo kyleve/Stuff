@@ -25,6 +25,7 @@ struct PullPreview: View {
             LazyVStack(alignment: .leading, spacing: style.reader.spacing) {
                 PullPreviewSummary(
                     metadata: start.metadata,
+                    mergeBase: start.mergeBase,
                     loaded: start.page.files.count,
                     total: start.page.total,
                     file: file,

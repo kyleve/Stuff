@@ -116,7 +116,8 @@ struct CodeSubmissionView: View {
                         }
                         Text("Your reply").font(ReviewFont.headline)
                     }
-                    Text(verbatim: draft.publicationBody).textSelection(.enabled)
+                    ReviewProse(source: draft.publicationBody, collapsible: false)
+                        .environment(\.reviewMarkdownLinks, .pull(draft.anchor))
                 }
             }
             Section {
@@ -132,7 +133,9 @@ struct CodeSubmissionView: View {
                     }
                 }.disabled(code.busy || !ready)
             }
-        }.navigationTitle("Review before sending")
+        }
+        .environment(\.reviewMarkdownLinks, .pull(preview.scope.id, revision: preview.scope.head))
+        .navigationTitle("Review before sending")
     }
 
     private var ready: Bool {

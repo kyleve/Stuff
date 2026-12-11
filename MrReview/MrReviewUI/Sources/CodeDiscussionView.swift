@@ -53,6 +53,7 @@ struct CodeDiscussionView: View {
                 Button("Done") { code.presented = false }
             }
         }
+        .environment(\.reviewMarkdownLinks, .pull(reader.review.metadata.summary))
         .alert("Code discussion", isPresented: failure(code)) {
             Button("OK") { code.operationIssue = nil }
         } message: { Text(code.operationIssue ?? "") }
@@ -106,7 +107,8 @@ struct CodeDiscussionView: View {
                 ForEach(state.questions) { exchange in
                     NavigationLink(value: CodeReader.Page.exchange(exchange.id)) {
                         VStack(alignment: .leading) {
-                            Text(verbatim: exchange.question.text)
+                            ReviewExcerpt(source: exchange.question.text, navigationLabel: true)
+                                .lineLimit(3)
                             Text(verbatim: exchange.question.anchor.label).font(ReviewFont.caption)
                             if let issue = exchange.issue {
                                 Text(verbatim: issue)
@@ -126,9 +128,11 @@ struct CodeDiscussionView: View {
                         VStack(alignment: .leading) {
                             Text(verbatim: thread.path).font(ReviewFont.headline)
                             Text(thread.status).font(ReviewFont.caption)
-                            ReviewExcerpt(source: thread.messages.first?
-                                .body ?? "No readable message")
-                                .lineLimit(3)
+                            ReviewExcerpt(
+                                source: thread.messages.first?.body ?? "No readable message",
+                                navigationLabel: true,
+                            )
+                            .lineLimit(3)
                         }
                     }
                 }

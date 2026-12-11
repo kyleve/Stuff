@@ -25,9 +25,9 @@ final class PullFileSection: Identifiable {
         self.file = file
     }
 
-    func display(_ patch: PullPatch) {
+    func display(_ patch: PullPatch, prose: PullProse?) {
         self.patch = patch
-        prose = PullProse(patch)
+        self.prose = prose
         // Every row measures the same monospaced digits, including lines hidden by folds.
         lineNumberSample = String(patch.lines.reduce(1) { max($0, $1.old ?? 0, $1.new ?? 0) })
     }

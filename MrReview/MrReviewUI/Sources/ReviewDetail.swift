@@ -184,13 +184,9 @@ struct ReviewDetail: View {
         if display.showingChanges, let before = display.before, let earlier = display.earlier {
             ReviewComparisonView(
                 before: before,
-                after: display.reader.content,
-                pageID: display.comparisonPage,
-                section: display.comparisonStart,
+                display: display,
                 loadBefore: loader(before, revision: earlier),
                 loadAfter: loader(display.reader.content, revision: display.revision),
-                state: display.comparison,
-                display: display,
             )
             .modifier(PlanNavigator(reader: display.reader, comparison: display))
             .navigationTitle("Changes")

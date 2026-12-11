@@ -139,13 +139,9 @@
                     if display.showingChanges {
                         ReviewComparisonView(
                             before: before,
-                            after: after,
-                            pageID: afterPage.id,
-                            section: nil,
+                            display: display,
                             loadBefore: { _ in Data() },
                             loadAfter: { _ in Data() },
-                            state: display.comparison,
-                            display: display,
                         )
                         .navigationTitle("Changes")
                         .navigationBarTitleDisplayMode(.inline)

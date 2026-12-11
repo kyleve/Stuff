@@ -69,29 +69,9 @@ struct ReaderView: View {
         .navigationTitle(reader.page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ReaderToolbar(reader: reader) }
-        .sheet(item: $reader.supplement) { asset in
-            NavigationStack {
-                ScrollView { CodeBlock(text: asset.source ?? "").padding(style.reader.inset) }
-                    .navigationTitle(asset.path)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { Button("Done") { reader.supplement = nil } }
-            }
-        }
         .sheet(isPresented: $reader.showingFocus) { FocusList(reader: reader) }
-        .alert(
-            "Passage unavailable",
-            isPresented: Binding(
-                get: { reader.message != nil },
-                set: {
-                    if !$0 {
-                        reader.message = nil
-                    }
-                },
-            ),
-        ) {
-            Button("OK") {}
-        } message: { Text(reader.message ?? "") }
-        .environment(\.openURL, OpenURLAction { url in reader.follow(url); return .handled })
+        .modifier(ReaderLinkPresentation(reader: reader))
+        .environment(\.openURL, OpenURLAction { reader.follow($0) })
         .modifier(PlanNavigator(reader: reader))
     }
 

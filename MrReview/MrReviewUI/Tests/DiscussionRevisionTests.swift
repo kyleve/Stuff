@@ -1,11 +1,41 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
+import SwiftUI
 import TestHostSupport
 import Testing
 
 @MainActor
 struct DiscussionRevisionTests {
+    @Test func discussionLinksUseTheRecordedPageAndVersion() throws {
+        let fixture = DiscussionFixture(fullPage: true)
+        let reader = fixture.reader()
+        let thread = try #require(fixture.value.threads.first)
+        let question = try #require(thread.events.first)
+        let unrelated = try #require(thread.events.last)
+        #expect(reader.messageLinkAction(for: unrelated, dismissPanel: true) == nil)
+
+        let answer = DiscussionEvent(
+            id: "answer-with-link",
+            actor: unrelated.actor,
+            timestamp: unrelated.timestamp,
+            action: unrelated.action,
+            viewed: question.viewed,
+        )
+        let action = try #require(reader.messageLinkAction(for: answer, dismissPanel: true))
+        let display = try #require(reader.display)
+        let checks = try #require(display.reader.content.pages.first { $0.id == "checks" })
+        display.reader.open(page: checks.id, section: nil)
+        reader.presented = true
+        try action(#require(URL(string: thread.anchor.page)))
+        #expect(reader.presented == false)
+        #expect(display.reader.page.id == checks.id)
+        reader.finishPanelDismissal()
+        #expect(reader.afterPanelDismissal == nil)
+        #expect(display.reader.page.path == thread.anchor.page)
+        #expect(reader.presented == false)
+    }
+
     @Test func changingVersionsClearsBothProjectionsEvenIfTheNextReadFails() async throws {
         let fixture = DiscussionFixture()
         let reader = fixture.reader()

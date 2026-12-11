@@ -185,7 +185,7 @@ private struct RevisionNotes: View {
             }
             Text("\(item.author) · \(item.created.formatted())").font(ReviewFont.caption)
                 .foregroundStyle(.secondary)
-            Text(verbatim: item.explanation).textSelection(.enabled)
+            ReviewProse(source: item.explanation, collapsible: false)
             if !item.changes.isEmpty {
                 DisclosureGroup("Changed inputs (\(item.changes.count))") {
                     ForEach(item.changes, id: \.self) { change in

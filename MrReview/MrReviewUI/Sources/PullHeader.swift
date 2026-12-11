@@ -29,6 +29,7 @@ struct PullHeader: View {
             .textSelection(.enabled)
             if let body = metadata.body, !body.isEmpty {
                 ReviewProse(source: body, collapsible: true)
+                    .environment(\.reviewMarkdownLinks, .pull(summary))
             }
             if let issue = metadata.issue {
                 Text(issue).font(ReviewFont.callout)

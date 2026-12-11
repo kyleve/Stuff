@@ -1,6 +1,7 @@
 import Foundation
 import MrReviewAPI
 import Observation
+import SwiftUI
 
 struct Passage: Hashable {
     let page: String
@@ -300,41 +301,25 @@ final class ReaderState {
         }
     }
 
-    /// Match an included logical page after URL resolution. No path from the
-    /// document is passed to a filesystem, network loader or external app.
-    func follow(_ link: URL) {
-        guard let parts = URLComponents(url: link, resolvingAgainstBaseURL: false),
-              parts.scheme == nil, parts.host == nil, parts.query == nil,
-              !parts.path.hasPrefix("/"), !parts.path.contains("\\")
-        else { message = outside; return }
-        var components = page.path.split(separator: "/").map(String.init)
-        if !parts.path.isEmpty {
-            components.removeLast()
-            for part in parts.path.split(separator: "/") {
-                switch part {
-                    case ".": continue
-                    case "..":
-                        guard !components.isEmpty else { message = outside; return }
-                        components.removeLast()
-                    default: components.append(String(part))
-                }
-            }
-        }
-        let path = components.joined(separator: "/")
-        if let asset = content.assets.first(where: { $0.path == path }) {
-            if asset.source != nil {
-                supplement = asset; return
-            }
-            message = "This file is included in the review. Open \(asset.path) in the plan’s Git directory to read the original."
-            return
-        }
-        guard let document = content.pages.first(where: { $0.path == path })
-        else { message = outside; return }
-        open(page: document.id, section: parts.fragment)
+    @discardableResult
+    func follow(_ link: URL) -> OpenURLAction.Result {
+        follow(PlanLinkTarget.resolve(link, from: page, in: content))
     }
 
-    private var outside: String {
-        "This link is outside the included pages. Open the original Markdown to follow it."
+    func follow(_ target: PlanLinkTarget) -> OpenURLAction.Result {
+        switch target {
+            case let .web(url): return .systemAction(url)
+            case let .page(document, section): open(page: document.id, section: section)
+            case let .asset(asset):
+                if asset.source != nil {
+                    supplement = asset
+                } else {
+                    message = "This file is included in the review. Open \(asset.path) in the plan’s Git directory to read the original."
+                }
+            case .unavailable:
+                message = "This link is outside the included pages. Open the original Markdown to follow it."
+        }
+        return .handled
     }
 
     func restore(_ previous: ReaderState) {

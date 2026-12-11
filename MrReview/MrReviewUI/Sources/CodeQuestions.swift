@@ -79,7 +79,7 @@ struct CodeAnswerView: View {
         Form {
             Section("Private · " + exchange.question.origin.label) {
                 CodeAnchorView(anchor: exchange.question.anchor)
-                Text(verbatim: exchange.question.text)
+                ReviewProse(source: exchange.question.text, collapsible: false)
                 if let issue = exchange.issue {
                     Text(verbatim: issue)
                 }
@@ -126,23 +126,29 @@ struct CodeAnswerView: View {
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text("Append to \(draft.anchor.label)")
-                                    Text(verbatim: draft.body).lineLimit(3)
+                                    ReviewExcerpt(source: draft.body, navigationLabel: true)
+                                        .lineLimit(3)
                                 }
                             }
                         }
                     }
                 }
             }
-        }.navigationTitle("Private answer")
+        }
+        .environment(\.reviewMarkdownLinks, .privateAnswer(exchange.question.anchor))
+        .navigationTitle("Private answer")
     }
 }
 
-/// A noneditable text view keeps the selection tied to the original answer.
+/// A single text view lets a selection span several Markdown blocks.
 /// The author can edit the copied words in the separate GitHub draft.
 private struct AnswerSelection: UIViewRepresentable {
     let answer: String
     @Binding var excerpt: String
+    @Environment(\.reviewMarkdownLinks) private var links
+    @Environment(\.reviewStyle) private var style
     @Environment(\.fontResolutionContext) private var fontContext
+    @Environment(\.openURL) private var openURL
 
     func makeCoordinator() -> Coordinator {
         Coordinator($excerpt)
@@ -159,13 +165,29 @@ private struct AnswerSelection: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.selection = $excerpt
-        // Use the same Dynamic Type and Bold Text settings as the surrounding answer.
-        let font = ReviewFont.body.resolve(in: fontContext).ctFont as UIFont
-        if view.font != font {
-            view.font = font
+        let coordinator = context.coordinator
+        coordinator.open = openURL
+        let font = style.reader.body
+        let base = font.resolve(in: fontContext).ctFont as UIFont
+        guard coordinator.answer != answer || coordinator.links != links || coordinator.font != base
+        else { return }
+        let selected = coordinator.answer == answer ? view.selectedRange : nil
+        coordinator.answer = answer
+        coordinator.links = links
+        coordinator.font = base
+        let text = ReviewMarkdown(answer, links: links).linearText()
+        var styled = text
+        styled.uiKit.foregroundColor = .label
+        for (intent, range) in text.runs[\.inlinePresentationIntent] {
+            styled[range].uiKit.font = readingFont(font, intent: intent)
+                .resolve(in: fontContext).ctFont as UIFont
+            if intent?.contains(.strikethrough) == true {
+                styled[range].uiKit.strikethroughStyle = .single
+            }
         }
-        if view.text != answer {
-            view.text = answer
+        view.attributedText = NSAttributedString(styled)
+        if let selected {
+            view.selectedRange = selected
         }
     }
 
@@ -180,8 +202,29 @@ private struct AnswerSelection: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var selection: Binding<String>
+        var open: OpenURLAction?
+        var font: UIFont?
+        var answer: String?
+        var links: ReviewMarkdown.Links?
         init(_ selection: Binding<String>) {
             self.selection = selection
+        }
+
+        func textView(
+            _: UITextView,
+            primaryActionFor textItem: UITextItem,
+            defaultAction _: UIAction,
+        ) -> UIAction? {
+            guard case let .link(url) = textItem.content else { return nil }
+            return UIAction { [weak self] _ in self?.open?(url) }
+        }
+
+        func textView(
+            _: UITextView,
+            menuConfigurationFor _: UITextItem,
+            defaultMenu _: UIMenu,
+        ) -> UITextItem.MenuConfiguration? {
+            nil
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
