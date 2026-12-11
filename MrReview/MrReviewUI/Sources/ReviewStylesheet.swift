@@ -170,7 +170,9 @@ struct MrReviewStylesheet: BStylesheet {
         var fileSpacing: CGFloat = 26
         var lineInset: CGFloat = 3
         var lineLabel = ReviewFont.footnote
-        var gutter: CGFloat = 48
+        var minimumGutterWidth: CGFloat = 32
+        var columnSpacing: CGFloat = 5
+        var showChangeMarkers = false
         var lineNumberTargetHeight: CGFloat = 18
         var margin: CGFloat = 14
     }
@@ -193,6 +195,7 @@ struct MrReviewStylesheet: BStylesheet {
         reader.type = .init(size: theme.size, category: traits.contentSizeCategory)
         diff.lineLabel = ReviewFont.footnote.scaled(by: max(10.0 / 11.0, theme.size.scale))
         strip.distinguishReviewed = traits.accessibility.shouldDifferentiateWithoutColor
+        diff.showChangeMarkers = traits.accessibility.shouldDifferentiateWithoutColor
         launch.largeTitle = .system(
             size: BScaledDimension
                 .value(45, relativeTo: .largeTitle, category: traits.contentSizeCategory),
@@ -233,13 +236,10 @@ struct MrReviewStylesheet: BStylesheet {
             columns.navigator = 310
             columns.wideNavigator = 390
             diff.minimumSplitWidth = .infinity
-            diff.gutter = 84
             diff.lineInset = 5
             reader.inset = 13
             mark.inset = min(mark.inset, 9)
         }
-        // Keep long line numbers on one line as the reader's text grows.
-        diff.gutter *= max(1, theme.size.scale)
         reader.animateNavigation = !traits.accessibility.isReduceMotionEnabled
     }
 }

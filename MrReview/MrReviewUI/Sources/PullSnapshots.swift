@@ -1,4 +1,5 @@
 #if DEBUG
+    import BroadwayUI
     import MrReviewAPI
     import SnapshotKit
     import SwiftUI
@@ -106,13 +107,26 @@
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],
             ), settle: .settledAtLeast(minDuration: 0.6)) { sample(split: false) }
+            SnapshotCase(
+                name: "DifferentiateWithoutColor",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) {
+                sample(split: false, differentiateWithoutColor: true)
+            }
             SnapshotCase(name: "Split", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPadFullContent],
                 layoutTraits: [.tabletPortrait],
             ), settle: .settledAtLeast(minDuration: 0.6)) { sample(split: true) }
         }
 
-        @MainActor private static func sample(split: Bool) -> some View {
+        @MainActor private static func sample(
+            split: Bool,
+            differentiateWithoutColor: Bool = false,
+        ) -> some View {
             let blob = PullBlob(path: "Sources/RetryPolicy.swift", mode: "100644", oid: "old")
             let file = PullFile(
                 id: "policy",
@@ -203,7 +217,15 @@
                 PullFeed(reader: reader, patch: { _, _ in patch }, image: { _, _ in Data() })
                     .navigationTitle("#21")
                     .navigationBarTitleDisplayMode(.inline)
-            }.reviewRoot()
+            }
+            .bTraitOverrides { traits, overrides in
+                if differentiateWithoutColor {
+                    var accessibility = traits.accessibility
+                    accessibility.shouldDifferentiateWithoutColor = true
+                    overrides.accessibility = accessibility
+                }
+            }
+            .reviewRoot()
         }
     }
 

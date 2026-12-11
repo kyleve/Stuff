@@ -14,10 +14,17 @@ struct PullLineNumber: View {
 
     var body: some View {
         Button { showing = true } label: {
-            Text(verbatim: String(value)).font(style.diff.lineLabel.monospacedDigit())
+            Text(verbatim: reader.section(file)?.lineNumberSample ?? String(value))
+                .hidden()
+                .fixedSize()
+                .frame(
+                    minWidth: style.diff.minimumGutterWidth,
+                    minHeight: style.diff.lineNumberTargetHeight,
+                    alignment: .trailing,
+                )
+                .overlay(alignment: .trailing) { Text(verbatim: String(value)).fixedSize() }
+                .font(style.diff.lineLabel.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: style.diff.gutter, alignment: .trailing)
-                .frame(minHeight: style.diff.lineNumberTargetHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

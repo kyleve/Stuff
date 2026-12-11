@@ -12,9 +12,10 @@ final class PullFileSection: Identifiable {
     }
 
     var entries: [PullReader.Entry] = []
-    var patch: PullPatch?
+    private(set) var patch: PullPatch?
+    private(set) var lineNumberSample = "1"
     var projection: PullProjection?
-    var prose: PullProse?
+    private(set) var prose: PullProse?
     var source = false
     var issue: String?
     var context = 3
@@ -22,5 +23,12 @@ final class PullFileSection: Identifiable {
 
     init(file: PullFile) {
         self.file = file
+    }
+
+    func display(_ patch: PullPatch) {
+        self.patch = patch
+        prose = PullProse(patch)
+        // Every row measures the same monospaced digits, including lines hidden by folds.
+        lineNumberSample = String(patch.lines.reduce(1) { max($0, $1.old ?? 0, $1.new ?? 0) })
     }
 }

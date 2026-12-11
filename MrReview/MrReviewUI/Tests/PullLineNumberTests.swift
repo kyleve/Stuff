@@ -8,14 +8,27 @@ import UIKit
 
 @MainActor
 struct PullLineNumberTests {
-    @Test func sharedGutterOpensAPrivateDraftOnTheChosenSide() async throws {
-        let reader = PullReader(MarkdownPatchExample.review, discussion: CodeExample().service)
+    enum SourceLine: CaseIterable {
+        case markdownContext
+        case codeContext
+        case addition
+        case deletion
+    }
+
+    @Test(.serialized, arguments: SourceLine.allCases)
+    func sharedGutterOpensAPrivateDraftOnTheChosenSide(target: SourceLine) async throws {
+        let review = target == .markdownContext ? MarkdownPatchExample.review : PullRuleExample()
+            .review
+        let file = try #require(review.diff.files.first)
+        let reader = PullReader(review, discussion: CodeExample().service)
         let code = try #require(reader.code)
-        let source = "Keep the **original** quote."
-        let patch = PullPatch(file: MarkdownPatchExample.file, lines: [
-            .init(kind: .header, old: nil, new: nil, text: "@@ -9 +9,2 @@"),
-            .init(kind: .addition, old: nil, new: 9, text: "New paragraph."),
-            .init(kind: .context, old: 9, new: 10, text: source),
+        let context = "Keep the **original** quote."
+        let patch = PullPatch(file: file, lines: [
+            .init(kind: .header, old: nil, new: nil, text: "@@ -8,2 +8,3 @@"),
+            .init(kind: .deletion, old: 8, new: nil, text: "Original text"),
+            .init(kind: .addition, old: nil, new: 8, text: "Replacement text"),
+            .init(kind: .addition, old: nil, new: 9, text: "Inserted text"),
+            .init(kind: .context, old: 9, new: 10, text: context),
         ], issue: nil)
         reader.display(patch)
         let host = UIHostingController(rootView: NavigationStack {
@@ -24,27 +37,88 @@ struct PullLineNumberTests {
         try await show(host) { _ in
             let window = try #require(host.view.window)
             window.layer.speed = 1
-            reader.go(reader.destination(patch.file.id, side: .new, lines: 10 ... 10))
-            try await activateHostedButton("line number", in: window) { $0 == "After line 10" }
-            try await activateHostedButton("original side", in: window) { $0 == "Before line 9" }
-            try await waitForHostedState("The selected source is the original file", in: window) {
+            let side: PullSide
+            let line: Int
+            let source: String
+            switch target {
+                case .markdownContext, .codeContext:
+                    reader.go(reader.destination(file.id, side: .new, lines: 10 ... 10))
+                    try await activateHostedButton("shared line number", in: window) {
+                        $0 == "After line 10"
+                    }
+                    try await activateHostedButton("original side", in: window) {
+                        $0 == "Before line 9"
+                    }
+                    side = .old
+                    line = 9
+                    source = context
+                case .addition, .deletion:
+                    side = target == .addition ? .new : .old
+                    line = 8
+                    source = target == .addition ? "Replacement text" : "Original text"
+                    reader.go(reader.destination(file.id, side: side, lines: line ... line))
+                    try await waitForHostedState("VoiceOver identifies the change", in: window) {
+                        hostedAccessibilityObjects(in: window).contains {
+                            $0.accessibilityLabel == source &&
+                                $0.accessibilityValue == (target == .addition ? "Added" : "Removed")
+                        }
+                    }
+                    try await activateHostedButton("changed line number", in: window) {
+                        $0 == (target == .addition ? "After line 8" : "Before line 8")
+                    }
+            }
+            let version = side == .old ? "Before" : "After"
+            try await waitForHostedState("The selected source is actionable", in: window) {
                 window.windowScene?.windows.flatMap { hostedAccessibilityObjects(in: $0) }
                     .contains {
-                        $0.accessibilityLabel == "Comment on GitHub · Private draft" && $0
-                            .accessibilityValue == "Before line 9"
+                        $0.accessibilityLabel == "Comment on GitHub · Private draft" &&
+                            $0.accessibilityValue == "\(version) line \(line)"
                     } == true
             }
             try await activateHostedButton("private draft", in: window) {
                 $0 == "Comment on GitHub · Private draft"
             }
-            try await waitForHostedState("The draft uses the original source", in: window) {
+            try await waitForHostedState("The draft uses the chosen source", in: window) {
                 code.presented
             }
             let anchor = try #require(code.editors.values.first?.anchor)
-            #expect(anchor.side == .old)
-            #expect(anchor.lines == 9 ... 9)
-            #expect(anchor.commit == reader.review.diff.mergeBase)
+            #expect(anchor.side == side)
+            #expect(anchor.lines == line ... line)
+            #expect(anchor.commit == (side == .old ? review.diff.mergeBase : review.diff.head))
             #expect(anchor.quote == source)
+        }
+    }
+
+    @Test func longLineNumbersAlignTheFileAsDynamicTypeGrows() throws {
+        let example = PullRuleExample()
+        let reader = PullReader(example.review)
+        let patch = PullPatch(file: example.file, lines: [
+            .init(kind: .addition, old: nil, new: 1, text: "Short coordinate"),
+            .init(kind: .deletion, old: 1_234_567, new: nil, text: "Long coordinate"),
+        ], issue: nil)
+        reader.display(patch)
+        let rows = PullRow.aligned(patch, split: false)
+        func content(_ size: DynamicTypeSize) -> some View {
+            VStack {
+                ForEach(rows) { row in PullCodeRow(reader: reader, row: row) }
+            }
+            .reviewRoot()
+            .dynamicTypeSize(size)
+        }
+        let host = UIHostingController(rootView: content(.large))
+        try show(host) { _ in
+            @MainActor func gutterWidths() -> [CGFloat] {
+                hostedAccessibilityObjects(in: host.view).filter {
+                    $0.accessibilityTraits.contains(.button) && $0.accessibilityHint == "Show line actions"
+                }.map(\.accessibilityFrame.width)
+            }
+            try waitFor { gutterWidths().count == 2 }
+            let original = try #require(gutterWidths().first)
+            #expect(gutterWidths().allSatisfy { abs($0 - original) < 1 })
+            host.rootView = content(.accessibility3)
+            try waitFor { gutterWidths().count == 2 && gutterWidths().allSatisfy { $0 > original } }
+            let enlarged = try #require(gutterWidths().first)
+            #expect(gutterWidths().allSatisfy { abs($0 - enlarged) < 1 })
         }
     }
 

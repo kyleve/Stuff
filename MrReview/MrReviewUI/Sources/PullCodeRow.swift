@@ -61,51 +61,27 @@ struct PullCodeRow: View {
         }
     }
 
-    private func cell(_ line: PullLine?, side: PullSide) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            if !reader.split, reader.showsProse(row.file), let line {
-                // Give prose one gutter. On shared context the number still
-                // offers both versions for comments, ranges and links.
-                number(line.new ?? line.old, side: side, previous: line.new == nil ? nil : line.old)
-            } else {
-                if !reader.split || side == .old {
-                    number(line?.old, side: .old)
+    @ViewBuilder private func cell(_ line: PullLine?, side: PullSide) -> some View {
+        if let line {
+            PullChangeLine(
+                line: line,
+                side: side,
+                prose: reader.showsProse(row.file) ? reader.section(row.file)?.prose : nil,
+            ) {
+                if let value = side == .old ? line.old : line.new {
+                    // Unified context has one button. Its popover still offers both source
+                    // versions.
+                    PullLineNumber(
+                        reader: reader,
+                        file: row.file,
+                        side: side,
+                        value: value,
+                        previous: !reader.split && side == .new ? line.old : nil,
+                    )
                 }
-                if !reader.split || side == .new {
-                    number(line?.new, side: .new)
-                }
             }
-            if let line {
-                Text(line.kind == .addition ? "+" : line.kind == .deletion ? "−" : " ")
-                    .foregroundStyle(line.kind == .addition ? style.diff.plus : style.diff.minus)
-                PullLineText(
-                    line: line,
-                    side: side,
-                    prose: reader.showsProse(row.file) ? reader.section(row.file)?.prose : nil,
-                )
-            }
+        } else {
+            Color.clear.frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, style.diff.lineInset)
-        .background(line?.kind == .addition ? style.diff.added : line?.kind == .deletion ? style
-            .diff.removed : .clear)
-    }
-
-    private func number(_ value: Int?, side: PullSide, previous: Int? = nil) -> some View {
-        Group {
-            if let value {
-                PullLineNumber(
-                    reader: reader,
-                    file: row.file,
-                    side: side,
-                    value: value,
-                    previous: previous,
-                )
-            } else {
-                // Preserve both source columns on additions and deletions.
-                Text("0").hidden()
-            }
-        }
-        .frame(width: style.diff.gutter, alignment: .trailing)
     }
 }

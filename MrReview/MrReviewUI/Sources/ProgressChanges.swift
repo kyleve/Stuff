@@ -72,7 +72,8 @@ struct ProgressChanges<Actions: View>: View {
                             )
                         }
                         ForEach(part.lines.indices, id: \.self) { line in
-                            row(part.lines[line]).id(ComparisonReading.Position.line(index, line))
+                            ProgressChangeLine(line: part.lines[line])
+                                .id(ComparisonReading.Position.line(index, line))
                         }
                     }
                 } else if let problem {
@@ -103,16 +104,20 @@ struct ProgressChanges<Actions: View>: View {
             }
         }
     }
+}
 
-    private func row(_ line: PullLine) -> some View {
-        let prefix = line.kind == .deletion ? "− " : line.kind == .addition ? "+ " : "  "
-        let number = (line.old ?? line.new).map(String.init) ?? ""
-        return Text(verbatim: number + " " + prefix + line.text)
-            .textSelection(.enabled)
-            .font(style.reader.code)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(line.kind == .deletion ? style.diff.removed : line.kind == .addition ? style
-                .diff.added : .clear)
+private struct ProgressChangeLine: View {
+    let line: PullLine
+    @Environment(\.reviewStyle) private var style
+
+    var body: some View {
+        PullChangeLine(line: line, side: line.new == nil ? .old : .new, prose: nil) {
+            if let number = line.new ?? line.old {
+                Text(verbatim: String(number))
+                    .font(style.diff.lineLabel.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
