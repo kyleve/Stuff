@@ -17,7 +17,7 @@ invalidate the result until this mapping is checked again.
 | `desired` | The Boolean value carried by that latest `setRecordingEnabled(_:)` call |
 | `persisted` | The installation-local choice written synchronously to `InstallationRecordingContextStoring` before the first suspension |
 | `permission` phase | An enable command suspended in `LocationIngestor.requestPermission()` and `syncAuthorization()` |
-| Stale permission rejection | The sequence guard immediately after the permission suspension |
+| `rejectedCommands` | IDs of enable requests that returned at the sequence guard immediately after permission. The model retains those IDs so the reviewer can follow each rejected command through later states. |
 | `queue` / `inFlight` | Calls waiting at, or holding, `DeviceRecordingController.beginExclusive()` |
 | `controllerChoice` | `DeviceRecordingController.automaticRecordingEnabled` |
 | `target` | The in-flight choice gated by the controller call's resolved authorization |
@@ -42,6 +42,9 @@ orders emissions and ignores an update whose sequence is no newer than the last 
 ## Properties
 
 - `TypeOK` checks every model variable.
+- `RejectedCommandsStayRetired` checks that every rejected permission request came from an earlier
+  enable, is done, and stays out of the controller queue and active transition. The two-command
+  and repeated-enable cases check this at every state, including before the recorder settles.
 - `CurrentIntentIsImmediate` requires the sidecar choice to match the latest submitted command,
   including while permission or a Core transition is suspended.
 - `CorrectAtQuiescence` requires sidecar and controller intent to equal the latest command, and the
@@ -64,7 +67,7 @@ The initial choice is Off. The checker exhausts these finite configurations:
 | --- | --- | --- | --- | --- |
 | `Current.cfg` | enable, disable | true | 22 / 16 | 8 |
 | `CurrentDenied.cfg` | enable, disable | false | 22 / 16 | 8 |
-| `CurrentRepeated.cfg` | enable, enable, disable | true | 96 / 56 | 12 |
+| `CurrentRepeated.cfg` | enable, enable, disable | true | 100 / 60 | 12 |
 | `CurrentReversed.cfg` | disable, enable | true | 17 / 12 | 8 |
 
 The model abstracts authorization to the value observed after permission returns. Permission
@@ -76,14 +79,21 @@ contracts and are not evidence supplied by this pilot.
 ## Controls and result
 
 `Broken.cfg` retains the old independent-task design as a negative control. TLC violates
-`CorrectAtQuiescence` after 33 generated / 26 distinct states at depth 8: enable starts, disable
+`CorrectAtQuiescence` after 35 generated / 26 distinct states at depth 8: enable starts, disable
 stops and publishes Off, then the older enable completion publishes On while persisted intent and
 the ingestor remain Off.
 
 `CurrentStaleReachability.cfg` deliberately asserts that stale rejection was never observed. TLC
-violates it after 5 generated / 5 distinct states at depth 4, demonstrating that the important
+violates it after 6 generated / 6 distinct states at depth 4, demonstrating that the important
 permission-race branch is reachable rather than vacuous. All four current configurations then
 exhaust their complete state spaces without an invariant, temporal-property, or deadlock error.
+
+To inspect a successful execution in Mr Review, play the recorded witness for the `current`
+case. At `CurrentPermissionCompleteStep`, `rejectedCommands` gains command 1, the earlier
+enable. In the settled state `published` and `ingestorActive` both read FALSE. In the broken
+recording the older completion changes only `published` back to TRUE.
+A mutation that also appended the rejected ID to `queue` violated
+`RejectedCommandsStayRetired` at depth 4 in the two-command case.
 
 The deterministic software guard is
 `WhereSessionTrackingTests.offWinsWhileAnEarlierEnableWaitsForPermission`. It parks the real
