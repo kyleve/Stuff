@@ -76,7 +76,9 @@ extension RecordingFeaturesView: SettingsSection {
             }
             whereSnapshot(
                 name: "Paused",
-                configurations: .fullContentPhoneLightDark,
+                configurations: .fullContentPhoneLightDark + [
+                    SnapshotConfiguration(contrast: .increased, device: .iPhoneFullContent),
+                ],
                 measurementReadiness: .immediate,
             ) {
                 RecordingFeaturesView(authorizationStatus: .always, isTracking: false, focus: nil)
@@ -138,7 +140,7 @@ private struct RecordingStatusGuideRow: View {
         FeatureGuidePanel(
             title: .settingsExploreRecordingAutomaticTitle,
             detail: .settingsExploreRecordingAutomaticDetail,
-            symbol: .locationFill,
+            symbol: authorizationStatus == .always && !isTracking ? .pauseCircle : .locationFill,
         ) {
             LocationStatusRow(status: authorizationStatus, isTracking: isTracking)
         }
