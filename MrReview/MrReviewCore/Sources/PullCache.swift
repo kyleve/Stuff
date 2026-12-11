@@ -58,6 +58,10 @@ enum PullCacheKey: Codable, Sendable, Hashable {
     case listing
     case latest(Int)
     case comparison(String)
+    case viewers(String, preview: Bool)
+    case viewer(String, targetID: String, preview: Bool)
+    case personalViewers(ProgressTarget)
+    case personalViewer(ProgressTarget, choiceID: String, side: PullSide)
     case patch(String, String, Int)
     case image(String, String, PullSide)
 

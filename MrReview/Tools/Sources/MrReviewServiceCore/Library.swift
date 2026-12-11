@@ -48,6 +48,8 @@ actor Library {
     var progressOperations = 0
     var nextProgressSweep: Date?
     var ruleCache = RuleResultCache()
+    let viewerReads = PullCaptures(label: "com.stuff.mrreview.viewers")
+    var viewerIndexes = [ViewerIndexKey: PullViewerIndex]()
     var pullObservations: [UUID: PullObservation] = [:]
     private let fingerprint: String
     private let remote: ReviewServer?

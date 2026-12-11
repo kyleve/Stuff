@@ -191,10 +191,21 @@ struct PullGit: Sendable {
     /// this lookup. Check the returned path bytes and mode even for literal
     /// pathspecs, which can also select a directory.
     func blob(commit: String, path: String) throws -> Data {
-        guard Self.isHex(commit, length: 40), !path.isEmpty, !path.hasPrefix("/"),
-              !path.utf8.contains(0), !path.split(separator: "/").contains("..")
+        guard let bytes = try optionalBlob(commit: commit, path: path, limit: Self.maxTextBytes)
+        else { throw HostProblem("The requested file is missing from this revision.") }
+        return bytes
+    }
+
+    func optionalBlob(commit: String, path: String, limit: Int) throws -> Data? {
+        let components = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard Self.isHex(commit, length: 40), !path.isEmpty, path.utf8.count <= 4096,
+              !path.utf8.contains(0), components.count <= 128,
+              !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." })
         else { throw Access.invalid }
         let record = try git(["ls-tree", "-z", commit, "--", ":(literal)" + path])
+        if record.isEmpty {
+            return nil
+        }
         guard let tab = record.firstIndex(of: 9),
               record.dropFirst(tab + 1) == Data(path.utf8) + Data([0])
         else {
@@ -206,7 +217,7 @@ struct PullGit: Sendable {
         else {
             throw HostProblem("Only regular files can supply review settings or plan evidence.")
         }
-        return try bytes(String(fields[2]), limit: Self.maxTextBytes)
+        return try bytes(String(fields[2]), limit: limit)
     }
 
     static let maxTextBytes = 2 * 1024 * 1024

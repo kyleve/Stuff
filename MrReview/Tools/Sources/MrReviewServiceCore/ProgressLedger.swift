@@ -7,6 +7,13 @@ enum ProgressScope: Codable, Hashable {
 }
 
 extension ProgressReview {
+    var pullComparison: String? {
+        if case let .pull(pin) = self {
+            return pin.comparison
+        }
+        return nil
+    }
+
     var scope: ProgressScope {
         switch self {
             case let .pull(pin): .pull(pin.registration, pin.id.number)
@@ -61,6 +68,9 @@ struct FileReview: Codable, Equatable {
         let state: ProgressState
         let item: ProgressItem
         let evidence: [ProgressBlob]
+        /// Older records retain their original blob comparison. A complete Git
+        /// pin also lets a viewer read the unchanged dependencies of this model.
+        var pullComparison: String?
     }
 
     struct Decision: Codable, Equatable {
@@ -251,6 +261,7 @@ struct FileReview: Codable, Equatable {
                     state: action == .review ? .reviewed : .skipped,
                     item: entry.item,
                     evidence: evidence,
+                    pullComparison: target.review.pullComparison,
                 )
                 entry.decision = Decision(mark: mark)
             case .reset: entry.decision = Decision()

@@ -131,6 +131,22 @@ Substitute the returned pause ID in the last command **only after** inspecting t
 
 Resume checks the same registration and pause, validates the draft and history, and requires every earlier revision, discussion record, referenced evidence file and decision to remain intact. You can bring in a new verified revision. If another branch also changed discussion or decisions, preserve both copies, restore the registered records and handle new requests through the ordinary checked workflow. Never copy an apparent resolution into the registered conversation. A conflicting repair stays paused. After resuming, refresh both devices and reconcile any interrupted requests.
 
+## Record a protocol execution
+
+A reviewer can open the source comparison first. On the mini, run the checker explicitly to add observed states. For the TrackingReconciliation change in PR #263, this command reads the head commit's module, configs and manifest from Git. It also records a successful execution of the current protocol through late permission rejection and quiescence.
+
+```sh
+./tla-check --review-at 3f22b9e022e53678fb06e8b6d49039cf1c4cd27f \
+  --witness current 'staleRejected /\ Quiescent /\ CorrectAtQuiescence' TrackingReconciliation
+./mr-review evidence import "$PR_LINK" --side new --run "$RUN_ID"
+```
+
+Use the pinned review link copied from Mr Review and the run UUID printed by the checker. Choose `old` for the merge base or `new` for the PR head. Each import belongs to that comparison, repository registration, revision and model folder. A replacement checks every input before installing the complete capture. Open the viewer again to read it.
+
+The optional witness adds the named observation to its own generated module and configuration. Its timeline ends when the condition holds. The ordinary `current` case separately reports the bounded check. Each receipt contains input and output hashes, tool versions, per-case results and the available states. The checker keeps raw logs in its ignored run directory and writes the bounded import under the owner's private Application Support directory. Gaps and limits stop playback at the preceding state.
+
+For another model, pass a repository-relative folder instead of the short spec name. Add `--repository /absolute/checkout` when its Git objects are in a different local repository. The capture currently supports a flat model folder with regular TLA+, configuration and manifest files and Markdown documentation.
+
 ## Resume a review
 
 The mini shares one owner’s whole-file decisions across paired devices. Only an explicit decision finishes a file or page. Marks, skips, bookmarks and one undo per review live in private service storage. They never change GitHub, plan comments or clearance. Reopening a file or editing a display rule leaves the decision intact.
@@ -142,6 +158,8 @@ After an interrupted read, inspect the full changed file. The last completed ver
 ### Retention and recovery
 
 The service deduplicates private evidence by SHA-256. Active decisions, undo and outstanding withdrawals keep their evidence. On startup it checks retained hashes, then rechecks changed files during use. Missing evidence returns work to Remaining. Inspect and mark the file again after restoring the necessary inputs. If storage is full, free space outside the service and retry. A failed save cannot establish a new decision.
+
+When a new code mark is saved, its private record also keeps the PR comparison the reviewer read. In **Since my last decision**, a protocol viewer can compare the two head commits or the two base-side commits. A folder with several such marks offers their baselines separately. Source excerpts in a personal comparison are read-only. Choose **Open full current change** to comment on the PR. Earlier marks that retained only file bytes keep their text comparison.
 
 A sweep runs on startup and periodically during progress requests. It waits at least 30 days from observing that a private evidence blob has no remaining reference before removing it. Existing Git pins and drafts have separate lifetimes. A [review reset](#reset-review-data-from-api-0013) clears decisions, undo, device positions and saved comparisons. Save anything you need from them first.
 
@@ -250,7 +268,7 @@ Hummingbird checks the exact API version in the existing `X-Mr-Review-Build` hea
 | `POST /api/generation` | Supply the current device ID to discover the service generation. To replace device storage, include its persisted replacement UUID. The exact last replacement is safe to retry after a lost acknowledgement. A busy grant can return 503 until its admitted requests finish. A successful replacement closes its old streams and rejects delayed uploads. |
 | `GET /api/changes` | Opaque resource versions. Compare for equality after a wakeup or reconnect. |
 | `GET /api/inbox`, `/api/repositories`, `/api/pulls` | Home pages, enabled sources and listings. Append owner, repository and PR number to open a PR. Append another `/current` to require a GitHub observation begun after this request, as when matching a chat link to a window. An older mini rejects this path. |
-| `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules or threads. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
+| `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules, threads or a protocol visualization. `viewers` lists the file and folder views for the pinned comparison. `viewer` accepts one ID from that list. Both use base settings by default and accept an explicit preview of head settings. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
 | `GET /api/sync?since=cursor` | The first manual request reconciles disk. Use `refresh=0` for the prepared index on ordinary reads and continuation pages. A changed checkout identity still forces reconciliation. Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
 | `GET /api/reviews/id?digest=value` | Return the exact draft map or a conflict when the draft changed. |
 | `GET /api/reviews/id/assets/assetID?digest=value` | Serve an included image at the same digest. Convert SVG and Mermaid to PNG offline. Unsupported or failed previews leave the source available. |

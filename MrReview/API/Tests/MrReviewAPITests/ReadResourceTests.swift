@@ -22,6 +22,8 @@ import Testing
     encoder.outputFormatting = .sortedKeys
     for operation: PullQuery in [
         .sources,
+        .viewers(pin, preview: false),
+        .viewer(pin, targetID: "a123", preview: true),
         .listings,
         .open(id),
         .openCurrent(id),
@@ -58,6 +60,7 @@ import Testing
             query: query + [.init(name: "unexpected", value: "1")],
         ) == nil)
     }
+    #expect(ReadResource(.setProtocolViewer(pin, enabled: true)) == nil)
     #expect(ReadResource(.override(file, level: nil, version: UUID())) == nil)
     #expect(ReadResource.parse(
         path: ["inbox"],

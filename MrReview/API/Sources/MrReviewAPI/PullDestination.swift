@@ -10,6 +10,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
     public let side: PullSide?
     public let lines: ClosedRange<Int>?
     public let threadID: String?
+    public let viewer: ViewerSelection?
 
     public init(
         id: PullID,
@@ -19,6 +20,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
         side: PullSide?,
         lines: ClosedRange<Int>?,
         threadID: String? = nil,
+        viewer: ViewerSelection? = nil,
     ) {
         self.id = id
         self.registration = registration
@@ -27,6 +29,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
         self.side = side
         self.lines = lines
         self.threadID = threadID
+        self.viewer = viewer
     }
 
     public var url: URL {
@@ -35,6 +38,16 @@ public struct PullDestination: Hashable, Codable, Sendable {
             URLQueryItem(name: "review", value: registration.uuidString),
             URLQueryItem(name: "comparison", value: comparison),
         ]
+        if let viewer {
+            fields.append(.init(name: "viewer", value: viewer.target))
+            if let id = viewer.source {
+                fields.append(.init(name: "source", value: id))
+            }
+            if let id = viewer.recording, let state = viewer.state {
+                fields.append(.init(name: "recording", value: id))
+                fields.append(.init(name: "state", value: String(state)))
+            }
+        }
         if let threadID {
             fields.append(.init(name: "thread", value: threadID))
         }
@@ -60,13 +73,24 @@ public struct PullDestination: Hashable, Codable, Sendable {
         else { return nil }
         var values = [String: String]()
         for field in parts.queryItems ?? [] {
-            guard ["review", "comparison", "file", "side", "lines", "thread"].contains(field.name),
-                  values[field.name] == nil, let value = field.value, !value.isEmpty,
-                  value.utf8.count <= 256,
-                  value
-                      .allSatisfy({
-                          $0.isASCII && ($0.isLetter || $0.isNumber || "-_.~".contains($0))
-                      }) else { return nil }
+            guard [
+                "review",
+                "comparison",
+                "file",
+                "side",
+                "lines",
+                "thread",
+                "viewer",
+                "source",
+                "recording",
+                "state",
+            ].contains(field.name),
+                values[field.name] == nil, let value = field.value, !value.isEmpty,
+                value.utf8.count <= 256,
+                value
+                    .allSatisfy({
+                        $0.isASCII && ($0.isLetter || $0.isNumber || "-_.~".contains($0))
+                    }) else { return nil }
             values[field.name] = value
         }
         parts.query = nil
@@ -84,6 +108,24 @@ public struct PullDestination: Hashable, Codable, Sendable {
                   start > 0, start <= end, end <= Int(Int32.max) else { return nil }
             lines = start ... end
         }
+        var viewer: ViewerSelection?
+        if let target = values["viewer"] {
+            guard file == nil, values["thread"] == nil else { return nil }
+            let state = values["state"].flatMap(Int.init)
+            guard values["state"] == nil || state != nil,
+                  let checked = ViewerSelection(
+                      target: target,
+                      source: values["source"],
+                      recording: values["recording"],
+                      state: state,
+                  )
+            else { return nil }
+            viewer = checked
+        } else if values["source"] != nil || values["recording"] != nil || values["state"] !=
+            nil
+        {
+            return nil
+        }
         self.init(
             id: id,
             registration: registration,
@@ -92,6 +134,7 @@ public struct PullDestination: Hashable, Codable, Sendable {
             side: side,
             lines: lines,
             threadID: values["thread"],
+            viewer: viewer,
         )
     }
 }
@@ -105,6 +148,9 @@ public enum PullQuery: Codable, Sendable {
     case code(PullDestination, CodeOperation)
     case progress(ProgressQuery)
     case ruleVersion
+    case setProtocolViewer(PullDestination, enabled: Bool)
+    case viewers(PullDestination, preview: Bool)
+    case viewer(PullDestination, targetID: String, preview: Bool)
     case rules(PullRead, preview: Bool)
     case override(PullRead, level: PullCriticality?, version: UUID)
     case preview(PullDestination)

@@ -208,6 +208,18 @@ struct Listener: Sendable {
                             request,
                             token: token,
                         ))
+                    case let .viewerOptions(target):
+                        return try await Self.json(library.progressViewerOptions(
+                            target,
+                            token: token,
+                        ))
+                    case let .viewer(target, choiceID, side):
+                        return try await Self.json(library.progressViewer(
+                            target,
+                            choiceID: choiceID,
+                            side: side,
+                            token: token,
+                        ))
                     case let .compare(target): return try await Self.json(library.compareProgress(
                             target,
                             token: token,
@@ -227,6 +239,18 @@ struct Listener: Sendable {
                 ))
             case let .inbox(request): return try await Self.json(library.inbox(
                     request,
+                    token: token,
+                ))
+            case let .setProtocolViewer(pin, enabled):
+                try await library.setProtocolViewer(pin, enabled: enabled, token: token)
+                return try Self.json(true)
+            case let .viewers(pin, preview):
+                return try await Self.json(library.pullViewers(pin, preview: preview, token: token))
+            case let .viewer(pin, targetID, preview):
+                return try await Self.json(library.pullViewer(
+                    pin,
+                    targetID: targetID,
+                    preview: preview,
                     token: token,
                 ))
             case .ruleVersion: return try await Self.json(library.ruleVersion(token: token))
@@ -460,6 +484,8 @@ struct Listener: Sendable {
         router.get("/api/comparisons/files") { request, _ in await respond(request) }
         router.get("/api/comparisons/patch") { request, _ in await respond(request) }
         router.get("/api/comparisons/image") { request, _ in await respond(request) }
+        router.get("/api/comparisons/viewers") { request, _ in await respond(request) }
+        router.get("/api/comparisons/viewer") { request, _ in await respond(request) }
         router.get("/api/comparisons/rules") { request, _ in await respond(request) }
         router.get("/api/comparisons/threads") { request, _ in await respond(request) }
         router.get("/api/sync") { request, _ in await respond(request) }

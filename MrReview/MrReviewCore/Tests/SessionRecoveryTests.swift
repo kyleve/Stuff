@@ -62,6 +62,22 @@ private actor Script: ReviewTransport {
         comparison = value
     }
 
+    enum ViewerAvailability {
+        case available(PullViewerIndex)
+        case unreachable
+        case denied
+    }
+
+    private var viewerManifest: Data?
+    func publishViewerManifest(_ data: Data?) {
+        viewerManifest = data
+    }
+
+    private var viewerAvailability = ViewerAvailability.unreachable
+    func setViewers(_ availability: ViewerAvailability) {
+        viewerAvailability = availability
+    }
+
     private var failReminder = false
     func failNextReminder() {
         failReminder = true
@@ -107,6 +123,15 @@ private actor Script: ReviewTransport {
                             .summary],
                         issue: nil,
                     )])
+                case .viewer, .progress(.viewer):
+                    guard let viewerManifest else { throw URLError(.notConnectedToInternet) }
+                    return viewerManifest
+                case .viewers:
+                    switch viewerAvailability {
+                        case let .available(index): return try JSONEncoder().encode(index)
+                        case .unreachable: throw URLError(.notConnectedToInternet)
+                        case .denied: throw ReviewClientError.server(403)
+                    }
                 case .openCurrent:
                     currentOpens += 1
                     return try JSONEncoder().encode(PullReviewStart(comparison))
@@ -591,6 +616,170 @@ struct SessionRecoveryTests {
             #expect(try await session.linkedDraft(first.id, digest: first.digest) == original)
             await #expect(throws: ReviewClientError.changed) {
                 try await session.linkedDraft(first.id, digest: "missing")
+            }
+        }
+    }
+
+    @Test func offlineProtocolViewsRespectTheComparisonAndRetiredRegistration() async throws {
+        try await withStore { _, _, _, script, session in
+            let registration = UUID()
+            let review = fixture("reviewed", registration: registration)
+            await script.publishPull(review)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.pullReview(review.metadata.summary.id)
+            let active = PullViewerIndex(targets: [], warnings: ["Fixture"])
+            await script.setViewers(.available(active))
+            #expect(try await session.pullViewers(review) == active)
+            await script.setViewers(.unreachable)
+            #expect(try await session.pullViewers(review) == active)
+            await #expect(throws: URLError.self) {
+                try await session.pullViewers(review, preview: true)
+            }
+            await script.setViewers(.denied)
+            await #expect(throws: (any Error).self) { try await session.pullViewers(review) }
+            await script.setViewers(.unreachable)
+            await #expect(throws: ReviewClientError.superseded) {
+                try await session.pullViewers(review)
+            }
+        }
+    }
+
+    @Test func futureViewerSummarySurvivesAnUnknownBodyAndKeepsItsRequestedIdentity() async throws {
+        try await withStore { _, _, _, script, session in
+            let registration = UUID()
+            let review = fixture("current", registration: registration)
+            await script.publishPull(review)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.pullReview(review.metadata.summary.id)
+
+            let targetID = String(repeating: "b", count: 64)
+            let summary = "The revision introduces **two keys**."
+            let source = PullViewerSource(
+                id: String(repeating: "a", count: 64),
+                side: .new,
+                revision: String(repeating: "c", count: 40),
+                path: "Settings/a.json",
+                lines: 7 ... 7,
+                fileID: "0",
+                text: "true",
+            )
+            let sourceData = try JSONEncoder().encode(source)
+            let sourceFields = try #require(JSONSerialization
+                .jsonObject(with: sourceData) as? [String: Any])
+            var invalidPath = sourceFields
+            invalidPath["path"] = "../other"
+            func envelope(
+                _ viewer: String,
+                format: Int,
+                comparison: String,
+                text: String,
+            ) throws -> Data {
+                try JSONSerialization.data(withJSONObject: [
+                    "format": format,
+                    "viewer": viewer,
+                    "comparison": comparison,
+                    "title": "Settings",
+                    "summary": text,
+                    "target": [
+                        "id": targetID,
+                        "viewer": viewer,
+                        "kind": "folder",
+                        "path": "Settings",
+                        "rule": "example",
+                        "fileIDs": ["0"],
+                    ],
+                    "old": ["futurePayload": true],
+                    "new": ["renamedKeys": 2],
+                    "sources": [
+                        ["newCoordinates": "future"],
+                        invalidPath,
+                        sourceFields,
+                        sourceFields,
+                    ],
+                ])
+            }
+            let bytes = try envelope("tla", format: 2, comparison: "current", text: summary)
+            await script.publishViewerManifest(bytes)
+            let view = try await session.pullViewer(review, targetID: targetID)
+            #expect(view.summary == summary)
+            #expect(view.old == nil && view.new == nil)
+            #expect(view.sources.map(\.id) == [source.id])
+            let readable = try #require(view.sources.first)
+            #expect(readable.text == source.text && readable.path == source.path && readable
+                .lines == source.lines)
+            #expect(readable.fileID == nil)
+            await #expect(throws: ReviewClientError.invalidResponse) {
+                try await session.pullViewer(review, targetID: "another-target")
+            }
+            await script.publishViewerManifest(nil)
+            #expect(try await session.pullViewer(review, targetID: targetID) == view)
+
+            let pin = PullDestination(
+                id: review.metadata.summary.id,
+                registration: registration,
+                comparison: "current",
+                fileID: nil,
+                side: nil,
+                lines: nil,
+            )
+            let file = ProgressTarget(
+                review: .pull(pin),
+                fileID: "0",
+                fingerprint: "file",
+                generation: UUID(),
+            )
+            let choice = ProgressViewerChoice(
+                id: "folder-choice",
+                target: .init(
+                    id: targetID,
+                    viewer: "keys",
+                    kind: .folder,
+                    path: "Settings",
+                    rule: "example",
+                    fileIDs: [],
+                ),
+                baseline: "earlier",
+                before: "Earlier",
+                after: "Current",
+                files: 1,
+                examplePath: "Settings/a.json",
+            )
+            // Digest of the choice, current comparison and head side.
+            let personal = "cc9dd375b6452ad232b963023ed34a566ee974d5e835eb295882c28a815d10ee"
+            try await script.publishViewerManifest(envelope(
+                "keys",
+                format: 1,
+                comparison: personal,
+                text: summary,
+            ))
+            let personalView = try await session.personalViewer(file, choice: choice, side: .new)
+            #expect(personalView.summary == summary)
+            #expect(personalView.sources == view.sources)
+            await #expect(throws: ReviewClientError.invalidResponse) {
+                try await session.personalViewer(file, choice: choice, side: .old)
+            }
+
+            let oversized = String(repeating: "x", count: 65 * 1024)
+            try await script.publishViewerManifest(envelope(
+                "keys",
+                format: 1,
+                comparison: "current",
+                text: oversized,
+            ))
+            await #expect(throws: ReviewClientError.invalidResponse) {
+                try await session.pullViewer(review, targetID: targetID)
+            }
+            // A malformed supported protocol response still fails as damaged data.
+            try await script.publishViewerManifest(envelope(
+                "tla",
+                format: 1,
+                comparison: "current",
+                text: summary,
+            ))
+            await #expect(throws: DecodingError.self) {
+                try await session.pullViewer(review, targetID: targetID)
             }
         }
     }

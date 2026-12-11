@@ -477,6 +477,7 @@ extension Library {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         switch command {
+            case let .evidence(command): return try await importProtocolEvidence(command)
             case let .rules(command): return try await performRules(command)
             case let .recover(id, discarded): return try await recoverCode(id, discarded: discarded)
             case let .origin(id, thread):
@@ -662,6 +663,7 @@ enum PullCatalogCommand: Codable, Sendable {
     case retire(String)
     case recover(PullID, UUID?)
     case origin(PullID, String?)
+    case evidence(PullEvidenceCommand)
     case rules(PullRuleCommand)
     case read(PullID)
     case plan(PlanAction, String, String, String?)
@@ -669,7 +671,7 @@ enum PullCatalogCommand: Codable, Sendable {
     var needsScan: Bool {
         switch self {
             case .list, .retire, .enable, .plan(.retire, _, _, _): false
-            case .rules, .origin, .recover: false
+            case .rules, .origin, .recover, .evidence: false
             case .read, .plan: true
         }
     }

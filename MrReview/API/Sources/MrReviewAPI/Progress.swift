@@ -19,6 +19,8 @@ public enum ProgressQuery: Codable, Sendable {
     case read(ProgressReview)
     case write(ProgressWrite)
     case compare(ProgressTarget)
+    case viewerOptions(ProgressTarget)
+    case viewer(ProgressTarget, choiceID: String, side: PullSide)
     case image(ProgressTarget, part: Int, side: PullSide)
 }
 

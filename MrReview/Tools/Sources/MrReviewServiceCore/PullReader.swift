@@ -131,13 +131,19 @@ extension Library {
         _ id: PullID,
         _ source: PullRepository,
         _ token: String?,
+        on lane: PullCaptures? = nil,
         operation: @escaping @Sendable (PullFiles) throws -> T,
     ) async throws -> T {
         guard try await verifyPullAccess(id: id, token: token) == source else { throw Access.stale }
         let storage = files(source)
         let result: Result<T, any Error>
-        do { result = try await .success(pullWork.run { try operation(storage) }) }
-        catch { result = .failure(error) }
+        do {
+            if let lane {
+                result = try await .success(lane.run { try operation(storage) })
+            } else {
+                result = try await .success(pullWork.run { try operation(storage) })
+            }
+        } catch { result = .failure(error) }
         guard try await verifyPullAccess(id: id, token: token) == source else { throw Access.stale }
         try Task.checkCancellation()
         return try result.get()

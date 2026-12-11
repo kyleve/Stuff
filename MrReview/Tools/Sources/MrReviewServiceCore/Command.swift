@@ -50,6 +50,7 @@ public enum HostCommand {
                     PullID(repository: args[1], number: number),
                     args[3] == "remove" ? nil : args[3],
                 ))
+            case "evidence": command = try .catalog(.evidence(PullEvidenceCommand(args)))
             case "rules": command = try .catalog(.rules(PullRuleCommand(args)))
             case "maintenance", "read":
                 var local = args

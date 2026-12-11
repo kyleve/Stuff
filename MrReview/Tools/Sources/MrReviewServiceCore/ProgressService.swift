@@ -92,7 +92,7 @@ extension Library {
         }
     }
 
-    private func progressView(
+    func progressView(
         _ review: ProgressReview,
         token: String,
         fresh: Bool,

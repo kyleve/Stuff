@@ -50,6 +50,15 @@ public struct ReadResource: Sendable {
             case let .pinned(value):
                 path = ["comparisons"]
                 add("target", value.url.absoluteString)
+            case let .viewers(pin, preview):
+                path = ["comparisons", "viewers"]
+                add("target", pin.url.absoluteString)
+                add("preview", String(preview))
+            case let .viewer(pin, targetID, preview):
+                path = ["comparisons", "viewer"]
+                add("target", pin.url.absoluteString)
+                add("viewer", targetID)
+                add("preview", String(preview))
             case let .files(value):
                 path = ["comparisons", "files"]
                 add("target", PullDestination(
@@ -118,6 +127,16 @@ public struct ReadResource: Sendable {
                 case ["comparisons", "threads"]: return .code(pin, .read)
                 case ["progress"]: return .progress(.read(.pull(pin)))
                 default: return nil
+            }
+        }
+        if let preview = fields["preview"].flatMap(Bool.init) {
+            if path == ["comparisons", "viewers"], fields.count == 1 {
+                return .viewers(pin, preview: preview)
+            }
+            if path == ["comparisons", "viewer"], fields.count == 2,
+               let targetID = fields["viewer"], targetID.utf8.count <= 256
+            {
+                return .viewer(pin, targetID: targetID, preview: preview)
             }
         }
         guard fields.count == 1 else { return nil }

@@ -35,6 +35,8 @@ struct RuleOverrides: Codable, Equatable {
     let closure: String?
     let open: Bool
     let generation: UUID
+    // The optional field keeps choices saved before protocol viewers readable.
+    var protocolViewer: Bool?
     var files: [Data: Record] = [:]
 
     init(_ status: GitHubPulls.RuleStatus) {
@@ -450,5 +452,31 @@ extension Library {
             try files.read(destination.comparison, id: destination.id)
         }
         return try await preview(pin, source: source, token: token, candidate: nil)
+    }
+}
+
+extension Library {
+    func setProtocolViewer(_ pin: PullDestination, enabled: Bool, token: String) async throws {
+        let source = try pullSource(id: pin.id, token: token)
+        guard source.registration == pin.registration else { throw Access.stale }
+        _ = try await checkedPull(pin.id, source, token) { try $0.read(pin.comparison, id: pin.id) }
+        let status = try await ruleStatus(id: pin.id, source: source, token: token, fresh: true)
+        let scope = RuleScope(registration: source.registration, number: pin.id.number)
+        var choices = try lifetime(scope, status: status)
+        choices.protocolViewer = enabled ? true : nil
+        var saved = state.ruleOverrides ?? [:]
+        saved[scope] = choices
+        try saveRules(saved, hint: true)
+    }
+
+    func temporaryProtocolViewer(
+        _ pin: PullDestination,
+        source: PullRepository,
+        token: String,
+    ) async throws -> Bool {
+        let scope = RuleScope(registration: source.registration, number: pin.id.number)
+        guard state.ruleOverrides?[scope]?.protocolViewer == true else { return false }
+        let status = try await ruleStatus(id: pin.id, source: source, token: token, fresh: false)
+        return try lifetime(scope, status: status).protocolViewer == true
     }
 }

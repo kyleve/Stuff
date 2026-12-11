@@ -18,6 +18,8 @@ module MrReviewLauncher
                                      Serve HTTPS on 127.0.0.1 (default 8787)
                                      Optionally accept Tailscale Serve on a private Unix socket
     launch-agent [serve options]     Print a per-user launchd plist. See MrReview/Tools/Supervision.md
+    evidence import PR_REVIEW_URL --side old|new --run UUID
+                                     Attach an independently captured protocol run to this comparison
     maintenance pause|status Plans/SERIES [--worktree UUID]
                                      Pause before a multi-file repair or inspect its pause ID
     maintenance resume Plans/SERIES --pause UUID [--worktree UUID]
@@ -139,6 +141,8 @@ module MrReviewLauncher
       rest = rest[0...-2] if rest[-2] == '--worktree'
       (rest.length == 2 && %w[pause status].include?(rest.first)) ||
         (rest.length == 4 && rest.first == 'resume' && rest[2] == '--pause')
+    when 'evidence'
+      rest.length == 6 && rest.first == 'import' && rest[2] == '--side' && %w[old new].include?(rest[3]) && rest[4] == '--run'
     when 'rules'
       (rest.length == 2 && rest.first == 'explain') ||
         (rest.first == 'preview' && rest[2] == '--base' && rest[3]&.match?(/\A[0-9a-f]{40}\z/) &&
