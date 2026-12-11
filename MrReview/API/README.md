@@ -10,6 +10,8 @@ Pairing returns the service and device store identifiers. Preserve both with the
 
 `ReviewSummary.historyDigest` identifies the verified timeline available to that device. Keep `historyIssue` visible alongside any intact entries. A revision’s `changes` names the changed logical inputs and hashes against each parent. Use them to identify affected comparisons without downloading every figure.
 
+An inbox page from a mini that accepts first-open receipts advertises `supportsOpenReceipts`. An unopened PR carries its GitHub creation time in `newReviewCreatedAt`. Send `InboxRequest.opened` as a private command once the foreground reader has displayed the PR. The receipt belongs to the repository registration and PR number across changes to its head. Fetching a listing, preview or comparison is a read and preserves that state.
+
 Exchange a short-lived code with `POST /api/pair` on the verified `ReviewServer`. Every paired installation has owner access. The server rechecks the device and selected source on each operation. Discussion and guidance digests change independently of plan content. Request the current conversation against either comparison side for placement. Private draft tips have their own digest and stay outside Git.
 
 Keep a mutation ID through retries. A comment also names its draft and exact edited version so the checkout can recognize the same send from another device. The receipt names the durable record and event. A refusal needs inspection. A transport interruption may mean the event already exists.

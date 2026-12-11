@@ -66,6 +66,29 @@ struct PullReaderTests {
         )
     }
 
+    @Test func aReviewOpensWhenItsActiveSceneCanShowTheRequestedTarget() throws {
+        let link = PullReader(review).windowLink
+        let epoch = UUID()
+        var opens = 0
+        func content(_ phase: ScenePhase, pending: Bool) -> some View {
+            Text("Review").modifier(ShowingReview(
+                generation: epoch,
+                awaitingTarget: { pending },
+                hideDiscussion: { nil },
+                read: { link },
+                onRead: { opens += 1 },
+            )).environment(\.scenePhase, phase)
+        }
+        let host = UIHostingController(rootView: content(.background, pending: false))
+        try show(host) { _ in
+            #expect(!renders { opens > 0 })
+            host.rootView = content(.active, pending: true)
+            #expect(!renders { opens > 0 })
+            host.rootView = content(.active, pending: false)
+            try waitFor { opens == 1 }
+        }
+    }
+
     @Test func cachedTextIsReadableWhileRulesLoadAndRevalidationPreservesPosition() {
         let example = PullRuleExample()
         let rules = PullRuleService(

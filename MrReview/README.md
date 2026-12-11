@@ -4,7 +4,7 @@ Read GitHub pull requests and discuss Git-backed plans in a native iOS or Mac Ca
 
 ## Start at Home
 
-Home groups work by who needs to act. Open a reply, request a batch, continue a stack or snooze one reason until later. **All reviews** also includes quiet reviews. See [how Home decides what to show](Tools/Inbox.md).
+Home lists new PRs first. After you open a review, Home groups its remaining work by who needs to act. Open a reply, request a batch, continue a stack or snooze one reason until later. **All reviews** also includes quiet reviews. See [how Home decides what to show](Tools/Inbox.md).
 
 Alerts are optional on each device. Enable them for direct replies, decisions, failures and due reminders. New activity waits for the next successful refresh when the app is closed or offline. A previously scheduled reminder can still fire offline. Open the app to check the current destination.
 

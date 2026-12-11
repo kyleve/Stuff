@@ -12,11 +12,14 @@ struct ShowingReview: ViewModifier {
     let awaitingTarget: @MainActor () -> Bool
     let hideDiscussion: @MainActor () -> (@MainActor () -> Void)?
     let read: @MainActor () -> ReviewLink
+    var onRead: (@MainActor () async -> Void)?
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.windowLocation) private var location
     @State private var token = UUID()
     @State private var restoreDiscussion: (@MainActor () -> Void)?
 
     func body(content: Content) -> some View {
+        let readable = onRead != nil && scenePhase == .active && !awaitingTarget()
         content.onAppear {
             restoreDiscussion?()
             restoreDiscussion = nil
@@ -29,6 +32,10 @@ struct ShowingReview: ViewModifier {
             )
             if !awaitingTarget() {
                 location?.pending = nil
+            }
+        }.task(id: readable) {
+            if readable, !Task.isCancelled {
+                await onRead?()
             }
         }.onChange(of: awaitingTarget()) { _, pending in
             if !pending, location?.reader?.token == token {

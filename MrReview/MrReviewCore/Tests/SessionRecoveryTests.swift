@@ -92,9 +92,17 @@ private actor Script: ReviewTransport {
     }
 
     private var refreshingInbox = false
+    private var supportsOpenReceipts: Bool?
+    private(set) var openReceipts: [InboxOpen] = []
+    private var openFailure: ReviewClientError?
 
-    func connectInbox(refreshing: Bool = false) {
+    func rejectNextOpen(_ error: ReviewClientError) {
+        openFailure = error
+    }
+
+    func connectInbox(refreshing: Bool = false, supportsOpenReceipts: Bool? = nil) {
         refreshingInbox = refreshing
+        self.supportsOpenReceipts = supportsOpenReceipts
         allowInbox = true
     }
 
@@ -158,6 +166,13 @@ private actor Script: ReviewTransport {
                     failReminder = false; throw ReviewClientError.server(503)
                 }
             }
+            if case let .opened(open) = request {
+                openReceipts.append(open)
+                if let openFailure {
+                    self.openFailure = nil
+                    throw openFailure
+                }
+            }
             guard allowInbox else { throw URLError(.notConnectedToInternet) }
             if holdingInbox {
                 holdingInbox = false
@@ -171,6 +186,7 @@ private actor Script: ReviewTransport {
                 issues: [],
                 emptySelection: false,
                 refreshing: refreshingInbox,
+                supportsOpenReceipts: supportsOpenReceipts,
             ))
         }
         if case .progress(.read) = query {
@@ -1044,6 +1060,114 @@ struct SessionRecoveryTests {
             try await session.retryInboxIssue(a.id)
             #expect(session.pendingInbox.isEmpty)
             #expect(await script.reminderAttempts == [a.id, b.id, a.id])
+        }
+    }
+
+    @Test func onlyAnOpenedReaderQueuesAReceiptAndAnOfflineOpenSurvivesRestart() async throws {
+        try await withStore { _, store, vault, script, session in
+            let registration = UUID()
+            let review = fixture("first", registration: registration)
+            let id = review.metadata.summary.id
+            await script.publishPull(review)
+            await script.connectInbox(supportsOpenReceipts: true)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            _ = try await session.pullListings()
+            _ = try await session.pullReview(id)
+            #expect(await script.openReceipts.isEmpty)
+            #expect(!session.hasOpened(id, registration: registration))
+
+            await script.dropInbox()
+            async let firstOpen: Void = session.recordPullOpen(id, registration: registration)
+            async let secondWindow: Void = session.recordPullOpen(id, registration: registration)
+            _ = await (firstOpen, secondWindow)
+            #expect(session.pendingInbox.count == 1)
+            guard case let .opened(open)? = session.pendingInbox.first else {
+                Issue.record("Expected a durable PR open")
+                return
+            }
+            #expect(session.hasOpened(id, registration: registration))
+            #expect(session.pendingProgress.isEmpty)
+
+            let next = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await next.restore()
+            #expect(next.hasOpened(id, registration: registration))
+            await script.connectInbox(supportsOpenReceipts: true)
+            _ = try await next.inbox()
+            #expect(next.pendingInbox.isEmpty)
+            #expect(await Set(script.openReceipts) == [open])
+            let confirmedCount = await script.openReceipts.count
+            await script.publishPull(fixture("updated", registration: registration))
+            _ = try await next.pullReview(id, fresh: true)
+            await next.recordPullOpen(id, registration: registration)
+            #expect(await script.openReceipts.count == confirmedCount)
+            #expect(!next.hasOpened(id, registration: UUID()))
+            #expect(next.pendingProgress.isEmpty)
+
+            let relaunched = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await relaunched.restore()
+            #expect(relaunched.hasOpened(id, registration: registration))
+            #expect(relaunched.pendingInbox.isEmpty)
+        }
+    }
+
+    @Test func aRefusedOpenRetriesItsReceiptOnlyWhenTheReaderReopens() async throws {
+        try await withStore { _, _, _, script, session in
+            let registration = UUID()
+            let review = fixture("first", registration: registration)
+            let id = review.metadata.summary.id
+            await script.publishPull(review)
+            await script.connectInbox(supportsOpenReceipts: true)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            await script.rejectNextOpen(.server(403))
+            await session.recordPullOpen(id, registration: registration)
+            let refused = try #require(session.inboxIssues.keys.first)
+            #expect(!session.hasOpened(id, registration: registration))
+
+            await script.rejectNextOpen(.server(403))
+            await session.recordPullOpen(id, registration: registration)
+            _ = try await session.inbox()
+            #expect(await script.openReceipts.map(\.id) == [refused, refused])
+            #expect(!session.hasOpened(id, registration: registration))
+
+            await session.recordPullOpen(id, registration: registration)
+            #expect(await script.openReceipts.map(\.id) == [refused, refused, refused])
+            #expect(session.hasOpened(id, registration: registration))
+            #expect(session.inboxIssues.isEmpty)
+        }
+    }
+
+    @Test func aColdOpenChecksTheMiniBeforeSendingAnUnsupportedReceipt() async throws {
+        try await withStore { _, _, _, script, session in
+            let registration = UUID()
+            let review = fixture("first", registration: registration)
+            let id = review.metadata.summary.id
+            await script.publishPull(review)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            #expect(session.supportsOpenReceipts == nil)
+            await session.recordPullOpen(id, registration: registration)
+            #expect(session.pendingInbox.count == 1)
+            #expect(await script.openReceipts.isEmpty)
+
+            await script.connectInbox()
+            _ = try await session.inbox()
+            #expect(session.supportsOpenReceipts == false)
+            #expect(session.pendingInbox.isEmpty)
+            #expect(!session.hasOpened(id, registration: registration))
+            await session.recordPullOpen(id, registration: registration)
+            #expect(await script.openReceipts.isEmpty)
         }
     }
 

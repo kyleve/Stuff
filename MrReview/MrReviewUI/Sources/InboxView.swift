@@ -4,7 +4,7 @@ import SFSafeSymbols
 import SwiftUI
 
 struct InboxRows: View {
-    let sections: [InboxSection: [InboxGroup]]
+    let sections: InboxGroup.Sections
     let open: (InboxTarget, InboxEntry.ID) -> Void
     let remind: (InboxRow) -> Void
     let cancel: (InboxRow) -> Void
@@ -13,8 +13,11 @@ struct InboxRows: View {
     @State var collapsed: Set<InboxGroup.ID> = []
 
     var body: some View {
+        if !sections.newReviews.isEmpty {
+            Section("New reviews") { ForEach(sections.newReviews, content: row) }
+        }
         ForEach(InboxSection.allCases.filter { $0 != .activity }, id: \.self) { section in
-            if let groups = sections[section] {
+            if let groups = sections.groups[section] {
                 Section(section.label) {
                     ForEach(groups) { group in
                         if group.entries.count > 1, let first = group.entries.first {
@@ -89,7 +92,11 @@ struct HomeInbox: View {
 
     var body: some View {
         let rows = model.rows(session)
-        let sections = InboxGroup.sections(rows, query: query)
+        let sections = InboxGroup.sections(
+            rows,
+            query: query,
+            hasOpened: session.hasOpened(_:registration:),
+        )
         Group {
             if let issue = session.notificationIssue {
                 VStack(alignment: .leading) {
@@ -138,7 +145,7 @@ struct HomeInbox: View {
                     }
                 }
             }
-            if rows.allSatisfy({ $0.section == .activity }) {
+            if !sections.hasRowsBeforeSearch {
                 if status.phase == .checked {
                     if session.inboxPage?.emptySelection == true {
                         Text(

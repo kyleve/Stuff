@@ -22,7 +22,7 @@ struct InboxChoices: Codable, Equatable, Sendable {
     func replay(_ request: InboxRequest) throws -> Bool {
         let id: UUID
         switch request {
-            case .read: return false
+            case .read, .opened: return false
             case let .save(value): id = value.id
             case let .copied(value): id = value.id
         }
@@ -31,12 +31,18 @@ struct InboxChoices: Codable, Equatable, Sendable {
         return true
     }
 
+    func hasReminder(for rowID: String, generation: UUID?) -> Bool {
+        guard let choice = choices[rowID] else { return false }
+        return choice.version == generation?.uuidString && choice.due != nil
+    }
+
     mutating func save(_ value: InboxChange, rows: [InboxFact]) throws {
         if try replay(.save(value)) {
             return
         }
         guard let row = rows.first(where: { $0.id == value.rowID }),
-              row.version == value.version,!row.stale, row.section != .activity,
+              row.version == value.version,!row.stale,
+              row.section != .activity || row.newReviewCreatedAt != nil,
               choices[value.rowID]?.id == value.expected,
               value.due?.timeIntervalSinceReferenceDate.isFinite != false
         else { throw Access.stale }
@@ -83,6 +89,7 @@ struct InboxChoices: Codable, Equatable, Sendable {
             choice: choice?.id,
             due: due,
             alert: alert,
+            newReviewCreatedAt: snoozed ? nil : fact.newReviewCreatedAt,
         )
     }
 }
@@ -93,7 +100,7 @@ struct InboxChoices: Codable, Equatable, Sendable {
 struct InboxFact: Codable, Equatable, Sendable {
     let id: String
     var version: String
-    let section: InboxSection
+    var section: InboxSection
     let source: String
     let title: String
     let reason: String
@@ -101,6 +108,7 @@ struct InboxFact: Codable, Equatable, Sendable {
     let remaining: Int?
     let stackID: String?
     let position: Int?
+    var newReviewCreatedAt: Date?
     var signal: String?
     var stale: Bool
 
@@ -140,11 +148,34 @@ struct InboxState: Codable, Equatable {
     var details = [String: InboxDetail]()
     var plans = [String: InboxPlanCache]()
     var activity = [String: InboxActivity]()
+    var knownReviews: [UUID: KnownPullReviews]?
+
+    func newReviewDate(for number: Int, registration: UUID) -> Date? {
+        guard let known = knownReviews?[registration], known.seeded, !known.numbers.contains(number)
+        else { return nil }
+        return listings[registration]?.creationDates?[number]
+    }
+
+    mutating func acknowledge(_ open: InboxOpen) -> Bool {
+        var registrations = knownReviews ?? [:]
+        guard registrations[open.registration, default: KnownPullReviews()].numbers
+            .insert(open.pull.number).inserted else { return false }
+        knownReviews = registrations
+        return true
+    }
+}
+
+struct KnownPullReviews: Codable, Equatable {
+    var seeded = false
+    /// PR numbers are stable through pushes, rebases, closure and reopening within one
+    /// registration.
+    var numbers = Set<Int>()
 }
 
 struct InboxListing: Codable, Equatable {
     let pulls: [PullSummary]
     let checked: Date
+    var creationDates: [Int: Date]?
 }
 
 struct InboxDetail: Codable, Equatable {
@@ -175,6 +206,7 @@ struct InboxActivity: Codable, Equatable {
     let observed: Date
     let generation: UUID
     let remote: InboxRemote?
+    var catalogOnly: Bool?
 }
 
 struct InboxProjection {
@@ -194,7 +226,7 @@ struct InboxProjection {
         for index in facts.indices {
             let fact = facts[index]
             guard next[fact.id] == nil else { throw Access.stale }
-            let record: InboxActivity
+            var record: InboxActivity
             if let previous = activity[fact.id], previous.version == fact.version {
                 record = previous
             } else {
@@ -220,6 +252,10 @@ struct InboxProjection {
                     remote: remote,
                 )
             }
+            // Tracking an unhydrated New row must not make it eligible for legacy Ready
+            // on the following read. Keep its generation when the discussion arrives.
+            record.catalogOnly = fact.section == .activity && fact
+                .newReviewCreatedAt != nil ? true : nil
             next[fact.id] = record
             facts[index].version = record.generation.uuidString
             if fact.signal == fact.version {
@@ -274,6 +310,7 @@ struct InboxProjection {
             baselinePending: baselinePending,
             pendingDiscussions: pendingDiscussions,
             refreshing: refreshing,
+            supportsOpenReceipts: true,
         )
     }
 }

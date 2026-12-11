@@ -75,6 +75,7 @@ struct GitHubPulls: Sendable {
         let title: String
         let state: String
         let isDraft: Bool
+        let createdAt: Date?
         let baseRefName: String
         let headRefName: String
         let baseRefOid: String
@@ -192,7 +193,9 @@ struct GitHubPulls: Sendable {
         if Self.denied(bytes) {
             throw Access.denied
         }
-        let response = try JSONDecoder().decode(Envelope.self, from: bytes)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let response = try decoder.decode(Envelope.self, from: bytes)
         if response.errors?.isEmpty == false, Self.stackUnavailable(bytes) {
             throw StackUnavailable()
         }
@@ -290,6 +293,7 @@ struct GitHubPulls: Sendable {
         let lifetimes: [Int: RuleStatus]
         let pulls: [PullSummary]
         let associations: PullAssociations
+        let creationDates: [Int: Date]
         let metadata: [Int: PullMetadata]
     }
 
@@ -311,7 +315,7 @@ struct GitHubPulls: Sendable {
         """
         let fields = """
         pullRequests(first:100,after:$after,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}) {
-          \(Self.pagination) nodes { \(Self.fields) \(Self.closure) \(includeOutline ? outline : "") }
+          \(Self.pagination) nodes { \(Self.fields) createdAt \(Self.closure) \(includeOutline ? outline : "") }
         }
         """
         let pulls: [Pull] = try collect { cursor in
@@ -332,8 +336,12 @@ struct GitHubPulls: Sendable {
         for (pull, row) in zip(pulls, rows) {
             associations.merge(PullDescription(pull.body).associations(id: row.id)) { $0.union($1) }
         }
+        // A PR's creation date sorts Home. Keep it outside pinned metadata, whose
+        // encoded bytes identify comparisons, drafts and saved progress.
+        var creationDates = [Int: Date]()
         var lifetimes = [Int: RuleStatus]()
         for (pull, row) in zip(pulls, rows) {
+            creationDates[pull.number] = pull.createdAt
             if let events = pull.timelineItems?.nodes {
                 lifetimes[pull.number] = RuleStatus(summary: row, closure: events.first?.id)
             }
@@ -343,6 +351,7 @@ struct GitHubPulls: Sendable {
                 lifetimes: lifetimes,
                 pulls: rows,
                 associations: associations,
+                creationDates: creationDates,
                 metadata: [:],
             )
         }
@@ -373,6 +382,7 @@ struct GitHubPulls: Sendable {
             lifetimes: lifetimes,
             pulls: rows,
             associations: associations,
+            creationDates: creationDates,
             metadata: metadata,
         )
     }

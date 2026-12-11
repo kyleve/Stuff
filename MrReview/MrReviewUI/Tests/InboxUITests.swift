@@ -101,13 +101,86 @@ import Testing
         #expect(copy.hasSuffix("\n\nRequest"))
     }
 
+    @Test func newReviewsUseCreationOrderAcrossRepositoriesAndKeepThreadSearch() throws {
+        let discussion = InboxExample.discussion
+        let known = try #require(discussion.last)
+        let hydrated = InboxRow(
+            id: known.id,
+            version: known.version,
+            section: .ready,
+            source: known.source,
+            title: known.title,
+            reason: known.reason,
+            remaining: known.remaining,
+            target: known.target,
+            newReviewCreatedAt: Date(timeIntervalSince1970: 50),
+        )
+        let draft = InboxRow(
+            id: "draft-pr",
+            version: "1",
+            section: .activity,
+            source: "example/Guides #2",
+            title: "Illustrate the reader",
+            reason: "Draft · Open to review files",
+            target: .pull(.init(repository: "example/Guides", number: 2), registration: UUID()),
+            newReviewCreatedAt: Date(timeIntervalSince1970: 70),
+        )
+        let rows = Array(discussion.dropLast()) + [hydrated, draft]
+        for input in [rows, Array(rows.reversed())] {
+            let sections = InboxGroup.sections(input, query: "")
+            #expect(sections.newReviews.map(\.first.target) == [draft.target, hydrated.target])
+            #expect(sections.groups.isEmpty)
+            #expect(sections.hasRowsBeforeSearch)
+            #expect(sections.newReviews.first?.summary == draft.reason)
+            #expect(sections.newReviews.last?.summary == "3 open threads · 2 files left")
+        }
+        let searched = InboxGroup.sections(rows, query: "Receipt.swift")
+        #expect(searched.newReviews.map(\.target) == [hydrated.target])
+        #expect(searched.newReviews.first?.reasons.count == 4)
+
+        let opened = InboxGroup.sections(rows, query: "") { _, _ in true }
+        #expect(opened.newReviews.isEmpty)
+        #expect(opened.groups[.owner]?.first?.entries.first?.target == hydrated.target)
+        #expect(opened.groups[.ready] == nil)
+        let untouched = InboxGroup.sections([draft], query: "No match")
+        #expect(untouched.isEmpty && untouched.hasRowsBeforeSearch)
+        let dismissed = InboxGroup.sections([draft], query: "") { _, _ in true }
+        #expect(dismissed.isEmpty && !dismissed.hasRowsBeforeSearch)
+    }
+
+    @Test func openedStackMemberRejoinsReadyAndSnoozedPullStaysSnoozed() throws {
+        let rows = InboxExample.rows(newPull: 33)
+        let child = try #require(rows.first { $0.id == "33" })
+        let before = InboxGroup.sections(rows, query: "")
+        #expect(before.newReviews.map(\.target) == [child.target])
+        #expect(before.groups[.ready]?.first?.entries.map(\.first.id) == ["32"])
+        let after = InboxGroup.sections(rows, query: "") { _, _ in true }
+        #expect(after.newReviews.isEmpty)
+        #expect(after.groups[.ready]?.first?.entries.map(\.first.id) == ["32", "33"])
+
+        let snoozed = InboxRow(
+            id: child.id,
+            version: child.version,
+            section: .snoozed,
+            source: child.source,
+            title: child.title,
+            reason: child.reason,
+            target: child.target,
+            due: .distantFuture,
+        )
+        let later = InboxGroup.sections([snoozed], query: "")
+        #expect(later.newReviews.isEmpty)
+        #expect(later.groups[.snoozed]?.first?.entries.first?.first == snoozed)
+    }
+
     @Test func groupsKeepParentOrderAndAllIndependentReasons() {
-        let rows = Array(InboxExample.rows.reversed())
-        let groups = InboxGroup.sections(rows, query: "")[.ready] ?? []
+        let rows = Array(InboxExample.rows().reversed())
+        let groups = InboxGroup.sections(rows, query: "").groups[.ready] ?? []
         #expect(groups.count == 1)
         #expect(groups.first?.entries.map(\.first.id) == ["32", "33"])
-        #expect(InboxGroup.sections(rows, query: "")[.owner]?.count == 2)
-        #expect(InboxGroup.sections(rows, query: "Receipt")[.owner]?.first?.entries.first?.first
+        #expect(InboxGroup.sections(rows, query: "").groups[.owner]?.count == 2)
+        #expect(InboxGroup.sections(rows, query: "Receipt").groups[.owner]?.first?.entries.first?
+            .first
             .id == "reply")
     }
 
@@ -115,8 +188,8 @@ import Testing
         let rows = InboxExample.discussion
         let ready = try #require(rows.last)
         let sections = InboxGroup.sections(rows.reversed(), query: "Receipt.swift")
-        #expect(sections.count == 1)
-        let groups = try #require(sections[.owner])
+        #expect(sections.groups.count == 1)
+        let groups = try #require(sections.groups[.owner])
         #expect(groups.count == 1)
         let entry = try #require(groups.first?.entries.first)
         #expect(entry.target == ready.target)
@@ -129,8 +202,8 @@ import Testing
                     .subtitle == "Can we reuse the saved receipt?"
             })
         let unfiltered = InboxGroup.sections(rows, query: "")
-        #expect(unfiltered[.ready] == nil)
-        #expect(unfiltered[.owner]?.first?.entries.first?.id == entry.id)
+        #expect(unfiltered.groups[.ready] == nil)
+        #expect(unfiltered.groups[.owner]?.first?.entries.first?.id == entry.id)
     }
 
     @Test func groupingPreservesDraftPullStatusAlongsideThreadAndFileCounts() throws {
@@ -147,7 +220,7 @@ import Testing
             target: listing.target,
         )
         let sections = try InboxGroup.sections([#require(rows.first), draft], query: "")
-        let entry = try #require(sections[.owner]?.first?.entries.first)
+        let entry = try #require(sections.groups[.owner]?.first?.entries.first)
         #expect(entry.summary == "1 open thread · Draft PR · 1 file left")
         #expect(draft.detail.title == draft.reason)
     }
@@ -157,7 +230,7 @@ import Testing
         guard case let .code(code) = thread.target
         else { Issue.record("Expected a thread"); return }
         let sections = InboxGroup.sections([thread], query: "")
-        let entry = try #require(sections[.owner]?.first?.entries.first)
+        let entry = try #require(sections.groups[.owner]?.first?.entries.first)
         #expect(entry.target == .pull(code.id, registration: code.registration))
         #expect(entry.reasons.first?.target == thread.target)
         #expect(entry.needsDisclosure)
@@ -176,7 +249,7 @@ import Testing
                 target: .pull(.init(repository: name, number: 2), registration: registration),
             )
         }
-        #expect(InboxGroup.sections(rows, query: "")[.ready]?.count == 3)
+        #expect(InboxGroup.sections(rows, query: "").groups[.ready]?.count == 3)
     }
 
     @Test func savedWorkAndRemindersRetainTheirOwnVersionAndDeviceBookmark() throws {
@@ -244,19 +317,19 @@ import Testing
             rows.dropLast() + [saved, resume, reminder],
             query: "Laptop",
         )
-        let entry = try #require(sections[.owner]?.first?.entries.first)
-        let alone = InboxGroup.sections([resume], query: "")[.resume]?.first?.entries.first
+        let entry = try #require(sections.groups[.owner]?.first?.entries.first)
+        let alone = InboxGroup.sections([resume], query: "").groups[.resume]?.first?.entries.first
         #expect(alone?.target == resume.target)
         #expect(alone?.needsDisclosure == false)
         let active = InboxGroup.sections([saved, reminder], query: "")
-        #expect(active[.saved]?.first?.entries.first?.reasons.count == 2)
-        #expect(active[.snoozed] == nil)
+        #expect(active.groups[.saved]?.first?.entries.first?.reasons.count == 2)
+        #expect(active.groups[.snoozed] == nil)
         #expect(entry.reasons.contains(resume))
         #expect(entry.reasons.contains(saved))
         let change = try #require(entry.reasons.first { $0.id == reminder.id }).reminder(nil)
         #expect(change.rowID == reminder.id && change.version == reminder.version && change
             .expected == reminder.choice)
-        #expect(sections.count == 1)
+        #expect(sections.groups.count == 1)
     }
 
     @Test func snoozeRetainsTheVersionAndThePriorChoice() {
@@ -347,14 +420,14 @@ import Testing
 
     @Test func reminderMenuAndSheetWaitForTheMatchingSave() throws {
         let model = InboxModel()
-        let row = try #require(InboxExample.rows.first)
+        let row = try #require(InboxExample.rows().first)
         #expect(!model.reminderBlocked(row, pending: []))
         model.saving = true
         #expect(model.reminderBlocked(row, pending: []))
         model.saving = false
         let queued = InboxRequest.save(row.reminder(.now))
         #expect(model.reminderBlocked(row, pending: [queued]))
-        let another = try #require(InboxExample.rows.last)
+        let another = try #require(InboxExample.rows().last)
         #expect(!model.reminderBlocked(another, pending: [queued]))
     }
 

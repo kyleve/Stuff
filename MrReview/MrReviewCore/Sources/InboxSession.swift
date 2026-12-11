@@ -16,15 +16,22 @@ struct InboxQueue: Codable, Sendable {
     var sources = Set<UUID>()
     var plans = Set<String>()
     var pending = [InboxRequest]()
+    var openedPulls: [UUID: Set<PullID>]?
     var issues = [UUID: String]()
 }
 
 extension InboxRequest {
+    func opens(_ pull: PullID, registration: UUID) -> Bool {
+        guard case let .opened(open) = self else { return false }
+        return open.pull == pull && open.registration == registration
+    }
+
     var operationID: UUID? {
         switch self {
             case .read: nil
             case let .save(value): value.id
             case let .copied(value): value.id
+            case let .opened(value): value.id
         }
     }
 }
@@ -80,6 +87,7 @@ extension ReviewSession {
     func presentQueue(_ queue: InboxQueue, epoch: UUID) throws {
         guard generation == epoch else { throw ReviewClientError.superseded }
         pendingInbox = queue.pending
+        openedPulls = queue.openedPulls ?? [:]
         inboxIssues = queue.issues
     }
 
@@ -119,12 +127,14 @@ extension ReviewSession {
         {
             guard generation == epoch else { throw ReviewClientError.superseded }
             let issue: String?
+            let confirmed: InboxOpen?
             do {
-                _ = try await pullBytes(.inbox(request), registration: nil)
+                confirmed = try await sendInbox(request, epoch: epoch)
                 issue = nil
             } catch {
                 guard !Task.isCancelled,
                       let problem = error as? ReviewClientError else { throw error }
+                confirmed = nil
                 switch problem {
                     case .changed, .unavailable, .server(400), .server(403), .server(409):
                         issue = "The item changed. Inspect it before choosing again."
@@ -137,6 +147,11 @@ extension ReviewSession {
             }
             guard generation == epoch else { throw ReviewClientError.superseded }
             let queue = try await store.updateInbox(grant.scope) { state in
+                if let confirmed {
+                    var opened = state.openedPulls ?? [:]
+                    opened[confirmed.registration, default: []].insert(confirmed.pull)
+                    state.openedPulls = opened
+                }
                 if let issue {
                     state.issues[id] = issue
                 } else {
@@ -147,6 +162,28 @@ extension ReviewSession {
         }
     }
 
+    private func sendInbox(_ request: InboxRequest, epoch: UUID) async throws -> InboxOpen? {
+        guard case let .opened(open) = request else {
+            _ = try await pullBytes(.inbox(request), registration: nil)
+            return nil
+        }
+        // A cached comparison can appear before this session learns what the mini supports.
+        if supportsOpenReceipts == nil {
+            let page = try await readInboxPage(after: nil)
+            guard generation == epoch else { throw ReviewClientError.superseded }
+            supportsOpenReceipts = page.supportsOpenReceipts == true
+        }
+        guard supportsOpenReceipts == true,
+              pullRegistrations?.contains(open.registration) == true else { return nil }
+        _ = try await pullBytes(.inbox(request), registration: open.registration)
+        return open
+    }
+
+    private func readInboxPage(after cursor: String?) async throws -> InboxPage {
+        let data = try await pullBytes(.inbox(.read(after: cursor)), registration: nil)
+        return try JSONDecoder().decode(InboxPage.self, from: data)
+    }
+
     private func readInbox() async throws -> InboxPage {
         var cursor: String?
         var seen = Set<String>()
@@ -154,8 +191,7 @@ extension ReviewSession {
         var rows = [InboxRow]()
         var issues = [String]()
         repeat {
-            let data = try await pullBytes(.inbox(.read(after: cursor)), registration: nil)
-            let page = try JSONDecoder().decode(InboxPage.self, from: data)
+            let page = try await readInboxPage(after: cursor)
             if let first {
                 guard first.revision == page.revision else { throw ReviewClientError.changed }
             } else {
@@ -183,6 +219,7 @@ extension ReviewSession {
             baselinePending: first.baselinePending,
             pendingDiscussions: first.pendingDiscussions,
             refreshing: first.refreshing,
+            supportsOpenReceipts: first.supportsOpenReceipts,
         )
     }
 
@@ -212,12 +249,14 @@ extension ReviewSession {
             baselinePending: page.baselinePending,
             pendingDiscussions: page.pendingDiscussions,
             refreshing: page.refreshing,
+            supportsOpenReceipts: page.supportsOpenReceipts,
         )
     }
 
     /// A poll and several windows can ask for Home at once. They share one
     /// complete read. A save or an access change invalidates an older answer.
     func invalidateInbox() {
+        supportsOpenReceipts = nil
         inboxPage = nil
         inboxFailure = nil
         showingSavedInbox = false
@@ -239,6 +278,7 @@ extension ReviewSession {
     /// cancelled. Check both identities on the same actor turn that shows it.
     func publishInbox(_ page: InboxPage, epoch: UUID, ticket: UUID) throws {
         guard generation == epoch, ticket == inboxRead else { throw ReviewClientError.superseded }
+        supportsOpenReceipts = page.supportsOpenReceipts == true
         inboxPage = page
         inboxFailure = nil
         showingSavedInbox = false
@@ -290,6 +330,29 @@ extension ReviewSession {
         }
     }
 
+    public func hasOpened(_ pull: PullID, registration: UUID) -> Bool {
+        openedPulls[registration]?.contains(pull) == true || pendingInbox.contains {
+            $0.opens(pull, registration: registration) && $0.operationID
+                .map { inboxIssues[$0] == nil } == true
+        }
+    }
+
+    /// Called by the mounted PR reader after it can show a complete inventory. Catalog
+    /// reads, speculative downloads and a failed open never acknowledge a new review.
+    public func recordPullOpen(_ pull: PullID, registration: UUID) async {
+        let epoch = generation
+        guard !Task.isCancelled, supportsOpenReceipts != false,
+              pullRegistrations?.contains(registration) == true,
+              !hasOpened(pull, registration: registration) else { return }
+        do {
+            _ = try await inbox(.opened(.init(pull: pull, registration: registration)))
+        } catch {
+            if generation == epoch, !Task.isCancelled {
+                inboxFailure = error
+            }
+        }
+    }
+
     public func inbox(_ request: InboxRequest = .read(after: nil)) async throws -> InboxPage {
         guard let grant else { throw ReviewClientError.unavailable }
         let epoch = generation
@@ -300,6 +363,18 @@ extension ReviewSession {
                     encoder.outputFormatting = .sortedKeys
                     guard try encoder.encode(existing) == encoder.encode(request)
                     else { throw ReviewClientError.changed }
+                } else if case let .opened(open) = request {
+                    // A later open can retry a failed receipt. Concurrent windows and
+                    // offline retries all keep the operation ID that was saved first.
+                    let existing = queue.pending.first { $0.opens(
+                        open.pull,
+                        registration: open.registration,
+                    ) }
+                    if let id = existing?.operationID {
+                        queue.issues.removeValue(forKey: id)
+                    } else if queue.openedPulls?[open.registration]?.contains(open.pull) != true {
+                        queue.pending.append(request)
+                    }
                 } else {
                     queue.pending.append(request)
                 }
@@ -329,11 +404,23 @@ extension ReviewSession {
         invalidateInbox()
         invalidateAlerts()
         // Even a page with no rows can name a retired source in its diagnostics.
-        _ = try await store.updateInbox(grant.scope) { queue in
+        let allowed = pullRegistrations ?? []
+        let queue = try await store.updateInbox(grant.scope) { queue in
             queue.page = nil
             queue.sources = []
             queue.plans = []
+            queue.openedPulls = queue.openedPulls?.filter { allowed.contains($0.key) }
+            let retired = queue.pending.compactMap { request -> UUID? in
+                guard case let .opened(open) = request, !allowed.contains(open.registration)
+                else { return nil }
+                return open.id
+            }
+            if !retired.isEmpty {
+                let ids = Set(retired)
+                queue.pending.removeAll { $0.operationID.map(ids.contains) == true }
+                queue.issues = queue.issues.filter { !ids.contains($0.key) }
+            }
         }
-        guard generation == epoch else { throw ReviewClientError.superseded }
+        try presentQueue(queue, epoch: epoch)
     }
 }

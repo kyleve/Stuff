@@ -172,6 +172,28 @@ extension Library {
         }
     }
 
+    /// Enrollment belongs to the first successful catalog poll, even if nobody opens
+    /// Home until weeks later. Subsequent discoveries stay new until the owner reads them.
+    func enrollNewReviews(_ inventory: GitHubPulls.Inventory, registration: UUID) throws {
+        var next = state
+        var inbox = next.inbox ?? InboxState()
+        var known = inbox.knownReviews?[registration] ?? KnownPullReviews()
+        guard !known.seeded else { return }
+        let cutoff = Date.now.addingTimeInterval(-7 * 24 * 60 * 60)
+        for pull in inventory.pulls
+            where (inventory.creationDates[pull.id.number] ?? .distantPast) < cutoff
+        {
+            known.numbers.insert(pull.id.number)
+        }
+        known.seeded = true
+        if inbox.knownReviews == nil {
+            inbox.knownReviews = [:]
+        }
+        inbox.knownReviews?[registration] = known
+        next.inbox = inbox
+        try store.save(next)
+    }
+
     /// Also inspect closed reviews that still have private work or a decision.
     /// Never expand discovery beyond the explicitly enabled registrations.
     func inboxRepository(
@@ -192,7 +214,11 @@ extension Library {
             projection.issues.append(message)
         } else {
             let checked = pullObservations[registration]?.checked ?? now
-            inbox.listings[registration] = InboxListing(pulls: listing.pulls, checked: checked)
+            inbox.listings[registration] = InboxListing(
+                pulls: listing.pulls,
+                checked: checked,
+                creationDates: pullObservations[registration]?.creationDates,
+            )
         }
         let open = inbox.listings[registration]?.pulls ?? []
         let summaries = Dictionary(uniqueKeysWithValues: open.map { ($0.id.number, $0) })
@@ -299,10 +325,12 @@ extension Library {
             // A failed listing leaves the last verified inventory in place.
             // Changing its count to unknown would cancel an unchanged snooze.
             let count = remaining(source: source, summary: summary)
-            guard count != 0 || stale else { continue }
+            let newDate = inbox.newReviewDate(for: number, registration: registration)
+            let hasWork = count != 0 || stale
+            guard hasWork || newDate != nil else { continue }
             let reason = count == nil ? "Open to review files" : "Files remaining"
             let version = try inboxDigest([inboxDigest(summary), String(count ?? -1)])
-            let ready = try InboxFact(
+            var ready = try InboxFact(
                 key: [key, "ready"],
                 version: version,
                 section: .ready,
@@ -318,9 +346,21 @@ extension Library {
             // Wait for a discussion or inventory on first discovery. An older
             // mini could already have shown this exact row. Removing it even
             // briefly would invalidate its reminder when the check finishes.
-            if journal.feedback != nil || count != nil || inbox.activity[ready.id]?
-                .version == version
-            {
+            let previous = inbox.activity[ready.id]
+            let keepReminder = inbox.choices.hasReminder(
+                for: ready.id,
+                generation: previous?.generation,
+            )
+            let wasReady = previous?
+                .version == version &&
+                (previous?.catalogOnly != true || (newDate == nil && keepReminder))
+            ready.newReviewCreatedAt = newDate
+            if hasWork, journal.feedback != nil || count != nil || wasReady {
+                projection.facts.append(ready)
+            } else if newDate != nil {
+                // Older readers skip activity rows. A current reader can open this real
+                // catalog entry while the mini finishes checking for review work.
+                ready.section = .activity
                 projection.facts.append(ready)
             }
         }

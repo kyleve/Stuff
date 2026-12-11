@@ -81,6 +81,12 @@ struct PullDetail: View {
                         return { code.presented = true }
                     },
                     read: { reader.windowLink },
+                    onRead: session.supportsOpenReceipts == false ? nil : {
+                        await session.recordPullOpen(
+                            reader.review.metadata.summary.id,
+                            registration: reader.review.repository.registration,
+                        )
+                    },
                 ))
                 .id(ObjectIdentifier(reader))
                 .task(id: session.pullRefresh) {

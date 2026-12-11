@@ -10,6 +10,12 @@ extension Library {
         _ = try authorize(token)
         _ = try await pullCatalog(token: token)
         let initial = state.inbox ?? InboxState()
+        if case let .opened(open) = request {
+            let source = try pullSource(id: open.pull, token: token)
+            guard source.registration == open.registration, source.name == open.pull.repository
+            else { throw Access.stale }
+            _ = try await verifyPullAccess(id: open.pull, token: token)
+        }
         if case let .save(change) = request, try !initial.choices.replay(request) {
             // Re-read GitHub before hiding a discussion. An edited reply can
             // arrive between display and save without either commit changing.
@@ -32,7 +38,7 @@ extension Library {
         // Reads project the published index. Before saving a decision, also
         // catch local edits that may still be waiting for a filesystem hint.
         let refresh = switch request {
-            case .read: refreshPlans || needsReconciliation()
+            case .read, .opened: refreshPlans || needsReconciliation()
             case .save, .copied: true
         }
         if refresh {
@@ -93,6 +99,14 @@ extension Library {
         }
         expiredDiscussions.formIntersection(inbox.details.keys)
         deferredInboxDetails = deferredInboxDetails.filter { inbox.details[$0.key] != nil }
+        var didOpen = false
+        if case let .opened(open) = request {
+            guard let source = sources.first(where: { $0.registration == open.registration }),
+                  source.name == open.pull.repository,
+                  inbox.details[Self.codeKey(source, open.pull.number)]?.inaccessible != true
+            else { throw Access.stale }
+            didOpen = inbox.acknowledge(open)
+        }
         var projection = InboxProjection()
         projection.emptySelection = plans.ids.isEmpty && sources.isEmpty
         projection.facts = plans.facts
@@ -142,7 +156,7 @@ extension Library {
         let after: String?
         switch request {
             case let .read(cursor): after = cursor
-            case .copied: after = nil
+            case .copied, .opened: after = nil
             case let .save(value):
                 try inbox.choices.save(value, rows: projection.facts)
                 after = nil
@@ -154,7 +168,7 @@ extension Library {
         }
         projection.refreshing = inboxTask != nil || !probes.isEmpty
         let page = try projection.page(choices: inbox.choices, after: after, now: now)
-        let changed = next.inbox?.choices != inbox.choices
+        let changed = didOpen || next.inbox?.choices != inbox.choices
         if next.inbox != inbox {
             next.inbox = inbox
             try store.save(next)

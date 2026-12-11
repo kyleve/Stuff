@@ -87,6 +87,9 @@ public struct InboxRow: Codable, Hashable, Sendable, Identifiable {
     /// A stale row keeps its opaque identity so an existing notification can
     /// request verification. Never schedule or navigate from a stale row.
     public let alert: InboxAlert?
+    /// Present for an unopened PR. Its creation time gives New reviews a stable cross-repository
+    /// order.
+    public let newReviewCreatedAt: Date?
 
     public init(
         id: String,
@@ -103,6 +106,7 @@ public struct InboxRow: Codable, Hashable, Sendable, Identifiable {
         choice: UUID? = nil,
         due: Date? = nil,
         alert: InboxAlert? = nil,
+        newReviewCreatedAt: Date? = nil,
     ) {
         self.id = id
         self.version = version
@@ -118,6 +122,7 @@ public struct InboxRow: Codable, Hashable, Sendable, Identifiable {
         self.choice = choice
         self.due = due
         self.alert = alert
+        self.newReviewCreatedAt = newReviewCreatedAt
     }
 }
 
@@ -133,6 +138,8 @@ public struct InboxPage: Codable, Hashable, Sendable {
     /// Earlier 0013 servers and saved pages omit this signal. Pending discussions
     /// alone can include failed checks even after a refresh finishes.
     public let refreshing: Bool?
+    /// Clients send first-open receipts only to minis that advertise support.
+    public let supportsOpenReceipts: Bool?
     public init(
         revision: String,
         next: String?,
@@ -143,6 +150,7 @@ public struct InboxPage: Codable, Hashable, Sendable {
         baselinePending: Bool = false,
         pendingDiscussions: [PullID] = [],
         refreshing: Bool? = nil,
+        supportsOpenReceipts: Bool? = nil,
     ) {
         self.revision = revision
         self.next = next
@@ -153,6 +161,7 @@ public struct InboxPage: Codable, Hashable, Sendable {
         self.baselinePending = baselinePending
         self.pendingDiscussions = pendingDiscussions
         self.refreshing = refreshing
+        self.supportsOpenReceipts = supportsOpenReceipts
     }
 }
 
@@ -186,8 +195,22 @@ public struct InboxCopy: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Opening any comparison acknowledges the PR for this registration, including across later pushes.
+public struct InboxOpen: Codable, Hashable, Sendable, Identifiable {
+    public let id: UUID
+    public let pull: PullID
+    public let registration: UUID
+
+    public init(id: UUID = UUID(), pull: PullID, registration: UUID) {
+        self.id = id
+        self.pull = pull
+        self.registration = registration
+    }
+}
+
 public enum InboxRequest: Codable, Hashable, Sendable {
     case read(after: String?)
     case save(InboxChange)
     case copied(InboxCopy)
+    case opened(InboxOpen)
 }

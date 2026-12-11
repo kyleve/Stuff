@@ -1,6 +1,12 @@
 # How Home decides what needs attention
 
-Home reads registered plan discussions, worker records, private drafts and the enabled GitHub repositories. A single review can have several reasons to appear. Home groups a PR’s reasons under one title in the first section that applies. For example, an open decision puts the PR in Waiting on me even if it also has files left to review. Open the title to read the PR or expand it to choose a particular thread, draft or reminder. Opening a row does not claim a request, post a comment, resolve a decision, mark a file read or approve a plan.
+Home reads registered plan discussions, worker records, private drafts and the enabled GitHub repositories. A single review can have several reasons to appear. Home groups a PR’s reasons under one title in the first section that applies. For example, after the first visit, an open decision puts the PR in Waiting on me even if it also has files left to review. Open the title to read the PR or expand it to choose a particular thread, draft or reminder. Opening a row does not claim a request, post a comment, resolve a decision, mark a file read or approve a plan.
+
+## New reviews
+
+Home shows newly discovered open PRs at the top as soon as the mini has their listings. Draft PRs count. The section combines enabled repositories and sorts by the time each PR was created on GitHub, newest first. On the first successful sync for a repository, the mini includes the previous seven days. Later discoveries stay new until the owner opens them or they close.
+
+The first time a full PR reader opens in the foreground, the app records that visit for the repository registration. A loading screen, failed open or background refresh leaves the PR new. Opening a saved review offline updates Home locally and queues the visit for the mini. Once it syncs, both devices use the usual Home sections for that PR. Later pushes can return files for review. File decisions, open threads and drafts keep their own state.
 
 ## When a local edit appears
 

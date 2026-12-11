@@ -212,6 +212,7 @@ struct PullObservation {
     let generation = UUID()
     var checked = Date()
     var latest: PullListing?
+    var creationDates = [Int: Date]()
     var metadata = [Int: PullMetadata]()
     // A linked proposal can be a closed PR. Reuse its targeted verification
     // only through this successful observation, then check it again on demand.
@@ -328,9 +329,11 @@ extension Library {
                       !denied(enabled.source) else { return }
                 try reconcileRuleLifetimes(result, source: enabled.source, before: before)
                 try rememberPullAssociations(result.associations, source: enabled.source)
+                try enrollNewReviews(result, registration: id)
                 record(
                     PullListing(repository: enabled.source, pulls: result.pulls, issue: nil),
                     metadata: result.metadata,
+                    creationDates: result.creationDates,
                 )
             } catch {
                 guard !Task.isCancelled else { return }
@@ -344,11 +347,16 @@ extension Library {
         await pending.value
     }
 
-    private func record(_ listing: PullListing, metadata: [Int: PullMetadata] = [:]) {
+    private func record(
+        _ listing: PullListing,
+        metadata: [Int: PullMetadata] = [:],
+        creationDates: [Int: Date] = [:],
+    ) {
         let id = listing.repository.registration
         let previous = pullObservations[id]
         pullObservations[id] = PullObservation(
             latest: listing,
+            creationDates: creationDates,
             metadata: metadata,
             nextCheck: .now.advanced(by: .seconds(listing.issue == nil ? 30 : 60)),
         )

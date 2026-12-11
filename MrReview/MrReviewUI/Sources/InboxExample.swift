@@ -47,7 +47,7 @@
             )]
         }
 
-        static var rows: [InboxRow] {
+        static func rows(newPull: Int? = nil) -> [InboxRow] {
             let registration = UUID()
             func pull(
                 _ number: Int,
@@ -69,6 +69,8 @@
                         .init(repository: "example/Guides", number: number),
                         registration: registration,
                     ),
+                    newReviewCreatedAt: number == newPull ?
+                        Date(timeIntervalSince1970: 1_796_817_600) : nil,
                 )
             }
             return [
@@ -111,7 +113,7 @@
 
         var body: some View {
             let reasons = Self.discussion
-            let rows = reasons + Self.rows
+            let rows = reasons + Self.rows(newPull: 33)
             let status = InboxStatus(
                 connection: interrupted ? .interrupted(URLError(.notConnectedToInternet)) :
                     .current,

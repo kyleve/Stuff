@@ -267,7 +267,7 @@
                         ),
                     )
                     InboxRows(
-                        sections: InboxGroup.sections([current] + InboxExample.rows, query: ""),
+                        sections: InboxGroup.sections([current] + InboxExample.rows(), query: ""),
                         open: { _, _ in },
                         remind: { _ in },
                         cancel: { _ in },

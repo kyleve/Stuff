@@ -172,24 +172,60 @@ struct InboxGroup: Identifiable {
     let id: ID
     var entries: [InboxEntry]
 
-    static func sections(_ rows: [InboxRow], query: String) -> [InboxSection: [Self]] {
-        // Pick one section before grouping stacks. Searching a thread should
-        // still open the same PR and leave its other reasons reachable.
-        let visible = rows.filter { $0.section != .activity }
-        let bySection = Dictionary(grouping: visible, by: \.section)
+    struct Sections {
+        let newReviews: [InboxEntry]
+        let groups: [InboxSection: [InboxGroup]]
+        let hasRowsBeforeSearch: Bool
+
+        var isEmpty: Bool {
+            newReviews.isEmpty && groups.isEmpty
+        }
+    }
+
+    static func sections(
+        _ rows: [InboxRow],
+        query: String,
+        hasOpened: (PullID, UUID) -> Bool = { _, _ in false },
+    ) -> Sections {
+        var newRows: [(row: InboxRow, created: Date)] = []
+        var bySection: [InboxSection: [InboxRow]] = [:]
+        for row in rows {
+            if let created = row.newReviewCreatedAt, case let .pull(id, registration) = row.target,
+               row.section == .ready || row.section == .activity, !hasOpened(id, registration)
+            {
+                newRows.append((row, created))
+            } else if row.section != .activity {
+                // A hydrated PR is still ready after opening. A catalog-only shortcut
+                // disappears until the mini has discussion or file data for it.
+                bySection[row.section, default: []].append(row)
+            }
+        }
+        newRows.sort {
+            if $0.created != $1.created {
+                return $0.created > $1.created
+            }
+            return ($0.row.source, $0.row.id) < ($1.row.source, $1.row.id)
+        }
         // A snoozed thread must not bury an active draft on the same PR.
         let priority: [InboxSection] = [.owner, .ready, .agent, .saved, .snoozed, .resume]
-        let ordered = priority.flatMap { bySection[$0] ?? [] }
+        let ordered = newRows.map(\.row) + priority.flatMap { bySection[$0] ?? [] }
         var reasons = Dictionary(grouping: ordered, by: InboxEntry.ID.init)
+        // Pick a PR's section before applying search so matches keep their other reasons.
+        func takeEntry(_ row: InboxRow) -> InboxEntry? {
+            let id = InboxEntry.ID(row)
+            guard let items = reasons.removeValue(forKey: id) else { return nil }
+            let entry = InboxEntry(id: id, first: row, reasons: items)
+            return entry.matches(query) ? entry : nil
+        }
+
+        let newReviews = newRows.compactMap { takeEntry($0.row) }
         var result: [InboxSection: [Self]] = [:]
         for section in priority {
             var groups: [Self] = []
             var indices: [ID: Int] = [:]
             for row in bySection[section] ?? [] {
-                let id = InboxEntry.ID(row)
-                guard let items = reasons.removeValue(forKey: id) else { continue }
-                let entry = InboxEntry(id: id, first: row, reasons: items)
-                guard entry.matches(query) else { continue }
+                guard let entry = takeEntry(row) else { continue }
+                let id = entry.id
                 let key: ID = if section == .ready, let stack = row.stackID, case let .pull(
                     _,
                     registration,
@@ -213,6 +249,10 @@ struct InboxGroup: Identifiable {
                 result[section] = groups
             }
         }
-        return result
+        return Sections(
+            newReviews: newReviews,
+            groups: result,
+            hasRowsBeforeSearch: !ordered.isEmpty,
+        )
     }
 }

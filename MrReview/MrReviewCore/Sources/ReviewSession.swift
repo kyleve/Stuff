@@ -63,6 +63,8 @@ public final class ReviewSession {
     @ObservationIgnored var displayedProgressRevision: UInt64?
     @ObservationIgnored var sendingProgress: UUID?
     public internal(set) var pendingInbox = [InboxRequest]()
+    var openedPulls = [UUID: Set<PullID>]()
+    public internal(set) var supportsOpenReceipts: Bool?
     public internal(set) var inboxIssues = [UUID: String]()
     public internal(set) var recoveredText = [UUID: String]()
     public internal(set) var inboxAccess = UUID()
@@ -248,6 +250,7 @@ public final class ReviewSession {
         inboxAccess = UUID()
         invalidateInbox()
         pendingInbox = []
+        openedPulls = [:]
         inboxIssues = [:]
         recoveredText = [:]
         pendingProgress = []

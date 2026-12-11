@@ -51,7 +51,9 @@ struct InboxItem: View {
     }
 
     @ViewBuilder private var reminders: some View {
-        if [.owner, .ready, .agent, .snoozed].contains(item.section) {
+        if [.owner, .ready, .agent, .snoozed].contains(item.section) || item
+            .newReviewCreatedAt != nil
+        {
             Button(item.due == nil ? "Snooze…" : "Change reminder…", systemSymbol: .clock) {
                 remind(item)
             }.disabled(blocked)

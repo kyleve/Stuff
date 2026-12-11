@@ -46,7 +46,7 @@
                     )
                     InboxRows(
                         sections: InboxGroup.sections(
-                            [current] + InboxExample.rows.filter { $0.id != current.id },
+                            [current] + InboxExample.rows().filter { $0.id != current.id },
                             query: "",
                         ),
                         open: { _, _ in },
