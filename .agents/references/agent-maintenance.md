@@ -29,7 +29,7 @@ The generated marker identifies removable instruction copies. Skill copies must 
 Approved copy migrations commit before external installation. If a later fetch fails, the links remain valid for retry.
 The [tool contract](../../Tools/README.md#agent-guidance-tools) covers validation and rollback.
 
-`mise install` runs `--install` through its postinstall hook. `./ide` also runs it during setup.
+`mise install` runs `--install` through its postinstall hook. `./ide` and the Claude `SessionStart` hook also run it.
 CI sets `MISE_NO_HOOKS=1` because CI does not use agent skills.
 
 `.agents/external-skills.json` pins the **external** skills to a commit.
