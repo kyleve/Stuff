@@ -1,25 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 285" role="img" aria-labelledby="title desc">
-  <title id="title">Two taps and a late permission reply</title>
-  <desc id="desc">On, Off, then the earlier permission reply. The recorder ends Off in both rows. The earlier indicator shows On while the proposed indicator shows Off.</desc>
-  <rect width="580" height="285" rx="14" fill="#faf8f4"/>
-  <text x="20" y="35" font-family="system-ui,sans-serif" font-size="24" font-weight="650" text-anchor="start" fill="#232e37">Recording permission</text>
-  <rect x="20" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
-  <text x="102" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Tap On</text>
-  <rect x="208" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
-  <text x="290" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Tap Off</text>
-  <rect x="396" y="57" width="164" height="46" rx="6" fill="#e8ecf1"/>
-  <text x="478" y="86" font-family="system-ui,sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#232e37">Permission returns</text>
-  <path d="M187 80 h15 m-6 -5 l6 5 -6 5" fill="none" stroke="#51616e" stroke-width="2"/>
-  <path d="M375 80 h15 m-6 -5 l6 5 -6 5" fill="none" stroke="#51616e" stroke-width="2"/>
-  <text x="20" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="start" fill="#232e37">At rest</text>
-  <text x="296" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="middle" fill="#232e37">Recorder</text>
-  <text x="479" y="140" font-family="system-ui,sans-serif" font-size="14" font-weight="650" text-anchor="middle" fill="#232e37">Indicator</text>
-  <rect x="20" y="152" width="540" height="50" rx="6" fill="#ece9e3"/>
-  <text x="31" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#232e37">Earlier behavior</text>
-  <text x="296" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="400" text-anchor="middle" fill="#232e37">Off</text>
-  <text x="479" y="183" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="middle" fill="#232e37">On</text>
-  <rect x="20" y="209" width="540" height="50" rx="6" fill="#e4eee9"/>
-  <text x="31" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#232e37">Proposed behavior</text>
-  <text x="296" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="400" text-anchor="middle" fill="#232e37">Off</text>
-  <text x="479" y="240" font-family="system-ui,sans-serif" font-size="17" font-weight="650" text-anchor="middle" fill="#232e37">Off</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 280" role="img" aria-labelledby="title desc">
+  <title id="title">Two recordings after the same On and Off taps</title>
+  <desc id="desc">In the broken run the recorder starts and stops, then the old start publishes On. In the corrected run the old permission grant is discarded. The recorder ends Off in both. Only the corrected indicator reads Off.</desc>
+  <rect width="580" height="280" rx="14" fill="#faf8f4"/>
+  <g font-family="system-ui,sans-serif" fill="#232e37">
+    <text x="20" y="39" font-size="24" font-weight="650">Tap On, then tap Off</text>
+    <text x="20" y="70" font-size="15">Both runs begin with the recorder off.</text>
+    <text x="30" y="107" font-size="14" font-weight="650">What finishes late?</text>
+    <g font-size="14" font-weight="650" text-anchor="middle">
+      <text x="432" y="107">Recorder</text>
+      <text x="517" y="107">Indicator</text>
+    </g>
+    <rect x="20" y="119" width="540" height="64" rx="6" fill="#eee8e3"/>
+    <text x="30" y="146" font-size="17" font-weight="650">Broken · Start publishes On</text>
+    <text x="30" y="169" font-size="15">The recorder has already stopped.</text>
+    <rect x="20" y="190" width="540" height="64" rx="6" fill="#e4eee9"/>
+    <text x="30" y="217" font-size="17" font-weight="650">Corrected · Permission returns</text>
+    <text x="30" y="240" font-size="15">Off has taken effect. Discard the grant.</text>
+    <g font-size="17" text-anchor="middle">
+      <text x="432" y="157">Off</text>
+      <text x="517" y="157" font-weight="650">On</text>
+      <text x="432" y="228">Off</text>
+      <text x="517" y="228" font-weight="650">Off</text>
+    </g>
+  </g>
 </svg>
