@@ -173,7 +173,7 @@ def options(argv):
     parser.add_argument(
         "--confirm-read",
         action="store_true",
-        help="after switching, confirm an actual paired read to finish",
+        help="record an optional successful paired-device check after switching",
     )
     args = parser.parse_args(argv)
     if not re.fullmatch("[0-9a-f]{40}", args.commit) or not any(
@@ -290,8 +290,7 @@ def release(root, args, public):
         require(not same_home, "The first upgrade needs a separate private home.")
     else:
         require(same_home, "The private registration changed.")
-    # A second invocation with different options must not bypass the paired
-    # read when the service has already advanced to the new API.
+    # Only the release that started a switch can verify and publish it.
     pending = public.parent / "pending-switch"
     if pending.exists():
         require(
@@ -324,7 +323,7 @@ def release(root, args, public):
     if args.phone:
         print(f"Verify the existing public #714 phone build at {PHONE}")
         print(
-            "If missing, request the shared installable label. It can also publish Where on subsequent pushes. This command never edits labels."
+            "The shared installable label publishes new #714 builds and can also publish Where."
         )
     if args.service:
         print(
@@ -339,7 +338,7 @@ def release(root, args, public):
                 "Keep the private home. No reset is automatic. Stop if incompatible or if private work is at risk."
             )
         print(
-            "After switching, open a review on a paired device and confirm it on a second invocation."
+            "After switching, verify readiness and read the installed library automatically."
         )
     if not args.publish:
         if receipt.exists():
@@ -408,14 +407,12 @@ def release(root, args, public):
         )
         require(
             record.get("destination") == installation_identity(),
-            "The switched registration changed. Reconcile the interrupted switch and verify a new paired read.",
+            "The switched registration changed. Reconcile the interrupted switch before publishing.",
         )
-        if not (record.get("confirmed") or args.confirm_read):
-            service.devices(job, api, None, record.get("phone"))
-            raise ValueError(
-                "Service switched. Open a private review on a paired device (phone for a new API). Repeat these arguments with --confirm-read only after it succeeds."
-            )
-        save(receipt, record, confirmed=True)
+        service.check_library(job, api)
+        save(receipt, record, libraryChecked=True)
+        if args.confirm_read:
+            save(receipt, record, confirmed=True)
     source_api(root, args.commit)
     check_phone()
     service.devices(service.job_at(service.JOB), api, args.build, record.get("phone"))

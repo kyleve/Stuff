@@ -8,8 +8,8 @@ Run `./mr-review release` in a clean, trusted Stuff checkout at the exact commit
 | --- | --- | --- |
 | Mac app, unchanged API | `--mac` | Existing [Sparkle signing setup](README.md) and [private hosting](Hosting.md). Supply the team, URL, next Mac build number and notes. |
 | iPhone app, unchanged API | `--phone` | The existing public [PR download](https://kyleve.github.io/Stuff/apps/mrreview/). |
-| Service fix, unchanged API | `--service` | A durable new trusted installation. Verify one paired read after the switch. |
-| New API | All three | Prepare both downloads. Schedule the switch, verify the phone, then offer the Mac update. |
+| Service fix, unchanged API | `--service` | A durable new trusted installation. The command checks readiness and reads the library after the switch. |
+| New API | All three | Prepare both downloads. Verify both downloads and the new service before offering the Mac update. |
 
 For example, to fix just the Mac toolbar, fill in the existing team and URL. Preview with the exact options you intend to publish.
 
@@ -27,16 +27,16 @@ The preview checks local inputs. It builds nothing, contacts no service and writ
 
 1. Prepare a **separate, durable** trusted checkout at the selected commit. Install [renderer dependencies](../../README.md#try-a-local-review) and provision signing if shipping the Mac app. Keep both the current installation and this one available. The new job will run directly from this path. Never advance, rebuild or clean an installation while its job is active.
 2. Preserve private work and verify the recovery copy before switching. For the **first upgrade from 0011**, read [the transition procedure](../Upgrade0013.md) before changing either device. The release command stages artifacts, then stops for that manual audit, fresh home, registration and pairing. It expects the new job to serve the same checkout with the staged binary. Resume the release after installing the new job. Never patch a private home’s API marker by hand.
-3. For a service-only fix, start with `set -- --commit "$sha" --service`. For a new API, append `--service --phone` to the Mac options above. Preview again. When the owner is ready for the switch, run with `--publish`.
+3. For a service-only fix, start with `set -- --commit "$sha" --service`. For a new API, append `--service --phone` to the Mac options above. Preview again. Run with `--publish` after the checks pass.
 4. On later releases the command builds the new executable, saves the old plist privately, stops the old job, waits for its lock, advances a compatible registration if needed, installs the replacement job and starts it. The checkout, private home, routes and access settings stay in place. A failed compatibility check stops the switch. Investigate with the matching tools. No data reset is automatic.
-5. **Verify a real read.** The command pauses with a nonzero exit while it waits for you. Check `./mr-review installed status` and open a private review from an updated device. Use the phone for an API change. If the service is still starting, resume without confirmation first. Once the command requests a paired read and that read succeeds, run `./mr-review release "$@" --publish --confirm-read`. The confirmation applies to that installed job, home and certificate. If any changes, stop and reconcile the switch. Only a confirmed switch can advance the coordinated Sparkle feed.
+5. The command checks the replacement job, registration and API, lists its library through the local control socket, and reads a plan when one is available. A failed check leaves the previous Sparkle feed in place. Correct the failure and repeat the same command. Testing from a paired device also exercises its network connection and credentials and can happen after publication.
 6. Check the laptop update, quit and reopen. The report shows device observations from authenticated requests. A last-seen version can be stale. An unknown device version needs an actual connection to check.
 
 Use `./mr-review installed COMMAND` for local operations after the switch. This runs the CLI selected by the login plist with its checkout and private home. For example, `./mr-review installed devices` reports grants. If your old shell shortcut hardcodes an earlier binary or private home, replace its invocation once with `exec /absolute/path/to/trusted/Stuff/mr-review installed "$@"`. Keep that trusted launcher available. The release command leaves custom scripts alone.
 
 ## Get a phone download
 
-Use #714's ordinary `installable` label only when the owner requests public downloads. It can publish Where too and rebuild on later pushes. Leave the PR at the chosen commit during the switch. If already labeled, retry the existing distribution workflow on main for PR 714. Wait for App Install Site to deploy. Removing the label or closing the PR retires the manifests. Keep the listing active until the required installs are done.
+Keep the ongoing #714 labeled `installable` for the public iPhone channel. It can publish Where too and rebuild on later pushes. Leave the PR at the chosen commit during the switch. If already labeled, retry the existing distribution workflow on main for PR 714. Wait for App Install Site to deploy. Removing the label or closing the PR retires the manifests. Keep the listing active until the required installs are done.
 
 The release command checks the active PR entry, exact source commit, run and attempt, the public installation manifest and the downloaded IPA against GitHub’s size and digest. A retry must match the saved digest. A failed build can leave the previous successful listing visible. If verification fails, correct the publication or select another release before switching. The check cannot prove that a phone is provisioned or that an installation succeeded. Open the listing in Safari on a registered iPhone.
 

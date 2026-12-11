@@ -73,6 +73,8 @@ class Rehearsal(unittest.TestCase):
         fcntl.flock(self.lock, fcntl.LOCK_EX)
         self.events = []
         self.fail_start = False
+        self.plans = [{"series": "Plan", "worktree": "test-worktree"}]
+        self.plan_pages = []
         self.fail_remote_feed = False
         self.missing_signature = False
         identity = {"run": 100, "attempt": 2}
@@ -155,6 +157,11 @@ class Rehearsal(unittest.TestCase):
             self.stamp.write_text(API)
             return ""
         self.assertTrue(self.running)
+        if args[0] == "list":
+            return json.dumps(self.plans)
+        if args[0] == "read":
+            self.assertEqual(args, ("read", "Plan", "--worktree", "test-worktree"))
+            return json.dumps({"content": {"digest": "test", "pages": self.plan_pages}})
         if args[0] == "devices":
             return json.dumps(self.report)
         self.assertEqual(args, ("status",))
@@ -218,14 +225,16 @@ class Rehearsal(unittest.TestCase):
         self.assertIn("comparison unknown", self.log.getvalue())
         self.assertIn("API update required", self.log.getvalue())
 
-    def test_api_change_waits_for_paired_read_and_preserves_home(self):
+    def test_api_change_checks_installed_library_and_preserves_home(self):
         self.stamp.write_text("mr-review-0014")
         with self.assertRaisesRegex(ValueError, "requires --mac"):
             self.invoke(MAC)
         with self.assertRaisesRegex(ValueError, "Switch first"):
             self.invoke(BOTH + ["--confirm-read"])
-        with self.assertRaisesRegex(ValueError, "private review"):
+        self.plan_pages = None
+        with self.assertRaisesRegex(ValueError, "invalid review"):
             self.invoke(BOTH)
+        self.plan_pages = []
         self.assertEqual(self.feed.read_bytes(), self.previous)
         self.assertEqual(self.events, ["bootout", "upgrade", "bootstrap"])
         with self.assertRaisesRegex(ValueError, "pending service switch"):
@@ -237,14 +246,16 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(
             active["ProgramArguments"][1:], self.job["ProgramArguments"][1:]
         )
-        self.invoke(BOTH + ["--confirm-read"])
+        self.invoke(BOTH)
         self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
         self.assertIn("matches selected phone build", self.log.getvalue())
         self.sign.assert_called_once()
 
     def test_confirmed_read_cannot_follow_a_new_registration_after_interruption(self):
-        with self.assertRaisesRegex(ValueError, "private review"):
+        self.plan_pages = None
+        with self.assertRaisesRegex(ValueError, "invalid review"):
             self.invoke(BOTH)
+        self.plan_pages = []
         with patch.object(publish, "activate", side_effect=OSError("interrupted")):
             with self.assertRaises(OSError):
                 self.invoke(BOTH + ["--confirm-read"])
@@ -269,20 +280,36 @@ class Rehearsal(unittest.TestCase):
         (home / "registration/identity.pem").write_bytes(b"fresh identity")
         with (home / "owner.lock").open("wb") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            with self.assertRaisesRegex(ValueError, "private review"):
-                self.invoke(BOTH)
-            self.invoke(BOTH + ["--confirm-read"])
+            self.invoke(BOTH)
         self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
         self.assertEqual(self.stamp.read_text(), "mr-review-0011")
+
+    def test_service_only_accepts_an_empty_plan_catalog(self):
+        self.plans = []
+        self.invoke(["--service"])
+        self.assertEqual(self.events, ["bootout", "bootstrap"])
+
+    def test_service_only_accepts_a_library_paused_for_maintenance(self):
+        self.plans = [{"series": "Paused", "issue": "Paused", "maintenance": True}]
+        self.invoke(["--service"])
+        self.assertEqual(self.events, ["bootout", "bootstrap"])
+
+    def test_unreadable_catalog_can_retry_without_another_restart(self):
+        self.plans = [{"series": "Broken", "issue": "Unreadable"}]
+        with self.assertRaisesRegex(ValueError, "no readable plan"):
+            self.invoke(BOTH)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+        self.plans.append({"series": "Plan", "worktree": "test-worktree"})
+        self.invoke(BOTH)
+        self.assertEqual(self.events, ["bootout", "bootstrap"])
+        self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
 
     def test_interrupted_service_only_retries_bootstrap_without_advancing_api(self):
         self.fail_start = True
         with self.assertRaises(subprocess.CalledProcessError):
             self.invoke(["--service"])
         self.fail_start = False
-        with self.assertRaisesRegex(ValueError, "private review"):
-            self.invoke(["--service"])
-        self.invoke(["--service", "--confirm-read"])
+        self.invoke(["--service"])
         self.assertEqual(self.events, ["bootout", "bootstrap", "bootstrap"])
         self.assertEqual(self.feed.read_bytes(), self.previous)
         self.network.assert_not_called()
@@ -327,8 +354,7 @@ class Rehearsal(unittest.TestCase):
                 self.invoke(["--service"])
             self.assertEqual(self.events, [])
             self.source.side_effect = None
-            with self.assertRaisesRegex(ValueError, "private review"):
-                self.invoke(["--service"])
+            self.invoke(["--service"])
             self.assertEqual(build.call_count, 2)
 
     def test_phone_only_uses_existing_manifest_and_checks_exact_bytes(self):
@@ -367,16 +393,20 @@ class Rehearsal(unittest.TestCase):
             service.replacement(self.job, self.checkout)
 
     def test_mismatched_job_after_prepare_cannot_activate(self):
-        with self.assertRaisesRegex(ValueError, "private review"):
+        self.plan_pages = None
+        with self.assertRaisesRegex(ValueError, "invalid review"):
             self.invoke(BOTH)
+        self.plan_pages = []
         self.plist.write_bytes(plistlib.dumps(self.job))
         with self.assertRaisesRegex(ValueError, "Installed service changed"):
             self.invoke(BOTH + ["--confirm-read"])
         self.assertEqual(self.feed.read_bytes(), self.previous)
 
     def test_tampered_staged_archive_stays_unadvertised(self):
-        with self.assertRaisesRegex(ValueError, "private review"):
+        self.plan_pages = None
+        with self.assertRaisesRegex(ValueError, "invalid review"):
             self.invoke(BOTH)
+        self.plan_pages = []
         (self.public / "MrReview-5.zip").write_bytes(b"bad")
         with self.assertRaisesRegex(ValueError, "Staged files changed"):
             self.invoke(BOTH + ["--confirm-read"])

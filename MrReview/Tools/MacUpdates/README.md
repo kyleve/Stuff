@@ -1,6 +1,6 @@
 # Ship a Mac update
 
-Use the [release command](Release.md) for regular updates on the mini. It can stage a signed download, verify it through the private route and wait for a paired read before changing the feed. Follow the one-time signing instructions below first.
+Use the [release command](Release.md) for regular updates on the mini. It stages a signed download, verifies it through the private route and checks the installed library when the service changes alongside the app. Follow the one-time signing instructions below first.
 
 The mini publishes an Apple Development build for registered Apple silicon Macs on a private tailnet. The first time, download the numbered ZIP from the publisher, verify its SHA-256, quit Mr Review and replace the app in Applications. Keep the existing pairing. Launch the replacement from Applications and choose **Mr Review → Check for Updates…**. Sparkle can check periodically with permission. You choose when to install.
 

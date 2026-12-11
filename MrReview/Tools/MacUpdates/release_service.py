@@ -100,6 +100,27 @@ def ready(job, api):
     )
 
 
+def check_library(job, api):
+    ready(job, api)
+    catalog = json.loads(local(job, "list"))
+    require(
+        isinstance(catalog, list), "The installed service returned an invalid library."
+    )
+    available = [entry for entry in catalog if not entry.get("maintenance")]
+    if not available:
+        return
+    plan = next((entry for entry in available if not entry.get("issue")), None)
+    require(plan, "The installed library has no readable plan. Check service status.")
+    args = ["read", plan["series"]]
+    if plan.get("worktree"):
+        args.extend(["--worktree", plan["worktree"]])
+    content = json.loads(local(job, *args))["content"]
+    require(
+        isinstance(content.get("pages"), list) and content.get("digest"),
+        "The installed service returned an invalid review.",
+    )
+
+
 def devices(job, api, mac_build, phone_build):
     ready(job, api)
     print(f"Installed service {api} from {job['WorkingDirectory']}")
