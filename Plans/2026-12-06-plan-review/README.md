@@ -4,12 +4,13 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**[Phase 08 is in device acceptance](08-visualizations.md#execution-and-verification).** The built-in TLA+/PlusCal viewer compares pinned source and plays recorded executions. On the historical tracking model, the successful run ends with the UI and recorder both Off. The broken run ends with the UI still On. The next feature proposal is [phase 09](09-custom-visualizations.md), starting with a custom figure that uses bundled data.
+**[Phase 08 is in device acceptance](08-visualizations.md#execution-and-verification).** The built-in TLA+/PlusCal viewer compares pinned source and plays recorded executions. On the historical tracking model, the successful run ends with the UI and recorder both Off. The broken run ends with the UI still On. The next step is a [standing demo PR](08a-demo-pr.md) for trying these features together. The next feature proposal is [phase 09](09-custom-visualizations.md), starting with a custom figure that uses bundled data.
 
 **V1 acceptance stays open.** The mini and the installed apps have made the move to API 0013. The owner has read reviews on both Mac and iPhone. The [phone handoff](05a-phone.md), [navigation and accessibility checks](07-ios.md#verify-installation-and-updates), and [installed performance measurements](04f-performance.md#first-visit-results) still need device evidence. Development continues in [#714](https://github.com/kyleve/Stuff/pull/714).
 
 ## Review focus
 
+- [Try the same PR twice](08a-demo-pr.md#give-incremental-review-a-real-second-visit). Would the first read and the follow-up push expose the behavior you want to improve?
 - [Compare the model](08-visualizations.md#read-the-whole-change). Can you tell what changed and open the exact source even without a recorded run?
 - [Watch the late result](08-visualizations.md#watch-a-recorded-run). Can you pause on the final decision and tell why the UI agrees with the recorder in one run and disagrees in the other?
 - [Try the author’s figure](09-custom-visualizations.md#author-once-and-choose-where-it-appears). Can you tell which data the author supplied and what will happen before pressing Run?
@@ -295,9 +296,9 @@ First compare the permission step in the two source revisions without a checker 
 
 ## Execution order
 
-**V1 ends at 07.** Phases 08 and 09 are selected follow-ups. Neither is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
+**V1 ends at 07.** Phases 08, 08a and 09 are selected follow-ups. None is required to ship v1. The [roadmap](ROADMAP.md) preserves six additional review ideas and remote push notifications for later. [Synchronization](SYNC.md) starts with the reader and grows as each phase adds data or actions.
 
-The rows show the v1 delivery order. Work on the two visualization follow-ups can begin against the installed reader while v1 device acceptance continues.
+The rows show the v1 delivery order. The protocol viewer, demo PR and custom figures can progress while v1 device acceptance continues.
 
 | Phase | Deliverable | What you can try |
 | --- | --- | --- |
@@ -316,11 +317,12 @@ The rows show the v1 delivery order. Work on the two visualization follow-ups ca
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
 | 7 | [Finish navigation and delivery](07-ios.md) · executing | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
 | 8 | [Visualize files and folders](08-visualizations.md) · executing · installed acceptance open | Compare a protocol, inspect its cases and play recorded runs. |
+| 8a | [Open a standing demo PR into main](08a-demo-pr.md) · draft | Review one example across plan, code, snapshots and protocol playback, then revisit it after a push. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · draft · v1 follow-up | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
 ### Planning horizon
 
-The owner selected 08 and 09 next. Phase 08 provides the common viewer format and the first comparison. Phase 09 can prepare its example bundle and readable preview alongside it. Running custom code depends on the format from 08 and a successful isolation trial on each platform. Exact diff inputs follow the bundled-data example.
+The owner requested a reusable demo after the phase 08 deployment. [08a](08a-demo-pr.md) exercises the shipped reader, including a second push for incremental review. Phase 08 provides the common viewer format and the first comparison. Phase 09 can prepare its example bundle and readable preview alongside it. Running custom code depends on the format from 08 and a successful isolation trial on each platform. Exact diff inputs follow the bundled-data example.
 
 Keep the v1 acceptance work independent. On the installed Mac and iPhone, resume a review, save an offline comment and reconnect. Reuse that evidence for 03–07 where it covers the same behavior. No phase advances to complete on the strength of the visualization work.
 
@@ -797,6 +799,7 @@ The owner settled three follow-up cases in the same discussion.
 
 ## Change log
 
+- **December 11 · Review the same example after each update.** Added [08a](08a-demo-pr.md) so the owner can try shipped features together and link a reproducible example when iterating on #714.
 - **December 11 · Watch the protocol operate.** The playback controls and successful recording in [08](08-visualizations.md#watch-a-recorded-run) let reviewers learn the current behavior before exploring the failure.
 
 - **December 10 · Make the two viewer proposals implementable.** Use the pinned model in #263 to define the common format, source links and trace evidence. Deliver the custom download example with its own data before exposing selected diff inputs. Keep the installed v1 trial on the schedule.
@@ -877,6 +880,8 @@ The owner settled three follow-up cases in the same discussion.
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
+**Demo PR proposal · December 11.** The owner requested a plan step for a separate demo into `main`. [08a](08a-demo-pr.md) describes the sample, the two review visits and how to reuse the PR. The demo awaits a request to execute. Product work and this proposal stay on #714.
+
 **Phase 08 execution · December 11.** Codex implemented revision 22 on `codex/mr-review`. The [verification record](08-visualizations.md#execution-and-verification) covers both Git revisions of #263, six model cases, a separately recorded successful execution and playback in Catalyst and the iPhone simulator. The owner’s installed Mac and iPhone trial, including VoiceOver, remains open. The [next feature](09-custom-visualizations.md) stays draft.
 
 **Prior planning handoff · December 11.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Then capture and replay the [successful and broken runs](08-visualizations.md#watch-a-recorded-run) under Q-58. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
@@ -912,6 +917,8 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+December 11, 2026 · Reviewed the [standing demo PR](08a-demo-pr.md) against the deployed reader at `ec2167e60`. The readability pass separated one-time author setup from the tour and made both expected playback outcomes explicit. Technical review checked the distinction between proposed and active rules, the need for fresh focus links and checker evidence on each head, and the initial mark required for incremental review. The demo awaits execution.
 
 December 11, 2026 · Reviewed the playback revision against `17a966f28`. The independent readability pass clarified that permission refers to recording. The technical review traced the successful schedule through late rejection and completion in the current model. The existing shorter witness and the bounded pass are recorded separately. Capturing the full successful execution and testing playback on both platforms belong to phase 08.
 
