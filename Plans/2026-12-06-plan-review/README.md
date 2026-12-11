@@ -11,6 +11,7 @@
 ## Review focus
 
 - [Compare the model](08-visualizations.md#read-the-whole-change). Can you tell what changed and open the exact source even without a recorded run?
+- [Watch the late result](08-visualizations.md#watch-a-recorded-run). Can you pause on the final decision and tell why the UI agrees with the recorder in one run and disagrees in the other?
 - [Try the author’s figure](09-custom-visualizations.md#author-once-and-choose-where-it-appears). Can you tell which data the author supplied and what will happen before pressing Run?
 
 - [Keep your place on Mac](07-ios.md#keep-the-diff-in-view). Which columns stay visible as the window narrows?
@@ -281,10 +282,10 @@ A reviewer can learn more from watching two commands finish in the wrong order t
 
 | What I want to understand | How the view gets there |
 | --- | --- |
-| A recurring file type or a folder whose files belong together | Select a built-in viewer with inherited `.mrreview` settings. The first one explains TLA+ and PlusCal protocols, compares changes and steps through available counterexamples. |
+| A recurring file type or a folder whose files belong together | Select a built-in viewer with inherited `.mrreview` settings. The first one explains TLA+ and PlusCal protocols, compares changes and plays recorded executions, including counterexamples. |
 | An explanation specific to this proposal | Bundle HTML, JavaScript and assets with an ordinary readable fallback. Link the figure inline in plan Markdown or the PR body. Optionally offer it beside selected files and folders. |
 
-First compare the permission step in the two source revisions without a checker run. The next deliverable adds trace playback when a matching run is available.
+First compare the permission step in the two source revisions without a checker run. Then play a recorded successful Enable and Disable sequence and the eight-state failure. Pause at the late result to inspect what each protocol does.
 
 ![Illustrative trace viewer using a real eight-state counterexample. A delayed Enable publishes On after Disable has already stopped recording.](illustrations/model-trace.svg)
 
@@ -470,7 +471,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | US-13 | As a returning reviewer I want to pick up on either device, inspect what changed since I finished each file and still find anything I skipped or never read. |
 | US-14 | As a reviewer I want one home screen across plans and PRs so I can tell whose turn it is, act in context or set a reminder and continue on either device. |
 | US-15 | As a reviewer moving between devices I want changes to arrive promptly, interruptions to preserve my work and control over when to resume the other device’s location. |
-| US-16 | As a code reviewer I want to understand a protocol and how it changed across related files, then inspect the source or an actual counterexample. |
+| US-16 | As a code reviewer I want to understand a protocol and how it changed across related files, then watch a recorded execution and inspect the source at a step I choose. |
 | US-17 | As an author I want to illustrate one decision interactively in a plan or PR and place the same explanation beside the relevant changes. |
 | US-18 | As a reviewer or agent I want to leave guidance where it matters so the next agent sees useful leads, respects decisions and can explain what it did even after discussion ends. |
 | US-19 | As a reviewer I want to see where I am in a file and the full review, jump to another passage and spot work I still owe, even behind me. |
@@ -511,7 +512,7 @@ Keep the readable intent and attribution alongside stable event IDs. Machine-loc
 | R-29 | Keep pending writes through disconnection and ordinary restart. Warn before discarding them during a pre-release reset. Reconcile retries, conflicts and actual delivery. Preserve independent comments and newer activity. Require explicit publication and GitHub submission. | 02, 04, 06, 15 | [03](03-discussion.md), [04](04-review.md), [04c](04c-code-discussion.md), [06](06-api.md) |
 | R-30 | Share progress and private unsent drafts. Offer Continue reviewing with the originating device, time and one bookmark per device and review. Pin the comparison and location. Keep presentation local. Preserve concurrent edits and independent active windows. | 06, 13–15 | [03](03-discussion.md), [04c](04c-code-discussion.md)–[04e](04e-inbox.md), [07](07-ios.md) |
 | R-31 | In 08, select built-in file and folder viewers through inherited settings. Share a versioned format and build reusable views with bundled D3 and Dagre. Preserve source, accessibility, comments, review state, access and fallback. | 08, 10, 11, 12, 16 | [08](08-visualizations.md) |
-| R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Step through available counterexamples with source references and state changes. | 16 | [08](08-visualizations.md) |
+| R-32 | Compare TLA+ and PlusCal structures, cases, assumptions and changes across pinned trees. Distinguish expectations from verified run inputs. Play, pause and step through a recorded successful execution and available counterexamples. Show source references and state changes. | 16 | [08](08-visualizations.md) |
 | R-33 | In 09, embed custom HTML and JavaScript bundles inline in plans or PR descriptions and optionally beside selected files or folders. Offer the shared libraries, documented helpers and examples. Preserve exact historical inputs and a readable alternative. | 01, 03, 16, 17 | [09](09-custom-visualizations.md) |
 | R-34 | Keep author execution isolated, explicitly activated, bounded and revocable. Preserve native control of navigation, discussion, publication and review decisions. Use inert fallback wherever isolation is unverified. | 04, 11, 17 | [09](09-custom-visualizations.md) |
 | R-35 | Let reviewers and agents create attributed hints, preferences and requirements at a chosen scope. Preserve origin, changes and placement in Git across resolution, revisions and devices. | 02, 03, 15, 18 | [03](03-discussion.md#leave-guidance) |
@@ -790,7 +791,13 @@ The owner settled three follow-up cases in the same discussion.
 
 **Q-57 · Closed, December 10, 2026 · R-31–34.** The owner selected 08 and 09 for refinement while installed v1 checks remain open. For the first custom figure, the owner chose bundled data. Add exact, separately declared diff inputs afterward. File and folder placement alone gives a figure no access to source.
 
+### Watch the protocol operate
+
+**Q-58 · Closed, December 11, 2026 · R-32.** The owner approved Play/Pause and one recorded successful execution alongside the broken case. In both examples recording permission is granted and Enable is followed by Disable. A reviewer can follow the late result through to its effect on the recorder and UI.
+
 ## Change log
+
+- **December 11 · Watch the protocol operate.** The playback controls and successful recording in [08](08-visualizations.md#watch-a-recorded-run) let reviewers learn the current behavior before exploring the failure.
 
 - **December 10 · Make the two viewer proposals implementable.** Use the pinned model in #263 to define the common format, source links and trace evidence. Deliver the custom download example with its own data before exposing selected diff inputs. Keep the installed v1 trial on the schedule.
 
@@ -870,7 +877,7 @@ The owner settled three follow-up cases in the same discussion.
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Current planning handoff · December 10.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
+**Current planning handoff · December 11.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Then capture and replay the [successful and broken runs](08-visualizations.md#watch-a-recorded-run) under Q-58. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
 
 **Keep the installed checks open.** The 0013 switch happened and both devices have opened a private review. Use the existing pairings for [05a](05a-phone.md), the outstanding [06 recovery checks](06-api.md#evidence-before-moving-on), the [07 hardware checks](07-ios.md#verify-installation-and-updates) and the [04f measurements](04f-performance.md#first-visit-results).
 
@@ -903,6 +910,8 @@ The paired checkout reported twelve revisions and no local threads or guidance a
 - **Tracking** · Keep [STU-368](https://linear.app/kve/issue/STU-368) for plan review, [STU-369](https://linear.app/kve/issue/STU-369) for PR review and [STU-370](https://linear.app/kve/issue/STU-370) and [STU-371](https://linear.app/kve/issue/STU-371) for the post-v1 viewers.
 
 ## Plan review
+
+December 11, 2026 · Reviewed the playback revision against `17a966f28`. The independent readability pass clarified that permission refers to recording. The technical review traced the successful schedule through late rejection and completion in the current model. The existing shorter witness and the bounded pass are recorded separately. Capturing the full successful execution and testing playback on both platforms belong to phase 08.
 
 December 10, 2026 · Reviewed phases 08 and 09 against the reader at `8064a88ac`. The independent readability pass clarified the difference between comparing source and playing a recorded trace, and made the sample download outcome explicit. The technical pass verified the two changed files, six unchanged case configurations and source locations in #263. It identified two missing checks. Open unchanged context read-only, and keep archived figures out of current PR attachments. The revised plan also uses one input inventory for both live and historical figures. Phase 08 is ready for implementation. Phase 09 stays draft while the common format and platform isolation are unverified. No viewer implementation or device acceptance is claimed here.
 
