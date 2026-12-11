@@ -48,7 +48,7 @@ struct PullCodeRow: View {
     @ViewBuilder private var content: some View {
         if row.before?.kind == .header || row.before?.kind == .note {
             Text(verbatim: row.before?.text ?? "").foregroundStyle(.secondary)
-                .font(ReviewFont.footnote.monospaced())
+                .font(style.diff.lineLabel.monospaced())
                 .padding(.vertical, style.diff.lineInset)
         } else if reader.split {
             HStack(alignment: .top, spacing: 0) {

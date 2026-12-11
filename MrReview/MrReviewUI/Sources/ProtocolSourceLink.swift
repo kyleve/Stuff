@@ -7,6 +7,8 @@ struct ProtocolSourceLink: View {
     var repository: String?
     let open: (PullViewerSource) -> Void
 
+    @Environment(\.reviewStyle) private var style
+
     private var diffAvailable: Bool {
         guard let reader, let fileID = source.fileID,
               let index = reader.indices[fileID] else { return false }
@@ -23,7 +25,7 @@ struct ProtocolSourceLink: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(verbatim: source.path).font(ReviewFont.headline)
                     Text(verbatim: "Excerpt · " + location).font(ReviewFont.caption)
-                    Text(verbatim: source.text).font(ReviewFont.callout.monospaced())
+                    Text(verbatim: source.text).font(style.reader.code)
                         .textSelection(.enabled)
                     if let name = reader?.review.repository.name ?? repository,
                        let url = PullReader.sourceURL(

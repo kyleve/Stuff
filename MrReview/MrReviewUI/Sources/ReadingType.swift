@@ -7,6 +7,7 @@ extension MrReviewStylesheet.Reader {
     /// A size choice multiplies the user's Dynamic Type scale only in the document.
     struct ReadingType: Equatable {
         let pointSize: CGFloat
+        let code: Font
         let title: Font
         let heading: Font
         let subheading: Font
@@ -17,12 +18,13 @@ extension MrReviewStylesheet.Reader {
             func points(_ value: CGFloat, _ role: UIFont.TextStyle) -> CGFloat {
                 BScaledDimension.value(value * size.scale, relativeTo: role, category: category)
             }
-            pointSize = points(18, .body)
-            title = .system(size: points(39, .largeTitle), weight: .bold, design: .serif)
-            heading = .system(size: points(26, .title2), weight: .semibold, design: .serif)
-            subheading = .system(size: points(21, .headline), weight: .semibold, design: .serif)
-            blockSpacing = points(19, .body)
-            headingInset = points(16, .body)
+            pointSize = points(16, .body)
+            code = Font.callout.monospaced().scaled(by: 12.0 / 16.0 * size.scale)
+            title = .system(size: points(34, .largeTitle), weight: .bold, design: .serif)
+            heading = .system(size: points(23, .title2), weight: .semibold, design: .serif)
+            subheading = .system(size: points(19, .headline), weight: .semibold, design: .serif)
+            blockSpacing = points(16, .body)
+            headingInset = points(14, .body)
         }
 
         func heading(level: Int) -> Font {

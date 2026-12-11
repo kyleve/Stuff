@@ -204,7 +204,7 @@ struct CodeQuote: View {
     var body: some View {
         if !text.isEmpty {
             MarginQuote(rule: style.discussion.codeRule) {
-                Text(verbatim: text).font(ReviewFont.callout.monospaced()).textSelection(.enabled)
+                Text(verbatim: text).font(style.reader.code).textSelection(.enabled)
             }
         }
     }

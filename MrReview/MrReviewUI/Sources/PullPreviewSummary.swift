@@ -51,7 +51,7 @@ private struct PatchExcerpt: View {
                 // Keep the whole source excerpt selectable, including diff markers.
                 Text(verbatim: patch.lines.map { $0.previewMarker + $0.text }
                     .joined(separator: "\n"))
-                    .font(ReviewFont.body.monospaced()).textSelection(.enabled)
+                    .font(style.reader.code).textSelection(.enabled)
             }
             if prose != nil {
                 Button(showingSource ? "Show formatted" : "Show source") { showingSource.toggle() }

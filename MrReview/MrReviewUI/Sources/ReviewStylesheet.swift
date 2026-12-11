@@ -5,17 +5,17 @@ import SwiftUI
 /// Scale the system text roles so Dynamic Type, Bold Text and platform font
 /// metrics continue to apply. The smallest labels keep an 11-point base.
 enum ReviewFont {
-    static let bodyScale: CGFloat = 15.0 / 17.0
+    static let bodyScale: CGFloat = 14.0 / 17.0
     static let body = Font.body.scaled(by: bodyScale)
     static let headline = Font.headline.scaled(by: bodyScale)
-    static let subheadline = Font.subheadline.scaled(by: 13.0 / 15.0)
-    static let callout = Font.callout.scaled(by: 14.0 / 16.0)
+    static let subheadline = Font.subheadline.scaled(by: 12.0 / 15.0)
+    static let callout = Font.callout.scaled(by: 13.0 / 16.0)
     static let footnote = Font.footnote.scaled(by: 11.0 / 13.0)
     static let caption = Font.caption.scaled(by: 11.0 / 12.0)
-    static let title = Font.title.scaled(by: 26.0 / 28.0)
-    static let title2 = Font.title2.scaled(by: 20.0 / 22.0)
+    static let title = Font.title.scaled(by: 24.0 / 28.0)
+    static let title2 = Font.title2.scaled(by: 19.0 / 22.0)
     static let serifBody = Font.system(.body, design: .serif).scaled(by: bodyScale)
-    static let serifCallout = Font.system(.callout, design: .serif).scaled(by: 14.0 / 16.0)
+    static let serifCallout = Font.system(.callout, design: .serif).scaled(by: 13.0 / 16.0)
     static let serifLargeTitle = Font.system(.largeTitle, design: .serif).scaled(by: 32.0 / 34.0)
 }
 
@@ -46,7 +46,10 @@ struct MrReviewStylesheet: BStylesheet {
         }
 
         var subheading = ReviewFont.headline
-        var code = ReviewFont.callout.monospaced()
+        var code: Font {
+            type.code
+        }
+
         var codeFill = Color(.secondarySystemBackground)
         var radius: CGFloat = 10
         var maxFigureHeight: CGFloat = 470
@@ -165,7 +168,8 @@ struct MrReviewStylesheet: BStylesheet {
         var plus = Color(red: 0.10, green: 0.41, blue: 0.23)
         var minus = Color(red: 0.62, green: 0.21, blue: 0.18)
         var fileSpacing: CGFloat = 26
-        var lineInset: CGFloat = 5
+        var lineInset: CGFloat = 3
+        var lineLabel = ReviewFont.footnote
         var gutter: CGFloat = 48
         var lineNumberTargetHeight: CGFloat = 18
         var margin: CGFloat = 14
@@ -187,6 +191,7 @@ struct MrReviewStylesheet: BStylesheet {
         mark.inset = theme.markInset
         let traits = context.traits
         reader.type = .init(size: theme.size, category: traits.contentSizeCategory)
+        diff.lineLabel = ReviewFont.footnote.scaled(by: max(10.0 / 11.0, theme.size.scale))
         strip.distinguishReviewed = traits.accessibility.shouldDifferentiateWithoutColor
         launch.largeTitle = .system(
             size: BScaledDimension
@@ -229,9 +234,12 @@ struct MrReviewStylesheet: BStylesheet {
             columns.wideNavigator = 390
             diff.minimumSplitWidth = .infinity
             diff.gutter = 84
+            diff.lineInset = 5
             reader.inset = 13
             mark.inset = min(mark.inset, 9)
         }
+        // Keep long line numbers on one line as the reader's text grows.
+        diff.gutter *= max(1, theme.size.scale)
         reader.animateNavigation = !traits.accessibility.isReduceMotionEnabled
     }
 }

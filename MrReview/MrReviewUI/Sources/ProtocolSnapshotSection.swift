@@ -8,13 +8,15 @@ struct ProtocolSnapshotSection: View {
     let choose: (PullViewerSource) -> Void
     let play: (ProtocolRun, String) -> Void
 
+    @Environment(\.reviewStyle) private var style
+
     var body: some View {
         Section((side == .old ? "Before · " : "After · ") + String(snapshot.revision.prefix(8))) {
             DisclosureGroup("Protocol · \(snapshot.nodes.count) items") {
                 ForEach(snapshot.nodes, id: \.id) { node in
                     DisclosureGroup(node.name) {
                         Text(verbatim: node.kind).font(ReviewFont.caption)
-                        Text(verbatim: node.detail).font(ReviewFont.callout.monospaced())
+                        Text(verbatim: node.detail).font(style.reader.code)
                         if !node.reads
                             .isEmpty
                         {
@@ -33,7 +35,7 @@ struct ProtocolSnapshotSection: View {
                 ForEach(snapshot.cases, id: \.name) { item in
                     DisclosureGroup(item.name) {
                         Text(verbatim: "Expected · " + item.expectation)
-                        Text(verbatim: item.settings).font(ReviewFont.callout.monospaced())
+                        Text(verbatim: item.settings).font(style.reader.code)
                         if let id = item.sourceID {
                             sourceButton(id)
                         }

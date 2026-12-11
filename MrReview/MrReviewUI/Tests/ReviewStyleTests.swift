@@ -127,6 +127,55 @@ struct ReviewStyleTests {
         }
     }
 
+    @Test func readingSizeAndDynamicTypeReflowMountedDiffCode() throws {
+        let name = UUID().uuidString
+        let store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let example = PullRuleExample()
+        let source = #""dependencies": ["MrReviewAPI", "MrReviewCore", "BroadwayCore", "BroadwayUI"]"#
+        let patch = PullPatch(file: example.file, lines: [
+            .init(kind: .addition, old: nil, new: 9, text: source),
+        ], issue: nil)
+        let reader = PullReader(example.review)
+        reader.display(patch)
+        let probe = Probe()
+        func content(_ size: DynamicTypeSize) -> some View {
+            PullDocumentRows(reader: reader, patch: { _, _ in patch }, image: { _, _ in Data() })
+                .frame(width: 320)
+                .background(ProbeView(probe: probe))
+                .modifier(ReadingPreferences())
+                .defaultAppStorage(store)
+                .dynamicTypeSize(size)
+        }
+        let host = UIHostingController(rootView: content(.large))
+        try show(host) { _ in
+            reader.go(reader.destination(example.file.id, side: .new, lines: 9 ... 9))
+            let position = PullPosition(file: example.file.id, side: .new, line: 9)
+            @MainActor func codeHeight() -> CGFloat {
+                let cell = hostedAccessibilityObjects(in: host.view)
+                    .compactMap { $0 as? PullCollection.Cell }
+                    .first { $0.version?.row == position }
+                guard let cell else { return 0 }
+                return hostedAccessibilityObjects(in: cell)
+                    .first { $0.accessibilityLabel == source }?.accessibilityFrame.height ?? 0
+            }
+            try waitFor { probe.size != nil && codeHeight() > 0 }
+            let standard = codeHeight()
+            let size = try #require(probe.size)
+            size.wrappedValue = .smaller
+            try waitFor {
+                let smaller = codeHeight()
+                return smaller > 0 && smaller < standard
+            }
+            size.wrappedValue = .largest
+            try waitFor { codeHeight() > standard }
+            let largest = codeHeight()
+            host.rootView = content(.xxxLarge)
+            try waitFor { codeHeight() > largest }
+            #expect(reader.codeAnchor(example.file, side: .new, lines: 9 ... 9)?.quote == source)
+        }
+    }
+
     @Test func styledSelectionSurvivesWrappingAndMapsBackThroughMarkdown() throws {
         let source = "A long introduction 🪴 with **two repeated words** and [a link](other.md)."
         let mapping = ProseMapping(source)

@@ -137,10 +137,11 @@ struct PullNavigationPerformanceTests {
             defer { host.view.removeFromSuperview() }
 
             let files = fixture.review.diff.files
+            let openingLine = PullPosition(file: files[0].id, side: .new, line: 1)
             try await measure("open", from: start, reader: reader) {
-                reader.top != nil && reader.section(files[0].id)?.patch != nil
+                reader.top != nil && reader.isVisible(openingLine)
             }
-            // Move past the summary, then advance through the first patch.
+            // Move from the summary through the first patch and into the next file.
             // The wide scroll view belongs to the diff. The file list is narrower.
             let scroll = try #require(diffScroll(in: host.view, widerThan: columns.navigatorWidth))
             for step in 1 ... 6 {
@@ -152,7 +153,13 @@ struct PullNavigationPerformanceTests {
                 )
                 try await measure("scroll \(step)", from: start, reader: reader) {
                     guard let top = reader.top else { return false }
-                    return top.file == files[0].id && top.line != nil && top != before
+                    // Compact rows can put the next file header at the top.
+                    // Compare source order across that boundary as well.
+                    let positions = [PullPosition(file: "")] +
+                        reader.sections.prefix(2).flatMap(\.entries).map(\.id)
+                    guard let old = positions.firstIndex(of: before),
+                          let new = positions.firstIndex(of: top) else { return false }
+                    return new > old
                 }
             }
             for index in [farFile, 20, farFile] {

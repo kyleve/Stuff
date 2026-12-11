@@ -10,6 +10,8 @@ struct ProtocolSourcePair: View {
     let open: (PullViewerSource) -> Void
     @Environment(\.horizontalSizeClass) private var size
 
+    @Environment(\.reviewStyle) private var style
+
     var body: some View {
         if compare, size == .regular,
            let pair = manifest.changes
@@ -33,7 +35,7 @@ struct ProtocolSourcePair: View {
     private func column(_ source: PullViewerSource) -> some View {
         VStack(alignment: .leading) {
             Text(source.side == .old ? "Before" : "After").font(ReviewFont.headline)
-            Text(verbatim: source.text).font(ReviewFont.footnote.monospaced()).lineLimit(6)
+            Text(verbatim: source.text).font(style.reader.code).lineLimit(6)
             ProtocolSourceLink(source: source, reader: reader, open: open)
                 .buttonStyle(.borderless)
         }
