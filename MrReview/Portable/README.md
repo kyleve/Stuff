@@ -111,3 +111,11 @@ Build `swift build --package-path MrReview/Portable --product mr-review-check` f
 `PullDescription` reads top-level Plan and Review focus sections. The service supplies a pinned comparison and bounded source reads. Only exact paths and verified source coordinates produce placements. At most 64 targets are inspected and long reasons are abbreviated. The reader keeps the full description. `PlanLibrary.proposal` verifies local named content and returns the inventory digest for separate publication verification.
 
 See [Review rules](ReviewRules.md) for the supported settings, limits and examples.
+
+## Built-in file and folder viewers
+
+`ProtocolViewers.discover` evaluates the pinned base settings on both sides of every changed path. Folders include their own settings. A closer declaration replaces an inherited visualization by name, and `enabled = false` disables it. Repeated matches for one target and viewer produce one entry. Temporary protocol mappings allow an explicit preview of older PRs. The [repository settings](../../.mrreview/review.toml) show both supported target kinds.
+
+The host passes an installed registry and a bounded reader for regular Git blobs. The TLA+ reader follows a model manifest’s module and configurations, reads its explanation, and recognizes local EXTENDS dependencies. Its outline links declarations, PlusCal labels and actions to the original lines. Parameterized imports and unsupported syntax remain available in source. A similarly named raw action and PlusCal step are a candidate correspondence marked uncertain. The case settings describe what to check. Only a separately recorded run supplies an execution.
+
+A target may inspect up to 128 input paths per side, with a 256 KiB per-file limit and 2 MiB of text per side. Excerpts retain their actual line range. The host must bound reads before returning bytes and distinguish an absent path from a prohibited or failed read.

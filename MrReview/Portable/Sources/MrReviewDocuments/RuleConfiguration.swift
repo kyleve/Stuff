@@ -10,6 +10,19 @@ struct RuleConfiguration {
         let content: RulePattern?
     }
 
+    struct Viewer {
+        let name: String
+        let line: Int
+        let selector: ViewerSelector?
+    }
+
+    struct ViewerSelector {
+        let kind: PullViewerKind
+        let path: RulePattern
+        let viewer: String
+    }
+
+    let viewers: [Viewer]
     let rules: [Rule]
 
     init(path: String, data: Data, budget: RuleBudget) throws {
@@ -19,6 +32,8 @@ struct RuleConfiguration {
         var table = Table()
         var names = Set<String>()
         var result = [Rule]()
+        var visualizations = [Viewer]()
+        var viewerNames = Set<String>()
         var tables = [Table]()
         for (offset, bytes) in data.split(separator: 10, omittingEmptySubsequences: false)
             .enumerated()
@@ -41,17 +56,46 @@ struct RuleConfiguration {
                 }
                 if scanner.eat("[[") {
                     scanner.space()
-                    guard scanner.eat("rules") else { throw RuleFailure("Expected [[rules]].") }
+                    let visualization = scanner.eat("visualizations")
+                    guard visualization || scanner.eat("rules")
+                    else { throw RuleFailure("Expected [[rules]] or [[visualizations]].") }
                     scanner.space()
                     guard scanner.eat("]]") else { throw RuleFailure("Expected [[rules]].") }
                     try scanner.finish()
                     tables.append(table)
                     guard tables.count <= 256 else { throw RuleFailure("More than 256 rules.") }
-                    table = Table(header: line)
+                    table = Table(header: line, visualization: visualization)
                 } else {
                     let key = try scanner.key()
                     guard table.keys.insert(key).inserted
                     else { throw RuleFailure("Repeated \(key).") }
+                    if table.visualization {
+                        switch key {
+                            case "name": table.name = try scanner.string()
+                            case "path": table.path = try RulePattern(
+                                    scanner.string(),
+                                    budget: budget,
+                                )
+                            case "viewer": table.viewer = try scanner.string()
+                            case "target":
+                                guard let kind = try PullViewerKind(rawValue: scanner.string())
+                                else {
+                                    throw RuleFailure("Expected a file or folder target.")
+                                }
+                                table.kind = kind
+                            case "enabled":
+                                if scanner.eat("false") {
+                                    table.enabled = false
+                                } else if scanner.eat("true") {
+                                    table.enabled = true
+                                } else {
+                                    throw RuleFailure("Expected true or false.")
+                                }
+                            default: throw RuleFailure("Unsupported visualization field \(key).")
+                        }
+                        try scanner.finish()
+                        continue
+                    }
                     switch (table.header != nil, key) {
                         case (false, "version"):
                             guard scanner.eat("1")
@@ -91,19 +135,26 @@ struct RuleConfiguration {
         tables.append(table)
         for table in tables {
             do {
-                if let rule = try table.rule(path: path, names: &names) {
+                if table.visualization {
+                    try visualizations.append(table.viewerRule(names: &viewerNames))
+                } else if let rule = try table.rule(path: path, names: &names) {
                     result.append(rule)
                 }
             } catch {
                 throw RuleFailure("\(path):\(table.header ?? 1) \(error)")
             }
         }
+        viewers = visualizations
         rules = result
     }
 }
 
 private struct Table {
     var header: Int?
+    var visualization = false
+    var enabled = true
+    var kind: PullViewerKind?
+    var viewer: String?
     var keys = Set<String>()
     var level: PullCriticality?
     var levelLine = 1
@@ -111,6 +162,24 @@ private struct Table {
     var reason: String?
     var path: RulePattern?
     var content: RulePattern?
+
+    func viewerRule(names: inout Set<String>) throws -> RuleConfiguration.Viewer {
+        guard let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              name.utf8.count <= 256, names.insert(name).inserted
+        else {
+            throw RuleFailure("Each visualization needs a distinct name of up to 256 bytes.")
+        }
+        let selector: RuleConfiguration.ViewerSelector?
+        if enabled {
+            guard let viewer, !viewer.isEmpty, viewer.utf8.count <= 80, let path, let kind else {
+                throw RuleFailure("A visualization needs a viewer, path and file or folder target.")
+            }
+            selector = .init(kind: kind, path: path, viewer: viewer)
+        } else {
+            selector = nil
+        }
+        return .init(name: name, line: header ?? 1, selector: selector)
+    }
 
     func rule(path config: String, names: inout Set<String>) throws -> RuleConfiguration.Rule? {
         if header != nil {
