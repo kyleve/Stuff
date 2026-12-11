@@ -1,6 +1,6 @@
 # 08a — Give Mr Review a standing demo PR
 
-- **Status** draft
+- **Status** executing
 - **Builds on** the [PR reader](04a-pr-reader.md), [plan discussion](03-discussion.md), [whole-file progress](04d-incremental-review.md) and [built-in protocol viewer](08-visualizations.md).
 - **Tracking** [PR review](https://linear.app/kve/issue/STU-369) and [protocol visualizations](https://linear.app/kve/issue/STU-370)
 
@@ -38,4 +38,6 @@ After each push, update the PR’s **Review focus** links to matching lines on i
 
 A reviewer can start from Home or the PR link, follow the tour without finding another PR, and describe a UI issue with a link another reviewer can reopen. Record what worked on Mac and iPhone, any setup an optional stop needs and any missing coverage. Keep the main tour short. Add optional stops for returning via a bookmark, snoozing a reminder, and asking the mini’s CLI to explain a folded edit. Link an existing stack for stack navigation. Add the [custom figure](09-custom-visualizations.md) to this same tour when phase 09 ships. Use the demo to collect evidence for the [device trials](05a-phone.md) where the checks match.
 
-**Resume point · December 11, 2026.** The owner requested this planning step. Execution begins with choosing the example files on current `main` and opening the draft demo PR.
+**Resume point · December 11, 2026.** Visit A is live in the [standing demo #715](https://github.com/kyleve/Stuff/pull/715) at [c63ea385d](https://github.com/kyleve/Stuff/commit/c63ea385d05aaa25476a070e18b0f7fd1bff0a2e). The mini resolved both code focus links and the registered plan. Both snapshot versions load. The model viewer has a successful late-permission witness and the counterexample in which a late start publishes On after the recorder stops.
+
+The owner can now mark the replay and dark Paused snapshot, then open the model README and leave it unfinished. After those marks sync, edit the replay and README on the same branch, update the focus links, capture and import evidence for that head, and verify Resume on the owner’s devices. Preserve the first comparison. The PR description contains the tour. The private app links were shared in chat. Physical Mac/iPhone interaction and the return visit are still open.

@@ -317,7 +317,7 @@ The rows show the v1 delivery order. The protocol viewer, demo PR and custom fig
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
 | 7 | [Finish navigation and delivery](07-ios.md) · executing | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
 | 8 | [Visualize files and folders](08-visualizations.md) · executing · installed acceptance open | Compare a protocol, inspect its cases and play recorded runs. |
-| 8a | [Open a standing demo PR into main](08a-demo-pr.md) · draft | Review one example across plan, code, snapshots and protocol playback, then revisit it after a push. |
+| 8a | [Open a standing demo PR into main](08a-demo-pr.md) · executing | Review one example across plan, code, snapshots and protocol playback, then revisit it after a push. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · draft · v1 follow-up | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
 ### Planning horizon
@@ -879,6 +879,8 @@ The owner settled three follow-up cases in the same discussion.
 ## Planning checkpoint
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
+
+**Demo execution · December 11.** Visit A is live in the [standing demo #715](https://github.com/kyleve/Stuff/pull/715) at [c63ea385d](https://github.com/kyleve/Stuff/commit/c63ea385d05aaa25476a070e18b0f7fd1bff0a2e). The mini resolved both code focus links and the registered plan. Both snapshot versions load. The model viewer has a successful late-permission witness and the counterexample in which a late start publishes On after the recorder stops. The owner can now mark the replay and dark Paused snapshot, then open the model README and leave it unfinished. After those marks sync, edit the replay and README on the same branch, update the focus links, capture and import evidence for that head, and verify Resume on the owner’s devices. Preserve the first comparison. [Phase 08a](08a-demo-pr.md) stays in execution through the return visit.
 
 **Demo PR proposal · December 11.** The owner requested a plan step for a separate demo into `main`. [08a](08a-demo-pr.md) describes the sample, the two review visits and how to reuse the PR. The demo awaits a request to execute. Product work and this proposal stay on #714.
 
