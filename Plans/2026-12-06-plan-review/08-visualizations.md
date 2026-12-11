@@ -1,6 +1,6 @@
 # 08 — Visualize a file or folder, starting with TLA+ and PlusCal
 
-- **Status** ready
+- **Status** executing
 - **Builds on** the implemented [PR reader](04a-pr-reader.md), [repository rules](04b-diff-rules.md) and [source navigation](07-ios.md). The read-only viewer can be built alongside the [installed device trial](05a-phone.md). Its delivery leaves the v1 acceptance checks open.
 - **Shared context** [Visualizations after v1](README.md#visualizations-after-v1), [Q-23 and Q-25](README.md#visualization-decisions) and [STU-370](https://linear.app/kve/issue/STU-370)
 
@@ -128,8 +128,20 @@ Use the [measured fixture](README.md#evidence-for-the-first-viewer) to distingui
 - Switch sides in the #263 comparison at a fixed viewport size. Check that matched nodes stay put and source links identify the correct side. Separately step through the eight-state example and check that highlights and variable changes follow the selection wherever a mapping exists. Repeat from an authorized cache without fetching scripts.
 - Use a tiny second test reader, such as a JSON key comparison, to prove discovery, transport, fallback and source selection are reusable without adding a second product viewer. Test an unavailable viewer in a matching build, offline use, revoked access, focus, folds, draft preservation, handoff and VoiceOver. Verify opening a view makes no review writes.
 
+## Execution and verification
+
+December 11, 2026 · Phase 08 implements the built-in protocol viewer on [#714](https://github.com/kyleve/Stuff/pull/714). It reads both Git trees before any checker run. Select a changed step to compare its sources. A historical rewrite from a TLA+ operator to a PlusCal label can have an uncertain match. The reader labels that uncertainty and shows both definitions.
+
+**Try it in a review.** Open a PR that changes a model under `Where/Specifications`. In **Files → Folder views**, choose the model folder. If the PR's base predates the [committed rules](../../.mrreview/review.toml), open **Preview head rules → Enable protocol views for this PR** first. Select a step or case. Changed PR source can take you to the diff. Unchanged case files open as read-only excerpts. When reviewing changes since a whole-file mark, choose its recorded baseline. A folder can offer several baselines if its files were reviewed at different times. [Personal comparison checks](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PersonalViewerTests.swift)
+
+**Evidence from #263.** The [historical comparison](https://github.com/kyleve/Stuff/pull/263/files) used `4a3b56bee` and `3f22b9e02`. Only the module and manifest changed in TrackingReconciliation. The viewer recovered all six case configurations on both sides, including the unchanged `Broken.cfg`. The permission step linked to raw TLA+ at line 105 and PlusCal at line 109. [Pinned Git integration check](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PullViewerServiceTests.swift)
+
+TLC reproduced four bounded passes and the two expected violations on both revisions. On the new revision, **broken** ends at state 8 with the UI showing On and recording Off. **stale-reachability** ends at state 4 on the rejection itself. A separate **current-witness** recording follows the rejection through state 6, when both commands have finished and the UI and recorder agree on Off. To reproduce it, run the pinned checker command on the mini and explicitly import its receipt for the chosen side. [Capture and import instructions](../../MrReview/Tools/README.md#record-a-protocol-execution) · [Receipt checks](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PullEvidenceTests.swift) · [Case bounds and historical counts](README.md#evidence-for-the-first-viewer)
+
+The iPhone 17 simulator restored the broken trace at state 8 and the successful trace at state 6. In each case the bundled WebKit graph highlighted the action recorded by TLC. Mac Catalyst rendered the same model and selected `CurrentPermissionComplete`. Play, Pause and resume reached the final states of both recordings. The successful run ended with `published` and `ingestorActive` both false. In the broken case only `published` became true. Replay returned each recording to state 1. [Playback and WebKit tests](../../MrReview/MrReviewUI/Tests/ProtocolViewerTests.swift)
+
+`./test MrReviewHostTests` exercised 15 API, 77 portable and 149 service tests against the pinned Git and checker fixtures. The combined iPhone app, Core and UI run passed 247 tests, including offline reads, revoked access, restoration and project-root source mapping. Both the recorded-state and About snapshot assertions passed on iPhone. The checker and capture suites passed 18 Python tests.
+
 ## Resume point
 
-December 10, 2026 · The owner selected 08 and 09 as the next work while the installed 05a/07 trials remain open. Inspection of the two pinned commits confirms that only the module and manifest changed in the example folder. The current reader can open diff source on either side. It still needs pinned context outside the patch and a visualization destination. The historical checker evidence illustrates the intended trace. No viewer, parser or evidence importer has shipped. Start implementation with viewer discovery and the comparison that needs no checker evidence.
-
-December 11, 2026 · The owner approved Play/Pause and a recorded successful run. The existing rejection witness ends before both commands settle. Capture the complete example during the evidence-export step.
+The owner’s installed Mac and iPhone trial is open. Use a matching app and mini build, open a model, follow a changed step to its source, pause and resume a recorded execution, then reopen it offline. Check VoiceOver navigation and return to the diff with any draft intact. The source comparison works before importing a run. Record the installed results here before closing phase 08. [Phase 09](09-custom-visualizations.md) remains a separate draft for author-supplied figures.

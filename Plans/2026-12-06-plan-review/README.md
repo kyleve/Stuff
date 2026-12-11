@@ -4,7 +4,7 @@
 
 **Mr Review** brings plans and pull requests together in one iOS app that also runs on macOS through Mac Catalyst. A small API on the Mac mini reads the checkout and handles review operations. Both installations use native Liquid Glass controls. Once there is a PR, use it as the shared place to read the code, revisit the proposal and find outstanding questions. The plan remains available on its own.
 
-**Next feature work · [Built-in protocol views](08-visualizations.md) and [custom figures](09-custom-visualizations.md).** Start by opening the model from PR #263 and following a changed step back to its source. The first custom figure uses data shipped with the figure. A later step adds named inputs from the actual diff.
+**[Phase 08 is in device acceptance](08-visualizations.md#execution-and-verification).** The built-in TLA+/PlusCal viewer compares pinned source and plays recorded executions. On the historical tracking model, the successful run ends with the UI and recorder both Off. The broken run ends with the UI still On. The next feature proposal is [phase 09](09-custom-visualizations.md), starting with a custom figure that uses bundled data.
 
 **V1 acceptance stays open.** The mini and the installed apps have made the move to API 0013. The owner has read reviews on both Mac and iPhone. The [phone handoff](05a-phone.md), [navigation and accessibility checks](07-ios.md#verify-installation-and-updates), and [installed performance measurements](04f-performance.md#first-visit-results) still need device evidence. Development continues in [#714](https://github.com/kyleve/Stuff/pull/714).
 
@@ -315,7 +315,7 @@ The rows show the v1 delivery order. Work on the two visualization follow-ups ca
 | 6 | [Ship updates and keep pairing](06-api.md) · executing | Update one app independently. Coordinate both downloads when the API changes. |
 | 5a | [Continue on iPhone](05a-phone.md) · outline | Use the 06 pairing to verify the full inbox, PR review and handoff away from home. |
 | 7 | [Finish navigation and delivery](07-ios.md) · executing | Follow a link into the right window, navigate from the keyboard and move straight to the next remaining file. Check the Mac and iPhone on hardware and iPad layouts in the simulator. |
-| 8 | [Visualize files and folders](08-visualizations.md) · ready · v1 follow-up | Compare a protocol, inspect its cases and step through a recorded failure. |
+| 8 | [Visualize files and folders](08-visualizations.md) · executing · installed acceptance open | Compare a protocol, inspect its cases and play recorded runs. |
 | 9 | [Embed custom visualizations](09-custom-visualizations.md) · draft · v1 follow-up | Open a bundled interactive figure in a plan, a PR description or a selected diff location. |
 
 ### Planning horizon
@@ -596,7 +596,7 @@ On December 6, 2026 we ran `./tla-check TrackingReconciliation` at `ffc3d62ab`. 
 | current-repeated | Passed within bounds | 96 / 56 / 12 |
 | current-reversed | Passed within bounds | 17 / 12 / 8 |
 
-The [checker](../../Tools/tla_check.py) keeps its generated module, summary and logs in ignored run storage. The illustration uses selected values from the actual difference trace. Reproduce it with the command above. [08](08-visualizations.md#step-through-a-counterexample) describes the missing provenance and translation mapping needed for automatic display.
+The [checker](../../Tools/tla_check.py) keeps its generated module, summary and logs in ignored run storage. The illustration uses selected values from the actual difference trace. [Phase 08](08-visualizations.md#execution-and-verification) reran both revisions, imported their receipts and reproduced the graph and recorded states in the app.
 
 ### Where’s app structure
 
@@ -877,7 +877,9 @@ The owner settled three follow-up cases in the same discussion.
 
 **Continue in the [single Mr Review PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fmr-review).** Append commits to `codex/mr-review` for this experiment, including plan changes. Keep the paired discussion checkout on its existing branch and mirror plan changes there without committing them. Treat the stack links below as history.
 
-**Current planning handoff · December 11.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Then capture and replay the [successful and broken runs](08-visualizations.md#watch-a-recorded-run) under Q-58. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
+**Phase 08 execution · December 11.** Codex implemented revision 22 on `codex/mr-review`. The [verification record](08-visualizations.md#execution-and-verification) covers both Git revisions of #263, six model cases, a separately recorded successful execution and playback in Catalyst and the iPhone simulator. The owner’s installed Mac and iPhone trial, including VoiceOver, remains open. The [next feature](09-custom-visualizations.md) stays draft.
+
+**Prior planning handoff · December 11.** The owner asked what it takes to implement 08 and 09. Codex owns the proposal, review and handoff on `codex/mr-review`. Start with a read-only comparison of the two #263 trees. Then capture and replay the [successful and broken runs](08-visualizations.md#watch-a-recorded-run) under Q-58. Use the resulting format for the custom interruption example. [Q-57](#inputs-for-the-first-custom-figure) fixes its initial data scope. No viewer or isolation trial has shipped in this planning pass.
 
 **Keep the installed checks open.** The 0013 switch happened and both devices have opened a private review. Use the existing pairings for [05a](05a-phone.md), the outstanding [06 recovery checks](06-api.md#evidence-before-moving-on), the [07 hardware checks](07-ios.md#verify-installation-and-updates) and the [04f measurements](04f-performance.md#first-visit-results).
 
