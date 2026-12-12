@@ -8,6 +8,7 @@ struct ChangeStop: Equatable {
     let start: Double
     let side: PullSide
     let line: Int
+    var blockID: String?
 
     static func stops(in rows: [PullRow], patchCount: Int) -> [Self] {
         var result = [Self]()
@@ -35,11 +36,50 @@ extension [ChangeStop] {
     }
 }
 
+/// Read uses the same section boundaries as a plan page. Index the source
+/// once so moving the top block doesn't rescan the document for headings.
+struct DocumentPositions {
+    let stops: [ChangeStop]
+    let ticks: [Double]
+    private var byBlock = [String: (section: Int, fraction: Double)]()
+
+    init(_ page: ReviewDocument, side: PullSide) {
+        let plan = PlanMap([page])
+        var sections = [ChangeStop]()
+        for block in page.blocks {
+            let passage = Passage(page: page.id, block: block.id)
+            guard let location = plan.location(passage) else { continue }
+            let number = location.index + 1
+            let start = plan.map.location(location.index, fraction: location.fraction)
+            byBlock[block.id] = (number, start)
+            if location.fraction == 0 {
+                sections.append(.init(
+                    hunk: number,
+                    start: start,
+                    side: side,
+                    line: block.line,
+                    blockID: block.id,
+                ))
+            }
+        }
+        stops = sections
+        ticks = sections.dropFirst().map(\.start)
+    }
+
+    func location(_ position: PullPosition?) -> (section: Int, fraction: Double)? {
+        guard let block = position?.blockID else { return nil }
+        return byBlock[block]
+    }
+}
+
 extension PullReader {
     private var changePosition: (index: Int, hunk: Int?)? {
         // A second key can arrive before the first jump reaches the viewport.
         guard let position = scroll?.position ?? top,
               let index = indices[position.file] else { return nil }
+        if readsDocument(position.file) {
+            return (index, sections[index].documentPositions?.location(position)?.section)
+        }
         let projection = section(position.file)?.projection
         let hunk = projection?.byID[position].flatMap { projection?.rows[$0].hunk }
         return (index, hunk)
@@ -48,9 +88,23 @@ extension PullReader {
     private func nextStop(_ direction: Int) -> (index: Int, stop: ChangeStop?)? {
         let files = review.diff.files
         guard !files.isEmpty else { return nil }
-        guard let here = changePosition else { return direction > 0 ? (0, nil) : nil }
+        func adjacent(to index: Int) -> (index: Int, stop: ChangeStop?)? {
+            var next = index + direction
+            while files.indices.contains(next) {
+                if !hidesArchive(files[next].id) {
+                    return (next, nil)
+                }
+                next += direction
+            }
+            return nil
+        }
+        guard let here = changePosition else { return direction > 0 ? adjacent(to: -1) : nil }
         let file = files[here.index]
-        let stops = section(file.id)?.projection?.changes ?? []
+        guard !hidesArchive(file.id) else { return adjacent(to: here.index) }
+        let section = sections[here.index]
+        let reading = readsDocument(file.id)
+        let stops = reading ? section.documentPositions?.stops ?? [] : section.projection?
+            .changes ?? []
         if let hunk = here.hunk {
             let next = direction > 0 ? stops.first { $0.hunk > hunk } : stops
                 .last { $0.hunk < hunk }
@@ -58,12 +112,11 @@ extension PullReader {
                 return (here.index, next)
             }
         } else if direction > 0, !file.isImage,
-                  !stops.isEmpty || section(file.id)?.patch == nil
+                  !stops.isEmpty || (!reading && section.patch == nil)
         {
             return (here.index, stops.first)
         }
-        let index = here.index + direction
-        return files.indices.contains(index) ? (index, nil) : nil
+        return adjacent(to: here.index)
     }
 
     func canStep(_ direction: Int) -> Bool {
@@ -75,7 +128,8 @@ extension PullReader {
         patch: @MainActor (String, Int) async throws -> PullPatch,
     ) async {
         guard let next = nextStop(direction) else { return }
-        await move(to: review.diff.files[next.index], patch: patch) { changes in
+        let fraction = next.stop?.start ?? (direction > 0 ? 0 : 1)
+        await move(to: review.diff.files[next.index], fraction: fraction, patch: patch) { changes in
             next.stop ?? (direction > 0 ? changes.first : changes.last)
         }
     }
@@ -90,15 +144,24 @@ extension PullReader {
             go(destination(file))
             return
         }
-        await move(to: review.diff.files[index], patch: patch) { $0.change(at: fraction) }
+        await move(to: review.diff.files[index], fraction: fraction, patch: patch) {
+            $0.change(at: fraction)
+        }
     }
 
     private func move(
         to file: PullFile,
+        fraction: Double,
         patch: @MainActor (String, Int) async throws -> PullPatch,
         select: ([ChangeStop]) -> ChangeStop?,
     ) async {
         guard !Task.isCancelled else { return }
+        if readsDocument(file.id) {
+            // The document may still be loading. Resolve the section only
+            // if this jump still owns the viewport when the page arrives.
+            openDocument(file.id, target: .fraction(fraction))
+            return
+        }
         let origin = navigationID
         let position = top
         let request = UUID()
@@ -129,7 +192,9 @@ extension PullReader {
                     moveFailure = file.path + " · " + problem
                     return
                 }
-                display(loaded)
+                let prepared = await prepare(loaded)
+                guard stillHere() else { return }
+                display(loaded, prepared: prepared)
             } catch {
                 if stillHere(),
                    !(error is CancellationError)

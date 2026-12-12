@@ -52,6 +52,7 @@ struct MrReviewStylesheet: BStylesheet {
 
         var codeFill = Color(.secondarySystemBackground)
         var radius: CGFloat = 10
+        var figureAspect: CGFloat = 16 / 9
         var maxFigureHeight: CGFloat = 470
         var animateNavigation = true
     }
@@ -135,16 +136,21 @@ struct MrReviewStylesheet: BStylesheet {
     }
 
     struct Strip: Equatable {
-        var height: CGFloat = 6
-        var selectedHeight: CGFloat = 11
+        var height: CGFloat = 7
+        var selectedHeight: CGFloat = 10
+        var railHeight: CGFloat = 4
+        var drawingHeight: CGFloat = 24
+        var titleWidth: CGFloat = 212
+        var labelGap: CGFloat = 4
         var gap: CGFloat = 3
         var pin = Color.blue
-        var reviewed = Color(.systemGreen).mix(with: .primary, by: 0.2)
+        var reviewed = Color(.systemMint).mix(with: .primary, by: 0.28)
         var remaining = Color.secondary.opacity(0.34)
         var current = Color.blue.opacity(0.24)
         var inlineSpacing: CGFloat = 16
         var target: CGFloat = 44
         var distinguishReviewed = false
+        var largeText = false
 
         /// Give dense comparisons the whole row sooner. Individual files can
         /// still share a point, in which case the reader offers a chooser.
@@ -227,6 +233,7 @@ struct MrReviewStylesheet: BStylesheet {
             mark.tint = .primary
         }
         if traits.contentSizeCategory.isAccessibilitySize {
+            strip.largeText = true
             launch.splitWidth = .infinity
             discussion.stackSendActions = true
             decisionBar.useMenu = true

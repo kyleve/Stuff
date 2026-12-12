@@ -12,17 +12,23 @@ struct PullLineNumber: View {
     @Environment(\.reviewStyle) private var style
     @State private var showing = false
 
+    /// A figure space has the same advance as a tabular digit. A single
+    /// label sizes the gutter even when the widest number is offscreen.
+    private var number: String {
+        let digits = String(value)
+        let width = reader.section(file)?.lineNumberSample.count ?? digits.count
+        return String(repeating: "\u{2007}", count: max(0, width - digits.count)) + digits
+    }
+
     var body: some View {
         Button { showing = true } label: {
-            Text(verbatim: reader.section(file)?.lineNumberSample ?? String(value))
-                .hidden()
+            Text(verbatim: number)
                 .fixedSize()
                 .frame(
                     minWidth: style.diff.minimumGutterWidth,
                     minHeight: style.diff.lineNumberTargetHeight,
                     alignment: .trailing,
                 )
-                .overlay(alignment: .trailing) { Text(verbatim: String(value)).fixedSize() }
                 .font(style.diff.lineLabel.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())

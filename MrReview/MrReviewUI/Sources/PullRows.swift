@@ -6,6 +6,14 @@ struct PullPosition: Hashable {
     var side: PullSide?
     var line: Int?
     var ordinal = -1
+    var blockID: String?
+
+    // The history disclosure occupies a collection row in the first archived
+    // section. It cannot stand in for a file visit or a review decision.
+    static let history = -5
+    var reviewFile: String? {
+        ordinal == Self.history ? nil : file
+    }
 }
 
 struct PullRow: Identifiable {
@@ -104,6 +112,7 @@ struct PullProjection {
     let rows: [PullRow]
     let total: Int
     let changes: [ChangeStop]
+    let changeTicks: [Double]
     let hunks: Int
     let missing: [String]
     let jump: PullPosition?
@@ -122,6 +131,7 @@ struct PullProjection {
         var all = PullRow.aligned(patch, split: split)
         total = patch.lines.count
         changes = ChangeStop.stops(in: all, patchCount: total)
+        changeTicks = changes.dropFirst().map(\.start)
         hunks = all.last?.hunk ?? 0
         var missing: [String] = []
         let whole = focus.contains { $0.lines == nil && $0.issue == nil }
@@ -181,5 +191,63 @@ struct PullProjection {
             rows.enumerated().map { ($0.element.id, $0.offset) },
             uniquingKeysWith: { a, _ in a },
         )
+    }
+}
+
+/// Immutable inputs travel with the patch while the main actor handles
+/// scrolling and new navigation requests.
+struct PullProjectionInputs: Equatable {
+    let split: Bool
+    let focus: [PullFocus]
+    let only: Bool
+    let target: PullDestination?
+    let rules: PullClassification?
+    let expanded: Bool
+    let revealed: Set<PullPosition>
+
+    func project(_ patch: PullPatch) -> PullProjection {
+        PullProjection(
+            patch: patch,
+            split: split,
+            focus: focus,
+            only: only,
+            target: target,
+            rules: rules,
+            expanded: expanded,
+            revealed: revealed,
+        )
+    }
+
+    @concurrent func prepare(
+        _ patch: PullPatch,
+        repository: String,
+        mergeBase: String,
+        head: String,
+    ) async -> PullPreparation {
+        PullPreparation(
+            patch,
+            inputs: self,
+            repository: repository,
+            mergeBase: mergeBase,
+            head: head,
+        )
+    }
+}
+
+struct PullPreparation {
+    let inputs: PullProjectionInputs
+    let prose: PullProse?
+    let projection: PullProjection
+
+    init(
+        _ patch: PullPatch,
+        inputs: PullProjectionInputs,
+        repository: String,
+        mergeBase: String,
+        head: String,
+    ) {
+        self.inputs = inputs
+        prose = PullProse(patch, repository: repository, mergeBase: mergeBase, head: head)
+        projection = inputs.project(patch)
     }
 }

@@ -20,6 +20,15 @@ struct PullDocument: View {
                     }
                 }
             }
+            // An accessibility-sized file header can fill the viewport. Start an
+            // exact heading request even when its loading row is still offscreen.
+            .task(id: reader.documentJump?.navigation) {
+                if let jump = reader.documentJump, jump.navigation == reader.navigationID,
+                   let section = reader.section(jump.file)
+                {
+                    await reader.readDocument(section)
+                }
+            }
             .task(id: pending) {
                 if let file = pending?.file, reader.jumpPatch == pending {
                     await reader.load(file) { try await patch(file, $0) }

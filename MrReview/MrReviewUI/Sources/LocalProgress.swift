@@ -126,21 +126,25 @@ final class LocalProgress: Equatable {
     @MainActor private(set) lazy var remaining: [ProgressFile] = snapshot.files
         .filter { $0.state == .remaining && !self.waiting($0.id) }
 
+    @MainActor private(set) lazy var reviewedCount = snapshot.files.count {
+        !$0.withdrawn && $0.state == .reviewed && !self.waiting($0.id)
+    }
+
+    @MainActor private(set) lazy var skippedCount = snapshot.files.count {
+        $0.state == .skipped && !self.waiting($0.id)
+    }
+
     @MainActor private(set) lazy var barSummary: String = {
         let files = snapshot.files.filter { !$0.withdrawn }
-        let reviewed = files.count { $0.state == .reviewed && !self.waiting($0.id) }
         let unit = snapshot.review
             .page ? (files.count == 1 ? "page" : "pages") : (files.count == 1 ? "file" : "files")
-        return "\(reviewed) of \(files.count) \(unit) reviewed"
+        return "\(reviewedCount) of \(files.count) \(unit) reviewed"
     }()
 
     @MainActor private(set) lazy var counts = makeCounts()
 
     @MainActor private func makeCounts() -> String {
         guard hasDecisions else { return snapshot.counts }
-        let confirmed = snapshot.files.filter { !self.waiting($0.id) }
-        let reviewed = confirmed.count { $0.state == .reviewed }
-        let skipped = confirmed.count { $0.state == .skipped }
         let accepted = decisions.values.count {
             if case .accepted = $0 {
                 true
@@ -149,9 +153,9 @@ final class LocalProgress: Equatable {
             }
         }
         let pending = decisions.count - accepted
-        var labels = ["\(reviewed) reviewed"]
-        if skipped > 0 {
-            labels.append("\(skipped) skipped")
+        var labels = ["\(reviewedCount) reviewed"]
+        if skippedCount > 0 {
+            labels.append("\(skippedCount) skipped")
         }
         if pending > 0 {
             labels.append("\(pending) pending")
@@ -163,8 +167,17 @@ final class LocalProgress: Equatable {
         return labels.joined(separator: " · ")
     }
 
-    func next(after id: String?) -> (file: ProgressFile, wrap: Bool)? {
-        snapshot.next(after: id, excluding: Set(decisions.keys))
+    func next(
+        after id: String?,
+        deferring files: Set<String> = [],
+    ) -> (file: ProgressFile, wrap: Bool)? {
+        // Review visible work first. A collapsed revision still needs an explicit
+        // decision once it is the only remaining work.
+        let pending = Set(decisions.keys)
+        if !files.isEmpty, let next = snapshot.next(after: id, excluding: pending.union(files)) {
+            return next
+        }
+        return snapshot.next(after: id, excluding: pending)
     }
 }
 

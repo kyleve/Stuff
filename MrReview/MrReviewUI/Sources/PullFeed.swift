@@ -144,6 +144,10 @@ struct PullReadingControls: ViewModifier {
                 map: reader.map,
                 index: reader.current,
                 fraction: reader.fraction,
+                displayPath: { index in
+                    let file = reader.sections[index].file
+                    return reader.historyFiles[file.id] == nil ? nil : reader.displayPath(file)
+                },
                 detail: reader.changeLabel,
                 ticks: reader.changeTicks,
                 jump: { file, fraction in

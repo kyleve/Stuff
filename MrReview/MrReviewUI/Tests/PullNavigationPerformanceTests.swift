@@ -25,6 +25,71 @@ struct PullNavigationPerformanceTests {
         try await navigate(reader, fixture: fixture, farFile: 710, start: .now)
     }
 
+    @Test func lateRulesAndContextKeepThePartlyReadLineAtTheSamePixel() async throws {
+        let fixture = try CachedReview(count: 4, linesPerFile: 100)
+        let ordinary = PullRuleExample().result(.regular)
+        var ready = false
+        defer { ready = true }
+        let rules = PullRuleService(read: { _ in
+            try await waitForAsync { ready }
+            return ordinary
+        }, write: { _, _, _ in ordinary }, preview: { .init() })
+        let reader = PullReader(fixture.review, rules: rules)
+        let section = reader.sections[0]
+        let patch = try #require(fixture.patches[section.id])
+        reader.display(patch)
+        let host = UIHostingController(rootView: NavigationStack {
+            CachedFeed(reader: reader, fixture: fixture)
+        }.reviewRoot())
+        try await show(host) { host in
+            let frames = Frames()
+            let link = CADisplayLink(target: frames, selector: #selector(Frames.advance))
+            link.add(to: .main, forMode: .common)
+            defer { link.invalidate() }
+            @MainActor func settle() async throws {
+                let start = frames.count
+                try await waitForAsync { frames.count - start >= 6 }
+            }
+
+            try await waitForAsync { reader.isVisible(.init(file: section.id)) }
+            let view = try #require(diffScroll(in: host.view, widerThan: 0) as? PullCollectionView)
+            let line = PullPosition(file: section.id, side: .new, line: 35)
+            @MainActor func path() throws -> IndexPath {
+                let item = try #require(section.entries.firstIndex(where: { $0.id == line }))
+                return IndexPath(item: item, section: 1)
+            }
+            @MainActor func offset() throws -> CGFloat {
+                let frame = try #require(view.layoutAttributesForItem(at: path())?.frame)
+                return frame.minY - view.adjustedContentInset.top - view.contentOffset.y
+            }
+            try view.scrollToItem(at: path(), at: .top, animated: false)
+            try await settle()
+            let y = try offset() + view.contentOffset.y + 6
+            view.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            try await waitForAsync { reader.top == line }
+            try await settle()
+            let original = try offset()
+            try #require(original < 0 && reader.rulesPending(section.id))
+            ready = true
+            try await waitForAsync { !reader.rulesPending(section.id) }
+            try await settle()
+            #expect(reader.top == line)
+            #expect(try abs(offset() - original) <= 1)
+
+            // Adding preceding context changes both row indices and estimates.
+            let prefix = (1 ... 40).map { PullLine(
+                kind: .deletion,
+                old: $0,
+                new: nil,
+                text: "before",
+            ) }
+            reader.display(PullPatch(file: patch.file, lines: prefix + patch.lines, issue: nil))
+            try await settle()
+            #expect(reader.top == line)
+            #expect(try abs(offset() - original) <= 1)
+        }
+    }
+
     @Test func tallViewportKeepsShortFilesAndFoldedHeadersReadable() async throws {
         let fixture = try CachedReview(count: 40, linesPerFile: 1)
         let reader = PullReader(fixture.review)

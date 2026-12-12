@@ -6,11 +6,15 @@ extension PullReader {
     var place: ProgressReview? {
         // A long jump can briefly expose several unrelated files as SwiftUI
         // estimates row heights. None of them is a visit or a saved position.
-        guard scroll == nil, let top, indices[top.file] != nil else { return nil }
+        guard scroll == nil, let top, top.reviewFile != nil,
+              indices[top.file] != nil else { return nil }
         return .pull(readingDestination)
     }
 
     func foldedLines(_ file: String) -> Int? {
+        if readsDocument(file), !isHidden(file) {
+            return nil
+        }
         if isHidden(file) {
             if let count = classification(file)?.changedCount, count > 0 {
                 return count
@@ -28,7 +32,13 @@ extension PullReader {
 
     func resume(_ id: String, _ location: ProgressReview?) {
         if case let .pull(old) = location {
-            go(destination(id, side: old.side, lines: old.lines))
+            if readsDocument(id), let line = old.lines?.lowerBound,
+               old.side == section(id)?.documentSide
+            {
+                openDocument(id, target: .line(line))
+            } else {
+                go(destination(id, side: old.side, lines: old.lines))
+            }
         } else {
             go(destination(id))
         }
@@ -127,6 +137,16 @@ extension ProgressControls {
                     guard let index = reader.indices[next.id] else { return false }
                     let review = reader.review
                     let file = review.diff.files[index]
+                    if let section = reader.section(next.id), reader.readsDocument(next.id) {
+                        if section.document == nil {
+                            _ = try await session.pullDocument(
+                                review,
+                                fileID: next.id,
+                                side: section.documentSide,
+                            )
+                        }
+                        return true
+                    }
                     let context = reader.section(next.id)?.context ?? 3
                     if let patch = reader.section(next.id)?.patch, patch.issue == nil {
                         return true
@@ -150,6 +170,10 @@ extension ProgressControls {
                         context: context,
                     )
                     return patch.issue == nil
+                },
+                deferredFiles: {
+                    Set(reader.historyFiles.revisions.flatMap(\.fileIDs)
+                        .filter(reader.hidesArchive))
                 },
             ),
             jump: reader.resume,

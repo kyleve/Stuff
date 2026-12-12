@@ -11,15 +11,31 @@ struct PullCellContent: View {
     let image: @MainActor (String, PullSide) async throws -> Data
 
     var body: some View {
+        // Plain lines account for almost every cell on a long scroll. They
+        // already supply their own font, width, alignment and accessibility.
+        if case let .line(row) = entry?.kind, row.omission == nil {
+            PullCodeRow(reader: reader, row: row).id(row.id)
+        } else {
+            detail
+        }
+    }
+
+    private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let entry {
                 switch entry.kind {
                     case .header:
                         PullFileHeader(reader: reader, file: entry.file)
-                    case .checking:
-                        ProgressView("Checking review rules")
-                            .padding()
-                            .task { await reader.readRules(entry.file.id) }
+                    case .archiveHistory:
+                        PullHistoryDisclosure(reader: reader).padding()
+                    case .documentStatus:
+                        if let section = reader.section(entry.file.id) {
+                            PullDocumentStatus(reader: reader, section: section)
+                        }
+                    case let .block(block):
+                        if let section = reader.section(entry.file.id) {
+                            PullDocumentBlock(reader: reader, section: section, block: block)
+                        }
                     case .image:
                         SnapshotComparison(reader: reader, file: entry.file) { try await image(
                             entry.file.id,

@@ -264,8 +264,8 @@ final class PullCollection: NSObject, UICollectionViewDataSource, UICollectionVi
                 if !visible.isEmpty {
                     view.reconfigureItems(at: visible)
                 }
-                view.layoutIfNeeded()
                 if reader.scroll == nil {
+                    view.layoutIfNeeded()
                     if atStart {
                         scrollToSummary(in: view)
                     } else if let position {
@@ -328,12 +328,23 @@ final class PullCollection: NSObject, UICollectionViewDataSource, UICollectionVi
                         default: continue
                     }
                 }
-                if !section.file.isImage, !reader.isHidden(section.id), section.issue == nil,
+                if !section.file.isImage, !reader.isHidden(section.id),
+                   !reader.hidesArchive(section.id), !reader.readsDocument(section.id),
+                   section.issue == nil,
                    section.patch == nil || section.request != nil
                 {
                     needed.insert(section.id)
                 }
             }
+        }
+        // Initial layout can briefly expose several empty file headers. If
+        // the first patch alone has more edits than rows on screen, wait for
+        // its layout before preparing work the reader may never scroll to.
+        if firstPatchAtSummary, let first = reader.sections.first?.file,
+           needed.contains(first.id),
+           max(first.additions ?? 0, first.deletions ?? 0) > visible.count
+        {
+            needed = [first.id]
         }
         for (file, load) in visibleLoads
             where !needed.contains(file) || reader.section(file)?.request != load.request
@@ -391,8 +402,19 @@ extension PullCollection {
         if position.file.isEmpty {
             return IndexPath(item: 0, section: 0)
         }
-        guard let section = document.reader.indices[position.file],
-              let row = groups[section].firstIndex(where: { $0.id == position }) else { return nil }
+        guard let section = document.reader.indices[position.file] else { return nil }
+        let entries = groups[section]
+        // Loaded changes end with the projected rows. A link deep inside a
+        // large patch should cost the same as jumping to the first edit.
+        if let projection = document.reader.sections[section].projection,
+           let row = projection.byID[position]
+        {
+            let index = entries.count - projection.rows.count + row
+            if entries.indices.contains(index), entries[index].id == position {
+                return IndexPath(item: index, section: section + 1)
+            }
+        }
+        guard let row = entries.firstIndex(where: { $0.id == position }) else { return nil }
         return IndexPath(item: row, section: section + 1)
     }
 
@@ -417,16 +439,20 @@ extension PullCollection {
 
     private func restore(_ saved: Location, in view: UICollectionView) {
         let path = indexPath(saved.row) ?? indexPath(.init(file: saved.row.file))
-        guard let path,
-              let frame = view.collectionViewLayout.layoutAttributesForItem(at: path)?.frame
-        else { return }
-        let top = -view.adjustedContentInset.top
-        let bottom = max(
-            top,
-            view.contentSize.height - view.bounds.height + view.adjustedContentInset.bottom,
-        )
-        let y = min(bottom, max(top, frame.minY - saved.distanceFromTop + top))
-        if abs(y - view.contentOffset.y) > 0.5 {
+        guard let path else { return }
+        // Replacing a long section above the viewport first yields estimated
+        // positions. Moving to the estimate measures the new cells. Recheck
+        // within this same layout transaction, never after another gesture.
+        for _ in 0 ..< 3 {
+            guard let frame = view.collectionViewLayout.layoutAttributesForItem(at: path)?.frame
+            else { return }
+            let top = -view.adjustedContentInset.top
+            let bottom = max(
+                top,
+                view.contentSize.height - view.bounds.height + view.adjustedContentInset.bottom,
+            )
+            let y = min(bottom, max(top, frame.minY - saved.distanceFromTop + top))
+            guard abs(y - view.contentOffset.y) > 0.5 else { return }
             view.setContentOffset(CGPoint(x: view.contentOffset.x, y: y), animated: false)
             view.layoutIfNeeded()
         }

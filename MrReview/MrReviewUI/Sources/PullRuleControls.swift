@@ -47,7 +47,7 @@ struct PullRuleControls: View {
         if let commands, let item = localProgress?.file(file.id) {
             Menu(localProgress?.status(file.id) ?? item.statusLabel) { commands.actions(item) }
         }
-        if reader.usingRules, let result = reader.decisions[file.id] {
+        if reader.usingRules, let result = reader.section(file.id)?.decision {
             PullLevelMenu(
                 reader: reader,
                 file: file,

@@ -214,6 +214,7 @@ struct PullDetail: View {
             rules: .live(session, review: review),
             discussion: .live(session, review),
             viewerService: .live(session, review: review),
+            documents: .live(session, review: review),
         )
     }
 

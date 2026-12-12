@@ -2,8 +2,8 @@ import Foundation
 
 /// Keep geometry in source units. A fold or a different text width must not
 /// move all the stops that follow it.
-struct ReviewMap<Target: Hashable> {
-    struct Stop: Identifiable {
+struct ReviewMap<Target: Hashable>: Equatable {
+    struct Stop: Identifiable, Equatable {
         let id: Target
         let title: String
         let group: String
@@ -56,6 +56,19 @@ struct ReviewMap<Target: Hashable> {
         let start = starts[range.lowerBound]
         let span = starts[range.upperBound] - start
         return span > 0 ? min(1, max(0, (x - start) / span)) : 0
+    }
+
+    /// The title tracks a whole page. Entering a heading advances that rail
+    /// instead of resetting the indicator to the start of the new section.
+    func localPosition(_ index: Int, fraction: Double) -> Double {
+        let group = groups[groupIndex[index]]
+        guard group.count > 1 else { return min(1, max(0, fraction)) }
+        return self.fraction(location(index, fraction: fraction), in: group)
+    }
+
+    func sectionTicks(_ index: Int) -> [Double] {
+        let group = groups[groupIndex[index]]
+        return group.dropFirst().map { fraction(starts[$0], in: group) }
     }
 
     func position(_ index: Int) -> String {

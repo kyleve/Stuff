@@ -9,7 +9,16 @@ extension PullBlob {
 
     var readingFormat: ReadingFormat? {
         guard mode == "100644" || mode == "100755" else { return nil }
-        switch (path as NSString).pathExtension.lowercased() {
+        let suffix = (path as NSString).pathExtension.lowercased()
+        if path.hasSuffix(".md.source") {
+            let parts = path.split(separator: "/")
+            if parts.count >= 7, parts[0] == "Plans", parts[2] == "review", parts[3] == "versions",
+               parts[5] == "files"
+            {
+                return .markdown
+            }
+        }
+        switch suffix {
             case "md", "markdown", "mdown", "mkd": return .markdown
             case "txt", "text": return .text
             default: return nil
@@ -19,7 +28,8 @@ extension PullBlob {
 
 /// Keep the patch's original row identities. A comment, a fold and a shared
 /// link must still address the same source line in either presentation.
-struct PullProse {
+struct PullProse: Sendable {
+    private var passages: [PullSide: [Int: Passage]] = [:]
     private let file: PullFile
     private var literal: [PullSide: IndexSet] = [:]
     private var tableRows: [PullSide: IndexSet] = [:]
@@ -81,6 +91,18 @@ struct PullProse {
             literal[side] = lines.subtracting(table.rows)
             tableRows[side] = table.rows
         }
+        // Bound preformatting for large generated documents. Later lines still
+        // use the same renderer on demand. A context row only displays its new side.
+        var remainingBytes = 96 * 1024
+        let maximumLines = 512
+        for line in patch.lines.prefix(maximumLines) {
+            remainingBytes -= line.text.utf8.count
+            guard remainingBytes >= 0 else { break }
+            let side: PullSide = line.new == nil ? .old : .new
+            if let number = line.new ?? line.old, let formatted = format(line, side: side) {
+                passages[side, default: [:]][number] = formatted
+            }
+        }
     }
 
     /// A hunk can start halfway through a table. Only a visible column header and
@@ -111,6 +133,15 @@ struct PullProse {
     }
 
     func passage(_ line: PullLine, side: PullSide) -> Passage? {
+        if let number = side == .old ? line.old : line.new,
+           let passage = passages[side]?[number]
+        {
+            return passage
+        }
+        return format(line, side: side)
+    }
+
+    private func format(_ line: PullLine, side: PullSide) -> Passage? {
         guard let number = side == .old ? line.old : line.new,
               let blob = file[side], let format = blob.readingFormat,
               literal[side]?.contains(number) != true else { return nil }
@@ -119,7 +150,8 @@ struct PullProse {
             if MarkdownTarget.isWeb(url) {
                 return url
             }
-            guard Data(blob.path.utf8) == blob.rawPath else { return nil }
+            guard !blob.path.hasSuffix(".source"),
+                  Data(blob.path.utf8) == blob.rawPath else { return nil }
             return MarkdownTarget.repositoryURL(
                 url,
                 repository: repository,

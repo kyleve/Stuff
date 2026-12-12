@@ -5,6 +5,21 @@ import Testing
 
 @MainActor
 struct ProgressUITests {
+    @Test func lateResumeCannotOverrideManualMovementEvenIfRefreshRestarts() {
+        let model = ProgressUI()
+        let opening = UUID()
+        model.beginResume(opening)
+        model.cancelMovement()
+        model.beginResume(opening)
+        #expect(!model.consumeResume(opening))
+
+        let explicit = UUID()
+        model.beginResume(explicit)
+        #expect(!model.consumeResume(opening))
+        #expect(model.consumeResume(explicit))
+        #expect(!model.consumeResume(explicit))
+    }
+
     @Test func summaryOnlyOffersTheVisibleFirstFileWhileSettled() {
         let example = PullRuleExample()
         let reader = PullReader(example.review)

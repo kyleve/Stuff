@@ -20,7 +20,7 @@ struct PullRuleExplanation: View {
 
     private var form: some View {
         Form {
-            if let result = reader.decisions[target.file],
+            if let result = reader.section(target.file)?.decision,
                let index = reader.indices[target.file]
             {
                 let decision = target.decision(result.classification)

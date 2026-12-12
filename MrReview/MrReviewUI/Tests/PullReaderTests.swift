@@ -485,7 +485,7 @@ struct PullReaderTests {
         #expect(reader.section(file.id)?.patch == patch)
     }
 
-    @Test func aShortLastFileKeepsItsVisibleLinkedLineWhenTheScrollIsClamped() throws {
+    @Test func aShortLastFileKeepsItsVisibleLinkedLineWhenTheScrollIsClamped() async throws {
         let value = review
         let pin = PullReader(value).destination(second.id, side: .old, lines: 1 ... 1)
         let reader = PullReader(value, pinned: pin)
@@ -501,15 +501,15 @@ struct PullReaderTests {
                 image: { _, _ in Data() },
             )
         }.reviewRoot())
-        try show(host) { _ in
-            try waitFor { ReviewLink.pull(pin.id, pin).matches(reader.windowLink) }
+        try await show(host) { _ in
+            try await waitForAsync { ReviewLink.pull(pin.id, pin).matches(reader.windowLink) }
             #expect(reader.place == .pull(pin))
             #expect(reader.current == 1)
         }
     }
 
     @Test(arguments: [0, 2999])
-    func coldLinkReachesTheRequestedLineAfterPatchArrival(intervening: Int) throws {
+    func coldLinkReachesTheRequestedLineAfterPatchArrival(intervening: Int) async throws {
         let original = review
         let others = (0 ..< intervening).map { i in
             PullFile(
@@ -574,9 +574,9 @@ struct PullReaderTests {
                 image: { _, _ in Data() },
             )
         }.reviewRoot())
-        try show(host) { _ in
+        try await show(host) { _ in
             do {
-                try waitFor {
+                try await waitForAsync {
                     reader.top?.file == destination.file.id && reader.top?.line == 75 && reader
                         .scroll == nil
                 }
@@ -625,7 +625,114 @@ struct PullReaderTests {
         })
         #expect(map.location(0, fraction: 0.5) == 0.125)
         #expect(map.candidates(0.25, width: 320) == [0, 1, 2])
+        #expect(map.localPosition(1, fraction: 0.375) == 0.375)
         #expect(map.index(1) == 2)
+    }
+
+    @Test func longerTitleAndLoadedChangeCountKeepTheSameReadingSpace() throws {
+        let map = ReviewMap<String>([
+            .init(id: "one", title: "A", group: "one", weight: 1),
+            .init(
+                id: "two",
+                title: String(repeating: "LongFileName", count: 10) + ".swift",
+                group: "two",
+                weight: 2,
+            ),
+        ])
+        func strip(_ index: Int) -> some View {
+            ReviewStrip(
+                map: map,
+                index: index,
+                fraction: index == 0 ? 0 : 0.375,
+                detail: { _, _ in index == 0 ? nil : "Change 101/999" },
+            ) { _, _ in }.reviewRoot()
+        }
+        let host = UIHostingController(rootView: strip(0))
+        try show(host) { _ in
+            func heights() -> [CGFloat] {
+                [320.0, 630.0, 980.0].map {
+                    host.sizeThatFits(in: CGSize(width: $0, height: 300)).height
+                }
+            }
+            let before = heights()
+            #expect(before[0] > before[2])
+            host.rootView = strip(1)
+            #expect(heights() == before)
+        }
+    }
+
+    @Test func readModeFollowsSectionBoundariesEvenWhenThePageLoadsAfterScrubbing() async {
+        let page = ReviewDocument(id: "read", path: "Plan.md", title: "Plan", blocks: [
+            .init(id: "start", kind: .heading, source: "aa", line: 1, endLine: 1),
+            .init(id: "body", kind: .paragraph, source: "bb", line: 2, endLine: 2),
+            .init(id: "next", kind: .heading, source: "cccc", line: 5, endLine: 5),
+        ])
+        let documents = PullDocumentService(
+            page: { _, _ in .init(page: page, source: "", links: [:], assets: [:]) },
+            asset: { _, _, _ in throw URLError(.notConnectedToInternet) },
+        )
+        let reader = PullReader(review, documents: documents)
+        let section = reader.sections[0]
+        section.mode = .read
+        await reader
+            .jump(file.id, fraction: 0.5) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.documentJump != nil)
+        await reader.readDocument(section)
+        #expect(reader.scroll?.position == PullPosition(
+            file: file.id,
+            side: .new,
+            line: 5,
+            ordinal: -4,
+            blockID: "next",
+        ))
+        #expect(reader.changeTicks(0) == [0.5])
+        #expect(reader.changeLabel(0, fraction: 0.5.nextDown) == "Section 1/2")
+        #expect(reader.changeLabel(0, fraction: 0.5) == "Section 2/2")
+        await reader.step(-1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.scroll?.position.line == 1)
+        reader.scroll = nil
+        reader.top = .init(file: file.id, side: .new, line: 2, ordinal: -4, blockID: "body")
+        #expect(reader.fraction == 0.25)
+        #expect(reader.changeLabel(0, fraction: nil) == "Section 1/2")
+        await reader.step(1) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(reader.scroll?.position.line == 5)
+        #expect(reader.readsDocument(file.id))
+
+        let interrupted = PullReader(review, documents: documents)
+        interrupted.sections[0].mode = .read
+        await interrupted
+            .jump(file.id, fraction: 0.5) { _, _ in throw URLError(.notConnectedToInternet) }
+        interrupted.leaveLinkedPosition()
+        await interrupted.readDocument(interrupted.sections[0])
+        #expect(interrupted.scroll == nil)
+    }
+
+    @Test func steppingSkipsCollapsedHistoryButTheMapCanOpenIt() async {
+        let archive = PullArchive(
+            series: "plan",
+            id: "rev",
+            title: "V1",
+            created: .distantPast,
+            fileIDs: [second.id],
+            pages: [:],
+        )
+        let value = review
+        let reader = PullReader(PullReview(
+            repository: value.repository,
+            metadata: value.metadata,
+            diff: value.diff,
+            focus: [],
+            plans: [],
+            archives: [archive],
+        ))
+        reader.display(patch)
+        reader.top = .init(file: file.id, side: .new, line: 1)
+        #expect(reader.hidesArchive(second.id))
+        #expect(!reader.canStep(1))
+        await reader
+            .jump(second.id, fraction: nil) { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(!reader.hidesArchive(second.id))
+        #expect(reader.scroll?.position.file == second.id)
     }
 
     @Test func planMapCountsEachPassageOnceAcrossNestedHeadings() throws {

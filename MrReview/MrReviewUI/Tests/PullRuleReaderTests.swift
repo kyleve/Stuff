@@ -25,11 +25,16 @@ struct PullRuleReaderTests {
         header.cancel()
         waiting.resume()
         await header.value
-        #expect(reader.decisions[file] == nil)
+        #expect(reader.section(file)?.decision == nil)
         let visible = try #require(reader.visibleRuleFile)
         await reader.readRules(visible)
-        #expect(reader.decisions[file] == result)
+        #expect(reader.section(file)?.decision == result)
         #expect(reader.visibleRuleFile == nil)
+        #expect(reader.scroll == nil)
+        #expect(reader.currentRow?.after?.new == 9)
+        #expect(reader.currentRow?.omitted == 0)
+        #expect(reader.currentRow?.level == .unimportant)
+        #expect(reader.foldedLines(file) == 1)
     }
 
     @Test func mixedHunkFoldsOnlyTheHashAndRestoresOriginalCoordinates() throws {
@@ -147,10 +152,10 @@ struct PullRuleReaderTests {
     @Test func staleOverrideChoiceAndLateReadCannotUndoReset() async throws {
         let reader = example.reader()
         let file = example.file.id
-        let base = try #require(reader.decisions[file])
+        let base = try #require(reader.section(file)?.decision)
         await reader.saveLevel(.unimportant, file: file, expected: base.version)
         #expect(reader.isHidden(file))
-        let applied = try #require(reader.decisions[file])
+        let applied = try #require(reader.section(file)?.decision)
         await reader.saveLevel(nil, file: file, expected: applied.version)
         await reader.saveLevel(.unimportant, file: file, expected: applied.version)
         #expect(reader.overrideFailure != nil)
@@ -164,7 +169,7 @@ struct PullRuleReaderTests {
         let delayed = PullReader(example.review, rules: service)
         late = delayed
         await delayed.readRules(file)
-        #expect(delayed.decisions[file] == fresh)
+        #expect(delayed.section(file)?.decision == fresh)
         late = nil
     }
 
@@ -216,7 +221,7 @@ struct PullRuleReaderTests {
         }
         await reader.invalidateRules()
         for file in reader.review.diff.files {
-            #expect(reader.decisions[file.id] == current)
+            #expect(reader.section(file.id)?.decision == current)
             #expect(!reader.rulesPending(file.id))
         }
     }
@@ -242,7 +247,7 @@ struct PullRuleReaderTests {
     @Test func requestIncludesOriginalCoordinateAndRuleWithoutChangingTheReader() throws {
         let reader = example.reader()
         let file = example.file
-        let result = try #require(reader.decisions[file.id])
+        let result = try #require(reader.section(file.id)?.decision)
         let target = PullRuleTarget(file: file.id, side: .old, line: 9)
         let text = target.request(
             "Keep this variant",
@@ -260,6 +265,6 @@ struct PullRuleReaderTests {
             side: .old,
             lines: 9 ... 9,
         ))
-        #expect(reader.decisions[file.id] == result)
+        #expect(reader.section(file.id)?.decision == result)
     }
 }

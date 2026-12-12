@@ -11,7 +11,11 @@ struct PullFileList: View {
     @State private var tapped: String?
 
     private var files: [PullFile] {
-        guard !query.isEmpty else { return reader.review.diff.files }
+        guard !query.isEmpty else {
+            let all = reader.review.diff.files
+            guard !reader.historyFiles.revisions.isEmpty, !reader.showEverything else { return all }
+            return all.filter { !reader.hidesArchive($0.id) }
+        }
         return reader.review.diff.files.filter {
             $0.path.localizedCaseInsensitiveContains(query)
                 || $0.old?.path.localizedCaseInsensitiveContains(query) == true
@@ -42,6 +46,9 @@ struct PullFileList: View {
                         select: select,
                     )
                 }
+                if query.isEmpty, !reader.historyFiles.revisions.isEmpty, !reader.showEverything {
+                    Section { PullHistoryDisclosure(reader: reader) }
+                }
                 Section("Changed files") {
                     ForEach(files) { file in
                         Button {
@@ -57,7 +64,6 @@ struct PullFileList: View {
                         }
                         .buttonStyle(.plain)
                         .tag(file.id)
-                        .id(file.id)
                     }
                 }
             }
@@ -84,11 +90,13 @@ private struct FileDestination: View {
 
     var body: some View {
         NavigatorDestination(
-            title: SidebarFileNames.name(file.path),
+            title: reader.archiveName(file) ?? SidebarFileNames.name(file.path),
             id: file.id,
             selected: selected,
         ) {
-            if let parent = names.parent(file.path) {
+            if let archive = reader.historyFiles[file.id] {
+                Text(verbatim: archive.title)
+            } else if let parent = names.parent(file.path) {
                 Text(verbatim: parent).truncationMode(.middle)
             }
             if let old = file.old?.path, old != file.path {
@@ -99,7 +107,7 @@ private struct FileDestination: View {
                     Text(result.settings ? "Review settings" : result.level.rawValue.capitalized)
                         .fontWeight(result.level == .critical ? .semibold : .regular)
                 }
-            } else if reader.ruleFailures[file.id] != nil {
+            } else if reader.section(file.id)?.ruleFailure != nil {
                 Text("Rules unavailable")
             }
         }

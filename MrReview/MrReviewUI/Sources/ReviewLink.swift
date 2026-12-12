@@ -135,7 +135,10 @@ extension ReviewNavigation {
 
 extension PullReader {
     var readingDestination: PullDestination {
-        let file = top.flatMap { indices[$0.file] == nil ? nil : $0.file }
+        let file = top.flatMap { indices[$0.file] == nil ? nil : $0.reviewFile }
+        if let file, let top, top.blockID != nil, let line = top.line, readsDocument(file) {
+            return destination(file, side: top.side, lines: line ... line)
+        }
         // A fold inherits the first omitted row's ID. Sharing that ID as a
         // visible line would activate a window that still hides the passage.
         let visible = currentRow?.omitted == 0 && file.map { !isHidden($0) } == true
@@ -160,7 +163,9 @@ extension PullReader {
         {
             return .pull(review.metadata.summary.id, destination(viewer: selected))
         }
-        var here = readingDestination
+        // A bookmark can remember the paragraph line. An explicit source link
+        // still needs a window that actually displays that change.
+        var here = top?.blockID == nil ? readingDestination : destination(topFile)
         var thread: String?
         if let code, code.presented {
             let current: String? = switch code.path.last {
@@ -181,7 +186,7 @@ extension PullReader {
         }
         // A closed file is still a useful bookmark, but focusing this window
         // for a file link would leave the requested content folded away.
-        if let file = here.fileID, isHidden(file) {
+        if let file = here.fileID, isHidden(file) || hidesArchive(file) {
             here = destination()
         }
         let id = review.metadata.summary.id

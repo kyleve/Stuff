@@ -23,63 +23,75 @@ struct ReviewFigure: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            if let image {
-                Button { zoom = true } label: {
-                    if let canvas, canvas.width > 0, canvas.height > 0 {
-                        // Both sides use the same canvas. A smaller replacement
-                        // should still look smaller when the columns stack.
-                        GeometryReader { area in
-                            let scale = min(
-                                area.size.width / canvas.width,
-                                area.size.height / canvas.height,
-                            )
-                            Image(uiImage: image).resizable()
-                                .frame(
-                                    width: image.size.width * scale,
-                                    height: image.size.height * scale,
-                                )
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
-                        .aspectRatio(canvas.width / canvas.height, contentMode: .fit)
-                        .frame(maxHeight: style.reader.maxFigureHeight)
-                    } else {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .frame(maxHeight: style.reader.maxFigureHeight)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Enlarge \(caption)")
-                .sheet(isPresented: $zoom) { FigureDetail(image: image, caption: caption) }
-            } else if let failure {
-                Label(failure, systemSymbol: .exclamationmarkTriangle)
-                if block.assetID != nil {
-                    Button("Retry Figure") { retry = UUID() }
-                }
-            } else {
-                ProgressView("Loading figure")
-            }
+            // Let the column width determine the footprint before the bytes
+            // arrive. A diagram above the viewport cannot displace the text.
+            Color.clear.aspectRatio(style.reader.figureAspect, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: style.reader.maxFigureHeight)
+                .overlay { figure }
             Text(caption).font(ReviewFont.caption).foregroundStyle(.secondary)
             if image == nil, failure != nil {
-                CodeBlock(text: block.source)
+                DisclosureGroup("Figure source") { CodeBlock(text: block.source) }
             } else if block.kind == .diagram {
                 DisclosureGroup("Diagram source") { CodeBlock(text: block.text ?? block.source) }
             }
         }
-        .task(id: retry) {
-            guard image == nil else { return }
-            failure = nil
-            do {
-                guard let id = block.assetID else { throw ReviewClientError.unavailable }
-                let bytes = try await load(id)
-                try Task.checkCancellation()
-                guard let value = UIImage(data: bytes)
-                else { throw ReviewClientError.invalidResponse }
-                reportSize?(value.size)
-                image = value
-            } catch {
-                if !Task.isCancelled {
-                    failure = explanation(error)
+        .task(id: retry) { await fetch() }
+    }
+
+    @ViewBuilder private var figure: some View {
+        if let image {
+            Button { zoom = true } label: {
+                if let canvas, canvas.width > 0, canvas.height > 0 {
+                    // Both sides use the same canvas. A smaller replacement
+                    // should still look smaller when the columns stack.
+                    GeometryReader { area in
+                        let scale = min(
+                            area.size.width / canvas.width,
+                            area.size.height / canvas.height,
+                        )
+                        Image(uiImage: image).resizable()
+                            .frame(
+                                width: image.size.width * scale,
+                                height: image.size.height * scale,
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .aspectRatio(canvas.width / canvas.height, contentMode: .fit)
+                    .frame(maxHeight: style.reader.maxFigureHeight)
+                } else {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxHeight: style.reader.maxFigureHeight)
                 }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Enlarge \(caption)")
+            .sheet(isPresented: $zoom) { FigureDetail(image: image, caption: caption) }
+        } else if let failure {
+            VStack {
+                Label(failure, systemSymbol: .exclamationmarkTriangle)
+                if block.assetID != nil {
+                    Button("Retry Figure") { retry = UUID() }
+                }
+            }
+        } else {
+            ProgressView("Loading figure")
+        }
+    }
+
+    private func fetch() async {
+        guard image == nil else { return }
+        failure = nil
+        do {
+            guard let id = block.assetID else { throw ReviewClientError.unavailable }
+            let bytes = try await load(id)
+            try Task.checkCancellation()
+            guard let value = UIImage(data: bytes)
+            else { throw ReviewClientError.invalidResponse }
+            reportSize?(value.size)
+            image = value
+        } catch {
+            if !Task.isCancelled {
+                failure = explanation(error)
             }
         }
     }

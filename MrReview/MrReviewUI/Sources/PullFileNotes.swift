@@ -42,7 +42,7 @@ struct PullFileNotes: View {
         }
         let hidden = reader.isHidden(file.id)
         ForEach((reader.focus[file.id] ?? []).filter {
-            $0.issue == nil && ($0.lines == nil || hidden)
+            $0.issue == nil && ($0.lines == nil || hidden || reader.readsDocument(file.id))
         }, id: \.self) { mark in
             Label(mark.reason, systemSymbol: .scope).foregroundStyle(style.mark.tint)
         }

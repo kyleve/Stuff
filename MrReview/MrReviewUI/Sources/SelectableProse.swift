@@ -73,12 +73,15 @@ struct SelectableProse: UIViewRepresentable {
 
         func apply(_ source: String, to view: UITextView, style: MrReviewStylesheet) {
             let currentMarks = passage?.marks ?? []
-            let active = passage?.reader.selected
+            let active = passage?.reader.selected.flatMap { selected in
+                currentMarks.contains(where: { $0.id == selected }) ? selected : nil
+            }
             guard source != mapping?.source || self.style != style ||
                 currentMarks != marks || selected != active
             else { return }
             let selection = mapping?.source == source ? view.selectedRange : nil
-            let mapping = ProseMapping(source)
+            // Selection and discussion updates change highlights, never the source map.
+            let mapping = mapping.flatMap { $0.source == source ? $0 : nil } ?? ProseMapping(source)
             self.mapping = mapping
             marks = currentMarks
             selected = active

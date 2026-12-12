@@ -173,10 +173,12 @@ struct ProgressControls: ViewModifier {
                 // Even if the PR hash stayed put, another device may have
                 // finished a file while this window was open. Wait for both
                 // the latest review and its progress before choosing a target.
+                model.beginResume(resume)
                 await model.refresh(session, source: source)
                 guard !Task.isCancelled, let intent = resume, resumed != intent else { return }
                 resumed = intent
-                guard model.problem == nil, let snapshot = model.snapshot else { return }
+                guard model.consumeResume(intent), model.problem == nil,
+                      let snapshot = model.snapshot else { return }
                 if snapshot.current {
                     // Keep the summary above a completely untouched patch.
                     if !snapshot.isFresh || self.local?.hasDecisions == true {
@@ -245,7 +247,10 @@ struct ProgressControls: ViewModifier {
             undo = .init(title: "Undo last decision") { decide(target, .undo) }
         }
         var next: ReviewDecisionCommand?
-        if unlocked, let destination = local?.next(after: current?.id) {
+        if unlocked, let destination = local?.next(
+            after: current?.id,
+            deferring: origin.deferredFiles(),
+        ) {
             next = .init(title: "Next remaining") { advance(destination.file, destination.wrap) }
         }
         return .init(
@@ -474,7 +479,8 @@ struct ProgressControls: ViewModifier {
             model.notice = "The file at your last position changed. Its earlier link is under Last positions."
         }
         if let local, local.hasDecisions {
-            guard let first = local.remaining.first else { model.visible = true; return }
+            guard let first = local.next(after: nil, deferring: origin.deferredFiles())?.file
+            else { model.visible = true; return }
             if let bookmark,
                bookmark.restoredFileID == first.id
             {
@@ -486,7 +492,8 @@ struct ProgressControls: ViewModifier {
         }
         switch snapshot.resume(from: bookmark) {
             case let .place(id, location): move(id, location)
-            case let .remaining(file): open(file)
+            case let .remaining(file):
+                open(local?.next(after: nil, deferring: origin.deferredFiles())?.file ?? file)
             case .finished: model.visible = true
         }
     }

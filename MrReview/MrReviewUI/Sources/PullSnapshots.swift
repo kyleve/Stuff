@@ -103,6 +103,17 @@
                 ),
                 settle: .settledAtLeast(minDuration: 0.6),
             ) { MarkdownPatchExample.view() }
+            SnapshotCase(
+                name: "ReadDocument",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ) + SnapshotConfiguration.combinations(
+                    devices: [.iPadFullContent],
+                    layoutTraits: [.tabletPortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { MarkdownPatchExample.view(read: true) }
             SnapshotCase(name: "Unified", configurations: SnapshotConfiguration.combinations(
                 devices: [.iPhoneFullContent],
                 layoutTraits: [.phonePortrait],

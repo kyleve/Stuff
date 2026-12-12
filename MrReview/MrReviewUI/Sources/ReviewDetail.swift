@@ -134,10 +134,17 @@ struct ReviewDetail: View {
                 await session.refresh()
             }
             guard !Task.isCancelled else { return }
-            await model
-                .refreshHistory(incomplete: summary.historyIssue != nil) {
+            // The live draft can render immediately. A named comparison needs
+            // the history graph first to validate its revision and parent.
+            let refresh: @MainActor @Sendable () async -> Void = {
+                await model.refreshHistory(incomplete: summary.historyIssue != nil) {
                     try await session.history(summary.id)
                 }
+            }
+            async let history: Void = refresh()
+            if selection == nil || selection?.revision != nil || selection?.base != nil {
+                await history
+            }
             // A new history digest updates the picker without replacing an
             // already pinned comparison or its scroll and focus state.
             guard !Task.isCancelled, let selection,
@@ -170,6 +177,7 @@ struct ReviewDetail: View {
                 }
                 draftAtSelection = summary.digest
             }
+            await history
         }
     }
 

@@ -18,13 +18,26 @@ struct PullRuleService {
     }
 }
 
+extension PullClassification {
+    /// An ordinary classification changes only the header. Avoid rehosting
+    /// every visible line when it matches the initial unfolded presentation.
+    var rowRules: Self? {
+        if level == .regular, file.presentation == .regular, !settings, warnings.isEmpty,
+           ranges.allSatisfy({ $0.decision.presentation == .regular })
+        {
+            return nil
+        }
+        return self
+    }
+}
+
 extension PullReader {
     var usingRules: Bool {
         rules != nil && rulesEnabled
     }
 
     func classification(_ file: String) -> PullClassification? {
-        usingRules ? decisions[file]?.classification : nil
+        usingRules ? section(file)?.decision?.classification : nil
     }
 
     var visibleRuleFile: String? {
@@ -34,7 +47,7 @@ extension PullReader {
     }
 
     func rulesPending(_ file: String) -> Bool {
-        usingRules && decisions[file] == nil && ruleFailures[file] == nil
+        usingRules && section(file)?.decision == nil && section(file)?.ruleFailure == nil
     }
 
     func readRules(_ file: String, force: Bool = false) async {
@@ -47,23 +60,30 @@ extension PullReader {
             install(result, file: file)
         } catch {
             guard !Task.isCancelled, reads[file] == token else { return }
-            decisions[file] = nil
-            ruleFailures[file] = explanation(error)
+            section(file)?.decision = nil
+            section(file)?.ruleFailure = explanation(error)
             rulesChanged(file)
         }
     }
 
-    func install(_ result: PullRuleResult, file: String) {
+    func install(_ result: PullRuleResult, file: String, preserveReading: Bool = true) {
         reads[file] = nil
-        ruleFailures[file] = nil
-        guard result != decisions[file] else { return }
-        decisions[file] = result
-        rulesChanged(file)
+        guard let section = section(file) else { return }
+        let hadFailure = section.ruleFailure != nil
+        let previous = section.decision
+        guard hadFailure || result != previous else { return }
+        if hadFailure {
+            section.ruleFailure = nil
+        }
+        section.decision = result
+        guard hadFailure || section.file.isImage ||
+            previous?.classification.rowRules != result.classification.rowRules else { return }
+        rulesChanged(file, preserveReading: preserveReading)
     }
 
     func saveLevel(_ level: PullCriticality?, file: String, expected: UUID) async {
         guard let rules, usingRules, !saving.contains(file) else { return }
-        guard decisions[file]?.version == expected else {
+        guard section(file)?.decision?.version == expected else {
             overrideFailure = "The rule changed. Inspect it again before choosing a level."
             return
         }
@@ -74,7 +94,7 @@ extension PullReader {
         do {
             let result = try await rules.write(file, level, expected)
             guard reads[file] == token, usingRules else { return }
-            install(result, file: file)
+            install(result, file: file, preserveReading: false)
         } catch {
             overrideFailure =
                 "Couldn’t confirm the override. Check the current choice before retrying. " +
@@ -86,7 +106,9 @@ extension PullReader {
     /// A remote reset can arrive while an earlier read is still in flight.
     /// Recheck only files the reader has already requested.
     func invalidateRules() async {
-        let known = Set(decisions.keys).union(ruleFailures.keys).union(reads.keys)
+        let known = Set(sections.lazy.filter { $0.decision != nil || $0.ruleFailure != nil }
+            .map(\.id))
+            .union(reads.keys)
         // Replace all tokens before awaiting the first file. A second
         // invalidation must still see every pending file, even those whose
         // original request has no cached classification yet.
@@ -104,8 +126,10 @@ extension PullReader {
     func toggleRules() {
         rulesEnabled.toggle()
         reads.removeAll()
-        decisions.removeAll()
-        ruleFailures.removeAll()
+        for section in sections where section.decision != nil || section.ruleFailure != nil {
+            section.decision = nil
+            section.ruleFailure = nil
+        }
         rebuildRules()
     }
 

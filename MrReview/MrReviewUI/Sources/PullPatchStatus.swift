@@ -2,6 +2,35 @@ import MrReviewAPI
 import SFSafeSymbols
 import SwiftUI
 
+struct PullFileActivity: View {
+    let reader: PullReader
+    let file: PullFile
+
+    var body: some View {
+        let section = reader.section(file.id)
+        let checking = reader.rulesPending(file.id)
+        let loading = !file.isImage && !reader.isHidden(file.id) && !reader
+            .hidesArchive(file.id) && !reader.readsDocument(file.id) &&
+            section?.issue == nil && (section?.patch == nil || section?.request != nil)
+        // Keep the same footprint while the header settles, including the
+        // last few points that can otherwise wrap the controls to a new line.
+        Image(systemSymbol: .arrowUpAndDown)
+            .hidden()
+            .overlay {
+                if checking || loading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(loading ? "Loading changes" : "Checking review rules")
+                }
+            }
+            .task(id: checking) {
+                if checking {
+                    await reader.readRules(file.id)
+                }
+            }
+    }
+}
+
 struct PullPatchStatus: View {
     let reader: PullReader
     let file: PullFile
@@ -27,8 +56,6 @@ struct PullPatchStatus: View {
                     )
                 }
                 Button("Retry") { reader.retry(file.id) }
-            } else if reader.section(file.id)?.patch == nil {
-                ProgressView("Loading changes").frame(minHeight: 100)
             } else if reader.section(file.id)?.projection?.rows.isEmpty == true {
                 Text("No text edits in this file.")
             }
@@ -36,14 +63,15 @@ struct PullPatchStatus: View {
                 Text("Focus outside loaded context").bold()
                 Text(verbatim: reasons.joined(separator: "\n"))
             }
-            if reader.section(file.id)?.patch != nil {
+            if reader.section(file.id)?.patch != nil || reader.section(file.id)?.issue == nil {
                 Button("More context", systemSymbol: .arrowUpAndDown) { reader.retry(
                     file.id,
                     more: true,
                 ) }
                 .diffPill()
                 .accessibilityHint("Load more unchanged lines from the server")
-                .disabled((reader.section(file.id)?.context ?? 3) >= 100_000)
+                .disabled(reader.section(file.id)?
+                    .patch == nil || (reader.section(file.id)?.context ?? 3) >= 100_000)
             }
         }.padding(style.diff.margin).font(ReviewFont.callout)
     }

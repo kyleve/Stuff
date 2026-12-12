@@ -16,7 +16,27 @@ final class PullFileSection: Identifiable {
     private(set) var lineNumberSample = "1"
     var projection: PullProjection?
     private(set) var prose: PullProse?
-    var source = false
+    var document: PullMarkdown? {
+        didSet {
+            documentPositions = document.map { DocumentPositions($0.page, side: documentSide) }
+        }
+    }
+
+    private(set) var documentPositions: DocumentPositions?
+    var documentIssue: String?
+    var documentRequest = UUID()
+    var documentSide: PullSide {
+        file.new == nil ? .old : .new
+    }
+
+    var mode = PullReadingMode.changes
+    var source: Bool {
+        get { mode == .source }
+        set { mode = newValue ? .source : .changes }
+    }
+
+    var decision: PullRuleResult?
+    var ruleFailure: String?
     var issue: String?
     var context = 3
     var request: UUID?

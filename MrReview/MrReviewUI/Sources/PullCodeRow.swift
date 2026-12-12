@@ -8,6 +8,37 @@ struct PullCodeRow: View {
     @Environment(\.reviewStyle) private var style
 
     var body: some View {
+        // Keep ordinary code lines out of the focus and annotation layout.
+        // They still share the same text, gutter, comment and link controls.
+        if row.reasons.isEmpty, row.level != .critical, !row.focused,
+           !reader.showsProse(row.file)
+        {
+            // A jump can select a line while its gutter popover is open.
+            // Keep the button mounted across that highlight change.
+            line.overlay(alignment: .leading) {
+                if row.selected {
+                    Rectangle().fill(style.diff.marker).frame(width: style.mark.ruleWidth)
+                }
+            }
+        } else {
+            annotated
+        }
+    }
+
+    private var line: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            content
+            if let code = reader.code {
+                CodeMarks(code: code, marks: code.marks(in: row))
+                    .padding(.horizontal, style.diff.lineInset)
+            }
+        }
+        .padding(.horizontal, style.diff.margin)
+        .font(style.reader.code)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var annotated: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(row.reasons.indices, id: \.self) { i in
                 Text("Focus · \(row.reasons[i])").font(ReviewFont.callout.weight(.semibold))
@@ -23,16 +54,8 @@ struct PullCodeRow: View {
                 .padding(.horizontal, style.diff.margin)
                 .padding(.vertical, style.diff.lineInset)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                content
-                if let code = reader.code {
-                    CodeMarks(code: code, marks: code.marks(in: row))
-                        .padding(.horizontal, style.diff.lineInset)
-                }
-            }
-            .padding(.horizontal, style.diff.margin)
+            line
         }
-        .font(style.reader.code)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(row.level == .critical ? style.diff.critical : row.focused ? style.mark
             .fill : Color.clear)

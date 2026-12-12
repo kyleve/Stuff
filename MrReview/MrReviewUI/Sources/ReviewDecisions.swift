@@ -44,6 +44,7 @@ extension ReviewSession: DecisionWriter {
     let position: () -> DecisionPosition
     let draftIssue: () -> String?
     let available: @MainActor (ProgressFile) async throws -> Bool
+    var deferredFiles: () -> Set<String> = { [] }
     var capturePlanComparison: (() -> (() -> Void)?)?
 }
 

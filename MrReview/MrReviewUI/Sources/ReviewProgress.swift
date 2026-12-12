@@ -263,7 +263,25 @@ final class ProgressUI {
 
     private var saving: Task<Void, Never>?
 
+    @ObservationIgnored private var resumeIntent: UUID?
+    @ObservationIgnored private var canResume = false
+
+    func beginResume(_ intent: UUID?) {
+        // A background progress update can restart the same refresh task.
+        // Only a new user request can reinstate a cancelled jump.
+        guard intent != resumeIntent else { return }
+        resumeIntent = intent
+        canResume = intent != nil
+    }
+
+    func consumeResume(_ intent: UUID) -> Bool {
+        guard canResume, intent == resumeIntent else { return false }
+        canResume = false
+        return true
+    }
+
     func cancelMovement() {
+        canResume = false
         movement.cancel()
         // The decision must still reach disk. Only a destination read may be
         // cancelled after the save is durable.
@@ -285,6 +303,7 @@ final class ProgressUI {
         }
         let position = origin.position()
         let generation = session.generation
+        canResume = false
         movement.begin(write)
         writing = true
         atEnd = false
@@ -302,7 +321,10 @@ final class ProgressUI {
                       origin.position() == position, origin.draftIssue() == nil,
                       let progress = session.localProgress(write.target.review),
                       progress.covers(write) else { return }
-                guard let next = progress.next(after: write.target.fileID) else {
+                guard let next = progress.next(
+                    after: write.target.fileID,
+                    deferring: origin.deferredFiles(),
+                ) else {
                     atEnd = true
                     return
                 }
@@ -321,7 +343,10 @@ final class ProgressUI {
                       origin.position() == position, origin.draftIssue() == nil,
                       let current = session.localProgress(write.target.review),
                       current.covers(write),
-                      let stillNext = current.next(after: write.target.fileID),
+                      let stillNext = current.next(
+                          after: write.target.fileID,
+                          deferring: origin.deferredFiles(),
+                      ),
                       stillNext.file.target == next.file.target,
                       stillNext.wrap == next.wrap else { return }
                 guard available else {

@@ -6,7 +6,7 @@ struct ReviewTrack<Target: Hashable>: View {
     let index: Int
     let fraction: Double
     let local: LocalProgress?
-    let ticks: [Double]
+    let position: String
     let label: (Int, Double) -> String
     let jump: (Target, Double?) -> Void
 
@@ -23,25 +23,43 @@ struct ReviewTrack<Target: Hashable>: View {
     }
 
     var body: some View {
-        GeometryReader { area in
-            ReviewTrackDrawing(
-                map: map,
-                index: index,
-                fraction: fraction,
-                local: local,
-                ticks: ticks,
-                preview: drag ?? hover,
-            )
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                    case let .active(point): hover = point.x / max(1, area.size.width)
-                    case .ended: hover = nil
+        VStack(spacing: 0) {
+            HStack(spacing: style.strip.labelGap) {
+                Text(verbatim: position).lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                if let local {
+                    ReviewLegend(local: local)
                 }
             }
-            .gesture(scrub(area.size))
+            .font(ReviewFont.caption)
+            .monospacedDigit()
+            ReviewTrackDrawing(
+                map: map,
+                groupIndex: map.groupIndex[index],
+                local: local,
+                strip: style.strip,
+            )
+            .equatable()
+            .overlay {
+                ReviewPin(location: map.location(index, fraction: fraction), preview: drag ?? hover)
+            }
+            .frame(height: style.strip.drawingHeight)
         }
-        .frame(height: style.strip.target)
+        .frame(minHeight: style.strip.target)
+        .overlay {
+            GeometryReader { area in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                            case let .active(point): hover = point.x / max(1, area.size.width)
+                            case .ended: hover = nil
+                        }
+                    }
+                    .gesture(scrub(area.size))
+            }
+        }
         // Keep the title and the track fixed while scrubbing across longer paths.
         .overlay(alignment: .bottom) {
             if let x = drag ?? hover, (0 ... 1).contains(x), let i = map.index(x) {

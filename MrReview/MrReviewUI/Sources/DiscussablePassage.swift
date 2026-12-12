@@ -34,17 +34,13 @@ struct DiscussablePassage<Content: View>: View {
                     .environment(\.passageDiscussion, passage)
                     .background(marks.contains { $0.selection == nil } ? style.discussion
                         .fill : .clear)
-                VStack(spacing: 0) {
-                    ForEach(marks) { mark in
-                        MarginMark(mark: mark, reader: reader)
-                    }
-                    if reader.summary != nil {
-                        PassageMenu(passage: passage)
-                    }
-                }
+                PassageMenu(passage: passage)
             }
         } else {
-            content()
+            content().padding(
+                .trailing,
+                reader == nil ? 0 : style.mark.actionSize + style.reader.paragraphSpacing,
+            )
         }
     }
 
@@ -58,72 +54,5 @@ struct DiscussablePassage<Content: View>: View {
                 .filter { !visible.contains($0.id) }
         }
         return result
-    }
-}
-
-private struct MarginMark: View {
-    let mark: DiscussionMark
-    let reader: DiscussionReader
-    @Environment(\.reviewStyle) private var style
-
-    private var symbol: SFSymbol {
-        switch mark.id {
-            case .thread: .bubbleLeftFill
-            case .note: .bookmarkFill
-        }
-    }
-
-    var body: some View {
-        let active = reader.selected == mark.id
-        Button {
-            reader.open(mark.id, reveal: false, version: mark.anchor.version)
-        } label: {
-            Label(mark.label, systemSymbol: symbol)
-                .labelStyle(.iconOnly)
-                .padding(style.mark.badgeInset)
-                .background(
-                    active ? style.discussion.selectedFill : style.discussion.fill,
-                    in: .rect(cornerRadius: style.reader.radius),
-                )
-                .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .help(mark.label)
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-}
-
-private struct PassageMenu: View {
-    let passage: PassageDiscussion
-    @Environment(\.reviewStyle) private var style
-
-    var body: some View {
-        let name = passage.target.name
-        Menu {
-            if passage.reader.picking {
-                Button("Attach here") { choose(false) }
-            } else {
-                Button("Comment on this \(name)") { choose(false) }
-                Button("Add guidance") { choose(true) }
-            }
-        } label: {
-            Label("Discuss \(name)", systemSymbol: .plusBubble)
-                .labelStyle(.iconOnly)
-                .font(ReviewFont.callout)
-                .foregroundStyle(.secondary)
-                .frame(minWidth: style.mark.actionSize, minHeight: style.mark.actionSize)
-                .contentShape(.rect)
-        }
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .help("Discuss \(name)")
-        .accessibilityHint(
-            "Line from \(passage.target.anchor.page), \(passage.target.excerpt.prefix(80))",
-        )
-    }
-
-    private func choose(_ guidance: Bool) {
-        passage.reader.choose(passage.target, selection: nil, guidance: guidance)
     }
 }

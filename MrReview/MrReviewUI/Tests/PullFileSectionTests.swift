@@ -8,6 +8,48 @@ import UIKit
 
 @MainActor
 struct PullFileSectionTests {
+    @Test func ordinaryRulesDoNotInvalidateRowsOrOtherFileHeaders() throws {
+        let fixture = PullReaderTests()
+        let normal = PullRuleExample().result(.regular)
+        let reader = PullReader(fixture.review, rules: PullRuleService(
+            read: { _ in normal },
+            write: { _, _, _ in normal },
+            preview: { .init() },
+        ))
+        reader.display(fixture.patch)
+        let file = fixture.file.id
+        let section = try #require(reader.section(file))
+        reader.top = PullPosition(file: file, side: .new, line: 1)
+        withObservationTracking {
+            _ = section.entries
+            _ = section.projection
+            _ = reader.classification(fixture.second.id)
+            _ = reader.rulesPending(fixture.second.id)
+        } onChange: {
+            Issue.record("A regular classification invalidated rendered text or another file")
+        }
+        reader.install(normal, file: file)
+        reader.install(PullRuleExample().result(.regular), file: file)
+        #expect(!reader.rulesPending(file))
+        #expect(reader.rulesPending(fixture.second.id))
+        #expect(reader.scroll == nil)
+    }
+
+    @Test func changedPresentationWinsOverInFlightRowPreparation() async throws {
+        let fixture = PullRuleExample()
+        let reader = fixture.reader()
+        let prepared = await reader.prepare(fixture.patch)
+        let other = PullReader(fixture.review)
+        other.setSplit(true)
+        other.go(other.destination(fixture.file.id, side: .new, lines: 10 ... 10))
+        other.display(fixture.patch, prepared: prepared)
+        let selected = other.sections[0].projection?.rows.first(where: \.selected)
+        let row = try #require(selected)
+        #expect(row.before?.old == 10)
+        #expect(row.after?.new == 10)
+        #expect(other.scroll?.position == row.id)
+    }
+
     @Test func loadingAndFoldingOneFileKeepsAnotherFileUnchanged() throws {
         let fixture = PullReaderTests()
         let reader = PullReader(fixture.review)

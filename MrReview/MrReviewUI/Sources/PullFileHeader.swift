@@ -20,6 +20,9 @@ struct PullFileHeader: View {
                     controls
                 }
             }
+            if reader.canRead(file), !reader.isHidden(file.id) {
+                PullModePicker(reader: reader, file: file)
+            }
             PullFileNotes(reader: reader, file: file)
                 .font(ReviewFont.subheadline)
             Divider()
@@ -33,7 +36,7 @@ struct PullFileHeader: View {
             let hidden = reader.isHidden(file.id)
             Button { reader.toggleFile(file.id) } label: {
                 Label {
-                    Text(verbatim: file.path).multilineTextAlignment(.leading)
+                    Text(verbatim: reader.displayPath(file)).multilineTextAlignment(.leading)
                 } icon: {
                     Image(systemSymbol: hidden ? .chevronForward : .chevronDown)
                         .font(ReviewFont.subheadline).foregroundStyle(.secondary)
@@ -44,13 +47,15 @@ struct PullFileHeader: View {
             .accessibilityValue(hidden ? "Collapsed" : "Expanded")
             .accessibilityHint(hidden ? "Show file" : "Hide file")
         } else {
-            Text(verbatim: file.path).font(ReviewFont.headline).textSelection(.enabled)
+            Text(verbatim: reader.displayPath(file)).font(ReviewFont.headline)
+                .textSelection(.enabled)
         }
     }
 
     private var controls: some View {
         HStack(spacing: style.diff.margin) {
-            if reader.section(file.id)?.prose != nil {
+            PullFileActivity(reader: reader, file: file)
+            if !reader.canRead(file), reader.section(file.id)?.prose != nil {
                 Button(reader.showsProse(file.id) ? "Show source" : "Show formatted") {
                     reader.toggleSource(file.id)
                 }
@@ -68,6 +73,22 @@ struct PullFileHeader: View {
             PullRuleControls(reader: reader, file: file)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct PullModePicker: View {
+    @Bindable var reader: PullReader
+    let file: PullFile
+
+    var body: some View {
+        Picker("Document view", selection: $reader[modeFor: file.id]) {
+            ForEach(PullReadingMode.allCases, id: \.self) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.small)
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

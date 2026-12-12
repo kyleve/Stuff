@@ -73,11 +73,59 @@
                 ),
                 focus: [],
                 plans: [],
+                archives: [],
             )
         }
 
-        static func view() -> some View {
-            let reader = PullReader(review)
+        static let document = PullMarkdown(
+            page: .init(id: "guide", path: file.path, title: "Offline reading", blocks: [
+                .init(
+                    id: "start",
+                    kind: .heading,
+                    source: "# Offline reading",
+                    line: 1,
+                    endLine: 1,
+                    level: 1,
+                ),
+                .init(
+                    id: "body",
+                    kind: .paragraph,
+                    source: patch.lines[4].text,
+                    line: 3,
+                    endLine: 3,
+                ),
+                .init(
+                    id: "test",
+                    kind: .heading,
+                    source: "## What to test",
+                    line: 5,
+                    endLine: 5,
+                    level: 2,
+                    anchor: "what-to-test",
+                ),
+                .init(
+                    id: "items",
+                    kind: .list,
+                    source: patch.lines[7].text + "\n" + patch.lines[8].text,
+                    line: 6,
+                    endLine: 7,
+                ),
+            ]),
+            source: patch.lines.compactMap { $0.new == nil ? nil : $0.text }
+                .joined(separator: "\n"),
+            links: [:],
+            assets: [:],
+        )
+
+        static func view(read: Bool = false) -> some View {
+            let reader = PullReader(review, documents: .init(
+                page: { _, _ in document },
+                asset: { _, _, _ in Data() },
+            ))
+            if read {
+                reader.section(file.id)?.document = document
+                reader.present(.read, file: file.id)
+            }
             reader.display(patch)
             return NavigationStack {
                 PullFeed(reader: reader, patch: { _, _ in patch }, image: { _, _ in Data() })
