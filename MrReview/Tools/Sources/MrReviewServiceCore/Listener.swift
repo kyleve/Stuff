@@ -301,6 +301,16 @@ struct Listener: Sendable {
                     context: context,
                     token: token,
                 ))
+            case let .document(target, side):
+                return try await Self.json(library.pullDocument(target, side: side, token: token))
+            case let .documentAsset(target, side, assetID):
+                let asset = try await library.pullDocumentAsset(
+                    target,
+                    side: side,
+                    assetID: assetID,
+                    token: token,
+                )
+                return ReadResponse(bytes: asset.bytes, type: asset.mediaType)
             case let .image(target, side):
                 let bytes = try await library.pullImage(target, side: side, token: token)
                 return ReadResponse(bytes: bytes, type: "application/octet-stream")
@@ -483,6 +493,8 @@ struct Listener: Sendable {
         router.get("/api/comparisons") { request, _ in await respond(request) }
         router.get("/api/comparisons/files") { request, _ in await respond(request) }
         router.get("/api/comparisons/patch") { request, _ in await respond(request) }
+        router.get("/api/comparisons/document") { request, _ in await respond(request) }
+        router.get("/api/comparisons/document-asset") { request, _ in await respond(request) }
         router.get("/api/comparisons/image") { request, _ in await respond(request) }
         router.get("/api/comparisons/viewers") { request, _ in await respond(request) }
         router.get("/api/comparisons/viewer") { request, _ in await respond(request) }

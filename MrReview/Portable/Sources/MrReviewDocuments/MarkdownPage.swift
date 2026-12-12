@@ -13,12 +13,13 @@ struct FocusRequest {
 struct MarkdownPage {
     let document: ReviewDocument
     var links: [String] = []
+    var localTargets = Set<String>()
     var files: [String] = []
     var diagrams: [String: Data] = [:]
     var requests: [FocusRequest] = []
     var issues: [String] = []
 
-    init(path: String, bytes: Data) throws {
+    init(path: String, bytes: Data, collectTargets: Bool = false) throws {
         guard let markdown = String(data: bytes, encoding: .utf8), !markdown.utf8.contains(0) else {
             throw DocumentError.invalid("Invalid UTF-8 Markdown: \(path)")
         }
@@ -174,6 +175,9 @@ struct MarkdownPage {
                         issues.append("\(path):\(start) — invalid declared input.")
                     }
                     continue
+                }
+                if collectTargets, ref.path.utf8.count <= 4096, localTargets.count < 4096 {
+                    localTargets.insert(ref.path)
                 }
                 if ref.path.lowercased().hasSuffix(".md") {
                     links.append(ref.path)

@@ -80,6 +80,22 @@ enum ReviewProcess {
         try run(arguments, checkPullAccess: true)
     }
 
+    /// Batch the inventory, log and sources for an added plan revision. As
+    /// with ref transactions, finish writing a small pipe before launching Git.
+    static func readBlobs(_ git: [String], oids: [String]) throws -> Data {
+        let data = Data((oids.joined(separator: "\n") + "\n").utf8)
+        guard data.count <= 1024, oids.allSatisfy({ PullGit.isHex($0, length: 40) })
+        else { throw Access.invalid }
+        let pipe = Pipe()
+        try pipe.fileHandleForWriting.write(contentsOf: data)
+        try pipe.fileHandleForWriting.close()
+        return try run(
+            git + ["cat-file", "--batch"],
+            checkPullAccess: false,
+            input: pipe.fileHandleForReading,
+        )
+    }
+
     /// Finish the small ref transaction even when a capture was cancelled.
     /// Otherwise a cancelled fetch could leave its incoming refs behind.
     static func updateRefs(_ git: [String], commands: [String]) throws {

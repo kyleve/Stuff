@@ -58,6 +58,7 @@ public struct PullReviewStart: Codable, Sendable {
     public let head: String
     public let focus: [PullFocus]
     public let plans: [PullPlan]
+    public let archives: [PullArchive]?
     public let page: PullFilePage
 
     public init(_ review: PullReview) throws {
@@ -68,6 +69,7 @@ public struct PullReviewStart: Codable, Sendable {
         head = review.diff.head
         focus = review.focus
         plans = review.plans
+        archives = review.archives
         let request = PullPageRequest(
             id: metadata.summary.id,
             registration: repository.registration,
@@ -132,6 +134,7 @@ public struct PullInventory: Sendable {
             diff: diff,
             focus: start.focus,
             plans: start.plans,
+            archives: start.archives,
         )
     }
 }

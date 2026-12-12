@@ -50,6 +50,7 @@ actor Library {
     var ruleCache = RuleResultCache()
     let viewerReads = PullCaptures(label: "com.stuff.mrreview.viewers")
     var viewerIndexes = [ViewerIndexKey: PullViewerIndex]()
+    var archiveIndexes = [ArchiveIndexKey: [PullArchive]]()
     var pullObservations: [UUID: PullObservation] = [:]
     private let fingerprint: String
     private let remote: ReviewServer?

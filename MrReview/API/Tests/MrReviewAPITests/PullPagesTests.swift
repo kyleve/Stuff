@@ -2,7 +2,7 @@ import Foundation
 import MrReviewAPI
 import Testing
 
-private func review(_ count: Int) -> PullReview {
+private func review(_ count: Int, archives: [PullArchive]? = nil) -> PullReview {
     let source = PullRepository(
         id: "repo",
         name: "example/project",
@@ -41,7 +41,27 @@ private func review(_ count: Int) -> PullReview {
         ),
         focus: [],
         plans: [],
+        archives: archives,
     )
+}
+
+@Test func comparisonPreservesArchiveAvailabilityAcrossServiceUpgrades() throws {
+    let archive = PullArchive(
+        series: "example",
+        id: "first",
+        title: "First",
+        created: Date(timeIntervalSince1970: 1),
+        fileIDs: ["0"],
+        pages: ["Plans/example/README.md": "0"],
+    )
+    for groups: [PullArchive]? in [nil, [], [archive]] {
+        let input = review(1, archives: groups)
+        let bytes = try JSONEncoder().encode(PullReviewStart(input))
+        let start = try JSONDecoder().decode(PullReviewStart.self, from: bytes)
+        let decoded = try PullInventory(start).review()
+        #expect(decoded.archives == groups)
+        #expect(decoded.diff == input.diff)
+    }
 }
 
 @Test func completeInventoryKeepsTheLastDeletionPastGitHubLimits() throws {

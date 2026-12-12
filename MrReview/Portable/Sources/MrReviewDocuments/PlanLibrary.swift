@@ -272,6 +272,18 @@ enum SeriesMap {
     static let maxPage = 2 * 1024 * 1024
     static let maxInputs = 512
 
+    static func digest(_ inputs: [(String, String)], issues: [String]) -> String {
+        var fields = ["mr-review-map-1"]
+        for (path, digest) in inputs {
+            fields += [
+                path.precomposedStringWithCanonicalMapping,
+                Reference.mediaType(path) ?? "text/markdown",
+                digest,
+            ]
+        }
+        return Identity.key(fields + ["issues"] + issues)
+    }
+
     static func read(
         paths: Set<String>,
         load: (String, Int) throws -> Data,
@@ -367,16 +379,7 @@ enum SeriesMap {
                 catch { issues.append("Unavailable figure or data: \(file)") }
             }
         }
-        var fields = ["mr-review-map-1"]
-        for path in inputs.keys.sorted() {
-            guard let data = inputs[path] else { continue }
-            fields += [
-                path.precomposedStringWithCanonicalMapping,
-                Reference.mediaType(path) ?? "text/markdown",
-                Identity.digest(data),
-            ]
-        }
-        fields += ["issues"] + issues
+        let digests = inputs.sorted { $0.key < $1.key }.map { ($0.key, Identity.digest($0.value)) }
         let available = Set(assets.keys)
         // A short list can name the same large section repeatedly. Bound the
         // expanded references before retaining or encoding the entire result.
@@ -391,7 +394,7 @@ enum SeriesMap {
             return placement
         }
         let content = ReviewContent(
-            digest: Identity.key(fields),
+            digest: digest(digests, issues: issues),
             pages: pages,
             focus: focus,
             assets: descriptors,

@@ -80,6 +80,10 @@ enum PullGitProcess {
         try ReviewProcess.run(localArguments(root) + arguments)
     }
 
+    static func readBlobs(_ root: URL, oids: [String]) throws -> Data {
+        try ReviewProcess.readBlobs(localArguments(root), oids: oids)
+    }
+
     static func updateRefs(_ root: URL, commands: [String]) throws {
         try ReviewProcess.updateRefs(localArguments(root), commands: commands)
     }

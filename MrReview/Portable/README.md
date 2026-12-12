@@ -12,6 +12,8 @@ Start with each dated plan’s overview and numbered pages. Follow in-series Mar
 
 A digest covers sorted logical paths, media kinds and exact input bytes. Missing inputs appear as issues. A changed checkout registration requires a new selection. A scan can reuse parsing only after checking membership and actual bytes. A read rechecks its inputs, so edits racing a read can require a refresh. Editors outside the service can make later changes at any time.
 
+For a PR, `PullPage` parses only the supplied Git blob. Its caller resolves links and figures against the selected comparison side. `PullRevision` checks the identity, recorded input map and change log of a named revision so the service can group its newly added files. Existing revisions may live outside the diff. Only the full history checks below establish publication readiness.
+
 ## Boundaries
 
 Run tools from a trusted installation. The package invokes system Git only for `ls-files` with a fixed environment, explicit checkout, disabled monitor and hooks, and no external diff or filter operations. It uses repository ignore rules with global and system Git configuration disabled. Include unpublished working files that match the input rules. Keep private files outside the series or ignore them in the repository. Do not rely on a personal global excludes file. Supply local Git metadata from a checkout you control.

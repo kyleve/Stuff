@@ -57,6 +57,7 @@ private actor Script: ReviewTransport {
 
     private var comparison: PullReview?
     private(set) var patches = 0
+    private(set) var documentReads = 0
     func publishPull(_ value: PullReview) {
         source = value.repository
         comparison = value
@@ -151,6 +152,17 @@ private actor Script: ReviewTransport {
                         request: request,
                         manifest: comparison.diff.files,
                     ))
+                case let .document(read, side):
+                    documentReads += 1
+                    return try JSONEncoder().encode(PullMarkdown(
+                        page: .init(id: read.fileID, path: "Guide.md", title: "Guide", blocks: []),
+                        source: read.comparison + side.rawValue,
+                        links: [:],
+                        assets: ["diagram": "diagram.png"],
+                    ))
+                case let .documentAsset(read, side, id):
+                    documentReads += 1
+                    return Data((read.comparison + side.rawValue + id).utf8)
                 case let .patch(read, _):
                     patches += 1
                     let file = try #require(comparison.diff.files.first { $0.id == read.fileID })
@@ -613,6 +625,40 @@ struct SessionRecoveryTests {
             focus: [],
             plans: [.init(series: "private", phase: nil, destination: nil, issue: nil)],
         )
+    }
+
+    @Test func documentAndFigureCachesKeepBothSidesAcrossRelaunch() async throws {
+        try await withStore { _, store, vault, script, session in
+            let review = fixture("pinned", registration: UUID())
+            await script.publishPull(review)
+            await script.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let opened = try await session.pullReview(review.metadata.summary.id)
+            func read(_ client: ReviewSession) async throws {
+                for side in [PullSide.old, .new] {
+                    let document = try await client.pullDocument(opened, fileID: "0", side: side)
+                    let bytes = try await client.pullDocumentAsset(
+                        opened,
+                        fileID: "0",
+                        side: side,
+                        assetID: "diagram",
+                    )
+                    #expect(document.source == "pinned" + side.rawValue)
+                    #expect(bytes == Data(("pinned" + side.rawValue + "diagram").utf8))
+                }
+            }
+            try await read(session)
+            let restarted = ReviewSession(
+                store: store,
+                vault: vault,
+                redeem: script.redeem,
+                connect: { _ in script },
+            )
+            try await restarted.restore()
+            try await read(restarted)
+            #expect(await script.documentReads == 4)
+            await restarted.shutdown()
+        }
     }
 
     @Test func linkedDraftOnlyOpensTheRequestedBytesEvenAfterTheLibraryMoves() async throws {

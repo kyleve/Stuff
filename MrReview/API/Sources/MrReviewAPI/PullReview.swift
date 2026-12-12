@@ -151,6 +151,7 @@ public struct PullReview: Codable, Hashable, Sendable {
     public let diff: PullDiff
     public let focus: [PullFocus]
     public let plans: [PullPlan]
+    public let archives: [PullArchive]?
 
     public init(
         repository: PullRepository,
@@ -158,12 +159,14 @@ public struct PullReview: Codable, Hashable, Sendable {
         diff: PullDiff,
         focus: [PullFocus],
         plans: [PullPlan],
+        archives: [PullArchive]? = nil,
     ) {
         self.repository = repository
         self.metadata = metadata
         self.diff = diff
         self.focus = focus
         self.plans = plans
+        self.archives = archives
     }
 }
 

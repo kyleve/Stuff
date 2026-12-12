@@ -24,12 +24,17 @@ final class CachedPull {
 }
 
 enum PullPayload: Sendable {
+    case document(PullMarkdown)
     case image(Data)
     case patch(PullPatch)
 
     @concurrent static func decode(_ bytes: Data, for query: PullQuery) async throws -> Self {
         switch query {
-            case .image: return .image(bytes)
+            case .image, .documentAsset: return .image(bytes)
+            case .document: return try .document(JSONDecoder().decode(
+                    PullMarkdown.self,
+                    from: bytes,
+                ))
             case let .patch(read, _):
                 let patch = try JSONDecoder().decode(PullPatch.self, from: bytes)
                 guard patch.file.id == read.fileID else { throw ReviewClientError.invalidResponse }
@@ -64,6 +69,8 @@ enum PullCacheKey: Codable, Sendable, Hashable {
     case personalViewer(ProgressTarget, choiceID: String, side: PullSide)
     case patch(String, String, Int)
     case image(String, String, PullSide)
+    case document(String, String, PullSide)
+    case documentAsset(String, String, PullSide, String)
 
     func encoded() throws -> String {
         let encoder = JSONEncoder()

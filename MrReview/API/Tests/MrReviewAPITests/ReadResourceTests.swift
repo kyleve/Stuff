@@ -42,6 +42,8 @@ import Testing
             context: 3,
         ),
         .image(file, side: .old),
+        .document(file, side: .old),
+        .documentAsset(file, side: .new, assetID: String(repeating: "a", count: 64)),
         .files(.init(
             id: id,
             registration: pin.registration,

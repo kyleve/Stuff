@@ -28,7 +28,12 @@ struct PinnedPull: Codable, Sendable {
     let diff: PullDiff
     let focus: [PullFocus]
 
-    func review(source: PullRepository, comparison: String, plans: [PullPlan]) -> PullReview {
+    func review(
+        source: PullRepository,
+        comparison: String,
+        plans: [PullPlan],
+        archives: [PullArchive] = [],
+    ) -> PullReview {
         let visible = PullDiff(
             id: comparison,
             base: diff.base,
@@ -42,6 +47,7 @@ struct PinnedPull: Codable, Sendable {
             diff: visible,
             focus: focus,
             plans: plans,
+            archives: archives,
         )
     }
 }
@@ -426,6 +432,11 @@ extension Library {
                 issue: "Registered draft. No governing revision was specified.",
             ))
         }
+        let archives: [PullArchive] = if changed.isEmpty {
+            []
+        } else {
+            try await pullArchives(pin, source: source, token: token)
+        }
         guard try pullSource(id: id, token: token) == source,
               version == pullBindingVersion else { throw Access.stale }
         for plan in plans {
@@ -437,6 +448,6 @@ extension Library {
                 }
             }
         }
-        return pin.review(source: source, comparison: comparison, plans: plans)
+        return pin.review(source: source, comparison: comparison, plans: plans, archives: archives)
     }
 }

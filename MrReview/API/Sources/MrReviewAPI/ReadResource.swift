@@ -78,6 +78,15 @@ public struct ReadResource: Sendable {
                 path = ["comparisons", "image"]
                 target(value)
                 add("side", side.rawValue)
+            case let .document(value, side):
+                path = ["comparisons", "document"]
+                target(value)
+                add("side", side.rawValue)
+            case let .documentAsset(value, side, assetID):
+                path = ["comparisons", "document-asset"]
+                target(value)
+                add("side", side.rawValue)
+                add("asset", assetID)
             case let .rules(value, preview):
                 path = ["comparisons", "rules"]
                 target(value)
@@ -139,7 +148,8 @@ public struct ReadResource: Sendable {
                 return .viewer(pin, targetID: targetID, preview: preview)
             }
         }
-        guard fields.count == 1 else { return nil }
+        let documentAsset = path == ["comparisons", "document-asset"]
+        guard fields.count == (documentAsset ? 2 : 1) else { return nil }
         if path == ["comparisons", "files"], let offset = fields["offset"].flatMap(Int.init),
            offset >= 0
         {
@@ -159,6 +169,17 @@ public struct ReadResource: Sendable {
         )
         if path == ["comparisons", "patch"], let context = fields["context"].flatMap(Int.init) {
             return .patch(read, context: context)
+        }
+        if path == ["comparisons", "document"],
+           let side = fields["side"].flatMap(PullSide.init(rawValue:))
+        {
+            return .document(read, side: side)
+        }
+        if documentAsset, let side = fields["side"].flatMap(PullSide.init(rawValue:)),
+           let assetID = fields["asset"], assetID.utf8.count == 64,
+           assetID.utf8.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) })
+        {
+            return .documentAsset(read, side: side, assetID: assetID)
         }
         if path == ["comparisons", "image"],
            let side = fields["side"].flatMap(PullSide.init(rawValue:))

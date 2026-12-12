@@ -162,6 +162,8 @@ public enum PullQuery: Codable, Sendable {
     case files(PullPageRequest)
     case patch(PullRead, context: Int)
     case image(PullRead, side: PullSide)
+    case document(PullRead, side: PullSide)
+    case documentAsset(PullRead, side: PullSide, assetID: String)
 }
 
 /// A plan opened through a PR keeps its original checkout binding even while

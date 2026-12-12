@@ -229,6 +229,7 @@ extension ReviewSession {
             diff: old.diff,
             focus: old.focus,
             plans: [],
+            archives: old.archives,
         )
     }
 
@@ -388,6 +389,37 @@ extension ReviewSession {
         )
         guard case let .patch(patch) = value else { throw ReviewClientError.invalidResponse }
         return patch
+    }
+
+    public func pullDocument(
+        _ review: PullReview,
+        fileID: String,
+        side: PullSide,
+    ) async throws -> PullMarkdown {
+        let read = review.target(fileID)
+        let value = try await payload(
+            .document(read, side: side),
+            registration: read.registration,
+            key: .document(read.comparison, fileID, side),
+        )
+        guard case let .document(document) = value else { throw ReviewClientError.invalidResponse }
+        return document
+    }
+
+    public func pullDocumentAsset(
+        _ review: PullReview,
+        fileID: String,
+        side: PullSide,
+        assetID: String,
+    ) async throws -> Data {
+        let read = review.target(fileID)
+        let value = try await payload(
+            .documentAsset(read, side: side, assetID: assetID),
+            registration: read.registration,
+            key: .documentAsset(read.comparison, fileID, side, assetID),
+        )
+        guard case let .image(bytes) = value else { throw ReviewClientError.invalidResponse }
+        return bytes
     }
 
     public func pullImage(
