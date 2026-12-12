@@ -5,7 +5,6 @@ import SwiftUI
 struct PullFileNotes: View {
     let reader: PullReader
     let file: PullFile
-    @Environment(\.reviewStyle) private var style
 
     @Environment(\.localProgress) private var local
 
@@ -44,7 +43,7 @@ struct PullFileNotes: View {
         ForEach((reader.focus[file.id] ?? []).filter {
             $0.issue == nil && ($0.lines == nil || hidden || reader.readsDocument(file.id))
         }, id: \.self) { mark in
-            Label(mark.reason, systemSymbol: .scope).foregroundStyle(style.mark.tint)
+            PullFocusNote(reason: mark.reason, summary: reader.review.metadata.summary)
         }
         if let item = local?.file(file.id),
            let message = item.issue ?? item.reason

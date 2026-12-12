@@ -40,6 +40,7 @@ struct ComparisonRun: Identifiable {
 }
 
 struct ReviewComparison {
+    let earlierNotes: PlanFocusIndex
     let earlier: ReviewDocument?
     let later: ReviewDocument?
     let runs: [ComparisonRun]
@@ -51,6 +52,7 @@ struct ReviewComparison {
     }
 
     init(before: ReviewContent, after: ReviewContent, pageID: String) {
+        earlierNotes = PlanFocusIndex(before)
         earlier = before.pages.first { $0.id == pageID }
         later = after.pages.first { $0.id == pageID }
         let old = Self.passages(earlier, in: before)

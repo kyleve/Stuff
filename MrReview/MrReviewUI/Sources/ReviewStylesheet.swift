@@ -15,7 +15,6 @@ enum ReviewFont {
     static let title = Font.title.scaled(by: 24.0 / 28.0)
     static let title2 = Font.title2.scaled(by: 19.0 / 22.0)
     static let serifBody = Font.system(.body, design: .serif).scaled(by: bodyScale)
-    static let serifCallout = Font.system(.callout, design: .serif).scaled(by: 13.0 / 16.0)
     static let serifLargeTitle = Font.system(.largeTitle, design: .serif).scaled(by: 32.0 / 34.0)
 }
 

@@ -211,7 +211,9 @@
                     files: [file, tests],
                 ),
                 focus: [.init(
-                    reason: "What if the first request succeeded?",
+                    reason: """
+                    - [The receipt check](https://github.com/sample/Guides/blob/981cee71/Sources/RetryPolicy.swift#L15) runs before `send()`. What happens if the first request **already succeeded**?
+                    """,
                     fileID: file.id,
                     side: .new,
                     lines: 15 ... 15,

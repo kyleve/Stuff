@@ -61,7 +61,9 @@ struct PullPatchStatus: View {
             }
             if let reasons = reader.section(file.id)?.projection?.missing, !reasons.isEmpty {
                 Text("Focus outside loaded context").bold()
-                Text(verbatim: reasons.joined(separator: "\n"))
+                ForEach(reasons.indices, id: \.self) { i in
+                    PullFocusText(reason: reasons[i], summary: reader.review.metadata.summary)
+                }
             }
             if reader.section(file.id)?.patch != nil || reader.section(file.id)?.issue == nil {
                 Button("More context", systemSymbol: .arrowUpAndDown) { reader.retry(

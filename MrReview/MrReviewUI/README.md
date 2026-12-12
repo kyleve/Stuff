@@ -28,6 +28,8 @@ The clock menu opens **Versions and Change Notes**. Step through named revisions
 
 Expand **Changed inputs** in a version’s notes to see which paths changed against each parent. **Jump to Change** moves between edits in the comparison. If two revisions share a parent, the version list marks them as siblings. You can compare them in either direction. Before reconciliation, stepping follows only unambiguous edges. A damaged history keeps verified revisions available by explicit selection and disables stepping.
 
+Focus questions use the same type and spacing as the reader. In a PR’s **Review focus** list, choose the file and line to jump to the change. Links in the question open independently. In a plan, the question uses its original page for relative links. If the original paragraph no longer matches the saved question, the reader keeps the saved wording as plain text.
+
 The focus list includes unplaced questions. **Focus Only** keeps marked blocks and their ancestor headings. Open an individual gap to restore context. The toolbar changes to **Show Full Plan** while filtering. Keyboard shortcuts include ⌘O for a pasted link, ⌘R to refresh the library, ⇧⌘F for the filter, ⇧⌘J for the focus list and ⌥⌘↑ or ⌥⌘↓ to step between marks.
 
 ## Watch a protocol

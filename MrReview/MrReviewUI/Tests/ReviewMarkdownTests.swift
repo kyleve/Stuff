@@ -82,6 +82,101 @@ struct ReviewMarkdownTests {
         }
     }
 
+    @Test func focusRendersOneQuestionAndKeepsItsNestedList() {
+        let link = "https://github.com/sample/Books/blob/981cee71/Guide.swift#L21-L24"
+        let document = ReviewMarkdown(
+            """
+            - [The guard](\(link)) decides which **request** can run.
+              - Check `send()`.
+            """,
+            links: .pull(.init(repository: "sample/Books", number: 24), revision: "981cee71"),
+            standaloneItem: true,
+        )
+        guard document.blocks.count == 2,
+              case let .paragraph(text, _) = document.blocks[0],
+              case let .paragraph(step, _) = document.blocks[1]
+        else {
+            Issue.record("Missing focus question or nested item")
+            return
+        }
+        #expect(String(text.characters) == "The guard decides which request can run.")
+        #expect(text.runs.contains { $0.link?.absoluteString == link })
+        #expect(text.runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
+        #expect(String(step.characters).contains("• Check send()."))
+        #expect(step.runs.contains { $0.inlinePresentationIntent == .code })
+    }
+
+    @MainActor @Test func focusLinkAndLocalJumpRemainSeparate() async throws {
+        let sample = MarkdownPatchExample.review
+        let renamed = PullFile(
+            id: "guide",
+            status: "R",
+            old: .init(path: "OldGuide.md", mode: "100644", oid: "old"),
+            new: MarkdownPatchExample.file.new,
+            additions: 3,
+            deletions: 1,
+        )
+        let reader = PullReader(PullReview(
+            repository: sample.repository,
+            metadata: sample.metadata,
+            diff: .init(
+                id: sample.diff.id,
+                base: sample.diff.base,
+                mergeBase: sample.diff.mergeBase,
+                head: sample.diff.head,
+                files: [renamed],
+            ),
+            focus: [
+                .init(
+                    reason: "- [The guide](Guide.md#retry)",
+                    fileID: "guide",
+                    side: .old,
+                    lines: 3 ... 4,
+                    issue: nil,
+                ),
+                .init(
+                    reason: "- A **missing** target",
+                    fileID: nil,
+                    side: nil,
+                    lines: nil,
+                    issue: "Check the original reference.",
+                ),
+            ],
+            plans: [],
+        ))
+        reader.focusOpen = true
+        var opened: URL?
+        let host = UIHostingController(rootView: List { PullFocusList(reader: reader) }
+            .environment(\.openURL, OpenURLAction { opened = $0; return .handled })
+            .reviewRoot())
+        try await show(host) { host in
+            try await waitForHostedState(
+                "Read the unplaced focus and its explanation",
+                in: host.view,
+            ) {
+                let labels = hostedAccessibilityObjects(in: host.view)
+                    .compactMap(\.accessibilityLabel)
+                return labels.contains("A missing target") && labels
+                    .contains("Check the original reference.")
+            }
+            let link = try #require(hostedAccessibilityObjects(in: host.view).first {
+                $0.accessibilityLabel == "The guide" && $0.accessibilityTraits.contains(.link)
+            })
+            #expect(link.accessibilityActivate())
+            #expect(opened?
+                .absoluteString == "https://github.com/sample/Books/blob/981cee71/Guide.md#retry")
+            #expect(reader.focusOpen)
+            #expect(reader.target == nil)
+            try await activateHostedButton("Jump to earlier lines", in: host.view) {
+                $0.contains("OldGuide.md · Before · 3–4")
+            }
+            #expect(!reader.focusOpen)
+            #expect(reader.target?.fileID == "guide")
+            #expect(reader.target?.side == .old)
+            #expect(reader.target?.lines == 3 ... 4)
+        }
+    }
+
     @Test func preservesBlockStructureAndInlineFormatting() {
         let page = ReviewMarkdown("""
         ## Read **this**

@@ -380,8 +380,8 @@ struct ReviewComparisonView: View {
                     {
                         Text("The linked section is missing. Showing the page.")
                     }
-                    unplaced(before, label: "Earlier")
-                    unplaced(after, label: "Later")
+                    unplaced(before, earlier: true, index: model.earlierNotes)
+                    unplaced(after, earlier: false, index: display.reader.focusNotes)
                     supplements
                     ForEach(groups(model.runs, fold: fold)) { group in
                         if group.hidden {
@@ -409,6 +409,8 @@ struct ReviewComparisonView: View {
                                     run: run,
                                     loadBefore: loadBefore,
                                     loadAfter: loadAfter,
+                                    display: display,
+                                    earlierNotes: model.earlierNotes,
                                     openEarlier: openURL(from: model.earlier, earlier: true),
                                 )
                                 .id(Identity(
@@ -512,10 +514,17 @@ struct ReviewComparisonView: View {
         return groups
     }
 
-    private func unplaced(_ content: ReviewContent, label: String) -> some View {
+    private func unplaced(
+        _ content: ReviewContent,
+        earlier: Bool,
+        index: PlanFocusIndex,
+    ) -> some View {
         ForEach(content.focus.filter { $0.issue != nil }) { note in
             VStack(alignment: .leading) {
-                Text("\(label) · Unplaced · \(note.reason)")
+                Text(earlier ? "Earlier · Unplaced" : "Later · Unplaced")
+                PlanFocusText(note: note, index: index) { url, page in
+                    state.follow(url, from: page, earlier: earlier, in: display)
+                }
                 if let page = content.pages.first(where: { $0.id == note.sourcePageID }),
                    let line = note.sourceLine
                 {
@@ -574,6 +583,8 @@ private struct ComparisonRow: View {
     let run: ComparisonRun
     let loadBefore: FigureLoader
     let loadAfter: FigureLoader
+    let display: DisplayedReview
+    let earlierNotes: PlanFocusIndex
     let openEarlier: OpenURLAction
     @Environment(\.reviewStyle) private var style
     @Environment(\.dynamicTypeSize) private var type
@@ -584,8 +595,8 @@ private struct ComparisonRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: style.reader.spacing) {
             if run.marked {
-                reasons(run.earlierFocus, label: "Earlier")
-                reasons(run.laterFocus, label: "Later")
+                reasons(run.earlierFocus, earlier: true)
+                reasons(run.laterFocus, earlier: false)
             }
             if run.changed {
                 let columns = width >= 760 && !type.isAccessibilitySize
@@ -642,15 +653,23 @@ private struct ComparisonRow: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
     }
 
-    private func reasons(_ notes: [ReviewFocus], label: String) -> some View {
+    private func reasons(_ notes: [ReviewFocus], earlier: Bool) -> some View {
         ForEach(notes) { note in
-            Text(verbatim: "\(label) focus · \(note.reason)")
-                .font(style.mark.label)
-                .padding(style.mark.inset)
-                .background(
-                    style.mark.fill,
-                    in: RoundedRectangle(cornerRadius: style.reader.radius),
-                )
+            VStack(alignment: .leading, spacing: style.mark.badgeInset) {
+                Text(earlier ? "Earlier focus" : "Later focus")
+                    .font(style.mark.label).foregroundStyle(style.mark.tint)
+                PlanFocusText(
+                    note: note,
+                    index: earlier ? earlierNotes : display.reader.focusNotes,
+                ) { url, page in
+                    display.comparison.follow(url, from: page, earlier: earlier, in: display)
+                }
+            }
+            .padding(style.mark.inset)
+            .background(
+                style.mark.fill,
+                in: RoundedRectangle(cornerRadius: style.reader.radius),
+            )
         }
     }
 

@@ -120,14 +120,31 @@ struct PullFocusList: View {
     var body: some View {
         ForEach(reader.review.focus.indices, id: \.self) { i in
             let focus = reader.review.focus[i]
-            if let file = focus.fileID, focus.issue == nil {
-                Button(focus.reason) {
-                    reader.go(reader.destination(file, side: focus.side, lines: focus.lines))
+            VStack(alignment: .leading) {
+                if let id = focus.fileID, focus.issue == nil, let section = reader.section(id) {
+                    Button(location(section.file, focus), systemSymbol: .scope) {
+                        reader.go(reader.destination(id, side: focus.side, lines: focus.lines))
+                    }
+                    .font(ReviewFont.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityHint("Jump to this change in the review")
+                } else {
+                    Text(focus.issue ?? "No verified target").font(ReviewFont.caption)
+                        .foregroundStyle(.secondary)
                 }
-            } else {
-                Text(verbatim: focus.reason)
-                Text(focus.issue ?? "No verified target").font(ReviewFont.caption)
+                PullFocusText(reason: focus.reason, summary: reader.review.metadata.summary)
             }
+            .accessibilityElement(children: .contain)
         }
+    }
+
+    private func location(_ file: PullFile, _ focus: PullFocus) -> String {
+        let path = reader.displayPath(file)
+        guard let lines = focus.lines, let side = focus.side else { return path }
+        if let blob = file[side], blob.path != file.path {
+            // A question about the old side of a rename cites the original name.
+            return side.location(blob.path, lines: lines)
+        }
+        return side.location(path, lines: lines)
     }
 }

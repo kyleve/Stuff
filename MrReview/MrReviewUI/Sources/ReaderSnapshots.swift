@@ -75,6 +75,7 @@
                         line: 1,
                         endLine: 1,
                         level: 1,
+                        anchor: "retry",
                         text: "Recovering a draft",
                     ),
                     .init(
@@ -109,12 +110,37 @@
                     ),
                 ],
             )
-            let content = ReviewContent(digest: "draft", pages: [page], focus: [
+            let overview = ReviewDocument(
+                id: "overview",
+                path: "README.md",
+                title: "Overview",
+                blocks: [
+                    .init(
+                        id: "review",
+                        kind: .heading,
+                        source: "## Review focus",
+                        line: 1,
+                        endLine: 1,
+                        level: 2,
+                        text: "Review focus",
+                    ),
+                    .init(
+                        id: "question",
+                        kind: .list,
+                        source: "- [Could a **failed retry**](01-recovery.md#retry) overwrite the saved copy?",
+                        line: 3,
+                        endLine: 3,
+                    ),
+                ],
+            )
+            let content = ReviewContent(digest: "draft", pages: [page, overview], focus: [
                 .init(
                     id: "one",
                     reason: "Could a failed retry overwrite the saved copy?",
                     pageID: page.id,
                     blockIDs: ["decision", "figure"],
+                    sourcePageID: overview.id,
+                    sourceLine: 3,
                 ),
             ], assets: [])
             let reader = ReaderState(content: content, page: page)
@@ -126,7 +152,7 @@
                 ReaderView(reader: reader) { _ in image }
                     .environment(
                         \.reviewBar,
-                        .example(page: true, total: 1, folded: focused ? 2 : 0),
+                        .example(page: true, total: 2, folded: focused ? 2 : 0),
                     )
             }.reviewRoot()
         }

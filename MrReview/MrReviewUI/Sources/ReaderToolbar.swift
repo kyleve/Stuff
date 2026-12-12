@@ -61,7 +61,8 @@ struct FocusList: View {
                         VStack(alignment: .leading) {
                             Text("Focus \(mark.number)").font(style.mark.label)
                                 .foregroundStyle(style.mark.tint)
-                            Text(verbatim: mark.item.reason).foregroundStyle(.primary)
+                            PlanFocusText(note: mark.item, index: reader.focusNotes)
+                                .foregroundStyle(.primary)
                             if let page = reader.content.pages
                                 .first(where: { $0.id == target.page })
                             {
@@ -72,7 +73,7 @@ struct FocusList: View {
                 } else {
                     VStack(alignment: .leading) {
                         Text("Unplaced · \(mark.number)").font(style.mark.label)
-                        Text(verbatim: mark.item.reason)
+                        PlanFocusText(note: mark.item, index: reader.focusNotes)
                         if let excerpt = mark.item.excerpt {
                             Text(verbatim: excerpt).italic()
                         }

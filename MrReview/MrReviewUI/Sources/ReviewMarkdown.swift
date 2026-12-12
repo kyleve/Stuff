@@ -104,7 +104,7 @@ struct ReviewMarkdown {
     let blocks: [Block]
     let transformed: Bool
 
-    init(_ source: String, links: Links = .web) {
+    init(_ source: String, links: Links = .web, standaloneItem: Bool = false) {
         guard let parsed = try? AttributedString(markdown: source),
               !parsed.characters.isEmpty
         else {
@@ -138,7 +138,12 @@ struct ReviewMarkdown {
                 case .codeBlock: result.append(.code(String(text.characters)))
                 case .thematicBreak: result.append(.rule)
                 default:
-                    text = Self.listText(text, in: parts, seen: &items)
+                    text = Self.listText(
+                        text,
+                        in: parts,
+                        seen: &items,
+                        standaloneItem: standaloneItem,
+                    )
                     result.append(.paragraph(
                         text,
                         quoted: parts.contains { $0.kind == .blockQuote },
@@ -155,9 +160,15 @@ struct ReviewMarkdown {
         _ text: AttributedString,
         in parts: [PresentationIntent.IntentType],
         seen: inout Set<Int>,
+        standaloneItem: Bool,
     ) -> AttributedString {
         let lists = parts.filter { $0.kind == .orderedList || $0.kind == .unorderedList }
         guard let list = lists.first else { return text }
+        // A focus callout already stands for one item from the author's list.
+        // Keep any lists nested inside its explanation.
+        if standaloneItem, lists.count == 1 {
+            return text
+        }
         for part in parts {
             guard case let .listItem(number) = part.kind else { continue }
             let indent = String(repeating: "    ", count: lists.count - 1)

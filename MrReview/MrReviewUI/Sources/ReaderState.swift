@@ -110,6 +110,7 @@ final class ReaderState {
     private(set) var navigationID = UUID()
     let planMap: PlanMap
     let content: ReviewContent
+    let focusNotes: PlanFocusIndex
     let marks: [FocusMark]
     let placed: [FocusMark]
     private(set) var projection: PageProjection
@@ -174,6 +175,7 @@ final class ReaderState {
 
     init(content: ReviewContent, page: ReviewDocument) {
         planMap = PlanMap(content.pages)
+        focusNotes = PlanFocusIndex(content)
         self.content = content
         let marks = content.focus.enumerated().map { FocusMark(
             number: $0.offset + 1,

@@ -1,11 +1,17 @@
 import Foundation
 import MrReviewAPI
 
+extension PullSide {
+    func location(_ path: String, lines: ClosedRange<Int>) -> String {
+        let range = lines.lowerBound == lines.upperBound ? String(lines.lowerBound) : "\(lines.lowerBound)–\(lines.upperBound)"
+        return "\(path) · \(self == .old ? "Before" : "After") · \(range)"
+    }
+}
+
 extension CodeAnchor {
     var label: String {
         guard let side, let lines else { return path + " · File" }
-        let range = lines.lowerBound == lines.upperBound ? String(lines.lowerBound) : "\(lines.lowerBound)–\(lines.upperBound)"
-        return "\(path) · \(side == .old ? "Before" : "After") · \(range)"
+        return side.location(path, lines: lines)
     }
 
     var destination: PullDestination {

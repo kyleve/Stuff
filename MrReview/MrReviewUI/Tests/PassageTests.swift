@@ -52,6 +52,50 @@ struct PassageTests {
         )
     }
 
+    @Test func focusUsesItsOwnSourceLineAndPageForMarkdown() throws {
+        let source = ReviewDocument(id: "index", path: "nested/README.md", title: "Plan", blocks: [
+            .init(id: "items", kind: .list, source: """
+            - [Check](wrong.md) the **saved** copy before `send()` ~~again~~
+            - [Check](../reader.md#draft) the **saved** copy before `send()` ~~again~~
+            - [Another](wrong.md) question
+            """, line: 7, endLine: 9),
+        ])
+        let page = ReviewDocument(id: "page", path: "reader.md", title: "Reader", blocks: [])
+        func note(_ line: Int) -> ReviewFocus {
+            ReviewFocus(
+                id: "note-\(line)",
+                reason: "Check the saved copy before `send()` ~again~",
+                pageID: page.id,
+                blockIDs: ["draft"],
+                sourcePageID: source.id,
+                sourceLine: line,
+            )
+        }
+        let content = ReviewContent(
+            digest: "plan",
+            pages: [source, page],
+            focus: [note(8), note(9)],
+            assets: [],
+        )
+        let index = PlanFocusIndex(content)
+        let match = try #require(index[note(8)])
+        #expect(match.text.runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
+        #expect(match.text.runs.contains { $0.inlinePresentationIntent == .code })
+        #expect(match.text.runs.contains { $0.inlinePresentationIntent == .strikethrough })
+        let link = try #require(match.text.runs.compactMap(\.link).first)
+        guard case let .page(destination, section) = PlanLinkTarget.resolve(
+            link,
+            from: match.page,
+            in: content,
+        ) else {
+            Issue.record("Expected the link relative to the source page")
+            return
+        }
+        #expect(destination.id == page.id)
+        #expect(section == "draft")
+        #expect(index[note(9)] == nil)
+    }
+
     @Test func foldingAndExpandingRecoverTheOriginalPassageInsideALongGap() {
         let reader = fixture()
         reader.top = "p4"

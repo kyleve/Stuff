@@ -41,9 +41,9 @@ struct PullCodeRow: View {
     private var annotated: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(row.reasons.indices, id: \.self) { i in
-                Text("Focus · \(row.reasons[i])").font(ReviewFont.callout.weight(.semibold))
+                PullFocusNote(reason: row.reasons[i], summary: reader.review.metadata.summary)
                     .padding(.vertical, style.mark.inset)
-                    .padding(.horizontal, style.diff.margin).foregroundStyle(style.mark.tint)
+                    .padding(.horizontal, style.diff.margin)
             }
             if row.level == .critical {
                 Button("Critical", systemSymbol: .exclamationmarkTriangle) {

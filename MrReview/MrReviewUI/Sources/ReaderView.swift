@@ -133,10 +133,15 @@ private struct ReadingRowView: View {
                         Label("Focus \(mark.number)", systemSymbol: .scope)
                             .font(style.mark.label)
                             .foregroundStyle(style.mark.tint)
-                        Text(verbatim: mark.item.reason)
-                            .font(ReviewFont.serifCallout)
+                        PlanFocusText(note: mark.item, index: reader.focusNotes) { url, page in
+                            reader.follow(PlanLinkTarget.resolve(
+                                url,
+                                from: page,
+                                in: reader.content,
+                            ))
+                        }
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .contain)
                 }
                 block
             }
