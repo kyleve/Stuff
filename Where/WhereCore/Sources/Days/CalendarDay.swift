@@ -85,6 +85,21 @@ public struct CalendarDay: Hashable, Sendable, Codable, Comparable, CustomString
         return CalendarDay(from: shifted, in: calendar)
     }
 
+    /// Count inclusive days without allocating a date for every day in a long stay.
+    func dayCount(through end: CalendarDay) -> Int {
+        guard self <= end else { return 0 }
+        let calendar = Self.arithmeticCalendar
+        let distance = calendar.dateComponents(
+            [.day],
+            from: startOfDay(in: calendar),
+            to: end.startOfDay(in: calendar),
+        )
+        guard let days = distance.day else {
+            preconditionFailure("Gregorian calendar could not count days from \(self) to \(end)")
+        }
+        return days + 1
+    }
+
     /// Every day in the inclusive range `self ... end`. Empty when `end` is
     /// before `self`.
     public func days(through end: CalendarDay) -> [CalendarDay] {

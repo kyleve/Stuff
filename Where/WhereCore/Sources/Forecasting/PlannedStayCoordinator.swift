@@ -76,7 +76,7 @@ public struct PlannedStayCoordinator: Sendable {
                 with: edit.updated,
                 in: records.values.compactMap(\.value),
             )
-            guard confirmed == edit else { throw PlanningError.stayChanged }
+            guard edit.matches(confirmed) else { throw PlanningError.stayChanged }
             for stay in edit.changes {
                 try await write(stayID: stay.id, value: stay, after: records[stay.id]?.updatedAt)
             }

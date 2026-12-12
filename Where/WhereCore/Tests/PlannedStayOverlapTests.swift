@@ -2,6 +2,76 @@ import Testing
 @testable import WhereCore
 
 struct PlannedStayOverlapTests {
+    @Test func exactChangeOfDestinationKeepsTheDayInBothRegions() throws {
+        let shared = PlanningTestSupport.day(10, 5)
+        let first = try PlanningTestSupport.stay(
+            region: .newYork,
+            arrival: shared.adding(days: -5),
+            latestArrival: shared.adding(days: -3),
+            departure: shared,
+        )
+        let next = try PlanningTestSupport.stay(
+            region: .california,
+            arrival: shared,
+            departure: shared.adding(days: 4),
+        )
+        let planning = PlanningSnapshot(stays: [next, first], homeRegion: nil)
+        let today = shared.adding(days: -1)
+        let overlap = try #require(planning.overlaps(asOf: today).first)
+        #expect(overlap.kind == .travelDay(shared))
+        #expect(overlap.certainRange == shared ... shared)
+        #expect(planning.plannedPresence(on: shared, asOf: today).certainRegions == [
+            first.region,
+            next.region,
+        ])
+    }
+
+    @Test func oneVisibleDayDoesNotByItselfMeanTravel() throws {
+        let day = PlanningTestSupport.day(10, 5)
+        let first = try PlanningTestSupport.stay(
+            region: .newYork,
+            arrival: day.adding(days: -5),
+            departure: day,
+        )
+        let clipped = try PlanningTestSupport.stay(
+            region: .california,
+            arrival: day.adding(days: -3),
+            departure: day.adding(days: 1),
+        )
+        let duplicateRegion = try PlanningTestSupport.stay(
+            region: .newYork,
+            arrival: day,
+            departure: day.adding(days: 5),
+        )
+        let oneDay = try PlanningTestSupport.stay(
+            region: .ontario,
+            arrival: day,
+            departure: day,
+        )
+        let sameDay = try PlanningTestSupport.stay(
+            region: .newYork,
+            arrival: day,
+            departure: day,
+        )
+        let flexible = try PlanningTestSupport.stay(
+            region: .california,
+            arrival: day.adding(days: -1),
+            latestArrival: day,
+            departure: day.adding(days: 5),
+        )
+        for pair in [
+            [first, clipped],
+            [first, duplicateRegion],
+            [clipped, oneDay],
+            [oneDay, sameDay],
+            [first, flexible],
+        ] {
+            let planning = PlanningSnapshot(stays: pair, homeRegion: nil)
+            let overlap = try #require(planning.overlaps(asOf: day.adding(days: -1)).first)
+            #expect(overlap.kind == .definite(day ... day))
+        }
+    }
+
     @Test func flagsPossibleSharedDatesWithoutClaimingTheyAreCertain() throws {
         let first = try PlanningTestSupport.stay(
             region: .newYork,
@@ -25,6 +95,7 @@ struct PlannedStayOverlapTests {
             4,
         ))
         #expect(overlap.certainRange == nil)
+        #expect(overlap.kind == .possible)
         #expect(planning.overlaps(asOf: PlanningTestSupport.day(11, 8)).isEmpty)
     }
 

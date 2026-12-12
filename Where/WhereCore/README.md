@@ -99,10 +99,14 @@ one it belongs to rather than to a god-object:
 - **`PlannedStayCoordinator`** — stores independent travel plans and an optional forecast home
   region. Each plan has a stable identity and inclusive arrival and departure windows.
   Creating or deleting a stay affects only that plan. `PlannedStayEdit` previews a change
-  together with any exact dates shared with a single adjacent stay on each side.
+  together with any exact dates shared with a single adjacent stay on each side. Each
+  neighbor can be excluded from that edit independently. Changes to excluded neighbors
+  do not invalidate the preview.
   `update(_:)` checks the preview against the latest plans and writes all affected revisions
   in one transaction. A conflicting change requires reviewing the dates again.
   Completed plans remain available. `snapshot()` reads plans and the home choice from one store snapshot.
+  Its overlap results distinguish an exact travel day between destinations from a definite
+  or possible overlap. Both destinations still count the travel day.
   `setHomeRegion(_:)` assigns unplanned days to that region; nil selects historical estimates.
   This choice does not change tracked regions or recorded presence. Turning estimate display off
   does not remove plans. Each register resolves synced revisions by timestamp, then revision UUID.

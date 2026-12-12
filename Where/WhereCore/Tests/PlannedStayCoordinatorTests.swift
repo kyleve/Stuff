@@ -274,6 +274,11 @@ struct PlannedStayCoordinatorTests {
             try await coordinator.update(edit)
         }
         #expect(try await coordinator.snapshot().stays == [first])
+
+        var unlinked = edit
+        unlinked.movesNext = false
+        try await coordinator.update(unlinked)
+        #expect(try await coordinator.snapshot().stays == [edited])
     }
 
     @Test func readingRetainsCompletedPlansAndDoesNotExpireRecords() async throws {

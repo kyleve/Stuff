@@ -3,8 +3,11 @@
 public struct PlannedStayEdit: Equatable, Sendable {
     let original: PlannedStay
     public let updated: PlannedStay
+    /// Keep both candidates available so the editor can turn either move back on.
     public let previous: PlannedStay?
     public let next: PlannedStay?
+    public var movesPrevious = true
+    public var movesNext = true
 
     public init(
         replacing original: PlannedStay,
@@ -67,7 +70,14 @@ public struct PlannedStayEdit: Equatable, Sendable {
     }
 
     var changes: [PlannedStay] {
-        [updated, previous, next].compactMap(\.self)
+        [updated, movesPrevious ? previous : nil, movesNext ? next : nil].compactMap(\.self)
+    }
+
+    /// A sync that only changes an unlinked stay cannot affect this save.
+    func matches(_ current: PlannedStayEdit) -> Bool {
+        original == current.original
+            && (!movesPrevious || previous == current.previous)
+            && (!movesNext || next == current.next)
     }
 
     public func applying(to planning: PlanningSnapshot) -> PlanningSnapshot {
