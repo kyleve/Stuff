@@ -172,7 +172,7 @@ struct ReviewMarkdown {
     }
 
     /// A single Text can enforce one line budget across block boundaries in the
-    /// loading preview and discussion list.
+    /// discussion and draft lists.
     var excerpt: AttributedString {
         linearText(limit: 4)
     }

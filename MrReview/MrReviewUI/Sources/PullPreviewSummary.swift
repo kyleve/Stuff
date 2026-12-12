@@ -4,6 +4,7 @@ import SwiftUI
 struct PullPreviewSummary: View {
     @Environment(\.reviewStyle) private var style
     let metadata: PullMetadata
+    let descriptionState: ReviewProseState
     let mergeBase: String
     let loaded: Int
     let total: Int
@@ -22,8 +23,8 @@ struct PullPreviewSummary: View {
         } else {
             ProgressView("Loading the rest of the comparison")
         }
-        if let body = metadata.body {
-            ReviewExcerpt(source: body).lineLimit(4)
+        if let body = metadata.body, !body.isEmpty {
+            ReviewProse(source: body, disclosure: descriptionState)
                 .environment(\.reviewMarkdownLinks, .pull(metadata.summary))
         }
         if let file {
@@ -99,12 +100,24 @@ extension PullLine {
 
         var body: some View {
             let example = PullRuleExample()
-            let metadata = example.review.metadata
+            let metadata = PullMetadata(
+                summary: example.review.metadata.summary,
+                body: """
+                Update the snapshot library from **0.12.0** to **0.13.1**.
+
+                ## What to review
+
+                Check the version in `Package.resolved`. The example shortens the commit hashes.
+                """,
+                stack: [],
+                issue: nil,
+            )
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: style.reader.spacing) {
                         PullPreviewSummary(
                             metadata: metadata,
+                            descriptionState: .init(),
                             mergeBase: example.review.diff.mergeBase,
                             loaded: 256,
                             total: 312,

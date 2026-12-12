@@ -15,7 +15,7 @@ struct EventText: View {
             EventContext(event: event)
             if !event.body.isEmpty {
                 let action = reader?.messageLinkAction(for: event, dismissPanel: width == .compact)
-                ReviewProse(source: event.body, collapsible: false)
+                ReviewProse(source: event.body)
                     .environment(\.reviewMarkdownLinks, action == nil ? .web : .plan)
                     .environment(\.openURL, action ?? openURL)
             }

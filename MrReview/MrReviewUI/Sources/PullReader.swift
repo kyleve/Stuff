@@ -8,6 +8,7 @@ final class PullReader {
     private(set) var review: PullReview
     let viewers: PullViewerBrowser?
     let documents: PullDocumentService?
+    let descriptionState: ReviewProseState
     var historyFiles: PullHistory
     var openedArchives = Set<PullHistory.Key>()
     var documentJump: PullDocumentJump?
@@ -331,12 +332,14 @@ final class PullReader {
         discussion: CodeService? = nil,
         viewerService: PullViewerService? = nil,
         documents: PullDocumentService? = nil,
+        descriptionState: ReviewProseState = .init(),
     ) {
         linkedThread = pinned?.threadID == nil ? nil : pinned
         code = discussion.map { CodeReader(review, service: $0) }
         viewers = viewerService.map { PullViewerBrowser($0, initial: pinned?.viewer) }
         self.rules = rules
         self.documents = documents
+        self.descriptionState = descriptionState
         historyFiles = PullHistory(review)
         self.review = review
         let files = review.diff.files

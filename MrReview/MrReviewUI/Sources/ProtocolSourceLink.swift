@@ -70,7 +70,7 @@ struct ViewerFallback: View {
 
     var body: some View {
         Section {
-            ReviewProse(source: manifest.summary, collapsible: false)
+            ReviewProse(source: manifest.summary)
         }
         if !manifest.sources.isEmpty {
             Section("Pinned sources") {

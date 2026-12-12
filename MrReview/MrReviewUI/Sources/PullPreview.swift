@@ -7,6 +7,7 @@ import SwiftUI
 struct PullPreview: View {
     let session: ReviewSession
     let start: PullReviewStart
+    let descriptionState: ReviewProseState
     let target: String?
     let failure: String?
     let retry: () -> Void
@@ -25,6 +26,7 @@ struct PullPreview: View {
             LazyVStack(alignment: .leading, spacing: style.reader.spacing) {
                 PullPreviewSummary(
                     metadata: start.metadata,
+                    descriptionState: descriptionState,
                     mergeBase: start.mergeBase,
                     loaded: start.page.files.count,
                     total: start.page.total,

@@ -73,29 +73,41 @@ private struct ReadingText: View {
     }
 }
 
+/// The preview and the reusable diff header belong to one open review.
+/// Neither a finished download nor recycling the header should undo a collapse.
+@MainActor @Observable
+final class ReviewProseState {
+    var expanded = true
+    var showingSource = false
+}
+
 struct ReviewProse: View {
     let source: String
-    let collapsible: Bool
+    var disclosure: ReviewProseState?
     @Environment(\.reviewMarkdownLinks) private var links
     @Environment(\.reviewStyle) private var style
-    @State private var expanded = false
-    @State private var showingSource = false
+    @State private var local = ReviewProseState()
 
     var body: some View {
+        let state = disclosure ?? local
         let document = ReviewMarkdown(source, links: links)
-        let canCollapse = collapsible && (source.count > 140 || source.contains(where: \.isNewline))
+        let canCollapse = disclosure != nil &&
+            (source.count > 140 || source.contains(where: \.isNewline))
         VStack(alignment: .leading, spacing: style.reader.spacing) {
-            if showingSource {
+            if canCollapse {
+                // Keep the shortcut to the diff within reach even on a long PR.
+                ProseControls(state: state, canCollapse: true)
+            }
+            if state.showingSource {
                 Text(verbatim: source).font(style.reader.code).textSelection(.enabled)
             } else {
-                ReviewProseBlocks(document: document, compact: canCollapse && !expanded)
-            }
-            if canCollapse || document.transformed || showingSource {
-                ProseControls(
-                    canCollapse: canCollapse,
-                    expanded: $expanded,
-                    showingSource: $showingSource,
+                ReviewProseBlocks(
+                    document: document,
+                    compact: canCollapse && !state.expanded,
                 )
+            }
+            if !canCollapse, document.transformed || state.showingSource {
+                ProseControls(state: state, canCollapse: false)
             }
         }
         .frame(maxWidth: style.reader.width, alignment: .leading)
@@ -103,18 +115,21 @@ struct ReviewProse: View {
 }
 
 private struct ProseControls: View {
+    let state: ReviewProseState
     let canCollapse: Bool
-    @Binding var expanded: Bool
-    @Binding var showingSource: Bool
 
     var body: some View {
         HStack {
-            if canCollapse, !showingSource {
-                Button(expanded ? "Show less" : "Full description") { expanded.toggle() }
-                    .diffPill()
+            if canCollapse, !state.showingSource {
+                Button(state.expanded ? "Show less" : "Full description") {
+                    state.expanded.toggle()
+                }
+                .diffPill()
             }
-            Button(showingSource ? "Show formatted" : "Markdown source") { showingSource.toggle() }
-                .font(ReviewFont.caption).buttonStyle(.borderless)
+            Button(state.showingSource ? "Show formatted" : "Markdown source") {
+                state.showingSource.toggle()
+            }
+            .font(ReviewFont.caption).buttonStyle(.borderless)
         }
     }
 }
@@ -151,7 +166,7 @@ struct ReviewExcerpt: View {
             | iPhone | Passed |
 
             > Open the [review](https://github.com/kyleve/Stuff) to try it.
-            """, collapsible: true).padding()
+            """, disclosure: .init()).padding()
         }.reviewRoot()
     }
 #endif

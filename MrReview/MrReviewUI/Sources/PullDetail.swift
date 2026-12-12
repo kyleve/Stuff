@@ -17,6 +17,7 @@ struct PullDetail: View {
     @State private var reader: PullReader?
     @State private var offeredCopy: PullReview?
     @State private var preview: PullReviewStart?
+    @State private var descriptionState = ReviewProseState()
     @State private var changed = false
     @State private var failure: String?
     @State private var request = UUID()
@@ -118,6 +119,7 @@ struct PullDetail: View {
                 PullPreview(
                     session: session,
                     start: preview,
+                    descriptionState: descriptionState,
                     target: current ? nil : pinned?.fileID,
                     failure: failure,
                     retry: { request = UUID() },
@@ -215,6 +217,7 @@ struct PullDetail: View {
             discussion: .live(session, review),
             viewerService: .live(session, review: review),
             documents: .live(session, review: review),
+            descriptionState: descriptionState,
         )
     }
 

@@ -1,9 +1,87 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
+import SwiftUI
+import TestHostSupport
 import Testing
+import UIKit
 
 struct ReviewMarkdownTests {
+    @MainActor @Test func descriptionOpensInFullAndKeepsAnExplicitCollapseAfterLoading(
+    ) async throws {
+        let sample = MarkdownPatchExample.review
+        let metadata = PullMetadata(
+            summary: sample.metadata.summary,
+            body: "## First paragraph\n\nKeep this text.\n\nLast paragraph.",
+            stack: [],
+            issue: nil,
+        )
+        let review = PullReview(
+            repository: sample.repository,
+            metadata: metadata,
+            diff: sample.diff,
+            focus: [],
+            plans: [],
+        )
+        let state = ReviewProseState()
+        let preview = PullPreviewSummary(
+            metadata: metadata,
+            descriptionState: state,
+            mergeBase: review.diff.mergeBase,
+            loaded: 1,
+            total: 2,
+            file: nil,
+            excerpt: nil,
+            failure: nil,
+            retry: {},
+        )
+        let host = UIHostingController(rootView: preview.reviewRoot())
+        try await show(host) { host in
+            try await waitForHostedState(
+                "Show all description blocks while loading",
+                in: host.view,
+            ) {
+                hostedAccessibilityObjects(in: host.view)
+                    .contains { $0.accessibilityLabel == "Last paragraph." }
+            }
+            try await activateHostedButton("Collapse the description", in: host.view) {
+                $0 == "Show less"
+            }
+            try await waitForHostedState("Keep just the excerpt", in: host.view) {
+                let labels = hostedAccessibilityObjects(in: host.view)
+                    .compactMap(\.accessibilityLabel)
+                return labels.contains("Keep this text.") && !labels.contains("Last paragraph.")
+            }
+            try await activateHostedButton("Check source during loading", in: host.view) {
+                $0 == "Markdown source"
+            }
+            try await waitForHostedState("Source is visible", in: host.view) { state.showingSource }
+        }
+
+        let reader = PullReader(review, descriptionState: state)
+        let header = UIHostingController(rootView: PullHeader(reader: reader).reviewRoot())
+        try await show(header) { host in
+            try await activateHostedButton("Return to the formatted excerpt", in: host.view) {
+                $0 == "Show formatted"
+            }
+            try await activateHostedButton("Reopen after the preview", in: host.view) {
+                $0 == "Full description"
+            }
+            try await waitForHostedState("Restore the last paragraph", in: host.view) {
+                hostedAccessibilityObjects(in: host.view)
+                    .contains { $0.accessibilityLabel == "Last paragraph." }
+            }
+        }
+        let fresh = UIHostingController(rootView: PullHeader(reader: PullReader(review))
+            .reviewRoot())
+        try await show(fresh) { host in
+            try await waitForHostedState("Open a new review in full", in: host.view) {
+                hostedAccessibilityObjects(in: host.view)
+                    .contains { $0.accessibilityLabel == "Last paragraph." }
+            }
+        }
+    }
+
     @Test func preservesBlockStructureAndInlineFormatting() {
         let page = ReviewMarkdown("""
         ## Read **this**

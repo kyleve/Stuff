@@ -40,7 +40,7 @@ struct ProtocolReview: View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    ReviewProse(source: manifest.summary, collapsible: false)
+                    ReviewProse(source: manifest.summary)
                     ForEach(manifest.warnings, id: \.self) {
                         Text(verbatim: $0).font(ReviewFont.caption)
                     }

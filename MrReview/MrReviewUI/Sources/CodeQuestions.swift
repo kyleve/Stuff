@@ -79,7 +79,7 @@ struct CodeAnswerView: View {
         Form {
             Section("Private · " + exchange.question.origin.label) {
                 CodeAnchorView(anchor: exchange.question.anchor)
-                ReviewProse(source: exchange.question.text, collapsible: false)
+                ReviewProse(source: exchange.question.text)
                 if let issue = exchange.issue {
                     Text(verbatim: issue)
                 }

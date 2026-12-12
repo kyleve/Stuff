@@ -116,7 +116,7 @@ struct CodeSubmissionView: View {
                         }
                         Text("Your reply").font(ReviewFont.headline)
                     }
-                    ReviewProse(source: draft.publicationBody, collapsible: false)
+                    ReviewProse(source: draft.publicationBody)
                         .environment(\.reviewMarkdownLinks, .pull(draft.anchor))
                 }
             }

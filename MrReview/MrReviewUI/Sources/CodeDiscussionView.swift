@@ -175,7 +175,7 @@ struct CodeMessageView: View {
                 HStack(alignment: .firstTextBaseline) { byline }
                 VStack(alignment: .leading) { byline }
             }
-            ReviewProse(source: message.body, collapsible: false)
+            ReviewProse(source: message.body)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

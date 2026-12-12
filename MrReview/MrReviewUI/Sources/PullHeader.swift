@@ -28,7 +28,7 @@ struct PullHeader: View {
             .font(ReviewFont.footnote.monospaced()).foregroundStyle(.secondary)
             .textSelection(.enabled)
             if let body = metadata.body, !body.isEmpty {
-                ReviewProse(source: body, collapsible: true)
+                ReviewProse(source: body, disclosure: reader.descriptionState)
                     .environment(\.reviewMarkdownLinks, .pull(summary))
             }
             if let issue = metadata.issue {
