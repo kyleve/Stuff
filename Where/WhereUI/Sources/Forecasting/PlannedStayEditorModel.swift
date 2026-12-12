@@ -43,8 +43,8 @@ final class PlannedStayEditorModel {
         case failed(Error)
     }
 
-    struct Boundary {
-        enum Selection {
+    struct Boundary: Equatable {
+        enum Selection: Equatable {
             case exact(Date)
             case flexible(earliest: Date, latest: Date)
         }
@@ -130,7 +130,20 @@ final class PlannedStayEditorModel {
     let mode: Mode
     var region: Region?
     var arrival: Boundary
-    var departure: Boundary
+    private var chosenDeparture: Boundary?
+    var movesPrevious = true
+    var movesNext = true
+
+    /// Until the first explicit edit, a new stay can end as soon as its
+    /// latest possible arrival. Moving the arrival keeps that default valid.
+    var departure: Boundary {
+        get { chosenDeparture ?? Boundary(date: arrival.latest) }
+        set {
+            guard newValue != departure else { return }
+            chosenDeparture = newValue
+        }
+    }
+
     private(set) var saveState: SaveState = .idle
 
     init(report: YearReportModel, mode: Mode) {
@@ -142,14 +155,13 @@ final class PlannedStayEditorModel {
                 stayID = stay.id
                 region = stay.region
                 arrival = Boundary(window: stay.arrival, calendar: report.calendar)
-                departure = Boundary(window: stay.departure, calendar: report.calendar)
+                chosenDeparture = Boundary(window: stay.departure, calendar: report.calendar)
             case let .new(initialRegion, start):
                 stayID = PlannedStay.ID(rawValue: UUID())
                 region = initialRegion
                 let day = start ?? report.forecasts.today
                 let date = day.startOfDay(in: report.calendar)
                 arrival = Boundary(date: date)
-                departure = Boundary(date: date)
         }
     }
 
@@ -189,23 +201,47 @@ final class PlannedStayEditorModel {
         return value
     }
 
+    private struct Dates {
+        let arrival: PlannedStay.DateWindow
+        let departure: PlannedStay.DateWindow
+    }
+
+    private var dates: Result<Dates, Error> {
+        Result {
+            try Dates(
+                arrival: arrival.window(in: report.calendar),
+                departure: departure.window(in: report.calendar),
+            )
+        }
+    }
+
+    var duration: DayBounds? {
+        guard case let .success(dates) = dates,
+              dates.arrival.latest <= dates.departure.earliest else { return nil }
+        return dates.arrival.dayCount(through: dates.departure)
+    }
+
     private var proposal: Result<Proposal, DraftError> {
         guard let region else { return .failure(.missingRegion) }
         do {
+            let dates = try dates.get()
             let stay = try PlannedStay(
                 id: stayID,
                 region: region,
-                arrival: arrival.window(in: report.calendar),
-                departure: departure.window(in: report.calendar),
+                arrival: dates.arrival,
+                departure: dates.departure,
             )
             switch mode {
                 case .new: return .success(.new(stay))
                 case let .edit(original):
-                    return try .success(.edit(PlannedStayEdit(
+                    var edit = try PlannedStayEdit(
                         replacing: original,
                         with: stay,
                         in: report.forecasts.planning.stays,
-                    )))
+                    )
+                    edit.movesPrevious = movesPrevious
+                    edit.movesNext = movesNext
+                    return .success(.edit(edit))
             }
         } catch {
             return .failure(.invalidStay(error))
@@ -220,16 +256,7 @@ final class PlannedStayEditorModel {
                 PlanningSnapshot(stays: planning.stays + [stay], homeRegion: planning.homeRegion)
             case let .edit(edit): edit.applying(to: planning)
         }
-        return snapshot.overlaps(asOf: report.forecasts.today)
-            .filter { $0.firstStayID == stayID || $0.secondStayID == stayID }
-    }
-
-    var hasDefiniteOverlap: Bool {
-        overlaps.contains { $0.certainRange != nil }
-    }
-
-    var hasPossibleOverlap: Bool {
-        overlaps.contains { $0.certainRange == nil }
+        return snapshot.overlaps(asOf: report.forecasts.today).forStay(stayID)
     }
 
     func load() async {

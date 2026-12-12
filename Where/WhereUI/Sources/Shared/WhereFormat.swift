@@ -100,6 +100,21 @@ enum WhereFormat {
         return String(localized: .forecastRangePercent(lower, upper))
     }
 
+    static func plannedStayDuration(_ days: DayBounds) -> String {
+        if days.isExact {
+            return String(localized: .plannedStayEditorDuration(
+                String(localized: .plannedStayEditorNights(days.lower - 1)),
+                String(localized: .plannedStayEditorCalendarDays(days.lower)),
+            ))
+        }
+        return String(localized: .plannedStayEditorDurationRange(
+            (days.lower - 1).formatted(),
+            (days.upper - 1).formatted(),
+            days.lower.formatted(),
+            days.upper.formatted(),
+        ))
+    }
+
     static func plannedStayWindow(_ window: PlannedStay.DateWindow, calendar: Calendar) -> String {
         let format = Date.FormatStyle(
             date: .abbreviated,

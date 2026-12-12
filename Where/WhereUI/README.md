@@ -742,12 +742,17 @@ the selected finish without changing their saved format.
 
 The Locations toolbar opens **Planned stays**. Each stay has an independent identity,
 a destination, and inclusive arrival and last-day windows. Exact dates use one day
-per boundary. Flexible dates use earliest and latest choices. The latest arrival
-cannot follow the earliest last day. Overlap labels identify shared dates without
-blocking a save. The planner retains completed stays in its Past section.
+per boundary. Flexible dates use earliest and latest choices. Each date has one-day
+controls. A new stay's last day follows the latest arrival until you edit the last day.
+The editor shows nights and inclusive calendar days, with ranges for flexible dates.
+The latest arrival cannot follow the earliest last day. Deletion requires confirmation.
+Completed stays remain in the Past section.
 
 When one stay ends on the exact day another begins, editing either date moves both.
-The editor names the affected destination under the date picker before saving.
+The switch under each changed date names the affected destination. Turn it off to
+leave that neighbor unchanged for this edit. For future dates, a shared arrival and
+last day between different destinations appears as a travel day. Other possible and
+definite overlaps show warnings without blocking a save.
 Flexible boundaries, multiple matches and changes that would reverse the other
 stay's dates leave that stay untouched.
 

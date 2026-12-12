@@ -5706,6 +5706,17 @@
         }
       }
     },
+    "planned_stay_editor.adjust_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust %@ by one day"
+          }
+        }
+      }
+    },
     "planned_stay_editor.arrival" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5724,6 +5735,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "planned_stay_editor.calendar_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld calendar day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld calendar days"
+                }
+              }
+            }
           }
         }
       }
@@ -5761,6 +5795,28 @@
         }
       }
     },
+    "planned_stay_editor.delete_confirmation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this planned stay?"
+          }
+        }
+      }
+    },
+    "planned_stay_editor.delete_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other stays and recorded days will stay the same."
+          }
+        }
+      }
+    },
     "planned_stay_editor.destination" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5790,6 +5846,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a destination to save this stay."
+          }
+        }
+      }
+    },
+    "planned_stay_editor.duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "planned_stay_editor.duration_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@–%2$@ nights · %3$@–%4$@ calendar days"
           }
         }
       }
@@ -5888,7 +5966,30 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your stay in %@ will start on this day too."
+            "value" : "Also move the arrival in %@"
+          }
+        }
+      }
+    },
+    "planned_stay_editor.nights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld night"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nights"
+                }
+              }
+            }
           }
         }
       }
@@ -5899,7 +6000,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your stay in %@ will end on this day too."
+            "value" : "Also move the last day in %@"
           }
         }
       }
@@ -6087,6 +6188,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planned stays"
+          }
+        }
+      }
+    },
+    "planned_stays.travel_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel day · %@"
           }
         }
       }

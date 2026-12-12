@@ -17,19 +17,42 @@ struct PlannedStayEditorModelTests {
         #expect(model.validationMessage != nil)
         #expect(!model.arrival.isFlexible)
         #expect(!model.departure.isFlexible)
+        #expect(model.duration == DayBounds(exact: 1))
         model.region = .newYork
         #expect(model.canSave)
         #expect(try model.draft.get().arrival.earliest == PlanningTestSupport.today)
     }
 
+    @Test func newLastDayFollowsTheLatestArrivalUntilEdited() throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        let model = PlannedStayEditorModel(report: report, mode: .new(initialRegion: .newYork))
+        model.arrival.earliest = today.adding(days: 3).startOfDay(in: report.calendar)
+        #expect(model.departure.earliest == model.arrival.earliest)
+        model.arrival.isFlexible = true
+        model.arrival.latest = today.adding(days: 5).startOfDay(in: report.calendar)
+        #expect(model.departure.earliest == model.arrival.latest)
+        #expect(model.duration == DayBounds(lower: 1, upper: 3))
+
+        let chosen = today.adding(days: 10).startOfDay(in: report.calendar)
+        model.departure.earliest = chosen
+        model.arrival.latest = today.adding(days: 4).startOfDay(in: report.calendar)
+        #expect(model.departure.earliest == chosen)
+        #expect(model.duration == DayBounds(lower: 7, upper: 8))
+        #expect(try model.draft.get().dayCount == model.duration)
+    }
+
     @Test func flexibleArrivalMustFinishBeforeTheEarliestLastDay() throws {
         let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
         let model = PlannedStayEditorModel(report: report, mode: .new(initialRegion: .newYork))
+        model.departure.earliest = PlanningTestSupport.today.adding(days: 1)
+            .startOfDay(in: report.calendar)
         model.arrival.isFlexible = true
         model.arrival.latest = PlanningTestSupport.today.adding(days: 3)
             .startOfDay(in: report.calendar)
 
         #expect(!model.canSave)
+        #expect(model.duration == nil)
         if case let .failure(.invalidStay(error)) = model.draft {
             #expect(error as? PlannedStay.ValidationError == .arrivalAfterDeparture)
         } else {
@@ -70,7 +93,11 @@ struct PlannedStayEditorModelTests {
             .today.adding(days: 10))
     }
 
-    @Test func editingBothSharedDaysPreviewsAndSavesTheSameItinerary() async throws {
+    @Test(arguments: [true, false], [true, false])
+    func editingBothSharedDaysPreviewsAndSavesTheSameItinerary(
+        movesPrevious: Bool,
+        movesNext: Bool,
+    ) async throws {
         let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
         let today = PlanningTestSupport.today
         let previous = try PlanningTestSupport.stay(
@@ -97,15 +124,19 @@ struct PlannedStayEditorModelTests {
         let arrival = today.adding(days: 3)
         let departure = today.adding(days: 8)
         model.arrival.earliest = arrival.startOfDay(in: report.calendar)
+        #expect(model.departure.earliest == middle.departure.earliest
+            .startOfDay(in: report.calendar))
         model.departure.earliest = departure.startOfDay(in: report.calendar)
+        #expect(model.movesPrevious && model.movesNext)
+        model.movesPrevious = movesPrevious
+        model.movesNext = movesNext
 
         let edit = try #require(model.preview?.edit)
         #expect(edit.previous?.departure == .init(exact: arrival))
         #expect(edit.next?.arrival == .init(exact: departure))
-        #expect(Set(model.overlaps.compactMap(\.certainRange)) == [
-            arrival ... arrival,
-            departure ... departure,
-        ])
+        let travelDays = (movesPrevious ? [arrival] : []) + (movesNext ? [departure] : [])
+        #expect(model.overlaps.travelDays == travelDays)
+        #expect(model.overlaps.hasDefiniteOverlap == !movesPrevious)
         #expect(try await report.services.plannedStays.snapshot() == before)
         #expect(await model.save(model.preview))
 
@@ -113,9 +144,9 @@ struct PlannedStayEditorModelTests {
         #expect(saved.stays.map(\.id) == [previous.id, middle.id, next.id])
         #expect(saved.stays.map(\.region) == [previous.region, middle.region, next.region])
         #expect(saved.stays.map(\.longestRange) == [
-            today ... arrival,
+            today ... (movesPrevious ? arrival : previous.departure.latest),
             arrival ... departure,
-            departure ... next.departure.latest,
+            (movesNext ? departure : next.arrival.earliest) ... next.departure.latest,
         ])
     }
 
@@ -254,12 +285,12 @@ struct PlannedStayEditorModelTests {
         )
         try await report.forecasts.create(stay: other)
         await report.forecasts.refresh()
-        #expect(model.hasPossibleOverlap)
-        #expect(!model.hasDefiniteOverlap)
+        #expect(model.overlaps.hasPossibleOverlap)
+        #expect(!model.overlaps.hasDefiniteOverlap)
         #expect(model.canSave)
         model.departure.earliest = PlanningTestSupport.today.adding(days: 11)
             .startOfDay(in: report.calendar)
-        #expect(model.hasDefiniteOverlap)
+        #expect(model.overlaps.hasDefiniteOverlap)
         #expect(model.canSave)
     }
 

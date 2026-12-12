@@ -101,18 +101,6 @@ final class PlannedStaysModel {
         editorRoute = EditorRoute(id: PresentationID(), mode: .edit(stay))
     }
 
-    func usesDefiniteOverlap(_ stay: PlannedStay) -> Bool {
-        overlaps.contains {
-            ($0.firstStayID == stay.id || $0.secondStayID == stay.id) && $0.certainRange != nil
-        }
-    }
-
-    func usesPossibleOverlap(_ stay: PlannedStay) -> Bool {
-        overlaps.contains {
-            ($0.firstStayID == stay.id || $0.secondStayID == stay.id) && $0.certainRange == nil
-        }
-    }
-
     func usePastTravelPattern() async {
         guard !isSaving, report.forecasts.planning.homeRegion != nil else { return }
         saveState = .saving

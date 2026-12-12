@@ -216,6 +216,43 @@ struct PlannedStaysModelTests {
         #expect(try newDraft(in: planner).arrival == .init(exact: today))
     }
 
+    @Test func travelDaysAndOverlapWarningsAppearTogetherInTheListAndEditor() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let day = PlanningTestSupport.today
+        let arrival = day.adding(days: 3)
+        let departure = day.adding(days: 7)
+        let middle = try PlanningTestSupport.stay(
+            region: .ontario,
+            from: arrival,
+            through: departure,
+        )
+        let previous = try PlanningTestSupport.stay(region: .newYork, from: day, through: arrival)
+        let next = try PlanningTestSupport.stay(
+            region: .california,
+            from: departure,
+            through: day.adding(days: 10),
+        )
+        let conflict = try PlanningTestSupport.stay(
+            region: .california,
+            from: day.adding(days: 4),
+            through: day.adding(days: 5),
+        )
+        for stay in [previous, middle, next, conflict] {
+            try await report.forecasts.create(stay: stay)
+        }
+        let planner = PlannedStaysModel(report: report, initialRegion: nil)
+        await planner.load()
+        let editor = PlannedStayEditorModel(report: report, mode: .edit(middle))
+        let row = planner.overlaps.forStay(middle.id)
+        #expect(row.travelDays == [arrival, departure])
+        #expect(row.hasDefiniteOverlap)
+        #expect(!row.hasPossibleOverlap)
+        #expect(editor.overlaps == row)
+        let firstRow = planner.overlaps.forStay(previous.id)
+        #expect(firstRow.travelDays == [arrival])
+        #expect(!firstRow.hasDefiniteOverlap)
+    }
+
     private func newDraft(in planner: PlannedStaysModel) throws -> PlannedStay {
         let route = try #require(planner.editorRoute)
         return try PlannedStayEditorModel(report: planner.report, mode: route.mode).draft.get()
@@ -252,14 +289,17 @@ struct PlannedStaysModelTests {
             let field = try await searchField(in: host.view)
             field.text = "Nunavut"
             field.sendActions(for: .editingChanged)
-            try await waitForAsync {
+            try await waitForHostedState("Home region search results", in: host.view) {
                 HostedAccessibility.objects(in: host.view)
                     .contains { $0.accessibilityLabel == "Nunavut" }
             }
 
             let navigation = try #require(pushedNavigation(in: host))
+            try await waitForAsync { navigation.transitionCoordinator == nil }
             navigation.popViewController(animated: false)
-            try await waitForAsync { navigation.viewControllers.count == 1 }
+            try await waitForHostedState("Return to planned stays", in: host.view) {
+                navigation.viewControllers.count == 1 && navigation.transitionCoordinator == nil
+            }
             try await activateButton(String(localized: .plannedStaysHomeRegion), in: host.view)
             _ = try await searchField(in: host.view) { ($0.text ?? "").isEmpty }
         }
@@ -289,7 +329,7 @@ struct PlannedStaysModelTests {
             AdaptivePaneTestSupport.descendants(of: view, matching: UISearchTextField.self)
                 .first { !$0.isHidden && $0.window != nil && predicate($0) }
         }
-        try await waitForAsync { field() != nil }
+        try await waitForHostedState("Home region search field", in: view) { field() != nil }
         return try #require(field())
     }
 

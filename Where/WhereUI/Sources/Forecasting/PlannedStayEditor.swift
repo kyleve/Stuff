@@ -49,6 +49,7 @@ struct PlannedStayEditor: View {
                             $0.region.localizedName,
                         ))
                     },
+                    movesNeighbor: $model.movesPrevious,
                 )
                 PlannedStayBoundarySection(
                     title: String(localized: .plannedStayEditorLastDay),
@@ -56,12 +57,17 @@ struct PlannedStayEditor: View {
                     adjustment: preview?.edit?.next.map {
                         String(localized: .plannedStayEditorNextArrival($0.region.localizedName))
                     },
+                    movesNeighbor: $model.movesNext,
                 )
 
-                PlannedStayValidationSection(validationMessage: model.validationMessage)
+                PlannedStayValidationSection(
+                    duration: model.duration,
+                    validationMessage: model.validationMessage,
+                )
 
-                if model.hasDefiniteOverlap || model.hasPossibleOverlap {
-                    PlannedStayOverlapSection(model: model)
+                let overlaps = model.overlaps
+                if !overlaps.isEmpty {
+                    PlannedStayOverlapSection(overlaps: overlaps, calendar: model.report.calendar)
                 }
                 if case let .failed(error) = model.saveState {
                     Section {
@@ -117,17 +123,30 @@ struct PlannedStayEditor: View {
     }
 }
 
-private struct DeletePlannedStayButton: View {
+struct DeletePlannedStayButton: View {
     let model: PlannedStayEditorModel
     let dismiss: () -> Void
+    @State private var showsConfirmation = false
 
     var body: some View {
         Button(String(localized: .plannedStayEditorDelete), role: .destructive) {
-            Task {
-                if await model.delete() {
-                    dismiss()
+            showsConfirmation = true
+        }
+        .confirmationDialog(
+            String(localized: .plannedStayEditorDeleteConfirmation),
+            isPresented: $showsConfirmation,
+            titleVisibility: .visible,
+        ) {
+            Button(String(localized: .plannedStayEditorDelete), role: .destructive) {
+                Task {
+                    if await model.delete() {
+                        dismiss()
+                    }
                 }
             }
+            Button(String(localized: .commonCancel), role: .cancel) {}
+        } message: {
+            Text(String(localized: .plannedStayEditorDeleteMessage))
         }
     }
 }
@@ -150,33 +169,29 @@ private struct SavePlannedStayButton: View {
 }
 
 private struct PlannedStayOverlapSection: View {
-    let model: PlannedStayEditorModel
+    let overlaps: [PlannedStayOverlap]
+    let calendar: Calendar
 
     var body: some View {
         Section {
-            if model.hasDefiniteOverlap {
-                Label(
-                    String(localized: .plannedStaysDefiniteOverlap),
-                    systemSymbol: .rectangleOnRectangle,
-                )
-            }
-            if model.hasPossibleOverlap {
-                Label(
-                    String(localized: .plannedStaysPossibleOverlap),
-                    systemSymbol: .rectangleDashed,
-                )
-            }
+            PlannedStayOverlapLabels(overlaps: overlaps, calendar: calendar)
         } footer: {
-            Text(String(localized: .plannedStaysOverlapFooter))
+            if overlaps.hasDefiniteOverlap || overlaps.hasPossibleOverlap {
+                Text(String(localized: .plannedStaysOverlapFooter))
+            }
         }
     }
 }
 
 private struct PlannedStayValidationSection: View {
+    let duration: DayBounds?
     let validationMessage: String?
 
     var body: some View {
         Section {
+            if let duration {
+                Label(WhereFormat.plannedStayDuration(duration), systemSymbol: .calendar)
+            }
             if let message = validationMessage {
                 Label(message, systemSymbol: .exclamationmarkCircle)
                     .foregroundStyle(.secondary)
@@ -236,18 +251,11 @@ private struct PlannedStayValidationSection: View {
         }
 
         private static func sharedDayEditorModel() -> PlannedStayEditorModel {
-            let report = PreviewSupport.plannedStayYearReportModel()
+            let report = PlannedStaysView.sharedDayReport()
             guard let stay = report.forecasts.planning.stays.first else {
                 preconditionFailure("The planned stay fixture requires a stay")
             }
             let shared = stay.departure.latest
-            let next = PreviewSupport.plannedStay(
-                region: .california,
-                from: shared,
-                through: shared.adding(days: 7),
-                id: UUID(),
-            )
-            report.forecasts.setPlanning(PlanningSnapshot(stays: [stay, next], homeRegion: nil))
             let editor = PlannedStayEditorModel(report: report, mode: .edit(stay))
             editor.departure.earliest = shared.adding(days: 2).startOfDay(in: report.calendar)
             return editor

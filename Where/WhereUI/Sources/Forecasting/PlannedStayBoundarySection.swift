@@ -5,42 +5,33 @@ struct PlannedStayBoundarySection: View {
     let title: String
     @Binding var boundary: PlannedStayEditorModel.Boundary
     let adjustment: String?
+    @Binding var movesNeighbor: Bool
 
     var body: some View {
         Section {
             FlexibleStayDatesToggle(title: title, isFlexible: $boundary.isFlexible)
 
-            WhereDatePicker(
-                String(localized: boundary.isFlexible
+            PlannedStayDateRow(
+                boundaryTitle: title,
+                title: String(localized: boundary.isFlexible
                     ? .plannedStayEditorEarliest
                     : .plannedStayEditorExactDate),
                 selection: $boundary.earliest,
-                accessibilityTitle: String(localized: .plannedStayEditorBoundaryAccessibility(
-                    title,
-                    String(localized: boundary.isFlexible
-                        ? .plannedStayEditorEarliest
-                        : .plannedStayEditorExactDate),
-                )),
-                displayedComponents: .date,
+                earliest: nil,
             )
             if boundary.isFlexible {
-                WhereDatePicker(
-                    String(localized: .plannedStayEditorLatest),
+                PlannedStayDateRow(
+                    boundaryTitle: title,
+                    title: String(localized: .plannedStayEditorLatest),
                     selection: $boundary.latest,
                     earliest: boundary.earliest,
-                    accessibilityTitle: String(localized: .plannedStayEditorBoundaryAccessibility(
-                        title,
-                        String(localized: .plannedStayEditorLatest),
-                    )),
-                    displayedComponents: .date,
                 )
+            }
+            if let adjustment {
+                Toggle(adjustment, isOn: $movesNeighbor)
             }
         } header: {
             Text(title)
-        } footer: {
-            if let adjustment {
-                Text(adjustment)
-            }
         }
     }
 }
@@ -65,6 +56,7 @@ private struct FlexibleStayDatesToggle: View {
                 title: String(localized: .plannedStayEditorArrival),
                 boundary: .constant(.init(date: PreviewSupport.referenceNow)),
                 adjustment: nil,
+                movesNeighbor: .constant(true),
             )
         }
         .whereBroadwayRoot()

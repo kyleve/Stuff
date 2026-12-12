@@ -25,6 +25,14 @@ struct WhereFormatTests {
             .contains("28.8%"))
     }
 
+    @Test func plannedStayDurationSeparatesNightsFromInclusiveDays() {
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 1)) == "0 nights · 1 calendar day")
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 2)) == "1 night · 2 calendar days")
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 8)) == "7 nights · 8 calendar days")
+        #expect(WhereFormat.plannedStayDuration(.init(lower: 1, upper: 3))
+            == "0–2 nights · 1–3 calendar days")
+    }
+
     @Test func plannedWindowsShowTheYearAndRespectTheInjectedTimezone() throws {
         let window = try PlannedStay.DateWindow(
             earliest: .init(year: 2026, month: 12, day: 31),

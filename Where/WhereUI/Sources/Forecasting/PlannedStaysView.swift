@@ -22,6 +22,7 @@ struct PlannedStaysView: View {
 
     var body: some View {
         @Bindable var model = model
+        let overlaps = model.overlaps
 
         NavigationStack {
             List {
@@ -32,14 +33,14 @@ struct PlannedStaysView: View {
                     )
                 }
 
-                UpcomingStaysSection(model: model)
+                UpcomingStaysSection(model: model, overlaps: overlaps)
 
                 if model.report.forecasts.hasLoaded {
                     UnplannedDaysSection(model: model)
                 }
 
                 if !model.past.isEmpty {
-                    PastStaysSection(model: model)
+                    PastStaysSection(model: model, overlaps: overlaps)
                 }
             }
             .navigationTitle(String(localized: .plannedStaysTitle))
@@ -60,6 +61,7 @@ struct PlannedStaysView: View {
 
 private struct UpcomingStaysSection: View {
     let model: PlannedStaysModel
+    let overlaps: [PlannedStayOverlap]
 
     var body: some View {
         Section {
@@ -72,7 +74,7 @@ private struct UpcomingStaysSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.upcoming) { stay in
-                    EditPlannedStayButton(stay: stay, model: model)
+                    EditPlannedStayButton(stay: stay, model: model, overlaps: overlaps)
                 }
             }
             AddPlannedStayButton(model: model)
@@ -86,6 +88,7 @@ private struct UpcomingStaysSection: View {
 
 private struct PastStaysSection: View {
     @Bindable var model: PlannedStaysModel
+    let overlaps: [PlannedStayOverlap]
 
     var body: some View {
         Section {
@@ -94,7 +97,7 @@ private struct PastStaysSection: View {
                 isExpanded: $model.showsPast,
             ) {
                 ForEach(model.past) { stay in
-                    EditPlannedStayButton(stay: stay, model: model)
+                    EditPlannedStayButton(stay: stay, model: model, overlaps: overlaps)
                 }
             }
         } footer: {
@@ -173,6 +176,7 @@ extension PlannedStayStart {
 private struct EditPlannedStayButton: View {
     let stay: PlannedStay
     let model: PlannedStaysModel
+    let overlaps: [PlannedStayOverlap]
 
     var body: some View {
         Button {
@@ -181,8 +185,7 @@ private struct EditPlannedStayButton: View {
             PlannedStaySummaryRow(
                 stay: stay,
                 calendar: model.report.calendar,
-                hasDefiniteOverlap: model.usesDefiniteOverlap(stay),
-                hasPossibleOverlap: model.usesPossibleOverlap(stay),
+                overlaps: overlaps.forStay(stay.id),
             )
         }
         .buttonStyle(.plain)
@@ -266,6 +269,9 @@ private struct HomeRegionPickerDestination: View {
             whereSnapshot(name: "Itinerary", configurations: .fullContentScreenRepresentative) {
                 PlannedStaysView(report: PreviewSupport.itineraryYearReportModel())
             }
+            whereSnapshot(name: "TravelDay", configurations: [.init(device: .iPhoneFullContent)]) {
+                PlannedStaysView(report: sharedDayReport())
+            }
             whereSnapshot(name: "PastTravelPattern", configurations: .fullContentPhoneLightDark) {
                 PlannedStaysView(report: PreviewSupport.itineraryYearReportModel(homeRegion: nil))
             }
@@ -279,6 +285,22 @@ private struct HomeRegionPickerDestination: View {
     }
 
     extension PlannedStaysView {
+        static func sharedDayReport() -> YearReportModel {
+            let report = PreviewSupport.plannedStayYearReportModel()
+            guard let stay = report.forecasts.planning.stays.first else {
+                preconditionFailure("The planned stay fixture requires a stay")
+            }
+            let shared = stay.departure.latest
+            let next = PreviewSupport.plannedStay(
+                region: .california,
+                from: shared,
+                through: shared.adding(days: 7),
+                id: UUID(),
+            )
+            report.forecasts.setPlanning(PlanningSnapshot(stays: [stay, next], homeRegion: nil))
+            return report
+        }
+
         fileprivate static func expandedPastModel() -> PlannedStaysModel {
             let model = PlannedStaysModel(
                 report: PreviewSupport.itineraryYearReportModel(),
