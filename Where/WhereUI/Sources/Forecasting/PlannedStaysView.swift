@@ -190,6 +190,11 @@ private struct EditPlannedStayButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(String(localized: .plannedStaysEditHint))
+        .contextMenu {
+            Button(String(localized: .plannedStaysAddNext), systemSymbol: .plus) {
+                model.addNext(after: stay)
+            }
+        }
     }
 }
 

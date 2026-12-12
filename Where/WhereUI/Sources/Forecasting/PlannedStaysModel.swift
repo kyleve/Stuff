@@ -96,6 +96,14 @@ final class PlannedStaysModel {
         )
     }
 
+    func addNext(after stay: PlannedStay) {
+        pendingAddID = nil
+        editorRoute = EditorRoute(
+            id: PresentationID(),
+            mode: .new(initialRegion: initialRegion, start: stay.departure.latest),
+        )
+    }
+
     func edit(_ stay: PlannedStay) {
         pendingAddID = nil
         editorRoute = EditorRoute(id: PresentationID(), mode: .edit(stay))

@@ -216,6 +216,37 @@ struct PlannedStaysModelTests {
         #expect(try newDraft(in: planner).arrival == .init(exact: today))
     }
 
+    @Test func addNextUsesTheSelectedDepartureWithoutChangingTheAddPreference() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        let shared = today.adding(days: 6)
+        let selected = try PlannedStay(
+            id: .init(rawValue: UUID()),
+            region: .newYork,
+            arrival: .init(exact: today),
+            departure: .init(earliest: today.adding(days: 4), latest: shared),
+        )
+        let later = try PlanningTestSupport.stay(
+            region: .ontario,
+            from: today.adding(days: 15),
+            through: today.adding(days: 20),
+        )
+        try await report.forecasts.create(stay: selected)
+        try await report.forecasts.create(stay: later)
+        let planner = PlannedStaysModel(report: report, initialRegion: .california)
+        await planner.load()
+        planner.addNext(after: selected)
+        let next = try newDraft(in: planner)
+        #expect(next.id != selected.id)
+        #expect(next.region == .california)
+        #expect(next.arrival == .init(exact: shared))
+        #expect(next.departure == next.arrival)
+        #expect(report.preferences.plannedStayStart == .today)
+        planner.editorRoute = nil
+        planner.add()
+        #expect(try newDraft(in: planner).arrival == .init(exact: today))
+    }
+
     @Test func travelDaysAndOverlapWarningsAppearTogetherInTheListAndEditor() async throws {
         let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
         let day = PlanningTestSupport.today

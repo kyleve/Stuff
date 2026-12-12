@@ -6038,6 +6038,17 @@
         }
       }
     },
+    "planned_stays.add_next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add next stay"
+          }
+        }
+      }
+    },
     "planned_stays.add_today" : {
       "extractionState" : "manual",
       "localizations" : {

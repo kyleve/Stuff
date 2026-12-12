@@ -759,6 +759,8 @@ stay's dates leave that stay untouched.
 Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.
 The next tap repeats that choice on this device. The latter uses the latest possible
 last day across all stays, including past stays, and falls back to today for an empty itinerary.
+Long-press any saved stay and choose **Add next stay** to start on that specific stay's
+latest possible last day. This leaves the default for **Add a stay** unchanged.
 
 The destination picker lists tracked regions first. **Visited or planned** includes
 other supported regions from recorded visits across all years, stays with future
