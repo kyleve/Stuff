@@ -9,7 +9,7 @@ import WhereCore
 @Observable
 final class PlannedStayEditorModel {
     enum Mode {
-        case new(initialRegion: Region?)
+        case new(initialRegion: Region?, start: CalendarDay? = nil)
         case edit(PlannedStay)
     }
 
@@ -124,12 +124,13 @@ final class PlannedStayEditorModel {
                 region = stay.region
                 arrival = Boundary(window: stay.arrival, calendar: report.calendar)
                 departure = Boundary(window: stay.departure, calendar: report.calendar)
-            case let .new(initialRegion):
+            case let .new(initialRegion, start):
                 stayID = PlannedStay.ID(rawValue: UUID())
                 region = initialRegion
-                let today = report.calendar.startOfDay(for: report.referenceDate)
-                arrival = Boundary(date: today)
-                departure = Boundary(date: today)
+                let day = start ?? report.forecasts.today
+                let date = day.startOfDay(in: report.calendar)
+                arrival = Boundary(date: date)
+                departure = Boundary(date: date)
         }
     }
 

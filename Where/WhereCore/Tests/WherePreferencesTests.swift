@@ -41,6 +41,20 @@ struct WherePreferencesTests {
         #expect(preferences.flightNoticeDuration == .hours24)
     }
 
+    @Test func plannedStayStartPersistsAndFallsBackToToday() {
+        let store = InMemoryKeyValueStore()
+        let preferences = WherePreferences(store: store)
+
+        #expect(preferences.plannedStayStart == .today)
+        preferences.plannedStayStart = .endOfLastStay
+        #expect(store.object(forKey: "where.plannedStayStart") as? String == "endOfLastStay")
+        #expect(WherePreferences(store: store).plannedStayStart == .endOfLastStay)
+        preferences.reset()
+        #expect(preferences.plannedStayStart == .today)
+        store.set("unknown", forKey: "where.plannedStayStart")
+        #expect(preferences.plannedStayStart == .today)
+    }
+
     @Test func firstInstallDefaults() {
         let preferences = preferences()
 

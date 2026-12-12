@@ -5904,6 +5904,28 @@
         }
       }
     },
+    "planned_stays.add_end_of_last_stay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End of last stay"
+          }
+        }
+      }
+    },
+    "planned_stays.add_today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
     "planned_stays.definite_overlap" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5921,7 +5943,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit this stay independently."
+            "value" : "Edit this stay."
           }
         }
       }

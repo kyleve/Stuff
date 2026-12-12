@@ -68,15 +68,157 @@ struct PlannedStaysModelTests {
         let model = PlannedStaysModel(report: report, initialRegion: .newYork)
         model.add()
         let first = try #require(model.editorRoute)
-        guard case let .new(initialRegion) = first.mode else {
+        guard case let .new(initialRegion, start) = first.mode else {
             Issue.record("Add must route to a new stay")
             return
         }
         #expect(initialRegion == .newYork)
+        #expect(start == nil)
         model.editorRoute = nil
         model.add()
         let second = try #require(model.editorRoute)
         #expect(second.id != first.id)
+    }
+
+    @Test func choosingLastStayOpensADraftAndTheNextTapUsesTheUpdatedItinerary() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        let first = try PlanningTestSupport.stay(
+            region: .newYork,
+            from: today,
+            through: today.adding(days: 5),
+        )
+        try await report.forecasts.create(stay: first)
+        let planner = PlannedStaysModel(report: report, initialRegion: .california)
+        await planner.load()
+        planner.add(starting: .endOfLastStay)
+        await planner.loadRequestedStart()
+        let draft = try newDraft(in: planner)
+        #expect(draft.region == .california)
+        #expect(draft.arrival == first.departure)
+        #expect(draft.departure == first.departure)
+        planner.editorRoute = nil
+
+        // An earlier arrival can have the latest departure, even with a flexible window.
+        let lastDay = today.adding(days: 10)
+        let longer = try PlannedStay(
+            id: .init(rawValue: UUID()),
+            region: .california,
+            arrival: .init(exact: today.adding(days: -1)),
+            departure: .init(earliest: today.adding(days: 6), latest: lastDay),
+        )
+        try await report.forecasts.create(stay: longer)
+        // Tap while the scene still shows the itinerary from before the save.
+        #expect(report.forecasts.planning.stays == [first])
+        let reopened = PlannedStaysModel(report: report, initialRegion: .newYork)
+        let root = PlannedStaysView(model: reopened).whereBroadwayRoot()
+        let host = UIHostingController(rootView: root)
+        try await show(host) { _ in
+            try await activateButton(String(localized: .plannedStaysAdd), in: host.view)
+            try await waitForAsync { reopened.editorRoute != nil }
+            let updated = try newDraft(in: reopened)
+            #expect(updated.arrival == .init(exact: lastDay))
+            #expect(updated.departure == updated.arrival)
+        }
+    }
+
+    @Test func lastStayWaitsForInitialLoadAndUsesTodayForAnEmptyItinerary() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        report.preferences.plannedStayStart = .endOfLastStay
+        let planner = PlannedStaysModel(report: report, initialRegion: .newYork)
+        planner.add()
+        #expect(planner.editorRoute == nil)
+        await planner.loadRequestedStart()
+        #expect(try newDraft(in: planner).arrival == .init(exact: PlanningTestSupport.today))
+        #expect(planner.addStart == .endOfLastStay)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func addUsesTheNewerSceneRefreshWhenItOvertakesTheRequestedRead() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        let planner = PlannedStaysModel(report: report, initialRegion: .newYork)
+        let today = PlanningTestSupport.today
+        let saved = try PlanningTestSupport.stay(
+            region: .california,
+            from: today,
+            through: today.adding(days: 7),
+        )
+        try await report.forecasts.create(stay: saved)
+        await store.failPlanningReads()
+        let failedRead = TestStore.OperationGate()
+        await store.gateNextPlanningRead(with: failedRead)
+        planner.add(starting: .endOfLastStay)
+        let adding = Task { await planner.loadRequestedStart() }
+        await failedRead.waitUntilReached()
+
+        await store.allowPlanningReads()
+        let sceneRead = TestStore.OperationGate()
+        await store.gateNextPlanningRead(with: sceneRead)
+        let refreshing = Task { await report.forecasts.refresh() }
+        await sceneRead.waitUntilReached()
+        await failedRead.release()
+        await sceneRead.release()
+        await refreshing.value
+        await adding.value
+
+        #expect(try newDraft(in: planner).arrival == saved.departure)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDelayedLastDayCannotReplaceANewerChoice() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        let planner = PlannedStaysModel(report: report, initialRegion: .newYork)
+        let gate = TestStore.OperationGate()
+        await store.gateNextPlanningRead(with: gate)
+        planner.add(starting: .endOfLastStay)
+        let pending = Task { await planner.loadRequestedStart() }
+        await gate.waitUntilReached()
+        planner.add(starting: .today)
+        let current = planner.editorRoute?.id
+        await gate.release()
+        await pending.value
+        #expect(current != nil)
+        #expect(planner.editorRoute?.id == current)
+        #expect(report.preferences.plannedStayStart == .today)
+    }
+
+    @Test func failedLastDayReadDoesNotOpenADraftWithOldDates() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        let planner = PlannedStaysModel(report: report, initialRegion: .newYork)
+        await planner.load()
+        await store.failPlanningReads()
+        planner.add(starting: .endOfLastStay)
+        await planner.loadRequestedStart()
+        #expect(planner.editorRoute == nil)
+        #expect(report.forecasts.loadFailure is PlannedStaySaveFailure)
+        #expect(planner.addStart == .endOfLastStay)
+    }
+
+    @Test func selectingTodayRestoresTheDefaultForLaterTaps() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        try await report.forecasts.create(stay: PlanningTestSupport.stay(
+            region: .newYork,
+            from: today,
+            through: today.adding(days: 5),
+        ))
+        report.preferences.plannedStayStart = .endOfLastStay
+        let planner = PlannedStaysModel(report: report, initialRegion: .newYork)
+        await planner.load()
+        planner.add(starting: .today)
+        #expect(try newDraft(in: planner).arrival == .init(exact: today))
+        #expect(report.preferences.plannedStayStart == .today)
+        planner.editorRoute = nil
+        planner.add()
+        #expect(try newDraft(in: planner).arrival == .init(exact: today))
+    }
+
+    private func newDraft(in planner: PlannedStaysModel) throws -> PlannedStay {
+        let route = try #require(planner.editorRoute)
+        return try PlannedStayEditorModel(report: planner.report, mode: route.mode).draft.get()
     }
 
     @Test func failedGapChoiceRetainsTheOriginalErrorAndLoadedHome() async throws {
@@ -106,7 +248,7 @@ struct PlannedStaysModelTests {
         let host: UIViewController = UIHostingController(rootView: root)
 
         try await show(host) { _ in
-            try await openHomePicker(in: host.view)
+            try await activateButton(String(localized: .plannedStaysHomeRegion), in: host.view)
             let field = try await searchField(in: host.view)
             field.text = "Nunavut"
             field.sendActions(for: .editingChanged)
@@ -118,16 +260,15 @@ struct PlannedStaysModelTests {
             let navigation = try #require(pushedNavigation(in: host))
             navigation.popViewController(animated: false)
             try await waitForAsync { navigation.viewControllers.count == 1 }
-            try await openHomePicker(in: host.view)
+            try await activateButton(String(localized: .plannedStaysHomeRegion), in: host.view)
             _ = try await searchField(in: host.view) { ($0.text ?? "").isEmpty }
         }
     }
 
-    private func openHomePicker(in view: UIView) async throws {
-        let home = String(localized: .plannedStaysHomeRegion)
+    private func activateButton(_ title: String, in view: UIView) async throws {
         func link() -> NSObject? {
             HostedAccessibility.objects(in: view).first {
-                $0.accessibilityLabel?.hasPrefix(home) == true
+                $0.accessibilityLabel?.hasPrefix(title) == true
                     && $0.accessibilityTraits.contains(.button)
             }
         }

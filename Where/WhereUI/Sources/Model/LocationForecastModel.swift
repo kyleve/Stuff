@@ -62,6 +62,20 @@ final class LocationForecastModel {
         CalendarDay(from: now(), in: calendar)
     }
 
+    /// If a scene refresh supersedes the planner's read, wait for its result.
+    /// A previous snapshot shown during loading can predate the last save.
+    func refreshedPlanning() async -> PlanningSnapshot? {
+        await refresh()
+        for await state in Observations({ self.loadState }) {
+            switch state {
+                case .loading: continue
+                case let .loaded(snapshot): return snapshot
+                case .idle, .failed: return nil
+            }
+        }
+        return nil
+    }
+
     func refresh() async {
         guard !Task.isCancelled else { return }
         refreshSequence += 1

@@ -21,6 +21,8 @@ final class PlannedStaysModel {
 
     let report: YearReportModel
     private let initialRegion: Region?
+    private(set) var addStart: PlannedStayStart
+    private(set) var pendingAddID: PresentationID<EditorRoute>?
     var editorRoute: EditorRoute?
     var showsPast = false
     private(set) var saveState: SaveState = .idle
@@ -28,6 +30,7 @@ final class PlannedStaysModel {
     init(report: YearReportModel, initialRegion: Region?) {
         self.report = report
         self.initialRegion = initialRegion
+        addStart = report.preferences.plannedStayStart
     }
 
     var upcoming: [PlannedStay] {
@@ -59,10 +62,42 @@ final class PlannedStaysModel {
     }
 
     func add() {
-        editorRoute = EditorRoute(id: PresentationID(), mode: .new(initialRegion: initialRegion))
+        add(starting: addStart)
+    }
+
+    func add(starting start: PlannedStayStart) {
+        if start != addStart {
+            addStart = start
+            report.preferences.plannedStayStart = start
+        }
+        switch start {
+            case .today:
+                pendingAddID = nil
+                editorRoute = EditorRoute(
+                    id: PresentationID(),
+                    mode: .new(initialRegion: initialRegion),
+                )
+            case .endOfLastStay:
+                pendingAddID = PresentationID()
+        }
+    }
+
+    func loadRequestedStart() async {
+        guard let id = pendingAddID else { return }
+        // The scene can still be refreshing its year report after the previous
+        // save. Read the committed itinerary before seeding this draft.
+        let planning = await report.forecasts.refreshedPlanning()
+        guard !Task.isCancelled, id == pendingAddID else { return }
+        pendingAddID = nil
+        guard let planning else { return }
+        editorRoute = EditorRoute(
+            id: id,
+            mode: .new(initialRegion: initialRegion, start: planning.lastDeparture),
+        )
     }
 
     func edit(_ stay: PlannedStay) {
+        pendingAddID = nil
         editorRoute = EditorRoute(id: PresentationID(), mode: .edit(stay))
     }
 

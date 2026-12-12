@@ -12,6 +12,11 @@ public struct PlanningSnapshot: Hashable, Sendable {
         self.homeRegion = homeRegion
     }
 
+    /// Stays can overlap, so the last arrival need not have the latest departure.
+    public var lastDeparture: CalendarDay? {
+        stays.lazy.map(\.departure.latest).max()
+    }
+
     public func plannedPresence(
         on day: CalendarDay,
         asOf today: CalendarDay,

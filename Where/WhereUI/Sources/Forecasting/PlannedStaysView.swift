@@ -54,6 +54,7 @@ struct PlannedStaysView: View {
             PlannedStayEditorDestination(report: model.report, mode: route.mode)
         }
         .task { await model.load() }
+        .task(id: model.pendingAddID) { await model.loadRequestedStart() }
     }
 }
 
@@ -74,7 +75,7 @@ private struct UpcomingStaysSection: View {
                     EditPlannedStayButton(stay: stay, model: model)
                 }
             }
-            AddPlannedStayButton(add: model.add)
+            AddPlannedStayButton(model: model)
         } header: {
             Text(String(localized: .plannedStaysUpcoming))
         } footer: {
@@ -125,14 +126,47 @@ private struct UnplannedDaysSection: View {
 }
 
 private struct AddPlannedStayButton: View {
-    let add: () -> Void
+    let model: PlannedStaysModel
 
     var body: some View {
         Button(
             String(localized: .plannedStaysAdd),
             systemSymbol: .plus,
-            action: add,
+            action: model.add,
         )
+        .accessibilityValue(model.addStart.title)
+        .contextMenu {
+            ForEach(PlannedStayStart.allCases, id: \.self) { start in
+                PlannedStayStartButton(start: start, model: model)
+            }
+        }
+    }
+}
+
+private struct PlannedStayStartButton: View {
+    let start: PlannedStayStart
+    let model: PlannedStaysModel
+
+    var body: some View {
+        Button {
+            model.add(starting: start)
+        } label: {
+            if start == model.addStart {
+                Label(start.title, systemSymbol: .checkmark)
+            } else {
+                Text(start.title)
+            }
+        }
+        .accessibilityAddTraits(start == model.addStart ? [.isSelected] : [])
+    }
+}
+
+extension PlannedStayStart {
+    fileprivate var title: String {
+        switch self {
+            case .today: String(localized: .plannedStaysAddToday)
+            case .endOfLastStay: String(localized: .plannedStaysAddEndOfLastStay)
+        }
     }
 }
 

@@ -746,6 +746,10 @@ per boundary. Flexible dates use earliest and latest choices. The latest arrival
 cannot follow the earliest last day. Overlap labels identify shared dates without
 blocking a save. The planner retains completed stays in its Past section.
 
+Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.
+The next tap repeats that choice on this device. The latter uses the latest possible
+last day across all stays, including past stays, and falls back to today for an empty itinerary.
+
 The destination picker lists tracked regions first. **Visited or planned** includes
 other supported regions from recorded visits across all years, stays with future
 days, and the Home region used to estimate time between stays.

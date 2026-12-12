@@ -372,6 +372,8 @@ one it belongs to rather than to a god-object:
   live-region welcome, and estimated-time/planning visibility) plus the
   year-keyed Location-card counts, welcome history, and recording-warning generation used for presentation
   continuity, behind a `KeyValueStore`. Missing welcome history requires a quiet initial baseline.
+  `plannedStayStart` remembers how to start the next stay on this device. Missing or invalid
+  values default to Today. The planner resolves the date against the current itinerary on each use.
   Calendar zoom choices use caller-supplied `CalendarZoomKey` namespaces. Your Year and each
   region have independent keys. Missing or invalid entries leave the caller's initial mode intact.
   `reset()` clears every calendar zoom namespace, including custom keys.
