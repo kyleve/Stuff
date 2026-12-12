@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="774" viewBox="0 0 1200 774" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review shows the same download plan with Focus only off and on</title>
+  <desc id="desc">Illustrative comparison at the same scale. Violet marks two decisions about replacing an offline city guide. The full view shows six paragraphs. Focus only keeps both marked passages and their review questions. Three expandable gaps fold one, two and one paragraphs respectively. The middle gap still shows the open discussion about verification in gold.</desc>
+  <style>
+    text { font: 19px Arial, sans-serif; fill: #192f39 }
+    .body { font: 21px Georgia, serif }
+    .label { font-weight: bold; font-size: 15px; letter-spacing: 1.2px; fill: #526772 }
+    .bold { font-weight: bold }
+    .purple { fill: #5e399f; font-weight: bold }
+    .link { fill: #165aaf; font-weight: bold; font-size: 17px }
+    .detail { font-size: 18px; fill: #45345e }
+    .line { fill: none; stroke: #d2dde2 }
+  </style>
+  <defs>
+    <g id="page">
+      <rect width="554" height="582" rx="11" fill="white" stroke="#cbd7df"/>
+      <path d="M0 67H554" class="line"/>
+      <text x="524" y="41" text-anchor="end" class="bold">Focus only</text>
+      <text x="30" y="117" style="font:bold 31px Georgia,serif">Replacing a saved guide</text>
+    </g>
+    <g id="replacement">
+      <rect width="494" height="118" rx="6" fill="#f2edfd"/>
+      <path d="M2 4V114" stroke="#7950b6" stroke-width="4"/>
+      <text x="19" y="32" class="body">Keep the saved guide until the new copy passes</text>
+      <text x="19" y="59" class="body">verification.</text>
+      <text x="19" y="94" class="purple">1 · Timing</text>
+      <text x="132" y="94" class="detail">Is it safe to remove the old copy then?</text>
+    </g>
+    <g id="space">
+      <rect width="494" height="118" rx="6" fill="#f2edfd"/>
+      <path d="M2 4V114" stroke="#7950b6" stroke-width="4"/>
+      <text x="19" y="32" class="body">If both copies won’t fit, pause the update and</text>
+      <text x="19" y="59" class="body">ask the traveler to free up space.</text>
+      <text x="19" y="94" class="purple">2 · Storage</text>
+      <text x="132" y="94" class="detail">Should the app offer a smaller guide?</text>
+    </g>
+    <g id="thread">
+      <rect width="139" height="32" rx="16" fill="#ffedb9"/>
+      <text x="69.5" y="22" text-anchor="middle" style="font:bold 17px Arial,sans-serif;fill:#704c06">1 open thread</text>
+    </g>
+    <g id="gap">
+      <rect width="494" height="44" rx="6" fill="#f3f6f9" stroke="#d2dde2"/>
+      <path d="M18 15l7 7-7 7" fill="none" stroke="#165aaf" stroke-width="2.4"/>
+    </g>
+  </defs>
+  <rect width="1200" height="774" fill="#f1f4f6"/>
+  <rect width="1200" height="72" fill="#162e3b"/>
+  <path d="M34 23h23v26H34z M40 30h11 M40 36h11 M40 42h7" fill="none" stroke="white" stroke-width="2"/>
+  <text x="76" y="43" style="font-weight:bold;fill:white">Mr Review</text>
+  <text x="193" y="43" style="fill:#a9bdc6">/</text>
+  <text x="220" y="43" style="fill:white">Offline city guides</text>
+  <text x="401" y="43" style="fill:#a9bdc6">/</text>
+  <text x="428" y="43" style="fill:white">v3 · Low storage</text>
+  <text x="1166" y="43" text-anchor="end" class="label" style="fill:#c2d5df">ILLUSTRATIVE REVIEW</text>
+  <g transform="translate(32 100)">
+    <use xlink:href="#page"/>
+    <text x="30" y="41" class="label">ALL 6 PARAGRAPHS</text>
+    <rect x="364" y="21" width="44" height="24" rx="12" fill="#697d88"/>
+    <circle cx="376" cy="33" r="9" fill="white"/>
+    <text x="30" y="163" class="body">A traveler starts an update just before losing signal.</text>
+    <use xlink:href="#replacement" y="186" x="30"/>
+    <text x="30" y="345" class="body">Verify the download on the device.</text>
+    <path d="M30 352H210" stroke="#bd8619" stroke-width="2.5"/>
+    <use xlink:href="#thread" x="385" y="322"/>
+    <text x="30" y="384" class="body">Retry a failed download when the connection returns.</text>
+    <use xlink:href="#space" x="30" y="409"/>
+    <text x="30" y="561" class="body">Show the last successful update in the guide list.</text>
+  </g>
+  <g transform="translate(614 100)">
+    <use xlink:href="#page"/>
+    <text x="30" y="41" class="label">2 FOCUS AREAS</text>
+    <rect x="364" y="21" width="44" height="24" rx="12" fill="#6841a8"/>
+    <circle cx="396" cy="33" r="9" fill="white"/>
+    <use xlink:href="#gap" x="30" y="135"/>
+    <text x="73" y="163" class="link">Show 1 paragraph</text>
+    <use xlink:href="#replacement" x="30" y="186"/>
+    <use xlink:href="#gap" x="30" y="317"/>
+    <text x="73" y="345" class="link">Show 2 paragraphs</text>
+    <use xlink:href="#thread" x="376" y="323"/>
+    <use xlink:href="#space" x="30" y="374"/>
+    <use xlink:href="#gap" x="30" y="505"/>
+    <text x="73" y="533" class="link">Show 1 paragraph</text>
+  </g>
+  <text x="32" y="723" class="purple">Violet marks what to review and why.</text>
+  <text x="32" y="751">Gold marks an open discussion.</text>
+  <text x="614" y="723" class="bold">4 of 6 paragraphs are folded.</text>
+  <text x="614" y="751">Open any gap or jump straight to the thread.</text>
+</svg>

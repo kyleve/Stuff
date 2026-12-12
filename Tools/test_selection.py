@@ -72,7 +72,8 @@ def _end(text: str, start: int) -> int:
 def declarations(project: str) -> dict[str, str]:
     """Read whole literal target calls, without consuming the next declaration."""
     project = _without_comments(project)
-    if manifest := re.search(r"\blet project = Project\(", project):
+    manifest = re.search(r"\blet project = Project\(", project)
+    if manifest:
         project = project[manifest.end() :]
         array = re.search(
             r"\btargets:\s*(addingGroupedLibraryTests\(to:\s*)?\[", project
@@ -85,27 +86,23 @@ def declarations(project: str) -> dict[str, str]:
         if not re.match(suffix, project[end:]):
             raise ValueError("unsupported Project.swift target list expression")
         project = project[start + 1 : end - 1]
-        remaining = project
-        while remaining.strip(" \t\r\n,"):
-            remaining = remaining.lstrip(" \t\r\n,")
-            call = re.match(r'(?:unitTests|\.target)\(\s*name:\s*"\w+"\s*,', remaining)
-            if not call:
-                raise ValueError(
-                    "target list must contain literal unitTests/.target calls"
-                )
-            remaining = remaining[_end(remaining, remaining.index("(")) :]
     result = {}
-    for match in re.finditer(
-        r'(?:\bunitTests|\.target)\(\s*name:\s*"(\w+)"\s*,', project
-    ):
-        start = project.index("(", match.start())
-        window = project[match.start() : _end(project, start)]
-        # Target references have no product/sources; literal definitions do.
+    call = re.compile(r'(?:\bunitTests|\.target)\(\s*name:\s*"(\w+)"\s*,')
+    # Advance past each whole declaration. Its dependencies may contain nested
+    # .target calls with platform conditions that also start with a literal name.
+    offset = 0
+    while match := call.search(project, offset):
+        if manifest and project[offset : match.start()].strip(" \t\r\n,"):
+            raise ValueError("target list must contain literal unitTests/.target calls")
+        offset = _end(project, project.index("(", match.start()))
+        window = project[match.start() : offset]
         if "sources:" not in window and "product:" not in window:
             raise ValueError(f"{match[1]} has no literal target sources")
         if match[1] in result:
             raise ValueError(f"duplicate target {match[1]}")
         result[match[1]] = window
+    if manifest and project[offset:].strip(" \t\r\n,"):
+        raise ValueError("target list must contain literal unitTests/.target calls")
     return result
 
 
@@ -172,7 +169,10 @@ def _roots(window: str) -> list[str]:
 
 
 def _dependencies(array: str) -> set[str]:
-    pattern = r'\.(external|target)\(name:\s*"(\w+)"\)'
+    # A platform-specific updater still has a host. Include its tests regardless
+    # of which destination is running the selection command.
+    condition = r"\s*,\s*condition:\s*\.when\(\s*\[\s*\.(?:catalyst|ios)\s*\]\s*\)"
+    pattern = rf'\.(external|target)\(\s*name:\s*"(\w+)"(?:{condition})?\s*\)'
     if re.sub(pattern, "", array).strip(" \t\r\n,"):
         raise ValueError("unsupported target dependency expression")
     return {
@@ -322,9 +322,7 @@ class Graph:
             raise ValueError(f"missing target declarations: {sorted(missing)}")
         return cls(roots, dependencies, bundles, host_tests)
 
-    def select(
-        self, changed: list[str], *, fallback: str = "", review_available: bool = True
-    ) -> dict:
+    def select(self, changed: list[str], *, fallback: str = "") -> dict:
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
         reverse: dict[str, set[str]] = {}
@@ -355,9 +353,7 @@ class Graph:
             if not owners and documentation_path(path):
                 ignored.append(path)
                 continue
-            if review_available and (
-                mr_review_path(path) or path in {"package.json", "package-lock.json"}
-            ):
+            if mr_review_path(path) or path in {"package.json", "package-lock.json"}:
                 selected.setdefault(MR_REVIEW_HOST, []).append(path)
                 if not owners:
                     if path == "mr-review" or path.startswith(
@@ -392,14 +388,11 @@ class Graph:
                 fallback = fallback or f"no test consumer for input: {path}"
         if fallback:
             selected = {name: [fallback] for name in sorted(all_tests)}
-            if review_available:
-                selected[MR_REVIEW_HOST] = [fallback]
+            selected[MR_REVIEW_HOST] = [fallback]
         inputs = set(changed) - set(ignored)
         independent = ["architecture"]
-        review_only = (
-            review_available
-            and any(map(mr_review_path, changed))
-            and all(map(mr_review_path, inputs))
+        review_only = any(map(mr_review_path, changed)) and all(
+            map(mr_review_path, inputs)
         )
         if fallback or not review_only:
             independent.extend(
@@ -510,11 +503,7 @@ def read_package(root: Path) -> dict:
 def repository_selection(root: Path, base: str, head: str | None) -> dict:
     changed, comparison, fallback = git_changes(root, base, head)
     graph = Graph.read(read_package(root), *read_projects(root))
-    report = graph.select(
-        changed,
-        fallback=fallback,
-        review_available=(root / "MrReview/Tools/test.rb").is_file(),
-    )
+    report = graph.select(changed, fallback=fallback)
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"
     return report

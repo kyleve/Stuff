@@ -26,7 +26,7 @@ jobs:
     name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -47,6 +47,7 @@ jobs:
         id: classify
         env:
           CI_EVENT: ${{ github.event_name }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
           # A synchronize event also has a before SHA, pointing to the previous PR head.
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
@@ -57,7 +58,7 @@ jobs:
           printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
           python3 -m Tools.ci_changes \
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
-            --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
+            --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" --pr-number "$CI_PR_NUMBER" \
             --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
       # Merge validation requires a positive record of why two workers skipped.
       - name: Validate Mr Review scope
@@ -65,6 +66,16 @@ jobs:
         run: |
           test "${{ github.event_name }}" = pull_request
           test "${{ steps.classify.outputs.skip_validation }}" = false
+      # Plan-only PRs skip the Apple builds. Protect previous review entries
+      # before allowing that shortcut, including the previous synchronize head.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+          FULL_CHECK: ${{ steps.classify.outputs.skip_validation != 'true' }}
+        run: |
+          args=(--linux)
+          if [[ "$FULL_CHECK" == true ]]; then args+=(--test); fi
+          python3 -m Tools.ci_review_history "${args[@]}"
       - uses: jdx/mise-action@v3
         with:
           install_args: ruby
@@ -75,13 +86,25 @@ jobs:
         run: mise exec ruby -- ./sync-agents --check
 
   format:
+    permissions:
+      contents: read
+      pull-requests: read
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || needs.changes.outputs.skip_validation != 'true') }}
     name: Lint & Formatting
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A failed classifier sends the run here. Unknown evidence must fail
+      # required lint too, even when ordinary formatting is clean.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+        run: python3 -m Tools.ci_review_history
       - uses: jdx/mise-action@v3
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
@@ -208,7 +231,7 @@ jobs:
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
@@ -226,14 +249,15 @@ jobs:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
-        if: hashFiles('MrReview/Tools/test.rb') != ''
         run: mise exec -- ruby MrReview/Tools/test.rb
-      - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('MrReview/Tools/test.rb') != ''
+      - name: Build Mr Review for Mac Catalyst and load its updater
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-catalyst" \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+          xcrun swift MrReview/Tools/MacUpdates/VerifyPlugin.swift \
+            "$RUNNER_TEMP/mr-review-catalyst/Build/Products/Debug-maccatalyst/MrReview.app"
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'

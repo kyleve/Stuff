@@ -1,5 +1,9 @@
 # Stuff Tools
 
+## Mr Review
+
+Use [Mr Review](../MrReview/README.md) to browse the checkout’s plans. The root `./mr-review` launcher delegates to `MrReview/Tools`. Run `./mr-review --help` for commands.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -177,6 +181,8 @@ Rows sort by the sum of added and deleted lines, largest first. File count break
 
 Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
 
+For files under the top-level `Plans/` directory, **Plan revision history** counts everything saved under `Plans/<plan>/review/versions/`, including copies, inventories and change notes. **Plans** counts the remaining plan material, including pages, illustrations and discussion. Snapshot references keep their existing categories.
+
 ## Documentation-only CI
 
 [`ci_changes.py`](ci_changes.py) selects validation for GitHub Actions and CircleCI.
@@ -194,8 +200,15 @@ An empty diff, unavailable history, or classification error selects full CI and 
 The existing `NO-CI` title marker remains available for prototypes.
 
 GitHub runs one Linux classification job and checks agent guidance before skipping the existing required jobs for documentation-only PRs.
-That job checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+That job checks out full history without LFS objects and installs the pinned Ruby with mise hooks disabled.
+It also [checks Mr Review history](ci_review_history.py) against their Git parents and earlier PR heads, including displaced heads from the PR timeline.
+When the tree contains revisions, a pinned Linux Swift image reconstructs them from Git blobs. Full checks also run the portable tests. A plan edit can still skip Apple builds.
+Thread and guidance files may only grow by appending events. Evidence and named revisions are immutable. The check exports the committed blobs even when a plan has no named revision.
+
+The first discussion event, guidance event or decision record enables the completion guard for that series. Earlier completed pages keep their status. A new completion needs a matching record. The guard replays each new record against the tree that introduced it, including pinned governing sources. CI cannot establish live GitHub clearance or prove a push arrived. Use the [trusted review commands](../MrReview/Tools/Clearance.md) for those checks.
+
+Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
+If classification or validation fails, the required jobs run. Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -216,11 +229,11 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 ### Mr Review changes
 
-This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
+While [#714](https://github.com/kyleve/Stuff/pull/714) is experimental, both providers use the focused checks below for that PR even though it includes shared setup. This also skips unrelated tests if more shared code changes there. Revert the temporary CI commit and run the full checks before merging. Manual full runs and main still use their usual rules. To match the product scope locally, run `./test MrReviewHostTests MrReviewTests MrReviewCoreTests MrReviewUITests MrReviewUISnapshotTests`.
 
 If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
-- GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
+- GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../MrReview/Tools/test.rb) and builds Catalyst. Tool Tests and Web Checks & Tests skip, as do unrelated host and rule tests. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
@@ -378,7 +391,9 @@ It evaluates the Swift package manifest but runs no checks, project generation, 
 JSON reports preserve paths containing spaces and newlines.
 Preview supports affected selection only; explicit bundle and test filters remain execution options.
 
-Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
+For a [Mr Review change](#mr-review-changes), the affected command follows the workspace graph and also selects `MrReviewHostTests`. A standalone service change can finish without a simulator. Changes to shared API or storage sources also exercise their app consumers. Focused iOS runs use smaller schemes. Reuse builds with `--no-build` only for the same scheme. Full CI artifacts retain the aggregate schemes.
+
+Install the locked npm dependencies before running the Mr Review host suite. It installs the matching Chromium headless shell and runs the renderer, Swift packages and live command tests. Run just that suite with `./test MrReviewHostTests`. Use `--base` with the parent branch when developing on a stack. The default comparison with main includes earlier layers.
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 

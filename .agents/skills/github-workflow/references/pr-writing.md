@@ -19,6 +19,23 @@ Here is an illustrative summary for a fix to stale search results.
 
 Before publishing or updating, read the summary with the links and diff closed. Can you tell who is affected, what this PR changes and why? Move lists of files, commands and detailed review instructions to the relevant sections when they interrupt the explanation.
 
+#### Link a plan
+
+Follow the [planning PR rules](../../../../Plans/AGENTS.md#keep-proposals-reviewable). When proposing a named revision or implementing one, include this exact list under a top-level Markdown section. Replace the illustrative values. Keep each association in its own list, separated by prose.
+
+```md
+## Plan
+
+- Plan: Plans/2026-12-06-plan-review
+- Phase: 04a
+- Revision: 6720353f-524e-48fe-b4ac-1081ac7f8b8e
+- Planning PR: #687
+```
+
+Use one phase per implementation. A proposal may list multiple phase IDs separated by commas. Fill in its own PR number after opening. Pin the full named revision, including when stacking above an earlier proposal. For evidence-only or discussion-only follow-ups use ordinary links to the proposal and conversation. Unrelated PRs need no section.
+
+Keep **Review focus** separate and optional. Explain why each target matters. Prefer a GitHub permalink to a file, heading or line range on the actual old or new comparison commit. Check both sides after a push. Clearly label background links that point elsewhere. Preserve the author’s prose.
+
 #### Pick a tier
 
 Use the [template](../../../../.github/PULL_REQUEST_TEMPLATE.md) selectively.

@@ -1,0 +1,234 @@
+import MrReviewAPI
+import SwiftUI
+import UIKit
+
+struct CodeQuestionView: View {
+    let code: CodeReader
+    let anchor: CodeAnchor
+    let previous: UUID?
+    @State private var text = ""
+    @State private var choice: CodeOrigin?
+    @State private var attempt: CodeQuestion?
+
+    private var origins: [CodeOrigin] {
+        code.state?.origins ?? []
+    }
+
+    private var origin: CodeOrigin? {
+        if let previous {
+            return code.state?.questions.first { $0.id == previous }?.question.origin
+        }
+        return choice ?? (origins.count == 1 ? origins.first : nil)
+    }
+
+    var body: some View {
+        Form {
+            Section("Ask privately") {
+                Text(
+                    "Only the selected excerpt and conversation history are available to the agent. Questions and answers stay out of Git and GitHub. Your Codex provider may receive the excerpt and retain history.",
+                )
+                CodeAnchorView(anchor: anchor)
+                if origins.isEmpty {
+                    Text(
+                        "Ask your planning agent to connect the PR or its registered plan to a Codex conversation on the mini.",
+                    )
+                } else if previous == nil, origins.count > 1 {
+                    Picker("Conversation", selection: $choice) {
+                        Text("Choose a conversation").tag(nil as CodeOrigin?)
+                        ForEach(origins) { Text(verbatim: $0.label).tag(Optional($0)) }
+                    }
+                } else if let origin {
+                    Text(verbatim: origin.label)
+                }
+                TextField("Private question", text: $text, axis: .vertical).lineLimit(3...)
+                Button("Ask now") { send() }
+                    .disabled(code.busy || origin.map { !origins.contains($0) } ?? true ||
+                        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .navigationTitle("Private question")
+    }
+
+    private func send() {
+        guard let origin, origins.contains(origin) else { return }
+        let question: CodeQuestion
+        if let attempt, attempt.origin == origin, attempt.text.utf8.elementsEqual(text.utf8) {
+            question = attempt
+        } else {
+            question = CodeQuestion(
+                id: UUID(),
+                anchor: anchor,
+                origin: origin,
+                previous: previous,
+                text: text,
+            )
+            attempt = question
+        }
+        code.perform(.ask(question)) {
+            code.path = [.exchange(question.id)]
+        }
+    }
+}
+
+struct CodeAnswerView: View {
+    let code: CodeReader
+    let exchange: CodeExchange
+    @State private var excerpt = ""
+
+    var body: some View {
+        Form {
+            Section("Private · " + exchange.question.origin.label) {
+                CodeAnchorView(anchor: exchange.question.anchor)
+                ReviewProse(source: exchange.question.text)
+                if let issue = exchange.issue {
+                    Text(verbatim: issue)
+                }
+                if let answer = exchange.answer {
+                    AnswerSelection(answer: answer, excerpt: $excerpt)
+                    Button("Ask a follow-up") { code.open(.question(
+                        exchange.question.anchor,
+                        exchange.id,
+                    )) }
+                } else if exchange.issue == nil {
+                    ProgressView("Waiting for the agent")
+                }
+                Button("Refresh answer") { Task { await code.refresh() } }
+            }
+            if exchange.question.anchor.target.comparison != code.review.diff.id {
+                Link(
+                    "Open original comparison to make a draft",
+                    destination: exchange.question.anchor.destination.url,
+                )
+            } else if exchange.answer != nil {
+                Section("Copy to a private GitHub draft") {
+                    if excerpt.isEmpty {
+                        Text(
+                            "Select only the words you want to share. The draft will credit the agent. Copying sends nothing.",
+                        )
+                    } else {
+                        Text(verbatim: excerpt)
+                        Button("Copy to new draft") { code.edit(
+                            exchange.question.anchor,
+                            excerpt: excerpt,
+                        ) }
+                        ForEach(
+                            code.drafts
+                                .filter { $0.anchor.target.comparison == code.review.diff.id },
+                            id: \.version,
+                        ) { draft in
+                            Button {
+                                code.edit(
+                                    draft.anchor,
+                                    thread: draft.threadID,
+                                    saved: draft,
+                                    excerpt: excerpt,
+                                )
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text("Append to \(draft.anchor.label)")
+                                    ReviewExcerpt(source: draft.body, navigationLabel: true)
+                                        .lineLimit(3)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .environment(\.reviewMarkdownLinks, .privateAnswer(exchange.question.anchor))
+        .navigationTitle("Private answer")
+    }
+}
+
+/// A single text view lets a selection span several Markdown blocks.
+/// The author can edit the copied words in the separate GitHub draft.
+private struct AnswerSelection: UIViewRepresentable {
+    let answer: String
+    @Binding var excerpt: String
+    @Environment(\.reviewMarkdownLinks) private var links
+    @Environment(\.reviewStyle) private var style
+    @Environment(\.fontResolutionContext) private var fontContext
+    @Environment(\.openURL) private var openURL
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator($excerpt)
+    }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.isEditable = false
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.selection = $excerpt
+        let coordinator = context.coordinator
+        coordinator.open = openURL
+        let font = style.reader.body
+        let base = font.resolve(in: fontContext).ctFont as UIFont
+        guard coordinator.answer != answer || coordinator.links != links || coordinator.font != base
+        else { return }
+        let selected = coordinator.answer == answer ? view.selectedRange : nil
+        coordinator.answer = answer
+        coordinator.links = links
+        coordinator.font = base
+        let text = ReviewMarkdown(answer, links: links).linearText()
+        var styled = text
+        styled.uiKit.foregroundColor = .label
+        for (intent, range) in text.runs[\.inlinePresentationIntent] {
+            styled[range].uiKit.font = readingFont(font, intent: intent)
+                .resolve(in: fontContext).ctFont as UIFont
+            if intent?.contains(.strikethrough) == true {
+                styled[range].uiKit.strikethroughStyle = .single
+            }
+        }
+        view.attributedText = NSAttributedString(styled)
+        if let selected {
+            view.selectedRange = selected
+        }
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        uiView: UITextView,
+        context _: Context,
+    ) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        return uiView.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude))
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var selection: Binding<String>
+        var open: OpenURLAction?
+        var font: UIFont?
+        var answer: String?
+        var links: ReviewMarkdown.Links?
+        init(_ selection: Binding<String>) {
+            self.selection = selection
+        }
+
+        func textView(
+            _: UITextView,
+            primaryActionFor textItem: UITextItem,
+            defaultAction _: UIAction,
+        ) -> UIAction? {
+            guard case let .link(url) = textItem.content else { return nil }
+            return UIAction { [weak self] _ in self?.open?(url) }
+        }
+
+        func textView(
+            _: UITextView,
+            menuConfigurationFor _: UITextItem,
+            defaultMenu _: UIMenu,
+        ) -> UITextItem.MenuConfiguration? {
+            nil
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            selection.wrappedValue = textView.selectedTextRange.flatMap(textView.text(in:)) ?? ""
+        }
+    }
+}

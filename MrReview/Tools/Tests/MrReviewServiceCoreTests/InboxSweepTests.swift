@@ -1,0 +1,129 @@
+import Foundation
+import MrReviewAPI
+@testable import MrReviewServiceCore
+import Synchronization
+import Testing
+
+private enum Sweep: CaseIterable {
+    case first
+    case unchanged
+    case failed
+    case reply
+    case missing
+}
+
+private func discussion(_ number: Int, edited: Bool) -> Data {
+    let url = PullID(repository: Fixture.repository, number: number).url
+    let empty = Fixture.page("", more: false, total: 0)
+    let comments = Fixture.page("""
+    {"id":"question","body":"Review?","viewerDidAuthor":true,"updatedAt":"one","url":"\(url)"},
+    {"id":"reply","body":"Done","viewerDidAuthor":false,"updatedAt":"\(edited ? "two" : "one")","url":"\(url)"}
+    """, more: false)
+    let threads = Fixture.page("""
+    {"id":"thread","path":"file","subjectType":"FILE","diffSide":"RIGHT",
+     "isResolved":false,"isOutdated":false,"viewerCanReply":true,
+     "viewerCanResolve":true,"viewerCanUnresolve":false,"comments":\(comments)}
+    """, more: false, total: 1)
+    let fields = """
+    ,"id":"node","changedFiles":1,"comments":\(empty),"reviews":\(empty),"reviewThreads":\(threads)
+    """
+    return Fixture.response(",\"pullRequest\":\(Fixture.pull(number, extra: fields))")
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: Sweep.allCases)
+private func homePublishesBackgroundChecksTogetherExceptRepliesAndAccessLoss(
+    sweep: Sweep,
+) async throws {
+    let github = GitHubPulls { args in
+        if args.contains(where: { $0.contains("pullRequests(") }) {
+            let page = Fixture.page(Fixture.pull(1) + "," + Fixture.pull(2), more: false)
+            return Fixture.response(",\"pullRequests\":\(page)")
+        }
+        let number = args.contains { $0.contains("pullRequest(number:1)") } ? 1 : 2
+        return Fixture.response(",\"pullRequest\":\(Fixture.pull(number))")
+    }
+    let checking = Mutex(false)
+    let (began, signal) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    let client = GitHubDiscussion(graph: { data in
+        struct Request: Decodable {
+            struct Variables: Decodable { let number: Int }
+            let variables: Variables
+        }
+        let number = try JSONDecoder().decode(Request.self, from: data).variables.number
+        guard checking.withLock({ $0 }) else { return discussion(number, edited: false) }
+        // The first checkpoint is durable while GitHub is still reading the
+        // second discussion. Another window can refresh at this exact point.
+        if number == 2 {
+            signal.finish()
+            guard release.wait(timeout: .now() + 20) == .success else { throw Access.invalid }
+        }
+        if sweep == .failed {
+            throw Access.unavailable
+        }
+        if sweep == .missing, number == 1 {
+            throw Access.missing
+        }
+        return discussion(number, edited: sweep == .reply && number == 1)
+    }, rest: { _ in throw Access.invalid })
+    let fixture = try await CatalogFixture(github: github, discussionClient: client)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let token = fixture.token
+    let listing = try #require(try await library.pullCatalog(token: token).first)
+    let probes = listing.pulls.map {
+        InboxProbe(source: listing.repository, number: $0.id.number, membership: true)
+    }
+    if sweep != .first {
+        for probe in probes {
+            try await library.checkInbox(probe, token: token)
+        }
+    }
+    let before = try await library.versions(token: token)
+    checking.withLock { $0 = true }
+    await library.scheduleInbox(probes, token: token)
+    for await _ in began {}
+    let during = try await library.inbox(.read(after: nil), token: token)
+    let versions = try await library.versions(token: token)
+    #expect(during.refreshing == true)
+    func readyPulls(_ page: InboxPage) -> [InboxRow] {
+        page.rows.filter { row in
+            if case .pull = row.target {
+                return row.section == .ready
+            }
+            return false
+        }
+    }
+    let ready = readyPulls(during)
+    switch sweep {
+        case .first:
+            #expect(await library.state.inbox?.details.count == 1)
+            #expect(ready.isEmpty && during.issues.isEmpty)
+            #expect(versions == before)
+        case .unchanged, .failed:
+            #expect(ready.count == 2 && during.issues.isEmpty)
+            #expect(versions == before)
+        case .reply:
+            #expect(versions.pulls != before.pulls)
+            #expect(during.rows.contains { $0.source.hasSuffix("#1") && $0.alert != nil })
+        case .missing:
+            #expect(versions.pulls != before.pulls)
+            #expect(ready.count == 1)
+            #expect(!during.rows.contains { $0.source.hasSuffix("#1") })
+    }
+    release.signal()
+    await library.inboxTask?.value
+    let after = try await library.inbox(.read(after: nil), token: token)
+    let published = try await library.versions(token: token)
+    #expect(after.refreshing == false)
+    #expect(published.inbox != versions.inbox)
+    #expect(readyPulls(after).count == (sweep == .missing ? 1 : 2))
+    if sweep == .unchanged {
+        #expect(published.pulls == before.pulls)
+    }
+    if sweep == .failed {
+        #expect(after.issues.count == 2)
+    }
+    await library.shutdown()
+}

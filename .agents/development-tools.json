@@ -118,5 +118,10 @@
     "repo": "numpy/numpy",
     "ref": "c3d60fc8393f3ca3306b8ce8b6453d43737e3d90",
     "version": "2.3.5"
+  },
+  "Mermaid": {
+    "repo": "mermaid-js/mermaid",
+    "ref": "9667c1be1b0735890aa3d2663b4bc3a9cd5be613",
+    "version": "12.4.1"
   }
 }

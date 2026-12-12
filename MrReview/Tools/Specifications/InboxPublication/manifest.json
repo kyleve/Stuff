@@ -1,0 +1,39 @@
+{
+  "source": "pluscal",
+  "module": "InboxPublication.tla",
+  "cases": [
+    {
+      "name": "Current",
+      "config": "Current.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Retry",
+      "config": "Retry.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "MissingGuard",
+      "config": "MissingGuard.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant VisibleIsAuthorized is violated."
+    },
+    {
+      "name": "Reachable",
+      "config": "Reachable.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateCompletionAfterRetry is violated."
+    },
+    {
+      "name": "Reset",
+      "config": "Reset.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "RetainedRead",
+      "config": "RetainedRead.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant VisibleIsAuthorized is violated."
+    }
+  ]
+}

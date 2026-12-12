@@ -20,6 +20,16 @@ Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, review,
 - Link selected work and work deferred outside the series to Linear issues under [BACKLOG.md](../BACKLOG.md).
   Plans describe execution of selected work, not a second backlog.
 
+## Keep proposals reviewable
+
+The owner keeps the experimental [Mr Review series](2026-12-06-plan-review/README.md) in [one ongoing PR](../MrReview/AGENTS.md). Use that workflow for this series in place of the split below. Keep its named history and review checks.
+
+Keep the proposal, named history, figures, discussion and execution evidence in planning PRs. Put code, tests and ordinary module docs in implementation PRs. Follow the [PR reference format](../.agents/skills/github-workflow/references/pr-writing.md#link-a-plan) so reviewers can open the proposal that guided each change. Track the actual PRs and governing revisions in the series.
+
+Refine an open proposal in place while it has no dependents. When planning moves beyond the code under review or changes a design that lower PRs already implement, stack a new planning PR above them. Leave their references intact unless the code deliberately adopts the revision. Record that choice. A merged planning PR stays the source of its proposal. Publish later progress or discussion separately and link the original.
+
+For a series shared through Mr Review, the planning agent maintains one designated checkout for discussion. Verify the [local handoff](../.agents/skills/planning/references/local-review.md) before associating a PR, moving a branch or publishing. An ordinary checkout and PR review can proceed without registering a library.
+
 ## Status
 
 Use `outline`, `draft`, `ready`, `executing`, `blocked`, `complete`, or `superseded`.
@@ -82,6 +92,30 @@ Keep closed questions and their IDs. If new evidence invalidates a resolution, r
 Deferral does not remove a blocker. An `answered` blocking question remains blocking until its resolution is integrated.
 Question closure does not authorize resolution of its GitHub review thread.
 
+## Sign-off and completion
+
+For a series using local discussion, inspect the designated checkout and every linked PR, including earlier planning PRs. Any open local thread blocks both decisions across the series. Relevant unresolved GitHub threads and unaddressed feedback also block, even when outdated. Only the owner resolves threads. Missing, changing or uncertain evidence withholds the affected decision. Continue independent authorized work.
+
+Check guidance, governing versions and acceptance before sign-off. Completion also requires current delivery evidence for the selected scope. Record each new claim and verify its publication through the [clearance procedure](../MrReview/Tools/Clearance.md). A clear report leaves approval with the owner. Recheck after changes. Keep earlier evidence and reopen affected work when necessary.
+
+## Naming a review revision
+
+Use [named revisions](README.md#name-a-review-revision) when presenting a first proposal or a changed proposal for review. Older series can start today. Never manufacture earlier entries. Work in the live files, keep dated reasons at their owners and leave intermediate edits and execution bookkeeping visible as draft changes. Comments or guidance alone do not create a revision.
+
+- Link the overview to `review/versions/` before the first capture. Treat everything below that directory as immutable evidence. Exclude copies from live plan discovery, instruction lookup and recursive edits.
+- Prepare the comparison, inspect all changed paths and hunks including figures, and explain each change since the named parent. Include the reason, location and request, decision, thread or evidence. Cover changes unrelated to the original request too. Group files with a shared reason. Describe the initial scope on first capture.
+- Record once, validate the series and inspect the staged tree before publication. Naming and publishing are separate. On resume inspect existing IDs, draft drift and any pending request before creating another. If tools are unavailable, label the handoff as a draft and record the outstanding capture. Preserve source access.
+- Never amend a recorded directory. Append corrections. Preserve both sides of a fork and use explicit reconciliation before publication.
+
+## Sharing a plan change
+
+Every agent that changes a plan returns a link to each changed page in its handoff. This includes progress edits, interrupted work and delegated changes. The coordinator includes these links in chat. Group them by series and lead with the decision or passage that most needs attention.
+
+- Run `./mr-review link Plans/SERIES/PAGE.md` for a verified app destination. Add `--section ANCHOR` when useful. Keep its exact target and draft digest. Give a copyable URL if chat suppresses the scheme. Mr Review accepts pasted links.
+- For a named review pass `--revision ID` and the recorded comparison parent as `--from BASE` when present. The first revision opens clean. For a draft state that later edits may change the destination.
+- Always include an ordinary link. For named reviews resolve the actual captured path with `./mr-review source Plans/SERIES/PAGE.md --revision ID`. Reused files may live in an earlier directory. For published bytes use a commit-pinned GitHub link to the actual page. For unpublished bytes label the absolute local file link as available on the originating Mac. Never publish, start sharing a checkout or grant access just to produce a link.
+- If the app, registration or target is unavailable, use the source fallback and explain what is missing. Point to [setup](../MrReview/README.md) or `./mr-review serve` in the intended trusted checkout. Never invent a destination, send credentials or silently point at an older version.
+
 ## Reviewable design
 
 Start with the problem and what someone should experience when the change works.
@@ -91,7 +125,13 @@ If the old import finishes late, the new account could appear to have synced. Th
 
 Give each paragraph one idea. Use headings that name the decision or the question a reviewer is likely to ask.
 Introduce unfamiliar terms in context. Briefly repeat a premise when it lets someone read a numbered plan on its own.
-Keep checkpoints and execution records compact. Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
+Keep checkpoints and execution records compact. For each consequential choice, ask what the reader needs to see. A flow can reveal a missing failure path. A sequence can show who owns a write. Plot measured data with units and provenance. For comparisons keep the same example, framing and scale. Label illustrative examples, state the takeaway in prose and make the plan readable in Git. Text alone is fine for a simple choice.
+
+Use repository-native Mermaid fences or tracked relative figures with descriptive alternative text. Keep assets under the series, usually in `illustrations/`. Link supplementary Markdown from a page. Declare extra chart inputs explicitly. Keep private scratch material outside the series. See the [worked example](README.md#illustrate-a-decision).
+
+Under `## Review focus`, lead each bullet with a relative link to the affected heading or unique embedded figure. Ask a concrete question and explain why it matters. A nested quote can narrow a heading to a unique excerpt. Refresh targets, reasons and supporting evidence when the design changes. Omit the section when there is nothing specific to inspect. Focus never limits the full review.
+
+Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
 
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.

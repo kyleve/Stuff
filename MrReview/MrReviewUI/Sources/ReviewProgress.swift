@@ -1,0 +1,389 @@
+import Foundation
+import MrReviewAPI
+import MrReviewCore
+import Observation
+import SwiftUI
+
+extension ProgressSnapshot {
+    var isFresh: Bool {
+        bookmarks.isEmpty && !files.isEmpty && files.allSatisfy {
+            $0.state == .remaining && !$0.changed && !$0.withdrawn && !$0.preferComparison
+        }
+    }
+
+    var remaining: [ProgressFile] {
+        files.filter { $0.state == .remaining }
+    }
+
+    var counts: String {
+        let skipped = files.count { $0.state == .skipped }
+        return "\(remaining.count) remaining · \(skipped) skipped · \(files.count) total"
+    }
+
+    func next(
+        after current: String?,
+        excluding: Set<String> = [],
+    ) -> (file: ProgressFile, wrap: Bool)? {
+        let start = current.flatMap { id in files.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
+        if let file = files.dropFirst(start)
+            .first(where: { $0.state == .remaining && !excluding.contains($0.id) })
+        {
+            return (
+                file,
+                false,
+            )
+        }
+        return remaining.first(where: { !excluding.contains($0.id) }).map { ($0, true) }
+    }
+
+    enum ReturnPoint: Equatable {
+        case place(String, ProgressReview)
+        case remaining(ProgressFile)
+        case finished
+    }
+
+    /// A save can already be durable on this device while the mini is
+    /// processing another write. Only a matching file version may restore it.
+    func resumeBookmark(pending: [ProgressWrite], issues: [UUID: String]) -> ProgressBookmark? {
+        var latest = bookmarks.first(where: \.currentDevice)
+        for write in pending
+            where issues[write.id] == nil && write.target.review.sameReview(as: review)
+        {
+            guard case let .bookmark(location, sequence) = write.action,
+                  sequence > (latest?.sequence ?? -1) else { continue }
+            let matching = files.first {
+                !$0.withdrawn && $0.id == write.target.fileID && $0.target.fingerprint == write
+                    .target.fingerprint
+            }
+            latest = .init(
+                deviceID: "local",
+                deviceName: "This device",
+                currentDevice: true,
+                location: location,
+                target: write.target,
+                sequence: sequence,
+                saved: .distantPast,
+                restoredFileID: matching?.id,
+            )
+        }
+        return latest
+    }
+
+    func resume(from bookmark: ProgressBookmark?) -> ReturnPoint {
+        if let bookmark, let id = bookmark.restoredFileID,
+           bookmark.location.sameEdition(as: review)
+        {
+            return .place(id, bookmark.location)
+        }
+        guard let first = remaining.first else { return .finished }
+        if let bookmark, bookmark.restoredFileID == first.id {
+            return .place(first.id, bookmark.location)
+        }
+        return .remaining(first)
+    }
+
+    func status(_ group: String) -> String? {
+        files.first { $0.id == group }.map(\.statusLabel)
+    }
+}
+
+extension ProgressFile {
+    var statusLabel: String {
+        let label = withdrawn ? "Withdrawn · " + state.rawValue : state.rawValue.capitalized
+        return changed && state == .remaining ? label + " · Changed" : label
+    }
+
+    func decisionTitle(page: Bool, folded: Int?) -> String {
+        let name = page ? "page" : "file"
+        if withdrawn {
+            return "Acknowledge withdrawal"
+        }
+        return title("Mark \(name) reviewed", page: page, folded: folded)
+    }
+
+    func skipTitle(page: Bool, folded: Int?) -> String {
+        title(page ? "Skip page" : "Skip file", page: page, folded: folded)
+    }
+
+    private func title(_ prefix: String, page: Bool, folded: Int?) -> String {
+        guard let folded else { return prefix + " · Includes all folded and offscreen content" }
+        guard folded > 0 else { return prefix + " · Includes offscreen content" }
+        let units = page ? (folded == 1 ? "block" : "blocks") : (folded == 1 ? "line" : "lines")
+        return "\(prefix) · Includes \(folded) folded \(units) and offscreen content"
+    }
+}
+
+extension ProgressReview {
+    var file: String? {
+        switch self {
+            case let .pull(value): value.fileID
+            case let .plan(value): value.pageID
+        }
+    }
+
+    var page: Bool {
+        if case .plan = self {
+            true
+        } else {
+            false
+        }
+    }
+
+    func sameReview(as other: Self) -> Bool {
+        switch (self, other) {
+            case let (.pull(a), .pull(b)): a.registration == b.registration && a.id == b.id
+            case let (.plan(a), .plan(b)): a.reviewID == b.reviewID && a.association?
+            .registration == b.association?.registration
+            default: false
+        }
+    }
+
+    func sameEdition(as other: Self) -> Bool {
+        switch (self, other) {
+            case let (.pull(a), .pull(b)): a.registration == b.registration && a.id == b.id && a
+            .comparison == b.comparison
+            case let (.plan(a), .plan(b)): a.reviewID == b.reviewID && a.digest == b.digest && a
+            .revision == b.revision
+            default: false
+        }
+    }
+}
+
+/// A freshly laid out page has a visible top row even when nobody
+/// navigated there. Keep that row from replacing another window's bookmark.
+struct ReadingPosition {
+    var moved = false
+    var saved: ProgressReview?
+    var observed: (place: ProgressReview, move: UUID)?
+    @MainActor mutating func observe(_ place: ProgressReview, session: ReviewSession) -> UUID {
+        if let observed, observed.place == place {
+            return observed.move
+        }
+        let move = session.reserveBookmark(place)
+        observed = (place, move)
+        saved = nil
+        return move
+    }
+
+    func shouldSave(_ location: ProgressReview) -> Bool {
+        moved && saved != location
+    }
+}
+
+@MainActor @Observable
+final class ProgressUI {
+    let index = ProgressIndex()
+    var snapshot: ProgressSnapshot?
+    var problem: String?
+    var notice: String?
+    var visible = false
+    var awaitingFile: String?
+    var remainingOnly = true
+    var comparison: ProgressFile?
+    var wrap: ProgressFile?
+    var writing = false
+    var movement = DecisionMovement()
+    var wrapOnReader: Bool {
+        get { !visible && wrap != nil }
+        set {
+            if !newValue {
+                wrap = nil
+            }
+        }
+    }
+
+    var wrapInPanel: Bool {
+        get { visible && wrap != nil }
+        set {
+            if !newValue {
+                wrap = nil
+            }
+        }
+    }
+
+    var startingBookmark: ProgressBookmark?
+    var position = ReadingPosition()
+    private var opened = Set<ProgressTarget>()
+    private var request = UUID()
+    private var initial = true
+
+    func refresh(_ session: ReviewSession, source: ProgressReview) async {
+        let id = UUID()
+        request = id
+        do {
+            let value = try await session.progress(source)
+            guard !Task.isCancelled, request == id else { return }
+            if initial {
+                startingBookmark = value.bookmarks.first(where: \.currentDevice)
+                initial = false
+            }
+            snapshot = value
+            problem = nil
+        } catch {
+            if !Task.isCancelled, request == id {
+                problem = explanation(error)
+            }
+        }
+    }
+
+    var atEnd = false
+    var preparing: ProgressFile?
+    struct PreparedComparison {
+        let target: ProgressTarget
+        let value: ProgressComparison
+    }
+
+    var preparedComparison: PreparedComparison?
+    var displayedComparison: ComparisonReading?
+    var previousComparison: ComparisonReading?
+    var returnToPlanChanges: (() -> Void)?
+
+    func showComparison(_ file: ProgressFile) {
+        let prepared = preparedComparison?.target == file.target ? preparedComparison?.value : nil
+        preparedComparison = nil
+        displayedComparison = ComparisonReading(file: file, value: prepared)
+        visible = true
+        comparison = file
+    }
+
+    func rememberComparison() {
+        if let displayedComparison, displayedComparison.file.target == comparison?.target {
+            previousComparison = displayedComparison
+        }
+    }
+
+    func returnToComparison() {
+        guard let previousComparison else { return }
+        self.previousComparison = nil
+        preparedComparison = nil
+        displayedComparison = previousComparison
+        visible = true
+        comparison = previousComparison.file
+    }
+
+    private var saving: Task<Void, Never>?
+
+    @ObservationIgnored private var resumeIntent: UUID?
+    @ObservationIgnored private var canResume = false
+
+    func beginResume(_ intent: UUID?) {
+        // A background progress update can restart the same refresh task.
+        // Only a new user request can reinstate a cancelled jump.
+        guard intent != resumeIntent else { return }
+        resumeIntent = intent
+        canResume = intent != nil
+    }
+
+    func consumeResume(_ intent: UUID) -> Bool {
+        guard canResume, intent == resumeIntent else { return false }
+        canResume = false
+        return true
+    }
+
+    func cancelMovement() {
+        canResume = false
+        movement.cancel()
+        // The decision must still reach disk. Only a destination read may be
+        // cancelled after the save is durable.
+        if preparing != nil {
+            saving?.cancel()
+        }
+    }
+
+    @discardableResult func mark(
+        _ session: any DecisionWriter,
+        write: ProgressWrite,
+        origin: DecisionOrigin,
+        advance: @escaping @MainActor (ProgressFile, Bool) -> Void,
+    ) -> Task<Void, Never>? {
+        guard !writing else { return nil }
+        if let issue = origin.draftIssue() {
+            notice = issue
+            return nil
+        }
+        let position = origin.position()
+        let generation = session.generation
+        canResume = false
+        movement.begin(write)
+        writing = true
+        atEnd = false
+        notice = nil
+        let task = Task {
+            defer {
+                preparing = nil
+                saving = nil
+                writing = false
+                movement.cancel()
+            }
+            do {
+                let saved = try await session.queueDecision(write)
+                guard movement.permits(saved), session.generation == generation,
+                      origin.position() == position, origin.draftIssue() == nil,
+                      let progress = session.localProgress(write.target.review),
+                      progress.covers(write) else { return }
+                guard let next = progress.next(
+                    after: write.target.fileID,
+                    deferring: origin.deferredFiles(),
+                ) else {
+                    atEnd = true
+                    return
+                }
+                preparing = next.file
+                let available: Bool
+                let comparison: ProgressComparison?
+                if next.file.preferComparison || next.file.withdrawn {
+                    comparison = next.file.canCompare ? try await session
+                        .compare(next.file.target) : nil
+                    available = true
+                } else {
+                    comparison = nil
+                    available = try await origin.available(next.file)
+                }
+                guard movement.consume(saved), session.generation == generation,
+                      origin.position() == position, origin.draftIssue() == nil,
+                      let current = session.localProgress(write.target.review),
+                      current.covers(write),
+                      let stillNext = current.next(
+                          after: write.target.fileID,
+                          deferring: origin.deferredFiles(),
+                      ),
+                      stillNext.file.target == next.file.target,
+                      stillNext.wrap == next.wrap else { return }
+                guard available else {
+                    notice = "Saved here. " + next.file.path + " is unavailable offline. Choose a saved item in Review progress or reconnect."
+                    return
+                }
+                preparedComparison = comparison.map { PreparedComparison(
+                    target: next.file.target,
+                    value: $0,
+                ) }
+                advance(stillNext.file, stillNext.wrap)
+            } catch {
+                guard !Task.isCancelled, session.generation == generation else { return }
+                if let preparing {
+                    notice = "Saved here. " + preparing
+                        .path + " is unavailable. " + explanation(error)
+                        + " Choose another item in Review progress."
+                } else {
+                    notice = explanation(error)
+                }
+            }
+        }
+        saving = task
+        return task
+    }
+
+    func visit(_ session: ReviewSession, file: ProgressFile) {
+        guard snapshot?.current == true, file.state == .remaining, !file.withdrawn,
+              opened.insert(file.target).inserted else { return }
+        // A fast scroll can cancel the next bookmark. The opening still
+        // matters if a later push interrupts this unfinished review.
+        Task {
+            do { _ = try await session.mark(.init(target: file.target, action: .opened)) }
+            catch {
+                opened.remove(file.target)
+                notice = explanation(error)
+            }
+        }
+    }
+}

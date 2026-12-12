@@ -57,6 +57,7 @@ def continue_pipeline(root, environ, transport):
         head=environ.get("CI_CHECKOUT_SHA" if event == "push" else "CI_HEAD_SHA", ""),
         branch=environ.get("CI_BRANCH", ""),
         repository=environ.get("CI_REPOSITORY", ""),
+        pr_number=environ.get("CI_PR_NUMBER", ""),
         force=environ.get("CI_MANUAL_FULL_GATE") == "true",
     )
     print(decision.reason, file=sys.stderr)

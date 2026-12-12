@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="678" viewBox="0 0 1200 678" role="img" aria-labelledby="title desc">
   <title id="title">How Mr Review shares operations on the Mac mini</title>
-  <desc id="desc">Proposed service structure. The paired app calls the server over REST and receives WebSocket hints. A local command needing private state authenticates to the running server. When the server is stopped, the command can take the exclusive store lock itself. Commands that only need the checkout can always run directly. Both entry points use MrReviewServiceCore to check permissions and perform operations. Each plan series has its own write lock. Only one process can own the private SwiftData store.</desc>
+  <desc id="desc">Proposed service structure. The paired app calls the server over REST and receives WebSocket hints. A local command needing private state authenticates to the running server. When the server is stopped, the command can take the exclusive store lock itself. Commands that only need the checkout can always run directly. Both entry points use MrReviewServiceCore to check permissions and perform operations. Each plan series has its own write lock. Only one process can own private state. In phase 06 the service keeps pairing records when it resets review data.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10Z" fill="#256496"/>
@@ -65,7 +65,8 @@
   <text x="562" y="587" class="label" text-anchor="end">LOCK PER SERIES</text>
   <text x="56" y="623">Plans, figures, named revisions and discussion.</text>
   <rect x="614" y="551" width="554" height="99" rx="12" class="card"/>
-  <text x="638" y="590" class="name">Private SwiftData store</text>
+  <text x="638" y="582" class="name">Private service storage</text>
   <text x="1144" y="587" class="label" text-anchor="end">EXCLUSIVE LOCK</text>
-  <text x="638" y="623">Grants, sync history, shared drafts and receipts.</text>
+  <text x="638" y="610">Review data includes drafts, receipts and sync history.</text>
+  <text x="638" y="636">Phase 06 keeps pairing records across review resets.</text>
 </svg>

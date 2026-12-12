@@ -1,13 +1,27 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-private struct WhereAudience {
-    struct Installer {
-        let appID: String
-        let repositoryURL: String
-        let feedURL: String
-    }
+private struct Installer {
+    let appID: String
 
+    func apply(to settings: inout SettingsDictionary) {
+        settings["INSTALLER_APP_ID"] = .string(appID)
+        settings["INSTALLER_REPOSITORY_URL"] = "https://github.com/kyleve/Stuff"
+        settings["INSTALLER_FEED_URL"] = "https://kyleve.github.io/Stuff/updates.json"
+        // The archive command supplies the published channel, run and attempt.
+        settings["INSTALLER_CHANNEL"] = "local"
+    }
+}
+
+private func applyAdHocProfile(_ profile: String, to settings: inout SettingsDictionary) {
+    // Leave local signing, simulator builds and Mac Catalyst untouched.
+    guard !profile.isEmpty else { return }
+    settings["CODE_SIGN_STYLE[sdk=iphoneos*]"] = "Manual"
+    settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+    settings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = .string(profile)
+}
+
+private struct WhereAudience {
     let schemeName: String
     let configuration: Configuration
     let condition: String
@@ -33,11 +47,7 @@ private let whereAudiences: [WhereAudience] = [
         shareBundleID: "com.stuff.where.development.share",
         appGroupIdentifier: "group.com.stuff.where.development",
         primaryAppIconName: "AppIcon",
-        installer: .init(
-            appID: "where",
-            repositoryURL: "https://github.com/kyleve/Stuff",
-            feedURL: "https://kyleve.github.io/Stuff/updates.json",
-        ),
+        installer: .init(appID: "where"),
     ),
     WhereAudience(
         schemeName: "Where Beta",
@@ -111,19 +121,10 @@ private func whereHostSettings(
             if case .app = target {
                 settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = .string(audience
                     .primaryAppIconName)
-                if let installer = audience.installer {
-                    settings["INSTALLER_APP_ID"] = .string(installer.appID)
-                    settings["INSTALLER_REPOSITORY_URL"] = .string(installer.repositoryURL)
-                    settings["INSTALLER_FEED_URL"] = .string(installer.feedURL)
-                    // CI's archive command overrides this with its published channel and run.
-                    settings["INSTALLER_CHANNEL"] = "local"
-                }
+                audience.installer?.apply(to: &settings)
             }
-            if case .debug = audience.configuration.variant, !target.adhocProfile.isEmpty {
-                settings["CODE_SIGN_STYLE[sdk=iphoneos*]"] = "Manual"
-                settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
-                settings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = .string(target
-                    .adhocProfile)
+            if case .debug = audience.configuration.variant {
+                applyAdHocProfile(target.adhocProfile, to: &settings)
             }
             var configuration = audience.configuration
             configuration.settings = settings
@@ -131,6 +132,25 @@ private func whereHostSettings(
         },
     )
 }
+
+private let reviewDevelopment: Configuration = {
+    var configuration = Configuration.development
+    Installer(appID: "mrreview").apply(to: &configuration.settings)
+    configuration.settings["ENABLE_USER_SCRIPT_SANDBOXING[sdk=iphone*]"] = "NO"
+    applyAdHocProfile(
+        Environment.mrReviewAdhocAppProfile.getString(default: ""),
+        to: &configuration.settings,
+    )
+    return configuration
+}()
+
+/// Request the app’s own group so Catalyst signing includes the application
+/// identifier required by the data protection Keychain.
+let reviewEntitlements: Entitlements = .dictionary([
+    "keychain-access-groups": .array(
+        [.string("$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)")],
+    ),
+])
 
 /// App Group shared by the Where app, its widget extension, and its share
 /// extension so every audience's processes see the same on-disk SwiftData
@@ -346,11 +366,88 @@ let project = Project(
             settings: whereHostSettings(.share),
         ),
         .target(
+            name: "MrReviewUpdates",
+            destinations: [.mac],
+            product: .bundle,
+            bundleId: "com.stuff.mrreview.updates",
+            deploymentTargets: .macOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "NSPrincipalClass": .string("MrReviewUpdates"),
+            ]),
+            sources: .paths(["//MrReview/Tools/MacUpdates/Plugin.swift"]),
+            resources: [.glob(pattern: "//MrReview/Tools/MacUpdates/attribution.json")],
+            dependencies: [.external(name: "Sparkle")],
+            settings: .settings(base: [
+                "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @loader_path/../Frameworks",
+                "SKIP_INSTALL": "YES",
+            ]),
+        ),
+        .target(
+            name: "MrReview",
+            destinations: [.iPhone, .iPad, .macCatalyst],
+            product: .app,
+            bundleId: "com.stuff.mrreview",
+            deploymentTargets: deployment,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string("Mr Review"),
+                "CFBundleURLTypes": .array([.dictionary([
+                    "CFBundleURLName": .string("com.stuff.mrreview.review"),
+                    "CFBundleURLSchemes": .array([.string("mrreview")]),
+                ])]),
+                "UILaunchScreen": .dictionary([:]),
+                "UIApplicationSupportsIndirectInputEvents": .boolean(true),
+                "UIApplicationSceneManifest": .dictionary([
+                    "UIApplicationSupportsMultipleScenes": .boolean(true),
+                    "UISceneConfigurations": .dictionary([:]),
+                ]),
+            ]),
+            sources: .paths(["//MrReview/App/Sources/**"]),
+            resources: [.glob(pattern: "//MrReview/App/Resources/attribution.json")],
+            entitlements: reviewEntitlements,
+            scripts: [
+                .post(
+                    script: #"""
+                    if [ "$PLATFORM_NAME" != macosx ] && [ "$INSTALLER_APP_ID" = mrreview ]; then
+                        bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"
+                    fi
+                    """#,
+                    name: "Stamp Installer Info",
+                    basedOnDependencyAnalysis: false,
+                ),
+            ],
+            dependencies: [
+                .target(name: "MrReviewUpdates", condition: .when([.catalyst])),
+                .external(name: "Inspector"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
+                .external(name: "InstallerKitUI", condition: .when([.ios])),
+                .external(name: "MrReviewCore"),
+                .external(name: "MrReviewServiceStorage"),
+                .external(name: "MrReviewUI"),
+            ],
+            settings: .settings(base: [
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]": "27.0",
+                "CODE_SIGN_IDENTITY[sdk=macosx*]": "Apple Development",
+                "DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER": "NO",
+            ], configurations: [reviewDevelopment, .beta, .appStore]),
+        ),
+        .target(
+            name: "MrReviewTests",
+            destinations: destinations,
+            product: .unitTests,
+            bundleId: "com.stuff.mrreview.tests",
+            deploymentTargets: deployment,
+            sources: .paths(["//MrReview/App/Tests/**"]),
+            dependencies: [
+                .target(name: "MrReview"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
+                .external(name: "MrReviewCore"),
+                .external(name: "CreditKit"),
+            ],
+        ),
+        .target(
             name: "RegionViewer",
-            // The first (and only) target to opt into Mac Catalyst: a thin
-            // standalone host for the WhereUI `RegionMapView` developer tool.
-            // The shared `destinations` constant stays iPhone/iPad-only for
-            // everything else.
             destinations: [.iPhone, .iPad, .macCatalyst],
             product: .app,
             bundleId: "com.stuff.regionviewer",
@@ -426,6 +523,12 @@ let project = Project(
         ),
     ],
     schemes: whereAudienceSchemes + individualTestSchemes(in: appProject) + [
+        .scheme(
+            name: "MrReview",
+            shared: true,
+            buildAction: .buildAction(targets: ["MrReview"]),
+            runAction: .runAction(executable: "MrReview"),
+        ),
         .scheme(
             name: "RegionViewer",
             shared: true,

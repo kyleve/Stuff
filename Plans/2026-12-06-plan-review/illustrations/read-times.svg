@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="476" viewBox="0 0 960 476">
+<rect width="960" height="476" rx="18" fill="#f7f9fc"/>
+<g font-family="Helvetica Neue, Arial, sans-serif" fill="#162d44">
+<text x="38" y="50" font-size="26" font-weight="bold">How long the mini took to serve review #696</text>
+<text x="38" y="81" font-size="16" fill="#425971">Local HTTPS on the same Mac. Bars share a linear scale. Short waits are marked with a dot.</text>
+<rect x="38" y="103" width="19" height="12" rx="3" fill="#65758d"/><text x="64" y="115" font-size="15">Shipped 0011</text>
+<rect x="202" y="103" width="19" height="12" rx="3" fill="#007962"/><text x="228" y="115" font-size="15">Candidate 0012</text>
+<text x="38" y="169" font-size="16" font-weight="500">First open</text>
+<rect x="282" y="144" width="505.0" height="14" rx="3" fill="#65758d"/><text x="799.0" y="157" font-size="16" font-weight="bold" fill="#65758d">8.95 s</text>
+<rect x="282" y="169" width="410.93805670731024" height="14" rx="3" fill="#007962"/><text x="704.9380567073102" y="182" font-size="16" font-weight="bold" fill="#007962">7.28 s</text>
+<text x="38" y="235" font-size="16" font-weight="500">Reopen through first patch</text>
+<rect x="282" y="210" width="283.4607888060619" height="14" rx="3" fill="#65758d"/><text x="577.4607888060618" y="223" font-size="16" font-weight="bold" fill="#65758d">5.02 s</text>
+<circle cx="282.46336488706595" cy="242" r="4" fill="#007962"/><text x="294.46336488706595" y="248" font-size="16" font-weight="bold" fill="#007962">8 ms</text>
+<text x="38" y="301" font-size="16" font-weight="500">Load Home</text>
+<rect x="282" y="276" width="207.066536651877" height="14" rx="3" fill="#65758d"/><text x="501.06653665187696" y="289" font-size="16" font-weight="bold" fill="#65758d">3.67 s</text>
+<circle cx="282.83981358337894" cy="308" r="4" fill="#007962"/><text x="294.83981358337894" y="314" font-size="16" font-weight="bold" fill="#007962">15 ms</text>
+<text x="38" y="367" font-size="16" font-weight="500">List sources after Home starts</text>
+<rect x="282" y="342" width="179.13370475094155" height="14" rx="3" fill="#65758d"/><text x="473.13370475094155" y="355" font-size="16" font-weight="bold" fill="#65758d">3.17 s</text>
+<circle cx="282.2155973043352" cy="374" r="4" fill="#007962"/><text x="294.2155973043352" y="380" font-size="16" font-weight="bold" fill="#007962">4 ms</text>
+<path d="M38 409H922" stroke="#ced9e3"/>
+<text x="38" y="435" font-size="15" fill="#425971">One cold open per build. Other rows show the median of three trials. GitHub and background work vary.</text>
+<text x="38" y="457" font-size="15" fill="#425971">These times include transfer. Laptop and phone rendering still need separate measurements.</text></g></svg>

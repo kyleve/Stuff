@@ -1,6 +1,6 @@
 # 01 — Read plans through the Mac API in Mr Review
 
-- **Status** ready
+- **Status** complete
 - **Depends on** None
 - **Shared context** [Overview and reader sketch](README.md)
 
@@ -126,11 +126,11 @@ Allow only fixed operation and stage names, timings, counts and safe outcomes. S
 
 #### Persist the first read
 
-Implement the read-only portion of [the SwiftData design](SYNC.md#what-swiftdata-stores). Persist the service’s checkout, review identities, grants, change history and continuity information. Give each app its own protected cache and scoped cursors. Identify the private store format and share container factories across production, isolated tests and inspection. Introduce later records with their owning phases.
+Implement the read-only portion of [the SwiftData design](SYNC.md#what-swiftdata-stores). Persist the service’s checkout, review identities, change history and continuity information. The first reader keeps grants here too. Phase 06 separates pairing so it survives a review data reset. Give each app its own protected cache and scoped cursors. Identify the private store format and share container factories across production, isolated tests and inspection. Introduce later records with their owning phases.
 
 Apply the [exact build check](06-api.md#require-the-same-build) from the first pairing. Require the same build ID across the app, service and commands that use private state. Check before accepting regular requests, socket upgrades and forwarded commands, including after reconnect. A direct private command checks exclusive ownership, the registered build and the local format before use. Checkout-only operations remain independent of a running host. Reject mismatches, show what to install and suspend replay. An unavailable service or mismatched build never triggers erasure.
 
-These personal pre-release installations can use [an explicit reset](06-api.md#reset-private-state) for breaking private formats. Warn what will be lost, including any unsent work once writes exist. Stop work using that store and acquire exclusive access before clearing it. Discard affected pairings, cursors and pending operations. Reestablish trust and rescan from scratch. A reset must leave the checkout, Git history and GitHub records intact. No migration or mixed-build support is required. Ordinary interruption still requires recovery.
+These personal pre-release installations can use [an explicit reset](06-api.md#reset-private-state) for breaking private formats. Warn what will be lost, including any unsent work once writes exist. Stop work using that store and acquire exclusive access before clearing it. Discard stale cursors and prevent old operations from replaying. Rescan under the existing pairing when trust is intact. Phase 06 adds this guarantee to the original reader. A reset must leave the checkout, Git history and GitHub records intact. We can skip general review store migrations and mixed-build support. Ordinary interruption still requires recovery.
 
 Follow Where’s [runtime selection](../../Where/Where/Sources/AppDelegate.swift) and [Inspector runtime](../../Where/Where/Sources/WhereInspectorApplicationRuntime.swift). In DEBUG, offer **Inspect on next launch** and a way back on the next restart. Make the choice reachable from launch failure as well as the running app. Use `InspectorModeController` before constructing either runtime. Finish pending recovery erasures first. If cleanup fails, stay in Inspector. Boot directly to `InspectorView` without opening the regular session, pairing or starting sync. This must work even when normal startup fails.
 
@@ -257,7 +257,7 @@ Run from the root after implementation. Record exact counts, revisions, captures
 | R-21 | Author the [six-paragraph example](README.md#read-just-the-focus-areas) in a disposable series. Link a second page and a figure elsewhere in the series. Inspect Git and both app layouts. | Two paragraphs on the example page stay marked. Three gaps account for the other four. Reach each target and reason by keyboard and touch, expand one gap and restore the same passage. Test live discussion counts in 03. |
 | R-21 | Repeat or edit an excerpt, reuse a figure, overlap two marks, remove all targets and reload. Try prose-only legacy notes and a link outside the series. | Preserve all reasons. Surface ambiguous or missing targets without guessing or loading external inputs. A legacy or unmarked plan remains fully readable. Verify no file changes and retain matched full and collapsed captures. |
 | R-10, R-23 | Pair locally, open a review in both builds, change a figure between reads, quit and restart each process independently. Inspect requests and Git status. | Same verified input and IDs across layouts. No mixed revision, secret in links, worktree mutation or dependency on Tailscale. Unsupported versions fail clearly. |
-| R-10, R-23 | Try a mismatched app, forwarded CLI and socket reconnect. Cancel a private format reset, then confirm it in a disposable installation. | Mismatch explains how to align builds. Rejected attempts and cancellation leave data intact. Reset invalidates affected trust and cursors, preserves checkout bytes and permits a fresh start. Repeat with pending work in 03. |
+| R-10, R-23 | Try a mismatched app, forwarded CLI and socket reconnect. Cancel a private format reset, then confirm it in a disposable installation. | Mismatch explains how to align builds. Rejected attempts and cancellation leave data intact. Reset invalidates cursors and preserves checkout bytes. Repeat in 06 with the same valid pairing and a second device whose access was revoked. Repeat with pending work in 03. |
 | R-24 | Navigate and toggle focus while resizing and scrolling. Exercise transitions twice in production containers. Inspect light and dark appearance, larger text, Reduce Transparency, increased contrast and Reduce Motion. | Native Liquid Glass adapts. Check actions in overflow, edge taps, keyboard and pointer on Mac, touch layout, spoken labels and focus order. Record interaction evidence separately from settled images. |
 | R-23 | Cold-open a link before pairing. Finish local setup offline before the first activation, then interrupt foreground promotion. Open two real Catalyst windows on different passages. Close one during refresh. Exercise required-step failure and Inspector separately. | One regular session owns the store and sync work. Startup and failure are visible. The original window opens its pending link once. The other retains its own destination. Inspector shows the saved read on iOS and Catalyst. A regular relaunch reopens the cache. A late result from a retired session cannot replace the new view. |
 | R-24 | Mount the real Broadway root through the module boundary. Change traits and a theme override in place. Compare a focus mark in the reader, a presented surface and a UIKit host. | Each follows its own root, including at accessibility sizes. A nondefault value reaches the rendered component. This catches a second linked copy of Broadway silently falling back to defaults. Selection survives. Review light and dark snapshots and exercise native controls on both platforms. |
@@ -313,17 +313,35 @@ December 6, 2026 · The owner approved the review findings. [Serve the checkout]
 
 ## Progress and evidence
 
-- [ ] Update author guidance and verify CI selection.
-- [ ] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
-- [ ] Prove the shared target, matching builds, reset, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
-- [ ] Prove SwiftData reopen and inspection, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
-- [ ] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
-- [ ] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
-- [ ] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
-- [ ] Record checks, review the diff and publish.
+- [x] Update author guidance and verify CI selection.
+- [x] Verify checkout discovery, grant filtering, inert Git reads, the input map and source-only handoff.
+- [x] Prove the shared target, matching builds, reset, local pairing, data API and one diagram on Mac Catalyst and the iOS simulator.
+- [x] Verify SwiftData reopen and the inspection fixture, paired live refresh, persistent offline reads, cursor recovery and REST fallback.
+- [x] Prove the Mac service and CLI share operations, enforce caller scope, release ownership on stop and keep diagnostics private.
+- [x] Verify the Core and UI split, LifecycleKit startup and teardown, separate Inspector launch and independent windows.
+- [x] Implement native reading, Broadway styles, Liquid Glass navigation, app links, focus placement and reversible folding.
+- [x] Record checks, review the diff and publish.
 
-No execution evidence or implementation PR yet.
+December 6, 2026 · Began implementation from the reviewed plan at `f98e67910`. Checked the open planning PR and all three replies before starting.
+
+December 6 · The [portable reader](../../MrReview/Portable/README.md) found 30 series in this checkout and placed all 19 of this series’ questions. Its package tests cover linked worktrees, input changes, inert Git enumeration and limits on expansion of repeated focus targets. The [authoring example](../README.md#illustrate-a-decision) covers prose, figures and focus. The public command produced a verified draft destination from a disposable registration. A direct HTTPS read with its pinned certificate returned only the granted series.
+
+The first [Mac service](../../MrReview/Tools/README.md) check covered five Swift tests and a real process exercise in `MrReview/Tools/Tests/command_test.rb`. These passed with paired clients, WSS hints, grant revocation, contention, a restart and explicit reset. Nine offline renderer cases passed. The standalone Periscope consumer hit a duplicate MrReviewAPI target even though PeriscopeCore builds alone. Use a small typed OSLog adapter until we can share that dependency without importing the app graph. The app and service share the SwiftData schema for the DEBUG fixture.
+
+The generated Catalyst target launched on macOS 27.0 with Xcode 27.2 after aligning the linked Catalyst targets to the installed iOS support version. Initial pairing exposed a certificate trust failure. This prompted the production transport check below. The architecture check, implicit dependency inspection, direct imports, agent checks and both attribution reports passed.
+
+December 6 · Published the reader in [PR #667](https://github.com/kyleve/Stuff/pull/667) above #665. The live Swift client now handles streaming certificate challenges per request. After development provisioning on this Mac, the signed app paired, loaded the plan, opened another window and reopened its saved page and diagram with the service stopped. The iPhone 17 Pro simulator on iOS 27.2 did the same cold offline read. Its first link missed the requested heading. A hosted viewport test and a second real launch verified the fix. Use [app setup](../../MrReview/App/README.md) for signing.
+
+The independent review through `62b4b87e9` found ignored Unicode filename aliases, large summary expansion, stale offline selection and missing source details. The fixes include exact Git spellings, bounded metadata and explicit navigation after layout. The final reader packages passed 13 portable and seven service tests. The public command regression now drives the actual Swift transport. The repository Python suite passed 604 tests. Rechecked the changed reader with hosted tests and the four [snapshot cases](../../MrReview/MrReviewUI/Sources/ReaderSnapshots.swift). Both attribution reports verify, including the separate host dependencies.
+
+December 6 · The full reader verification finished. `./test --all` passed 3,170 hosted iOS tests and `./test --snapshots` passed 90 tests. These totals cover the reader baseline. The [history checks](02-history.md#progress-and-evidence) record later changes separately.
+
+**Ordering assessment.** A lost final hint and a crash between applying a page and advancing its cursor already distinguish unsafe designs. Use periodic pulls and publish a complete local inventory with its cursor. Restart, failed checkpoint and reconnect tests exercise these boundaries. No separate model was needed or run for the read path. Reassess when [03](03-discussion.md) adds durable sends.
+
+On the final development-signed Catalyst build, selected Inspector, quit and relaunched. The real cache showed saved reads, images, history and a library checkpoint. The isolated example service showed one checkpoint. Selected regular startup, quit and reopened the connected library without pairing again. Store tests also reopen both schemas. The two-window check established separate initial destinations.
+
+Manual checks did not cover every interruption or accessibility combination, Inspector on the simulator, a physical phone or remote access. See each PR for hosted checks.
 
 ## Resume point
 
-Await authorization. Recheck current guidance, tooling pins and CI paths, then prove the smallest end-to-end read and interrupted catch-up alongside the authoring example. Revisit 02 using the actual set of supported inputs.
+The reader is published in [#667](https://github.com/kyleve/Stuff/pull/667). [02](02-history.md#resume-point) now uses the same series map. Keep later discussion files outside it.

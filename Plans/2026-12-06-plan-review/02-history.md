@@ -1,6 +1,6 @@
 # 02 — Name a revision and explain the difference
 
-- **Status** ready
+- **Status** complete
 - **Depends on** [01 — Reader](01-reader.md)
 - **Shared context** [Overview and sample diff](README.md#what-goes-into-git)
 
@@ -22,7 +22,7 @@ Update [creation](../../.agents/skills/planning/references/develop-plan.md), [re
 
 ### 2. Capture a series without depending on branch history
 
-Extend the Mr Review command and its importable modules. A draft can change while the agent writes an explanation. First show the actual differences and save the expected parent and full draft digest together in a private request file outside the checkout. Review that exact comparison and write the explanation. Reuse the original request file and explanation on retry. Here is a proposed sequence from the root.
+Extend the Mr Review command and its importable modules. A draft can change while the agent writes an explanation. First show the actual differences and save the expected parent and full draft digest together in a private request file outside the checkout. Review that exact comparison and write the explanation. Reuse the original request file and explanation on retry. Run this sequence from the trusted checkout root. Supply your actual author label.
 
 ```sh
 series=Plans/YYYY-MM-DD-topic
@@ -30,7 +30,7 @@ request_dir=$(mktemp -d)
 ./mr-review prepare "$series" --out "$request_dir/request.json"
 # Review the proposed changes and write reasons.md in the private directory.
 ./mr-review record "$series" --request "$request_dir/request.json" \
-  --name "Safer updates" < "$request_dir/reasons.md"
+  --name "Safer updates" --author "Reviewer" < "$request_dir/reasons.md"
 ./mr-review check "$series"
 ```
 
@@ -123,11 +123,12 @@ After interruption inspect the destination with `check` before retrying the orig
 
 ## Progress and evidence
 
-- [ ] Define and document recording, history and validation.
-- [ ] Exercise comparison, historical focus, squash recovery and failure cases.
-- [ ] Review real diff size and readability, record evidence and publish.
+- [x] Define and document recording, history and validation.
+- [x] Exercise comparison, historical focus, squash recovery and failure cases.
+- [x] Inspect a real plan diff and measure the cost of capturing source.
+- [x] Finish review, record outstanding verification and [publish above the reader](https://github.com/kyleve/Stuff/pull/669).
 
-No execution yet. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
+December 6, 2026 · Started on `codex/mr-review-history` after checking [the published reader](https://github.com/kyleve/Stuff/pull/667). The input map covers linked supplements, embedded figures and declared data. Store their original bytes. The December 6 design uses a series-wide capture because an overview can link to a numbered page and a changed figure in the same review.
 
 December 6, 2026 · [Q-16](README.md#focus-decision) adds historical placement. Use the proposed archive of whole pages so the questions and the text they reference travel together.
 
@@ -135,8 +136,41 @@ December 6, 2026 · Q-17 and Q-18 move comparison reads into the API and revisio
 
 December 6, 2026 · Q-22 adds incremental discovery of complete revisions and recovery without disturbing pinned comparisons.
 
-December 6, 2026 · Following the owner’s review, bind explanations to the prepared inputs, keep both histories after a fork and verify the documentation shortcut on main. Private pre-release data can reset independently of the Git record. The request format and reconciliation procedure are implementation proposals.
+December 6, 2026 · Following the owner’s review, bind explanations to the prepared inputs, keep both histories after a fork and verify the documentation shortcut on main. Private pre-release data can reset independently of the Git record. The resulting command contract is in [the Mac guide](../../MrReview/Tools/README.md#name-a-review-revision).
+
+### How history works now
+
+December 6 · The [first named review](review/versions/86c2b46a-5c94-46c5-affe-e33b0873b121-local-reader-verified/README.md) starts at the verified local reader. The authenticated service returned 17 pages, 15 assets and 32 changed inputs. Earlier revisions were never backfilled.
+
+- [Portable](../../MrReview/Portable/README.md#named-history) owns recording, replay and validation so the command can run without registration or a private store. Each inventory gives an owner UUID and logical path. The stored file is `files/<path>.source` inside that owner’s directory. The Markdown entry links parents and changed sources. The tool checks path coverage. The author still checks meaning.
+- The [service](../../MrReview/Tools/README.md#name-a-review-revision) verifies ancestry, inventories and asset bytes. It pages the timeline separately from the draft and returns per-parent input changes. The [native reader](../../MrReview/MrReviewUI/README.md) aligns the two pinned page maps locally. This keeps a cached comparison usable offline. Corruption disables ordinary stepping while individually verified history stays readable.
+- The [publication guard](../../Tools/ci_review_history.py) compares Git tree IDs at each revision directory, including intermediate commits, merge parents and displaced PR heads available from the GitHub timeline. Missing required evidence fails validation. It exports exact blobs for Swift validation. The check runs in classification and again in required fallback lint. This preserves the documentation shortcut without adding a new required job.
+
+### What the extra files cost
+
+In a disposable repository we captured the actual plan trees at `9318c27b5` and `f98e67910` with illustrative explanations. The second change touched 11 inputs and reused the other 21. Its 37-line log keeps the reason, parent and changed-source links together.
+
+| Added to Git | Bytes | Lines |
+| --- | ---: | ---: |
+| First capture, 32 inputs | 435,867 | 3,565 |
+| Next capture, total | 284,987 | 1,996 |
+| Of that total, source copies | 276,379 | 1,779 |
+| Markdown log | 1,829 | 37 |
+| Inventory | 6,779 | 180 |
+
+Most of the extra diff is verbatim source. [Git attributes](../../.gitattributes) mark only those copies as generated so reviewers can read the explanation and inventory first. Keep the copies for reconstruction after a squash.
+
+### Verification and limits
+
+- `swift test --package-path MrReview/Portable --disable-automatic-resolution` passed 24 tests. A depth-one clone of a single combined commit reconstructed both versions after deleting the source checkout. The tests compare exact bytes, historical focus, the removed page and changed figure. Other cases race writers, lose an acknowledgement, change only the parent, merge siblings, reject an invalid order and repair damage. The strict executable also verified both measured archives and this series’ first capture.
+- The shared API and Mac packages passed two and eight tests respectively. The [public process test](../../MrReview/Tools/Tests/command_test.rb) drove the command, service and a fresh native transport through live and stopped recording, restart catch-up, retry and comparisons in both sibling directions. After damaging a later copy, strict checks and that destination failed. The original link, source and diagram still worked. Repair restored the timeline.
+- On the iPhone 17 Pro simulator with iOS 27.2, 29 hosted tests passed, including overlapping focus and retired link failures. Seven checked images include the same review in clean and comparison views on compact and wide layouts. The Catalyst product passed strict signature verification. On the signed Mac app we opened the first named review, followed a comparison link to the changing 03 draft, jumped to the requested section and folded the view with **Focus Only**. That exposed a repeated question. The fix shows a spanning question once per marked run on each side and preserves overlapping questions.
+- `python3 -m unittest Tools.Tests.test_ci_review_history Tools.Tests.test_ci_workflows` passed 37 tests, including rewritten intermediate history, missing evidence and a matching squash. A disposable `python3 -m Tools.ci_review_history --staged --test` verified both measured captures in 17.17 seconds on macOS with a clean package build and an existing dependency cache. A push replay also verified both. This timing predates the final guards. On implementation commit `71780b11a`, the [cold Linux history check](https://github.com/kyleve/Stuff/actions/runs/47718431156/job/146300126876) took 66 seconds in the pinned image. The whole classifier passed in 79 seconds against its 15-minute budget. The [manual run](https://github.com/kyleve/Stuff/actions/runs/47718440006/job/146300154817) also passed classification. Keep this check in classification. The matching squash and fallback failure checks used fixtures. No live merge was performed.
+- Rechecked the complete implementation diff above `88f58ea1b`. The repository Python suite passed 621 tests. Renderer, architecture, formatting, catalog, symbol, attribution and agent guidance checks passed. Both the signed Mac and the simulator connected to the same plan with separate read grants. See the PR for checks on subsequent documentation commits.
+- Figures load on demand. A draft-only figure that was never cached can become unavailable after an edit. Report this and keep the comparison pinned. Large optional inline sources can exceed the shared 4 MiB budget. Use the Git source. Named inputs retain all captured bytes.
+
+**Ordering assessment.** A lost acknowledgement after installation and an edit before installation need opposite responses. Under the shared series lock, look up the installed ID first. Only a new ID must still match current tips and draft. One exclusive rename installs the verified entry. These orderings and the competing-writer tests settle the choice without a new model. No model was run. Other editors can race the final check. A later edit remains a draft change. Recovery assumes the Git administration directory and the series share a filesystem.
 
 ## Resume point
 
-After 01 and execution authorization, confirm the input map and test the two-version fixture first. Bring the actual ID, inventory, draft digest and comparison behavior to 03 and 04.
+Published [#669](https://github.com/kyleve/Stuff/pull/669) above [#667](https://github.com/kyleve/Stuff/pull/667). The owner can compare the named handoff with the first reader and return to the live draft. [03](03-discussion.md) and [04](04-review.md) now use the real endpoints and series lock. Their implementation awaits a separate request.

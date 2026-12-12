@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# attribution — regenerate each app's attribution report.
+# attribution — regenerate the attribution reports for apps and plug-ins.
 #
 # A report lists every third-party work an app is built with, each carrying its
 # license notice inline, and lands in that app's own resources for the About
@@ -9,9 +9,9 @@ set -euo pipefail
 # hand-maintained list silently goes stale the moment some *other* module adds a
 # dependency, whereas a re-run picks it up wherever it landed.
 #
-# Each app declares its own sources in an attribution-sources.json; the generic
-# reporting lives in CreditKit. Re-run after adding or bumping a package, after
-# `./sync-agents --update` moves a pinned skill, or after changing
+# Each bundle declares its own sources in an attribution-sources.json. The
+# generic reporting lives in CreditKit. Re-run after adding or bumping a
+# package, after `./sync-agents --update` moves a pinned skill, or after changing
 # `.agents/development-tools.json`, and commit the result.
 #
 # Needs network and an authenticated `gh` (notices are read at the pinned
@@ -21,9 +21,11 @@ cd "$(dirname "$0")"
 
 GENERATOR="Shared/CreditKit/Tools/generate-attribution.rb"
 
-# One entry per app that ships a report.
+# One entry per app or plug-in that ships a report.
 CONFIGS=(
     "Where/Where/attribution-sources.json"
+    "MrReview/App/attribution-sources.json"
+    "MrReview/Tools/MacUpdates/attribution-sources.json"
 )
 
 usage() {
@@ -34,8 +36,8 @@ Usage:
   ./attribution --list
   ./attribution --help
 
-Regenerates the attribution report for each configured app. With no arguments,
-regenerates every app's report; pass a config path to do just one.
+Regenerates every configured attribution report by default. Pass one or more
+config paths to select individual bundles.
 
   --check   Verify each committed report still matches what the repo declares,
             without writing anything. Runs offline and needs no gh, so CI can

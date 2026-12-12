@@ -108,7 +108,7 @@ Scope:
                     uncommitted and untracked files
   BundleName ...    Named bundles only (e.g. ./test WhereCoreTests)
                     PeriscopeMacrosTests runs on the host without a simulator
-                    MrReviewHostTests runs when this checkout includes Mr Review
+                    MrReviewHostTests runs the native Mr Review checks
   --all             The full unit suite plus host tests
   --snapshots       The image-snapshot suite (StuffSnapshotTests)
   --everything      All iOS unit and image bundles, plus default host/architecture checks
@@ -280,10 +280,6 @@ fi
 if [ "$SCOPE" != bundles ]; then
     RUN_MR_REVIEW=false
 fi
-if [ "$RUN_MR_REVIEW" = true ] && [ ! -f MrReview/Tools/test.rb ]; then
-    echo "error: this checkout does not include MrReviewHostTests" >&2
-    exit 1
-fi
 if [ "$RUN_HOST_TESTS" = false ] && [ "$SCOPE" = bundles ]; then
     if [ "$RUN_MR_REVIEW" = true ]; then
         echo "error: MrReviewHostTests requires host tests to be enabled" >&2
@@ -398,10 +394,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         echo "==> Testing attribution generator"
         mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
     fi
-    if [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
-        if [ -f MrReview/Tools/test.rb ]; then RUN_MR_REVIEW=true; fi
-    fi
-    if [ "$RUN_MR_REVIEW" = true ]; then
+    if [ "$RUN_MR_REVIEW" = true ] || [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
         echo "==> Testing Mr Review packages, service and renderer"
         mise exec -- ruby MrReview/Tools/test.rb
     fi

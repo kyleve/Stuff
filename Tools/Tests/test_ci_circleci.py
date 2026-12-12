@@ -70,8 +70,6 @@ class CICircleCITests(unittest.TestCase):
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
         self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
         head = self.repo.commit()
-        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
-        self.assertFalse((self.repo.root / "MrReview/Tools/test.rb").exists())
         self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], MR_REVIEW)
         self.assertEqual(
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
@@ -80,6 +78,18 @@ class CICircleCITests(unittest.TestCase):
         self.repo.write("app.py", "mixed = True\n")
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+        )
+
+    def test_iteration_pr_continues_with_product_tests_unless_full_requested(self):
+        self.repo.write("Package.swift", "// shared setup")
+        event = {
+            "CI_REPOSITORY": "kyleve/Stuff",
+            "CI_PR_NUMBER": "714",
+            "CI_HEAD_SHA": self.repo.commit(),
+        }
+        self.assertEqual(self.request(**event)["parameters"], MR_REVIEW)
+        self.assertEqual(
+            self.request(**event, CI_MANUAL_FULL_GATE="true")["parameters"], FULL
         )
 
     def test_manual_unverified_push_and_publication_requests_keep_full_ci(self):
@@ -120,6 +130,7 @@ class CICircleCITests(unittest.TestCase):
             base="",
             head=PUSH_SHA,
             repository="kyleve/Stuff",
+            pr_number="",
             force=False,
         )
         self.assertEqual(payload["parameters"], SKIP)

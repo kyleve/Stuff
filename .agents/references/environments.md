@@ -102,7 +102,7 @@ being written off as untestable from a cloud agent.
 
 Require the three split job statuses directly in main’s branch protection.
 The `test-macos` job installs the shared web dependencies before the host tests.
-It runs the Flyover, attribution, backup-upgrader, and macro tests.
+Full runs cover Flyover, attribution, backup upgrades, macros and the Mr Review packages, renderer, command and Catalyst build. [Mr Review-only PRs](../../Tools/README.md#mr-review-changes) keep the product checks, lint and architecture enforcement. CircleCI runs the product’s unit and image tests on one Mac.
 These required GitHub jobs run alongside the CircleCI builder. CircleCI
 ([`.circleci/config.yml`](../../.circleci/config.yml)) selects work on Linux, then
 continues through [`.circleci/continue.yml`](../../.circleci/continue.yml). Full CI builds `build-ios-tests` once

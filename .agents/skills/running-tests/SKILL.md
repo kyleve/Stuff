@@ -29,7 +29,7 @@ Pick the **narrowest tier that covers the change**:
 | Everything | `./test --everything` | All iOS unit and image bundles plus default host/architecture checks |
 
 Use `--base REF` for another diff base and `--only Bundle/Suite/testName()` for a focused selection.
-Reuse products with `--no-build` only when they include every change being validated.
+Reuse products with `--no-build` only when the same scheme was built with every change being validated. Mr Review-only runs use focused schemes.
 Use `--no-generate` only while project-generation inputs remain unchanged.
 
 ## Architecture and host checks
@@ -37,7 +37,9 @@ Use `--no-generate` only while project-generation inputs remain unchanged.
 Normal invocations run Bumper Bowling first; `--architecture-only` selects it alone.
 `--skip-architecture` is for CI jobs whose dedicated Bumper job owns that check.
 
-Unit-capable scopes include the backup-upgrader regression. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
+For a [Mr Review-only change](../../../Tools/README.md#mr-review-changes), preview with `./test --dry-run`. Affected runs select the standalone Mac suite and the app bundles that consume the change. Named Mr Review bundles can run independently. Use `./test MrReviewHostTests` for the Mac suite alone. Install locked npm dependencies first. These runs keep architecture enforcement and skip unrelated host and rule tests.
+
+Other unit-capable scopes include the backup-upgrader regression. `--all` and `--everything` also include `PeriscopeMacrosTests` and `MrReviewHostTests`.
 Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
 
 Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
