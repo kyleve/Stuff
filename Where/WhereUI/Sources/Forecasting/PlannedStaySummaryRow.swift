@@ -1,6 +1,5 @@
 import Foundation
 import RegionKit
-import SFSafeSymbols
 import SwiftUI
 import WhereCore
 import WherePresentation
@@ -45,9 +44,6 @@ private struct PlannedStaySummaryHeading: View {
             Text(region.localizedName)
                 .font(.headline)
             Spacer(minLength: 0)
-            Image(systemSymbol: .pencil)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
         }
     }
 }
