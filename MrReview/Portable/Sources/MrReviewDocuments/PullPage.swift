@@ -4,17 +4,48 @@ import MrReviewAPI
 /// Parse a single Git blob with the same source ranges and figure references
 /// as the plan reader, without following links into a working checkout.
 public struct PullPage {
-    private let parsed: MarkdownPage
+    private enum Content {
+        case markdown(MarkdownPage)
+        case svg(ReviewDocument, Data)
+    }
+
+    private let content: Content
     private let source: String
     private let assets: [String: String]
 
     public init(path: String, bytes: Data) throws {
-        guard bytes.count <= SeriesMap.maxPage,
-              ["md", "markdown", "mdown", "mkd"]
-                  .contains((path as NSString).pathExtension.lowercased())
+        guard bytes.count <= SeriesMap.maxPage else {
+            throw DocumentError.invalid("Document exceeds the page limit.")
+        }
+        if Reference.mediaType(path) == "image/svg+xml" {
+            // SVG is opaque here. Only the isolated preview renderer interprets
+            // its markup, and no link inside it authorizes a sibling read.
+            guard let text = String(data: bytes, encoding: .utf8), !bytes.contains(0) else {
+                throw DocumentError.invalid("Invalid UTF-8 SVG.")
+            }
+            let pageID = Reference.pageID(path)
+            let assetID = Reference.assetID(path)
+            let name = (path as NSString).lastPathComponent
+            let figure = ReviewBlock(
+                id: Identity.key([pageID, "figure"]),
+                kind: .figure,
+                source: text,
+                line: 1,
+                endLine: bytes.count { $0 == 10 } + (bytes.last == 10 ? 0 : 1),
+                assetID: assetID,
+                text: name,
+            )
+            let document = ReviewDocument(id: pageID, path: path, title: name, blocks: [figure])
+            content = .svg(document, bytes)
+            source = text
+            assets = [assetID: path]
+            return
+        }
+        guard ["md", "markdown", "mdown", "mkd"]
+            .contains((path as NSString).pathExtension.lowercased())
         else { throw DocumentError.invalid("Unsupported Markdown file.") }
         let page = try MarkdownPage(path: path, bytes: bytes, collectTargets: true)
-        parsed = page
+        content = .markdown(page)
         source = String(decoding: bytes, as: UTF8.self)
         var references = [String: String]()
         let displayed = Set(page.document.blocks.compactMap(\.assetID))
@@ -31,11 +62,17 @@ public struct PullPage {
     }
 
     public func document(fileID: (String) throws -> String?) rethrows -> PullMarkdown {
+        let page: ReviewDocument
         var links = [String: String]()
-        for path in parsed.localTargets {
-            links[path] = try fileID(path)
+        switch content {
+            case let .svg(document, _): page = document
+            case let .markdown(parsed):
+                page = parsed.document
+                for path in parsed.localTargets {
+                    links[path] = try fileID(path)
+                }
         }
-        return PullMarkdown(page: parsed.document, source: source, links: links, assets: assets)
+        return PullMarkdown(page: page, source: source, links: links, assets: assets)
     }
 
     public func asset(
@@ -45,7 +82,10 @@ public struct PullPage {
         guard let path = assets[id] else { throw DocumentError.invalid("Unknown figure.") }
         let data: Data
         let type: String
-        if let bytes = parsed.diagrams[path] {
+        if case let .svg(_, bytes) = content {
+            data = bytes
+            type = "image/svg+xml"
+        } else if case let .markdown(parsed) = content, let bytes = parsed.diagrams[path] {
             data = bytes
             type = "text/vnd.mermaid"
         } else {

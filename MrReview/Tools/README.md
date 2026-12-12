@@ -269,7 +269,7 @@ Hummingbird checks the exact API version in the existing `X-Mr-Review-Build` hea
 | `GET /api/changes` | Opaque resource versions. Compare for equality after a wakeup or reconnect. |
 | `GET /api/inbox`, `/api/repositories`, `/api/pulls` | Home pages, enabled sources and listings. Append owner, repository and PR number to open a PR. Append another `/current` to require a GitHub observation begun after this request, as when matching a chat link to a window. An older mini rejects this path. |
 | `GET /api/comparisons` | Read the pinned target. Child paths select files, patch, image, rules, threads or a protocol visualization. `viewers` lists the file and folder views for the pinned comparison. `viewer` accepts one ID from that list. Both use base settings by default and accept an explicit preview of head settings. The shared ReadResource codec also handles progress and rule versions. Commands and oversized selectors stay in POST bodies. |
-| `GET /api/comparisons/document` | Return a complete Markdown file on the selected side of a pinned comparison. The source, block ranges, local links and figure IDs refer to that version. For an archived `.md.source`, resolve paths through the named inventory. A missing figure or sibling never redirects to a live checkout. |
+| `GET /api/comparisons/document` | Return a complete Markdown or SVG file on the selected side of a pinned comparison. A standalone SVG has one figure block for the file itself. The source, block ranges, local links and figure IDs refer to that version. For an archived `.md.source` or `.svg.source`, resolve paths through the named inventory. A missing figure or sibling never redirects to a live checkout. |
 | `GET /api/comparisons/document-asset` | Use the same target and side with an asset ID from that page. Serve only a local figure referenced by the page. Check raster files and render SVG or Mermaid as PNG using the plan preview pipeline. |
 | `GET /api/sync?since=cursor` | The first manual request reconciles disk. Use `refresh=0` for the prepared index on ordinary reads and continuation pages. A changed checkout identity still forces reconciliation. Omit the cursor for an authorized snapshot. Follow `more` pages of at most 64 updates or removals. A reset replaces the inventory. The service retains recent inventories for incremental reads. |
 | `GET /api/reviews/id?digest=value` | Return the exact draft map or a conflict when the draft changed. |
@@ -295,7 +295,7 @@ The service disables framework request logging and records only fixed operation 
 
 The [Home publication model](Specifications/InboxPublication/README.md) checks whether a late refresh can show retired content on a paired device.
 
-For a local check of the standing demo PR, set `MR_REVIEW_DEMO_OBJECTS` to a private bare Git fixture containing the demo commits. `PullDocumentTests` checks the original chat link, the three named revisions and the phase page’s archived figure.
+For a local check of the standing demo PR, set `MR_REVIEW_DEMO_OBJECTS` to a private bare Git fixture containing the demo commits. `PullDocumentTests` checks the original chat link, the three named revisions, the archived figure, its standalone SVG preview and both clipped tables in the protocol README.
 
 After renderer setup, run `./test MrReviewHostTests` from the trusted repository root. It includes all three standalone Swift packages. To isolate a failing service check, use the corresponding command below.
 

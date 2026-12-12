@@ -65,7 +65,8 @@ struct PullDocumentSnapshot {
         self.commit = commit
         let bytes: Data
         let path: String
-        if blob.path.lowercased().hasSuffix(".md.source") {
+        let lowercased = blob.path.lowercased()
+        if lowercased.hasSuffix(".md.source") || lowercased.hasSuffix(".svg.source") {
             guard let location = ArchiveLocation(blob.path),
                   blob.path.hasPrefix(location.root + "files/")
             else { throw Access.unsupported }

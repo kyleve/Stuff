@@ -74,6 +74,44 @@ struct PullDocumentTests {
         }
     }
 
+    @Test func svgPreviewRendersOnlyTheSelectedSideAndKeepsThePatch() async throws {
+        let host = try await RuleFixture()
+        let path = "diagram.svg"
+        let opening = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\">\n"
+        let before = opening + "<image href=\"other.svg\"/>\n</svg>"
+        let after = opening + "<circle r=\"8\"/>\n</svg>"
+        try host.git.write(path, before)
+        let base = try host.git.commit("refs/heads/main")
+        try host.git.write(path, after)
+        let head = try host.git.commit("refs/pull/2/head")
+        host.snapshot.value.withLock {
+            $0.base = base
+            $0.head = head
+        }
+        let read = try await host.read(path)
+        let library = host.library
+        let token = host.token
+        let proposed = try await library.pullDocument(read, side: .new, token: token)
+        #expect(proposed.source == after)
+        let id = try #require(proposed.page.blocks.first?.assetID)
+        let preview = try await library.pullDocumentAsset(
+            read,
+            side: .new,
+            assetID: id,
+            token: token,
+        )
+        #expect(preview.mediaType == "image/png")
+        #expect(preview.bytes.starts(with: [137, 80, 78, 71]))
+        let original = try await library.pullDocument(read, side: .old, token: token)
+        #expect(original.source == before)
+        let originalID = try #require(original.page.blocks.first?.assetID)
+        await #expect(throws: (any Error).self) {
+            try await library.pullDocumentAsset(read, side: .old, assetID: originalID, token: token)
+        }
+        let patch = try await library.pullPatch(read, context: 3, token: token)
+        #expect(patch.lines.contains { $0.new == 2 && $0.text == "<circle r=\"8\"/>" })
+    }
+
     @Test func namedPagesResolveOnlyTheirRecordedSourcesAndFigures() throws {
         let fixture = try GitFixture()
         try fixture.write("ordinary", "base\n")
@@ -124,10 +162,25 @@ struct PullDocumentTests {
         let id = try #require(page.page.blocks.first { $0.kind == .figure }?.assetID)
         #expect(try snapshot.asset(id).0 == Data(figure.utf8))
 
+        let saved = try #require(diff.files.first {
+            prior.fileIDs.contains($0.id) && $0.path.hasSuffix("/diagram.svg.source")
+        })
+        let archived = try PullDocumentSnapshot(git: git, diff: diff, fileID: saved.id, side: .new)
+        let document = archived.document(diff: diff, side: .new)
+        #expect(document.page.path == prefix + "diagram.svg")
+        #expect(document.source == figure)
+        let asset = try #require(document.page.blocks.first?.assetID)
+        #expect(try archived.asset(asset).0 == Data(figure.utf8))
+
         let sibling = try #require(diff.files.first { $0.id == next })
         try fixture.write(sibling.path, "# Tampered sibling\n")
+        try fixture.write(saved.path, "<svg/>")
         let drift = try fixture.commit("refs/pull/2/head")
         let drifted = try git.pin(number: 2, baseRef: "main", base: base, head: drift)
+        let altered = try #require(drifted.files.first { $0.path == saved.path })
+        #expect(throws: Access.invalid) {
+            try PullDocumentSnapshot(git: git, diff: drifted, fileID: altered.id, side: .new)
+        }
         let overview = try #require(drifted.files
             .first { $0.path.contains(second) && $0.path.hasSuffix("README.md.source") })
         let after = try PullDocumentSnapshot(
@@ -138,6 +191,7 @@ struct PullDocumentTests {
         )
         #expect(after.document(diff: drifted, side: .new).links[prefix + "01-next.md"] == nil)
         try fixture.write(sibling.path, "# Next\n")
+        try fixture.write(saved.path, figure)
         let sourceFile = try #require(diff.files.first { $0.id == pageID })
         try fixture.write(sourceFile.path, "# Changed archived copy\n")
         let tampered = try fixture.commit("refs/pull/2/head")
@@ -178,6 +232,35 @@ struct PullDocumentTests {
         let figure = try #require(detail.document(diff: diff, side: .new).assets.keys.first)
         let (bytes, metadata) = try detail.asset(figure)
         #expect(metadata.mediaType == "image/svg+xml")
+        let readmeID = "62bda111746ab7099ec065ef145a93ceba1d7362aa1f8a3d10d02e955d640f4a"
+        let patch = try git.patch(diff: diff, fileID: readmeID)
+        for side in [PullSide.old, .new] {
+            let source = try PullDocumentSnapshot(
+                git: git,
+                diff: diff,
+                fileID: readmeID,
+                side: side,
+            )
+            let tables = source.document(diff: diff, side: side).page.blocks
+                .filter { $0.kind == .table }
+            for header in [14, side == .old ? 63 : 66] {
+                let table = try #require(tables.first { $0.line == header })
+                let excerpt = patch.lines.compactMap { line -> Int? in
+                    let number = side == .old ? line.old : line.new
+                    guard let number,
+                          (header ... table.endLine).contains(number) else { return nil }
+                    return number
+                }
+                #expect(excerpt.first == (header == 14 ? header + 3 : header + 1))
+            }
+        }
+        let svgID = "494f04357f19188f649610c614471650f4664003223a56dfd993c27da673554b"
+        let standalone = try PullDocumentSnapshot(git: git, diff: diff, fileID: svgID, side: .new)
+        let document = standalone.document(diff: diff, side: .new)
+        #expect(document.page.title == "permission-reply.svg")
+        #expect(document.page.blocks.map(\.kind) == [.figure])
+        let direct = try #require(document.page.blocks.first?.assetID)
+        #expect(try standalone.asset(direct).0 == bytes)
         let host = try await RuleFixture()
         let preview = try await host.library.preview(bytes, metadata: metadata)
         #expect(preview.mediaType == "image/png")
