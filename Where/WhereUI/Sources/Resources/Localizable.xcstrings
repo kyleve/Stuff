@@ -5882,6 +5882,28 @@
         }
       }
     },
+    "planned_stay_editor.next_arrival" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your stay in %@ will start on this day too."
+          }
+        }
+      }
+    },
+    "planned_stay_editor.previous_departure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your stay in %@ will end on this day too."
+          }
+        }
+      }
+    },
     "planned_stay_editor.untracked" : {
       "extractionState" : "manual",
       "localizations" : {

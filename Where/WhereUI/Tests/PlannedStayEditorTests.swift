@@ -29,7 +29,7 @@ struct PlannedStayEditorTests {
         }
         try await show(host) { controller in
             try await waitForAsync { mounts == 1 }
-            let saving = Task { await model.save() }
+            let saving = Task { await model.save(model.preview) }
             await gate.waitUntilReached()
             do {
                 for pose in [
@@ -44,7 +44,7 @@ struct PlannedStayEditorTests {
                     #expect(model.region == .california)
                     #expect(await store.plannedStayWriteCount == 1)
                 }
-                #expect(await model.save() == false)
+                #expect(await model.save(model.preview) == false)
                 #expect(await store.plannedStayWriteCount == 1)
                 await gate.release()
                 #expect(await saving.value == !fails)

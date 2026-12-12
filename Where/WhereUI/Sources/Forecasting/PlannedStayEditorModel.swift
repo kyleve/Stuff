@@ -3,7 +3,7 @@ import Observation
 import RegionKit
 import WhereCore
 
-/// An independent stay draft. Calendar-day boundaries survive device timezone
+/// A stay draft. Calendar-day boundaries survive device timezone
 /// changes; only the date-picker projections use the report's calendar.
 @MainActor
 @Observable
@@ -16,6 +16,25 @@ final class PlannedStayEditorModel {
     enum DraftError: Error {
         case missingRegion
         case invalidStay(Error)
+    }
+
+    enum Proposal {
+        case new(PlannedStay)
+        case edit(PlannedStayEdit)
+
+        var stay: PlannedStay {
+            switch self {
+                case let .new(stay): stay
+                case let .edit(edit): edit.updated
+            }
+        }
+
+        var edit: PlannedStayEdit? {
+            switch self {
+                case .new: nil
+                case let .edit(edit): edit
+            }
+        }
     }
 
     enum SaveState {
@@ -161,30 +180,48 @@ final class PlannedStayEditorModel {
         return true
     }
 
-    /// Core validates the domain value; UI maps the typed failure to display copy.
     var draft: Result<PlannedStay, DraftError> {
+        proposal.map(\.stay)
+    }
+
+    var preview: Proposal? {
+        guard case let .success(value) = proposal else { return nil }
+        return value
+    }
+
+    private var proposal: Result<Proposal, DraftError> {
         guard let region else { return .failure(.missingRegion) }
         do {
-            return try .success(PlannedStay(
+            let stay = try PlannedStay(
                 id: stayID,
                 region: region,
                 arrival: arrival.window(in: report.calendar),
                 departure: departure.window(in: report.calendar),
-            ))
+            )
+            switch mode {
+                case .new: return .success(.new(stay))
+                case let .edit(original):
+                    return try .success(.edit(PlannedStayEdit(
+                        replacing: original,
+                        with: stay,
+                        in: report.forecasts.planning.stays,
+                    )))
+            }
         } catch {
             return .failure(.invalidStay(error))
         }
     }
 
     var overlaps: [PlannedStayOverlap] {
-        guard case let .success(stay) = draft else { return [] }
-        let snapshot = PlanningSnapshot(
-            stays: report.forecasts.planning.stays.filter { $0.id != stayID } + [stay],
-            homeRegion: report.forecasts.planning.homeRegion,
-        )
-        return snapshot.overlaps(
-            asOf: CalendarDay(from: report.referenceDate, in: report.calendar),
-        ).filter { $0.firstStayID == stayID || $0.secondStayID == stayID }
+        guard case let .success(proposal) = proposal else { return [] }
+        let planning = report.forecasts.planning
+        let snapshot = switch proposal {
+            case let .new(stay):
+                PlanningSnapshot(stays: planning.stays + [stay], homeRegion: planning.homeRegion)
+            case let .edit(edit): edit.applying(to: planning)
+        }
+        return snapshot.overlaps(asOf: report.forecasts.today)
+            .filter { $0.firstStayID == stayID || $0.secondStayID == stayID }
     }
 
     var hasDefiniteOverlap: Bool {
@@ -202,15 +239,15 @@ final class PlannedStayEditorModel {
         await regionSelection.load()
     }
 
-    /// Returns success only after the independent revision has committed.
-    func save() async -> Bool {
-        guard canSave else { return false }
+    /// Submit the displayed proposal. A refresh between rendering and tapping
+    /// Save must not silently substitute a different neighboring stay.
+    func save(_ preview: Proposal?) async -> Bool {
+        guard !isSaving, let preview, preview.stay.id == stayID else { return false }
         saveState = .saving
         do {
-            let stay = try draft.get()
-            switch mode {
-                case .edit: try await report.forecasts.update(stay: stay)
-                case .new: try await report.forecasts.create(stay: stay)
+            switch preview {
+                case let .edit(edit): try await report.forecasts.update(edit)
+                case let .new(stay): try await report.forecasts.create(stay: stay)
             }
             saveState = .idle
             return true

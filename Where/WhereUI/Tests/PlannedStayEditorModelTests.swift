@@ -62,12 +62,114 @@ struct PlannedStayEditorModelTests {
         model.departure.earliest = PlanningTestSupport.today.adding(days: 10)
             .startOfDay(in: report.calendar)
 
-        #expect(await model.save())
+        #expect(await model.save(model.preview))
         let snapshot = try await report.services.plannedStays.snapshot()
         #expect(snapshot.stays.count == 2)
         #expect(snapshot.stays.first { $0.id == second.id } == second)
         #expect(snapshot.stays.first { $0.id == first.id }?.departure.latest == PlanningTestSupport
             .today.adding(days: 10))
+    }
+
+    @Test func editingBothSharedDaysPreviewsAndSavesTheSameItinerary() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        let previous = try PlanningTestSupport.stay(
+            region: .newYork,
+            from: today,
+            through: today.adding(days: 5),
+        )
+        let middle = try PlanningTestSupport.stay(
+            region: .california,
+            from: previous.departure.latest,
+            through: today.adding(days: 10),
+        )
+        let next = try PlanningTestSupport.stay(
+            region: .ontario,
+            from: middle.departure.latest,
+            through: today.adding(days: 15),
+        )
+        for stay in [previous, middle, next] {
+            try await report.forecasts.create(stay: stay)
+        }
+        await report.forecasts.refresh()
+        let before = report.forecasts.planning
+        let model = PlannedStayEditorModel(report: report, mode: .edit(middle))
+        let arrival = today.adding(days: 3)
+        let departure = today.adding(days: 8)
+        model.arrival.earliest = arrival.startOfDay(in: report.calendar)
+        model.departure.earliest = departure.startOfDay(in: report.calendar)
+
+        let edit = try #require(model.preview?.edit)
+        #expect(edit.previous?.departure == .init(exact: arrival))
+        #expect(edit.next?.arrival == .init(exact: departure))
+        #expect(Set(model.overlaps.compactMap(\.certainRange)) == [
+            arrival ... arrival,
+            departure ... departure,
+        ])
+        #expect(try await report.services.plannedStays.snapshot() == before)
+        #expect(await model.save(model.preview))
+
+        let saved = try await report.services.plannedStays.snapshot()
+        #expect(saved.stays.map(\.id) == [previous.id, middle.id, next.id])
+        #expect(saved.stays.map(\.region) == [previous.region, middle.region, next.region])
+        #expect(saved.stays.map(\.longestRange) == [
+            today ... arrival,
+            arrival ... departure,
+            departure ... next.departure.latest,
+        ])
+    }
+
+    @Test func saveCannotMoveANeighborThatWasNotInThePreview() async throws {
+        let report = try PlanningTestSupport.report(store: SwiftDataStore.inMemory())
+        let today = PlanningTestSupport.today
+        let first = try PlanningTestSupport.stay(
+            region: .newYork,
+            from: today,
+            through: today.adding(days: 5),
+        )
+        try await report.forecasts.create(stay: first)
+        await report.forecasts.refresh()
+        let model = PlannedStayEditorModel(report: report, mode: .edit(first))
+        model.departure.earliest = today.adding(days: 7).startOfDay(in: report.calendar)
+        let preview = try #require(model.preview)
+        #expect(preview.edit?.next == nil)
+
+        let next = try PlanningTestSupport.stay(
+            region: .california,
+            from: first.departure.latest,
+            through: today.adding(days: 10),
+        )
+        try await report.forecasts.create(stay: next)
+        await report.forecasts.refresh()
+        #expect(model.preview?.edit?.next?.id == next.id)
+        #expect(await model.save(preview) == false)
+        #expect(try await report.services.plannedStays.snapshot().stays == [first, next])
+    }
+
+    @Test func failedNeighborWriteRollsBackTheEditedStay() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        let today = PlanningTestSupport.today
+        let first = try PlanningTestSupport.stay(
+            region: .newYork,
+            from: today,
+            through: today.adding(days: 5),
+        )
+        let next = try PlanningTestSupport.stay(
+            region: .california,
+            from: first.departure.latest,
+            through: today.adding(days: 10),
+        )
+        try await report.forecasts.create(stay: first)
+        try await report.forecasts.create(stay: next)
+        await report.forecasts.refresh()
+        let model = PlannedStayEditorModel(report: report, mode: .edit(first))
+        model.departure.earliest = today.adding(days: 7).startOfDay(in: report.calendar)
+        await store.failPlannedStayWrite(for: next.id)
+
+        #expect(await model.save(model.preview) == false)
+        #expect(model.canSave)
+        #expect(try await report.services.plannedStays.snapshot().stays == [first, next])
     }
 
     @Test func savingAnUntrackedFutureDestinationDoesNotRequireLocationOrChangeTracking(
@@ -82,7 +184,7 @@ struct PlannedStayEditorModelTests {
         model.departure.earliest = PlanningTestSupport.today.adding(days: 55)
             .startOfDay(in: report.calendar)
 
-        #expect(await model.save())
+        #expect(await model.save(model.preview))
         #expect(try await report.services.primaryRegions() == saved)
         let snapshot = try await report.services.plannedStays.snapshot()
         #expect(snapshot.stays.count == 1)
@@ -119,7 +221,7 @@ struct PlannedStayEditorModelTests {
         let model = PlannedStayEditorModel(report: report, mode: .new(initialRegion: .newYork))
         let draft = try model.draft.get()
 
-        #expect(await model.save() == false)
+        #expect(await model.save(model.preview) == false)
         guard case let .failed(error) = model.saveState else {
             Issue.record("The save failure must stay visible in the editor")
             return

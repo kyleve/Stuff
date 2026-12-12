@@ -746,6 +746,11 @@ per boundary. Flexible dates use earliest and latest choices. The latest arrival
 cannot follow the earliest last day. Overlap labels identify shared dates without
 blocking a save. The planner retains completed stays in its Past section.
 
+When one stay ends on the exact day another begins, editing either date moves both.
+The editor names the affected destination under the date picker before saving.
+Flexible boundaries, multiple matches and changes that would reverse the other
+stay's dates leave that stay untouched.
+
 Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.
 The next tap repeats that choice on this device. The latter uses the latest possible
 last day across all stays, including past stays, and falls back to today for an empty itinerary.

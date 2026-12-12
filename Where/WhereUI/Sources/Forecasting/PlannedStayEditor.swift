@@ -4,7 +4,7 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// Creates or edits one stay without changing tracking or the other stays.
+/// Creates or edits a stay without changing tracked regions.
 struct PlannedStayEditorDestination: View {
     private let makeModel: () -> PlannedStayEditorModel
 
@@ -29,6 +29,7 @@ struct PlannedStayEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let preview = model.preview
         NavigationStack {
             Form {
                 if let error = model.report.forecasts.loadFailure {
@@ -43,10 +44,18 @@ struct PlannedStayEditor: View {
                 PlannedStayBoundarySection(
                     title: String(localized: .plannedStayEditorArrival),
                     boundary: $model.arrival,
+                    adjustment: preview?.edit?.previous.map {
+                        String(localized: .plannedStayEditorPreviousDeparture(
+                            $0.region.localizedName,
+                        ))
+                    },
                 )
                 PlannedStayBoundarySection(
                     title: String(localized: .plannedStayEditorLastDay),
                     boundary: $model.departure,
+                    adjustment: preview?.edit?.next.map {
+                        String(localized: .plannedStayEditorNextArrival($0.region.localizedName))
+                    },
                 )
 
                 PlannedStayValidationSection(validationMessage: model.validationMessage)
@@ -87,7 +96,11 @@ struct PlannedStayEditor: View {
                         ProgressView()
                             .accessibilityLabel(String(localized: .commonSave))
                     } else {
-                        SavePlannedStayButton(model: model, dismiss: dismiss.callAsFunction)
+                        SavePlannedStayButton(
+                            model: model,
+                            preview: preview,
+                            dismiss: dismiss.callAsFunction,
+                        )
                     }
                 }
             }
@@ -121,12 +134,13 @@ private struct DeletePlannedStayButton: View {
 
 private struct SavePlannedStayButton: View {
     let model: PlannedStayEditorModel
+    let preview: PlannedStayEditorModel.Proposal?
     let dismiss: () -> Void
 
     var body: some View {
         Button(String(localized: .commonSave)) {
             Task {
-                if await model.save() {
+                if await model.save(preview) {
                     dismiss()
                 }
             }
@@ -203,6 +217,9 @@ private struct PlannedStayValidationSection: View {
             whereSnapshot(name: "DefiniteOverlap", configurations: .fullContentPhoneLightDark) {
                 PlannedStayEditor(model: definiteOverlapEditorModel())
             }
+            whereSnapshot(name: "SharedDay", configurations: [.init(device: .iPhoneFullContent)]) {
+                PlannedStayEditor(model: sharedDayEditorModel())
+            }
             let staleModel = flexibleEditorModel(report: PreviewSupport.itineraryYearReportModel())
             whereSnapshot(
                 name: "DeletedWhileEditing",
@@ -210,12 +227,30 @@ private struct PlannedStayValidationSection: View {
                 onReadyToMeasure: {
                     // The preview mirrors an itinerary over an empty store.
                     // Await the real rejection before measuring its error row.
-                    let saved = await staleModel.save()
+                    let saved = await staleModel.save(staleModel.preview)
                     precondition(!saved, "The stale editor fixture must expose the save failure")
                 },
             ) {
                 PlannedStayEditor(model: staleModel)
             }
+        }
+
+        private static func sharedDayEditorModel() -> PlannedStayEditorModel {
+            let report = PreviewSupport.plannedStayYearReportModel()
+            guard let stay = report.forecasts.planning.stays.first else {
+                preconditionFailure("The planned stay fixture requires a stay")
+            }
+            let shared = stay.departure.latest
+            let next = PreviewSupport.plannedStay(
+                region: .california,
+                from: shared,
+                through: shared.adding(days: 7),
+                id: UUID(),
+            )
+            report.forecasts.setPlanning(PlanningSnapshot(stays: [stay, next], homeRegion: nil))
+            let editor = PlannedStayEditorModel(report: report, mode: .edit(stay))
+            editor.departure.earliest = shared.adding(days: 2).startOfDay(in: report.calendar)
+            return editor
         }
 
         private static func definiteOverlapEditorModel() -> PlannedStayEditorModel {

@@ -4,9 +4,10 @@ import SwiftUI
 struct PlannedStayBoundarySection: View {
     let title: String
     @Binding var boundary: PlannedStayEditorModel.Boundary
+    let adjustment: String?
 
     var body: some View {
-        Section(title) {
+        Section {
             FlexibleStayDatesToggle(title: title, isFlexible: $boundary.isFlexible)
 
             WhereDatePicker(
@@ -34,6 +35,12 @@ struct PlannedStayBoundarySection: View {
                     displayedComponents: .date,
                 )
             }
+        } header: {
+            Text(title)
+        } footer: {
+            if let adjustment {
+                Text(adjustment)
+            }
         }
     }
 }
@@ -57,6 +64,7 @@ private struct FlexibleStayDatesToggle: View {
             PlannedStayBoundarySection(
                 title: String(localized: .plannedStayEditorArrival),
                 boundary: .constant(.init(date: PreviewSupport.referenceNow)),
+                adjustment: nil,
             )
         }
         .whereBroadwayRoot()

@@ -150,8 +150,8 @@ final class LocationForecastModel {
         }
     }
 
-    func update(stay: PlannedStay) async throws {
-        do { try await services.plannedStays.update(stay) }
+    func update(_ edit: PlannedStayEdit) async throws {
+        do { try await services.plannedStays.update(edit) }
         catch {
             Self.logger.saveFailed(error: .restricted(.errorDetails, error))
             throw error
