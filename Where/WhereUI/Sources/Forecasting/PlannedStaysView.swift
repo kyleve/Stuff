@@ -43,6 +43,7 @@ struct PlannedStaysView: View {
                     PastStaysSection(model: model, overlaps: overlaps)
                 }
             }
+            .visitedRegionsSheetBackground(model.report)
             .navigationTitle(String(localized: .plannedStaysTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -268,19 +269,28 @@ private struct HomeRegionPickerDestination: View {
 #if DEBUG
     extension PlannedStaysView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(name: "Empty", configurations: .fullContentPhoneLightDark) {
+            regionSheetSnapshot(name: "Empty", configurations: .fullContentPhoneLightDark) {
                 PlannedStaysView(report: PreviewSupport.loadedYearReportModel())
             }
-            whereSnapshot(name: "Itinerary", configurations: .fullContentScreenRepresentative) {
+            regionSheetSnapshot(
+                name: "Itinerary",
+                configurations: .fullContentScreenRepresentative,
+            ) {
                 PlannedStaysView(report: PreviewSupport.itineraryYearReportModel())
             }
-            whereSnapshot(name: "TravelDay", configurations: [.init(device: .iPhoneFullContent)]) {
+            regionSheetSnapshot(
+                name: "TravelDay",
+                configurations: [.init(device: .iPhoneFullContent)],
+            ) {
                 PlannedStaysView(report: sharedDayReport())
             }
-            whereSnapshot(name: "PastTravelPattern", configurations: .fullContentPhoneLightDark) {
+            regionSheetSnapshot(
+                name: "PastTravelPattern",
+                configurations: .fullContentPhoneLightDark,
+            ) {
                 PlannedStaysView(report: PreviewSupport.itineraryYearReportModel(homeRegion: nil))
             }
-            whereSnapshot(
+            regionSheetSnapshot(
                 name: "PastExpanded",
                 configurations: .fullContentPhoneLightDarkWithAnnotations,
             ) {

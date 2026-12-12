@@ -898,10 +898,14 @@ separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 
-### Locations and Elsewhere backgrounds
+### Region backgrounds
 
-The Locations root screen uses a stationary monochrome pattern of all regions
+Locations and Your Year use a stationary monochrome pattern of all regions
 visited in the selected year, including manually recorded visits and Elsewhere.
+Planned stays, its editor, and Resolve use the same pattern. Apply
+`.visitedRegionsSheetBackground(report)` to the root content inside a sheet's
+navigation stack to print the pattern on the system's grouped background behind
+a native list or form.
 Elsewhere reuses the same renderer with its resolved non-primary regions.
 The catch-all Other entry is omitted because it has no geographic outline.
 Catalog order keeps the pattern stable when card rankings change. Planned stays

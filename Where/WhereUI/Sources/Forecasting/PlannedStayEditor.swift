@@ -84,6 +84,7 @@ struct PlannedStayEditor: View {
                     }
                 }
             }
+            .visitedRegionsSheetBackground(model.report)
             .environment(\.calendar, model.report.calendar)
             .environment(\.timeZone, model.report.calendar.timeZone)
             .disabled(model.isSaving)
@@ -205,7 +206,7 @@ private struct PlannedStayValidationSection: View {
 #if DEBUG
     extension PlannedStayEditor: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(
+            regionSheetSnapshot(
                 name: "NewStay",
                 configurations: .fullContentScreenRepresentative,
             ) {
@@ -214,7 +215,7 @@ private struct PlannedStayValidationSection: View {
                     mode: .new(initialRegion: nil),
                 )
             }
-            whereSnapshot(name: "AnyRegion", configurations: .fullContentPhoneLightDark) {
+            regionSheetSnapshot(name: "AnyRegion", configurations: .fullContentPhoneLightDark) {
                 PlannedStayEditorDestination(
                     report: PreviewSupport.loadedYearReportModel(),
                     mode: .new(initialRegion: PrimaryRegionDraft.supportedRegions.first {
@@ -222,21 +223,27 @@ private struct PlannedStayValidationSection: View {
                     }),
                 )
             }
-            whereSnapshot(
+            regionSheetSnapshot(
                 name: "FlexibleStay",
                 configurations: .fullContentScreenRepresentative,
             ) {
                 let report = PreviewSupport.itineraryYearReportModel()
                 PlannedStayEditor(model: flexibleEditorModel(report: report))
             }
-            whereSnapshot(name: "DefiniteOverlap", configurations: .fullContentPhoneLightDark) {
+            regionSheetSnapshot(
+                name: "DefiniteOverlap",
+                configurations: .fullContentPhoneLightDark,
+            ) {
                 PlannedStayEditor(model: definiteOverlapEditorModel())
             }
-            whereSnapshot(name: "SharedDay", configurations: [.init(device: .iPhoneFullContent)]) {
+            regionSheetSnapshot(
+                name: "SharedDay",
+                configurations: [.init(device: .iPhoneFullContent)],
+            ) {
                 PlannedStayEditor(model: sharedDayEditorModel())
             }
             let staleModel = flexibleEditorModel(report: PreviewSupport.itineraryYearReportModel())
-            whereSnapshot(
+            regionSheetSnapshot(
                 name: "DeletedWhileEditing",
                 configurations: .fullContentPhoneLightDarkWithAnnotations,
                 onReadyToMeasure: {
