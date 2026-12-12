@@ -111,7 +111,8 @@ struct CodeBlock: View {
 
 /// GFM uses an escaped pipe as cell text, including inside an inline code span.
 func markdownTableCells(_ source: String) -> [String] {
-    var line = source.trimmingCharacters(in: .whitespaces)[...]
+    // Git splits on LF. The CR of a Windows line ending is not another cell.
+    var line = source.trimmingCharacters(in: .whitespacesAndNewlines)[...]
     if line.first == "|" {
         line.removeFirst()
     }

@@ -5,14 +5,14 @@ import Testing
 
 @MainActor
 struct PullReadingTests {
-    private func reader(verified: Bool = true) -> PullReader {
+    private func reader(verified: Bool = true, focus: [PullFocus] = []) -> PullReader {
         let sample = MarkdownPatchExample.review
         let archive = PullArchive(
             series: "Downloads",
             id: "revision",
             title: "Offline guide",
             created: .distantPast,
-            fileIDs: ["log", "saved"],
+            fileIDs: ["log", "saved", "drawing"],
             pages: ["Plans/Downloads/README.md": "saved"],
         )
         func added(_ id: String, _ path: String) -> PullFile {
@@ -26,6 +26,15 @@ struct PullReadingTests {
             )
         }
         let folder = "Plans/Downloads/review/versions/revision/"
+        let illustration = "Plans/Downloads/illustrations/flow.svg"
+        let edited = PullFile(
+            id: "edited",
+            status: "M",
+            old: .init(path: illustration, mode: "100644", oid: "old"),
+            new: .init(path: illustration, mode: "100644", oid: "new"),
+            additions: 1,
+            deletions: 1,
+        )
         let review = PullReview(
             repository: sample.repository,
             metadata: sample.metadata,
@@ -35,13 +44,46 @@ struct PullReadingTests {
                 added("log", folder + "CHANGELOG.md"),
                 added("saved", folder + "files/README.md.source"),
                 added("unrelated", "Notes.md.source"),
+                added("drawing", folder + "files/illustrations/flow.svg.source"),
+                added("unverified", folder + "files/other.svg.source"),
+                added("added", "Chart.SVG"),
+                edited,
+                .init(
+                    id: "renamed",
+                    status: "R",
+                    old: MarkdownPatchExample.file.old,
+                    new: edited.new,
+                    additions: 1,
+                    deletions: 1,
+                ),
             ]),
-            focus: [],
+            focus: focus,
             plans: [],
             archives: verified ? [archive] : nil,
         )
         return PullReader(review, documents: .init(
-            page: { _, _ in MarkdownPatchExample.document },
+            page: { file, _ in
+                guard file == "drawing" || file == "edited" || file == "added" else {
+                    return MarkdownPatchExample.document
+                }
+                let path = file == "added" ? "Chart.SVG" : illustration
+                let source = "<svg/>"
+                let block = ReviewBlock(
+                    id: "figure",
+                    kind: .figure,
+                    source: source,
+                    line: 1,
+                    endLine: 1,
+                    assetID: "art",
+                    text: path,
+                )
+                return PullMarkdown(
+                    page: .init(id: file, path: path, title: path, blocks: [block]),
+                    source: source,
+                    links: [:],
+                    assets: ["art": path],
+                )
+            },
             asset: { _, _, _ in Data() },
         ))
     }
@@ -55,7 +97,7 @@ struct PullReadingTests {
         #expect(reader.hidesArchive("saved"))
         #expect(reader.section("log")?.entries.count == 1)
         #expect(archived.entries.isEmpty)
-        #expect(reader.map.stops.count == 5)
+        #expect(reader.map.stops.count == reader.review.diff.files.count)
         reader.top = try #require(reader.section("log")?.entries.first?.id)
         #expect(reader.topFile == nil)
         #expect(reader.place == nil)
@@ -75,6 +117,106 @@ struct PullReadingTests {
         reader.go(reader.destination("saved", side: .new, lines: 3 ... 3))
         #expect(!reader.readsDocument("saved"))
         #expect(reader.jumpPatch?.file == "saved")
+    }
+
+    @Test func sourceOnARenameToSVGKeepsDeletedMarkdownLiteral() throws {
+        let reader = reader()
+        let file = try #require(reader.section("renamed")?.file)
+        reader[modeFor: file.id] = .changes
+        reader.display(.init(file: file, lines: [
+            .init(kind: .deletion, old: 1, new: nil, text: "# Deleted"),
+            .init(kind: .addition, old: nil, new: 1, text: "<svg/>"),
+        ], issue: nil))
+        #expect(reader.section(file.id)?.patch != nil)
+        #expect(!reader.showsProse(file.id))
+    }
+
+    @Test func svgFilesPreviewThePinnedFigureAndKeepTheOriginalDiff() async throws {
+        let reader = reader()
+        for id in ["added", "edited", "drawing"] {
+            let section = try #require(reader.section(id))
+            reader.go(reader.destination(id))
+            #expect(reader[modeFor: id] == .read)
+            #expect(reader.jumpPatch == nil)
+            await reader.readDocument(section)
+            #expect(section.entries.compactMap(\.id.blockID) == ["figure"])
+            reader[modeFor: id] = .changes
+            #expect(!reader.readsDocument(id))
+            #expect(section.file.isImage == false)
+            #expect(section.file.new?.readingFormat == nil)
+            reader[modeFor: id] = .read
+            reader.go(reader.destination(id, side: .new, lines: 1 ... 1))
+            #expect(reader[modeFor: id] == .changes)
+            #expect(reader.jumpPatch?.file == id)
+        }
+    }
+
+    @Test func svgPreviewNeedsARegularFileAndVerifiedArchiveMembership() throws {
+        let reader = reader()
+        let unverified = try #require(reader.section("unverified"))
+        #expect(!reader.canRead(unverified.file))
+        let symlink = PullFile(
+            id: "link",
+            status: "A",
+            old: nil,
+            new: .init(path: "link.svg", mode: "120000", oid: "link"),
+            additions: 1,
+            deletions: 0,
+        )
+        #expect(!reader.canRead(symlink))
+        let drawing = try #require(reader.section("drawing"))
+        reader.go(reader.destination(drawing.id))
+        #expect(reader.readsDocument(drawing.id))
+        let review = reader.review
+        #expect(reader.update(.init(
+            repository: review.repository,
+            metadata: review.metadata,
+            diff: review.diff,
+            focus: [],
+            plans: [],
+            archives: [],
+        )))
+        #expect(!reader.canRead(drawing.file))
+        #expect(!reader.readsDocument(drawing.id))
+    }
+
+    @Test func svgFocusBeforeAndThreadTargetsOpenSource() {
+        let reader = reader(focus: [
+            .init(reason: "Check line", fileID: "added", side: .new, lines: 1 ... 1, issue: nil),
+        ])
+        #expect(reader[modeFor: "added"] == .changes)
+        reader.go(reader.destination("edited", side: .old))
+        #expect(reader[modeFor: "edited"] == .changes)
+        reader.present(.read, file: "edited")
+        let file = reader.destination("edited")
+        reader.go(.init(
+            id: file.id,
+            registration: file.registration,
+            comparison: file.comparison,
+            fileID: file.fileID,
+            side: nil,
+            lines: nil,
+            threadID: "thread",
+        ))
+        #expect(reader[modeFor: "edited"] == .changes)
+    }
+
+    @Test func aFailedSVGPreviewStillShowsTheSourcePatch() async throws {
+        let review = reader().review
+        let reader = PullReader(review, documents: .init(
+            page: { _, _ in throw URLError(.notConnectedToInternet) },
+            asset: { _, _, _ in Data() },
+        ))
+        let section = try #require(reader.section("added"))
+        await reader.readDocument(section)
+        #expect(section.documentIssue != nil)
+        reader.present(.changes, file: section.id)
+        let line = PullLine(kind: .addition, old: nil, new: 1, text: "<svg/>")
+        await reader.load(section.id) { _ in
+            PullPatch(file: section.file, lines: [line], issue: nil)
+        }
+        #expect(section.projection?.rows.first?.after == line)
+        #expect(!reader.showsProse(section.id))
     }
 
     @Test func deferredSectionMovesDoNotStealTheReadersPosition() async throws {

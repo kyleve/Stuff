@@ -177,6 +177,7 @@ struct MrReviewStylesheet: BStylesheet {
         var lineLabel = ReviewFont.footnote
         var minimumGutterWidth: CGFloat = 32
         var columnSpacing: CGFloat = 5
+        var tableColumnEms: CGFloat = 7
         var showChangeMarkers = false
         var lineNumberTargetHeight: CGFloat = 18
         var margin: CGFloat = 14

@@ -82,8 +82,13 @@ private struct PullModePicker: View {
 
     var body: some View {
         Picker("Document view", selection: $reader[modeFor: file.id]) {
-            ForEach(PullReadingMode.allCases, id: \.self) { mode in
-                Text(mode.title).tag(mode)
+            if reader.previewsSVG(file) {
+                Text("Preview").tag(PullReadingMode.read)
+                Text("Source").tag(PullReadingMode.changes)
+            } else {
+                ForEach(PullReadingMode.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
             }
         }
         .pickerStyle(.segmented)

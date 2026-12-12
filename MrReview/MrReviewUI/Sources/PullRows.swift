@@ -220,13 +220,18 @@ struct PullProjectionInputs: Equatable {
 
     @concurrent func prepare(
         _ patch: PullPatch,
+        documents: PullDocumentService?,
         repository: String,
         mergeBase: String,
         head: String,
     ) async -> PullPreparation {
-        PullPreparation(
+        async let old = PullTableContext.blocks(in: patch, side: .old, using: documents)
+        async let new = PullTableContext.blocks(in: patch, side: .new, using: documents)
+        let tables: [PullSide: [ReviewBlock]?] = await [.old: old, .new: new]
+        return PullPreparation(
             patch,
             inputs: self,
+            tables: tables.compactMapValues { $0 },
             repository: repository,
             mergeBase: mergeBase,
             head: head,
@@ -242,12 +247,19 @@ struct PullPreparation {
     init(
         _ patch: PullPatch,
         inputs: PullProjectionInputs,
+        tables: [PullSide: [ReviewBlock]] = [:],
         repository: String,
         mergeBase: String,
         head: String,
     ) {
         self.inputs = inputs
-        prose = PullProse(patch, repository: repository, mergeBase: mergeBase, head: head)
+        prose = PullProse(
+            patch,
+            repository: repository,
+            mergeBase: mergeBase,
+            head: head,
+            tables: tables,
+        )
         projection = inputs.project(patch)
     }
 }

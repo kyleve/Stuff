@@ -104,6 +104,17 @@
                 settle: .settledAtLeast(minDuration: 0.6),
             ) { MarkdownPatchExample.view() }
             SnapshotCase(
+                name: "TableExcerpts",
+                configurations: SnapshotConfiguration.combinations(
+                    devices: [.iPhoneFullContent],
+                    layoutTraits: [.phonePortrait],
+                ) + SnapshotConfiguration.combinations(
+                    devices: [.iPadFullContent],
+                    layoutTraits: [.tabletPortrait],
+                ),
+                settle: .settledAtLeast(minDuration: 0.6),
+            ) { PullTableExample.view() }
+            SnapshotCase(
                 name: "ReadDocument",
                 configurations: SnapshotConfiguration.combinations(
                     devices: [.iPhoneFullContent],

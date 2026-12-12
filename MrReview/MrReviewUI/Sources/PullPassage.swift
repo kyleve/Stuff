@@ -8,7 +8,11 @@ struct PullLineText: View {
 
     var body: some View {
         if let passage = prose?.passage(line, side: side) {
-            PullPassage(passage: passage)
+            if let table = passage.table {
+                PullTableRow(table: table)
+            } else {
+                PullPassage(passage: passage)
+            }
         } else {
             Text(verbatim: line.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

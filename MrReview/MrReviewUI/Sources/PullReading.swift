@@ -44,21 +44,36 @@ struct PullDocumentJump {
 }
 
 extension PullReader {
+    func previewsSVG(_ file: PullFile) -> Bool {
+        guard let blob = file.new ?? file.old,
+              blob.mode == "100644" || blob.mode == "100755" else { return false }
+        var path = blob.path
+        // The archive's page map lists Markdown only. Its verified file IDs
+        // also cover figures, whose stored names end in .source.
+        if path.hasSuffix(".source") {
+            guard historyFiles[file.id] != nil else { return false }
+            path = (path as NSString).deletingPathExtension
+        }
+        return (path as NSString).pathExtension.lowercased() == "svg" &&
+            blob.rawPath.elementsEqual(blob.path.utf8)
+    }
+
     func canRead(_ file: PullFile) -> Bool {
-        guard documents != nil, review.archives != nil, !file.isImage,
-              let blob = file.new ?? file.old, blob.readingFormat == .markdown else { return false }
-        return true
+        guard documents != nil, review.archives != nil, !file.isImage else { return false }
+        return (file.new ?? file.old)?.readingFormat == .markdown || previewsSVG(file)
     }
 
     func setInitialMode(_ section: PullFileSection) {
-        // A new document has no deleted lines to miss. Existing pages open
-        // on their changes so a reviewer sees removals and replacement text.
-        if section.file.old == nil, canRead(section.file),
-           !hasLineFocus(section.id),
-           !section.file.path.hasSuffix(".source") || historyFiles.path(section.id) != nil
-        {
-            section.mode = .read
+        let file = section.file
+        guard let current = file.new, !hasLineFocus(file.id), canRead(file) else { return }
+        // Existing Markdown pages open on their changes so a reviewer sees
+        // removals and replacement text. Figures open on the new artwork.
+        if current.readingFormat == .markdown {
+            guard file.old == nil,
+                  !file.path.hasSuffix(".source") || historyFiles.path(file.id) != nil
+            else { return }
         }
+        section.mode = .read
     }
 
     func hasLineFocus(_ file: String) -> Bool {
@@ -66,7 +81,12 @@ extension PullReader {
     }
 
     func readsDocument(_ id: String) -> Bool {
-        section(id)?.mode == .read && !(only && hasLineFocus(id) && !expanded.contains(id))
+        guard let section = section(id), section.mode == .read else { return false }
+        // A refreshed history can withdraw verification while a figure is open.
+        if section.file.path.hasSuffix(".source"), !canRead(section.file) {
+            return false
+        }
+        return !(only && hasLineFocus(id) && !expanded.contains(id))
     }
 
     subscript(modeFor file: String) -> PullReadingMode {
@@ -99,10 +119,8 @@ extension PullReader {
             }
         }
         // GitHub threads refer to the exact old/new side and line number.
-        if next.lines != nil || next.threadID != nil || next.side == .old && section.file
-            .new != nil,
-           section.mode == .read
-        {
+        let before = next.side == .old && (section.file.new != nil || previewsSVG(section.file))
+        if section.mode == .read, next.lines != nil || next.threadID != nil || before {
             section.mode = .changes
             rebuild(file)
         }

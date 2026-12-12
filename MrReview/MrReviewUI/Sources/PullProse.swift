@@ -32,13 +32,19 @@ struct PullProse: Sendable {
     private var passages: [PullSide: [Int: Passage]] = [:]
     private let file: PullFile
     private var literal: [PullSide: IndexSet] = [:]
-    private var tableRows: [PullSide: IndexSet] = [:]
+    private var tableRows: [PullSide: PullTableContext] = [:]
 
     private let repository: String
     private let mergeBase: String
     private let head: String
 
-    init?(_ patch: PullPatch, repository: String, mergeBase: String, head: String) {
+    init?(
+        _ patch: PullPatch,
+        repository: String,
+        mergeBase: String,
+        head: String,
+        tables: [PullSide: [ReviewBlock]] = [:],
+    ) {
         guard patch.file.old?.readingFormat != nil || patch.file.new?.readingFormat != nil
         else { return nil }
         self.repository = repository
@@ -51,25 +57,24 @@ struct PullProse: Sendable {
             var fence: Substring?
             var lines = IndexSet()
             var previous: Int?
-            var table = TableScan()
+            var candidates = IndexSet()
             for line in patch.lines {
                 guard let number = side == .old ? line.old : line.new else { continue }
                 // A gap can contain either end of a fence. Only use delimiters
                 // we actually have in the current stretch of source.
                 if previous != number - 1 {
                     fence = nil
-                    table.end()
                 }
                 previous = number
                 let text = line.text.drop(while: \.isWhitespace)
                 if fence == nil, !line.text.hasPrefix("    "), !line.text.hasPrefix("\t"),
-                   text.first == "|"
+                   !text.hasPrefix("```"), !text.hasPrefix("~~~"), text.contains("|")
                 {
-                    table.read(line.text, number: number)
-                    lines.insert(number)
-                    continue
+                    candidates.insert(number)
+                    if text.first == "|" {
+                        lines.insert(number)
+                    }
                 }
-                table.end()
                 if let opening = fence {
                     lines.insert(number)
                     let run = text.prefix(while: { $0 == opening.first })
@@ -88,8 +93,15 @@ struct PullProse: Sendable {
                     }
                 }
             }
-            literal[side] = lines.subtracting(table.rows)
-            tableRows[side] = table.rows
+            literal[side] = lines
+            tableRows[side] = PullTableContext(
+                blocks: tables[side],
+                lines: patch.lines,
+                candidates: candidates,
+                side: side,
+            ) { cell in
+                Passage.inline(cell) { resolve($0, side: side) }
+            }
         }
         // Bound preformatting for large generated documents. Later lines still
         // use the same renderer on demand. A context row only displays its new side.
@@ -105,33 +117,6 @@ struct PullProse: Sendable {
         }
     }
 
-    /// A hunk can start halfway through a table. Only a visible column header and
-    /// matching delimiter on this side establish that its following rows are table cells.
-    private struct TableScan {
-        var rows = IndexSet()
-        private var previous: String?
-        private var readingBody = false
-
-        mutating func read(_ source: String, number: Int) {
-            if readingBody {
-                rows.insert(number)
-            } else if let previous, source.contains("-"),
-                      source.allSatisfy({ $0.isWhitespace || "|:-".contains($0) }),
-                      case .table? = ReviewMarkdown(previous + "\n" + source).blocks.first
-            {
-                rows.insert(number - 1)
-                readingBody = true
-                // Keep the delimiter itself literal, including changes to column alignment.
-            }
-            previous = source
-        }
-
-        mutating func end() {
-            previous = nil
-            readingBody = false
-        }
-    }
-
     func passage(_ line: PullLine, side: PullSide) -> Passage? {
         if let number = side == .old ? line.old : line.new,
            let passage = passages[side]?[number]
@@ -141,28 +126,34 @@ struct PullProse: Sendable {
         return format(line, side: side)
     }
 
+    private func resolve(_ url: URL, side: PullSide) -> URL? {
+        if MarkdownTarget.isWeb(url) {
+            return url
+        }
+        guard let blob = file[side], !blob.path.hasSuffix(".source"),
+              Data(blob.path.utf8) == blob.rawPath else { return nil }
+        return MarkdownTarget.repositoryURL(
+            url,
+            repository: repository,
+            revision: side == .old ? mergeBase : head,
+            from: blob.path,
+        )
+    }
+
     private func format(_ line: PullLine, side: PullSide) -> Passage? {
         guard let number = side == .old ? line.old : line.new,
-              let blob = file[side], let format = blob.readingFormat,
-              literal[side]?.contains(number) != true else { return nil }
+              let format = file[side]?.readingFormat else { return nil }
         guard format == .markdown else { return Passage(text: line.text) }
-        func resolve(_ url: URL) -> URL? {
-            if MarkdownTarget.isWeb(url) {
-                return url
+        if let row = tableRows[side]?[number] {
+            let offset = number - row.header.number
+            // An edit to alignment is meaningful even when the cell text is identical.
+            if offset == 1, line.kind != .context {
+                return nil
             }
-            guard !blob.path.hasSuffix(".source"),
-                  Data(blob.path.utf8) == blob.rawPath else { return nil }
-            return MarkdownTarget.repositoryURL(
-                url,
-                repository: repository,
-                revision: side == .old ? mergeBase : head,
-                from: blob.path,
-            )
+            return Passage(row: row, offset: offset, source: line.text) { resolve($0, side: side) }
         }
-        if tableRows[side]?.contains(number) == true {
-            return Passage(tableRow: line.text, resolve: resolve)
-        }
-        return Passage(markdown: line.text, resolve: resolve)
+        guard literal[side]?.contains(number) != true else { return nil }
+        return Passage(markdown: line.text) { resolve($0, side: side) }
     }
 
     struct Passage {
@@ -174,22 +165,37 @@ struct PullProse: Sendable {
 
         let role: Role
         let text: AttributedString
+        private(set) var table: Table?
+
+        struct Table {
+            let headers: [AttributedString]
+            let cells: [AttributedString]
+            let showsHeader: Bool
+            let isDivider: Bool
+        }
 
         init(text: String) {
             role = .body
             self.text = AttributedString(text)
         }
 
-        init(tableRow source: String, resolve: (URL) -> URL?) {
+        init?(
+            row: PullTableContext.Row,
+            offset: Int,
+            source: String,
+            resolve: (URL) -> URL?,
+        ) {
+            let values = offset > 1 ? markdownTableCells(source) : []
+            guard offset < 2 || values.count == row.header.cells.count else { return nil }
+            let cells = values.map { Self.inline($0, resolve: resolve) }
             role = .body
-            var result = AttributedString()
-            for (column, cell) in markdownTableCells(source).enumerated() {
-                if column > 0 {
-                    result += AttributedString("  ·  ")
-                }
-                result += Self.inline(cell, resolve: resolve)
-            }
-            text = result
+            text = AttributedString(source)
+            table = Table(
+                headers: row.header.cells,
+                cells: cells,
+                showsHeader: offset == 0 || row.startsExcerpt,
+                isDivider: offset == 1,
+            )
         }
 
         init(markdown source: String, resolve: (URL) -> URL?) {
@@ -210,7 +216,10 @@ struct PullProse: Sendable {
             text = formatted.characters.isEmpty ? AttributedString(source) : formatted
         }
 
-        private static func inline(_ source: String, resolve: (URL) -> URL?) -> AttributedString {
+        fileprivate static func inline(
+            _ source: String,
+            resolve: (URL) -> URL?,
+        ) -> AttributedString {
             // Keep a URL-only edit visible even when the link label is identical on both sides.
             let parsed = inlineMarkdown(source).labelingEmptyImages
             var result = AttributedString()

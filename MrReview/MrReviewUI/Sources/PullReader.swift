@@ -720,6 +720,7 @@ final class PullReader {
     func prepare(_ patch: PullPatch) async -> PullPreparation {
         await projectionInputs(patch.file.id).prepare(
             patch,
+            documents: canRead(patch.file) ? documents : nil,
             repository: review.repository.name,
             mergeBase: review.diff.mergeBase,
             head: review.diff.head,
@@ -763,7 +764,11 @@ final class PullReader {
             mergeBase: review.diff.mergeBase,
             head: review.diff.head,
         )
-        section.display(patch, prose: value.prose)
+        // Source for an SVG must also show literal deletions on a rename from Markdown.
+        section.display(
+            patch,
+            prose: value.prose != nil && previewsSVG(section.file) ? nil : value.prose,
+        )
         section.request = nil
         // A new focus, link or fold can arrive while parsing Markdown. Reuse
         // its text, but only install rows for the current presentation.
