@@ -742,9 +742,25 @@ the selected finish without changing their saved format.
 
 The Locations toolbar opens **Planned stays**. Each stay has an independent identity,
 a destination, and inclusive arrival and last-day windows. Exact dates use one day
-per boundary. Flexible dates use earliest and latest choices. The latest arrival
-cannot follow the earliest last day. Overlap labels identify shared dates without
-blocking a save. The planner retains completed stays in its Past section.
+per boundary. Flexible dates use earliest and latest choices. Each date has one-day
+controls. A new stay's last day follows the latest arrival until you edit the last day.
+The editor shows nights and inclusive calendar days, with ranges for flexible dates.
+The latest arrival cannot follow the earliest last day. Deletion requires confirmation.
+Completed stays remain in the Past section.
+
+When one stay ends on the exact day another begins, editing either date moves both.
+The switch under each changed date names the affected destination. Turn it off to
+leave that neighbor unchanged for this edit. For future dates, a shared arrival and
+last day between different destinations appears as a travel day. Other possible and
+definite overlaps show warnings without blocking a save.
+Flexible boundaries, multiple matches and changes that would reverse the other
+stay's dates leave that stay untouched.
+
+Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.
+The next tap repeats that choice on this device. The latter uses the latest possible
+last day across all stays, including past stays, and falls back to today for an empty itinerary.
+Long-press any saved stay and choose **Add next stay** to start on that specific stay's
+latest possible last day. This leaves the default for **Add a stay** unchanged.
 
 The destination picker lists tracked regions first. **Visited or planned** includes
 other supported regions from recorded visits across all years, stays with future
@@ -882,10 +898,14 @@ separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 
-### Locations and Elsewhere backgrounds
+### Region backgrounds
 
-The Locations root screen uses a stationary monochrome pattern of all regions
+Locations and Your Year use a stationary monochrome pattern of all regions
 visited in the selected year, including manually recorded visits and Elsewhere.
+Planned stays, its editor, and Resolve use the same pattern. Apply
+`.visitedRegionsSheetBackground(report)` to the root content inside a sheet's
+navigation stack to print the pattern on the system's grouped background behind
+a native list or form.
 Elsewhere reuses the same renderer with its resolved non-primary regions.
 The catch-all Other entry is omitted because it has no geographic outline.
 Catalog order keeps the pattern stable when card rankings change. Planned stays

@@ -91,6 +91,7 @@ actor TestStore: WhereStore {
     private var shouldFailNextPrimaryRegionsWrite = false
     private var shouldFailManualDay = false
     private var shouldFailPlannedStay = false
+    private var failingStayID: PlannedStay.ID?
     private var shouldFailPlanningRead = false
     private var shouldFailSamples = false
     private var shouldFailNextRecordingDeviceWrite = false
@@ -154,6 +155,10 @@ actor TestStore: WhereStore {
 
     func failPlannedStays() {
         shouldFailPlannedStay = true
+    }
+
+    func failPlannedStayWrite(for id: PlannedStay.ID) {
+        failingStayID = id
     }
 
     func gateNextPlannedStayWrite(with gate: OperationGate) {
@@ -437,7 +442,7 @@ actor TestStore: WhereStore {
         if let gate {
             await gate.suspend()
         }
-        if shouldFailPlannedStay {
+        if shouldFailPlannedStay || record.stayID == failingStayID {
             throw PlannedStaySaveFailure()
         }
         try await backing.replacePlannedStayRecord(with: record)

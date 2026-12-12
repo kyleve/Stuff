@@ -2850,9 +2850,20 @@ extension EnvironmentValues {
 // MARK: - Locations background
 
 extension WhereStylesheet {
-    /// Flat security print behind the selected year's Locations content.
+    /// Stationary security print behind the selected year's screens and sheets.
     struct LocationsBackgroundStyle: Equatable {
-        var paper = Color(uiColor: .systemBackground)
+        enum Paper {
+            case standard
+            case grouped
+        }
+
+        func color(for paper: Paper) -> Color {
+            switch paper {
+                case .standard: Color(uiColor: .systemBackground)
+                case .grouped: Color(uiColor: .systemGroupedBackground)
+            }
+        }
+
         var ink = Color.primary
         var showsInk = true
         var preferredCellSize: CGFloat = 54

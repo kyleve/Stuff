@@ -98,8 +98,15 @@ one it belongs to rather than to a god-object:
   that gap is tracked in [Where backlog](https://linear.app/kve/view/1cdf347a9c54).
 - **`PlannedStayCoordinator`** — stores independent travel plans and an optional forecast home
   region. Each plan has a stable identity and inclusive arrival and departure windows.
-  `create(_:)`, `update(_:)`, and `delete(stayID:)` affect one plan. Completed plans remain
-  available. `snapshot()` reads plans and the home choice from one store snapshot.
+  Creating or deleting a stay affects only that plan. `PlannedStayEdit` previews a change
+  together with any exact dates shared with a single adjacent stay on each side. Each
+  neighbor can be excluded from that edit independently. Changes to excluded neighbors
+  do not invalidate the preview.
+  `update(_:)` checks the preview against the latest plans and writes all affected revisions
+  in one transaction. A conflicting change requires reviewing the dates again.
+  Completed plans remain available. `snapshot()` reads plans and the home choice from one store snapshot.
+  Its overlap results distinguish an exact travel day between destinations from a definite
+  or possible overlap. Both destinations still count the travel day.
   `setHomeRegion(_:)` assigns unplanned days to that region; nil selects historical estimates.
   This choice does not change tracked regions or recorded presence. Turning estimate display off
   does not remove plans. Each register resolves synced revisions by timestamp, then revision UUID.
@@ -372,6 +379,8 @@ one it belongs to rather than to a god-object:
   live-region welcome, and estimated-time/planning visibility) plus the
   year-keyed Location-card counts, welcome history, and recording-warning generation used for presentation
   continuity, behind a `KeyValueStore`. Missing welcome history requires a quiet initial baseline.
+  `plannedStayStart` remembers how to start the next stay on this device. Missing or invalid
+  values default to Today. The planner resolves the date against the current itinerary on each use.
   Calendar zoom choices use caller-supplied `CalendarZoomKey` namespaces. Your Year and each
   region have independent keys. Missing or invalid entries leave the caller's initial mode intact.
   `reset()` clears every calendar zoom namespace, including custom keys.

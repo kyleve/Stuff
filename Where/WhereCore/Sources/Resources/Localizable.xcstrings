@@ -531,6 +531,17 @@
         }
       }
     },
+    "planning.error.stayChanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plans changed while you were editing. Reopen this stay to review the dates."
+          }
+        }
+      }
+    },
     "planning.error.stayNotFound" : {
       "extractionState" : "manual",
       "localizations" : {
