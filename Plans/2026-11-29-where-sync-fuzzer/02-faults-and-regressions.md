@@ -24,7 +24,8 @@ For example, a single compatibility coordinator can already pause a read, lose a
 
 Keep UI and backup regressions at the entry point where the user encounters them.
 
-- Through `OnboardingFlowModel` in `WhereUITests`, let B finish importing into its own store and open A’s two saved choices in the regular picker. Try continuing unchanged, receiving a third region while editing, changing one appearance field and retrying a failed read. An intentional removal in Settings has its own behavior.
+- Through `OnboardingFlowModel` in `WhereUITests`, deliver New York to B and Ontario later during setup. Check that B skips the picker and writes no regions. Retry a failed read. Then start with an empty read and deliver Ontario before Finish. B’s first selection must leave Ontario intact.
+- In Settings, change New York’s color while Ontario arrives from A. Verify both changes survive. Exercise deliberate deselection separately and check that past and future GPS visits still resolve to Ontario.
 - In the owning backup suite, verify that Merge keeps the phone’s conflicting manual day and reports the conflict. In Logged Days, check that deleting the manual entry preserves GPS corrections until Restore to GPS. Reuse the two-store replay if delivery order affects either outcome. Product fixes stay in the linked issues. [Onboarding and shared edits](https://github.com/kyleve/Stuff/pull/627)
 
 ## Steps

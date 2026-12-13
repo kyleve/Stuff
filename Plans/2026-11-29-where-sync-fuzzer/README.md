@@ -63,6 +63,6 @@ On December 2 we reviewed the landed authorship fields and both phases against t
 
 ## Planning checkpoint
 
-On December 12, 2026 the owner chose to review and land the rollout first. We checked both phases against the [original proposal](https://github.com/kyleve/Stuff/tree/5cf667bbb55d8fee882d4d88438c3d5564198198/Plans/2026-11-29-where-sync-fuzzer). Their scope and order are unchanged. The [device trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) can supply examples, but neither phase needs a signed device or a personal archive.
+On December 12, 2026 the owner chose to review and land the rollout first. We checked both phases against the [original proposal](https://github.com/kyleve/Stuff/tree/5cf667bbb55d8fee882d4d88438c3d5564198198/Plans/2026-11-29-where-sync-fuzzer). Phase 01 still starts with a single sample. The [phase 02 coverage](02-faults-and-regressions.md#test-ownership) now checks that a joining phone skips saved choices and leaves the list untouched. Editing the list is a separate Settings case. The [device trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) can supply examples, but neither phase needs a signed device or a personal archive.
 
 Implementation awaits a separate request. Begin [phase 01](01-two-store-replay.md#resume-point-and-outcome) with one A-to-B sample. Use its replay and simulator timing to [refine phase 02](02-faults-and-regressions.md#recovery-decisions-and-execution). Runtime and defects remain to be measured.
