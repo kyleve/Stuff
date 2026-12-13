@@ -314,6 +314,7 @@ public final class WhereScope: WhereShutdownable {
         ))
         return try await WhereServices.make(
             store: store,
+            cloudSync: nil,
             locationSource: locationSource,
             preferences: preferences,
             installationContext: installationContext,

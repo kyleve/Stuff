@@ -2,7 +2,9 @@ import CloudKit
 import Foundation
 
 /// A single conditional record in a private zone, separate from SwiftData's mirror.
-public actor CloudKitDataCompatibilityTransport: DataCompatibilityTransport {
+public actor CloudKitDataCompatibilityTransport: DataCompatibilityTransport,
+    CloudAccountStatusReading
+{
     public static let subscriptionID = "where-store-compatibility"
     private enum Schema {
         static let name = "WhereStoreCompatibility"
@@ -27,6 +29,10 @@ public actor CloudKitDataCompatibilityTransport: DataCompatibilityTransport {
         self.containerIdentifier = containerIdentifier
         database = container.privateCloudDatabase
         local = LocalDataCompatibilityTransport(version: version)
+    }
+
+    public func accountStatus() async throws -> CloudAccountStatus {
+        try await CloudAccountStatus(container.accountStatus())
     }
 
     public func domain() async throws -> DataCompatibilityDomain {

@@ -167,6 +167,17 @@ struct WhereLaunchTests {
         )
     }
 
+    @Test func missingStoreIdentityBlocksOnlyDiscovery() throws {
+        let store = try SwiftDataStore.inMemory()
+        // Without a matching opening, binding cannot establish the identity of the store.
+        let ordinary = CloudKitImportReadiness()
+        try WhereBootstrap.bind(ordinary, to: store, discovery: false)
+        #expect(ordinary.activity == nil)
+        #expect(throws: CloudKitImportReadiness.Failure.unidentifiedStore) {
+            try WhereBootstrap.bind(CloudKitImportReadiness(), to: store, discovery: true)
+        }
+    }
+
     @Test func localDiscoverySharesOneDormantStoreUntilRetirement() async throws {
         let coordinator = DataCompatibilityCoordinator.local(version: .current)
         await coordinator.refresh { .disabled }
@@ -175,6 +186,7 @@ struct WhereLaunchTests {
             preferences: makePreferences(),
             arrivalActivity: .init(),
             storeStorage: .inMemory,
+            cloudAccount: nil,
             makeWidgetRefresher: { _ in NoopWidgetTimelineRefresher() },
             locationOutbox: NoopLocationOutbox(),
             compatibility: coordinator,

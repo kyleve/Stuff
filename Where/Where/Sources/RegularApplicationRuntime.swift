@@ -145,12 +145,14 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         let installationLocation = InstallationLocation.live()
         // Match SwiftData's CloudKit container. Signing entitlements select its
         // Development or Production environment, independently of the app audience.
-        let transport: any DataCompatibilityTransport = storeStorage.usesCloudKit
+        let cloud = storeStorage.usesCloudKit
             ? CloudKitDataCompatibilityTransport(
                 containerIdentifier: "iCloud.com.stuff.where",
                 version: .current,
             )
-            : LocalDataCompatibilityTransport(version: .current)
+            : nil
+        let transport: any DataCompatibilityTransport = cloud ??
+            LocalDataCompatibilityTransport(version: .current)
         let receipts: any DataCompatibilityReceiptStoring = buildEnvironment.isRunningTests
             ? InMemoryDataCompatibilityReceiptStore(receipt: nil)
             :
@@ -173,6 +175,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
                     preferences: preferences,
                     arrivalActivity: arrivalActivity,
                     storeStorage: storeStorage,
+                    cloudAccount: cloud,
                     makeWidgetRefresher: {
                         buildEnvironment.makeWidgetRefresher(
                             coordinator: coordinator,
