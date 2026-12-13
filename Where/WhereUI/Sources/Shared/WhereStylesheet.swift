@@ -95,6 +95,7 @@ struct WhereStylesheet: BStylesheet {
             themePicker.layout = .stacked
             yearModePicker.layout = .stacked
             loggedDay.layout = .stacked
+            settings.syncRowLayout = .stacked
             openSourceStamp.layout = .stacked
             plannedStayWarningStamp.layout = .stacked
             featureDiscovery.appIcon.layout = .stacked
@@ -2254,6 +2255,7 @@ extension WhereStylesheet {
     /// Appearance and resolved motion for the Settings list. Per-section icon
     /// colors live on `SettingsDestination`; semantic system roles stay inline.
     struct SettingsStyle: Equatable {
+        var syncRowLayout = ContentLayout.inline
         var iconForeground = Color.white
         var icon = RowIconStyle()
         /// Point size of the SF Symbol glyph inside the chip.

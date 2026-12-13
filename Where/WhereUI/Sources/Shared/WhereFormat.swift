@@ -689,3 +689,24 @@ enum WhereFormat {
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 }
+
+extension WhereFormat {
+    static func syncTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(
+            date: .numeric,
+            time: .standard,
+            calendar: Calendar(identifier: .gregorian),
+            timeZone: .autoupdatingCurrent,
+        ))
+    }
+
+    static func syncFailure(_ date: Date, error: any Error) -> LocalizedStringResource {
+        let reason: LocalizedStringResource = switch CloudSyncFailure(error) {
+            case .network: .settingsSyncFailureNetwork
+            case .storage: .settingsSyncFailureStorage
+            case .account: .settingsSyncFailureAccount
+            case .other: .settingsSyncFailureOther
+        }
+        return .settingsSyncActivityFailed(syncTime(date), String(localized: reason))
+    }
+}

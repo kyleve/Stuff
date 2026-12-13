@@ -79,6 +79,10 @@ struct SettingsDestinationView: View {
                 )
             case .privacyDiagnostics:
                 PrivacyDiagnosticsSettingsView(privacyPassport: privacyPassport, focus: route.focus)
+            case .cloudSyncStatus:
+                if !isInDemoMode {
+                    CloudSyncStatusDestination(session: session, focus: route.focus)
+                }
             case .updates:
                 if let updates, !isInDemoMode {
                     DevelopmentUpdatesView(model: updates, focus: route.focus)

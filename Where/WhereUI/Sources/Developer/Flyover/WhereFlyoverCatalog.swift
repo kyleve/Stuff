@@ -112,6 +112,7 @@
                 PersonalizationFeaturesView.flyoverData,
                 DataSettingsView.flyoverData,
                 PrivacyDiagnosticsSettingsView.flyoverData,
+                CloudSyncStatusView.flyoverData,
                 DevelopmentUpdatesView.flyoverData,
                 AboutSettingsView.flyoverData,
                 LicenseView.flyoverData,

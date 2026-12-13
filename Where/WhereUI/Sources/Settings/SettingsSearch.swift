@@ -25,6 +25,7 @@ enum SettingsDestination: Hashable, CaseIterable {
     case personalization
     case data
     case privacyDiagnostics
+    case cloudSyncStatus
     case updates
     case about
 
@@ -51,6 +52,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .personalization: String(localized: .settingsExplorePersonalizationRow)
             case .data: String(localized: .settingsDataHeader)
             case .privacyDiagnostics: String(localized: .settingsDiagnosticsTitle)
+            case .cloudSyncStatus: String(localized: .settingsSyncTitle)
             case .updates: String(localized: .updatesTitle)
             case .about: String(localized: .settingsAboutHeader)
         }
@@ -78,6 +80,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .personalization: .paintpaletteFill
             case .data: .externaldriveFill
             case .privacyDiagnostics: .lockShieldFill
+            case .cloudSyncStatus: .icloudFill
             case .updates: .arrowDownCircle
             case .about: .info
         }
@@ -107,6 +110,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .personalization: .purple
             case .data: .teal
             case .privacyDiagnostics: .indigo
+            case .cloudSyncStatus: .blue
             case .updates: .blue
             case .about: .brown
         }
@@ -114,13 +118,11 @@ enum SettingsDestination: Hashable, CaseIterable {
 
     /// Whether the group is offered while the app is running on demo data.
     ///
-    /// The groups that aren't available would reach past the demo and touch the device:
-    /// **data** backs up, restores, erases, and resets, while **appearance**
-    /// includes setting an alternate app icon, which outlives the process. A
-    /// demo leaves no trace, so it doesn't offer the ways to leave one.
+    /// Hidden groups can change the real installation or read information
+    /// outside the demo, such as the user's iCloud account status.
     var isAvailableInDemoMode: Bool {
         switch self {
-            case .data, .appearance, .privacyDiagnostics, .updates: false
+            case .data, .appearance, .privacyDiagnostics, .cloudSyncStatus, .updates: false
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
                  .regions, .alerts, .dataResolution, .year, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .about:
@@ -141,7 +143,7 @@ enum SettingsDestination: Hashable, CaseIterable {
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
                  .alerts, .dataResolution, .appearance, .year, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .data,
-                 .privacyDiagnostics, .updates, .about:
+                 .privacyDiagnostics, .cloudSyncStatus, .updates, .about:
                 false
         }
     }
@@ -181,7 +183,7 @@ enum SettingsListSection: CaseIterable {
                     .personalization,
                     .privacyBackups,
                 ]
-            case .storage: [.data, .privacyDiagnostics]
+            case .storage: [.data, .privacyDiagnostics, .cloudSyncStatus]
             case .updates: [.updates]
             case .about: [.about]
         }
@@ -309,6 +311,7 @@ enum SettingsCatalog {
             + PersonalizationFeaturesView.searchResults
             + DataSettingsView.searchResults
             + PrivacyDiagnosticsSettingsView.searchResults
+            + CloudSyncStatusView.searchResults
             + DevelopmentUpdatesView.searchResults
             + AboutSettingsView.searchResults
 
