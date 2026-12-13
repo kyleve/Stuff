@@ -58,7 +58,8 @@ These indicators have no separate action and remain visible after correction dis
   The update-required screen shows the newer version’s localized reason when available, alongside the update instructions.
   Verification precedes onboarding discovery, import recovery, and scope construction, including headless launches.
   The runtime owns foreground entry and the 60-second foreground poll; CloudKit pushes, remote imports, and Retry also refresh the decision.
-  One outer lockout presentation in `RootView` hides history immediately, stops recording, and tears down the old scope through the launch runner. The registered compatibility gate uses the launch splash while the monitor completes its handle; it owns no second lockout screen.
+  The pulsing launch screen stays mounted while Where checks iCloud. If verification takes a while, the usual “Getting things ready…” caption stays visible as the store opens.
+  If access is blocked, `RootView` replaces the launch or session with the recovery screen. The compatibility monitor stops recording and retires the old scope through the launch runner. If access returns during shutdown, the splash keeps the old history hidden until the scope is gone.
   Recovery passes the compatibility gate and creates one fresh scope. Store openings and real scopes retain their admission domain/epoch, so recovery cannot revive a result from before an account change. The installation's consent and onboarding state remain intact.
   A second lockout also retires a replacement scope while its recovery launch is still draining.
   The [lockout model](../Specifications/CompatibilityLockout/README.md) checks admission and retirement ordering, including this repeated-lockout case.

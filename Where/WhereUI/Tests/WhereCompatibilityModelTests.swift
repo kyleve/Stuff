@@ -534,6 +534,53 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { harness.source.stops > 0 }
     }
 
+    @Test func launchKeepsTheSameSplashThroughCloudVerificationAndStoreOpening() async throws {
+        let verification = CompatibilityWorkHold()
+        let harness = CompatibilityLaunchHarness()
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: harness,
+            transport: LaunchCompatibilityTransport(version: 1, firstRead: verification),
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .undetermined)
+        let launch = Task { await launcher.run() }
+        defer {
+            harness.holdNextOpen = false
+            verification.release()
+            harness.releaseOpen()
+            launch.cancel()
+        }
+        try await waitForAsync { verification.isWaiting }
+        let host = UIHostingController(rootView: RootView(
+            model: model,
+            launcher: launcher,
+            primaryAppIconName: "AppIcon",
+            presentationVisibilityOverride: true,
+        ))
+        try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
+            let foreground = Task { await launcher.enterForeground() }
+            defer { foreground.cancel() }
+            let caption = String(localized: .launchCaptionTitle)
+            try await waitForAsync { HostedAccessibility.isVisible(caption, in: controller.view) }
+            #expect(model.compatibility.isBlocking(model))
+            #expect(harness.opens == 0)
+
+            // A second splash would lose the slow-launch caption when verification finishes.
+            harness.holdNextOpen = true
+            verification.release()
+            try await waitForAsync { harness.isOpening }
+            controller.view.layoutIfNeeded()
+            #expect(HostedAccessibility.isVisible(caption, in: controller.view))
+            harness.releaseOpen()
+            try await waitForAsync { launcher.phase.isReady }
+            await foreground.value
+        }
+        await launch.value
+        await model.shutdownForCompatibility()
+    }
+
     @Test func updateLockoutCanBrowseAppUpdatesWithoutOpeningHistory() async throws {
         let harness = CompatibilityLaunchHarness()
         let model = model(
@@ -543,7 +590,6 @@ struct WhereCompatibilityModelTests {
             transport: LaunchCompatibilityTransport(version: 2),
         )
         let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
-        await model.compatibility.refresh(model: model)
         let host = UIHostingController(rootView: RootView(
             model: model,
             launcher: launcher,
@@ -552,6 +598,9 @@ struct WhereCompatibilityModelTests {
         ))
         try await show(host) { controller in
             controller.view.window?.layer.speed = 1
+            let launch = Task { await launcher.run() }
+            defer { launcher.phase.gateHandle?.fail(CancellationError()); launch.cancel() }
+            try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
             let updatesLabel = String(localized: .updatesTitle)
             let doneLabel = String(localized: .commonDone)
             try await activateButton(updatesLabel, in: controller.view)

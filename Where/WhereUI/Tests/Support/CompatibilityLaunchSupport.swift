@@ -47,6 +47,7 @@ final class CompatibilityPollClock {
 
 actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     var version: DataModelVersion
+    private var firstRead: CompatibilityWorkHold?
     private var rejectsReads = false
     private var currentDomain = DataCompatibilityDomain.cloud(.init(
         containerIdentifier: "iCloud.test",
@@ -55,8 +56,9 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     private nonisolated let stream: AsyncStream<Void>
     private nonisolated let continuation: AsyncStream<Void>.Continuation
 
-    init(version: Int) {
+    init(version: Int, firstRead: CompatibilityWorkHold? = nil) {
         self.version = .init(rawValue: version)
+        self.firstRead = firstRead
         (stream, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -78,6 +80,9 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     }
 
     func read(domain _: DataCompatibilityDomain) async throws -> PersistedDataModelVersion? {
+        let hold = firstRead
+        firstRead = nil
+        await hold?.wait()
         guard !rejectsReads else { throw DataCompatibilityTransportError.invalidRecord }
         return .init(version: version, revision: String(version.rawValue))
     }

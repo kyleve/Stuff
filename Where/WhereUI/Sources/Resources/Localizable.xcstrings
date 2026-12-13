@@ -2471,28 +2471,6 @@
         }
       }
     },
-    "compatibility.checking.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking that this version of Where can use your data."
-          }
-        }
-      }
-    },
-    "compatibility.checking.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking iCloud"
-          }
-        }
-      }
-    },
     "compatibility.openSettings" : {
       "extractionState" : "manual",
       "localizations" : {
