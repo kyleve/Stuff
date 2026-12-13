@@ -34,6 +34,7 @@ class WhereSigningTests(unittest.TestCase):
             prepare(root / "profiles", root / "plan", NOW, TARGETS)
             export = plistlib.loads((root / "plan/ExportOptions.plist").read_bytes())
             self.assertEqual(export["method"], "ad-hoc")
+            self.assertNotIn("iCloudContainerEnvironment", export)
             self.assertEqual(export["signingStyle"], "manual")
             self.assertEqual(len(export["provisioningProfiles"]), 3)
             profiles = json.loads((root / "plan/profiles.json").read_text())

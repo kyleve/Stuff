@@ -3,6 +3,7 @@
     "scheme": "Where Development",
     "configuration": "Debug",
     "product": "Where",
+    "icloud_environment": "Development",
     "required_settings": {
       "WHERE_AUDIENCE": "development"
     },

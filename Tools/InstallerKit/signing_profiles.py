@@ -7,7 +7,12 @@ import json
 from pathlib import Path
 import plistlib
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+from typing import Optional
+import zipfile
 
 
 @dataclass(frozen=True)
@@ -78,7 +83,17 @@ def prepare(
     destination: Path,
     now: datetime,
     targets: tuple[Target, ...],
+    *,
+    icloud_environment: Optional[str] = None,
 ) -> None:
+    # The Debug scheme selects the app identity. During ad hoc export Xcode
+    # can still select Production unless the signing plan specifies a database.
+    options = {}
+    if icloud_environment is not None:
+        if icloud_environment not in ("Development", "Production"):
+            raise ValueError("Invalid iCloud container environment")
+        options["iCloudContainerEnvironment"] = icloud_environment
+
     profiles = []
     device_sets = []
     for target in targets:
@@ -106,6 +121,7 @@ def prepare(
     with (destination / "ExportOptions.plist").open("wb") as output:
         plistlib.dump(
             {
+                **options,
                 "method": "ad-hoc",
                 "destination": "export",
                 "signingStyle": "manual",
@@ -119,6 +135,44 @@ def prepare(
             },
             output,
         )
+
+
+def validate_icloud_environment(ipa: Path, product: str, expected: str) -> None:
+    """Read the exported signature. The profile can allow both environments."""
+    bundle = f"Payload/{product}.app"
+    with zipfile.ZipFile(ipa) as archive, tempfile.TemporaryDirectory() as temp:
+        info_path = f"{bundle}/Info.plist"
+        host_path = f"{bundle}/{product}"
+        names = archive.namelist()
+        if names.count(info_path) != 1 or names.count(host_path) != 1:
+            raise ValueError("Expected one host executable and Info.plist in the IPA")
+        info = plistlib.loads(archive.read(info_path))
+        if info.get("CFBundleExecutable") != product:
+            raise ValueError("Unexpected host executable in the exported IPA")
+        executable = Path(temp) / "host"
+        with archive.open(host_path) as source, executable.open("wb") as output:
+            shutil.copyfileobj(source, output)
+        result = subprocess.run(
+            [
+                "/usr/bin/codesign",
+                "-d",
+                "--entitlements",
+                "-",
+                "--xml",
+                str(executable),
+            ],
+            capture_output=True,
+        )
+    if result.returncode or not result.stdout:
+        raise ValueError("Could not read the exported app’s signed entitlements")
+    entitlements = plistlib.loads(result.stdout)
+    key = "com.apple.developer.icloud-container-environment"
+    if (
+        not isinstance(entitlements, dict)
+        or key not in entitlements
+        or entitlements[key] != expected
+    ):
+        raise ValueError(f"The exported app must use the {expected} iCloud environment")
 
 
 def validate_settings(settings: list, profiles: list, required_settings: dict) -> None:
@@ -168,6 +222,7 @@ def main(argv=None) -> int:
                 args.output,
                 datetime.now(timezone.utc),
                 tuple(Target(**target) for target in descriptor["targets"]),
+                icloud_environment=descriptor.get("icloud_environment"),
             )
         else:
             validate_settings(

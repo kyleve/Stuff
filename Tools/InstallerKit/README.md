@@ -8,6 +8,12 @@ The shared `./signing` command owns Match maintenance and Fastlane archives.
 Local maintenance renews expired certificates and regenerates profiles. Archives only download existing assets.
 Register the scheme, configuration, targets, and profile override keys in `.github/installer-signing-apps.json` in the trusted checkout.
 Bundle identifiers come from generated Xcode settings, not the descriptor.
+Where Dev sets `icloud_environment` to `Development` in that signing registration.
+Ad hoc distribution can otherwise select Production even when building the Debug scheme.
+The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
+Before CircleCI stages the IPA for upload, it checks the host executable’s signed iCloud environment.
+A provisioning profile can authorize both databases, so inspecting the profile alone would miss a wrong export.
+Apps without this setting keep Xcode’s default export behavior.
 See [Where setup](../../Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
 
 The homepage shows only the latest successful `main` build for each app.

@@ -213,6 +213,7 @@ class SigningWorkflowTest < Minitest::Test
       content = Gym::PackageCommandGeneratorXcode7.send(:config_content)
       parsed = CFPropertyList.native_types(CFPropertyList::List.new(data: content).value)
       abort 'wrong export method' unless parsed['method'] == 'ad-hoc'
+      abort 'wrong iCloud environment' unless parsed['iCloudContainerEnvironment'] == 'Development'
       abort 'missing profiles' unless parsed['provisioningProfiles'].length == 3
       abort 'UUID replaced' unless parsed['provisioningProfiles']['example.app.target0'] == '11111111-1111-1111-1111-111111111111'
       abort 'version changed' unless parsed['manageAppVersionAndBuildNumber'] == false
