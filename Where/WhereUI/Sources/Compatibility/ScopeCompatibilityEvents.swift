@@ -4,6 +4,7 @@ import WhereCore
 @MainActor
 protocol ScopeCompatibilityEvents {
     var permitsVersionPublication: Bool { get }
+    var syncsWithICloud: Bool { get }
     var isAdmitted: Bool { get }
     func requireAccess() throws
     func changes() -> AsyncStream<Void>
@@ -14,6 +15,10 @@ struct InstallationCompatibilityEvents: ScopeCompatibilityEvents {
     let services: WhereServices
     let coordinator: DataCompatibilityCoordinator
     let admission: DataCompatibilityAdmission
+    var syncsWithICloud: Bool {
+        admission.domain.usesCloudKit
+    }
+
     var isAdmitted: Bool {
         coordinator.state.admission == admission
     }
@@ -35,6 +40,7 @@ struct InstallationCompatibilityEvents: ScopeCompatibilityEvents {
 
 struct NoopScopeCompatibilityEvents: ScopeCompatibilityEvents {
     let permitsVersionPublication = false
+    let syncsWithICloud = false
     let isAdmitted = true
     func requireAccess() throws {}
     func changes() -> AsyncStream<Void> {

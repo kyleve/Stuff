@@ -3,6 +3,20 @@ import WhereCore
 @testable import WhereUI
 
 struct PrivacyPassportPresentationTests {
+    @Test func localHistoryWithoutReportingOnlyDescribesDeviceStorage() {
+        let configuration = DiagnosticReportingConfiguration(
+            sharesCrashReports: false,
+            sharesSessionReplays: false,
+            remoteLogging: .off,
+        )
+        let local = PrivacyPassportPresentation(
+            configuration: configuration,
+            syncsWithICloud: false,
+        )
+        #expect(local.locationDetail == String(localized: .settingsPrivacyLocationLocal))
+        #expect(local.disclosures == [.noDiagnostics])
+    }
+
     @Test func allOffDisclosesThatNothingIsShared() {
         let presentation =
             PrivacyPassportPresentation(configuration: DiagnosticReportingConfiguration(
@@ -61,19 +75,29 @@ struct PrivacyPassportPresentationTests {
 
     #if DEBUG
         @Test func fullMetadataAddsASeparateWarningAfterLogs() {
-            let presentation =
-                PrivacyPassportPresentation(configuration: DiagnosticReportingConfiguration(
-                    sharesCrashReports: false,
-                    sharesSessionReplays: false,
-                    remoteLogging: .enabled(
-                        minimumLevel: .debug,
-                        exportPolicy: .init(
-                            mode: .diagnostic,
-                            enabledControls: RemoteLoggingConfiguration.personalDataControls,
-                        ),
+            let configuration = DiagnosticReportingConfiguration(
+                sharesCrashReports: false,
+                sharesSessionReplays: false,
+                remoteLogging: .enabled(
+                    minimumLevel: .debug,
+                    exportPolicy: .init(
+                        mode: .diagnostic,
+                        enabledControls: RemoteLoggingConfiguration.personalDataControls,
                     ),
-                ))
+                ),
+            )
+            let presentation = PrivacyPassportPresentation(
+                configuration: configuration,
+                syncsWithICloud: true,
+            )
+            let local = PrivacyPassportPresentation(
+                configuration: configuration,
+                syncsWithICloud: false,
+            )
 
+            #expect(local
+                .locationDetail == String(localized: .settingsPrivacyLocationLocalDiagnostics))
+            #expect(local.disclosures == presentation.disclosures)
             #expect(presentation.disclosures == [
                 .diagnosticLogs(.debug),
                 .fullMetadata,

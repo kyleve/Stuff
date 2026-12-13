@@ -8378,6 +8378,50 @@
         }
       }
     },
+    "settings.data.sync.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "local storage, on this device, cloud storage"
+          }
+        }
+      }
+    },
+    "settings.data.sync.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "settings.data.sync.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "settings.data.sync.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Sync"
+          }
+        }
+      }
+    },
     "settings.demo.exit" : {
       "comment" : "Button that leaves demo mode, discarding the sample data.",
       "extractionState" : "manual",
@@ -11273,6 +11317,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Your location history is stored on your devices and in your private iCloud account. Diagnostic logs can also include locations with your permission."
+          }
+        }
+      }
+    },
+    "settings.privacy.locationLocal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud."
+          }
+        }
+      }
+    },
+    "settings.privacy.locationLocalDiagnostics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud. Diagnostic logs can also include locations with your permission."
           }
         }
       }

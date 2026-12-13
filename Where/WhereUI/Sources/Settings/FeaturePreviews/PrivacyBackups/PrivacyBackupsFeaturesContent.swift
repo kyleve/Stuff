@@ -5,7 +5,7 @@ import WhereCore
 /// Builds gallery rows below the page's reveal and focus scopes so those scopes
 /// store only this small view, rather than the complete concrete row tree.
 struct PrivacyBackupsFeaturesContent: View {
-    let configuration: DiagnosticReportingConfiguration
+    let privacyPassport: PrivacyPassportPresentation
 
     var body: some View {
         FeatureGuideExplanationRow(
@@ -15,7 +15,7 @@ struct PrivacyBackupsFeaturesContent: View {
             item: PrivacyBackupsFeaturesView.Item.privacy,
             order: 1,
         )
-        PrivacyBackupsPassportRow(configuration: configuration)
+        PrivacyBackupsPassportRow(presentation: privacyPassport)
         FeatureGuideExplanationRow(
             title: .settingsExplorePrivacyBackupsExportTitle,
             detail: .settingsExplorePrivacyBackupsExportDetail,
@@ -36,13 +36,13 @@ struct PrivacyBackupsFeaturesContent: View {
 }
 
 private struct PrivacyBackupsPassportRow: View {
-    let configuration: DiagnosticReportingConfiguration
+    let presentation: PrivacyPassportPresentation
 
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
         PrivacyPassportCard(
-            presentation: PrivacyPassportPresentation(configuration: configuration),
+            presentation: presentation,
             disclosureInteraction: .staticContent,
         )
         .frame(maxWidth: stylesheet.featureDiscovery.marketingPanel.maxWidth)
@@ -55,7 +55,10 @@ private struct PrivacyBackupsPassportRow: View {
 #if DEBUG
     #Preview {
         NavigationStack {
-            PrivacyBackupsFeaturesView(configuration: .defaults(isDebugBuild: false), focus: nil)
+            PrivacyBackupsFeaturesView(
+                privacyPassport: .init(configuration: .defaults(isDebugBuild: false)),
+                focus: nil,
+            )
         }
         .whereBroadwayRoot()
     }

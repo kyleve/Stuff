@@ -11,6 +11,25 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    @Test(arguments: [false, true])
+    func sessionSyncModeFollowsTheAdmittedAccount(hasAccount: Bool) async throws {
+        let transport: any DataCompatibilityTransport = if hasAccount {
+            LaunchCompatibilityTransport(version: 2)
+        } else {
+            LocalDataCompatibilityTransport(version: .init(rawValue: 2))
+        }
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+        )
+        let scope = try await model.resolveScope()
+        let session = model.startSession(scope: scope)
+        #expect(session.syncsWithICloud == hasAccount)
+        await model.shutdownForCompatibility()
+    }
+
     @Test func replacedCloudHistoryReturnsToDiscoveryBeforeOpeningAnEmptyPicker() async throws {
         let harness = CompatibilityLaunchHarness()
         let model = model(
@@ -471,7 +490,7 @@ struct WhereCompatibilityModelTests {
         currentVersion: Int,
         context: InstallationRecordingContext,
         harness: CompatibilityLaunchHarness,
-        transport: LaunchCompatibilityTransport,
+        transport: any DataCompatibilityTransport,
         now: @escaping @Sendable () -> Date = { Date() },
     ) -> WhereModel {
         let preferences = makePreferences()

@@ -110,6 +110,13 @@ struct SettingsSearchTests {
         #expect(results.contains { $0.destination == .alerts && $0.focus == SettingsFocus(item) })
     }
 
+    @Test(arguments: ["iCloud", "sync", "local storage"])
+    func storageSearchFocusesTheReadOnlySyncRow(query: String) {
+        #expect(SettingsCatalog.results(matching: query).contains {
+            $0.destination == .data && $0.focus == SettingsFocus(DataSettingsView.Item.cloudSync)
+        })
+    }
+
     @Test func matchesLocationWelcomeVisibilityOnGreetingKeyword() {
         let results = SettingsCatalog.results(matching: "greeting")
 

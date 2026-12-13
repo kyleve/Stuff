@@ -191,7 +191,9 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   and widget examples use its real regions, counts, and dates. Evidence uses
   the latest available attachment, or a labeled example when none is available.
   Sparse reports keep the illustrative Siri copy and empty widget state.
-  Backup and destructive data management share one Data drill-in. Data is
+  **Data** shows whether the current session uses iCloud above the backup and erase controls.
+  The read-only row and privacy card reflect the account admitted when the store opened.
+  An enabled row does not tell you whether a particular upload has finished. Data is
   followed by a persisted **Privacy & Diagnostics** screen for crash reports,
   redacted session replay, remote-log threshold, and a Debug-only personal-data switch.
   This switch grants an explicit set of independent export controls and preserves consumer-defined grants.
