@@ -144,6 +144,7 @@ private struct RuntimeActivityFixture {
                 appGroupIdentifier: "group.com.stuff.where.tests",
                 primaryAppIconName: "AppIcon",
                 isRunningTests: true,
+                distribution: nil,
             ),
         )
     }

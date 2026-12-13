@@ -26,7 +26,8 @@ App Group, display name, primary icon, configuration, and the matching
 `WHERE_DEVELOPMENT` / `WHERE_BETA` / `WHERE_APP_STORE` compiler condition in
 that one descriptor. These custom conditions belong only to the app, widget,
 and share-extension targets; package targets receive audience-dependent values
-by injection. Development uses its own bundle family and local-only store;
+by injection. Development has its own bundle family and App Group. Local builds default
+to local storage. InstallerKit publications sync with Development CloudKit.
 Beta and App Store share the production bundle family and CloudKit store.
 
 ### Version and build metadata

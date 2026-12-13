@@ -122,7 +122,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         preferences: WherePreferences,
     ) -> UpdateModel? {
         guard buildEnvironment.audience == .development, !buildEnvironment.isRunningTests,
-              let installed = BuildInfo.current(bundle: .main).distribution else { return nil }
+              let installed = buildEnvironment.distribution else { return nil }
         let client = UpdateClient(session: URLSession(configuration: .ephemeral))
         return UpdateModel(service: UpdateService(
             installed: installed,

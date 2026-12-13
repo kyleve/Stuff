@@ -84,10 +84,11 @@ layering, and the domain rules this target merely starts up.
   container (`iCloud.com.stuff.where`), Push Notifications entitlement, and
   remote-notification background mode together in `Apps/Project.swift`; widgets and
   the share extension stay App Group-only and never open a CloudKit container.
-- **Choose the regular runtime's store explicitly.** Beta and App Store use
-  `.cloudKit`; Development uses `.localOnly` unless built with
-  `WHERE_CLOUDKIT_VALIDATION` (`./Where/install --cloudkit`); the choice must
-  survive every process relaunch.
+- **Choose the store from the installed build on every launch.** A local
+  Development build can browse updates too. Only a validated InstallerKit
+  publication or an explicit `./Where/install --cloudkit` validation build
+  enables Development sync. Beta and App Store always use CloudKit.
+  Keep hosted tests in memory. Guard: `WhereBuildEnvironmentTests`.
 - **Nothing here may assume the user has a store.** `didFinishLaunching` starts
   the ambient log sources and drives the launch. Anything wanting the user's
   data waits for `.ready` and checks what it got. The Spotlight indexing after

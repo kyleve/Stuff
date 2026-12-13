@@ -18,7 +18,7 @@ The December 14 stack update connected this plan to the [merged rollout checklis
 
 The [rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) owns the device trial. Before deleting the only installation with history, let pending GPS fixes save, keep the original export outside the app and test a restore from a copy in an isolated local-only store. Reopen it and check the saved history.
 
-Use [onboarding Replace](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) once on a fresh, local-only A. Check the restored history and confirm that recording is On with Always location access. That lets A publish the account version. Install the matching CloudKit-enabled Development build over A’s existing installation so it keeps the same App Group store. Verify the upload before starting B on the same iCloud account. B never imports the ZIP and can leave recording off.
+Use [onboarding Replace](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) once on a fresh, local-only A installed from Xcode or with `./Where/install`. Check the restored history and confirm that recording is On with Always location access. That lets A publish the account version. Install the matching [InstallerKit download](../../Where/DISTRIBUTION.md) over A’s existing installation so it keeps the same App Group store. Verify the upload before starting B on the same iCloud account. B never imports the ZIP and can leave recording off.
 
 Rehearse two changes on matching signed builds with disposable data.
 

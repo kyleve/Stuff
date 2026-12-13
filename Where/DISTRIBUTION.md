@@ -23,9 +23,14 @@ The retired page remains at the same URL and links to available builds.
 Historical release assets remain publicly downloadable. Retirement does not revoke a downloaded app or an old cached manifest.
 
 All channels install **Where Dev**, with compiler optimizations and developer tools enabled.
-They use the Development identity from [Project.swift](../Apps/Project.swift), with its local store.
+Published builds use the Development identity from [Project.swift](../Apps/Project.swift)
+and sync with the Development environment of `iCloud.com.stuff.where`.
 Installing another channel replaces Where Dev and keeps that app's data.
-Branches do not install side by side.
+All main and PR downloads for the same iCloud account share this history.
+
+A regular Xcode Development build or `./Where/install` keeps data local by default.
+Before installing a download over it, back up any history you want to keep.
+The download can sync the existing store, including changes made while running locally.
 Where Beta and the App Store app keep their separate identity and store.
 
 ## One-time setup
@@ -53,7 +58,7 @@ The provisioning profile inside the IPA includes those device identifiers.
 
    Associate all three IDs with `group.com.stuff.where.development`.
    Associate the host app with the CloudKit container `iCloud.com.stuff.where`.
-   Include these capabilities even though Development uses the local store.
+   The host profile must permit the Development iCloud environment for ad hoc exports.
    Register at least one iPhone or iPad in the Apple Developer portal.
 3. Create an App Store Connect **Team API key** with access to Certificates, Identifiers & Profiles.
    Individual API keys cannot manage provisioning.

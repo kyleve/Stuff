@@ -78,7 +78,7 @@ Test processes, Beta, and App Store builds have no update model.
 
 The target is declared once in [`Apps/Project.swift`](../../Apps/Project.swift), with
 three audience schemes: **Where Development** (`Debug`, isolated bundle/App
-Group, local-only data), **Where Beta** (`Beta`, production identity and
+Group, local storage or Development CloudKit), **Where Beta** (`Beta`, production identity and
 CloudKit), and **Where App Store** (`Release`, production identity and
 CloudKit). The manifest injects audience values into the app and extensions;
 only those host targets receive the matching `WHERE_*` compiler condition.
@@ -91,7 +91,10 @@ report the build/install/launch plan without performing it.
 ## CloudKit rollout and device validation
 
 The regular runtime verifies a separate compatibility record before opening SwiftData.
-Every build injects a transport and receipt store into the same coordinator. Development uses a local transport; the cloud-capable transport also uses local mode when CloudKit confirms no account. Restricted or unavailable account states do not grant local access. The host build environment resolves compiler flags once, and the runtime retains its configured storage policy. Bootstrap applies the verified domain before opening the container. Demo is subject to the same lockout screen; its simulated permission/recording and removal events never advance or invalidate real CloudKit metadata. The regular runtime creates one compatibility coordinator and one installation location owner and injects both into the model and real bootstrap.
+The app reads its audience and signed InstallerKit identity once at launch. The runtime uses that decision for both the compatibility check and the store. A local-only build uses a local transport. A cloud build can open a local store if CloudKit confirms there is no account. A restricted or unavailable account keeps the store closed.
+
+The model and real bootstrap share one compatibility coordinator and one installation location owner. Bootstrap applies the verified domain before opening the container. Demo follows the same lockout rules. Simulated permissions, recording and removals cannot change CloudKit metadata.
+
 The control record uses the private `WhereStoreCompatibility` zone and record type, with `requiredVersion` (Int64) and `accountID` (String).
 Advancing past version 1 writes the localized explanation to the optional `changeReason` (Bytes) field. Readers also accept records that omit it.
 Its `where-store-compatibility` zone subscription requests silent notifications. Notifications are advisory; foreground polling also refreshes the decision.
@@ -127,17 +130,24 @@ The app target owns `iCloud.com.stuff.where`, the Push Notifications
 entitlement, and the remote-notification background mode. Widgets and the share
 extension intentionally have only the App Group entitlement: they write/read
 local shared artifacts, while the app's single SwiftData container owns
-CloudKit mirroring. Development uses `.localOnly`; exercise sync with
-`./Where/install --cloudkit`, which keeps the isolated Development bundle and
-App Group while selecting `.cloudKit`. Beta and App Store always select
-`.cloudKit` with the production App Group. The installer compiles the
-validation choice into that Development app, so manual, background, and
-CloudKit-push relaunches keep using CloudKit until another build is installed
-without `--cloudkit`.
+CloudKit mirroring.
+
+| Installed build | Storage |
+| --- | --- |
+| Xcode Development, `./Where/install`, or a local archive | Local by default, even when App Updates can browse published builds |
+| InstallerKit Where Dev download from main or a PR | Development CloudKit, using the same Development App Group as the local build |
+| Explicit `./Where/install --cloudkit` validation build | CloudKit with the environment selected by signing |
+| Beta or App Store | CloudKit with the production App Group |
+| Hosted tests | In memory |
+
+Switching from a local installation to an [InstallerKit download](../DISTRIBUTION.md)
+keeps the existing store. Its contents can sync as soon as Where opens it.
+Returning to a local build leaves any previously uploaded data in iCloud.
+The installed build determines storage on every launch, including a background wake.
 
 Before shipping a schema change:
 
-1. Run `./Where/install --cloudkit` (or install a Release build) against the Development CloudKit environment and open the store so SwiftData initializes the additive schema.
+1. Install a Where Dev download or use `./Where/install --cloudkit` with Development signing and open the store so SwiftData initializes the additive schema.
 2. Inspect the new fields/record types in CloudKit Console, then deploy that schema to Production before distributing the build.
 3. On two devices signed into the same iCloud account, open Settings → Devices and verify both generic hardware profiles arrive.
    Rename one and verify the nickname syncs.
