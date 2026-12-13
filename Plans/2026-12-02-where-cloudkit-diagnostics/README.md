@@ -70,9 +70,9 @@ On December 2 the owner added the regular Settings page, specified its placement
 
 ## How this fits with the other sync plans
 
-The onboarding work decides when it is safe to let a new phone continue setup and how Save applies only the user’s edits. It can share the test that identifies the open store. A log entry, or a gap in the log, must never decide whether setup can continue (X-03). [Onboarding and shared edits](https://github.com/kyleve/Stuff/pull/627)
+For the [first rollout](https://github.com/kyleve/Stuff/pull/718), A restores a backup and uploads its history. B waits for an import into its own store, reads the saved choices and skips region setup when it finds them. Both plans can use the same test to identify the store. A log entry, or a gap in the log, must never decide whether setup can continue (X-03). [Onboarding and shared edits](https://github.com/kyleve/Stuff/pull/627)
 
-The two-store tests can replay a particular order of changes and check the saved values. The logs help us see what actually happened when iOS scheduled sync on physical phones. This diagnostics work can land independently of both other plans. [Sync fuzzer](https://github.com/kyleve/Stuff/pull/626)
+The [two-store tests](https://github.com/kyleve/Stuff/pull/626) can replay a particular order of changes and check the saved values. The logs show what iOS reported on each phone. The December 12 rollout decision leaves both tools optional for the first transfer. Compare known days and saved regions on the phones to verify that the history arrived.
 
 ## Planning checkpoint
 
