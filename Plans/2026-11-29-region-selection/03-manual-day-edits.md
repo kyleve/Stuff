@@ -24,9 +24,9 @@ For competing offline edits to the **note**, keep the later original edit in UTC
 
 ## What needs to survive in storage?
 
-Main requires `DayPresence.changedByDeviceID`, but v11 has one author and at most one audit for the day. In the Siri example that leaves no independent place to identify who wrote the note and who added New York. A later region change can also replace the audit without changing the note.
+Each saved manual day has one author in `DayPresence.changedByDeviceID` and at most one audit. The backup keeps those same fields. In the Siri example that leaves no independent place to identify who wrote the note and who added New York. A later region change can also replace the audit without changing the note.
 
-Use that example to find the least extra information required. Preserve known authors and the note’s original edit time through later changes and delivery. Leave an older note’s time unknown if the source provides no evidence. Protect any representation change through compatibility checks and upgrade a copy of the single populated phone’s archive. [Audit model](../../Where/WhereCore/Sources/Journal/ManualEntryAudit.swift) · [v11 authorship](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
+Use that example to find the least extra information required. Preserve known authors and the note’s original edit time through later changes and delivery. Leave an older note’s time unknown if the source provides no evidence. Protect any representation change through compatibility checks and upgrade a copy of the single populated phone’s archive. [Audit model](../../Where/WhereCore/Sources/Journal/ManualEntryAudit.swift) · [Archived authors](../../Where/WhereCore/BACKUP_FORMAT.md#version-11-contents)
 
 ## How to verify the change
 
