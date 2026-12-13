@@ -76,4 +76,4 @@ On iPhone 17 with iOS 27.2, all 162 tests passed. The run included the architect
 ./test --only WhereCoreTests/CloudKitImportReadinessTests --only WhereCoreTests/PrimaryRegionStoreTests --only WhereUITests/WhereLaunchTests --only WhereUITests/WhereCompatibilityModelTests --only WhereCoreTests/WhereServicesTests --only WhereCoreTests/LocationIngestorTests --only WhereUITests/DeveloperOnboardingModelTests
 ```
 
-The next product step is [phase 01](01-safe-onboarding.md), which can use the checked read contract while the signed trial is pending.
+[Phase 01](01-safe-onboarding.md#implementation-and-verification) now uses this result. Resume with the signed check above before trying the flow with personal history.

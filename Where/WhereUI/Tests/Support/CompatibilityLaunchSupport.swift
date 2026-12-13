@@ -225,6 +225,7 @@ final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
 final class CompatibilityLocationSource: LocationSource {
     private let scripted: ScriptedLocationSource
     private(set) var stops = 0
+    var holdNextStop: CompatibilityWorkHold?
     private(set) var permissionRequests = 0
     var nextPermissionDecision: (@MainActor () async -> LocationAuthorizationStatus)?
 
@@ -243,6 +244,9 @@ final class CompatibilityLocationSource: LocationSource {
     func start() async {}
     func stop() async {
         stops += 1
+        let hold = holdNextStop
+        holdNextStop = nil
+        await hold?.wait()
     }
 
     func requestCurrentLocation() async -> CurrentLocationResult {

@@ -388,12 +388,17 @@ journal intent.
   observable coordinator, registered for the launch's
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
-  setup opens with a paged intro and theme selection. The owner picks and styles up to five
-  US and Canadian subdivisions or European countries, then confirms this installation's name and
-  automatic-recording choice. Setup suggests the model name and uses the hardware identifier
+  setup opens with a paged intro and theme selection. Ordinary setup checks for
+  saved region rows before presenting the picker. Any saved row, even a region
+  this build cannot display, skips selection and customization. With an empty
+  history the owner can pick and style up to five regions or continue without
+  making a selection. A failed read or timeout offers Retry. The installation
+  still needs its own name and automatic-recording choice. Setup suggests the model name and uses the hardware identifier
   for unknown models. A custom name can be changed or cleared later in Devices.
-  After compatibility verification, the recording page opens the real store in a dormant state to inspect recent synced advisory
-  status before any services, App Intents, or GPS are active. A phone recommends On only when no
+  After compatibility verification, region and recording discovery share one
+  dormant store. A mirrored store waits for a matching import before either read.
+  If the first recorder must confirm before the account version can advance,
+  setup defers the region check until that local choice and permission review. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
   recommend Off. A restored device can inherit the backed-up onboarding flag but
   not the installation sidecar, so it skips straight to the recording page.
@@ -402,8 +407,10 @@ journal intent.
   straight to guidance about Settings. Otherwise, Continue requests permission.
   The system can defer the Always prompt, so Where waits for a separate tap to
   finish setup or start the restore. Finishing logs in to the real scope. The
-  app promotes that same store into its one real scope — and commits the picks as the tracked-region set +
-  appearances before resolving the gate. The intro also offers **Restore from
+  app promotes that same store into its one real scope. Finish rechecks the
+  account, store and history before saving. First choices are conditional on the
+  list still being empty inside the write transaction. Late arrivals prompt a
+  fresh read. A failed save keeps the draft for Retry. The intro also offers **Restore from
   a backup**, which skips the manual pick/customize steps, verifies this
   installation's recording choice, then opens the store and imports the backup
   after asking whether to **Merge** (recommended, preserving existing data) or

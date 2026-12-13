@@ -84,7 +84,10 @@ one it belongs to rather than to a god-object:
   saved a region in one snapshot. It identifies the open store so Finish can
   reject a decision from a different opening. A saved ID this build cannot
   display still counts. The default California and New York suggestions count
-  only if someone actually saved them.
+  only if someone actually saved them. When the person makes their first
+  choices, `saveInitialPrimaryRegions(_:expectedDataGenerationID:)` checks
+  for saved rows again inside the write transaction. A late arrival or a
+  retried save can then leave the existing list intact.
 - **`WhereDataGeneration`** — the account-wide logical generation that keeps late
   uploads from an offline device from repopulating data after Reset or Replace.
   Each destructive operation appends one immutable node naming every real

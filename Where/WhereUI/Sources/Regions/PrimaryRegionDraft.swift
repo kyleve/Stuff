@@ -90,21 +90,9 @@ public final class PrimaryRegionDraft {
         }
     }
 
-    /// Persist the selection by replacing the primary set with it — one atomic
-    /// transaction (upserts + removals-by-omission). Throws on failure so the
-    /// caller can surface it; no partial success is hidden.
+    /// Settings replaces the primary set in one transaction. Onboarding may only
+    /// add the first choices while the stored list is still empty.
     public func commit(using session: WhereSession) async throws {
-        try await commit(to: session.services)
-    }
-
-    /// Commit against a scope rather than a session, for onboarding — which
-    /// runs at the head of the launch, where the scope it just logged in to
-    /// exists but no session does yet.
-    func commit(using scope: WhereScope) async throws {
-        try await commit(to: scope.services)
-    }
-
-    private func commit(to services: WhereServices) async throws {
-        try await services.setPrimaryRegions(desiredPrimaryRegions)
+        try await session.services.setPrimaryRegions(desiredPrimaryRegions)
     }
 }

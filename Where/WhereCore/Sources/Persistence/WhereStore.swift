@@ -34,6 +34,14 @@ public struct OnboardingRegionState: Sendable, Equatable {
     }
 }
 
+public enum InitialRegionSaveResult: Sendable, Equatable {
+    case saved
+    case alreadyChosen
+}
+
+/// Abort the transaction so an unchanged list sends no local change notification.
+private struct SavedRegionsArrived: Error {}
+
 /// Persistence boundary for the Where feature. Everything that crosses
 /// this protocol is a value type, so callers (the `WhereServices` collaborators)
 /// never see SwiftData, CoreData, or CloudKit internals.
@@ -389,6 +397,34 @@ extension WhereStore {
                 generationID: self.dataGeneration().id,
                 hasSavedRegions: self.hasSavedPrimaryRegions(),
             )
+        }
+    }
+
+    func saveInitialPrimaryRegions(
+        _ regions: [PrimaryRegion],
+        changedBy device: RecordingDeviceID,
+        expectedDataGenerationID: WhereDataGenerationID,
+    ) async throws -> InitialRegionSaveResult {
+        do {
+            try await perform(expectedDataGenerationID: expectedDataGenerationID) {
+                // An import can finish while someone chooses regions. Reading inside
+                // perform also pins this empty result until the pre-save history check.
+                let state = try await self.onboardingRegionState()
+                guard !state.hasSavedRegions else { throw SavedRegionsArrived() }
+                // A previous attempt may have registered this installation. A removal
+                // or reset since then also revokes its authority to author new picks.
+                let policy = try await RecordingDevicePolicyResolver(
+                    store: self,
+                    currentDeviceID: device,
+                ).snapshot()
+                guard policy.currentDeviceResetBarrier == nil,
+                      !policy.removals.contains(where: { $0.deviceID == device })
+                else { throw RecordingPersistenceError.currentDeviceRemoved(device) }
+                try await self.setPrimaryRegions(regions, changedBy: device)
+            }
+            return .saved
+        } catch is SavedRegionsArrived {
+            return .alreadyChosen
         }
     }
 

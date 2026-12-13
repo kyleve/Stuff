@@ -11,6 +11,89 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    @Test func replacedCloudHistoryReturnsToDiscoveryBeforeOpeningAnEmptyPicker() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: harness,
+            transport: LaunchCompatibilityTransport(version: 2),
+        )
+        let initial = try await model.onboardingRegions()
+        let original = try #require(initial)
+        _ = try await model.resolveScope()
+        let store = try #require(harness.stores.first?.store)
+        try await store.perform {
+            _ = try await store.rotateDataGeneration(
+                reason: .accountReset,
+                changedBy: CurrentRecordingDevice.preview.id,
+                at: Date(),
+            )
+        }
+        #expect(try await !model.finishOnboardingRegions(original, choices: []))
+        harness.holdNextOpen = true
+        let retry = Task { try await model.onboardingRegions(rechecking: original) }
+        try await waitForAsync { harness.isOpening }
+        #expect(model.activeScope == nil)
+        harness.releaseOpen()
+        let result = try await retry.value
+        let fresh = try #require(result)
+        #expect(fresh.state.storeID != original.state.storeID)
+        #expect(harness.opens == 2)
+        _ = try await model.resolveScope()
+        #expect(try await !model.finishOnboardingRegions(original, choices: []))
+        await model.shutdownForCompatibility()
+    }
+
+    @Test func revokingAccessCancelsAHeldFirstSelectionBeforeGPSStops() async throws {
+        let transport = LaunchCompatibilityTransport(version: 2)
+        let store = try TestStore()
+        let source = CompatibilityLocationSource()
+        let compatibility = WhereCompatibilityModel(coordinator: DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: LaunchCompatibilityReceipt(),
+            version: .init(rawValue: 2),
+        ))
+        let model = WhereModel.forTesting(
+            services: WhereServices.forTesting(store: store, locationSource: source),
+            preferences: makePreferences(),
+            logSystem: .isolated(),
+            compatibility: compatibility,
+            installationLocation: .init(makeSource: { source }),
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
+        defer { withExtendedLifetime(launcher) {} }
+        let result = try await model.onboardingRegions()
+        let decision = try #require(result)
+        let write = TestStore.OperationGate()
+        await store.gateNextPrimaryRegionsWrite(with: write)
+        let stopping = CompatibilityWorkHold()
+        source.holdNextStop = stopping
+        var cancelled = false
+        model.performOnboarding {
+            do {
+                _ = try await model.finishOnboardingRegions(
+                    decision,
+                    choices: [.init(region: .newYork, appearance: nil, order: 0)],
+                )
+            } catch is CancellationError {
+                cancelled = true
+            } catch {
+                Issue.record(error)
+            }
+        }
+        await write.waitUntilReached()
+        await transport.setVersion(3)
+        await compatibility.refresh(model: model)
+        try await waitForAsync { stopping.isWaiting }
+        await write.release()
+        try await waitForAsync { !model.isCompletingOnboarding }
+        #expect(cancelled)
+        #expect(try await !store.hasSavedPrimaryRegions())
+        stopping.release()
+        try await waitForAsync { model.activeScope == nil }
+    }
+
     @Test func regionReadWaitsForTheFirstRecorderAndReusesItsStore() async throws {
         let harness = CompatibilityLaunchHarness()
         let transport = LaunchCompatibilityTransport(version: 1)

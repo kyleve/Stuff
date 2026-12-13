@@ -489,6 +489,24 @@ public struct WhereServices: WhereShutdownable {
         try await store.onboardingRegionState()
     }
 
+    /// Apply the first choices only while the original history still has no saved regions.
+    /// If iCloud delivered choices in the meantime, discard the draft and read again.
+    public func saveInitialPrimaryRegions(
+        _ regions: [PrimaryRegion],
+        expectedDataGenerationID: WhereDataGenerationID,
+    ) async throws -> InitialRegionSaveResult {
+        guard !regions.isEmpty else { return .saved }
+        let result = try await store.saveInitialPrimaryRegions(
+            regions,
+            changedBy: recording.currentDevice.id,
+            expectedDataGenerationID: expectedDataGenerationID,
+        )
+        if result == .saved {
+            try await reconcilePrimaryRegions()
+        }
+        return result
+    }
+
     /// Replace the user's primary (tracked) regions with `regions` — the
     /// picker/customization commit path. One `perform`, so the whole change
     /// (upserts + removals-by-omission) is a single atomic transaction that
@@ -497,6 +515,10 @@ public struct WhereServices: WhereShutdownable {
         try await store.performInCurrentGeneration {
             try await store.setPrimaryRegions(regions, changedBy: recording.currentDevice.id)
         }
+        try await reconcilePrimaryRegions()
+    }
+
+    private func reconcilePrimaryRegions() async throws {
         if let liveAttribution {
             await liveAttribution.reconcile()
             await regionArrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))

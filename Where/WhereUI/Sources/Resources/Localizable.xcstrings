@@ -5544,6 +5544,39 @@
         }
       }
     },
+    "onboarding.regions.changed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your saved regions or the history on this device changed during setup. Where will check again without replacing your choices."
+          }
+        }
+      }
+    },
+    "onboarding.regions.changed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your history changed"
+          }
+        }
+      }
+    },
+    "onboarding.regions.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checking your saved regions…"
+          }
+        }
+      }
+    },
     "onboarding.regions.heading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5551,6 +5584,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where needs to check for regions you’ve already chosen before you can continue setup."
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t check saved regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your choices are still here. Retry to check whether they were saved."
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t confirm your regions"
           }
         }
       }
