@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -13,7 +14,11 @@ from urllib.request import Request
 import zipfile
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
-from Tools.InstallerKit.installer_apps import load_app, archive_product
+from Tools.InstallerKit.installer_apps import (
+    SIGNING_REGISTRY,
+    load_app,
+    archive_product,
+)
 from Tools.InstallerKit.installer_distribution import (
     Publication,
     is_current,
@@ -21,6 +26,7 @@ from Tools.InstallerKit.installer_distribution import (
 )
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.installer_update_feed import build_id
+from Tools.InstallerKit.signing_profiles import validate_icloud_environment
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,9 @@ def stage(request, output):
     product = archive_product(request.app_id)
     source = output / "export" / f"{product}.ipa"
     request.validate_ipa(source)
+    descriptor = json.loads(SIGNING_REGISTRY.read_text())[request.app_id]
+    if "icloud_environment" in descriptor:
+        validate_icloud_environment(source, product, descriptor["icloud_environment"])
     # Exclusive creation keeps retries from replacing another archive's bytes.
     os.link(source, output / "app.ipa")
 
