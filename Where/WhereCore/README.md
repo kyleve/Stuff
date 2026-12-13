@@ -326,12 +326,15 @@ one it belongs to rather than to a god-object:
 - **Reconcilers** — `ReminderReconciler` (daily logging reminder + app-icon
   badge), `DailySummaryReconciler` (year-to-date recap),
   `DataIssueAlertReconciler` ("issues to resolve").
-- **`WidgetSnapshotPublisher`** — republishes the App Group snapshot the widgets
-  read, with a freshness policy for the independently aggregated data. The production
-  refresher captures its scope's admission and checks it before writing a
-  `PersistedWidgetSnapshot` envelope through `AppGroupDataAccess`. A retired
-  publisher cannot overwrite the recovered scope's payload. Access withdrawal and
-  recovery also request timeline reloads; WidgetKit owns delivery timing.
+- **`WidgetSnapshotPublisher`** asks WidgetKit to read again when Where becomes
+  active. A widget may still show “Open Where” after a temporary verification
+  failure. If the verified App Group file matches a recent publication from
+  today, the app can request a reload without counting the year's days again.
+  Otherwise it rebuilds the snapshot from the store. A failed write leaves the
+  publisher ready to retry on the next activation or GPS sample.
+  The production refresher checks its original scope's admission before writing
+  through `AppGroupDataAccess` so a retired publisher cannot overwrite the new
+  scope's data. WidgetKit decides when to process reload requests.
 - **`WidgetPresentationPublisher`** — atomically writes the device-local `WhereTheme`
   to its own App Group file and reloads WidgetKit without reading or rebuilding widget data.
 - **`BackupCoordinator`** — ZIP export/import via `ZIPFoundation`. Export pins

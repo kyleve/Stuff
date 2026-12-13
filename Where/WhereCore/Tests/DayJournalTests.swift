@@ -121,6 +121,10 @@ struct DayJournalTests {
 
     private actor SpyRefresher: WidgetTimelineRefreshing {
         private(set) var publishCount = 0
+        func reloadIfCurrent(_: WidgetSnapshot) async -> Bool {
+            publishCount > 0
+        }
+
         func publish(_: WidgetSnapshot) async {
             publishCount += 1
         }

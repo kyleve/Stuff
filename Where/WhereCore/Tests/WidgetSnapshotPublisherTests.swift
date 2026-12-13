@@ -16,6 +16,10 @@ struct WidgetSnapshotPublisherTests {
             publishCount += 1
             lastSnapshot = snapshot
         }
+
+        func reloadIfCurrent(_ snapshot: WidgetSnapshot) async -> Bool {
+            lastSnapshot == snapshot
+        }
     }
 
     private static func makePublisher(
@@ -105,7 +109,7 @@ struct WidgetSnapshotPublisherTests {
         #expect(await refresher.lastSnapshot?.totals.isEmpty == true)
     }
 
-    @Test func refreshIfStaleSkipsWhenFresh() async throws {
+    @Test func refreshIfStaleSkipsRebuildingWhenFresh() async throws {
         let now = WhereCoreTestSupport.iso("2026-03-15T12:00:00-07:00")
         let (publisher, _, refresher) = try Self.makePublisher(now: { now })
         await publisher.publish()
