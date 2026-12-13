@@ -484,6 +484,11 @@ public struct WhereServices: WhereShutdownable {
         try await store.primaryRegions()
     }
 
+    /// Recheck setup against the store that the finished scope actually opened.
+    public func onboardingRegionState() async throws -> OnboardingRegionState {
+        try await store.onboardingRegionState()
+    }
+
     /// Replace the user's primary (tracked) regions with `regions` — the
     /// picker/customization commit path. One `perform`, so the whole change
     /// (upserts + removals-by-omission) is a single atomic transaction that

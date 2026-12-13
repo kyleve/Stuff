@@ -249,6 +249,9 @@ public protocol WhereScopeAssembling: WhereShutdownable {
     /// status without constructing services or activating location/App Intents.
     func discoverRecordingDevices() async throws -> [RecordingDevice]
 
+    /// Read the current history without assembling services or applying picker defaults.
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState
+
     /// Open the durable log store the scope's records persist to, or `nil` for
     /// an assembly with no durable logging — previews and tests, which log
     /// through the in-memory pipeline and must leave no sink attached to the
@@ -288,13 +291,25 @@ public final class WhereBootstrap: WhereScopeAssembling {
     private struct PreparedStore {
         let store: SwiftDataStore
         let admission: DataCompatibilityAdmission
+        let readiness: CloudKitImportReadiness?
     }
 
+    @MainActor
     private final class StoreOpening {
         let admission: DataCompatibilityAdmission
         let task: Task<SwiftDataStore, any Error>
-        init(storage: SwiftDataStore.Storage, admission: DataCompatibilityAdmission) {
+        let readiness: CloudKitImportReadiness?
+
+        init(
+            storage: SwiftDataStore.Storage,
+            admission: DataCompatibilityAdmission,
+            discovery: Bool,
+        ) {
             self.admission = admission
+            // SwiftData can finish the first import before the open returns. Observe now
+            // and bind the buffered events to the resulting store before using them.
+            readiness = discovery && storage.usesCloudKit ? CloudKitImportReadiness() : nil
+            readiness?.start()
             task = Task.detached(priority: .userInitiated) {
                 try SwiftDataStore.make(storage: storage)
             }
@@ -355,7 +370,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 "A real scope cannot open before this installation confirms recording.",
             )
             let admission = try compatibility.requireAccess()
-            let store = try await prepareStore()
+            let store = try await prepareStore(discovery: false).store
             try compatibility.requireAccess(admission)
             let services = try await WhereServices.make(
                 store: store,
@@ -402,33 +417,52 @@ public final class WhereBootstrap: WhereScopeAssembling {
     }
 
     public func discoverRecordingDevices() async throws -> [RecordingDevice] {
-        let admission = try compatibility.requireAccess()
-        let storage = storeStorage.admitted(for: admission.domain)
-        let readiness = CloudKitImportReadiness()
-        if storage.usesCloudKit {
-            readiness.start()
-        }
-        let store = try await prepareStore()
-        if storage.usesCloudKit, await readiness.waitForImport() == false {
-            throw CloudKitImportReadiness.Timeout()
-        }
-        try compatibility.requireAccess(admission)
-        return try await store.recordingDevices()
+        let prepared = try await prepareDiscovery()
+        let devices = try await prepared.store.recordingDevices()
+        try checkDiscovery(prepared)
+        return devices
     }
 
-    private func prepareStore() async throws -> SwiftDataStore {
+    public func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        let prepared = try await prepareDiscovery()
+        let regions = try await prepared.store.onboardingRegionState()
+        try checkDiscovery(prepared)
+        return regions
+    }
+
+    private func prepareDiscovery() async throws -> PreparedStore {
+        let prepared = try await prepareStore(discovery: true)
+        try checkDiscovery(prepared)
+        if storeStorage.admitted(for: prepared.admission.domain).usesCloudKit {
+            guard let readiness = prepared.readiness else { throw CancellationError() }
+            try await readiness.waitForImport()
+            try checkDiscovery(prepared)
+        }
+        return prepared
+    }
+
+    private func checkDiscovery(_ prepared: PreparedStore) throws {
+        try Task.checkCancellation()
+        try compatibility.requireAccess(prepared.admission)
+        guard case let .prepared(current) = storeState, current.store === prepared.store else {
+            throw CancellationError()
+        }
+    }
+
+    private func prepareStore(discovery: Bool) async throws -> PreparedStore {
         let admission = try compatibility.requireAccess()
         let opening: StoreOpening
         switch storeState {
             case .retired: throw CancellationError()
             case let .prepared(prepared):
                 try compatibility.requireAccess(prepared.admission)
-                return prepared.store
+                return prepared
             case let .opening(task): opening = task
             case .empty:
                 opening = StoreOpening(
                     storage: storeStorage.admitted(for: admission.domain),
                     admission: admission,
+                    discovery: discovery,
                 )
                 storeState = .opening(opening)
         }
@@ -437,15 +471,22 @@ public final class WhereBootstrap: WhereScopeAssembling {
             try compatibility.requireAccess(opening.admission)
             switch storeState {
                 case let .opening(current) where current === opening:
-                    storeState = .prepared(.init(store: store, admission: opening.admission))
-                    return store
+                    try opening.readiness?.bind(to: store)
+                    let prepared = PreparedStore(
+                        store: store,
+                        admission: opening.admission,
+                        readiness: opening.readiness,
+                    )
+                    storeState = .prepared(prepared)
+                    return prepared
                 case let .prepared(current) where current.store === store:
-                    return store
+                    return current
                 case .empty, .opening, .prepared, .retired:
                     throw CancellationError()
             }
         } catch {
             if case let .opening(current) = storeState, current === opening {
+                opening.readiness?.invalidate()
                 storeState = .empty
             }
             throw error
@@ -455,7 +496,11 @@ public final class WhereBootstrap: WhereScopeAssembling {
     public func shutdown() async {
         let previous = storeState
         storeState = .retired
+        if case let .prepared(prepared) = previous {
+            prepared.readiness?.invalidate()
+        }
         if case let .opening(task) = previous {
+            task.readiness?.invalidate()
             // Opening cannot be interrupted inside SwiftData; discard it after it returns.
             do { _ = try await task.task.value }
             catch { Self.logger.servicesAssemblyFailed(error: .restricted(.errorDetails, error)) }

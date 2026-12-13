@@ -37,6 +37,11 @@ public final class WhereCompatibilityModel {
             guard let self, let model, let launcher else { return }
             let previouslyAllowed = wasAllowed
             wasAllowed = coordinator.state.allowsStore
+            if previouslyAllowed, !wasAllowed {
+                // A pending save checks cancellation before commit. Revoke it now,
+                // since stopping GPS can suspend before teardown drains onboarding.
+                _ = model.cancelPendingOnboarding()
+            }
             if lastPublishedAccess != wasAllowed {
                 lastPublishedAccess = wasAllowed
                 onAccessChanged()

@@ -76,9 +76,8 @@ layering, and the domain rules this target merely starts up.
 - **The regular runtime owns exactly one of each shared thing** — one
   `FileInstallationRecordingContextStore`, one `WhereModel`, one
   `IntentServices`, one launcher. Create them here and inject down, per
-  [Composition](../../.agents/references/swift-conventions.md#composition-create-once-inject-down). The
-  launch's `resolve-scope` step is the process's only store open. It runs
-  *behind* the onboarding gate. This target opens nothing at startup. The
+  [Composition](../../.agents/references/swift-conventions.md#composition-create-once-inject-down). Onboarding discovery
+  and `resolve-scope` share the process's one store opening through `WhereBootstrap`. This target opens nothing at startup. The
   intents stack derives from whatever scope the launch resolves, in the
   `onServicesReady` hook.
 - **Only the app owns the CloudKit capability.** Keep its App Group, CloudKit

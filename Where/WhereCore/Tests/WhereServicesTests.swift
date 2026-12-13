@@ -1855,6 +1855,8 @@ private struct ToggleFailingStoreError: Error {}
 
 /// Injects sample or manual-correction write failures into an in-memory store.
 private actor ToggleFailingStore: WhereStore {
+    nonisolated let openingID = WhereStoreOpeningID()
+
     private let backing: SwiftDataStore
     private let failCorrections: Bool
     private let afterReadingRevisions: (@Sendable () async throws -> Void)?

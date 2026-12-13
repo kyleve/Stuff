@@ -35,6 +35,8 @@ struct RecordingDeviceSaveFailure: Error, Equatable {}
 ///
 /// Everything else forwards to the backing store so reads stay deterministic.
 actor TestStore: WhereStore {
+    nonisolated let openingID = WhereStoreOpeningID()
+
     /// Holds one store read or write at its suspension boundary until the test releases it.
     actor OperationGate {
         private enum State {

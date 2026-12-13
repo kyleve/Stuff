@@ -11,6 +11,57 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    @Test func regionReadWaitsForTheFirstRecorderAndReusesItsStore() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let context = InstallationRecordingContext(
+            currentDevice: InstallationRecordingContext.testing.currentDevice,
+            registeredAt: Date(),
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        let model = model(
+            currentVersion: 2,
+            context: context,
+            harness: harness,
+            transport: transport,
+        )
+        let deferred = try await model.onboardingRegions()
+        #expect(deferred == nil)
+        #expect(harness.opens == 0)
+
+        try model.confirmInitialRecordingChoice(isEnabled: true)
+        let read = try await model.onboardingRegions()
+        let decision = try #require(read)
+        #expect(!decision.hasSavedRows)
+        #expect(await transport.version.rawValue == 2)
+        #expect(model.activeScope == nil)
+        let scope = try await model.resolveScope()
+        #expect(try await scope.services.onboardingRegionState() == decision.state)
+        #expect(harness.opens == 1)
+        await model.shutdownForCompatibility()
+    }
+
+    @Test func lockoutDuringRegionDiscoveryRejectsTheLateRead() async throws {
+        let harness = CompatibilityLaunchHarness()
+        harness.holdNextOpen = true
+        let transport = LaunchCompatibilityTransport(version: 2)
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: harness,
+            transport: transport,
+        )
+        let reader = Task { try await model.onboardingRegions() }
+        try await waitForAsync { harness.isOpening }
+        await transport.setVersion(3)
+        await model.compatibility.refresh(model: model)
+        harness.releaseOpen()
+        await #expect(throws: DataCompatibilityFailure.self) { try await reader.value }
+        #expect(model.activeScope == nil)
+        await model.shutdownForCompatibility()
+    }
+
     @Test func recorderCanObtainPermissionAndPublishBeforeOpeningHistory() async throws {
         let harness = CompatibilityLaunchHarness()
         harness.initialAuthorization = .notDetermined

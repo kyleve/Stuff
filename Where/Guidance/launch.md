@@ -12,8 +12,9 @@
   `WhereServices`, the `WherePreferences` driving it, and the durable log store
   they record into. It is created whole. `WhereSession` is built from one. A
   surface must not read one world's store against another's preferences.
-- **Onboarding may prepare the real store only for recording-authority
-  discovery.** Retain that exact store for scope resolution. Do not construct
+- **Onboarding can read saved-region presence and recording-device status
+  before creating services.** In a mirrored store, both reads wait for a successful
+  import into that store. Retain the same store for scope resolution. Do not construct
   services, expose App Intents, start GPS, or open the log store until the
   user finishes choosing a world.
 - **At most one scope is active and log-routing at a time.** Logging out — a

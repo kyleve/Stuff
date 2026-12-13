@@ -15,12 +15,9 @@ import PeriscopeCore
 /// free of any "is the store open yet?" nil-guarding spread across a
 /// god-object.
 ///
-/// **Nothing is opened until the user asks for it.** The launch parks on the
-/// onboarding gate before any scope exists, so an install the user never
-/// finishes onboarding creates no store file. Independent compatibility metadata can use CloudKit;
-/// the
-/// real scope is built the moment they choose to use the app for real (see
-/// ``resolveScope()``).
+/// Launch parks at the onboarding gate before any scope exists. After the
+/// intro, setup may open the store to check saved regions and recording devices.
+/// Only ``resolveScope()`` builds services over that store.
 @MainActor
 @Observable
 public final class WhereModel {
@@ -216,6 +213,37 @@ public final class WhereModel {
     /// this false even when `hasOnboarded` arrived in the backup.
     public var hasConfirmedRecordingChoice: Bool {
         installationRecordingContext.automaticRecordingEnabled != nil
+    }
+
+    /// A new account may need a local recorder to publish its version before
+    /// the first store can open. Only that case may defer the read until consent.
+    func onboardingRegions() async throws -> OnboardingRegionDecision? {
+        await compatibility.refresh(model: self)
+        try Task.checkCancellation()
+        if case .blocked(.recordingDeviceRequired) = compatibility.coordinator.state,
+           permitsRecordingChoice
+        {
+            return nil
+        }
+        let admission = try compatibility.coordinator.requireAccess()
+        if case .locked = startupState {
+            startupState = .preparing(makeBootstrap(installationContextStore))
+        }
+        let state: OnboardingRegionState
+        if let bootstrap = startupState.bootstrap {
+            state = try await bootstrap.discoverOnboardingRegions()
+        } else if let scope = activeScope {
+            // A failed first save can return to setup after the scope was built.
+            try scope.compatibilityEvents.requireAccess()
+            state = try await scope.services.onboardingRegionState()
+            guard scope === activeScope else { throw CancellationError() }
+            try scope.compatibilityEvents.requireAccess()
+        } else {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
+        try compatibility.coordinator.requireAccess(admission)
+        return OnboardingRegionDecision(admission: admission, state: state)
     }
 
     /// Derive an advisory local default from synced device status while the app remains logged out.
@@ -880,6 +908,10 @@ public final class WhereModel {
 
         func makeServices() async throws -> WhereServices {
             services
+        }
+
+        func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+            try await services.onboardingRegionState()
         }
 
         func discoverRecordingDevices() async throws -> [RecordingDevice] {

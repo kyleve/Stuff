@@ -8,7 +8,7 @@ For this rollout, **skip region setup when B finds saved choices**. B still need
 
 ## Planning checkpoint
 
-On December 12, 2026 the owner confirmed the local-only starting point and chose the simpler rollout. [Phase 00](00-verify-setup-decision.md) is ready to establish which import belongs to Where. Use that evidence to refine [phase 01](01-safe-onboarding.md), the only other change needed here before the first personal trial. The remaining phases are outlines for later editing. Implementation and installation await a separate request.
+On December 12 the owner requested implementation of [00](00-verify-setup-decision.md) and [01](01-safe-onboarding.md) after reviewing [#627](https://github.com/kyleve/Stuff/pull/627) at `18cd5849a`. The implementation branch is `codex/where-onboarding-join`. The lead owns integration, launch checks and publication. The import observer, region store and onboarding flow are separate work assignments in the same checkout. Verify the changes with isolated stores and the simulator. Keep the signed two-phone checks separate from these results. Later outlines stay out of scope.
 
 The December 14 stack update connected this plan to the [merged rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md). It also accounts for [linked travel days](https://github.com/kyleve/Stuff/pull/717) in [phase 05](05-planned-stay-edits.md). The first two phases still define the scope of setup.
 

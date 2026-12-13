@@ -163,7 +163,7 @@ final class CompatibilityLaunchHarness {
         return source
     }
 
-    func services(context: InstallationRecordingContext) async throws -> WhereServices {
+    func openStore() async throws -> SwiftDataStore {
         opens += 1
         let store = try SwiftDataStore.inMemory()
         stores.append(StoreReference(store))
@@ -171,21 +171,43 @@ final class CompatibilityLaunchHarness {
             holdNextOpen = false
             await withCheckedContinuation { opening = $0 }
         }
-        return WhereServices.forTesting(
-            store: store,
-            locationSource: source,
-            installationContext: context,
-        )
+        return store
     }
 }
 
 @MainActor
-struct CompatibilityLaunchBootstrap: WhereScopeAssembling {
+final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
     let harness: CompatibilityLaunchHarness
     let context: any InstallationRecordingContextStoring
+    private var prepared: SwiftDataStore?
+
+    init(harness: CompatibilityLaunchHarness, context: any InstallationRecordingContextStoring) {
+        self.harness = harness
+        self.context = context
+    }
+
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        if let prepared {
+            return try await prepared.onboardingRegionState()
+        }
+        let store = try await harness.openStore()
+        prepared = store
+        return try await store.onboardingRegionState()
+    }
+
     func makeServices() async throws -> WhereServices {
-        try await harness
-            .services(context: context.resolve())
+        let store: SwiftDataStore
+        if let prepared {
+            store = prepared
+            self.prepared = nil
+        } else {
+            store = try await harness.openStore()
+        }
+        return try WhereServices.forTesting(
+            store: store,
+            locationSource: harness.source,
+            installationContext: context.resolve(),
+        )
     }
 
     func discoverRecordingDevices() async throws -> [RecordingDevice] {

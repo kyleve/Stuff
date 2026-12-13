@@ -1,5 +1,6 @@
 import Foundation
 import RegionKit
+import SwiftData
 import Testing
 @testable import WhereCore
 
@@ -20,6 +21,10 @@ struct PrimaryRegionStoreTests {
         #expect(primary.allSatisfy { $0.appearance == nil })
         #expect(primary.allSatisfy { $0.changedByDeviceID == nil })
         #expect(try await store.persistedPrimaryRegions().isEmpty)
+        let state = try await store.onboardingRegionState()
+        #expect(!state.hasSavedRegions)
+        #expect(state.storeID == store.openingID)
+        #expect(state.generationID == .initial)
         // Order is dense and canonical (0..<n) so the customization step has a
         // stable sequence.
         #expect(primary.map(\.order) == Array(0 ..< primary.count))
@@ -29,6 +34,62 @@ struct PrimaryRegionStoreTests {
         -> PrimaryRegion
     {
         PrimaryRegion(region: region, appearance: appearance, order: order)
+    }
+
+    @Test func onboardingDistinguishesSavedDefaultsFromDisplayDefaults() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let defaults = try await store.primaryRegions()
+        try await store.perform {
+            try await store.setPrimaryRegions(defaults, changedBy: WhereCoreTestSupport.authorID)
+        }
+        #expect(try await store.onboardingRegionState().hasSavedRegions)
+
+        let replacement = try await store.perform {
+            try await store.rotateDataGeneration(
+                reason: .backupReplace,
+                changedBy: WhereCoreTestSupport.authorID,
+                at: Date(timeIntervalSinceReferenceDate: 1),
+            )
+        }
+        let state = try await store.onboardingRegionState()
+        #expect(state.generationID == replacement.id)
+        #expect(!state.hasSavedRegions)
+    }
+
+    @Test func onboardingRecognizesAnUnfamiliarChoiceWithoutRewritingIt() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let context = ModelContext(container)
+        context.insert(SDTrackedRegion(
+            regionID: "unfamiliar",
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        try context.save()
+        #expect(try await store.persistedPrimaryRegions().isEmpty)
+        #expect(try await store.onboardingRegionState().hasSavedRegions)
+        let reader = ModelContext(container)
+        let rows = try reader.fetch(FetchDescriptor<SDTrackedRegion>())
+        #expect(rows.map(\.regionID) == ["unfamiliar"])
+        #expect(rows.first?.changedByDeviceID == WhereCoreTestSupport.authorID.rawValue)
+    }
+
+    @Test func onboardingRejectsMissingAuthorshipEvenAfterAValidRow() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let context = ModelContext(container)
+        context.insert(SDTrackedRegion(
+            regionID: Region.france.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        let invalid = SDTrackedRegion()
+        invalid.regionID = Region.newYork.rawValue
+        context.insert(invalid)
+        try context.save()
+        await #expect(throws: ActionAttributionError.missingAuthor) {
+            try await store.onboardingRegionState()
+        }
     }
 
     @Test func replacePersistsAppearanceAndOrder() async throws {

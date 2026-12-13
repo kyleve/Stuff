@@ -9,6 +9,31 @@ public enum ActionAttributionError: Error, Equatable, Sendable {
     case conflictingEvidenceAuthor(UUID)
 }
 
+/// A replacement store may reuse the previous store’s address while a picker is open.
+public struct WhereStoreOpeningID: Sendable, Hashable {
+    let value = UUID()
+
+    public init() {}
+}
+
+/// The picker decision belongs to one open store and one history within it.
+/// Two fresh stores can have the same initial generation.
+public struct OnboardingRegionState: Sendable, Equatable {
+    public let storeID: WhereStoreOpeningID
+    public let generationID: WhereDataGenerationID
+    public let hasSavedRegions: Bool
+
+    public init(
+        storeID: WhereStoreOpeningID,
+        generationID: WhereDataGenerationID,
+        hasSavedRegions: Bool,
+    ) {
+        self.storeID = storeID
+        self.generationID = generationID
+        self.hasSavedRegions = hasSavedRegions
+    }
+}
+
 /// Persistence boundary for the Where feature. Everything that crosses
 /// this protocol is a value type, so callers (the `WhereServices` collaborators)
 /// never see SwiftData, CoreData, or CloudKit internals.
@@ -24,6 +49,8 @@ public enum ActionAttributionError: Error, Equatable, Sendable {
 /// production `SwiftDataStore` implementation traps with a
 /// `preconditionFailure` if a mutation is called outside `perform`.
 public protocol WhereStore: Sendable {
+    var openingID: WhereStoreOpeningID { get }
+
     /// Run `block` inside a write transaction. On outermost success
     /// the staged writes are committed atomically; on outermost throw
     /// the entire transaction is rolled back (no partial writes
@@ -260,6 +287,9 @@ public protocol WhereStore: Sendable {
     /// Only choices the user actually saved. An untouched store has no rows.
     func persistedPrimaryRegions() async throws -> [PrimaryRegion]
 
+    /// Count unfamiliar IDs as saved choices even when this build cannot display them.
+    func hasSavedPrimaryRegions() async throws -> Bool
+
     /// Add (`tracked == true`) or remove (`false`) a single tracked region.
     /// Per-region so two devices adding different regions
     /// both survive a sync. Must run inside `perform { ... }`.
@@ -346,6 +376,20 @@ extension WhereStore {
 
     public func persistedPrimaryRegions() async throws -> [PrimaryRegion] {
         try await primaryRegions().filter { $0.changedByDeviceID != nil }
+    }
+
+    public func hasSavedPrimaryRegions() async throws -> Bool {
+        try await !persistedPrimaryRegions().isEmpty
+    }
+
+    public func onboardingRegionState() async throws -> OnboardingRegionState {
+        try await readSnapshot {
+            try await OnboardingRegionState(
+                storeID: self.openingID,
+                generationID: self.dataGeneration().id,
+                hasSavedRegions: self.hasSavedPrimaryRegions(),
+            )
+        }
     }
 
     /// Stamp just the choices this edit changes, preserving other devices' authors.
