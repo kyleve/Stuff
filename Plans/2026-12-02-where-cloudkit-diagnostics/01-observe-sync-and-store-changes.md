@@ -22,7 +22,7 @@ If we can’t establish the match, record what failed and leave Where’s CloudK
 
 ### Keep watching while the store is open
 
-Where already listens for an import during discovery. That listener answers a one-time startup question and stops after success or timeout. An upload later in the day would pass unnoticed. [Current readiness observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift)
+[Phase 03](03-settings-sync-status.md) extends the observer introduced for onboarding in [#720](https://github.com/kyleve/Stuff/pull/720). It keeps the latest attempt in each direction for the lifetime of the open store. Developer Logs needs the individual transitions, including earlier attempts that the Settings page no longer shows. Use that same observer and confirm its match on a signed phone before attributing operations to Where.
 
 Tie ongoing observation to the lifetime of the store Where opens at launch. Opening the viewer should read the observations already available. Closing it should leave collection running. Reuse the open store throughout. Demo data, a local-only store and a store Where refuses to open cannot produce a successful iCloud status for this session. [Launch and store setup](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift)
 
@@ -71,7 +71,7 @@ Keep the log database outside this observation. Writing an entry to the log must
 
 Publish two typed Where log events, one for CloudKit activity and one for local history summaries. Periscope groups events by named scopes. Put both under a common Where sync scope, linking an existing owner’s scope where needed. That lets the standard viewer find both with one query. [WhereLog](../../Where/WhereCore/Sources/Logging/WhereLog.swift) · [Logging contract](../../Where/Guidance/logging.md)
 
-Enable this phase’s extra observation, counting and logging only for the intended Development diagnostics configuration. Keep the code that identifies a store and interprets a CloudKit event usable on its own. Later, Settings will need those results on shipping builds even when detailed logging is off. [Settings plan](03-settings-sync-status.md)
+Enable this phase’s extra observation, counting and logging only for the intended Development diagnostics configuration. Keep the code that identifies a store and interprets a CloudKit event usable on its own. Settings needs those results on shipping builds even when detailed logging is off. [Settings plan](03-settings-sync-status.md)
 
 Use Periscope’s existing on-device storage, retention and forwarding rules. Limit the new fields to the operation, timing, outcome, model labels, counts, writer category and classified diagnostics needed here. Omit coordinates, notes, record contents and arbitrary error metadata. [Where’s log setup](../../Where/WhereUI/Sources/Model/WhereScope.swift) · [Retention](../../Where/WhereUI/Sources/Launch/LogHistoryPruner.swift) · [Field permissions](../../Shared/Periscope/PeriscopeCore/AGENTS.md)
 

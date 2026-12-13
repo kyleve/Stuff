@@ -4,7 +4,7 @@ Imagine correcting Friday’s entry from New York to Ontario on one phone. A few
 
 This plan gives Where two ways to investigate.
 
-- In **Settings → iCloud Sync Status**, anyone can check whether Where is using iCloud and see the last download and upload this device observed. The new row sits immediately below **Privacy & Diagnostics**. [Settings outline](03-settings-sync-status.md) · [STU-362](https://linear.app/kve/issue/STU-362)
+- In **Settings → iCloud Sync Status**, anyone can check whether Where is using iCloud and see the last download and upload this device observed. The new row sits immediately below **Privacy & Diagnostics**. [Settings plan](03-settings-sync-status.md) · [STU-362](https://linear.app/kve/issue/STU-362)
 - In a Development build, **Developer → Logs → CloudKit Sync** will show individual attempts alongside a count of the records that changed locally. During the two-phone trial we can export the timeline from each phone and compare them. [Developer Logs outline](02-focus-and-export.md) · [STU-361](https://linear.app/kve/issue/STU-361)
 
 Both views describe what happened on the device you’re holding. That distinction matters when you want to know whether a specific edit arrived.
@@ -66,7 +66,7 @@ For the first trial we’ll label those gaps. They don’t block collecting subs
 
 ### What belongs in Settings? (Q-04, closed)
 
-On December 2 the owner added the regular Settings page, specified its placement and supplied Ivory’s Sync Status screen as a visual reference. We’ll borrow its account section and separate rows for each direction. Where can report transfers for the store as a whole. Per-record times, confirmation that another phone received a change and a “Sync now” action are outside this read-only page (X-04). [Settings outline](03-settings-sync-status.md)
+On December 2 the owner added the regular Settings page, specified its placement and supplied Ivory’s Sync Status screen as a visual reference. We’ll borrow its account section and separate rows for each direction. Where can report transfers for the store as a whole. Per-record times, confirmation that another phone received a change and a “Sync now” action are outside this read-only page (X-04). [Settings plan](03-settings-sync-status.md)
 
 ## How this fits with the other sync plans
 
@@ -80,6 +80,12 @@ On December 2, 2026 we reviewed the developer and Settings paths against main at
 
 On December 9 we checked the plan again after bringing in main. Backup v12 preserves the same device IDs, so the distinction between the original editor and the local transaction writer still holds.
 
-[Phase 01](01-observe-sync-and-store-changes.md) is ready. Once implementation is requested, start by matching a CloudKit event to Where’s open store on a signed device. That mapping, the cost of counting changes and the two-phone trial still need runtime evidence.
+On December 12 the owner asked for [Settings](03-settings-sync-status.md) next. [PR #720](https://github.com/kyleve/Stuff/pull/720) now matches imports to an open SwiftData store for onboarding. Settings can use that work before [phase 01](01-observe-sync-and-store-changes.md) adds log entries and record counts. We have yet to compare a real event on a signed phone.
 
-Phases 02 and 03 are outlines. Refine the viewer once both kinds of entry appear in Logs. Refine Settings once we know whether we can identify the store reliably. Either outline can advance first when its evidence is available.
+[PR #723](https://github.com/kyleve/Stuff/pull/723) implements phase 03 on `codex/where-icloud-sync-status` above #720. The lead integrated the observation and navigation work from the same checkout, verified the page and opened the draft. [The signed-phone check](03-settings-sync-status.md#resume-point) remains with the owner.
+
+[Phase 01](01-observe-sync-and-store-changes.md) remains ready for separate work. [Phase 02](02-focus-and-export.md) stays an outline until both kinds of entries appear in Logs.
+
+### Phase 03 review on December 12
+
+The independent readability pass found that the dependency obscured the user experience and the relaunch wording suggested a saved history. The revised example leads with Friday and explains why activity can disappear. The independent technical pass against `041028a65` found that a single latest result could lose a successful onboarding import. The steps now keep readiness separate, cover the detail screen and Flyover, and leave account changes to the compatibility gate. The lead rechecked the route, startup and test boundaries against [STU-362](https://linear.app/kve/issue/STU-362). The page only reads observations. It changes no write or admission protocol. Both reviews cleared implementation. The December 13 check at 04:09 UTC found no conversation, review or inline comments on #637 at `31856bffd`.
