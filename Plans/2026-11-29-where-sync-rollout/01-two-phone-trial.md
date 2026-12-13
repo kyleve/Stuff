@@ -1,65 +1,53 @@
-# 01. Check a signed build before connecting the second phone
+# 01. Restore on A, then join from B
 
-**Status** `blocked` for personal history · **Depends on** [onboarding phases 00–02](https://github.com/kyleve/Stuff/pull/627) · [Rollout assessment and scope](README.md#scope-and-decisions)
+**Status** `blocked` for personal history · **Depends on** [onboarding phases 00 and 01](https://github.com/kyleve/Stuff/pull/627) · [Rollout scope](README.md#scope-and-decisions)
 
-Only your first phone has Where. Rehearse the switch using two disposable installations, Test A and Test B, before connecting the second personal phone. The build has to show that setup preserves A’s choices and both devices receive the expected history. Today setup can delete a region the user never intended to remove. [Why onboarding comes first](README.md#what-needs-to-land-first)
+Only phone A has your Where history. Where has only run locally, so there’s no second history to reconcile. Restore the backup once, on A. When A has uploaded the restored history, B can join the same account without choosing regions again.
 
-Apple schedules imports and exports through system services after the local save. Only a signed trial can show how that plays out on the two devices. Record the revision, starting state, order of actions and observations on each phone. A timed-out import is inconclusive. [Device guide](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) · [Apple TN3163](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer)
+## Before using personal history
 
-## Rehearse with disposable data
+Check the [two onboarding changes](README.md#what-needs-to-land-first) on signed Development builds with disposable data. Give the test backup New York, Ontario and a known day. Today, picking just New York on B can delete Ontario on A, even with B’s recording turned off. Rehearse the sequence below with a separate test account and installations, keeping the original phone’s data out of the rehearsal.
 
-Leave the original installation on the personal phone untouched. Give Test A synthetic history and start Test B fresh. Use a separate, disposable iCloud account shared by the test installations. Check both local stores and the account before enabling sync so personal history cannot be uploaded to the test account.
+- Confirm B can reopen setup while A is idle. A failed read, an unmatched import or a timeout must never turn into a request to recreate missing choices. Check Retry after a failure or timeout.
+- With saved regions, verify B skips the picker and makes zero region writes through Finish. Observe the [region write path](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) directly. Seeing the same list afterward could hide a redundant write.
+- With a genuinely empty selection, check the ordinary picker still works. Continuing without choosing anything must leave the stored selection empty.
 
-Reset and backup Replace start a new generation, the set of records Where considers current across the account. Even an experiment with one synthetic row can hide other history in that account. The Development App Group only isolates local storage.
+## 1. Verify the backup before removing the old installation
 
-Use matching signed Development builds for the ordinary trial. Before installing, check the device, account, local data, build revision, Development container, App Group and data version. When the test calls for switching a phone to iCloud, run `./Where/install --cloudkit --no-launch --device <device>` from the repository root. The [installer](../../Where/install) skips its automatic launch, but the build will still use iCloud on subsequent launches, including in the background. [Build selection](../../Where/Where/Sources/WhereBuildEnvironment.swift)
+Let A save pending GPS fixes. The ZIP excludes that queue. Save the original export and installation ID outside the app before deleting Where. Avoid new writes after exporting. If new history arrives, export and verify again.
 
-A recorder with local consent On and Always permission can publish the account’s required version when the control record is missing or older. A viewer can use a matching version. For example, a v5 reader that sees v6 must update because it could drop a newly supported country such as France. Exercise version propagation, incompatible builds, account changes, offline relaunch and entry with and without a foreground UI. Verify the share extension, intents and widgets respect lockout. [STU-333](https://linear.app/kve/issue/STU-333) · [STU-334](https://linear.app/kve/issue/STU-334) · [Device acceptance](../../Where/Where/README.md#cloudkit-rollout-and-device-validation)
+Check the candidate build’s [account version](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and [backup format](../../Where/WhereCore/BACKUP_FORMAT.md#version-12-contents). The reviewed build uses v6 and v12 respectively. Work on a copy and [upgrade it offline](../../.agents/skills/upgrade-where-backup/SKILL.md) if the format is older or it has the [prototype device-name table](../../Where/WhereCore/BACKUP_FORMAT.md#version-10-contents).
 
-### What should happen during setup?
+Test the copy by [restoring it](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift) into an isolated local-only store with that build. A readable archive can still fail to save. Reopen the store and check record counts, original authors and evidence files. Note a few known days and the saved regions, including order and appearance, to check later. **Keep the original installation until verification succeeds.**
 
-1. While Test A is local-only, give New York and Ontario distinct colors and put them in a known order. Switch A to iCloud, confirm its records survive, then open Test B. Confirm B discovers A and lets you choose B’s own recording setting.
-2. Check that a failed read or import timeout offers Retry. A completion from a different store must leave B waiting. Relaunch setup while A makes no changes. After a successful import and read, verify the order, colors and symbols. Repeat with a genuinely empty account and check that B can continue with an empty selection.
-3. Continue unchanged and verify zero region writes at Finish. For example, put a breakpoint on the [store’s region write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) and any new write path added for the picker. The onboarding flow should reach neither. An identical list afterward could hide an unnecessary rewrite.
-4. In a separate run, change one color while a third region arrives. Both changes must survive. Remove Ontario, check that it leaves both primary lists and confirm that past and new GPS visits there still count as Ontario.
+## 2. Restore once on a fresh A
 
-### What should arrive on each phone?
+After verification, remove the old installation and install the local-only Development build on A. In onboarding choose the verified archive and **Replace**. This path skips region selection. Choose recording On for A and verify Always location access. A needs both to publish the required account version when it first connects to the empty account. Historical records keep their original device IDs even if the new installation gets a different one. [Onboarding restore](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) · [Backup behavior](../../Where/WhereCore/Sources/Backup/AGENTS.md)
 
-1. Make a known change in each direction. Disconnect B, edit different days, reconnect and relaunch. Check both original edits, both device profiles, region order and appearance, and each phone’s own recording consent.
-2. While offline, edit the same note on both phones at different times. Check that the later original UTC edit and its author survive, including when the earlier change arrives last. For equal edit times both phones should pick the same winner. Record the order you can actually observe.
-3. Repeat with overlapping synthetic days and different region settings. If both phones replace the same day with incompatible choices, record both outcomes. The winner is still an [open question for shared edits](https://github.com/kyleve/Stuff/pull/627). Keep that case off personal data.
-4. With recording off on B, correct a GPS sample that A recorded. Once both phones show the correction, export a backup from each. The screen does not identify the editor. In **both** exports, find the same sample and correction. Check that the sample’s `recordingDeviceID` identifies A and the correction’s `changedByDeviceID` identifies B. [GPS and correction fields](../../Where/WhereCore/BACKUP_FORMAT.md#version-9-contents)
+Check the restored days, evidence and regions after relaunch. If setup was interrupted, follow [restore recovery](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) before trying again. Repeating a committed Replace would start a new history.
 
-## Decide whether to connect the personal phones
+## 3. Let A publish and upload first
 
-Switch back to the personal scenario. Here A is the original phone and B is the second phone. Keep the test installations and their data separate.
+Check the intended account, Development container, App Group and build. If unexpected Where history is present, stop and investigate before writing.
 
-For [US-01 and R-01](README.md#scope-and-decisions), retain the results for the exact build and account environment tested. Keep B off personal history if any of the [three onboarding checks](README.md#what-needs-to-land-first) is missing or a required delivery is still unconfirmed. An unresolved whole-day conflict keeps that operation out of the trial. Verify the [additional editing paths](README.md#which-later-operations-need-their-own-checks) before including them.
+Install the matching CloudKit-enabled build **over the restored installation**. From the repository root, use `./Where/install --cloudkit --no-launch --device <device>`. The [installer](../../Where/install) skips automatic launch, but the build uses iCloud on later launches, including in the background. Both configurations use the [same App Group store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift). [Build selection](../../Where/Where/Sources/WhereBuildEnvironment.swift)
 
-### Protect phone A’s history
+Open A. Confirm it still has the restored history and has published the expected account version. Use CloudKit Console to check the Development account’s private database for a known day and any saved regions from the restored history. Publishing the version alone says nothing about whether the data arrived. If the upload is unconfirmed, wait before starting B. [Device guide](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) · [Apple’s sync timing](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer)
 
-Before exporting, let the old build save every pending GPS fix. The ZIP omits the queue, so a visit still waiting there would be missing after a restore. Keep the original ZIP and A’s installation identity. The upgrader can use that identity to fill in missing authors when all the history came from A.
+## 4. Let a fresh B join through iCloud
 
-The reviewed build uses [account model v6](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and reads [backup v12](../../Where/WhereCore/BACKUP_FORMAT.md#version-12-contents). Phase 02 may change those versions to preserve deselections. Check the candidate build’s actual versions before preparing the backup.
+Use the same iCloud account and matching CloudKit-enabled build. Do not import the ZIP on B. Wait for an import into B’s open store and a successful read. When saved choices exist, B goes straight to device setup. If the wait times out or the read fails, use Retry.
 
-Work on a copy. Use the [offline upgrader](../../Where/Tools/upgrade-backup.rb) if the archive predates the candidate’s format or contains the [prototype device-name event table](../../Where/WhereCore/BACKUP_FORMAT.md#version-10-contents). Load the copy through that build’s production reader into an isolated store. Check the records, evidence bytes and authors before changing A. Stop if conversion is unsupported or validation fails.
+If the backup had choices and B shows an empty picker, leave it untouched. Check A’s upload and the account on B, then reopen setup. If A genuinely had no saved choices, continue unchanged.
 
-Upgrading the ZIP leaves the live store untouched. If A’s records already have the required authors and use the current layout, keep the store in place and skip the restore.
+Confirm B’s recording choice independently. After relaunch, compare both phones with the verified backup. Check the known days, evidence and region order, colors and symbols. Give the new installations distinct names. Confirm B sees A’s current profile and A sees B’s new profile. This checks the return direction without editing shared history. Older profiles can remain linked to historical records.
 
-If the live records need conversion, first confirm you have a local-only installation that can open [onboarding restore](../../Where/WhereUI/Sources/Settings/AGENTS.md). Stop if there is no safe destination. Resetting A to reach onboarding would erase its data and installation context.
-
-Follow the [recovery procedure](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) to restore the verified copy with **Replace** during local-only onboarding. Check the restored records before enabling iCloud. If you restored to a different installation, use that verified installation as A from here on. Keep the original unconverted store offline.
-
-### Start with an unchanged picker
-
-After the rehearsal passes and A’s backup is verified, check the intended iCloud account and Development container before enabling sync on A. Confirm that A’s history survives and the account version is compatible. Then open B, wait for A’s choices and continue unchanged. Compare known days, regions and device profiles on both phones after relaunch. Keep destructive checks on the disposable account.
-
-If history disappears, a device removal cutoff is ignored or a blocked installation exposes history, pause writes on both phones. Retain the original backups and record the sequence before attempting recovery. If a restore was interrupted, check the [recovery procedure](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) before repeating it. A second Replace would start another generation.
+If data disappears or an incompatible installation can still open history, pause writes on both phones. Retain the original ZIP and the sequence of events. Avoid Reset and another Replace while investigating. Either can change which history the entire account sees.
 
 ## Progress and resume point
 
-As of December 12, 2026, the [setup fix](https://linear.app/kve/issue/STU-356) still needs implementation and signed verification. Start with the import check in [phase 00](https://github.com/kyleve/Stuff/pull/627). Keep results from the rehearsal separate from any later personal trial.
+Start with [phase 00](https://github.com/kyleve/Stuff/pull/627). The [setup fix](https://linear.app/kve/issue/STU-356) and a signed rehearsal are still pending. Record the build, account environment, observed results and any missing evidence for each run.
 
-- [ ] Record the signed builds, setup results, compatibility checks and both exported author IDs for the synthetic case.
-- [ ] Record whether the evidence supports connecting B, including any checks still outstanding.
-- [ ] Once authorized and safe to proceed, verify the backup and record the result on both personal phones.
+- [ ] Verify the two onboarding changes on disposable data.
+- [ ] Once authorized, verify the personal backup, restore A and confirm the upload.
+- [ ] Join B and compare both phones after relaunch. Leave [shared edits](README.md#what-can-wait) for later.
