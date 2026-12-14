@@ -40,7 +40,9 @@ A failed cleanup forces the Inspector runtime and keeps the request visible inst
 In the regular runtime, `didFinishLaunching` does the wiring — not a SwiftUI `.task` — because CoreLocation can relaunch the app with no UI at all, and only the delegate callback is guaranteed to run.
 It registers the App Intents dependency, starts logging, and builds a [`LifecycleKit`](../../Shared/LifecycleKit) runner with the reason `.undetermined`, since the UIScene lifecycle cannot yet distinguish a user tap from a headless wake.
 The runner drives the background-safe launch steps immediately and builds no view tree.
-When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground`, starts compatibility polling, verifies access, and activates the admitted session. Duplicate activity values coalesce; inactive/background transitions stop polling and cancel the remaining activation work. Arrival alerts use the same aggregate phase. An explicit location launch or a transition to background after foreground use permits delivery. The first scene callback during an ordinary launch cannot establish a background arrival. The launcher keeps owning its background-safe drive. `RootView` only supplies its scene-specific visibility to the first-reveal presentation.
+When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground` and verifies access before activating the session. Promotion can reuse the check that just admitted the launch. Returning from an inactive or background state requests a fresh check. Duplicate activity values coalesce. Inactive and background transitions stop polling and cancel the remaining activation work.
+
+Arrival alerts use the same aggregate phase. An explicit location launch or a transition to background after foreground use permits delivery. The first scene callback during an ordinary launch cannot establish a background arrival. The launcher keeps owning its background-safe drive. `RootView` only supplies its scene-specific visibility to the first-reveal presentation.
 
 Before either the regular or Inspector runtime receives that callback, the app
 captures diagnostic preferences. It starts Bitdrift only if crash reports,
@@ -97,7 +99,7 @@ The model and real bootstrap share one compatibility coordinator and one install
 
 The control record uses the private `WhereStoreCompatibility` zone and record type, with `requiredVersion` (Int64) and `accountID` (String).
 Advancing past version 1 writes the localized explanation to the optional `changeReason` (Bytes) field. Readers also accept records that omit it.
-Its `where-store-compatibility` zone subscription requests silent notifications. Notifications are advisory; foreground polling also refreshes the decision.
+Its `where-store-compatibility` zone subscription requests silent notifications. The foreground timer waits before its first check because activation already verifies access. If a notification never arrives, the [compatibility monitor](../WhereUI/README.md) checks the version again on a schedule that depends on whether the device needs to recover access.
 
 The Canadian subdivision release uses data version 2. Confirm these rollout steps
 before distributing it to installations with synced history.

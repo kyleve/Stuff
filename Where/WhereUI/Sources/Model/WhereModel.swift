@@ -590,7 +590,11 @@ public final class WhereModel {
     /// Throws if the store can't be opened, leaving the model logged out so a
     /// later attempt can try again.
     public func resolveScope() async throws -> WhereScope {
-        await compatibility.refresh(model: self)
+        try await resolveScope(duringLaunch: false)
+    }
+
+    func resolveScope(duringLaunch: Bool) async throws -> WhereScope {
+        await compatibility.refresh(model: self, duringLaunch: duringLaunch)
         try Task.checkCancellation()
         try compatibility.coordinator.requireAccess()
         if case let .retiring(task) = startupState {

@@ -31,6 +31,7 @@ A newer shared version requires an app update. The publishing device includes ev
 The [publication model](../Specifications/CompatibilityPublication/README.md) checks bounded competing writes, recording eligibility, and receipt-based admission.
 
 The atomic App Group receipt preserves the highest observed version and its reason so the lockout can explain the change on relaunch. The receipt is excluded from backups.
+When several launch steps need the same decision, the coordinator can reuse a successful check completed since the caller’s cutoff. It always waits for a newer check in progress because that check may revoke access. The completion time lives only in memory.
 Transient failures permit offline access only after the same account and version passed verification.
 CloudKit must still identify that account. Missing, corrupt, unreadable, or blocked receipts do not grant offline access.
 `LocalDataCompatibilityTransport` reports this build's format through the same coordinator, which still checks the durable floor and saves a receipt. The cloud transport delegates to it only after CloudKit confirms `.noAccount`; restricted, indeterminate, and temporarily unavailable accounts remain blocking. A local receipt never substitutes for cloud publication or cloud offline evidence.

@@ -8,17 +8,26 @@ import WhereCore
 @MainActor
 @Observable
 public final class WhereCompatibilityModel {
+    private struct ForegroundPoll {
+        let interval: Duration
+        let task: Task<Void, Never>
+    }
+
+    /// A promotion can repeat the launch gate as soon as a headless check finishes.
+    /// Keep that handoff cheap but recheck after a pause in onboarding.
+    private static let launchReuseWindow: Duration = .seconds(5)
+
     public let coordinator: DataCompatibilityCoordinator
     @ObservationIgnored public var onBlocked: @MainActor (DataCompatibilityFailure) async
         -> Void = { _ in }
-    @ObservationIgnored private var foregroundTask: Task<Void, Never>?
+    @ObservationIgnored private var foregroundPoll: ForegroundPoll?
     @ObservationIgnored private var remoteTask: Task<Void, Never>?
     @ObservationIgnored private var retirement: Task<Void, Never>?
     @ObservationIgnored public var onAccessChanged: @MainActor () -> Void = {}
     @ObservationIgnored private var lastPublishedAccess: Bool?
     @ObservationIgnored private var wasAllowed = false
-    @ObservationIgnored private var waitForNextPoll: @Sendable () async throws -> Void = {
-        try await Task.sleep(for: .seconds(60))
+    @ObservationIgnored private var waitForNextPoll: @Sendable (Duration) async throws -> Void = {
+        try await Task.sleep(for: $0)
     }
 
     public init(coordinator: DataCompatibilityCoordinator) {
@@ -26,7 +35,7 @@ public final class WhereCompatibilityModel {
     }
 
     isolated deinit {
-        foregroundTask?.cancel()
+        foregroundPoll?.task.cancel()
         remoteTask?.cancel()
         retirement?.cancel()
     }
@@ -35,6 +44,11 @@ public final class WhereCompatibilityModel {
         wasAllowed = coordinator.state.allowsStore
         coordinator.onStateChange = { [weak self, weak model, weak launcher] in
             guard let self, let model, let launcher else { return }
+            // A push can change the decision halfway through a long sleep. Start the
+            // shorter recovery wait now, even when offline access still allows the store.
+            if foregroundPoll != nil {
+                schedulePolling(model: model)
+            }
             let previouslyAllowed = wasAllowed
             wasAllowed = coordinator.state.allowsStore
             if previouslyAllowed, !wasAllowed {
@@ -92,30 +106,42 @@ public final class WhereCompatibilityModel {
             || model.activeScope?.compatibilityEvents.isAdmitted == false
     }
 
-    public func refresh(model: WhereModel) async {
-        await coordinator.refresh { [weak model] in
+    public func refresh(model: WhereModel, duringLaunch: Bool = false) async {
+        let earliest = duringLaunch ? ContinuousClock.now - Self.launchReuseWindow : nil
+        await coordinator.refresh(reusingVerificationSince: earliest) { [weak model] in
             guard let model else { throw CancellationError() }
             return await model.compatibilityEligibility()
         }
     }
 
     public func setForeground(_ foreground: Bool, model: WhereModel) {
-        foregroundTask?.cancel()
-        foregroundTask = nil
-        guard foreground else { return }
-        foregroundTask = Task { [weak self, weak model] in
+        guard foreground else {
+            foregroundPoll?.task.cancel()
+            foregroundPoll = nil
+            return
+        }
+        schedulePolling(model: model)
+    }
+
+    private func schedulePolling(model: WhereModel) {
+        let interval: Duration = switch coordinator.state {
+            case .allowed: .seconds(10 * 60)
+            case .blocked(.recordingDeviceRequired): .seconds(30)
+            case .checking, .offline, .blocked: .seconds(60)
+        }
+        guard interval != foregroundPoll?.interval else { return }
+        foregroundPoll?.task.cancel()
+        // Activation already verifies access. The timer is a fallback for missed pushes.
+        let task = Task { [weak self, weak model, waitForNextPoll] in
             while !Task.isCancelled {
-                if let self, let model {
-                    await refresh(model: model)
-                } else {
-                    return
-                }
-                guard let wait = self?.waitForNextPoll else { return }
-                do { try await wait() }
+                do { try await waitForNextPoll(interval) }
                 catch is CancellationError { return }
                 catch { assertionFailure("Unexpected clock failure: \(error)"); return }
+                guard !Task.isCancelled, let self, let model else { return }
+                await refresh(model: model)
             }
         }
+        foregroundPoll = ForegroundPoll(interval: interval, task: task)
     }
 
     func observeRemoteChanges(events: any ScopeCompatibilityEvents, model: WhereModel) {
@@ -140,7 +166,7 @@ public final class WhereCompatibilityModel {
 
     #if DEBUG
         @_spi(Testing) public func setPollWait(
-            _ wait: @escaping @Sendable () async throws -> Void,
+            _ wait: @escaping @Sendable (Duration) async throws -> Void,
         ) {
             waitForNextPoll = wait
         }

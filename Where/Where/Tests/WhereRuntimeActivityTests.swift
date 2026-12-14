@@ -46,6 +46,7 @@ struct WhereRuntimeActivityTests {
     @Test func activeInputPromotesLaunchAndDuplicateInputDoesNotActivateAgain() async throws {
         let fixture = try RuntimeActivityFixture(reason: .undetermined)
         await fixture.launcher.run()
+        #expect(await fixture.transport.readCount == 1)
         let before = await fixture.source.authorizationReadCount
         fixture.runtime.scenePhaseChanged(.active)
         defer { fixture.runtime.scenePhaseChanged(.inactive) }
@@ -58,11 +59,28 @@ struct WhereRuntimeActivityTests {
         fixture.runtime.scenePhaseChanged(.active)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(await fixture.source.authorizationReadCount == activated)
+        #expect(await fixture.transport.readCount == 1)
 
         fixture.runtime.scenePhaseChanged(.inactive)
         fixture.runtime.scenePhaseChanged(.active)
         await fixture.runtime.waitForSceneActivityForTesting()
         #expect(await fixture.source.authorizationReadCount > activated)
+        #expect(await fixture.transport.readCount == 2)
+    }
+
+    @Test func foregroundPromotionReusesThePendingLaunchCheck() async throws {
+        let fixture = try RuntimeActivityFixture(reason: .undetermined)
+        await fixture.transport.holdNextRead()
+        let launch = Task { await fixture.launcher.run() }
+        try await waitForRuntimeCondition { await fixture.transport.isReadHeld }
+        fixture.runtime.scenePhaseChanged(.active)
+        defer { fixture.runtime.scenePhaseChanged(.inactive) }
+        try await waitForRuntimeCondition { fixture.launcher.reason == .userForeground }
+        await fixture.transport.releaseRead()
+        await launch.value
+        await fixture.runtime.waitForSceneActivityForTesting()
+        #expect(fixture.launcher.phase.isReady)
+        #expect(await fixture.transport.readCount == 1)
     }
 
     @Test func inactiveInputSuppressesActivationAfterHeldVerificationFinishes() async throws {
@@ -95,7 +113,7 @@ struct WhereRuntimeActivityTests {
         let fixture = try RuntimeActivityFixture(reason: .userForeground)
         await fixture.launcher.run()
         let clock = RuntimeActivityPollClock()
-        fixture.model.compatibility.setPollWait { try await clock.wait() }
+        fixture.model.compatibility.setPollWait { _ in try await clock.wait() }
         fixture.runtime.scenePhaseChanged(.active)
         defer { fixture.runtime.scenePhaseChanged(.inactive) }
         try await waitForRuntimeCondition { await clock.waitCount == 1 }

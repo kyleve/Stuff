@@ -23,16 +23,14 @@ final class CompatibilityWorkHold {
 
 @MainActor
 final class CompatibilityPollClock {
-    private let stream: AsyncStream<Void>
-    private let continuation: AsyncStream<Void>.Continuation
-    private(set) var waitCount = 0
+    private var continuation: AsyncStream<Void>.Continuation?
+    private(set) var intervals: [Duration] = []
 
-    init() {
-        (stream, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
-    }
-
-    func wait() async throws {
-        waitCount += 1
+    func wait(_ interval: Duration) async throws {
+        // Cancelling a timer finishes its stream. Each replacement needs its own.
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        self.continuation = continuation
+        intervals.append(interval)
         for await _ in stream {
             try Task.checkCancellation()
             return
@@ -41,14 +39,14 @@ final class CompatibilityPollClock {
     }
 
     func tick() {
-        continuation.yield()
+        continuation?.yield()
     }
 }
 
 actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     var version: DataModelVersion
     private var firstRead: CompatibilityWorkHold?
-    private var rejectsReads = false
+    private var readError: DataCompatibilityTransportError?
     private var currentDomain = DataCompatibilityDomain.cloud(.init(
         containerIdentifier: "iCloud.test",
         userRecordName: "launch-test",
@@ -71,8 +69,8 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
         version = .init(rawValue: value)
     }
 
-    func setRejectsReads(_ value: Bool) {
-        rejectsReads = value
+    func setReadError(_ error: DataCompatibilityTransportError?) {
+        readError = error
     }
 
     func domain() async throws -> DataCompatibilityDomain {
@@ -83,7 +81,9 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
         let hold = firstRead
         firstRead = nil
         await hold?.wait()
-        guard !rejectsReads else { throw DataCompatibilityTransportError.invalidRecord }
+        if let readError {
+            throw readError
+        }
         return .init(version: version, revision: String(version.rawValue))
     }
 

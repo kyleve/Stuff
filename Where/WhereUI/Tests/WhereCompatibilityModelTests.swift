@@ -292,10 +292,10 @@ struct WhereCompatibilityModelTests {
             await transport.changeDomain(domain)
             try await waitForAsync { model.compatibility.coordinator.state.allowsStore == false }
         } else {
-            await transport.setRejectsReads(true)
+            await transport.setReadError(.invalidRecord)
             await model.compatibility.refresh(model: model)
             #expect(model.compatibility.coordinator.state.allowsStore == false)
-            await transport.setRejectsReads(false)
+            await transport.setReadError(nil)
         }
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.coordinator.state.allowsStore)
@@ -368,11 +368,11 @@ struct WhereCompatibilityModelTests {
         model.performOnboarding { activated = await model.activateDemo(demo) }
         try await waitForAsync { logout.isWaiting }
 
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         #expect(!model.compatibility.coordinator.state.allowsStore)
         let retirement = Task.immediate { await model.shutdownForCompatibility() }
-        await transport.setRejectsReads(false)
+        await transport.setReadError(nil)
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.coordinator.state.allowsStore)
         logout.release()
@@ -452,15 +452,44 @@ struct WhereCompatibilityModelTests {
             transport: transport,
         )
         let clock = CompatibilityPollClock()
-        model.compatibility.setPollWait { try await clock.wait() }
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        await model.compatibility.refresh(model: model)
         model.compatibility.setForeground(true, model: model)
         defer { model.compatibility.setForeground(false, model: model) }
-        try await waitForAsync { clock.waitCount == 1 }
+        try await waitForAsync { clock.intervals == [.seconds(600)] }
         #expect(model.compatibility.coordinator.state.allowsStore)
         await transport.setVersion(2)
         clock.tick()
         try await waitForAsync { !model.compatibility.coordinator.state.allowsStore }
         #expect(harness.opens == 0)
+    }
+
+    @Test func offlineAccessShortensThePendingWaitUntilVerificationSucceeds() async throws {
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
+        await launcher.run()
+        let clock = CompatibilityPollClock()
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        model.compatibility.setForeground(true, model: model)
+        defer { model.compatibility.setForeground(false, model: model) }
+        try await waitForAsync { clock.intervals == [.seconds(600)] }
+
+        await transport.setReadError(.unavailable(URLError(.notConnectedToInternet)))
+        await model.compatibility.refresh(model: model)
+        try await waitForAsync { clock.intervals == [.seconds(600), .seconds(60)] }
+        #expect(!model.compatibility.isBlocking(model))
+
+        await transport.setReadError(nil)
+        clock.tick()
+        try await waitForAsync { clock.intervals == [.seconds(600), .seconds(60), .seconds(600)] }
+        #expect(launcher.phase.isReady)
+        await model.session?.shutdown()
     }
 
     @Test func onboardingCompletionHasOneProcessOwnedTask() async throws {
@@ -471,18 +500,17 @@ struct WhereCompatibilityModelTests {
             harness: harness,
             transport: LaunchCompatibilityTransport(version: 1),
         )
-        let clock = CompatibilityPollClock()
+        let hold = CompatibilityWorkHold()
         var starts = 0
         model.performOnboarding {
             starts += 1
-            do { try await clock.wait() }
-            catch { Issue.record(error) }
+            await hold.wait()
         }
-        try await waitForAsync { clock.waitCount == 1 }
+        try await waitForAsync { hold.isWaiting }
         model.performOnboarding { starts += 1 }
         #expect(starts == 1)
         #expect(model.isCompletingOnboarding)
-        clock.tick()
+        hold.release()
         try await waitForAsync { !model.isCompletingOnboarding }
     }
 
@@ -667,8 +695,14 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
         #expect(harness.opens == 0)
         #expect(reloads == 1, "Initial blocked evidence invalidates an existing widget timeline")
+        let clock = CompatibilityPollClock()
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        model.compatibility.setForeground(true, model: model)
+        defer { model.compatibility.setForeground(false, model: model) }
+        try await waitForAsync { clock.intervals == [.seconds(30)] }
         await transport.setVersion(2)
-        await model.compatibility.refresh(model: model)
+        clock.tick()
+        try await waitForAsync { clock.intervals == [.seconds(30), .seconds(600)] }
         await launch.value
         #expect(launcher.phase.isReady)
         #expect(harness.opens == 1)
@@ -733,11 +767,11 @@ struct WhereCompatibilityModelTests {
             launcher.phase.gateHandle?.fail(CancellationError())
         }
         await launcher.run()
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
 
-        await transport.setRejectsReads(false)
+        await transport.setReadError(nil)
         await model.compatibility.refresh(model: model)
         try await waitForAsync { hold.isWaiting && launcher.phase.isReady }
         #expect(harness.opens == 2)
@@ -745,7 +779,7 @@ struct WhereCompatibilityModelTests {
         let recoveredStore = try #require(harness.stores.last)
         #expect(await model.session?.services.ingestor.isActive == true)
 
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.isBlocking(model))
         try await waitForAsync { !launcher.phase.isReady }

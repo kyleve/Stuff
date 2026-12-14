@@ -57,7 +57,8 @@ These indicators have no separate action and remain visible after correction dis
 - **`WhereCompatibilityModel` / `DataCompatibilityView`** — process-owned monitoring and a history-free lockout screen.
   The update-required screen shows the newer version’s localized reason when available, alongside the update instructions.
   Verification precedes onboarding discovery, import recovery, and scope construction, including headless launches.
-  The runtime owns foreground entry and the 60-second foreground poll; CloudKit pushes, remote imports, and Retry also refresh the decision.
+  The launch gate, store opening, and first foreground activation can share a successful check for up to five seconds. A long pause in setup therefore requires another check before opening history. Later foreground activations, CloudKit pushes, remote imports, and Retry always request verification.
+  While the app is active, a timer catches missed notifications. It checks every ten minutes while access is verified, every 30 seconds while waiting for a recording device to publish the version, and every minute in other recovery states. If a push changes the required interval, the new wait starts immediately.
   The pulsing launch screen stays mounted while Where checks iCloud. If verification takes a while, the usual “Getting things ready…” caption stays visible as the store opens.
   If access is blocked, `RootView` replaces the launch or session with the recovery screen. The compatibility monitor stops recording and retires the old scope through the launch runner. If access returns during shutdown, the splash keeps the old history hidden until the scope is gone.
   Recovery passes the compatibility gate and creates one fresh scope. Store openings and real scopes retain their admission domain/epoch, so recovery cannot revive a result from before an account change. The installation's consent and onboarding state remain intact.
