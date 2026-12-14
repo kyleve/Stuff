@@ -15,7 +15,10 @@ from Tools.repository import repository_root
 
 
 REPOSITORY = repository_root(__file__)
-MACRO_COMMAND = "mise exec -- swift test --test-product PeriscopeMacrosTests"
+MACRO_COMMAND = (
+    r"(?m)^mise exec -- swift test --package-path \.build/periscope-macro-tests/[a-f0-9]+"
+    r" --scratch-path \.build/periscope-macro-tests --force-resolved-versions$"
+)
 
 
 class XcodeCommandFixture:
@@ -35,6 +38,7 @@ class XcodeCommandFixture:
         for module in (
             "flaky_results.py",
             "grouped_tests.py",
+            "periscope_macro_package.py",
             "profile_results.py",
             "snapshot_reports.py",
             "test_runner.py",
@@ -45,6 +49,14 @@ class XcodeCommandFixture:
         ):
             self._copy(f"Tools/{module}")
         (self.root / ".git").mkdir()
+        (self.root / "Package.swift").write_text("let package = Package()\n")
+        (self.root / "Package.resolved").write_text(
+            '{"pins": [{"identity": "swift-syntax"}]}'
+        )
+        for directory in ("Sources", "Tests"):
+            (self.root / "Shared/Periscope/PeriscopeMacros" / directory).mkdir(
+                parents=True
+            )
         (self.root / "MrReview/Tools").mkdir(parents=True)
         (self.root / "MrReview/Tools/test.rb").write_text("# host suite\n")
         self._copy(".circleci/test_artifacts.py")
@@ -363,7 +375,8 @@ class XcodeCommandContractTests(unittest.TestCase):
         result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertEqual(1, fixture.command_log().splitlines().count(MACRO_COMMAND))
+        self.assertRegex(fixture.command_log(), MACRO_COMMAND)
+        self.assertEqual(1, fixture.command_log().count("swift test "))
         self.assertNotIn("swift build", fixture.command_log())
         self.assertNotIn("xcrun xctest", fixture.command_log())
         self.assertNotIn("xcodebuild ", fixture.command_log())
@@ -391,6 +404,23 @@ class XcodeCommandContractTests(unittest.TestCase):
             "Host macro tests",
             (fixture.test_work / "PeriscopeMacrosTests.log").read_text(),
         )
+
+    def test_macro_log_failure_preserves_a_failing_test_status(self):
+        for status, expected in ((47, 47), (0, 1)):
+            with self.subTest(status=status):
+                fixture = self.fixture()
+                (fixture.test_work / "PeriscopeMacrosTests.log").mkdir(parents=True)
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "PeriscopeMacrosTests",
+                    MACRO_TEST_STATUS=str(status),
+                )
+                self.assertEqual(
+                    expected, result.returncode, result.stdout + result.stderr
+                )
+                self.assertIn("PeriscopeMacrosTests.log", result.stderr)
+                self.assertIn(f"Failed (exit {expected})", result.stdout)
 
     def test_artifact_producer_can_delegate_host_checks_without_dropping_schemes(self):
         for skip_host_tests, macro_status in ((False, 0), (False, 47), (True, 0)):
@@ -433,7 +463,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                     self.assertNotIn("mise ", fixture.command_log())
                     self.assertNotIn("swift test", fixture.command_log())
                 else:
-                    self.assertIn(MACRO_COMMAND, fixture.command_log().splitlines())
+                    self.assertRegex(fixture.command_log(), MACRO_COMMAND)
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
 
     def test_unit_scope_keeps_host_regressions_unless_explicitly_delegated(self):
@@ -462,7 +492,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
                     self.assertIn("upgrade_backup_test.rb", fixture.command_log())
                     self.assertIn("MrReview/Tools/test.rb", fixture.command_log())
-                    self.assertIn(MACRO_COMMAND, fixture.command_log().splitlines())
+                    self.assertRegex(fixture.command_log(), MACRO_COMMAND)
 
     def test_explicit_mr_review_host_selection(self):
         fixture = self.fixture()
@@ -530,6 +560,21 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("no tests for PeriscopeMacrosTests", result.stderr)
         self.assertNotIn("xcrun xctest", fixture.command_log())
+
+    def test_missing_macro_pin_is_logged_and_prevents_swiftpm_execution(self):
+        fixture = self.fixture()
+        (fixture.root / "Package.resolved").write_text('{"pins": []}')
+
+        result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Expected one swift-syntax pin", result.stdout)
+        self.assertIn(
+            "Expected one swift-syntax pin",
+            (fixture.test_work / "PeriscopeMacrosTests.log").read_text(),
+        )
+        self.assertNotIn("swift test", fixture.command_log())
+        self.assertFalse((fixture.root / ".build/periscope-macro-tests").exists())
 
     def test_snapshot_run_rejects_a_different_xcode_minor_before_generation(self):
         fixture = self.fixture()

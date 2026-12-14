@@ -599,9 +599,17 @@ LOGS=()
 if [ "$HOST_MACROS" = true ]; then
     echo "==> Testing PeriscopeMacrosTests on macOS"
     macro_log="$WORKDIR/PeriscopeMacrosTests.log"
-    macro_status=0
-    # Selecting the test product keeps SwiftSyntax prebuilts available and avoids iOS-only targets.
-    mise exec -- swift test --test-product PeriscopeMacrosTests 2>&1 | tee "$macro_log" || macro_status=$?
+    # SwiftPM can use prebuilt SwiftSyntax when it builds and runs the suite itself.
+    set +e
+    {
+        macro_package="$(python3 -m Tools.periscope_macro_package)" &&
+            mise exec -- swift test --package-path "$macro_package" \
+                --scratch-path .build/periscope-macro-tests --force-resolved-versions
+    } 2>&1 | tee "$macro_log"
+    pipeline_statuses=("${PIPESTATUS[@]}")
+    set -e
+    macro_status="${pipeline_statuses[0]}"
+    [ "$macro_status" -eq 0 ] && macro_status="${pipeline_statuses[1]}"
     # XCTest can report zero before Swift Testing runs. Require the Swift Testing summary.
     if [ "$macro_status" -eq 0 ] && ! grep -Eq 'Test run with [1-9][0-9]* tests? ' "$macro_log"; then
         echo "error: Swift Testing reported no tests for PeriscopeMacrosTests. See $macro_log" >&2
