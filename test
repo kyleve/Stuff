@@ -597,27 +597,16 @@ RESULTS=()
 LOGS=()
 
 if [ "$HOST_MACROS" = true ]; then
-    echo "==> Building PeriscopeMacrosTests on the host"
-    macro_build_log="$WORKDIR/PeriscopeMacrosTests-build.log"
-    # A target build stops at the test module and does not link the .xctest bundle.
-    # The synthesized product links it without building the package's iOS-only targets.
-    if ! mise exec -- swift build --product PeriscopeMacrosTests >"$macro_build_log" 2>&1; then
-        echo "error: build failed for PeriscopeMacrosTests. Tail of $macro_build_log:" >&2
-        tail -n 30 "$macro_build_log" >&2
-        exit 1
-    fi
-    macro_bin_dir="$(mise exec -- swift build --show-bin-path)"
-    macro_bundle="$macro_bin_dir/PeriscopeMacrosTests.xctest"
-    if [ ! -d "$macro_bundle" ]; then
-        echo "error: SwiftPM did not produce PeriscopeMacrosTests.xctest" >&2
-        exit 1
-    fi
     echo "==> Testing PeriscopeMacrosTests on macOS"
     macro_log="$WORKDIR/PeriscopeMacrosTests.log"
-    set +e
-    xcrun xctest "$macro_bundle" 2>&1 | tee "$macro_log"
-    macro_status="${PIPESTATUS[0]}"
-    set -e
+    macro_status=0
+    # Selecting the test product keeps SwiftSyntax prebuilts available and avoids iOS-only targets.
+    mise exec -- swift test --test-product PeriscopeMacrosTests 2>&1 | tee "$macro_log" || macro_status=$?
+    # XCTest can report zero before Swift Testing runs. Require the Swift Testing summary.
+    if [ "$macro_status" -eq 0 ] && ! grep -Eq 'Test run with [1-9][0-9]* tests? ' "$macro_log"; then
+        echo "error: Swift Testing reported no tests for PeriscopeMacrosTests. See $macro_log" >&2
+        macro_status=1
+    fi
     LOGS+=("$macro_log")
     [ "$macro_status" -ne 0 ] && overall_status="$macro_status"
 fi
