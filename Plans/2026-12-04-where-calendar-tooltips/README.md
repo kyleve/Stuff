@@ -33,15 +33,16 @@ The comparison simulates the material. The percentages describe the tint layer, 
 ## Planning checkpoint
 
 The December 4, 2026 request covers design and planning for both calendar scales and a reusable presentation API.
-Implementation needs a separate request.
+The user requested implementation of all three steps on December 14, 2026.
 
 Discovery at `03ead0466` and the initial design review are complete.
 [STU-365](https://linear.app/kve/issue/STU-365/inspect-days-and-month-ranges-in-where-with-interactive-calendar) tracks delivery.
 The December 4 follow-up selected the glass treatment in [Q-06](#questions-and-resolutions).
 On December 14 the user requested attachment validation and accepted the placement, accessibility and month test improvements from the review against `0bf7d8a5a`.
-All three plans are reviewed and ready in order. All seven questions are settled, including [Q-07](#questions-and-resolutions) on live updates behind tooltips.
-The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for design review.
-For implementation, await a separate request and start at the [01 resume point](01-tooltip-container.md#recovery-and-progress).
+All seven decisions are settled, including [Q-07](#questions-and-resolutions) on live updates behind tooltips.
+The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for implementation review.
+Implementation is underway on `plan/where-calendar-tooltips` in the same checkout. The shared host is verified. Continue at the [02 resume point](02-day-inspection.md#recovery-and-progress).
+The primary agent owns Broadway, integration, validation and publication. The evidence, cards and interaction agents report independent groundwork for 02 and 03 to the primary agent for verification in that order.
 
 ## User stories
 
@@ -171,6 +172,6 @@ Collect interaction, rendering and accessibility evidence during execution.
 ## Review and delivery
 
 The [planning PR](https://github.com/kyleve/Stuff/pull/656) contains the three plans, the October layout and the glass comparison.
-Implementation has not started.
+The implementation follows in the same PR.
 Review the placement fallback, hold versus scroll behavior and the unavailable-month interaction.
 Record implementation evidence in each numbered file and reconcile STU-365 after merged acceptance is verified.

@@ -36,6 +36,44 @@ Later explicit values update the context normally.
 `bHorizontalSizeClass(_:)` and `bVerticalSizeClass(_:)` scope Broadway layout policies to a subtree.
 These overrides affect stylesheets; native container traits remain under system control.
 
+## Interactive tooltips
+
+Put `.tooltipContainer()` on the stable ancestor whose bounds should contain
+the card. It presents one tooltip above its descendants, including a clipped
+scroll view. A nested container owns its own presentations. Without a container
+the source stays inline and no card appears.
+
+```swift
+@State private var target: BTooltipTarget<Item.ID>?
+
+var body: some View {
+    NavigationStack {
+        ScrollView {
+            Button(item.name) { target = .init(selection: item.id) }
+                .tooltip(target: $target) { id in
+                    ItemInspector(id: id, close: { target = nil })
+                }
+        }
+    }
+    .tooltipContainer()
+}
+```
+
+For a grid, attach one source to the grid or viewport. Pass the selected cell's
+`rect`, the visible `viewport` and an optional tracking `point` in that source's
+local coordinates. Keep those rectangles current during layout and scrolling.
+The visible intersection guides the tip. The card can extend past that clip
+up to the host's safe bounds. Supply `bounds` to restrict it further, for
+example to the pane containing the target.
+
+The card inherits the container's environment. Pass any source-local values
+explicitly. Provide a close action, allow long content to scroll within the
+proposed size, and wait for `isTooltipPresented` before moving accessible
+focus. Outside taps, escape and loss of the source dismiss the active card.
+Give each source its own binding. Presenting another source clears the old
+one. Changes within a source slide the same presentation. Pass `BTooltipStyle`
+to customize the fill, pointer, shadows, outline and motion.
+
 ## Scroll restoration
 
 `BScrollPosition` exposes a native `ScrollPosition` binding. Add

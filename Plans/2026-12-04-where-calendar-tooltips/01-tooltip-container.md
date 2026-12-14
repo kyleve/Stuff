@@ -1,6 +1,6 @@
 # 01 — Present a moving tooltip above clipped content
 
-- Status: ready
+- Status: complete
 - Depends on: None
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-05–07
 
@@ -152,9 +152,11 @@ The December 4 user decision Q-05 sets the module boundary.
 The same day's Q-06 adds a configurable glass fill within that boundary.
 The source API above is a design proposal.
 
-- [ ] Land the host, rendering, usage and tests as verified groundwork.
-- [ ] Record checks, review the diff and publish.
+- [x] Land the host, rendering, usage and tests as verified groundwork.
+- [x] Record checks, review the diff and publish.
 
-**Execution record and outcome.** Not started.
+**Execution record and outcome.** Implemented and reviewed in [PR #656](https://github.com/kyleve/Stuff/pull/656). The source passes the selection to the builder and owns the optional target binding. The host resolves the live anchor, measures the card at its final width and animates the same shell between selections. The caller supplies a scrolling fallback for long content.
 
-**Resume point.** On execution request, start with the clipped hosted case. Pass its proven coordinate and dismissal contract to [02](02-day-inspection.md).
+On December 14, `./test --no-generate --skip-architecture --skip-host-tests --only BroadwayUITests --only WhereUITests/CalendarAttachmentTests --only WhereUITests/CalendarDayInspectionTests` passed on iPhone 17, iOS 27.2. The hosted checks include a button outside the scroll clip, selection changes with identical geometry, clipping away the target, replacement, nesting and an absent host. The geometry checks include a sliver at the edge of a pane. Review caught the need to lean the pointer near corners. A failing mounted check also showed that geometry can precede the binding observer. Dismissal now compares against the request that supplied the geometry.
+
+**Resume point.** The host is available to [02](02-day-inspection.md). Its calendar snapshots exercise the theme and scrolling fallback. Physical gesture and assistive technology checks remain separate from the mounted checks.
