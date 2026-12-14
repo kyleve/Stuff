@@ -6,7 +6,15 @@ enum TinyWKB {
     static func polygons(in data: Data) throws -> [GeoPolygon] {
         try data.withUnsafeBytes { bytes in
             var reader = Reader(bytes: bytes)
-            return try reader.polygons()
+            return try reader.polygons(closeRings: true) { GeoPolygon(vertices: $0, holes: $1) }
+        }
+    }
+
+    /// Paths close their own rings and have no use for a polygon's spatial index.
+    static func artworkRings(in data: Data) throws -> [[Coordinate]] {
+        try data.withUnsafeBytes { bytes in
+            var reader = Reader(bytes: bytes)
+            return try reader.polygons(closeRings: false) { [$0] + $1 }.flatMap(\.self)
         }
     }
 
@@ -16,7 +24,10 @@ enum TinyWKB {
         var longitude = 0
         var latitude = 0
 
-        mutating func polygons() throws -> [GeoPolygon] {
+        mutating func polygons<T>(
+            closeRings: Bool,
+            make: ([Coordinate], [[Coordinate]]) -> T,
+        ) throws -> [T] {
             guard bytes.count >= 3, bytes[0] == 0xE6,
                   bytes[1] == 0 else { throw CocoaError(.fileReadCorruptFile) }
             offset = 2
@@ -24,25 +35,25 @@ enum TinyWKB {
             guard count > 0,
                   count <= (bytes.count - offset) / 8
             else { throw CocoaError(.fileReadCorruptFile) }
-            var polygons: [GeoPolygon] = []
+            var polygons: [T] = []
             polygons.reserveCapacity(count)
             for _ in 0 ..< count {
                 let ringCount = try unsigned()
                 guard ringCount > 0,
                       ringCount <= (bytes.count - offset) / 7
                 else { throw CocoaError(.fileReadCorruptFile) }
-                let exterior = try ring()
+                let exterior = try ring(close: closeRings)
                 var holes: [[Coordinate]] = []
                 for _ in 1 ..< ringCount {
-                    try holes.append(ring())
+                    try holes.append(ring(close: closeRings))
                 }
-                polygons.append(GeoPolygon(vertices: exterior, holes: holes))
+                polygons.append(make(exterior, holes))
             }
             guard offset == bytes.count else { throw CocoaError(.fileReadCorruptFile) }
             return polygons
         }
 
-        mutating func ring() throws -> [Coordinate] {
+        mutating func ring(close: Bool) throws -> [Coordinate] {
             let count = try unsigned()
             guard count >= 3,
                   count <= (bytes.count - offset) / 2
@@ -60,7 +71,9 @@ enum TinyWKB {
                     longitude: Double(longitude) / 10_000_000,
                 ))
             }
-            ring.append(ring[0])
+            if close {
+                ring.append(ring[0])
+            }
             return ring
         }
 

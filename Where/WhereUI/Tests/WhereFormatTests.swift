@@ -25,6 +25,14 @@ struct WhereFormatTests {
             .contains("28.8%"))
     }
 
+    @Test func plannedStayDurationSeparatesNightsFromInclusiveDays() {
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 1)) == "0 nights · 1 calendar day")
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 2)) == "1 night · 2 calendar days")
+        #expect(WhereFormat.plannedStayDuration(.init(exact: 8)) == "7 nights · 8 calendar days")
+        #expect(WhereFormat.plannedStayDuration(.init(lower: 1, upper: 3))
+            == "0–2 nights · 1–3 calendar days")
+    }
+
     @Test func plannedWindowsShowTheYearAndRespectTheInjectedTimezone() throws {
         let window = try PlannedStay.DateWindow(
             earliest: .init(year: 2026, month: 12, day: 31),
@@ -344,8 +352,8 @@ struct WhereFormatTests {
                 == "Based on the publisher’s official boundaries.",
         )
         #expect(
-            WhereFormat.regionDataSourceFidelity(.approximate)
-                == "Approximate outline drawn for this app — coarse, and not authoritative.",
+            WhereFormat.regionDataSourceFidelity(.community)
+                == "Community boundaries can differ from legal boundaries.",
         )
     }
 
@@ -357,8 +365,9 @@ struct WhereFormatTests {
         #expect(WhereFormat.regionDataSourceLicense(.openGovernmentCanada)
             .contains("Contains information licensed under the Open Government Licence – Canada."))
         #expect(
-            WhereFormat.regionDataSourceLicense(.originalWork)
-                == "No external source; covered by the app's own license.",
+            WhereFormat.regionDataSourceLicense(.openDatabase)
+                ==
+                "© OpenStreetMap contributors via Overture Maps Foundation. Where selected 12 countries, normalized the coordinates and encoded the boundaries under ODbL 1.0.",
         )
     }
 }

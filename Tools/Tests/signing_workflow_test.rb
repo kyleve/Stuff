@@ -213,6 +213,7 @@ class SigningWorkflowTest < Minitest::Test
       content = Gym::PackageCommandGeneratorXcode7.send(:config_content)
       parsed = CFPropertyList.native_types(CFPropertyList::List.new(data: content).value)
       abort 'wrong export method' unless parsed['method'] == 'ad-hoc'
+      abort 'wrong iCloud environment' unless parsed['iCloudContainerEnvironment'] == 'Development'
       abort 'missing profiles' unless parsed['provisioningProfiles'].length == 3
       abort 'UUID replaced' unless parsed['provisioningProfiles']['example.app.target0'] == '11111111-1111-1111-1111-111111111111'
       abort 'version changed' unless parsed['manageAppVersionAndBuildNumber'] == false
@@ -221,15 +222,18 @@ class SigningWorkflowTest < Minitest::Test
                                   'mise', 'exec', '--', 'bundle', 'exec', 'ruby', '-e', script, options, chdir: ROOT)
     assert status.success?, stdout
   end
-  def test_throw_uses_its_registered_scheme_product_and_stamp
-    workflow = InstallerSigning::Workflow.new(@actions, @options.merge(app: 'throw'))
-    options = workflow.build_options(@output, '/fixture/ExportOptions.plist')
-    assert_equal 'Throw', options.fetch(:scheme)
-    assert_equal 'Debug', options.fetch(:configuration)
-    assert_equal 'Throw.ipa', options.fetch(:output_name)
-    assert_equal File.join(@output, 'Throw.xcarchive'), options.fetch(:archive_path)
-    assert_includes Shellwords.split(options.fetch(:xcargs)), 'INSTALLER_APP_ID=throw'
-    refute_includes Shellwords.split(options.fetch(:xcargs)), 'INSTALLER_APP_ID=where'
+
+  def test_single_target_apps_use_their_registered_scheme_product_and_stamp
+    { 'throw' => 'Throw', 'mrreview' => 'MrReview' }.each do |app, product|
+      workflow = InstallerSigning::Workflow.new(@actions, @options.merge(app: app))
+      options = workflow.build_options(@output, '/fixture/ExportOptions.plist')
+      assert_equal product, options.fetch(:scheme)
+      assert_equal 'Debug', options.fetch(:configuration)
+      assert_equal "#{product}.ipa", options.fetch(:output_name)
+      assert_equal File.join(@output, "#{product}.xcarchive"), options.fetch(:archive_path)
+      assert_includes Shellwords.split(options.fetch(:xcargs)), "INSTALLER_APP_ID=#{app}"
+      refute_includes Shellwords.split(options.fetch(:xcargs)), 'INSTALLER_APP_ID=where'
+    end
   end
 
 end

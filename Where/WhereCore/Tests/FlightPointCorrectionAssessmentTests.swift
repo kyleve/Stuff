@@ -126,7 +126,7 @@ struct FlightPointCorrectionAssessmentTests {
         ]
         let manuals = additiveManualDay ? [DayPresence(
             day: day,
-            regions: [.newYork, .europeanUnion],
+            regions: [.newYork, .france],
             isAuthoritative: false,
             audit: nil,
         )] : []

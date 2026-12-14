@@ -106,7 +106,7 @@ final class PlanningRegionSelectionModel {
 
     var filteredRegions: [Region] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return available.filter { $0.localizedName.localizedCaseInsensitiveContains(query) }
+        return available.filter { $0.matchesName(query) }
     }
 
     func load() async {

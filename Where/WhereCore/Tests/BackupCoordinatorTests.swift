@@ -7,14 +7,14 @@ import Testing
 /// coordinator invokes once new data lands.
 struct BackupCoordinatorTests {
     @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
-    func manualCanadianSubdivisionSurvivesPortableBackup(_ strategy: BackupCoordinator
+    func manualCountriesAndSubdivisionsSurvivePortableBackup(_ strategy: BackupCoordinator
         .ImportStrategy) async throws
     {
         let source = try Self.makeHarness()
         let ontario = try #require(Region(rawValue: "ca-ON"))
         let day = DayPresence(
             day: CalendarDay(year: 2026, month: 11, day: 1),
-            regions: [ontario],
+            regions: [ontario, .france],
             isAuthoritative: true,
             changedByDeviceID: WhereCoreTestSupport.authorID,
         )
@@ -22,7 +22,7 @@ struct BackupCoordinatorTests {
         let url = try await source.coordinator.exportBackup()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let exported = try BackupService().readArchive(at: url).archive
-        #expect(exported.formatVersion == 11)
+        #expect(exported.formatVersion == 12)
         #expect(exported.manualDays == [day])
         #expect(exported.samples.isEmpty)
         #expect(!exported.trackedRegions.contains(ontario))
@@ -51,7 +51,7 @@ struct BackupCoordinatorTests {
                 altitude: .init(meters: 11000, accuracyMeters: 12),
             ),
         )
-        let replacements: [Set<Region>?] = [[], nil, [.newYork]]
+        let replacements: [Set<Region>?] = [[], nil, [.france]]
         let revisions = replacements.enumerated().map { offset, regions in
             SampleAttributionRevision(
                 id: .init(rawValue: UUID()),
@@ -64,7 +64,7 @@ struct BackupCoordinatorTests {
         let stay = try Self.plannedStay()
         let home = try HomeRegionRecord(
             id: UUID(),
-            region: .california,
+            region: .france,
             updatedAt: Date(timeIntervalSince1970: 1000),
             changedByDeviceID: WhereCoreTestSupport.authorID,
         )
@@ -297,7 +297,7 @@ struct BackupCoordinatorTests {
             uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB",
         )))
         return try PlannedStayTestSupport.record(
-            stay: PlannedStayTestSupport.stay(id: stayID),
+            stay: PlannedStayTestSupport.stay(id: stayID, region: .france),
             revisionID: #require(UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")),
         )
     }

@@ -29,6 +29,16 @@ public enum RegionGeometryCatalogLog {
         }
     }
 
+    @LogEvent("artwork-unavailable", level: .warning)
+    public struct ArtworkUnavailable {
+        @LogField(exposure: .restricted, kind: .errorDetails)
+        public var error: LogError
+
+        public var message: String {
+            "Rebuilding artwork from display geometry because bundled artwork was unavailable. \(error.description)"
+        }
+    }
+
     @LogEvent("region-load-failed", level: .fault, version: 2)
     public struct RegionLoadFailed {
         @LogField(exposure: .restricted, kind: .location)

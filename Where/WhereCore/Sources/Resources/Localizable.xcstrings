@@ -215,6 +215,17 @@
         }
       }
     },
+    "compatibility.version6.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where now tracks individual European countries. Update Where to read and edit these regions."
+          }
+        }
+      }
+    },
     "dataIssues.notification.body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -516,6 +527,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This planned stay already exists. Open it again to edit its dates."
+          }
+        }
+      }
+    },
+    "planning.error.stayChanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plans changed while you were editing. Reopen this stay to review the dates."
           }
         }
       }

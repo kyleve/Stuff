@@ -9,6 +9,12 @@ public enum RegionWelcomeScope: String, Codable, Sendable, CaseIterable {
     case none
 }
 
+/// The planner remembers a rule so each new draft uses the current itinerary.
+public enum PlannedStayStart: String, Sendable, CaseIterable {
+    case today
+    case endOfLastStay
+}
+
 /// How long a flight remains eligible for the Locations banner after its last observation.
 public enum FlightNoticeDuration: Int, Sendable, CaseIterable {
     case hour1 = 1
@@ -167,6 +173,16 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
                 ?? true
         }
         set { store.set(newValue, forKey: Keys.showsLocationForecastsOnLocationsTab.rawValue) }
+    }
+
+    /// A missing or unrecognized device-local choice keeps new stays starting today.
+    public var plannedStayStart: PlannedStayStart {
+        get {
+            guard let value = store.object(forKey: Keys.plannedStayStart.rawValue) as? String,
+                  let start = PlannedStayStart(rawValue: value) else { return .today }
+            return start
+        }
+        set { store.set(newValue.rawValue, forKey: Keys.plannedStayStart.rawValue) }
     }
 
     /// Whether the daily "log before the day ends" reminder is enabled. Defaults
@@ -391,6 +407,7 @@ public final class WherePreferences: UpdatePreferencesStoring, Sendable {
         case theme = "where.theme"
         case calendarOverview = "where.calendarOverview"
         case showsLocationForecastsOnLocationsTab = "where.showsLocationForecastsOnLocationsTab"
+        case plannedStayStart = "where.plannedStayStart"
         case remindersEnabled = "where.remindersEnabled"
         case reminderHour = "where.reminderHour"
         case reminderMinute = "where.reminderMinute"

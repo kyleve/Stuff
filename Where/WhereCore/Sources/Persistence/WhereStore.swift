@@ -318,7 +318,7 @@ extension WhereStore {
 
     /// Regions used by ``trackedRegions()`` until the user chooses their own.
     public static var defaultTrackedRegions: Set<Region> {
-        [.california, .newYork, .europeanUnion]
+        [.california, .newYork]
     }
 
     /// Default: the out-of-the-box set. `SwiftDataStore` overrides this with the

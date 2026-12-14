@@ -61,7 +61,7 @@ final class RegionPickerModel {
         }
     }
 
-    /// Both supported countries use a two-letter postal code in their subdivision IDs.
+    /// Both North American countries use a two-letter postal code in their subdivision IDs.
     struct SubdivisionCode {
         let country: String
         let subdivision: String
@@ -84,7 +84,7 @@ final class RegionPickerModel {
         case available([Region])
     }
 
-    /// Exact postal-code matches precede name matches from either country.
+    /// Exact postal-code matches precede name matches across the catalog.
     var searchResults: SearchResults {
         let query = searchQuery
         let postalCode = query.uppercased()
@@ -93,7 +93,7 @@ final class RegionPickerModel {
         for region in draft.available {
             if code(for: region)?.subdivision == postalCode {
                 codeMatches.append(region)
-            } else if query.isEmpty || region.localizedName.localizedStandardContains(query) {
+            } else if query.isEmpty || region.matchesName(query) {
                 nameMatches.append(region)
             }
         }

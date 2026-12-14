@@ -42,6 +42,14 @@ public struct PlannedStay: Hashable, Sendable, Codable, Identifiable {
             latest = day
         }
 
+        /// The editor can show a duration before the traveler chooses a destination.
+        public func dayCount(through departure: DateWindow) -> DayBounds {
+            DayBounds(
+                lower: latest.dayCount(through: departure.earliest),
+                upper: earliest.dayCount(through: departure.latest),
+            )
+        }
+
         public func validate() throws {
             guard CalendarDay(iso: earliest.iso8601) == earliest,
                   CalendarDay(iso: latest.iso8601) == latest
@@ -91,9 +99,6 @@ public struct PlannedStay: Hashable, Sendable, Codable, Identifiable {
     }
 
     public var dayCount: DayBounds {
-        DayBounds(
-            lower: arrival.latest.days(through: departure.earliest).count,
-            upper: arrival.earliest.days(through: departure.latest).count,
-        )
+        arrival.dayCount(through: departure)
     }
 }

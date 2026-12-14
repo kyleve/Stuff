@@ -14,7 +14,7 @@ struct RegionSelectionStateTests {
         let item = try #require(state.item(for: nunavut))
         item.isOn = true
         #expect(state.selectedRegions == [nunavut])
-        #expect(state.item(for: .europeanUnion) != nil)
+        #expect(state.item(for: .france) != nil)
         #expect(state.item(for: .other) != nil)
         #expect(!state.items.contains { ["united-states", "canada"].contains($0.region.rawValue) })
 

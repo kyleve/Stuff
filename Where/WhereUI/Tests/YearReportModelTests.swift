@@ -14,13 +14,13 @@ struct YearReportModelTests {
         let model = YearReportModel(
             services: PreviewSupport.previewServices(),
             details: YearReportDetails(
-                primaryRegions: [.california, .newYork, .ontario, .europeanUnion],
+                primaryRegions: [.california, .newYork, .ontario, .france],
                 report: YearReport(year: 2026, days: [], totals: [
                     .other: 40,
                     .ontario: 10,
                     .newYork: 8,
                     .california: 8,
-                    .europeanUnion: 0,
+                    .france: 0,
                 ]),
                 primaryRegionLocations: [:],
             ),

@@ -4,6 +4,15 @@ import Testing
 @testable import WhereCore
 
 struct PlannedStayTests {
+    @Test func durationCountsLeapDayAndBothEndpoints() throws {
+        let arrival = try PlannedStay.DateWindow(
+            earliest: .init(year: 2028, month: 2, day: 28),
+            latest: .init(year: 2028, month: 3, day: 1),
+        )
+        let departure = PlannedStay.DateWindow(exact: arrival.latest)
+        #expect(arrival.dayCount(through: departure) == DayBounds(lower: 1, upper: 3))
+    }
+
     @Test func independentWindowsHaveInclusiveNestedBounds() throws {
         let stay = try PlanningTestSupport.stay(
             region: .newYork,

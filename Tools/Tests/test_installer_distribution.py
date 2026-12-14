@@ -515,22 +515,21 @@ class InstallerDistributionTests(unittest.TestCase):
             Retirement,
         )
 
-        app = load_app("throw")
-        fetch = Mock(
-            return_value={
-                "truncated": False,
-                "tree": [{"path": "Where", "type": "tree"}],
-            }
-        )
-        self.assertFalse(source_available(app, Publication(SHA, 42), REPO, fetch))
-        fetch.return_value["tree"].append({"path": "Throw", "type": "tree"})
-        self.assertTrue(source_available(app, Publication(SHA, 42), REPO, fetch))
-        fetch.reset_mock()
-        self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
-        fetch.assert_not_called()
-        fetch.return_value = {"truncated": True, "tree": []}
-        with self.assertRaises(ValueError):
-            source_available(app, Publication(SHA, 42), REPO, fetch)
+        publication = Publication(SHA, 42)
+        for app_id, directory in (("throw", "Throw"), ("mrreview", "MrReview")):
+            with self.subTest(app=app_id):
+                app = load_app(app_id)
+                tree = [{"path": "Where", "type": "tree"}]
+                fetch = Mock(return_value={"truncated": False, "tree": tree})
+                self.assertFalse(source_available(app, publication, REPO, fetch))
+                tree.append({"path": directory, "type": "tree"})
+                self.assertTrue(source_available(app, publication, REPO, fetch))
+                fetch.reset_mock()
+                self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
+                fetch.assert_not_called()
+                fetch.return_value = {"truncated": True, "tree": []}
+                with self.assertRaises(ValueError):
+                    source_available(app, publication, REPO, fetch)
 
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
         with tempfile.TemporaryDirectory() as temporary:

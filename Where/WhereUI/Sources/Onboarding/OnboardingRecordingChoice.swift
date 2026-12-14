@@ -12,13 +12,15 @@ struct OnboardingRecordingChoice: View {
             title: String(localized: recordingTitle),
             detail: String(localized: .onboardingRecordingDescription),
         ) {
-            OnboardingRecordingDeviceIcon(kind: flow.installationContext.currentDevice.kind)
+            OnboardingSymbol(symbol: flow.installationContext.currentDevice.kind.systemSymbol)
             Spacer(minLength: 0)
             OnboardingRecordingSettings(flow: flow)
                 .disabled(isRecordingChoiceDisabled)
         } actions: {
-            OnboardingAction(title: .onboardingContinue) { flow.finish(using: model) }
-                .disabled(isRecordingChoiceDisabled)
+            OnboardingAction(title: .onboardingContinue) {
+                flow.continueSetup(from: .recording, using: model)
+            }
+            .disabled(isRecordingChoiceDisabled)
         }
         .task { await flow.discoverRecordingDevices(using: model) }
     }
@@ -33,26 +35,6 @@ struct OnboardingRecordingChoice: View {
             case .tablet: .onboardingRecordingTabletTitle
             case .computer, .watch, .other: .onboardingRecordingOtherTitle
         }
-    }
-}
-
-private struct OnboardingRecordingDeviceIcon: View {
-    let kind: RecordingDeviceKind
-    @Environment(\.stylesheet) private var stylesheet
-
-    var body: some View {
-        Image(systemSymbol: kind.systemSymbol)
-            .font(stylesheet.typography.onboardingIcon)
-            .foregroundStyle(Color.accentColor)
-            .padding(stylesheet.onboarding.padding)
-            .background {
-                if stylesheet.onboarding.usesOpaqueSurfaces {
-                    Circle().fill(stylesheet.onboarding.controlBackgroundColor)
-                } else {
-                    Circle().fill(.regularMaterial)
-                }
-            }
-            .accessibilityHidden(true)
     }
 }
 

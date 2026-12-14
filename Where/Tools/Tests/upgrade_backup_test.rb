@@ -596,7 +596,7 @@ class UpgradeBackupTest < Minitest::Test
     assert_equal PHONE, result["samples"].first["assertedByDeviceID"]
     assert_equal TABLET, result["samples"].first["recordingDeviceID"]
     orphan = modern_manifest(11).merge("samples" => [result.fetch("samples").last])
-    assert_equal orphan, upgrade_manifest(deep_copy(orphan))
+    assert_equal orphan.merge("formatVersion" => CURRENT_FORMAT_VERSION), upgrade_manifest(deep_copy(orphan))
   end
 
   def test_rejects_conflicting_immutable_actors_but_keeps_distinct_edits_on_mutable_rows

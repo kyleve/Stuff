@@ -101,7 +101,25 @@ struct DayAggregatorTests {
         #expect(days[0].regions == [.california, .newYork])
     }
 
+    @Test func sameDayRoundTripCreditsEachSelectedCountryOnce() throws {
+        let belgium = try #require(Region(rawValue: "be"))
+        let samples = [
+            makeSample(at: "2026-05-01T10:00:00Z", lat: 48.86, lng: 2.35),
+            makeSample(at: "2026-05-01T13:00:00Z", lat: 50.85, lng: 4.35),
+            makeSample(at: "2026-05-01T16:00:00Z", lat: 48.86, lng: 2.35),
+        ]
+        for selected in [[Region.france, belgium], [.france], [.france, belgium]] {
+            let days = aggregator.aggregate(
+                samples: samples,
+                attributor: RegionAttributor(for: selected),
+            )
+            #expect(days.count == 1)
+            #expect(days.first?.regions == [.france, selected.contains(belgium) ? belgium : .other])
+        }
+    }
+
     @Test func transatlanticFlight_crossingMidnight() {
+        let attributor = RegionAttributor(for: [.newYork, .france])
         let samples = [
             makeSample(at: "2026-05-01T20:00:00-04:00", lat: 40.7128, lng: -74.0060),
             makeSample(at: "2026-05-02T09:00:00+02:00", lat: 48.8566, lng: 2.3522),
@@ -110,7 +128,7 @@ struct DayAggregatorTests {
         let regionsByDay = days.map(\.regions)
         #expect(regionsByDay.count == 2)
         #expect(regionsByDay[0] == [.newYork])
-        #expect(regionsByDay[1] == [.europeanUnion])
+        #expect(regionsByDay[1] == [.france])
     }
 
     @Test func neitherRegionDay_mexicoStopover() {

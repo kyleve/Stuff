@@ -7,6 +7,7 @@ public struct PlannedStayCoordinator: Sendable {
     public enum PlanningError: Error, Equatable, LocalizedError {
         case stayNotFound
         case stayAlreadyExists
+        case stayChanged
 
         public var errorDescription: String? {
             switch self {
@@ -14,6 +15,8 @@ public struct PlannedStayCoordinator: Sendable {
                     String(localized: .planningErrorStayNotFound)
                 case .stayAlreadyExists:
                     String(localized: .planningErrorStayAlreadyExists)
+                case .stayChanged:
+                    String(localized: .planningErrorStayChanged)
             }
         }
     }
@@ -36,12 +39,9 @@ public struct PlannedStayCoordinator: Sendable {
     /// Reading never expires intent or changes recorded history.
     public func snapshot() async throws -> PlanningSnapshot {
         try await store.readSnapshot {
-            let records = try await store.plannedStayRecords()
+            let winners = try await latestRecords()
             let home = try await latestHomeRecord()
-            let winners = Dictionary(grouping: records, by: \.stayID).values.compactMap {
-                $0.max { PlannedStayRecord.newer($1, than: $0) }
-            }
-            let stays = winners.compactMap(\.value).sorted { lhs, rhs in
+            let stays = winners.values.compactMap(\.value).sorted { lhs, rhs in
                 if lhs.arrival.earliest != rhs.arrival.earliest {
                     return lhs.arrival.earliest < rhs.arrival.earliest
                 }
@@ -55,29 +55,39 @@ public struct PlannedStayCoordinator: Sendable {
     public func create(_ stay: PlannedStay) async throws {
         try stay.validate()
         try await store.performInCurrentGeneration {
-            if let latest = try await latestRecord(stayID: stay.id) {
+            if let latest = try await latestRecords()[stay.id] {
                 guard latest.value == stay else { throw PlanningError.stayAlreadyExists }
                 return
             }
-            try await write(stayID: stay.id, value: stay)
+            try await write(stayID: stay.id, value: stay, after: nil)
         }
     }
 
-    /// An edit cannot recreate a plan deleted on another device while its editor was open.
-    public func update(_ stay: PlannedStay) async throws {
-        try stay.validate()
+    /// A newly synced neighbor must not be moved without having appeared in the preview.
+    public func update(_ edit: PlannedStayEdit) async throws {
+        try edit.updated.validate()
         try await store.performInCurrentGeneration {
-            guard try await latestRecord(stayID: stay.id)?.value != nil else {
+            let records = try await latestRecords()
+            guard let current = records[edit.updated.id]?.value else {
                 throw PlanningError.stayNotFound
             }
-            try await write(stayID: stay.id, value: stay)
+            let confirmed = try PlannedStayEdit(
+                replacing: current,
+                with: edit.updated,
+                in: records.values.compactMap(\.value),
+            )
+            guard edit.matches(confirmed) else { throw PlanningError.stayChanged }
+            for stay in edit.changes {
+                try await write(stayID: stay.id, value: stay, after: records[stay.id]?.updatedAt)
+            }
         }
     }
 
     /// Keep a tombstone for this identity so delayed revisions cannot restore the deleted plan.
     public func delete(stayID: PlannedStay.ID) async throws {
         try await store.performInCurrentGeneration {
-            try await write(stayID: stayID, value: nil)
+            let latest = try await latestRecords()[stayID]
+            try await write(stayID: stayID, value: nil, after: latest?.updatedAt)
         }
     }
 
@@ -95,10 +105,11 @@ public struct PlannedStayCoordinator: Sendable {
         }
     }
 
-    private func latestRecord(stayID: PlannedStay.ID) async throws -> PlannedStayRecord? {
+    private func latestRecords() async throws -> [PlannedStay.ID: PlannedStayRecord] {
         try await store.readSnapshot {
-            try await store.plannedStayRecords().filter { $0.stayID == stayID }.max {
-                PlannedStayRecord.newer($1, than: $0)
+            let records = try await store.plannedStayRecords()
+            return Dictionary(records.map { ($0.stayID, $0) }) { lhs, rhs in
+                PlannedStayRecord.newer(lhs, than: rhs) ? lhs : rhs
             }
         }
     }
@@ -109,13 +120,16 @@ public struct PlannedStayCoordinator: Sendable {
         }
     }
 
-    private func write(stayID: PlannedStay.ID, value: PlannedStay?) async throws {
-        let latest = try await latestRecord(stayID: stayID)
+    private func write(
+        stayID: PlannedStay.ID,
+        value: PlannedStay?,
+        after previous: Date?,
+    ) async throws {
         let record = try PlannedStayRecord(
             id: UUID(),
             stayID: stayID,
             value: value,
-            updatedAt: nextTimestamp(after: latest?.updatedAt),
+            updatedAt: nextTimestamp(after: previous),
             changedByDeviceID: currentDeviceID,
         )
         try await store.replacePlannedStayRecord(with: record)

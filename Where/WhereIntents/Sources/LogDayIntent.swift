@@ -31,7 +31,7 @@ public struct LogDayIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let regionSet = Set(regions.map(\.region))
+        let regionSet = try Set(regions.map { try $0.resolvedRegion() })
         guard !regionSet.isEmpty else {
             return .result(dialog: IntentDialog("\(IntentStrings.chooseRegions())"))
         }
