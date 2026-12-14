@@ -44,6 +44,11 @@ every family. Missing or old-format JSON is an absent cache after verification;
 the next app publication replaces it. Compatibility withdrawal and recovery also
 request reloads without rebuilding history.
 
+If the widget shows “Open Where” after a temporary verification failure, opening
+the app requests a new timeline even when the app has no new data. Where checks
+the same receipt and snapshot the widget reads. It reuses a fresh, matching file
+and rebuilds a missing or mismatched one from the current store.
+
 ## Localization
 
 - **In-widget copy** — resolved from [`WhereWidgetUI`](../WhereWidgetUI)'s `Localizable.xcstrings` (shared views and `WidgetFormat`) and WherePresentation.

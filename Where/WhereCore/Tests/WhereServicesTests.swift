@@ -1834,6 +1834,10 @@ private actor SpyDailySummaryScheduler: DailySummaryScheduling {
 private actor SpyWidgetRefresher: WidgetTimelineRefreshing {
     private(set) var publishedSnapshots: [WidgetSnapshot] = []
 
+    func reloadIfCurrent(_ snapshot: WidgetSnapshot) async -> Bool {
+        lastSnapshot == snapshot
+    }
+
     var publishCount: Int {
         publishedSnapshots.count
     }

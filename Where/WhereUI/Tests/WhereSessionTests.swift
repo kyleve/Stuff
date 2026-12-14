@@ -91,6 +91,14 @@ struct WhereSessionTests {
         #expect(await refresher.lastSnapshot?.totals == [.california: 1])
     }
 
+    @Test func reopeningRequestsATimelineReloadWithoutRepublishingFreshData() async throws {
+        let (session, refresher) = try await makePublishingSession()
+        await session.start()
+        await session.appBecameActive()
+        #expect(await refresher.publishCount == 1)
+        #expect(await refresher.reloadCount == 1)
+    }
+
     /// A session whose services already hold one California day (seeded
     /// straight into the store so nothing is published yet), wired to a spy
     /// refresher and a fixed "now" so the year report is deterministic.
@@ -150,6 +158,13 @@ private actor SpyDailySummaryScheduler: DailySummaryScheduling {
 /// data.
 private actor SpyWidgetRefresher: WidgetTimelineRefreshing {
     private(set) var publishedSnapshots: [WidgetSnapshot] = []
+    private(set) var reloadCount = 0
+
+    func reloadIfCurrent(_ snapshot: WidgetSnapshot) async -> Bool {
+        guard snapshot == lastSnapshot else { return false }
+        reloadCount += 1
+        return true
+    }
 
     var publishCount: Int {
         publishedSnapshots.count
