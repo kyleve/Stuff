@@ -1,12 +1,12 @@
 # 01. Restore on A, then join from B
 
-**Status** `blocked` for personal history · **Depends on** [onboarding phases 00 and 01](../2026-11-29-region-selection/README.md#before-connecting-b-to-personal-history) · [Rollout scope](README.md#scope-and-decisions)
+**Status** `blocked` pending a signed rehearsal with disposable data · **Depends on** [onboarding phases 00 and 01](../2026-11-29-region-selection/README.md#before-connecting-b-to-personal-history) · [Rollout scope](README.md#scope-and-decisions)
 
-Only phone A has your Where history. Where has only run locally, so there’s no second history to reconcile. Restore the backup once, on A. When A has uploaded the restored history, B can join the same account without choosing regions again.
+Use this checklist for the first upload to an empty account, when only phone A has Where history. Restore the backup once, on A. When A has uploaded the restored history, B can join the same account without choosing regions again. **If the phones already share history, leave both installations in place.** Repeating Replace would start a new history for the account.
 
 ## Before using personal history
 
-Check the [two onboarding changes](README.md#what-needs-to-land-first) on signed Development builds with disposable data. Give the test backup New York, Ontario and a known day. Today, picking just New York on B can delete Ontario on A, even with B’s recording turned off. Rehearse the sequence below with a separate test account and installations, keeping the original phone’s data out of the rehearsal.
+Check the [two onboarding changes](README.md#what-needs-to-land-first) on signed Development builds with disposable data. Give the test backup New York, Ontario and a known day. Rehearse the sequence below with a separate test account and installations, keeping the original phone’s data out of the rehearsal.
 
 - Confirm B can reopen setup while A is idle. A failed read, an unmatched import or a timeout must never turn into a request to recreate missing choices. Check Retry after a failure or timeout.
 - With saved regions, verify B skips the picker and makes zero region writes through Finish. Observe the [region write path](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) directly. Seeing the same list afterward could hide a redundant write.
@@ -30,7 +30,7 @@ Check the restored days, evidence and regions after relaunch. If setup was inter
 
 Check the intended account, Development container, App Group and build. If unexpected Where history is present, stop and investigate before writing.
 
-Install the matching CloudKit-enabled build **over the restored installation**. From the repository root, use `./Where/install --cloudkit --no-launch --device <device>`. The [installer](../../Where/install) skips automatic launch, but the build uses iCloud on later launches, including in the background. Both configurations use the [same App Group store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift). [Build selection](../../Where/Where/Sources/WhereBuildEnvironment.swift)
+Install the matching [Where Dev download from InstallerKit](../../Where/DISTRIBUTION.md) **over the restored installation**. That build syncs with Development iCloud and keeps the [same App Group store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift). If installing from the repository instead, use `./Where/install --cloudkit --no-launch --device <device>`. The [installer](../../Where/install) skips automatic launch, but the build uses iCloud on later launches, including in the background. [Build selection](../../Where/Where/Sources/WhereBuildEnvironment.swift)
 
 Open A. Confirm it still has the restored history and has published the expected account version. Use CloudKit Console to check the Development account’s private database for a known day and any saved regions from the restored history. Publishing the version alone says nothing about whether the data arrived. If the upload is unconfirmed, wait before starting B. [Device guide](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) · [Apple’s sync timing](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer)
 
@@ -46,7 +46,7 @@ If data disappears or an incompatible installation can still open history, pause
 
 ## Progress and resume point
 
-Start with [phase 00](../2026-11-29-region-selection/00-verify-setup-decision.md). The [setup fix](https://linear.app/kve/issue/STU-356) and a signed rehearsal are still pending. Record the build, account environment, observed results and any missing evidence for each run.
+The [import check](../2026-11-29-region-selection/00-verify-setup-decision.md#progress-and-recovery) and [setup fix](../2026-11-29-region-selection/01-safe-onboarding.md#implementation-and-verification) have passed simulator tests. Resume with the signed rehearsal above. Record the build, account environment, observed results and any missing evidence for each run.
 
 - [ ] Verify the two onboarding changes on disposable data.
 - [ ] Once authorized, verify the personal backup, restore A and confirm the upload.
