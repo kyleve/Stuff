@@ -29,8 +29,36 @@ public final class CloudKitImportReadiness: NSObject {
         let rawValue: String
     }
 
-    private struct WaitID: Hashable {
-        let value = UUID()
+    /// A reader can leave while another reader still needs the same import.
+    /// Only this reader's stream and timer end when it cancels or times out.
+    @MainActor
+    private final class ImportWait {
+        private let stream: AsyncStream<ImportResult>
+        private let continuation: AsyncStream<ImportResult>.Continuation
+
+        init() {
+            (stream, continuation) = AsyncStream.makeStream(
+                of: ImportResult.self,
+                bufferingPolicy: .bufferingOldest(1),
+            )
+        }
+
+        func run(timeout: Duration) async -> ImportResult {
+            let timer = Task { [continuation] in
+                try await Task.sleep(for: timeout)
+                continuation.finish()
+            }
+            defer {
+                timer.cancel()
+                continuation.finish()
+            }
+            var iterator = stream.makeAsyncIterator()
+            return await iterator.next() ?? .failure(Timeout())
+        }
+
+        func resolve(_ result: ImportResult) {
+            continuation.yield(result)
+        }
     }
 
     private enum State {
@@ -42,7 +70,7 @@ public final class CloudKitImportReadiness: NSObject {
     }
 
     private var state = State.idle
-    private var waiters: [WaitID: AsyncStream<ImportResult>.Continuation] = [:]
+    private var waiters: [ImportWait] = []
     private var timeout: Duration = .seconds(10)
 
     /// Start before opening the container. SwiftData can import while constructing it.
@@ -102,32 +130,16 @@ public final class CloudKitImportReadiness: NSObject {
                 }
         }
 
-        let id = WaitID()
-        let (stream, continuation) = AsyncStream.makeStream(
-            of: ImportResult.self,
-            bufferingPolicy: .bufferingOldest(1),
-        )
-        waiters[id] = continuation
-        let timer = Task { [timeout] in
-            do {
-                try await Task.sleep(for: timeout)
-            } catch {
-                return
-            }
-            continuation.finish()
-        }
-        defer {
-            timer.cancel()
-            waiters.removeValue(forKey: id)
-            continuation.finish()
-        }
-        var iterator = stream.makeAsyncIterator()
-        let result = await iterator.next()
+        let wait = ImportWait()
+        waiters.append(wait)
+        defer { waiters.removeAll { $0 === wait } }
+
+        let result = await wait.run(timeout: timeout)
         try Task.checkCancellation()
+        // The store can retire after queuing success but before this reader resumes.
         if case .invalidated = state {
             throw CancellationError()
         }
-        guard let result else { throw Timeout() }
         try result.get()
     }
 
@@ -194,9 +206,8 @@ public final class CloudKitImportReadiness: NSObject {
     }
 
     private func resolveWaiters(_ result: ImportResult) {
-        for waiter in waiters.values {
-            waiter.yield(result)
-            waiter.finish()
+        for waiter in waiters {
+            waiter.resolve(result)
         }
         waiters.removeAll()
     }

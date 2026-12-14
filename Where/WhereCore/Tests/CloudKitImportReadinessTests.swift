@@ -131,6 +131,19 @@ struct CloudKitImportReadinessTests {
         try await retry.value
     }
 
+    @Test func retryUsesImportReceivedAfterTheOnlyReaderCanceled() async throws {
+        let readiness = CloudKitImportReadiness()
+        readiness.start()
+        let store = try SwiftDataStore.inMemory()
+        try readiness.bind(to: store)
+        let pending = Task.immediate { try await readiness.waitForImport() }
+        pending.cancel()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+
+        try complete(readiness, store: storeIdentifier(store))
+        try await readiness.waitForImport()
+    }
+
     @Test func retirementRejectsPendingAndQueuedSuccess() async throws {
         let readiness = CloudKitImportReadiness()
         readiness.start()
