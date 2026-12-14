@@ -64,7 +64,7 @@ final class CalendarAttachmentModel {
             } else {
                 result = .unavailable
                 if report.evidenceByDay[day]?.contains(where: { $0.id == itemID }) == true {
-                    await report.refreshEvidenceDayKeys()
+                    await report.reconcileMissingAttachment(at: revision)
                 }
             }
         } catch {

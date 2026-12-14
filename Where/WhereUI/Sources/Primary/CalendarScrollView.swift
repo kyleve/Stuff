@@ -21,6 +21,7 @@ struct CalendarScrollView: View {
     let onPinch: (CGFloat, Target?) -> Void
     let onPlan: () -> Void
     let restorePosition: (Target?) -> Void
+    let realign: (Target) -> Void
     let onPresentationReady: (() -> Void)?
     let finishZoom: (CalendarZoomTransitionState.ID) -> Void
 
@@ -51,6 +52,11 @@ struct CalendarScrollView: View {
                         focusedRegion: focusedRegion,
                         forecasts: forecasts,
                         presentation: presentation,
+                        focusedTarget: focusedTarget,
+                        onInspect: { month in
+                            guard calendarActive, zoom.phase == nil else { return }
+                            inspection.inspect(.month(month))
+                        },
                         onExpand: onExpand,
                     )
                 } else {
@@ -102,6 +108,7 @@ struct CalendarScrollView: View {
             // A programmatic reveal for VoiceOver must survive its own scroll.
             if phase == .interacting || phase == .decelerating {
                 inspection.dismiss()
+                zoom.requestFocusAfterLayout(nil)
             }
         }
         .gesture(CalendarInspectionGesture(
@@ -152,12 +159,14 @@ struct CalendarScrollView: View {
                 scrollOffset: scrollOffset,
                 zoom: zoom,
                 inspection: inspection,
+                focusedTarget: focusedTarget,
                 presentation: presentation,
+                realign: realign,
                 canReveal: canReveal,
                 onPresentationReady: onPresentationReady,
             )
         }
-        .overlay { CalendarInspectionHighlight(inspection: inspection) }
+        .overlay { CalendarInspectionHighlight(inspection: inspection).clipped() }
         .modifier(CalendarInspectionTooltip(
             inspection: inspection,
             months: months,
@@ -221,7 +230,9 @@ private struct CalendarZoomMeasurement: View {
     let scrollOffset: CGPoint
     let zoom: CalendarZoomTransitionState
     let inspection: CalendarInspection
+    let focusedTarget: AccessibilityFocusState<CalendarPresentationState.Target?>.Binding
     let presentation: CalendarPresentationState
+    let realign: (CalendarPresentationState.Target) -> Void
     let canReveal: Bool
     let onPresentationReady: (() -> Void)?
 
@@ -238,6 +249,9 @@ private struct CalendarZoomMeasurement: View {
                 guard mode == presentation.mode else { return }
                 zoom.updateMeasurement(value)
                 inspection.updateLayout(value)
+                if let ready = zoom.takeReadyFocus(realign: realign) {
+                    focusedTarget.wrappedValue = ready
+                }
             }
             .onGeometryChange(for: Bool.self) { proxy in
                 canReveal && proxy.size.width > 0 && proxy.size.height > 0

@@ -8,11 +8,11 @@ struct CalendarOverviewMonthButton: View {
     let report: YearReportModel
     let focusedRegion: Region?
     let presentation: CalendarPresentationState
-    let onExpand: (CalendarPresentationState.Target) -> Void
+    let onInspect: (CalendarDay) -> Void
 
     var body: some View {
         let destination = CalendarPresentationState.Target.month(month.firstCalendarDay)
-        Button { onExpand(destination) } label: {
+        Button { onInspect(month.firstCalendarDay) } label: {
             MonthGridView(
                 month: month,
                 focusedRegion: focusedRegion,
@@ -25,8 +25,7 @@ struct CalendarOverviewMonthButton: View {
         .anchorPreference(key: CalendarZoomFrames.self, value: .bounds) {
             [.overview: [.tile(destination): $0]]
         }
-        .accessibilityHint(available ? String(localized: .calendarExpandMonth) :
-            String(localized: .calendarMonthUnavailable))
+        .accessibilityHint(String(localized: .calendarInspectMonth))
         .modifier(CalendarOverviewFeedback(
             rejected: presentation.rejectedTarget == destination,
             trigger: presentation.rejectionTrigger,

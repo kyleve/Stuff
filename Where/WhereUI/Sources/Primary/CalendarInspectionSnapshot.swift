@@ -55,6 +55,9 @@
             whereSnapshot(name: "Day", configurations: [.init(device: .iPhone)]) {
                 CalendarInspectionSnapshot(mode: .detail)
             }
+            whereSnapshot(name: "Month", configurations: [.init(device: .iPhone)]) {
+                CalendarInspectionSnapshot(mode: .overview)
+            }
         }
     }
 

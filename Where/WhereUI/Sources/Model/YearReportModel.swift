@@ -556,6 +556,16 @@ public final class YearReportModel {
 
     /// An intervening write can supersede a read before the next refresh
     /// reaches this step. Also reject results after switching away and back.
+    /// A missing detail invalidates the date list for the whole scene. This
+    /// read can supersede the observer's in-flight refresh. Closing the viewer
+    /// must not cancel both updates and leave a moved item on the old date.
+    func reconcileMissingAttachment(at revision: AttachmentRevision) async {
+        await Task { @MainActor in
+            guard revision == activeAttachmentRevision else { return }
+            await refreshEvidenceDayKeys()
+        }.value
+    }
+
     func refreshEvidenceDayKeys() async {
         let revision = attachmentRevision
         let requestID = UUID()

@@ -108,8 +108,18 @@ struct CalendarAttachmentTests {
         await refresh.waitUntilReached()
         #expect(report.evidenceByDay[day]?.first?.id == item.id)
         let model = CalendarAttachmentModel(day: day, itemID: item.id, report: report)
-        await model.load()
+        let reconciliation = TestStore.OperationGate()
+        await store.gateNextEvidenceRead(with: reconciliation)
+        let viewer = Task { await model.load() }
+        await reconciliation.waitUntilReached()
+        // Back or Done cancels the detail task while the observer's earlier
+        // read and the list reconciliation are both waiting to finish.
+        viewer.cancel()
+        await reconciliation.release()
+        await viewer.value
+        let updatedBeforeObserverReturned = report.evidenceByDay[day] == nil
         await refresh.release()
+        #expect(updatedBeforeObserverReturned)
         guard case .unavailable = model.state else {
             Issue.record("The moved item must not open under the old date")
             return

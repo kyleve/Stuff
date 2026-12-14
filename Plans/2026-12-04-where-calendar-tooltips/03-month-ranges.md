@@ -1,6 +1,6 @@
 # 03 — Read a month in ranges and zoom on demand
 
-- Status: ready
+- Status: complete
 - Depends on: [02 — Day inspection and attachments](02-day-inspection.md), which includes [01](01-tooltip-container.md)
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-02–04, Q-06, Q-07
 
@@ -121,10 +121,16 @@ The December 4 user answers Q-02 and Q-03 select explicit zoom and complete rang
 The December 4 revision Q-06 applies the same glass treatment at both scales.
 The unavailable-month treatment above is a proposed integration detail.
 
-- [ ] Verify range partitioning and live updates.
-- [ ] Integrate month activation, accessible actions and existing zoom.
-- [ ] Verify both scales together, review and publish.
+- [x] Verify range partitioning and live updates.
+- [x] Integrate month activation, accessible actions and existing zoom.
+- [x] Verify both scales together, review and publish.
 
-**Execution record and outcome.** Not started.
+**Execution record and outcome.** Implemented in [PR #656](https://github.com/kyleve/Stuff/pull/656) using the day flow from `bfd6c2467`. Tap a tile for every date in the month. Each flight, attachment or attention date stands alone. **Show month** rechecks availability. Pinch, toolbar and estimate paths retain their independent commands. The mounted August test switches planning on, off and on without losing the summary.
 
-**Resume point.** After 02, confirm its day inputs and action lifetime. Start with the illustrated October test and then replace the existing one-tap zoom expectations.
+On December 14, 95 calendar and BroadwayUI tests passed on iPhone 17, iOS 27.2, including repeated zoom and resize at 402 and 1210 points with both motion settings. During the first Reduce Motion run, the live scroll view lost the November command before its targets mounted and showed January. After the destination reports its frames, an offscreen target now gets one further scroll command. Tests cover cancellation and a single focus transfer.
+
+Review also found two integration races. A replacement binding can have an equal selection. The mounted source now clears its current binding on displacement. A user can close an unavailable attachment while the scene reconciles its saved dates. The refresh survives that dismissal and still validates the scene revision. Both cases have regression tests.
+
+The iPhone calendar and theme snapshots use a September travel fixture. The dense month scrolls and the comparison sheet exposes the flight and date action. Reviewed the changed iPhone and iPad accessibility hints for all twelve tiles. The PR records the exact verification commands. A further 92 WhereUI and WhereCore tests passed, including both adaptive layouts, year, evidence, theme and presentation checks. SwiftFormat, SF Symbols, Xcode string serialization and architecture checks passed.
+
+**Resume point.** Review the implementation and captures on PR #656. Verify touch arbitration, live VoiceOver focus and document interaction on hardware before closing STU-365 after merge.

@@ -105,6 +105,28 @@ struct BTooltipTests {
         }
     }
 
+    @Test func displacementClearsTheCurrentBindingEvenWhenTheSelectionIsEqual() async throws {
+        let original = TooltipFixture()
+        let replacement = TooltipFixture()
+        let other = TooltipFixture()
+        let root = VStack {
+            SwappableTooltipSource(original: original, replacement: replacement)
+            TooltipSourceProbe(model: other)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .tooltipContainer()
+        try await show(UIHostingController(rootView: root)) { _ in
+            original.target = .init(selection: 1)
+            replacement.target = .init(selection: 1)
+            try await waitForAsync { original.presented }
+            original.mounted = false
+            try await waitForAsync { replacement.presented }
+            other.target = .init(selection: 2)
+            try await waitForAsync { other.presented && replacement.target == nil }
+            #expect(original.target?.selection == 1)
+        }
+    }
+
     @Test func buttonOutsideScrollClipTracksSelectionThroughNavigationAndTabs() async throws {
         let model = TooltipFixture()
         let host = UIHostingController(rootView: TooltipHarness(model: model))
@@ -155,6 +177,19 @@ struct BTooltipTests {
             rect: CGRect(x: x, y: 4, width: 32, height: 30),
             viewport: CGRect(x: 0, y: 0, width: source.width, height: 40),
         )
+    }
+}
+
+private struct SwappableTooltipSource: View {
+    let original: TooltipFixture
+    let replacement: TooltipFixture
+
+    var body: some View {
+        @Bindable var owner = original.mounted ? original : replacement
+        Color.blue.frame(width: 80, height: 50)
+            .tooltip(target: $owner.target) { value in
+                TooltipProbe(model: owner, selection: value).frame(height: 40)
+            }
     }
 }
 

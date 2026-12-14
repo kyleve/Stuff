@@ -37,6 +37,7 @@ struct CalendarContentView: View {
 
     @Environment(\.stylesheet) private var stylesheet
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.calendarActive) private var calendarActive
     @State private var monthsLoad: Result<[CalendarMonth], Error>?
     @State private var localPresentation: CalendarPresentationState
     private let suppliedPresentation: CalendarPresentationState?
@@ -139,6 +140,10 @@ struct CalendarContentView: View {
                                 },
                                 onPlan: { planningDestination.wrappedValue = .list },
                                 restorePosition: restorePosition,
+                                realign: { _detailPosition.scrollTo(
+                                    id: $0,
+                                    anchor: _detailPosition.anchor ?? .top,
+                                ) },
                                 onPresentationReady: onPresentationReady,
                                 finishZoom: finishZoom,
                             )
@@ -214,6 +219,11 @@ struct CalendarContentView: View {
         }
         .onChange(of: report.selectedYear) { interruptCalendar() }
         .onChange(of: focusedRegion) { interruptCalendar() }
+        .onChange(of: calendarActive) {
+            if !calendarActive {
+                interruptCalendar()
+            }
+        }
         .onChange(of: scenePhase) {
             if scenePhase != .active {
                 interruptCalendar()
@@ -221,7 +231,7 @@ struct CalendarContentView: View {
         }
         .onChange(of: planningDestination.wrappedValue != nil) {
             if planningDestination.wrappedValue != nil {
-                inspection.dismiss()
+                interruptCalendar()
             }
         }
         .onChange(of: presentation.mode) { model.setOverview(presentation.mode == .overview) }
@@ -255,10 +265,7 @@ struct CalendarContentView: View {
     }
 
     private func finishZoom(_ id: CalendarZoomTransitionState.ID) {
-        guard zoom.finish(id) else { return }
-        if presentation.mode == .detail {
-            focusedTarget = detailTarget
-        }
+        zoom.finish(id) { focusedTarget = $0 }
     }
 
     private func expand(_ target: CalendarPresentationState.Target) {
@@ -318,6 +325,7 @@ struct CalendarContentView: View {
                 )
             }
             zoom.updateMeasurement(nil)
+            zoom.requestFocusAfterLayout(presentation.mode == .detail ? detailTarget : nil)
             if presentation.mode == .overview {
                 overviewPosition = ScrollPosition(
                     idType: CalendarPresentationState.Target.self,

@@ -40,9 +40,7 @@ Discovery at `03ead0466` and the initial design review are complete.
 The December 4 follow-up selected the glass treatment in [Q-06](#questions-and-resolutions).
 On December 14 the user requested attachment validation and accepted the placement, accessibility and month test improvements from the review against `0bf7d8a5a`.
 All seven decisions are settled, including [Q-07](#questions-and-resolutions) on live updates behind tooltips.
-The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for implementation review.
-Implementation is underway on `plan/where-calendar-tooltips` in the same checkout. The shared host and day flow have passed simulator checks. Continue at the [03 resume point](03-month-ranges.md#recovery-and-progress).
-The primary agent owns Broadway, integration, validation and publication. The evidence, cards and interaction agents report independent groundwork for 02 and 03 to the primary agent for verification in that order.
+All three steps are implemented on `plan/where-calendar-tooltips` in [PR #656](https://github.com/kyleve/Stuff/pull/656). STU-365 is In Review. The numbered plans record evidence and the [final resume point](03-month-ranges.md#recovery-and-progress) lists the remaining device checks.
 
 ## User stories
 
@@ -165,13 +163,14 @@ Plan 02 uses the existing store snapshot contract and specifies tests for change
 The user declined pausing updates behind partial overlays. [Q-07](#questions-and-resolutions) applies to both tooltips.
 The separate attachment viewer opens after dismissal and retains existing sheet presentation rules.
 
-This is design review.
-The example is drawn, the Swift sketch is illustrative and no runtime behavior has been verified.
-Collect interaction, rendering and accessibility evidence during execution.
+The examples above record the design review. The implementation evidence below supersedes their proposed behavior where noted.
 
 ## Review and delivery
 
-The [planning PR](https://github.com/kyleve/Stuff/pull/656) contains the three plans, the October layout and the glass comparison.
-The implementation follows in the same PR.
-Review the placement fallback, hold versus scroll behavior and the unavailable-month interaction.
-Record implementation evidence in each numbered file and reconcile STU-365 after merged acceptance is verified.
+The implementation is on the [same PR](https://github.com/kyleve/Stuff/pull/656). Start with the [rendered day and month](../../Where/WhereUI/SnapshotTests/__Snapshots__/CalendarInspectionSnapshotTests) and [theme comparisons](../../Where/WhereUI/SnapshotTests/__Snapshots__/CalendarTooltipSnapshotTests/themes). The screenshots use synthetic data. They show layout and appearance, while mounted tests cover navigation, dismissal, live availability and saved-item validation.
+
+- [01](01-tooltip-container.md#recovery-and-progress) records the host boundary, geometry and dismissal checks.
+- [02](02-day-inspection.md#recovery-and-progress) records day inspection, refresh and attachment validation.
+- [03](03-month-ranges.md#recovery-and-progress) records zoom, range and integration checks, including the Reduce Motion fix.
+
+Keep STU-365 in review through merge and reconcile the remaining hardware checks before closure.

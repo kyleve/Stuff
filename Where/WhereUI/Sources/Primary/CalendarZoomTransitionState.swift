@@ -80,6 +80,33 @@ final class CalendarZoomTransitionState {
     /// Geometry changes on every scroll frame. Cache it without invalidating the
     /// calendar body; only starting or finishing a transition changes presentation.
     @ObservationIgnored private(set) var measurement: Measurement?
+    @ObservationIgnored private var pendingFocus: Target?
+
+    /// A zoom without a source (including Reduce Motion) has no overlay
+    /// completion. Wait for the live destination to scroll into view instead.
+    func requestFocusAfterLayout(_ target: Target?) {
+        pendingFocus = phase == nil ? target : nil
+        retriedPosition = false
+    }
+
+    @ObservationIgnored private var retriedPosition = false
+
+    func takeReadyFocus(realign: (Target) -> Void = { _ in }) -> Target? {
+        guard phase == nil, let pendingFocus, let measurement, measurement.mode == .detail,
+              let frame = measurement.frames[pendingFocus]
+        else { return nil }
+        // The native scroll position can discard a command issued before
+        // its targets mount during a crossfade. Reissue it once at layout.
+        guard !frame.intersection(measurement.viewport).isEmpty else {
+            if !retriedPosition {
+                retriedPosition = true
+                realign(pendingFocus)
+            }
+            return nil
+        }
+        self.pendingFocus = nil
+        return pendingFocus
+    }
 
     func updateMeasurement(_ measurement: Measurement?) {
         self.measurement = measurement
@@ -209,13 +236,18 @@ final class CalendarZoomTransitionState {
         phase = .moving(Plan(source: source, tiles: tiles))
     }
 
-    func finish(_ id: ID) -> Bool {
-        guard phase?.source.id == id else { return false }
+    @discardableResult
+    func finish(_ id: ID, restoreFocus: (Target) -> Void = { _ in }) -> Bool {
+        guard let source = phase?.source, source.id == id else { return false }
         phase = nil
+        if source.destination == .detail, let target = source.focus {
+            restoreFocus(target)
+        }
         return true
     }
 
     func cancel() {
+        pendingFocus = nil
         phase = nil
     }
 

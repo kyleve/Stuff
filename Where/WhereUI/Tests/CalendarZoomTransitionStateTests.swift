@@ -20,6 +20,42 @@ struct CalendarZoomTransitionStateTests {
         day: 1,
     ))
 
+    @Test func zoomWithoutAnOverlayFocusesTheLiveMonthOnceAndHonorsCancellation() {
+        let model = CalendarZoomTransitionState()
+        let destination = CalendarZoomTransitionState.Measurement(
+            mode: .detail,
+            frames: [november: expanded],
+            viewport: viewport,
+            content: content,
+        )
+        model.requestFocusAfterLayout(november)
+        model.updateMeasurement(.init(
+            mode: .overview,
+            frames: [november: compact],
+            viewport: viewport,
+            content: content,
+        ))
+        #expect(model.takeReadyFocus() == nil)
+        model.updateMeasurement(.init(
+            mode: .detail,
+            frames: [november: expanded.offsetBy(dx: 0, dy: 1100), december: expanded],
+            viewport: viewport,
+            content: content,
+        ))
+        var retries: [CalendarPresentationState.Target] = []
+        #expect(model.takeReadyFocus { retries.append($0) } == nil)
+        #expect(model.takeReadyFocus { retries.append($0) } == nil)
+        #expect(retries == [november])
+        model.updateMeasurement(destination)
+        #expect(model.takeReadyFocus() == november)
+        #expect(model.takeReadyFocus() == nil)
+
+        model.requestFocusAfterLayout(november)
+        model.cancel()
+        model.updateMeasurement(destination)
+        #expect(model.takeReadyFocus() == nil)
+    }
+
     @Test func waitsForTheSelectedMonthToFinishScrollingBeforeMatching() throws {
         let model = CalendarZoomTransitionState()
         model.begin(

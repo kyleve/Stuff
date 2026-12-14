@@ -54,6 +54,36 @@ struct CalendarInspectionTests {
         #expect(inspection.returnFocus == .month(first))
     }
 
+    @Test func inspectingPartiallyVisibleMonthsUsesTheTileAndDismissesOnRemoval() {
+        let inspection = CalendarInspection()
+        let october = CGRect(x: 8, y: -70, width: 140, height: 100)
+        let november = CGRect(x: 160, y: 170, width: 140, height: 100)
+        inspection.updateLayout(.init(
+            mode: .overview,
+            frames: [.month(first): october, .month(next): november],
+            viewport: viewport,
+            content: viewport,
+        ))
+        inspection.inspect(.month(first))
+        #expect(inspection.target?.rect == october)
+        #expect(inspection.target?.viewport == viewport)
+        #expect(inspection.day(at: CGPoint(x: 40, y: 10)) == nil)
+        inspection.inspect(.month(next))
+        #expect(inspection.target?.rect == november)
+        #expect(inspection.returnFocus == nil)
+        inspection.target = nil
+        #expect(inspection.returnFocus == .month(next))
+        inspection.inspect(.month(first))
+        inspection.updateLayout(.init(
+            mode: .overview,
+            frames: [.month(next): november],
+            viewport: viewport,
+            content: viewport,
+        ))
+        #expect(inspection.target == nil)
+        #expect(inspection.returnFocus == nil)
+    }
+
     @Test func cancelledPressCannotReopenOrRestoreFocus() {
         let inspection = CalendarInspection()
         inspection.updateDays([first: CGRect(x: 10, y: 30, width: 40, height: 50)])

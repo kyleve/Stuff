@@ -22,11 +22,6 @@ struct CalendarInspectionTooltip: ViewModifier {
                     card(selection, in: month)
                 }
             }
-            .onChange(of: active) { _, visible in
-                if !visible {
-                    inspection.dismiss()
-                }
-            }
             .sheet(item: $localRoute) { route in
                 CalendarAttachmentsView(day: route.day, report: report)
             }
@@ -50,8 +45,23 @@ struct CalendarInspectionTooltip: ViewModifier {
                     openAttachments: openAttachments,
                     close: { inspection.target = nil },
                 )
-            case .month:
-                EmptyView()
+            case let .month(first):
+                let destination = CalendarPresentationState.Target.month(first)
+                CalendarMonthTooltip(
+                    month: month,
+                    report: report,
+                    focusedRegion: focusedRegion,
+                    isAvailable: presentation.isAvailable(destination),
+                    showMonth: {
+                        guard active else { return }
+                        if presentation.isAvailable(destination) {
+                            inspection.dismiss()
+                        }
+                        onExpand(destination)
+                    },
+                    openAttachments: openAttachments,
+                    close: { inspection.target = nil },
+                )
         }
     }
 

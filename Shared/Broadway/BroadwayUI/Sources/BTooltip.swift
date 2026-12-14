@@ -43,23 +43,10 @@ private struct BTooltipKey: PreferenceKey {
 @MainActor
 @Observable
 private final class BTooltipScope {
-    struct Source {
-        let id: Namespace.ID
-        let dismiss: () -> Void
-    }
-
-    private(set) var active: Source?
-
-    func present(_ source: Source) {
-        let previous = active
-        active = source
-        if previous?.id != source.id {
-            previous?.dismiss()
-        }
-    }
+    var active: Namespace.ID?
 
     func remove(_ id: Namespace.ID) {
-        guard active?.id == id else { return }
+        guard active == id else { return }
         active = nil
     }
 }
@@ -73,6 +60,15 @@ private struct BTooltipSource<Selection: Hashable, Card: View>: ViewModifier {
     let card: @MainActor (Selection) -> Card
     @Namespace private var id
     @Environment(\.tooltipScope) private var scope
+
+    private struct State: Equatable {
+        let active: Bool
+        let target: BTooltipTarget<Selection>?
+    }
+
+    private var state: State {
+        State(active: scope?.active == id, target: target)
+    }
 
     /// Geometry preferences can arrive before onChange. Clipping must dismiss
     /// that geometry's own request, while a simultaneous outside tap must leave
@@ -100,15 +96,22 @@ private struct BTooltipSource<Selection: Hashable, Card: View>: ViewModifier {
                     draw: { AnyView(card(target.selection)) },
                 )]
             }
-            .onChange(of: target, initial: true) { _, current in
-                guard let current else {
+            .onChange(of: state, initial: true) { previous, current in
+                guard current.target != nil else {
                     scope?.remove(id)
                     return
                 }
-                scope?.present(.init(id: id, dismiss: dismissal(for: current)))
+                // The binding can change owners with an equal target. Clear
+                // the current binding here instead of retaining an old setter
+                // at the host. A simultaneous retarget wins over dismissal.
+                if previous.active, !current.active, previous.target == current.target {
+                    target = nil
+                } else if !current.active {
+                    scope?.active = id
+                }
             }
             .onDisappear {
-                guard let scope, scope.active?.id == id else { return }
+                guard let scope, scope.active == id else { return }
                 scope.remove(id)
                 target = nil
             }
@@ -129,11 +132,15 @@ private struct BTooltipContainer: ViewModifier {
         return content
             .environment(\.tooltipScope, scope)
             .simultaneousGesture(
-                SpatialTapGesture().onEnded { _ in source?.dismiss() },
+                SpatialTapGesture().onEnded {
+                    _ in if let source {
+                        scope.remove(source)
+                    }
+                },
                 isEnabled: source != nil,
             )
             .overlayPreferenceValue(BTooltipKey.self) { requests in
-                let request = requests.last(where: { $0.id == source?.id })
+                let request = requests.last(where: { $0.id == source })
                 GeometryReader { proxy in
                     if let request {
                         layer(request, proxy: proxy, style: appearance)

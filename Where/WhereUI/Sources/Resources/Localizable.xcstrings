@@ -305,17 +305,6 @@
         }
       }
     },
-    "calendar.expandMonth" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show this month in the full-size calendar."
-          }
-        }
-      }
-    },
     "calendar.inspectDays" : {
       "comment" : "VoiceOver action to inspect the individual days in a calendar month.",
       "extractionState" : "manual",
@@ -324,6 +313,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Inspect days"
+          }
+        }
+      }
+    },
+    "calendar.inspectMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect days and travel events in this month."
           }
         }
       }
