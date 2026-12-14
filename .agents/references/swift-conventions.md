@@ -61,8 +61,15 @@ Run `./sf-symbols --lint`. `WhereShortcuts.swift` is the sole exception: its App
 
 ### Modeling state
 
-Represent dependent values with one enum or named value. Avoid independent loading/error/data flags, parallel indexed collections, and kind tags beside case-specific optionals.
+Make invalid states unrepresentable by grouping values that must agree in one enum or named value.
+For example, if only a failed request can have an error, put the error on the `failed` case. A successful request then cannot carry a stale error.
+
+Avoid independent loading/error/data flags, parallel indexed collections, and kind tags beside case-specific optionals.
 Use `Optional` or a dedicated case for absence instead of sentinel values. If only some enum cases are accepted, use a smaller type and convert explicitly.
+
+When operations share a resource but finish independently, let each operation own its state and cleanup.
+For example, if several callers wait on the same observer, each wait can use a short-lived object to manage its stream and timer.
+Cancelling one wait then leaves the observer and the other waits running.
 
 ### Composition: create once, inject down
 
