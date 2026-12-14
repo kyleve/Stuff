@@ -37,7 +37,7 @@ struct WidgetSnapshotStoreTests {
     @Test func snapshotRoundTripsThroughCodable() throws {
         let snapshot = makeSnapshot(
             dayRegions: [.california, .ontario],
-            totals: [.california: 1, .newYork: 2, .ontario: 3, .europeanUnion: 4, .other: 5],
+            totals: [.california: 1, .newYork: 2, .ontario: 3, .france: 4, .other: 5],
         )
 
         let data = try JSONEncoder().encode(snapshot)

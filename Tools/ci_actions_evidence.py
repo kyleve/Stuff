@@ -7,6 +7,7 @@ from dataclasses import dataclass
 class ActionsRun:
     url: str
     documentation_only: bool
+    mr_review_only: bool = False
 
 
 def succeeded(record):
@@ -14,7 +15,7 @@ def succeeded(record):
 
 
 def validated_actions_run(get, pr_number, head_sha, tree_sha, jobs_config):
-    """Identify a full run or a successful classifier with all its workers skipped."""
+    """Match one complete attempt to the exact worker set for its declared scope."""
     runs = get(
         "actions/workflows/ci.yml/runs"
         f"?event=pull_request&head_sha={head_sha}&per_page=1"
@@ -59,14 +60,30 @@ def validated_actions_run(get, pr_number, head_sha, tree_sha, jobs_config):
 
     if not succeeded(by_name[classifier]):
         return None
-    workers = {by_name[name]["conclusion"] for name in jobs_config["workers"]}
-    if workers not in ({"success"}, {"skipped"}):
-        return None
     marker = f"Check agent guidance for PR #{pr_number} on tree {tree_sha}"
-    if not any(
-        step["name"] == marker and succeeded(step)
-        for step in by_name[classifier]["steps"]
-    ):
+    steps = by_name[classifier]["steps"]
+    if not any(step["name"] == marker and succeeded(step) for step in steps):
+        return None
+    scope = [step for step in steps if step["name"] == jobs_config["mr_review_step"]]
+    if len(scope) > 1 or (scope and scope[0]["status"] != "completed"):
+        return None
+    narrowed = bool(scope and succeeded(scope[0]))
+    if scope and not narrowed and scope[0]["conclusion"] != "skipped":
+        return None
+
+    workers = set(jobs_config["workers"])
+    skipped = {name for name in workers if by_name[name]["conclusion"] == "skipped"}
+    if not workers or not all(succeeded(by_name[name]) for name in workers - skipped):
+        return None
+    # A mixed set of successful and skipped workers could also be an interrupted
+    # run. Only the classifier can attest that this exact subset was intentional.
+    if narrowed:
+        expected = set(jobs_config["mr_review_skipped_workers"])
+        if skipped != expected or not skipped or skipped == workers:
+            return None
+    elif skipped and skipped != workers:
         return None
     url = f"https://github.com/{run['repository']['full_name']}/actions/runs/{run_id}/attempts/{attempt}"
-    return ActionsRun(url, documentation_only=workers == {"skipped"})
+    return ActionsRun(
+        url, documentation_only=skipped == workers, mr_review_only=narrowed
+    )

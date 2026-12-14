@@ -31,8 +31,7 @@ final class DeviceSettingsRowModel: Identifiable {
     let isCurrent: Bool
 
     private var confirmedNickname: String
-    private var confirmedRecordingEnabled: Bool?
-    private var recordingEnabled: Bool
+    private(set) var isEnabled: Bool
     private var pendingRecordingIntent = false
     private var wantsNicknameSave = false
     private var wantsRemoval = false
@@ -50,20 +49,17 @@ final class DeviceSettingsRowModel: Identifiable {
         let nickname = configuration.device.nickname ?? ""
         self.nickname = nickname
         confirmedNickname = nickname
-        confirmedRecordingEnabled = configuration.localAutomaticRecordingEnabled
-        recordingEnabled = configuration.localAutomaticRecordingEnabled ?? false
+        isEnabled = configuration.localAutomaticRecordingEnabled ?? false
         status = configuration.device.status
         lastSeenAt = configuration.device.lastSeenAt
     }
 
-    var isEnabled: Bool {
-        get { recordingEnabled }
-        set {
-            guard isCurrent, recordingEnabled != newValue else { return }
-            recordingEnabled = newValue
-            pendingRecordingIntent = true
-            clearFailure(matching: .setRecordingEnabled(newValue))
-        }
+    func requestRecordingChange(_ enabled: Bool) -> Bool {
+        guard isCurrent, isEnabled != enabled else { return false }
+        isEnabled = enabled
+        pendingRecordingIntent = true
+        clearFailure(matching: .setRecordingEnabled(enabled))
+        return true
     }
 
     var hasUnsavedNickname: Bool {
@@ -83,6 +79,13 @@ final class DeviceSettingsRowModel: Identifiable {
         } else {
             false
         }
+    }
+
+    private var hasRecordingIntent: Bool {
+        if case .saving(.setRecordingEnabled) = operationState {
+            return true
+        }
+        return pendingRecordingIntent
     }
 
     var displayName: String {
@@ -110,7 +113,7 @@ final class DeviceSettingsRowModel: Identifiable {
         }
         if pendingRecordingIntent {
             pendingRecordingIntent = false
-            return begin(.setRecordingEnabled(recordingEnabled))
+            return begin(.setRecordingEnabled(isEnabled))
         }
         if wantsNicknameSave, hasUnsavedNickname {
             wantsNicknameSave = false
@@ -122,11 +125,9 @@ final class DeviceSettingsRowModel: Identifiable {
 
     func finish(_ operation: Operation) {
         switch operation {
-            case let .setRecordingEnabled(enabled):
-                confirmedRecordingEnabled = enabled
             case let .rename(nickname):
                 confirmedNickname = nickname
-            case .remove:
+            case .setRecordingEnabled, .remove:
                 break
         }
         operationState = .idle
@@ -145,11 +146,9 @@ final class DeviceSettingsRowModel: Identifiable {
         }
         modelName = configuration.device.modelName
         confirmedNickname = newNickname
-        if let enabled = configuration.localAutomaticRecordingEnabled {
-            if !pendingRecordingIntent {
-                recordingEnabled = enabled
-            }
-            confirmedRecordingEnabled = enabled
+        // A refresh can still contain the old value while the local change is saving.
+        if let enabled = configuration.localAutomaticRecordingEnabled, !hasRecordingIntent {
+            isEnabled = enabled
         }
         status = configuration.device.status
         lastSeenAt = configuration.device.lastSeenAt

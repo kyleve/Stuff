@@ -11,21 +11,14 @@ public func sharedTarget(_ name: String) -> TargetReference {
     .project(path: testProject, target: name)
 }
 
-/// Keep the built-products override for SwiftPM resource accessors in test products.
-/// The native frameworks resolve their resources from the embedded framework bundle.
-public let packageResourceEnvironment: [String: EnvironmentVariable] = [
-    "PACKAGE_RESOURCE_BUNDLE_PATH": "$(BUILT_PRODUCTS_DIR)",
-]
-
 /// Xcode can run a single target or the workspace scheme. Pin both so local dates,
 /// screen scale and runtime match the recorded images in either entry point.
-public let snapshotEnvironment: [String: EnvironmentVariable] =
-    packageResourceEnvironment.merging([
-        "SNAPSHOT_EXPECTED_SIMULATOR_RUNTIME_VERSION": "27.2",
-        "SNAPSHOT_EXPECTED_SCREEN_SCALE": "3",
-        "SNAPSHOT_EXPECTED_TIMEZONE": "America/Los_Angeles",
-        "TZ": "America/Los_Angeles",
-    ]) { _, new in new }
+public let snapshotEnvironment: [String: EnvironmentVariable] = [
+    "SNAPSHOT_EXPECTED_SIMULATOR_RUNTIME_VERSION": "27.2",
+    "SNAPSHOT_EXPECTED_SCREEN_SCALE": "3",
+    "SNAPSHOT_EXPECTED_TIMEZONE": "America/Los_Angeles",
+    "TZ": "America/Los_Angeles",
+]
 
 public let groupedLibraryTestNames: Set<String> = [
     "BroadwayCoreTests",
@@ -79,10 +72,7 @@ public func individualTestSchemes(in project: Path) -> [Scheme] {
             name: test.targetName,
             shared: true,
             buildAction: .buildAction(targets: [.target(test.targetName)]),
-            testAction: .targets(
-                [.testableTarget(target: .target(test.targetName))],
-                arguments: .arguments(environmentVariables: packageResourceEnvironment),
-            ),
+            testAction: .targets([.testableTarget(target: .target(test.targetName))]),
         )
     }
 }

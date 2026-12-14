@@ -12,7 +12,8 @@ Plans/
     02-second-deliverable.md
 ```
 
-The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, revision, execution, and resumption.
+The [planning skill](../.agents/skills/planning/SKILL.md) supports planning, review, revision, execution, and resumption.
+For substantial proposals, a reader first checks whether the decisions make sense from the pages alone. A technical reviewer then checks the revised design against the source and requirements. You can request either pass separately, for example “Use $planning to review phase 3 for readability and report where you got lost.”
 The [directory contract](AGENTS.md) defines structure, ownership, and status.
 
 ## Start a plan

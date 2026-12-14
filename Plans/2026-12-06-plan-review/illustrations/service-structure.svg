@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="678" viewBox="0 0 1200 678" role="img" aria-labelledby="title desc">
+  <title id="title">How Mr Review shares operations on the Mac mini</title>
+  <desc id="desc">Proposed service structure. The paired app calls the server over REST and receives WebSocket hints. A local command needing private state authenticates to the running server. When the server is stopped, the command can take the exclusive store lock itself. Commands that only need the checkout can always run directly. Both entry points use MrReviewServiceCore to check permissions and perform operations. Each plan series has its own write lock. Only one process can own the private SwiftData store.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#256496"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 19px Arial, sans-serif; fill: #193543 }
+    .title { font: bold 31px Georgia, serif }
+    .name { font-size: 23px; font-weight: bold }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.2px; fill: #506675 }
+    .light { fill: white }
+    .note { font-size: 17px; fill: #195986 }
+    .wire { fill: none; stroke: #256496; stroke-width: 2.3; marker-end: url(#arrow) }
+    .card { fill: white; stroke: #c8d7df }
+  </style>
+  <rect width="1200" height="678" rx="16" fill="#eff4f7"/>
+  <text x="34" y="49" class="title">One process owns the Mac mini’s private store</text>
+  <text x="1166" y="46" class="label" text-anchor="end">PROPOSED SERVICE STRUCTURE</text>
+
+  <rect x="32" y="81" width="496" height="67" rx="12" class="card"/>
+  <text x="56" y="122" class="name">Paired app</text>
+  <text x="504" y="120" class="label" text-anchor="end">iOS AND MAC CATALYST</text>
+  <path d="M69 159V207" class="wire" marker-start="url(#arrow)"/>
+  <text x="87" y="190" class="note">Authenticated REST</text>
+  <path d="M319 216V157" class="wire" stroke-dasharray="6 4"/>
+  <text x="337" y="190" class="note">WebSocket hints</text>
+
+  <rect x="32" y="217" width="496" height="145" rx="12" fill="#193543"/>
+  <text x="56" y="253" class="name light">MrReviewServer</text>
+  <text x="504" y="251" class="label" text-anchor="end" style="fill:#c4dbe5">mr-review serve</text>
+  <text x="56" y="287" class="light">Hummingbird handles requests.</text>
+  <text x="56" y="313" class="light">Swift Service Lifecycle runs the service in the</text>
+  <text x="56" y="339" class="light">foreground or, from phase 05, under launchd.</text>
+
+  <rect x="718" y="81" width="450" height="281" rx="12" fill="#e1ecf9" stroke="#bed1e5"/>
+  <text x="742" y="122" class="name">Local commands</text>
+  <text x="1144" y="120" class="label" text-anchor="end">mr-review</text>
+  <text x="742" y="166" class="label">CHECKOUT ONLY</text>
+  <text x="742" y="196">Run directly, even while the server runs.</text>
+  <path d="M742 218H1144" stroke="#bed1e5"/>
+  <text x="742" y="252" class="label">NEEDS PRIVATE STATE</text>
+  <text x="742" y="282">Ask the running server to do the work.</text>
+  <text x="742" y="316">If stopped, take the exclusive store lock</text>
+  <text x="742" y="342">before running the command directly.</text>
+  <path d="M718 275H538" class="wire"/>
+  <text x="623" y="261" class="note" text-anchor="middle">Authenticated</text>
+  <text x="623" y="303" class="note" text-anchor="middle">local command</text>
+
+  <path d="M280 363V409" class="wire"/>
+  <text x="298" y="392" class="note">Server calls</text>
+  <path d="M943 363V409" class="wire"/>
+  <text x="961" y="392" class="note">Direct calls</text>
+  <rect x="32" y="419" width="1136" height="94" rx="12" fill="#d8efe8" stroke="#acd4c7"/>
+  <text x="56" y="456" class="name">MrReviewServiceCore</text>
+  <text x="1144" y="454" class="label" text-anchor="end">SHARED SWIFT CODE</text>
+  <text x="56" y="489">Each operation checks the caller’s access and target, then uses the dependencies supplied by the owning process.</text>
+
+  <path d="M309 514V541" class="wire"/>
+  <path d="M891 514V541" class="wire"/>
+  <rect x="32" y="551" width="554" height="99" rx="12" class="card"/>
+  <text x="56" y="590" class="name">Git checkout</text>
+  <text x="562" y="587" class="label" text-anchor="end">LOCK PER SERIES</text>
+  <text x="56" y="623">Plans, figures, named revisions and discussion.</text>
+  <rect x="614" y="551" width="554" height="99" rx="12" class="card"/>
+  <text x="638" y="590" class="name">Private SwiftData store</text>
+  <text x="1144" y="587" class="label" text-anchor="end">EXCLUSIVE LOCK</text>
+  <text x="638" y="623">Grants, sync history, shared drafts and receipts.</text>
+</svg>

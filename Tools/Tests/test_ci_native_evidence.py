@@ -11,6 +11,7 @@ CONFIG = {
     "workflow": "Device validation",
     "jobs": ["Compile", "Run tests"],
     "skipped_job": "Skip validation",
+    "mr_review_job": "Mr Review (iOS)",
 }
 
 
@@ -53,6 +54,8 @@ class NativeEvidenceTests(unittest.TestCase):
         workflow=None,
         values=None,
         documentation_only=False,
+        mr_review_only=False,
+        job_page=None,
     ):
         get = Mock(return_value=statuses)
         circle = {
@@ -61,6 +64,8 @@ class NativeEvidenceTests(unittest.TestCase):
             else workflow,
             f"pipeline/{PIPELINE}/values": self.values if values is None else values,
         }
+        if job_page is not None:
+            circle[f"workflow/{self.workflow['id']}/job"] = job_page
         result = validated_native_run(
             get,
             HEAD,
@@ -69,6 +74,7 @@ class NativeEvidenceTests(unittest.TestCase):
             config,
             circle_get=circle.__getitem__,
             documentation_only=documentation_only,
+            mr_review_only=mr_review_only,
         )
         get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
         return result
@@ -110,6 +116,43 @@ class NativeEvidenceTests(unittest.TestCase):
                 self.assertIsNone(
                     self.evidence(self.statuses, config={**CONFIG, "jobs": jobs})
                 )
+
+    def test_scoped_proof_needs_one_matching_native_job_and_the_same_pr(self):
+        status = {**self.statuses[0], "context": "ci/circleci: Mr Review (iOS)"}
+        job = {
+            "id": status["target_url"].rsplit("/", 1)[1],
+            "name": CONFIG["mr_review_job"],
+            "status": "success",
+        }
+        # CircleCI omits the token on the last page.
+        page = {"items": [job]}
+
+        def scoped(statuses, *, jobs=page, values=None):
+            return self.evidence(
+                statuses, mr_review_only=True, job_page=jobs, values=values
+            )
+
+        self.assertEqual(scoped([status]), WORKFLOW)
+        self.assertEqual(scoped([status, *self.statuses]), WORKFLOW)
+        self.assertIsNone(scoped([*self.statuses, status]))
+        self.assertIsNone(self.evidence([status, *self.statuses]))
+        self.assertIsNone(self.evidence([status], documentation_only=True))
+        self.assertIsNone(scoped(self.statuses))
+        self.assertIsNone(scoped([{**status, "state": "pending"}, status]))
+        self.assertIsNone(scoped([{**status, "creator": None}]))
+        self.assertIsNone(
+            scoped([status], values={**self.values, "pipeline.event.name": "api"})
+        )
+        for jobs in (
+            {**page, "next_page_token": "more"},
+            {**page, "items": []},
+            {**page, "items": [job, job]},
+            {**page, "items": [{**job, "id": PIPELINE}]},
+            {**page, "items": [{**job, "name": CONFIG["skipped_job"]}]},
+            {**page, "items": [{**job, "status": "failed"}]},
+        ):
+            with self.subTest(jobs=jobs):
+                self.assertIsNone(scoped([status], jobs=jobs))
 
     def test_newer_failure_pending_or_untrusted_status_supersedes_success(self):
         for changed in [

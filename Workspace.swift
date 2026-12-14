@@ -14,7 +14,6 @@ private func ordinaryTestScheme(name: String, tests: [TargetReference]) -> Schem
         buildAction: .buildAction(targets: hostsAndApps + tests),
         testAction: .targets(
             tests.map { .testableTarget(target: $0, parallelization: .disabled) },
-            arguments: .arguments(environmentVariables: packageResourceEnvironment),
         ),
     )
 }

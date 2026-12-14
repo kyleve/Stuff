@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 import RegionKit
 import WhereCore
 
@@ -23,9 +24,20 @@ public struct RegionEntity: AppEntity, Identifiable, Sendable {
         id = region.rawValue
     }
 
-    /// The backing region, falling back to `.other` for an unknown id.
-    public var region: Region {
-        Region(rawValue: id) ?? .other
+    public var region: Region? {
+        Region(rawValue: id)
+    }
+
+    /// A saved shortcut can retain a retired identifier after the index is refreshed.
+    func resolvedRegion() throws -> Region {
+        guard let value = region else { throw UnavailableRegion() }
+        return value
+    }
+
+    private struct UnavailableRegion: LocalizedError {
+        var errorDescription: String? {
+            IntentStrings.chooseRegions()
+        }
     }
 
     /// App Intents extracts this static metadata at build time, so it must be a
@@ -36,7 +48,7 @@ public struct RegionEntity: AppEntity, Identifiable, Sendable {
     /// Per-instance and runtime, so it can read RegionKit's localized name
     /// rather than a duplicated literal.
     public var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(region.localizedName)")
+        DisplayRepresentation(title: "\(region?.localizedName ?? IntentStrings.chooseRegions())")
     }
 
     public static let defaultQuery = RegionEntityQuery()
@@ -71,7 +83,7 @@ public struct RegionEntityQuery: EntityStringQuery {
     public func entities(matching string: String) async throws -> [RegionEntity] {
         let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return try await suggestedEntities() }
-        return Region.allCases.filter { $0.localizedName.localizedStandardContains(query) }
+        return Region.allCases.filter { $0.matchesName(query) }
             .map(RegionEntity.init)
     }
 

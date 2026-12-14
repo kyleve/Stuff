@@ -8,28 +8,16 @@ import WhereCore
 /// for planned stays and any data issues that need resolution.
 struct LocationsContent: View {
     let report: YearReportModel
+    let navigation: LocationsView.Navigation
+    let cardPresentation: LocationCardsPresentationModel
+    let tilt: TiltProvider
+    let calendarTransition: Namespace.ID
+    var cardVariant: WhereStylesheet.CardStyle.Variant = .regular
+    var showsSelection = false
+    var showsToolbarActions = true
     var openElsewhere: (() -> Void)?
-    let cardVariant: WhereStylesheet.CardStyle.Variant
-    let showsSelection: Bool
-    let showsToolbarActions: Bool
 
-    @State private var navigation: LocationsView.Navigation
     @State private var isCardSurfaceVisible = false
-    @State private var cardPresentation: LocationCardsPresentationModel
-
-    /// Drives the region cards' tilt-reactive light sheen. Started/stopped
-    /// with the view's lifecycle; a no-op on hardware without device motion.
-    @State private var tilt = TiltProvider()
-
-    /// Pairs a tapped card with its pushed calendar so the navigation uses a
-    /// matched-geometry zoom (the card expands into the calendar) rather than a
-    /// plain slide.
-    @Namespace private var localCalendarTransition
-    private let transition: Namespace.ID?
-    private var calendarTransition: Namespace.ID {
-        transition ?? localCalendarTransition
-    }
-
     @Environment(\.stylesheet.card.regular.surface) private var cardSurface
 
     private var isCardSurfaceUncovered: Bool {
@@ -37,31 +25,6 @@ struct LocationsContent: View {
             && navigation.flightReview == nil
             && !navigation.showingResolution
             && navigation.planningDestination == nil
-    }
-
-    init(
-        report: YearReportModel,
-        navigation: LocationsView.Navigation? = nil,
-        cardPresentation: LocationCardsPresentationModel? = nil,
-        tilt: TiltProvider? = nil,
-        calendarTransition: Namespace.ID? = nil,
-        cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-        showsSelection: Bool = false,
-        showsToolbarActions: Bool = true,
-        openElsewhere: (() -> Void)? = nil,
-    ) {
-        _navigation = State(initialValue: navigation ?? LocationsView.Navigation(report: report))
-        self.report = report
-        self.openElsewhere = openElsewhere
-        self.cardVariant = cardVariant
-        self.showsSelection = showsSelection
-        self.showsToolbarActions = showsToolbarActions
-        transition = calendarTransition
-        _tilt = State(initialValue: tilt ?? TiltProvider())
-        _cardPresentation = State(initialValue: cardPresentation ?? LocationCardsPresentationModel(
-            preferences: report.preferences,
-            year: report.selectedYear,
-        ))
     }
 
     var body: some View {

@@ -16,10 +16,8 @@ import WhereCore
 /// feature discovery, and About — plus a search field that filters individual settings and
 /// deep-links to the screen — and the row — containing each.
 ///
-/// The top level owns nothing but navigation; behavior lives in the sub-screens
-/// (`DevicesSettingsView`, `AlertsSettingsView`, …). The scene injects its report.
-/// Each destination owns its editing state. Sub-screens get the session and
-/// app coordinators from the environment.
+/// The detail stack shares the icon selection because Personalization can push
+/// Appearance and remain mounted while the user changes the icon there.
 struct SettingsView: View {
     @MainActor @Observable
     final class Navigation {
@@ -48,15 +46,16 @@ struct SettingsView: View {
     let recordingWarning: RecordingConfigurationWarningModel
     @State private var navigation: SettingsView.Navigation
 
+    @Environment(\.primaryAppIconName) private var primaryAppIconName
     @Environment(\.stylesheet) private var stylesheet
 
     init(
         report: YearReportModel,
         recordingWarning: RecordingConfigurationWarningModel? = nil,
-        navigation: SettingsView.Navigation? = nil,
+        initialNavigation: SettingsView.Navigation? = nil,
         initialRoute: SettingsRoute? = nil,
     ) {
-        let navigation = navigation ?? SettingsView.Navigation()
+        let navigation = initialNavigation ?? SettingsView.Navigation()
         if let initialRoute {
             navigation.selectedRoute = initialRoute
         }
@@ -83,11 +82,17 @@ struct SettingsView: View {
                 ideal: stylesheet.adaptivePane.minimumDetailWidth,
             )
         } detail: {
-            SettingsDetailColumn(
-                navigation: navigation,
-                report: report,
-                minimumWidth: stylesheet.adaptivePane.minimumDetailWidth,
-            )
+            ObservableHostingView {
+                AppIconModel(primaryAppIconName: primaryAppIconName)
+            } content: { iconModel in
+                SettingsDetailColumn(
+                    navigation: navigation,
+                    report: report,
+                    iconModel: iconModel,
+                    minimumWidth: stylesheet.adaptivePane.minimumDetailWidth,
+                )
+            }
+            .id(primaryAppIconName)
         }
         .navigationSplitViewStyle(.balanced)
         .environment(
@@ -115,9 +120,10 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsDetailColumn: View {
+struct SettingsDetailColumn: View {
     @Bindable var navigation: SettingsView.Navigation
     let report: YearReportModel
+    let iconModel: AppIconModel
     let minimumWidth: CGFloat
 
     var body: some View {
@@ -143,7 +149,7 @@ private struct SettingsDetailColumn: View {
     }
 
     private func destination(for route: SettingsRoute) -> some View {
-        SettingsDestinationView(route: route, report: report)
+        SettingsDestinationView(route: route, report: report, iconModel: iconModel)
             .whereScreenBoundary()
     }
 }
@@ -218,13 +224,18 @@ private struct SettingsDetailColumn: View {
     private struct SettingsSnapshotList: View {
         let report: YearReportModel
         var recordingWarning: RecordingConfigurationWarningModel?
+        @State private var navigation = SettingsView.Navigation()
 
         var body: some View {
             NavigationStack {
-                SettingsContent(report: report, recordingWarning: recordingWarning)
-                    .navigationDestination(for: SettingsRoute.self) { route in
-                        SettingsDestinationView(route: route, report: report)
-                    }
+                SettingsContent(
+                    report: report,
+                    recordingWarning: recordingWarning,
+                    navigation: navigation,
+                )
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    SettingsDestinationView(route: route, report: report, iconModel: .preview())
+                }
             }
         }
     }

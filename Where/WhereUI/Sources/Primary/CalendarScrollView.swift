@@ -111,7 +111,7 @@ struct CalendarScrollView: View {
             restorePosition(initialTarget)
         }
         // Hide the live tiles while their copies move, leaving the page background visible.
-        .opacity(zoom.phase == nil ? 1 : 0)
+        .opacity(zoom.phase?.showsTiles == true ? 0 : 1)
         .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
             let canReveal = onPresentationReady != nil && presentation.year == report.selectedYear
             CalendarZoomMeasurement(
@@ -211,6 +211,7 @@ struct CalendarZoomOverlay<TileContent: View>: View {
     var body: some View {
         CalendarZoomFlight(phase: phase, content: content, completion: completion)
             .id(phase.source.id)
+            .opacity(phase.showsTiles ? 1 : 0)
             .clipped()
             .allowsHitTesting(false)
             .accessibilityHidden(true)

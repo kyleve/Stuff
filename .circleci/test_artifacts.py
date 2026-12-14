@@ -135,13 +135,6 @@ def load_and_validate(root, metadata=None):
     return manifest
 
 
-def resolved_path(root, scheme, field, metadata=None):
-    paths = resolved_paths(root, [scheme], metadata)
-    if field == "products":
-        return pathlib.Path(paths["products"])
-    return pathlib.Path(paths["schemes"][scheme])
-
-
 def resolved_paths(root, schemes, metadata=None, unit_schemes=()):
     root = root.resolve()
     manifest = load_and_validate(root, metadata)
@@ -162,11 +155,8 @@ def resolved_paths(root, schemes, metadata=None, unit_schemes=()):
             f"test artifact manifest has no scheme named {', '.join(missing)}"
         )
     return {
-        "products": str((root / manifest["builtProducts"]).resolve()),
-        "schemes": {
-            scheme: str((root / manifest["schemes"][scheme]).resolve())
-            for scheme in schemes
-        },
+        scheme: str((root / manifest["schemes"][scheme]).resolve())
+        for scheme in schemes
     }
 
 
@@ -223,7 +213,6 @@ def parse_args():
     resolve = subparsers.add_parser("resolve")
     resolve.add_argument("--root", type=pathlib.Path, required=True)
     resolve.add_argument("--scheme", required=True)
-    resolve.add_argument("--field", choices=("products", "xctestrun"), required=True)
 
     resolve_all = subparsers.add_parser("resolve-all")
     resolve_all.add_argument("--root", type=pathlib.Path, required=True)
@@ -251,13 +240,13 @@ def main():
                 f"Created {args.root / 'manifest.json'} for {len(manifest['schemes'])} schemes"
             )
         elif args.command == "resolve":
-            print(resolved_path(args.root, args.scheme, args.field))
+            print(resolved_paths(args.root, [args.scheme])[args.scheme])
         elif args.command == "resolve-all":
             paths = resolved_paths(
                 args.root, args.scheme, unit_schemes=args.unit_schemes
             )
             if args.names_only:
-                print("\n".join(paths["schemes"]))
+                print("\n".join(paths))
             else:
                 print(json.dumps(paths, sort_keys=True))
         elif args.command == "suites":

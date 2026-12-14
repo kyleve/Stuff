@@ -1,6 +1,6 @@
 # BroadwayUI – Module Shape
 
-BroadwayUI provides UIKit and SwiftUI components that own and propagate a `BContext` down the view hierarchy. Key types: `BRootViewController` (UIKit root container and trait observation), `BRootView` / `.broadwayRoot(themes:)` (SwiftUI-native root), and `BTraitOverridesViewController` (scoped overrides). It depends on **BroadwayCore**. See [`README.md`](README.md).
+See [README.md](README.md) for the UIKit/SwiftUI components and BroadwayCore dependency.
 
 Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
 
@@ -13,11 +13,8 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](.
 - **A `.task` mirrors `BAccessibility.changes()` into state.** Both rebuild the injected `BContext`.
 - **Context-building lives in `BRootContext.make(...)`.** That makes the trait mapping testable without a host.
 - **Map unavailable SwiftUI size classes to compact on both axes.** Keep this consistent with BroadwayCore's UIKit mapping.
-- **Make `\.bContext` prefer a synchronous SwiftUI value, and mirror to UIKit.**
-- **`BContext+SwiftUI` stores a SwiftUI-set context in a pure-SwiftUI `EnvironmentKey`.** That covers `BRootView`, `broadwayRoot`, and `bTraitOverrides`.
-- **Read it synchronously.** Do not round-trip through `UITraitCollection`. Do not accept first-frame lag.
-- **Mirror the value into the UIKit trait system** so nested UIKit views receive it.
-- **If none is set, fall back to the UIKit trait-bridged value.** Then a `BRootViewController`-set context still reaches SwiftUI.
+- `BContext+SwiftUI` must read `\.bContext` synchronously from its pure-SwiftUI `EnvironmentKey` when set by `BRootView`, `broadwayRoot`, or `bTraitOverrides`. Do not round-trip through `UITraitCollection` or accept first-frame lag.
+- Mirror that value into UIKit traits for nested UIKit views. When no SwiftUI value is set, fall back to the UIKit trait-bridged value so `BRootViewController` context still reaches SwiftUI.
 
 ## Scroll restoration
 

@@ -1,3 +1,4 @@
+import AccessibilitySnapshotParser
 import SnapshotKit
 import SwiftUI
 import TestHostSupport
@@ -7,6 +8,40 @@ import WhereCore
 
 @MainActor
 struct PlannedStayEditorTests {
+    @Test func tappingDeletePresentsConfirmationBeforeWriting() async throws {
+        let store = try TestStore()
+        let report = PlanningTestSupport.report(store: store)
+        let stay = try PlanningTestSupport.stay(
+            region: .california,
+            from: PlanningTestSupport.today,
+            through: PlanningTestSupport.today.adding(days: 5),
+        )
+        try await report.forecasts.create(stay: stay)
+        let model = PlannedStayEditorModel(report: report, mode: .edit(stay))
+        var dismissed = false
+        let root = Form {
+            DeletePlannedStayButton(model: model) { dismissed = true }
+        }.whereBroadwayRoot()
+        try await show(UIHostingController(rootView: root)) { host in
+            let presenter = try #require(host.view.window?.rootViewController)
+            defer { presenter.dismiss(animated: false) }
+            let delete = String(localized: .plannedStayEditorDelete)
+            try await activateHostedButton(delete, in: host.view) { $0 == delete }
+            try await waitForAsync {
+                guard let dialog = presenter.presentedViewController as? UIAlertController else {
+                    return false
+                }
+                return !dialog.isBeingPresented && dialog.transitionCoordinator == nil
+            }
+            let confirmation = try #require(presenter.presentedViewController as? UIAlertController)
+            #expect(confirmation.actions
+                .contains { $0.style == .destructive && $0.title == delete })
+            #expect(confirmation.actions.contains { $0.style == .cancel })
+            #expect(!dismissed)
+            #expect(try await report.services.plannedStays.snapshot().stays == [stay])
+        }
+    }
+
     @Test(arguments: [false, true])
     func resizingDuringSavePreservesOneWriteAndItsResult(fails: Bool) async throws {
         let store = try TestStore()
@@ -29,7 +64,7 @@ struct PlannedStayEditorTests {
         }
         try await show(host) { controller in
             try await waitForAsync { mounts == 1 }
-            let saving = Task { await model.save() }
+            let saving = Task { await model.save(model.preview) }
             await gate.waitUntilReached()
             do {
                 for pose in [
@@ -44,7 +79,7 @@ struct PlannedStayEditorTests {
                     #expect(model.region == .california)
                     #expect(await store.plannedStayWriteCount == 1)
                 }
-                #expect(await model.save() == false)
+                #expect(await model.save(model.preview) == false)
                 #expect(await store.plannedStayWriteCount == 1)
                 await gate.release()
                 #expect(await saving.value == !fails)

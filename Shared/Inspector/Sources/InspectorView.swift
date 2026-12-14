@@ -35,7 +35,7 @@ enum InspectorDestination: Hashable {
     case swiftData(InspectorConfiguration.SwiftDataSource.ID)
 }
 
-private struct InspectorNavigation: View {
+struct InspectorNavigation: View {
     let model: InspectorModel
     let modeController: InspectorModeController
     @Binding var selection: InspectorDestination?
@@ -44,7 +44,10 @@ private struct InspectorNavigation: View {
         NavigationSplitView {
             InspectorSidebar(model: model, modeController: modeController, selection: $selection)
         } detail: {
+            // Switching between two stores or two folders keeps the same view type.
+            // Retire the previous source's navigation path, rows and deletion actions together.
             NavigationStack { InspectorDetail(model: model, selection: selection) }
+                .id(selection)
         }
         .onChange(of: model.removedSwiftDataSourceIDs) { _, removedSourceIDs in
             guard case let .swiftData(id) = selection, removedSourceIDs.contains(id) else { return }

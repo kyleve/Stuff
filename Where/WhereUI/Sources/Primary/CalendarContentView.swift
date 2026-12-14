@@ -259,15 +259,14 @@ struct CalendarContentView: View {
     /// The overlay starts moving only after that scroll position has settled.
     private func changeZoom(_ intent: () -> Void) {
         guard zoom.phase == nil else { return }
-        withTransaction(Transaction(animation: stylesheet.calendar.overview.usesSpatialMotion
-                ? nil : stylesheet.calendar.overview.animation))
-        {
+        let motion = stylesheet.calendar.overview
+        zoom.withModeChange(style: motion, finish: finishZoom) {
             let previousMode = presentation.mode
             let source = zoom.measurement
             intent()
             guard presentation.mode != previousMode else { return }
             focusedTarget = nil
-            if stylesheet.calendar.overview.usesSpatialMotion, let source,
+            if motion.usesSpatialMotion, let source,
                source.mode == previousMode
             {
                 zoom.begin(

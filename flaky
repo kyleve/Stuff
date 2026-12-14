@@ -116,23 +116,6 @@ rule() { printf '%s\n' "========================================================
 echo "==> Regenerating project (./ide --no-open)"
 ./ide --no-open >/dev/null
 
-# Xcode does not expand the scheme's $(BUILT_PRODUCTS_DIR) environment value
-# for command-line test runs. Resolve the concrete package-resource location,
-# matching ./test and ./profile, so Bundle.module works in every test process.
-TEST_RUN_ENV=()
-BUILT_PRODUCTS_DIR="$(xcodebuild -showBuildSettings \
-    -workspace "$WORKSPACE" \
-    -scheme "$SCHEME" \
-    -destination "$DESTINATION" \
-    -derivedDataPath "$DERIVED" 2>/dev/null \
-    | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{print $2; exit}')"
-if [ -n "$BUILT_PRODUCTS_DIR" ]; then
-    TEST_RUN_ENV+=("TEST_RUNNER_PACKAGE_RESOURCE_BUNDLE_PATH=$BUILT_PRODUCTS_DIR")
-else
-    echo "warning: could not resolve BUILT_PRODUCTS_DIR; package resource" \
-        "bundle lookups will fall back to the linker's placement" >&2
-fi
-
 echo "==> Building for testing ($SCHEME) on $DEVICE / iOS $OS"
 set +e
 xcodebuild build-for-testing \
@@ -162,8 +145,7 @@ for i in $(seq 1 "$SUITE_RUNS"); do
     # Test failures are the whole point here, so don't let a non-zero exit abort
     # the loop — we read the truth out of the .xcresult regardless.
     set +e
-    env ${TEST_RUN_ENV[@]+"${TEST_RUN_ENV[@]}"} \
-        xcodebuild test-without-building \
+    xcodebuild test-without-building \
         -workspace "$WORKSPACE" \
         -scheme "$SCHEME" \
         -destination "$DESTINATION" \
@@ -205,8 +187,7 @@ if [ "$SUSPECT_COUNT" -gt 0 ]; then
         echo "  - [$i/$SUSPECT_COUNT] $id"
         printf '%s\n' "$id" >"$TIGHT_DIR/tight_$i.id"
         set +e
-        env ${TEST_RUN_ENV[@]+"${TEST_RUN_ENV[@]}"} \
-            xcodebuild test-without-building \
+        xcodebuild test-without-building \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
             -destination "$DESTINATION" \

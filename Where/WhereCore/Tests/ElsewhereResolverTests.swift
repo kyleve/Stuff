@@ -4,7 +4,7 @@ import Testing
 @_spi(Testing) @testable import WhereCore
 
 struct ElsewhereResolverTests {
-    @Test func identifiesUntrackedQuebecAndTheEUFromSavedCoordinates() async throws {
+    @Test func identifiesUntrackedQuebecAndFranceFromSavedCoordinates() async throws {
         let montreal = Coordinate(latitude: 45.5019, longitude: -73.5674)
         let paris = Coordinate(latitude: 48.8566, longitude: 2.3522)
         let tracked = RegionAttributor(for: [.ontario])
@@ -15,7 +15,7 @@ struct ElsewhereResolverTests {
         )
         let result = try await ElsewhereResolver().resolve(input)
         let quebec = try #require(Region(rawValue: "ca-QC"))
-        #expect(result.regions.map(\.region) == [quebec, .europeanUnion])
+        #expect(result.regions.map(\.region) == [quebec, .france])
         #expect(result.regions.allSatisfy { $0.days.count == 1 && $0.locations.count == 1 })
         let province = try #require(RegionCatalog.shared.node(for: quebec))
         #expect(RegionCatalog.shared.parent(of: province)?.id.rawValue == "canada")

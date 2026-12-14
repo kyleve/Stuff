@@ -15,35 +15,14 @@ class MergedValidationTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        repo = GitRepository(temporary.name)
-        self.old_main = repo.base
-        repo.git("switch", "main")
-        repo.write("app.py", "feature = True\n")
-        self.before = repo.commit()
-        repo.git("switch", "-c", "docs")
-        repo.write("README.md", "Document feature\n")
-        self.head = repo.commit()
-        repo.git("switch", "main")
-        repo.git("merge", "--squash", "docs")
-        repo.git("commit", "-m", "Land documentation")
-        self.tree = repo.git("rev-parse", "HEAD^{tree}")
-        self.landed = repo.git("rev-parse", "HEAD")
-        self.root = repo.root
+        self.repo = GitRepository(temporary.name)
+        self.root = self.repo.root
         self.repository = "example/Stuff"
-        self.pr = {
-            "number": 18,
-            "title": "Feature",
-            "state": "closed",
-            "merged_at": "2026-11-20T00:00:00Z",
-            "merge_commit_sha": self.landed,
-            "base": {"repo": {"full_name": self.repository}, "ref": "main"},
-            "head": {"repo": {"full_name": self.repository}, "sha": self.head},
-        }
-        self.pulls_path = f"commits/{self.landed}/pulls?per_page=2"
-        self.responses = {
-            self.pulls_path: [self.pr],
-            f"git/commits/{self.head}": {"sha": self.head, "tree": {"sha": self.tree}},
-        }
+        self.old_main = self.repo.base
+        self.repo.git("switch", "main")
+        self.repo.write("app.py", "feature = True\n")
+        self.before = self.repo.commit()
+        self.squash("docs", "README.md", "Document feature\n")
         self.http = self.enter_patch(
             "Tools.ci_merge_validation.build_opener"
         ).return_value.open
@@ -70,6 +49,40 @@ class MergedValidationTests(unittest.TestCase):
         context = patch(path)
         self.addCleanup(context.stop)
         return context.start()
+
+    def squash(self, branch, path, contents):
+        self.repo.git("switch", "-c", branch)
+        self.repo.write(path, contents)
+        self.head = self.repo.commit()
+        self.repo.git("switch", "main")
+        self.repo.git("merge", "--squash", branch)
+        self.repo.git("commit", "-m", f"Land {branch}")
+        self.tree = self.repo.git("rev-parse", "HEAD^{tree}")
+        self.landed = self.repo.git("rev-parse", "HEAD")
+        self.pr = {
+            "number": 18,
+            "title": "Feature",
+            "state": "closed",
+            "merged_at": "2026-11-20T00:00:00Z",
+            "merge_commit_sha": self.landed,
+            "base": {"repo": {"full_name": self.repository}, "ref": "main"},
+            "head": {"repo": {"full_name": self.repository}, "sha": self.head},
+        }
+        self.pulls_path = f"commits/{self.landed}/pulls?per_page=2"
+        self.responses = {
+            self.pulls_path: [self.pr],
+            f"git/commits/{self.head}": {"sha": self.head, "tree": {"sha": self.tree}},
+        }
+
+    def land_mr_review(self):
+        self.squash(
+            "reader",
+            "MrReview/MrReviewCore/Sources/Example.swift",
+            "struct Example {}\n",
+        )
+        self.actions.return_value = ActionsRun(
+            self.actions.return_value.url, documentation_only=False, mr_review_only=True
+        )
 
     def classify(self, **overrides):
         arguments = dict(
@@ -120,6 +133,52 @@ class MergedValidationTests(unittest.TestCase):
 
     def test_documentation_merge_command_emits_skip_and_verification_diagnostic(self):
         self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
+        self.assert_merge_command("documentation-only push")
+
+    def test_scoped_merge_command_reuses_only_a_fully_covered_push(self):
+        self.land_mr_review()
+        # This range includes the preceding documentation squash too.
+        self.assert_merge_command("Mr Review push")
+        self.assertTrue(self.native.call_args.kwargs["mr_review_only"])
+        self.assertFalse(self.native.call_args.kwargs["documentation_only"])
+        self.native.reset_mock()
+        for base in (self.old_main, self.landed, "f" * 40, "unknown"):
+            with self.subTest(base=base):
+                result = self.classify(base=base)
+                self.assertFalse(result.skip_validation)
+                self.assertFalse(result.mr_review_only)
+        self.native.assert_not_called()
+        self.native.return_value = None
+        self.assertFalse(self.classify(base=self.before).skip_validation)
+
+    def test_scoped_merge_uses_the_actual_previous_main_tip_for_circleci(self):
+        self.land_mr_review()
+        path = "activity?ref=refs/heads/main&per_page=1"
+        update = {
+            "activity_type": "pr_merge",
+            "timestamp": self.pr["merged_at"],
+            "ref": "refs/heads/main",
+            "before": self.before,
+            "after": self.landed,
+        }
+        self.responses[path] = [update]
+        self.assertTrue(self.classify().skip_validation)
+        self.responses[path] = [{**update, "before": self.old_main}]
+        self.assertFalse(self.classify().skip_validation)
+        self.responses[path] = []
+        self.assertFalse(self.classify().skip_validation)
+
+    def test_restricted_proof_must_match_the_landed_classification_exactly(self):
+        self.actions.return_value = ActionsRun(
+            self.actions.return_value.url, documentation_only=False, mr_review_only=True
+        )
+        self.assertFalse(self.classify(base=self.before).skip_validation)
+        self.land_mr_review()
+        self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
+        self.assertFalse(self.classify(base=self.before).skip_validation)
+        self.native.assert_not_called()
+
+    def assert_merge_command(self, reason):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch("Tools.ci_changes.repository_root", return_value=self.root),
@@ -145,9 +204,9 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(
             stdout.getvalue(),
-            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n",
+            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\nmr_review_only=false\n",
         )
-        self.assertIn("documentation-only push", stderr.getvalue())
+        self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())
 
     def test_circleci_uses_only_the_matching_main_ref_update_for_missing_before(self):

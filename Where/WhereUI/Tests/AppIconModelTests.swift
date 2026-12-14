@@ -1,4 +1,7 @@
+import AccessibilitySnapshotParser
 import Foundation
+import SwiftUI
+import TestHostSupport
 import Testing
 @testable import WhereUI
 
@@ -29,6 +32,110 @@ struct AppIconModelTests {
             setter: setter,
         )
         #expect(model.selectedID == AppIconID("ocean"))
+    }
+
+    @Test func mountedPickerFollowsTheCurrentModelSelection() async throws {
+        let first = AppIconModel.preview()
+        let original = try #require(first.selectedOption)
+        let alternate = try #require(first.options.first { $0.id != original.id })
+        let replacement = AppIconModel.preview(activeAlternateIconName: alternate.assetName)
+        let host = UIHostingController(rootView: AppIconView(model: first).whereBroadwayRoot())
+        try await show(host) { host in
+            @MainActor func isSelected(_ name: String) -> Bool {
+                HostedAccessibility.objects(in: host.view).contains {
+                    $0.accessibilityLabel == name && $0.accessibilityTraits.contains(.selected)
+                }
+            }
+            try await waitForAsync { isSelected(original.displayName) }
+            host.rootView = AppIconView(model: replacement).whereBroadwayRoot()
+            try await waitForAsync { isSelected(alternate.displayName) }
+            #expect(!isSelected(original.displayName))
+        }
+    }
+
+    @Test func changingIconInAppearanceUpdatesPersonalizationAndAllowsSwitchingBack() async throws {
+        let setter = FakeIconSetter(alternateIconName: nil)
+        let primaryName = "AppIcon"
+        let icons = AppIconModel(primaryAppIconName: primaryName, setter: setter)
+        let original = try #require(icons.selectedOption)
+        let alternate = try #require(icons.options.first { $0.id != original.id })
+        let navigation = SettingsView.Navigation()
+        navigation.selectedRoute = SettingsRoute(.personalization)
+        let root = SettingsDetailColumn(
+            navigation: navigation,
+            report: PreviewSupport.loadedYearReportModel(),
+            iconModel: icons,
+            minimumWidth: 0,
+        )
+        .environment(PreviewSupport.loadedSession())
+        .environment(PreviewSupport.loadedModel())
+        .whereBroadwayRoot()
+
+        try await show(UIHostingController(rootView: root)) { host in
+            // Keep the gallery's Appearance link and the icon row on screen.
+            let view = try #require(host.view)
+            defer { host.presentedViewController?.dismiss(animated: false) }
+            view.frame.size.height = 2000
+            view.layoutIfNeeded()
+            @MainActor func tap(_ label: String, in view: UIView) async throws {
+                try await activateHostedButton(label, in: view) { $0 == label }
+            }
+            // Accessibility can expose the next screen's buttons while UIKit is still
+            // pushing or popping it. Present the picker only from the settled screen.
+            @MainActor func openPicker(_ label: String) async throws {
+                @MainActor func isSettled(_ controller: UIViewController) -> Bool {
+                    controller.transitionCoordinator == nil && controller.children
+                        .allSatisfy(isSettled)
+                }
+                try await waitForHostedState("Finish navigating to \(label)", in: view) {
+                    HostedAccessibility.isVisible(label, in: view) && isSettled(host)
+                }
+                try await tap(label, in: view)
+            }
+            @MainActor func expectPreview(_ option: AppIconOption) async throws {
+                let caption = String(localized: .settingsExplorePersonalizationCurrentIcon)
+                try await waitForHostedState(
+                    "Personalization shows \(option.displayName)",
+                    in: view,
+                ) {
+                    HostedAccessibility.objects(in: view).contains {
+                        $0.accessibilityLabel?.hasPrefix(option.displayName) == true
+                            && $0.accessibilityLabel?.contains(caption) == true
+                    }
+                }
+            }
+            @MainActor func choose(_ option: AppIconOption) async throws {
+                try await waitForHostedState("Present picker for \(option.displayName)", in: view) {
+                    guard let picker = host.presentedViewController else { return false }
+                    return picker.viewIfLoaded?.window != nil && !picker.isBeingPresented
+                        && picker.transitionCoordinator == nil
+                }
+                let sheet = try #require(host.presentedViewController?.view)
+                try await tap(option.displayName, in: sheet)
+                try await tap(String(localized: .appIconSet), in: sheet)
+                try await waitForHostedState("Apply \(option.displayName)", in: sheet) {
+                    setter.alternateIconName == option
+                        .alternateIconName(primaryAppIconName: primaryName)
+                }
+                try await tap(String(localized: .commonDone), in: sheet)
+                try await waitForHostedState(
+                    "Dismiss picker after setting \(option.displayName)",
+                    in: sheet,
+                ) {
+                    host.presentedViewController == nil && sheet.window == nil
+                }
+            }
+            try await expectPreview(original)
+            try await tap(SettingsDestination.appearance.rowTitle, in: view)
+            try await openPicker(AppearanceSettingsView.Item.appIcon.title)
+            try await choose(alternate)
+            try #require(navigation.path.count == 1)
+            navigation.path.removeLast()
+            try await expectPreview(alternate)
+            try await openPicker(String(localized: .settingsExplorePersonalizationOpenIcon))
+            try await choose(original)
+            try await expectPreview(original)
+        }
     }
 
     @Test func initialSelectionFallsBackToThePrimary() {

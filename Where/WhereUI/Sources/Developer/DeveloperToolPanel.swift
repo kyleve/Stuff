@@ -8,8 +8,8 @@
         let layout: DeveloperOverlayModel.FloatingLayout
         let onToggleFullScreen: () -> Void
         let onClose: () -> Void
-        let onMove: (CGSize, Bool) -> Void
-        let onResize: (CGSize, Bool) -> Void
+        let move: DeveloperWindowDrag
+        let resize: DeveloperWindowDrag
 
         @Environment(\.stylesheet) private var stylesheet
 
@@ -25,8 +25,8 @@
                 isFullScreen: isFullScreen,
                 onToggleFullScreen: onToggleFullScreen,
                 onClose: onClose,
-                onMove: onMove,
-                onResize: onResize,
+                move: move,
+                resize: resize,
             )
             .frame(width: size.width, height: size.height)
             .glassEffect(.regular, in: shape)

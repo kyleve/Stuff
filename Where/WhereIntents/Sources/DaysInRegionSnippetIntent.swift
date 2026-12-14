@@ -33,14 +33,15 @@ public struct DaysInRegionSnippetIntent: SnippetIntent {
     public func perform() async throws -> some IntentResult & ShowsSnippetView {
         let context = try await intentServices.currentContext()
         let services = context.services
+        let selected = try region.resolvedRegion()
         let resolvedYear = year ?? Calendar.whereIntents.component(.year, from: Date())
         // The span covers both reads the card needs — the count and the region
         // looks — since a reload the user is watching waits on both.
         let snippet = try await measureIntent(.daysInRegionSnippet) {
             let count = try await WhereIntentReader(services: services)
-                .dayCount(in: region.region, year: resolvedYear)
+                .dayCount(in: selected, year: resolvedYear)
             let snapshot = DaysInRegionSnapshot(
-                region: region.region,
+                region: selected,
                 year: resolvedYear,
                 dayCount: count,
             )

@@ -55,8 +55,8 @@ extension RegionAttributing {
 public struct RegionAttributor: RegionAttributing {
     let loadedRegionPolygons: [RegionPolygons]
 
-    /// Attributor for the default set of tracked regions (California, New York,
-    /// the European Union). Production derives its attributor from the
+    /// Attributor for the default set of tracked regions (California and New York). Production
+    /// derives its attributor from the
     /// store's tracked regions via `WhereServices.make(...)`; this snapshot backs
     /// the synchronous defaults for tests and previews (whose in-memory stores
     /// resolve to this same default) and the "no tracked rows yet" fallback. The
@@ -64,7 +64,6 @@ public struct RegionAttributor: RegionAttributing {
     public static let shared = RegionAttributor(for: [
         .california,
         .newYork,
-        .europeanUnion,
     ])
 
     /// Attributor covering **every** available region in the catalog. Loads all

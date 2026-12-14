@@ -27,6 +27,7 @@ struct ResolutionView: View {
     var body: some View {
         NavigationStack {
             ResolutionContent(report: report, resolve: resolve)
+                .visitedRegionsSheetBackground(report)
                 .navigationTitle(String(localized: .resolutionTitle))
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -126,27 +127,33 @@ private struct NoResolutionIssues: View {
 #if DEBUG
     extension ResolutionView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            whereSnapshot(name: "WithIssues", configurations: .fullContentScreenRepresentative) {
+            regionSheetSnapshot(
+                name: "WithIssues",
+                configurations: .fullContentScreenRepresentative,
+            ) {
                 ResolutionView(
                     report: PreviewSupport.loadedYearReportModel(),
                     resolve: PreviewSupport.resolveModel(),
                 )
             }
             for state in [FlightReviewPreviewState.waiting, .ready, .completed] {
-                whereSnapshot(name: state.rawValue, configurations: .fullContentPhoneLightDark) {
+                regionSheetSnapshot(
+                    name: state.rawValue,
+                    configurations: .fullContentPhoneLightDark,
+                ) {
                     ResolutionView(
                         report: PreviewSupport.flightYearReportModel(state: state),
                         resolve: PreviewSupport.flightResolveModel(state: state),
                     )
                 }
             }
-            whereSnapshot(name: "FlightHistory", configurations: .fullContentPhoneLightDark) {
+            regionSheetSnapshot(name: "FlightHistory", configurations: .fullContentPhoneLightDark) {
                 ResolutionView(
                     report: PreviewSupport.loadedYearReportModel(),
                     resolve: PreviewSupport.flightHistoryResolveModel(),
                 )
             }
-            whereSnapshot(name: "Empty", configurations: .phoneLightDark) {
+            regionSheetSnapshot(name: "Empty", configurations: .phoneLightDark) {
                 ResolutionView(
                     report: PreviewSupport.loadedYearReportModel(),
                     resolve: PreviewSupport.resolveModel(seededWithIssues: false),

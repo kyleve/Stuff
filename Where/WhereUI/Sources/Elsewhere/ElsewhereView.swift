@@ -98,6 +98,13 @@ struct ElsewhereView: View {
                 configurations: .fullContentScreenRepresentative,
             )
             snapshot(
+                name: "Azores",
+                report: PreviewSupport.elsewhereCatalogYearReportModel(
+                    destination: Coordinate(latitude: 37.78, longitude: -25.5),
+                ),
+                configurations: .fullContentPhoneLightDark,
+            )
+            snapshot(
                 name: "FlatLoaded",
                 report: PreviewSupport.elsewhereCatalogYearReportModel(),
                 configurations: .fullContentPhoneLightDark,

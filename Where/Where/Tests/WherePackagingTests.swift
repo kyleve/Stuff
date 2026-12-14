@@ -2,7 +2,15 @@ import Foundation
 import Testing
 
 struct WherePackagingTests {
-    @Test func shipsRegionGeometryOnceInTheEmbeddedFramework() throws {
+    @Test(arguments: [
+        "Regions/ca-NU/display/full.twkb",
+        "Regions/fr/tracking.twkb",
+        "Regions/at/display/full.twkb",
+        "Regions/us-HI/display/small-main-islands.twkb",
+        "Regions/pt/display/medium-wide.twkb",
+        "Regions/fr/display/micro.twkb",
+    ])
+    func shipsRegionGeometryOnceInTheEmbeddedFramework(path: String) throws {
         let app = Bundle.main
         let frameworks = try #require(app.privateFrameworksURL)
         let regionKit =
@@ -10,9 +18,8 @@ struct WherePackagingTests {
         let manifest = regionKit.url(forResource: "regions", withExtension: "json")
         #expect(manifest != nil)
 
-        let sampleName = "ca-NU.display.twkb"
         let expected = try #require(regionKit.resourceURL)
-            .appendingPathComponent("regions/ca/\(sampleName)").standardizedFileURL
+            .appendingPathComponent(path).standardizedFileURL
         let contents = try #require(FileManager.default.enumerator(
             at: app.bundleURL,
             includingPropertiesForKeys: nil,
@@ -21,7 +28,7 @@ struct WherePackagingTests {
         for case let url as URL in contents {
             if url.pathExtension == "xctest" {
                 contents.skipDescendants()
-            } else if url.lastPathComponent == sampleName {
+            } else if url.path.hasSuffix("/" + path) {
                 copies.append(url.standardizedFileURL)
             }
         }
@@ -29,7 +36,15 @@ struct WherePackagingTests {
     }
 
     @Test func shipsCaptureSDKPrivacyManifest() throws {
-        let url = try #require(Bundle.main.url(
+        let frameworks = try #require(Bundle.main.privateFrameworksURL)
+        let capture =
+            try #require(Bundle(url: frameworks.appendingPathComponent("Capture.framework")))
+        #expect(capture.bundleIdentifier == "io.bitdrift.Capture")
+        let files = try FileManager.default.contentsOfDirectory(atPath: capture.bundlePath)
+        #expect(!files.contains("Headers"))
+        #expect(!files.contains("Modules"))
+
+        let url = try #require(capture.url(
             forResource: "PrivacyInfo",
             withExtension: "xcprivacy",
         ))
@@ -44,5 +59,9 @@ struct WherePackagingTests {
                 $0["NSPrivacyAccessedAPIType"] as? String ==
                     "NSPrivacyAccessedAPICategoryFileTimestamp"
             })
+        let collected = try #require(entries["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        #expect(collected.contains {
+            $0["NSPrivacyCollectedDataType"] as? String == "NSPrivacyCollectedDataTypeProductInteraction"
+        })
     }
 }

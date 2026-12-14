@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
+from ci_paths import documentation_path, mr_review_path
 from repository import PROJECT_MANIFESTS
 
 
@@ -26,6 +27,9 @@ GLOBAL_PATHS = {
     "ide",
 }
 GLOBAL_DIRECTORIES = (".github/", ".circleci/", "Tuist/")
+# This suite crosses standalone packages, the app transport and the renderer.
+# Some inputs also have iOS consumers in the workspace graph.
+MR_REVIEW_HOST = "MrReviewHostTests"
 # These inputs generate ToolsSnapshotTests' HTML through the production Astro site.
 # Other unowned tools conservatively select everything.
 SITE_INPUTS = (
@@ -318,7 +322,9 @@ class Graph:
             raise ValueError(f"missing target declarations: {sorted(missing)}")
         return cls(roots, dependencies, bundles, host_tests)
 
-    def select(self, changed: list[str], *, fallback: str = "") -> dict:
+    def select(
+        self, changed: list[str], *, fallback: str = "", review_available: bool = True
+    ) -> dict:
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
         reverse: dict[str, set[str]] = {}
@@ -335,6 +341,8 @@ class Graph:
                 for node, patterns in self.roots.items()
                 if any(_owns(pattern, path) for pattern in patterns)
             }
+            if path == "MrReview/App/attribution-sources.json":
+                owners.add("target:MrReview")
             if any(
                 path == entry or (entry.endswith("/") and path.startswith(entry))
                 for entry in SITE_INPUTS
@@ -344,19 +352,28 @@ class Graph:
                         "generated site inputs have no ToolsSnapshotTests target"
                     )
                 owners.add(self.bundles["ToolsSnapshotTests"])
+            if not owners and documentation_path(path):
+                ignored.append(path)
+                continue
+            if review_available and (
+                mr_review_path(path) or path in {"package.json", "package-lock.json"}
+            ):
+                selected.setdefault(MR_REVIEW_HOST, []).append(path)
+                if not owners:
+                    if path == "mr-review" or path.startswith(
+                        ("MrReview/API/", "MrReview/Portable/", "MrReview/Tools/")
+                    ):
+                        continue
+                    # An app input outside a declared source or resource glob
+                    # can affect generation. Keep every Mr Review bundle.
+                    owners.update(
+                        node
+                        for name, node in self.bundles.items()
+                        if name.startswith("MrReview")
+                    )
             if not owners:
-                parts = PurePosixPath(path).parts
-                if PurePosixPath(path).suffix.lower() in {".md", ".markdown"} and not {
-                    "resources",
-                    "fixtures",
-                    "__snapshots__",
-                    "src",
-                    "public",
-                }.intersection(part.lower() for part in parts[:-1]):
-                    ignored.append(path)
-                else:
-                    unowned.append(path)
-                    fallback = fallback or f"unowned input: {path}"
+                unowned.append(path)
+                fallback = fallback or f"unowned input: {path}"
                 continue
             affected = set(owners)
             frontier = list(owners)
@@ -375,6 +392,29 @@ class Graph:
                 fallback = fallback or f"no test consumer for input: {path}"
         if fallback:
             selected = {name: [fallback] for name in sorted(all_tests)}
+            if review_available:
+                selected[MR_REVIEW_HOST] = [fallback]
+        inputs = set(changed) - set(ignored)
+        independent = ["architecture"]
+        review_only = (
+            review_available
+            and any(map(mr_review_path, changed))
+            and all(map(mr_review_path, inputs))
+        )
+        if fallback or not review_only:
+            independent.extend(
+                [
+                    "architecture rules",
+                    "flyover command",
+                    "attribution",
+                    "backup upgrader",
+                ]
+            )
+        elif any(
+            path.endswith(("/attribution.json", "/attribution-sources.json"))
+            for path in inputs
+        ):
+            independent.append("attribution")
         unit = sorted(
             name for name in self.bundles if not name.endswith("SnapshotTests")
         )
@@ -388,16 +428,11 @@ class Graph:
             "skipped": sorted(self.bundles.keys() - selected.keys()),
             "unit_bundles": unit,
             "snapshot_bundles": snapshots,
-            "host_tests": sorted(self.host_tests.keys() & selected.keys()),
+            "host_tests": sorted(selected.keys() - self.bundles.keys()),
             "reasons": dict(sorted(selected.items())),
             "ignored_documentation": ignored,
             "unowned_paths": unowned,
-            "independent_checks": [
-                "architecture",
-                "flyover command",
-                "attribution",
-                "backup upgrader",
-            ],
+            "independent_checks": independent,
         }
 
 
@@ -475,7 +510,11 @@ def read_package(root: Path) -> dict:
 def repository_selection(root: Path, base: str, head: str | None) -> dict:
     changed, comparison, fallback = git_changes(root, base, head)
     graph = Graph.read(read_package(root), *read_projects(root))
-    report = graph.select(changed, fallback=fallback)
+    report = graph.select(
+        changed,
+        fallback=fallback,
+        review_available=(root / "MrReview/Tools/test.rb").is_file(),
+    )
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"
     return report
@@ -494,7 +533,11 @@ def describe(report: dict) -> str:
     lines.append(f"Skipped {len(report['skipped'])} iOS bundles:")
     lines.extend(f"  {name}" for name in report["skipped"])
     lines.append("Host tests: " + (", ".join(report["host_tests"]) or "none selected"))
-    lines.append("Independent checks: " + ", ".join(report["independent_checks"]))
+    for name in report["host_tests"]:
+        lines.extend(f"  {name}: {reason}" for reason in report["reasons"][name])
+    lines.append(
+        "Independent checks: " + (", ".join(report["independent_checks"]) or "none")
+    )
     lines.append(
         "This previews execution scope. Builds still compile the selected schemes."
     )

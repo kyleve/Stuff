@@ -80,6 +80,7 @@ actor TestStore: WhereStore {
     private var arrival: CheckedContinuation<Void, Never>?
 
     private var nextProfileReadGate: OperationGate?
+    private var nextRecordingDevicesReadGate: OperationGate?
 
     private var nextPlanningOperationGate: OperationGate?
     private var nextPlannedStayWriteGate: OperationGate?
@@ -90,6 +91,7 @@ actor TestStore: WhereStore {
     private var shouldFailNextPrimaryRegionsWrite = false
     private var shouldFailManualDay = false
     private var shouldFailPlannedStay = false
+    private var failingStayID: PlannedStay.ID?
     private var shouldFailPlanningRead = false
     private var shouldFailSamples = false
     private var shouldFailNextRecordingDeviceWrite = false
@@ -124,6 +126,11 @@ actor TestStore: WhereStore {
         shouldFailNextRecordingDeviceWrite = true
     }
 
+    func gateNextRecordingDevicesRead(with gate: OperationGate) {
+        precondition(nextRecordingDevicesReadGate == nil)
+        nextRecordingDevicesReadGate = gate
+    }
+
     func failManualDays() {
         shouldFailManualDay = true
     }
@@ -148,6 +155,10 @@ actor TestStore: WhereStore {
 
     func failPlannedStays() {
         shouldFailPlannedStay = true
+    }
+
+    func failPlannedStayWrite(for id: PlannedStay.ID) {
+        failingStayID = id
     }
 
     func gateNextPlannedStayWrite(with gate: OperationGate) {
@@ -254,7 +265,10 @@ actor TestStore: WhereStore {
     }
 
     func recordingDevices() async throws -> [RecordingDevice] {
-        try await backing.recordingDevices()
+        let gate = nextRecordingDevicesReadGate
+        nextRecordingDevicesReadGate = nil
+        await gate?.suspend()
+        return try await backing.recordingDevices()
     }
 
     func recordingDeviceProfiles() async throws -> [RecordingDeviceProfile] {
@@ -428,7 +442,7 @@ actor TestStore: WhereStore {
         if let gate {
             await gate.suspend()
         }
-        if shouldFailPlannedStay {
+        if shouldFailPlannedStay || record.stayID == failingStayID {
             throw PlannedStaySaveFailure()
         }
         try await backing.replacePlannedStayRecord(with: record)

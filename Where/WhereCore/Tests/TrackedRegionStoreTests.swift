@@ -10,7 +10,7 @@ struct TrackedRegionStoreTests {
     @Test func usesTheDefaultTrackingChoicesWhenNoRowsExist() async throws {
         let store = try SwiftDataStore.inMemory()
         let defaults = try await store.trackedRegions()
-        #expect(defaults == [.california, .newYork, .europeanUnion])
+        #expect(defaults == [.california, .newYork])
         #expect(defaults == Set(RegionAttributor.shared.loadedRegions))
     }
 

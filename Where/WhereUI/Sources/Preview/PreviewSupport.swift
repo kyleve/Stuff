@@ -49,7 +49,7 @@
             RegionDays(region: .california, days: 148),
             RegionDays(region: .newYork, days: 96),
             RegionDays(region: .ontario, days: 21),
-            RegionDays(region: .europeanUnion, days: 13),
+            RegionDays(region: .france, days: 13),
             RegionDays(region: .other, days: 7),
         ]
 
@@ -334,6 +334,16 @@
         """
 
         // MARK: - Region picker / customization
+
+        /// Full-content correction captures mount every region. A cold pass exceeds
+        /// the capture hook budget, so warm the shared paths before hosting the list.
+        /// Otherwise pixel settling can accept rows that still show map placeholders.
+        static func loadPickerArtwork() async {
+            for region in RegionCatalog.shared.all {
+                guard !Task.isCancelled else { return }
+                _ = await snapshotArtworkCache.pickerPath(for: region)
+            }
+        }
 
         /// Warms the injected cache before capture, including accessibility
         /// reparenting. Pixel stability alone can accept the symbol fallback.

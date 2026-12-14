@@ -18,7 +18,7 @@ the feature [`Where/AGENTS.md`](../AGENTS.md) and this module's
 
 Locations shows every configured primary region with recorded days.
 Elsewhere appears beside Locations when the selected year has other visits.
-Its compact cards name visited US jurisdictions, Canadian provinces and territories, and the European Union
+Its compact cards name visited US jurisdictions, Canadian provinces and territories, and 12 European countries
 from the existing catalog. Unknown visits stay under Other. Each card shows
 distinct recorded days and can show an optional place label. A multi-region
 day can appear on more than one card.
@@ -38,7 +38,7 @@ The calendar initially opens at full size. It remembers the last zoom level sepa
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
 Pinch inward or tap Show Year to see all twelve months in a three-column overview.
 Tap an available month or pinch outward over it to return to full size. The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
-Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` holds the outgoing tiles until the destination scroll position settles; `CalendarZoomOverlay` animates fixed-layout copies without changing the scroll layout. Reduce Motion uses a crossfade.
+Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
 Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Activating one gives a light haptic and a brief shake.
 The overview uses stronger region fills, with extra opacity in dark mode. Future plans retain diagonal stripes; possible dates retain hollow dots and dashed outlines.
 Month cards are transparent in both zoom levels, so the screen background shows through. The current month uses an accent outline and title.
@@ -112,6 +112,8 @@ Your Year uses one navigation stack and the bottom calendar/timeline selector at
 Its calendar and timeline share the same selected-year background as Locations.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
+Settings scrolls to a search result once the form has content and its data is ready.
+Choosing another result on the same detail page scrolls to and highlights the new row.
 Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
 the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
 Theme choices stack when the available pane cannot fit two readable card specimens.
@@ -226,13 +228,16 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   unavailable, or failed with the actual error.
   **Onboarding Preview** opens the production flow in a full-screen cover with
   a fresh in-memory model, preferences, installation identity, and store.
-  It reuses demo's scripted location and no-op system collaborators. Finishing or
+  It shows the location step without asking for system permission, then uses
+  demo's scripted location and no-op system collaborators. Finishing or
   choosing Demo shows the completion welcome, then reveals the existing app.
   Close cancels pending setup or demo work before releasing the preview scope.
 - **App icons** — `AppIcons.json` catalogs asset names, while the host injects
   the current audience's primary asset at `RootView`. The picker maps that one
   asset to UIKit's `nil` primary-icon value and treats every other catalogued
   asset as an alternate, so primary status may differ by build audience.
+  The Settings detail stack shares one icon selection across Personalization
+  and Appearance. Changing it in either picker updates the gallery preview.
 - **`WhereLaunch`** — the launch, reset, and exit-demo plans themselves. Every
   step declares a budget (`BudgetedLaunchStep`) and joins the
   plan through `.measured()`, so each run is one Periscope span named after
@@ -384,15 +389,19 @@ journal intent.
   `OnboardingGate` and handed its `LifecycleGateHandle`. The gate follows the
   side-effect-free demo preflight and precedes every world-building step, so
   setup opens with a paged intro and theme selection. The owner picks and styles up to five
-  regions in the United States and Canada, then confirms this installation's name and
+  US and Canadian subdivisions or European countries, then confirms this installation's name and
   automatic-recording choice. Setup suggests the model name and uses the hardware identifier
   for unknown models. A custom name can be changed or cleared later in Devices.
-  After compatibility verification, the final page opens the real store in a dormant state to inspect recent synced advisory
+  After compatibility verification, the recording page opens the real store in a dormant state to inspect recent synced advisory
   status before any services, App Intents, or GPS are active. A phone recommends On only when no
   other installation recently reported recording. Tablets, other devices, and explicit rejoins
-  recommend Off. Only an enabled confirmation requests location permission. A restored device can
-  inherit the backed-up onboarding flag but not the installation sidecar, so it
-  skips straight to that final page. Finishing logs in to the real scope. The
+  recommend Off. A restored device can inherit the backed-up onboarding flag but
+  not the installation sidecar, so it skips straight to the recording page.
+  With recording enabled, a separate page explains why Where needs Always access.
+  Setup skips it when Always is already granted. Denied or restricted access goes
+  straight to guidance about Settings. Otherwise, Continue requests permission.
+  The system can defer the Always prompt, so Where waits for a separate tap to
+  finish setup or start the restore. Finishing logs in to the real scope. The
   app promotes that same store into its one real scope — and commits the picks as the tracked-region set +
   appearances before resolving the gate. The intro also offers **Restore from
   a backup**, which skips the manual pick/customize steps, verifies this
@@ -420,12 +429,24 @@ journal intent.
   picker for membership changes. Picking a region moves its row to the top of the list,
   newest first. Tap a selected row to remove it. If a backup merge brings the total above
   five, the latest five appear at the top and the other saved regions stay checked in the list.
-  Browse US and Canadian regions by country or use the bottom search field on iPhone to
-  find a name or postal abbreviation across both countries. Settings also offers shortcuts
+  Browse US and Canadian subdivisions and the Europe group. Search by name, postal abbreviation or country code. Exact postal matches come first. Settings also offers shortcuts
   for regions used in the selected year.
+- **Picker icons** draw the card stamp silhouette in white on a rounded square in the
+  region color. Primary setup uses the current draft color. Planning, manual logging
+  and corrections use the saved color. Both appearances use the light palette behind
+  the white artwork. Increase Contrast darkens the background. The tiles share their
+  proportions with Settings and grow with Dynamic Type up to 48 points.
+  Hawaii focuses on the main islands at row size.
+  The row keeps its name and selection semantics
+  while the shared cache loads the path. A mounted row can read a finished path immediately.
+  Only the path dictionary lookup and insertion take a lock. Geometry work stays on the cache actor.
+  Other keeps its compass. Custom emoji still apply
+  outside these pickers. About links to the European data and license. The interactive boundary viewer has its own link.
 - **`DevicesSettingsView`** — Settings’ installation rows for local recording choice, synced
   nicknames, advisory activity/permission status, and irreversible removal. Only the current row
-  can toggle recording. Remote rows can be renamed or removed while preserving their earlier
+  can toggle recording. The toggle submits the edit immediately so leaving the page
+  before the next render cannot drop it. Refreshes preserve a pending recording choice.
+  Remote rows can be renamed or removed while preserving their earlier
   history. The current row can open Settings.app to promote location access even while recording is
   off. Settings badges when the current phone is the expected recorder (no other installation
   recently reported recording) but has both automatic recording and Always location access disabled.
@@ -689,9 +710,9 @@ lightweight content and system backgrounds stay unchanged.
 Both `RegionSummaryCard` sizes ask the root-owned `RegionOutlinePathCache` for
 region artwork. The watermark uses a medium path, and the stamp seal uses a
 small path. A separate micro path is repeated as a tangent-aligned microprint
-border around the card's inner perimeter. The UI cache derives all four
-resolutions from RegionKit's one cached source outline using its stateless
-simplifier. Compact cards share the watermark, stamp silhouette, and border
+border around the card's inner perimeter. [RegionKit](../RegionKit/README.md#precomputed-artwork)
+owns the resolutions. It reads one display file and uses its original frame from the catalog. Full detail and fallback use the original boundaries.
+WhereUI builds a SwiftUI path and caches it alongside the matching projection. Compact cards share the watermark, stamp silhouette, and border
 while retaining their smaller typography, spacing, and stamp size.
 Elsewhere uses that compact geometry on white paper, with neutral dark
 paper in dark mode. Silhouettes, stamps, and borders use the original region color
@@ -721,9 +742,25 @@ the selected finish without changing their saved format.
 
 The Locations toolbar opens **Planned stays**. Each stay has an independent identity,
 a destination, and inclusive arrival and last-day windows. Exact dates use one day
-per boundary. Flexible dates use earliest and latest choices. The latest arrival
-cannot follow the earliest last day. Overlap labels identify shared dates without
-blocking a save. The planner retains completed stays in its Past section.
+per boundary. Flexible dates use earliest and latest choices. Each date has one-day
+controls. A new stay's last day follows the latest arrival until you edit the last day.
+The editor shows nights and inclusive calendar days, with ranges for flexible dates.
+The latest arrival cannot follow the earliest last day. Deletion requires confirmation.
+Completed stays remain in the Past section.
+
+When one stay ends on the exact day another begins, editing either date moves both.
+The switch under each changed date names the affected destination. Turn it off to
+leave that neighbor unchanged for this edit. For future dates, a shared arrival and
+last day between different destinations appears as a travel day. Other possible and
+definite overlaps show warnings without blocking a save.
+Flexible boundaries, multiple matches and changes that would reverse the other
+stay's dates leave that stay untouched.
+
+Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.
+The next tap repeats that choice on this device. The latter uses the latest possible
+last day across all stays, including past stays, and falls back to today for an empty itinerary.
+Long-press any saved stay and choose **Add next stay** to start on that specific stay's
+latest possible last day. This leaves the default for **Add a stay** unchanged.
 
 The destination picker lists tracked regions first. **Visited or planned** includes
 other supported regions from recorded visits across all years, stays with future
@@ -839,21 +876,36 @@ from the latest uncancelled operation and hides artwork for mismatched display
 keys. Region cards use a separate static-artwork key to retain their outlines
 while recorded points refresh. Each surface owns its resolutions and rendering.
 
+Portugal and Spain use a closer view for decorative artwork. The cache selects
+whole land components east of 11° W and fits their actual bounds. This keeps the
+Balearics, Ceuta and Melilla in the Spanish silhouette. When visible fixes include
+the Azores, Madeira or Canaries, the card loads the complete country watermark
+and projects all dots in that same frame. They update together. Stamps and borders
+keep the closer view. Hiding dots restores it on the watermark too. The usual
+land mask and point density limits still apply. Maps and tracking always use
+their complete source geometries.
+
 ### Locations composition
 
 `LocationsView` owns navigation, sheets, the calendar transition namespace, and
 card presentation state. The selected card, title, and calendar share one navigation
-selection. Each opening owns its zoom state. Reopening a region creates a fresh
-calendar so an earlier exit animation cannot remove it. Ranked content and
-short states render through separate named views, with shared flight-notice and
-estimate-panel components.
+selection. Each opening owns its zoom state. SwiftUI animates the previous calendar
+away while navigation identifies the current one. Locations shows the browse pane
+until it has a report. A newly selected calendar enters once it has a nonempty
+viewport and the selected year's data. A late measurement can only reveal the
+opening that requested it. Ranked content and short states render through
+separate named views, with shared flight-notice and estimate-panel components.
 These boundaries limit the SwiftUI value copies made during launch; the matching
 view-size tests guard each body against growth.
 
-### Locations and Elsewhere backgrounds
+### Region backgrounds
 
-The Locations root screen uses a stationary monochrome pattern of all regions
+Locations and Your Year use a stationary monochrome pattern of all regions
 visited in the selected year, including manually recorded visits and Elsewhere.
+Planned stays, its editor, and Resolve use the same pattern. Apply
+`.visitedRegionsSheetBackground(report)` to the root content inside a sheet's
+navigation stack to print the pattern on the system's grouped background behind
+a native list or form.
 Elsewhere reuses the same renderer with its resolved non-primary regions.
 The catch-all Other entry is omitted because it has no geographic outline.
 Catalog order keeps the pattern stable when card rankings change. Planned stays
@@ -879,10 +931,10 @@ Each covered view declares its matrix through a colocated `SnapshotProviding` co
 shared with its `#Preview` cutsheet (`Self.snapshotPreviews`).
 `whereSnapshot` and `whereThemeSnapshot` forward SnapshotKit's readiness hooks.
 They inject `PreviewSupport.snapshotArtworkCache`, one actor per process for
-paths keyed by region and resolution. Explicit artwork preparation uses the
+paths keyed by region, frame and resolution. Explicit artwork preparation uses the
 same cache. Broadway roots reuse an inherited cache and own a fallback when
 none is supplied, so nested roots preserve the injected dependency. The shared
-cache stores only paths. Unit tests for initial loading inject fresh
+cache stores geometry projections and paths, never recorded locations. Unit tests for initial loading inject fresh
 caches. Geometry remains lazy; independent production roots continue to create their own caches.
 Fixed sample report and location values also initialize once per process. The
 report-details wrapper still creates its calendar on each call; models, services,

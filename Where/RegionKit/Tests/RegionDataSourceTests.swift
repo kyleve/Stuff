@@ -14,7 +14,7 @@ struct RegionDataSourceTests {
             let covered = RegionDataSource.all.filter { $0.purposes.contains(purpose) }
                 .flatMap(\.regions)
             #expect(Set(covered) == Set(catalog.all))
-            #expect(covered.count == 66)
+            #expect(covered.count == 77)
         }
     }
 
@@ -57,15 +57,16 @@ struct RegionDataSourceTests {
         }
     }
 
-    @Test func marksTheHandDrawnOutlineAsApproximate() throws {
+    @Test func creditsBothOvertureRolesAndOffersTheDatabase() throws {
         let source = try #require(RegionDataSource.all
-            .first { $0.regions.contains(.europeanUnion) })
-        #expect(source.regions == [.europeanUnion])
+            .first { $0.regions.contains(.france) })
+        #expect(source.regions.count == 12)
         #expect(Set(source.purposes) == Set(RegionGeometryPurpose.allCases))
-        #expect(source.fidelity == .approximate)
-        #expect(source.licenseURL == nil)
-        #expect(source.license == .originalWork)
-        #expect(source.sourceURL == nil)
+        #expect(source.fidelity == .community)
+        #expect(source.licenseURL != nil)
+        #expect(source.databaseURL != nil)
+        #expect(source.license == .openDatabase)
+        #expect(source.sourceURL != nil)
     }
 
     @Test func listsRegionsInCatalogOrder() {

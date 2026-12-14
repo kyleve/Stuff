@@ -321,6 +321,7 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         "--format", choices=("text", "json", "execution"), default="text"
     )
     selection.add_argument("--skip-architecture", action="store_true")
+    selection.add_argument("--skip-rule-tests", action="store_true")
     selection.add_argument("--skip-host-tests", action="store_true")
 
     filters = subparsers.add_parser("grouped-filters")
@@ -364,24 +365,33 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             print(f"error: cannot resolve affected tests: {error}", file=sys.stderr)
             print("Use an explicit scope: ./test --everything", file=sys.stderr)
             return 2
-        if options.skip_architecture:
-            report["independent_checks"].remove("architecture")
+        architecture_checks = {"architecture", "architecture rules"}
+        report["independent_checks"] = [
+            check
+            for check in report["independent_checks"]
+            if not (options.skip_architecture and check in architecture_checks)
+            and not (options.skip_rule_tests and check == "architecture rules")
+            and not (options.skip_host_tests and check not in architecture_checks)
+        ]
         if options.skip_host_tests:
+            for name in report["host_tests"]:
+                del report["reasons"][name]
             report["host_tests"] = []
-            report["independent_checks"] = [
-                check
-                for check in report["independent_checks"]
-                if check == "architecture"
-            ]
+            if not report["selected"] and report["mode"] == "affected":
+                report["mode"] = "empty"
         if options.format == "json":
             print(json.dumps(report, indent=2, ensure_ascii=True))
         elif options.format == "execution":
             if report["fallback_reason"]:
                 print("warning: " + report["fallback_reason"], file=sys.stderr)
+            for check in report["independent_checks"]:
+                print("check:" + check)
+            for name in report["host_tests"]:
+                print(name)
             if report["mode"] == "full":
                 print("--everything")
             else:
-                print("\n".join(report["selected"] + report["host_tests"]))
+                print("\n".join(report["selected"]))
         else:
             print(describe(report))
     elif options.command == "affected-bundles":

@@ -10,7 +10,9 @@ The root `InspectorView` uses an adaptive `NavigationSplitView` with three secti
 - **User Defaults** — persistent-domain values only. Existing strings, booleans, integers, floating-point values, dates, and URLs can be edited without changing type. Arrays, dictionaries, and data are read-only. Any value can be deleted.
 - **SwiftData** — generic schema discovery, paged tables, row detail, relationship browsing, row/entity deletion, and supported whole-store erase.
 
-It is intended for DEBUG-only boot modes.
+Selecting another source starts a fresh detail stack so rows and actions belong to the selected source, even when both sources are SwiftData stores or both are folders.
+
+Inspector is intended for DEBUG-only boot modes.
 The host app selects its runtime before launch and gives Inspector a dedicated `InspectorModeController`.
 The tool can request the regular app for the next process without switching stacks live.
 The same dedicated suite carries pending recovery erasures so a fresh process can finish them before any runtime opens SwiftData.

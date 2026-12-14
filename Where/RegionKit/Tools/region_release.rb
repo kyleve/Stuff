@@ -13,7 +13,7 @@ require_relative "generate-regions" unless defined?(RegionGenerator)
 # Refresh and replay only create a candidate. Installation is a separate, offline operation.
 class RegionRelease
   INPUTS = (RegionGenerator::NORMALIZED.values + %w[report.json sources.lock.json]).freeze
-  OUTPUTS = %w[regions regions.json].freeze
+  OUTPUTS = %w[Regions regions.json].freeze
   COUNTRIES = %w[canada united-states].freeze
   CANADA_CODES = %w[10 11 12 13 24 35 46 47 48 59 60 61 62]
     .zip(%w[NL PE NS NB QC ON MB SK AB BC YT NT NU]).to_h.freeze
@@ -350,16 +350,15 @@ class RegionRelease
     by_id = records.to_h { |record| [record.fetch("id"), record] }
     states = US_TRACKING_CODES.map { |code| "us-#{code}" }
     provinces = PROVINCES.map { |code| "ca-#{code}" }
-    expected = states + provinces + COUNTRIES + ["european-union"]
+    expected = states + provinces + COUNTRIES + RegionGenerator::EUROPE_IDS
     raise "Incomplete catalog" unless records.length == expected.length && by_id.keys.sort == expected.sort
+    europe = JSON.parse(File.read(File.join(@source, "europe/sources.lock.json"))).fetch("countries")
     expected.each do |id|
       node = by_id.fetch(id)
       parent = states.include?(id) ? "united-states" : (provinces.include?(id) ? "canada" : nil)
       raise "Wrong parent for #{id}" unless node["parentID"] == parent
-      kind = if COUNTRIES.include?(id)
+      kind = if parent.nil?
                "country"
-             elsif id == "european-union"
-               "bloc"
              elsif id == "us-DC"
                "federalDistrict"
              elsif %w[us-PR ca-NT ca-NU ca-YT].include?(id)
@@ -368,31 +367,47 @@ class RegionRelease
                states.include?(id) ? "state" : "province"
              end
       raise "Wrong kind for #{id}" unless node.fetch("kind") == kind
-      raise "Wrong eligibility for #{id}" unless node.fetch("isLoggable") == (kind != "country")
-      if kind == "country"
+      raise "Wrong eligibility for #{id}" unless node.fetch("isLoggable") == !COUNTRIES.include?(id)
+      if COUNTRIES.include?(id)
         raise "Unexpected geometry for #{id}" if node.key?("geometry")
         next
       end
       geometry = node.fetch("geometry")
       raise "Incomplete geometry for #{id}" unless geometry.keys.sort == RegionGenerator::NORMALIZED.keys.sort
       geometry.each do |purpose, descriptor|
-        product = parent ? RegionGenerator::PRODUCTS.fetch(parent).fetch(purpose) : "original"
-        file = RegionGenerator.geometry_file(id, parent, purpose)
+        if europe.key?(id)
+          area = europe.fetch(id).fetch("geometry").fetch(purpose)
+          shared = europe.fetch(id).fetch("geometry").values.map { |item| item.fetch("file") }.uniq.one?
+          file = RegionGenerator.geometry_file(id, purpose, shared: shared)
+          path = regular_file(File.join(resources, "Regions"), file)
+          unless descriptor == { "file" => file, "product" => "overture", "year" => 2026 } &&
+                 Digest::SHA256.file(path).hexdigest == area.fetch("sha256")
+            raise "Unexpected European #{purpose} geometry for #{id}"
+          end
+          next
+        end
+        product = RegionGenerator::PRODUCTS.fetch(parent).fetch(purpose)
+        file = RegionGenerator.geometry_file(id, purpose)
         expected_descriptor = { "file" => file, "product" => product }
-        expected_descriptor["year"] = lock.fetch(RegionGenerator::YEARS.fetch(product)) unless product == "original"
+        expected_descriptor["year"] = lock.fetch(RegionGenerator::YEARS.fetch(product))
         raise "Unexpected #{purpose} geometry for #{id}" unless descriptor == expected_descriptor
-        path = regular_file(File.join(resources, "regions"), file)
+        path = regular_file(File.join(resources, "Regions"), file)
         next unless purpose == "tracking"
-        # The existing hand-drawn EU file is the only tracking resource outside the release pipeline.
-        next if id == "european-union" && product == "original"
         unless Digest::SHA256.file(path).hexdigest == certificates.fetch(id).fetch("sha256")
           raise "Tracking geometry for #{id} differs from the certified TWKB"
         end
       end
     end
-    expected_files = records.flat_map { |node| node.fetch("geometry", {}).values.map { |descriptor| descriptor.fetch("file") } }.uniq
-    expected_paths = expected_files + expected_files.map { |file| File.dirname(file) }.uniq
-    paths = Dir.glob("**/*", File::FNM_DOTMATCH, base: File.join(resources, "regions")) - ["."]
+    expected_files = records.select { |node| node["geometry"] }.flat_map do |node|
+      id = node.fetch("id")
+      sizes = node.fetch("artwork").flat_map { |frame| frame.fetch("sizes") }
+      raise "Missing artwork for #{id}" unless (%w[medium small micro] - sizes).empty?
+      node.fetch("geometry").values.map { |descriptor| descriptor.fetch("file") } +
+        sizes.map { |size| "#{id}/display/#{size}.twkb" }
+    end
+    expected_paths = (expected_files + expected_files.map { |file| File.dirname(file) } +
+                      expected_files.map { |file| file.split("/").first }).uniq
+    paths = Dir.glob("**/*", File::FNM_DOTMATCH, base: File.join(resources, "Regions")) - ["."]
     raise "Unexpected geometry files in resources" unless paths.sort == expected_paths.sort
   end
 
@@ -401,13 +416,20 @@ class RegionRelease
     paths = rows.select { |node| node.fetch("isLoggable") }.to_h do |node|
       [node.fetch("id"), node.fetch("geometry").transform_values { |descriptor| descriptor.fetch("file") }]
     end
-    sizes = paths.values.flat_map(&:values).uniq.to_h { |file| [file, File.size(File.join(resources, "regions", file))] }
+    sizes = paths.values.flat_map(&:values).uniq.to_h { |file| [file, File.size(File.join(resources, "Regions", file))] }
     bytes_by_id = paths.transform_values { |roles| roles.transform_values { |file| sizes.fetch(file) } }
     bytes_by_role = RegionGenerator::NORMALIZED.keys.to_h do |purpose|
       [purpose, bytes_by_id.values.sum { |roles| roles.fetch(purpose) }]
     end
-    defaults = %w[us-CA us-NY european-union]
-    { "uniqueBytes" => sizes.values.sum, "uniqueFiles" => sizes.size, "logicalReferences" => paths.values.sum(&:size),
+    artwork = rows.flat_map do |row|
+      row.fetch("artwork", []).flat_map do |frame|
+        frame.fetch("sizes").map { |size| File.size(File.join(resources, "Regions", row.fetch("id"), "display", "#{size}.twkb")) }
+      end
+    end
+    defaults = %w[us-CA us-NY]
+    { "uniqueBytes" => sizes.values.sum + artwork.sum, "uniqueFiles" => sizes.size + artwork.size,
+      "artworkBytes" => artwork.sum, "artworkFiles" => artwork.size,
+      "logicalReferences" => paths.values.sum(&:size) + artwork.size,
       "bytesByRole" => bytes_by_role, "defaultTrackingBytes" => defaults.sum { |id| bytes_by_id.fetch(id).fetch("tracking") },
       "bytesByID" => bytes_by_id }
   end

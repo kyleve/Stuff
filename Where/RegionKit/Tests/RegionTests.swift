@@ -8,7 +8,7 @@ struct RegionTests {
         #expect(Region.california.localizedName == "California")
         #expect(Region.newYork.localizedName == "New York")
         #expect(Region.ontario.localizedName == "Ontario")
-        #expect(Region.europeanUnion.localizedName == "European Union")
+        #expect(Region.france.localizedName == "France")
         #expect(Region.other.localizedName == "Other")
     }
 
@@ -24,7 +24,7 @@ struct RegionTests {
         #expect(Region.california.rawValue == "us-CA")
         #expect(Region.newYork.rawValue == "us-NY")
         #expect(Region.ontario.rawValue == "ca-ON")
-        #expect(Region.europeanUnion.rawValue == "european-union")
+        #expect(Region.france.rawValue == "fr")
         #expect(Region.other.rawValue == "other")
     }
 
@@ -46,13 +46,13 @@ struct RegionTests {
 
     // MARK: - Catalog membership
 
-    @Test func catalogContainsLoggableNorthAmericanRegionsAndTheEU() {
-        // 52 US jurisdictions, 13 Canadian subdivisions and the EU.
-        #expect(RegionCatalog.shared.all.count == 66)
+    @Test func catalogContainsLoggableRegions() {
+        // 52 US jurisdictions, 13 Canadian subdivisions and 12 European countries.
+        #expect(RegionCatalog.shared.all.count == 77)
         #expect(RegionCatalog.shared.all.contains(.california))
         #expect(RegionCatalog.shared.all.contains(.newYork))
         #expect(RegionCatalog.shared.all.contains(.ontario))
-        #expect(RegionCatalog.shared.all.contains(.europeanUnion))
+        #expect(RegionCatalog.shared.all.contains(.france))
     }
 
     @Test func allCases_isCatalogOrderThenOther() {

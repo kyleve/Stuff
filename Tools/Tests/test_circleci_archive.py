@@ -2,12 +2,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 import io
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+import zipfile
 
-from Tools.InstallerKit.circleci_archive import main, prepare
+from Tools.InstallerKit.circleci_archive import main, prepare, stage
 from Fixtures.circleci_distribution_fixtures import (
     archive_request,
     pull_request,
@@ -207,6 +209,54 @@ class CircleCIArchiveTests(unittest.TestCase):
             self.assertIn("INSTALLER_REPOSITORY", stderr.getvalue())
             run.assert_not_called()
 
+    def test_only_a_signed_development_host_can_stage_where(self):
+        key = "com.apple.developer.icloud-container-environment"
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "export").mkdir()
+            source = output / "export/Where.ipa"
+            write_archive(source, {"CFBundleExecutable": "Where"})
+            with zipfile.ZipFile(source, "a") as archive:
+                archive.writestr("Payload/Where.app/Where", b"host executable")
+
+            def inspect(command, *, capture_output):
+                self.assertTrue(capture_output)
+                self.assertEqual(command[0], "/usr/bin/codesign")
+                self.assertIn("--entitlements", command)
+                self.assertEqual(Path(command[-1]).read_bytes(), b"host executable")
+                return subprocess.CompletedProcess(
+                    command, status, data, b"sensitive details"
+                )
+
+            with patch("Tools.InstallerKit.signing_profiles.subprocess.run", inspect):
+                for status, data in (
+                    (0, plistlib.dumps({key: "Production"})),
+                    (0, plistlib.dumps({})),
+                    (0, b""),
+                    (1, plistlib.dumps({key: "Development"})),
+                ):
+                    with self.subTest(status=status, data=data):
+                        with self.assertRaises(ValueError) as failure:
+                            stage(archive_request(), output)
+                        self.assertNotIn("sensitive details", str(failure.exception))
+                        self.assertFalse((output / "app.ipa").exists())
+
+                status, data = 0, plistlib.dumps({key: "Development"})
+                stage(archive_request(), output)
+                self.assertEqual((output / "app.ipa").read_bytes(), source.read_bytes())
+
+    def test_staging_cannot_inspect_a_different_binary_than_the_host(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "export").mkdir()
+            source = output / "export/Where.ipa"
+            write_archive(source, {"CFBundleExecutable": "Different"})
+            with zipfile.ZipFile(source, "a") as archive:
+                archive.writestr("Payload/Where.app/Where", b"unrelated executable")
+            with self.assertRaisesRegex(ValueError, "Unexpected host executable"):
+                stage(archive_request(), output)
+            self.assertFalse((output / "app.ipa").exists())
+
     def test_another_app_is_propagated_and_wrong_app_archive_is_rejected(self):
         request = replace(archive_request(), app_id="throw")
         self.assertEqual(request.parameters["installer_app"], "throw")
@@ -215,17 +265,11 @@ class CircleCIArchiveTests(unittest.TestCase):
             (output / "export").mkdir()
             source = output / "export/Throw.ipa"
             write_archive(source)
-            from Tools.InstallerKit.circleci_archive import stage
-
             with self.assertRaises((KeyError, ValueError)):
                 stage(request, output)
             self.assertFalse((output / "app.ipa").exists())
 
     def test_selected_product_is_validated_before_staging_and_never_overwritten(self):
-        import plistlib
-        import zipfile
-        from Tools.InstallerKit.circleci_archive import stage
-
         request = replace(archive_request(), app_id="throw")
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)

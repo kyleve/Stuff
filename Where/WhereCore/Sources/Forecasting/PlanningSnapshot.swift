@@ -12,6 +12,11 @@ public struct PlanningSnapshot: Hashable, Sendable {
         self.homeRegion = homeRegion
     }
 
+    /// Stays can overlap, so the last arrival need not have the latest departure.
+    public var lastDeparture: CalendarDay? {
+        stays.lazy.map(\.departure.latest).max()
+    }
+
     public func plannedPresence(
         on day: CalendarDay,
         asOf today: CalendarDay,
@@ -96,7 +101,7 @@ public struct PlanningSnapshot: Hashable, Sendable {
         return intervals
     }
 
-    /// Flag any pair that can share a future day, including redundant same-region plans.
+    /// Include travel days alongside future overlaps and redundant same-region plans.
     public func overlaps(asOf today: CalendarDay) -> [PlannedStayOverlap] {
         let tomorrow = today.adding(days: 1)
         let candidates = stays.filter { $0.departure.latest >= tomorrow }.sorted {
@@ -118,8 +123,8 @@ public struct PlanningSnapshot: Hashable, Sendable {
                             : nil
                     }
                 result.append(PlannedStayOverlap(
-                    firstStayID: first.id,
-                    secondStayID: second.id,
+                    first: first,
+                    second: second,
                     possibleRange: max(tomorrow, possible.lowerBound) ... possible.upperBound,
                     certainRange: certain,
                 ))

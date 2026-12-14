@@ -10,7 +10,7 @@ struct CalendarZoomFlight<TileContent: View>: View {
     /// Keep the same target IDs and source view hierarchy while the destination is measured.
     private var tiles: [CalendarZoomTransitionState.Tile] {
         switch phase {
-            case let .preparing(source):
+            case let .preparing(source), let .fading(source):
                 source.visibleFrames.sorted { CalendarZoomTransitionState.ordered($0.key, $1.key) }
                     .map { target, frame in
                         .init(id: target, source: frame, destination: frame, visibility: .source)

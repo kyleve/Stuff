@@ -28,7 +28,14 @@
             flow.selection.toggle(.california)
             await flow.discoverRecordingDevices(using: preview.model)
             #expect(preview.model.activeScope == nil)
-            flow.finish(using: preview.model)
+            flow.phase = .recording
+            flow.continueSetup(from: .recording, using: preview.model)
+            try await waitForAsync { flow.phase == .locationAccess(.request) }
+            flow.continueSetup(from: .locationAccess(.request), using: preview.model)
+            try await waitForAsync { flow.phase == .locationAccess(.review) }
+            #expect(!preview.model.hasConfirmedRecordingChoice)
+            #expect(preview.model.activeScope == nil)
+            flow.continueSetup(from: .locationAccess(.review), using: preview.model)
             await drive.value
 
             let scope = try #require(preview.model.activeScope)
@@ -160,7 +167,8 @@
             flow.handleRestoreSelection(.success(archive))
             flow.chooseRestoreStrategy(.replace)
             flow.recordingEnabled = false
-            flow.finish(using: preview.model)
+            flow.continueAfterThemeSelection()
+            flow.continueSetup(from: .recording, using: preview.model)
             await drive.value
             let restored = try #require(preview.model.activeScope)
             #expect(preview.model.hasOnboarded)

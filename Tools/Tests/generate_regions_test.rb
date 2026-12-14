@@ -25,8 +25,10 @@ class GenerateRegionsTest < Minitest::Test
       country = normalized("united-states", "country", false)
       state = normalized("us-CA", "state", true, "united-states")
       canada = normalized("canada", "country", false)
-      capture_io { generator.generate([state, country, canada]) }
+      features = [state, country, canada]
+      capture_io { generator.generate(features, aliases: { "us-CA" => ["Golden State"] }) }
       manifest = JSON.parse(File.read(File.join(resources, "regions.json")))
+      assert_equal ["Golden State"], manifest.first.fetch("aliases")
       assert_equal %w[us-CA united-states canada], manifest.map { |entry| entry.fetch("id") }
       assert_equal "united-states", manifest.first.fetch("parentID")
       refute manifest[1].fetch("isLoggable")
@@ -34,14 +36,19 @@ class GenerateRegionsTest < Minitest::Test
       assert_equal "country", manifest[1].fetch("kind")
       refute manifest.last.key?("parentID")
       boundaries = manifest.first.fetch("geometry")
-      assert_equal({ "file" => "us/us-CA.tracking.twkb", "product" => "censusTIGER", "year" => 2026 }, boundaries.fetch("tracking"))
-      assert_equal({ "file" => "us/us-CA.display.twkb", "product" => "censusCartographic", "year" => 2025 }, boundaries.fetch("display"))
-      assert_equal ["us"], Dir.children(File.join(resources, "regions"))
-      assert_equal %w[us-CA.display.twkb us-CA.tracking.twkb], Dir.children(File.join(resources, "regions/us")).sort
+      assert_equal({ "file" => "us-CA/tracking.twkb", "product" => "censusTIGER", "year" => 2026 }, boundaries.fetch("tracking"))
+      assert_equal({ "file" => "us-CA/display/full.twkb", "product" => "censusCartographic", "year" => 2025 }, boundaries.fetch("display"))
+      assert_equal ["us-CA"], Dir.children(File.join(resources, "Regions"))
+      assert_equal %w[full.twkb medium.twkb micro.twkb small.twkb], Dir.children(File.join(resources, "Regions/us-CA/display")).sort
       refute manifest[1].key?("geometry")
       refute manifest.last.key?("geometry")
 
       previous = generated_files(resources)
+      assert_raises(KeyError) { generator.generate(features, aliases: { "typo" => ["Alias"] }) }
+      ["Alias", [" "], [42]].each do |invalid|
+        assert_raises(ArgumentError) { generator.generate(features, aliases: { "us-CA" => invalid }) }
+        assert_equal previous, generated_files(resources)
+      end
       [
         [state], [state, country, country], [normalized("other", "country", false)],
         [state, normalized("united-states", "country", false, "us-CA")],
@@ -52,7 +59,7 @@ class GenerateRegionsTest < Minitest::Test
         assert_raises(ArgumentError) { generator.generate(invalid) }
         assert_equal previous, generated_files(resources)
       end
-      assert_raises(KeyError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
+      assert_raises(ArgumentError) { generator.generate([country, state.reject { |key, _| key == "boundaries" }]) }
       assert_equal previous, generated_files(resources)
     end
   end
@@ -64,7 +71,7 @@ class GenerateRegionsTest < Minitest::Test
 
       committed = File.join(REPOSITORY, "Where", "RegionKit", "Sources", "Resources")
       expected = generated_files(committed).select do |path, _contents|
-        path == "regions.json" || path.start_with?("regions/")
+        path == "regions.json" || path.start_with?("Regions/")
       end
       assert_equal expected, generated_files(resources)
     end

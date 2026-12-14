@@ -128,7 +128,7 @@ struct BackupModelTests {
 
         let root = SettingsView(
             report: report,
-            navigation: navigation,
+            initialNavigation: navigation,
             initialRoute: SettingsRoute(.data),
         )
         .environment(session)

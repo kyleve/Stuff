@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1160" height="636" viewBox="0 0 1160 636" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review compares a permission response in raw TLA+ and PlusCal</title>
+  <desc id="desc">Illustrative review of PR 263. Source language, action names and command indices changed. In each version one atomic step checks whether this is still the latest command. If yes it queues the command. Otherwise it marks the command done and records a stale response. Six unchanged case files supply context. This manual alignment makes no equivalence claim.</desc>
+  <style>
+    text {font:19px Arial,sans-serif;fill:#193543}
+    .title {font:bold 29px Georgia,serif}
+    .label {font:bold 15px Arial,sans-serif;letter-spacing:1px;fill:#4b6470}
+    .name {font-weight:bold}
+    .code {font:18px Menlo,monospace}
+    .link {fill:#165a98;font-size:17px}
+    .wire {fill:none;stroke:#587484;stroke-width:2}
+    .center {text-anchor:middle}
+  </style>
+  <defs>
+    <marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#587484"/></marker>
+    <g id="panel">
+      <rect width="543" height="420" rx="10" fill="white" stroke="#cbd7df"/>
+      <rect x="19" y="107" width="505" height="287" rx="9" fill="#f7f9fb" stroke="#a7bbc5"/>
+      <text x="38" y="137" class="label">ONE ATOMIC STEP</text>
+      <text x="271" y="176" class="center">Permission returned. Is this still the latest command?</text>
+      <path d="M271 226V242H142V288" class="wire" marker-end="url(#end)"/>
+      <path d="M271 242H400V288" class="wire" marker-end="url(#end)"/>
+      <text x="157" y="273">Yes</text><text x="415" y="273">No</text>
+      <rect x="37" y="292" width="210" height="78" rx="8" fill="#e1effb"/>
+      <rect x="295" y="292" width="210" height="78" rx="8" fill="#eae4f7"/>
+      <text x="142" y="322" class="center name">Queue the command</text>
+      <text x="142" y="350" class="center code">waiting</text>
+      <text x="400" y="322" class="center name">Reject stale reply</text>
+      <text x="400" y="350" class="center code" style="font-size:15px">staleRejected = TRUE</text>
+    </g>
+  </defs>
+  <rect width="1160" height="636" rx="15" fill="#eff4f7"/>
+  <text x="30" y="45" class="title">Tracking reconciliation</text>
+  <text x="1130" y="43" text-anchor="end" class="label">ILLUSTRATIVE REVIEW   /   PR #263</text>
+  <text x="30" y="83">Folder comparison   ·   2 files changed   ·   6 unchanged case configurations</text>
+  <g transform="translate(26 110)">
+    <use xlink:href="#panel"/>
+    <text x="22" y="37" class="label">BASE   /   TLA+ ACTION</text>
+    <text x="22" y="77" class="code">CurrentPermissionComplete(i)</text>
+    <text x="519" y="77" text-anchor="end" class="link">Lines 101–112</text>
+    <text x="271" y="211" class="center code">i = submitted</text>
+  </g>
+  <g transform="translate(591 110)">
+    <use xlink:href="#panel"/>
+    <text x="22" y="37" class="label">HEAD   /   PLUSCAL LABEL</text>
+    <text x="22" y="77" class="code">CurrentPermissionCompleteStep</text>
+    <text x="519" y="77" text-anchor="end" class="link">Lines 106–119</text>
+    <text x="271" y="211" class="center code">self[2] = submitted</text>
+  </g>
+  <text x="30" y="573" class="name">The new step reads the command index from the process identity. Both branches still fit inside one step.</text>
+  <text x="30" y="605">Manual alignment of the two sources. Inspect the full guards, assignments and fairness before drawing wider conclusions.</text>
+</svg>

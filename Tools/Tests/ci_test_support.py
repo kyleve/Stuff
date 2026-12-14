@@ -17,6 +17,7 @@ class GitRepository:
         for name in (
             "ci_actions_evidence",
             "ci_changes",
+            "ci_paths",
             "ci_circleci",
             "ci_merge_validation",
             "ci_native_evidence",
@@ -31,6 +32,7 @@ class GitRepository:
             self.root / "Tools/ci-validation-jobs.json",
         )
         self.write(".circleci/continue.yml", "version: 2.1\n")
+        self.write("MrReview/Tools/test.rb", "# host suite\n")
         self.write("README.md", "Original documentation\n")
         self.write("app.py", "original = True\n")
         self.base = self.commit()

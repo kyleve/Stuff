@@ -133,7 +133,7 @@ struct MainTabsTestsDuo {
         let navigation = LocationsView.Navigation(report: world.report)
         let state = AdaptivePaneHostState()
         let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
-            LocationsView(report: world.report, navigation: navigation)
+            LocationsView(report: world.report, initialNavigation: navigation)
                 .bScrollRestorationScope()
                 .whereEnvironment(.isolated(model: world.model, session: world.session))
         })

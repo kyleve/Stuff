@@ -2,6 +2,7 @@
 
 import ast
 import json
+import itertools
 import re
 from pathlib import Path
 import tempfile
@@ -74,7 +75,15 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(
             skipped_names, [self.validation_jobs["circleci"]["skipped_job"]]
         )
-        full_names = [name for key, name in jobs if key != "validation-skipped"]
+        self.assertEqual(
+            [name for key, name in jobs if key == "mr-review-ios"],
+            [self.validation_jobs["circleci"]["mr_review_job"]],
+        )
+        full_names = [
+            name
+            for key, name in jobs
+            if key not in {"validation-skipped", "mr-review-ios"}
+        ]
         self.assertEqual(
             sorted(full_names), sorted(self.validation_jobs["circleci"]["jobs"])
         )
@@ -158,6 +167,16 @@ class CIWorkflowTests(unittest.TestCase):
             "${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}",
         )
 
+    def test_mac_jobs_require_the_review_runner(self):
+        steps = self.github["jobs"]["test-macos"]["steps"]
+        commands = [
+            s["run"]
+            for s in steps
+            if s.get("if") == "hashFiles('MrReview/Tools/test.rb') != ''"
+        ]
+        self.assertIn("mise exec -- ruby MrReview/Tools/test.rb", commands)
+        self.assertIn("-scheme MrReview", "\n".join(commands))
+
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
         jobs = self.github["jobs"]
         self.assertEqual(
@@ -224,7 +243,8 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(len(self.setup["workflows"]), 1)
         parameters = dict(self.continued["parameters"])
         self.assertEqual(
-            parameters.pop("skip_validation"), {"type": "boolean", "default": False}
+            parameters.pop("validation_scope"),
+            {"type": "enum", "enum": ["full", "skip", "mr_review"], "default": "full"},
         )
         self.assertEqual(parameters, self.setup["parameters"])
         job = self.setup["jobs"]["select-workflows"]
@@ -280,49 +300,120 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertNotIn("skip_validation", classifier["if"])
         self.assertIn("needs.changes.result != 'success'", jobs["format"]["if"])
 
-    def test_required_lint_runs_when_guidance_fails_after_skip_decision(self):
-        condition = self.github["jobs"]["format"]["if"]
-        for result, skip_validation, expected in (
-            ("success", "true", False),
-            ("failure", "true", True),
-            ("failure", "", True),
-            ("success", "false", True),
+    @staticmethod
+    def condition(expression, substitutions):
+        expression = expression.removeprefix("${{").removesuffix("}}")
+        for source, value in substitutions.items():
+            expression = expression.replace(source, repr(value))
+        expression = expression.replace("&&", "and").replace("||", "or")
+        expression = re.sub(r"!(?!=)", "not ", expression).strip()
+        tree = ast.parse(expression, mode="eval")
+        allowed = (
+            ast.Expression,
+            ast.BoolOp,
+            ast.UnaryOp,
+            ast.Compare,
+            ast.Constant,
+            ast.And,
+            ast.Or,
+            ast.Not,
+            ast.Eq,
+            ast.NotEq,
+        )
+        if not all(isinstance(node, allowed) for node in ast.walk(tree)):
+            raise AssertionError(expression)
+        return eval(compile(tree, "<job condition>", "eval"), {"__builtins__": {}})
+
+    def test_required_workers_only_narrow_after_successful_classification(self):
+        jobs = self.github["jobs"]
+        catalog = self.validation_jobs["github_actions"]
+        classifier = jobs["changes"]
+        self.assertEqual(
+            classifier["outputs"]["mr_review_only"],
+            "${{ steps.classify.outputs.mr_review_only }}",
+        )
+        marker = next(
+            step
+            for step in classifier["steps"]
+            if step.get("name") == catalog["mr_review_step"]
+        )
+        self.assertEqual(
+            marker["if"], "steps.classify.outputs.mr_review_only == 'true'"
+        )
+        self.assertNotIn("continue-on-error", marker)
+        self.assertEqual(
+            set(catalog["mr_review_skipped_workers"]),
+            {"Tool Tests", "Web Checks & Tests"},
+        )
+        for result, docs, review in itertools.product(
+            ("success", "failure"), ("true", "false", ""), ("true", "false", "")
         ):
-            with self.subTest(result=result, skip_validation=skip_validation):
-                expression = condition.removeprefix("${{").removesuffix("}}")
-                substitutions = {
-                    "contains(github.event.pull_request.title, 'NO-CI')": "False",
-                    "cancelled()": "False",
-                    "github.event_name": repr("pull_request"),
-                    "needs.changes.result": repr(result),
-                    "needs.changes.outputs.skip_validation": repr(skip_validation),
+            values = {
+                "contains(github.event.pull_request.title, 'NO-CI')": False,
+                "cancelled()": False,
+                "github.event_name": "pull_request",
+                "needs.changes.result": result,
+                "needs.changes.outputs.skip_validation": docs,
+                "needs.changes.outputs.mr_review_only": review,
+            }
+            with self.subTest(result=result, docs=docs, review=review):
+                skipped = {
+                    job["name"]
+                    for key, job in jobs.items()
+                    if key != "changes" and not self.condition(job["if"], values)
                 }
-                for source, replacement in substitutions.items():
-                    expression = expression.replace(source, replacement)
-                expression = expression.replace("&&", "and").replace("||", "or")
-                expression = re.sub(r"!(?!=)", "not ", expression).strip()
-                tree = ast.parse(expression, mode="eval")
-                allowed = (
-                    ast.Expression,
-                    ast.BoolOp,
-                    ast.UnaryOp,
-                    ast.Compare,
-                    ast.Constant,
-                    ast.And,
-                    ast.Or,
-                    ast.Not,
-                    ast.Eq,
-                    ast.NotEq,
-                )
-                self.assertTrue(
-                    all(isinstance(node, allowed) for node in ast.walk(tree))
-                )
-                self.assertEqual(
-                    eval(
-                        compile(tree, "<job condition>", "eval"), {"__builtins__": {}}
-                    ),
-                    expected,
-                )
+                expected = set()
+                if result == "success":
+                    if docs == "true":
+                        expected = set(catalog["workers"])
+                    elif review == "true":
+                        expected = set(catalog["mr_review_skipped_workers"])
+                self.assertEqual(skipped, expected)
+                for key, name in (
+                    ("test-macos", "Host-side regression tests"),
+                    ("format", "Test lint rules"),
+                ):
+                    step = next(s for s in jobs[key]["steps"] if s.get("name") == name)
+                    self.assertEqual(
+                        self.condition(step["if"], values),
+                        result != "success" or review != "true",
+                    )
+
+    def test_full_ci_discovers_the_review_coverage_guards(self):
+        steps = self.github["jobs"]["test-tools"]["steps"]
+        self.assertTrue(
+            any(
+                "unittest discover -s .circleci/Tests" in step.get("run", "")
+                for step in steps
+            )
+        )
+
+    def test_review_job_runs_all_and_only_product_bundles(self):
+        names = {
+            "MrReviewCoreTests",
+            "MrReviewUITests",
+            "MrReviewTests",
+            "MrReviewUISnapshotTests",
+        }
+        steps = self.continued["jobs"]["mr-review-ios"]["steps"]
+        command = next(
+            step["run_with_timeout"]["command"]
+            for step in steps
+            if "run_with_timeout" in step
+        )
+        self.assertEqual(command.split()[0], "./test")
+        self.assertTrue(names)
+        self.assertEqual(set(command.split(" --", 1)[0].split()[1:]), names)
+        self.assertIn("--record never", command)
+        self.assertIn("--skip-host-tests", command)
+        for check in (
+            "Tools.Tests.test_direct_imports",
+            "Tools.swift_layout_lint",
+            "tuist inspect dependencies --only implicit",
+            "mr_review_tests.py hydrate",
+            "mr_review_tests.py verify",
+        ):
+            self.assertIn(check, json.dumps(steps))
 
     def test_circleci_skip_completes_without_any_macos_job(self):
         workflow = self.native_workflow
@@ -331,17 +422,25 @@ class CIWorkflowTests(unittest.TestCase):
         )
         self.assertIn('pipeline.git.branch == "main"', workflow["when"])
         self.assertIn("NO-CI", workflow["when"])
-        for item in workflow["jobs"]:
-            name, options = next(iter(item.items()))
-            with self.subTest(job=name):
-                if name == "validation-skipped":
-                    self.assertEqual(
-                        options["filters"], "pipeline.parameters.skip_validation"
-                    )
-                else:
-                    self.assertEqual(
-                        options["filters"], "not pipeline.parameters.skip_validation"
-                    )
+        for manual, scope in itertools.product(
+            (False, True), ("full", "skip", "mr_review")
+        ):
+            values = {
+                "pipeline.parameters.manual_full_gate": str(manual).lower(),
+                "pipeline.parameters.validation_scope": scope,
+            }
+            selected = {
+                key
+                for item in workflow["jobs"]
+                for key, options in item.items()
+                if self.condition(options["filters"], values)
+            }
+            expected = {"build-ios-tests", "test-ios", "snapshot"}
+            if not manual and scope != "full":
+                expected = {
+                    "validation-skipped" if scope == "skip" else "mr-review-ios"
+                }
+            self.assertEqual(selected, expected, values)
         job = self.continued["jobs"]["validation-skipped"]
         self.assertIn("docker", self.continued["executors"][job["executor"]])
         self.assertEqual(len(job["steps"]), 1)
@@ -505,6 +604,7 @@ class CIWorkflowTests(unittest.TestCase):
         for name in ("Flyover Export", "Installer Archive"):
             workflow = self.continued["workflows"][name]
             self.assertNotIn("skip_validation", json.dumps(workflow))
+            self.assertNotIn("validation_scope", json.dumps(workflow))
             self.assertIn('pipeline.event.name == "api"', workflow["when"])
             self.assertIn('pipeline.config.ref == "refs/heads/main"', workflow["when"])
         archive = self.continued["workflows"]["Installer Archive"]["jobs"][0]

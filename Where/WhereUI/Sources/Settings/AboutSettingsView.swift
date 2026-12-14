@@ -220,7 +220,17 @@ private struct AboutDataSourceRow: View {
                     Link(WhereFormat.regionDataSourcePublisher(url), destination: url)
                 }
                 if let url = source.licenseURL {
-                    Link(destination: url) { Text(verbatim: "Open Government Licence – Canada") }
+                    Link(destination: url) {
+                        Text(verbatim: source
+                            .license == .openDatabase ? "Open Database License 1.0" :
+                            "Open Government Licence – Canada")
+                    }
+                }
+                if let url = source.databaseURL {
+                    Link(String(localized: .settingsAboutDataSourceDownload), destination: url)
+                    if let copyright = URL(string: "https://www.openstreetmap.org/copyright") {
+                        Link("© OpenStreetMap", destination: copyright)
+                    }
                 }
                 if let url = source.obtainedFromURL {
                     Link(WhereFormat.regionDataSourceObtainedFrom(url), destination: url)

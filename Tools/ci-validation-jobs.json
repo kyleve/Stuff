@@ -1,6 +1,8 @@
 {
   "github_actions": {
     "classifier": "Classify changes",
+    "mr_review_step": "Validate Mr Review scope",
+    "mr_review_skipped_workers": ["Tool Tests", "Web Checks & Tests"],
     "workers": [
       "Lint & Formatting",
       "Tool Tests",
@@ -12,6 +14,7 @@
   "circleci": {
     "workflow": "iOS CI",
     "skipped_job": "Validation skipped",
+    "mr_review_job": "Mr Review (iOS)",
     "jobs": [
       "Build iOS Tests",
       "Build & Test (iOS)",

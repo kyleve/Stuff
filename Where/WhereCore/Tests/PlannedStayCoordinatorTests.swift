@@ -34,7 +34,7 @@ struct PlannedStayCoordinatorTests {
         }
 
         let updated = try PlannedStayTestSupport.stay(id: planned.id, region: .california)
-        try await writerA.update(updated)
+        try await writerA.update(PlannedStayEdit(replacing: planned, with: updated, in: [planned]))
         try await writerA.setHomeRegion(.california)
         try await writerB.delete(stayID: planned.id)
         try await writerB.setHomeRegion(nil)
@@ -210,7 +210,11 @@ struct PlannedStayCoordinatorTests {
         try await coordinator.create(october)
         try await coordinator.create(december)
         let edited = try PlannedStayTestSupport.stay(id: october.id, region: .california)
-        try await coordinator.update(edited)
+        try await coordinator.update(PlannedStayEdit(
+            replacing: october,
+            with: edited,
+            in: [october, december],
+        ))
 
         #expect(try await coordinator.snapshot().stays == [edited, december])
         try await coordinator.delete(stayID: october.id)
@@ -218,6 +222,63 @@ struct PlannedStayCoordinatorTests {
         let records = try await store.plannedStayRecords()
         #expect(records.count == 2)
         #expect(records.first { $0.stayID == october.id }?.value == nil)
+    }
+
+    @Test func sharedDayMovesForwardWithANewerRevisionForEachStay() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let coordinator = Self.coordinator(store: store)
+        let first = try PlannedStayTestSupport.stay()
+        let shared = first.departure.latest
+        let second = try PlannedStayTestSupport.stay(
+            region: .california,
+            arrival: shared,
+            departure: shared.adding(days: 7),
+        )
+        try await coordinator.create(first)
+        let future = try PlannedStayTestSupport.record(
+            stay: second,
+            updatedAt: Self.now.addingTimeInterval(60),
+        )
+        try await store.perform { try await store.restorePlannedStayRecord(future) }
+        let edited = try PlannedStayTestSupport.stay(
+            id: first.id,
+            departure: shared.adding(days: 2),
+        )
+        let edit = try PlannedStayEdit(replacing: first, with: edited, in: [first, second])
+        try await coordinator.update(edit)
+        let records = try await store.plannedStayRecords()
+        let next = try #require(records.first { $0.stayID == second.id })
+        #expect(next.updatedAt > future.updatedAt)
+        #expect(next.value?.arrival == edited.departure)
+        #expect(next.value?.departure == second.departure)
+        #expect(records.first { $0.stayID == first.id }?.value == edited)
+    }
+
+    @Test func aNeighborDeletedAfterPreviewCannotBeRestoredBySaving() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let coordinator = Self.coordinator(store: store)
+        let first = try PlannedStayTestSupport.stay()
+        let second = try PlannedStayTestSupport.stay(
+            arrival: first.departure.latest,
+            departure: first.departure.latest.adding(days: 7),
+        )
+        try await coordinator.create(first)
+        try await coordinator.create(second)
+        let edited = try PlannedStayTestSupport.stay(
+            id: first.id,
+            departure: first.departure.latest.adding(days: -1),
+        )
+        let edit = try PlannedStayEdit(replacing: first, with: edited, in: [first, second])
+        try await coordinator.delete(stayID: second.id)
+        await #expect(throws: PlannedStayCoordinator.PlanningError.stayChanged) {
+            try await coordinator.update(edit)
+        }
+        #expect(try await coordinator.snapshot().stays == [first])
+
+        var unlinked = edit
+        unlinked.movesNext = false
+        try await coordinator.update(unlinked)
+        #expect(try await coordinator.snapshot().stays == [edited])
     }
 
     @Test func readingRetainsCompletedPlansAndDoesNotExpireRecords() async throws {
@@ -284,7 +345,7 @@ struct PlannedStayCoordinatorTests {
         try await coordinator.delete(stayID: stay.id)
 
         await #expect(throws: PlannedStayCoordinator.PlanningError.stayNotFound) {
-            try await coordinator.update(stay)
+            try await coordinator.update(PlannedStayEdit(replacing: stay, with: stay, in: [stay]))
         }
         #expect(try await coordinator.snapshot().stays.isEmpty)
     }
@@ -306,7 +367,11 @@ struct PlannedStayCoordinatorTests {
         let original = try PlannedStayTestSupport.stay()
         let edited = try PlannedStayTestSupport.stay(id: original.id, region: .california)
         try await coordinator.create(original)
-        try await coordinator.update(edited)
+        try await coordinator.update(PlannedStayEdit(
+            replacing: original,
+            with: edited,
+            in: [original],
+        ))
 
         await #expect(throws: PlannedStayCoordinator.PlanningError.stayAlreadyExists) {
             try await coordinator.create(original)
