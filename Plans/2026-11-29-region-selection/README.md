@@ -2,13 +2,13 @@
 
 The [first rollout](../2026-11-29-where-sync-rollout/README.md) starts with one local history on phone A and an empty Development iCloud account. Restore one verified backup on a fresh A and let B join the history A uploads.
 
-Suppose the backup contains New York and Ontario. Today a fresh B opens an empty picker and requires a selection. If you pick just New York and Ontario arrives before Finish, the save can delete Ontario on both phones. Turning recording off on B leaves that write in place.
+Suppose the backup contains New York and Ontario. Previously, a fresh B opened an empty picker and required a selection. If you picked just New York and Ontario arrived before Finish, the save could delete Ontario on both phones. Turning recording off on B still allowed that write.
 
 For this rollout, **skip region setup when B finds saved choices**. B still needs its own recording choice and permissions. Finishing setup must leave A’s list alone, even if another region arrives on B in the meantime.
 
 ## Planning checkpoint
 
-On December 12, 2026 the owner confirmed the local-only starting point and chose the simpler rollout. [Phase 00](00-verify-setup-decision.md) is ready to establish which import belongs to Where. Use that evidence to refine [phase 01](01-safe-onboarding.md), the only other change needed here before the first personal trial. The remaining phases are outlines for later editing. Implementation and installation await a separate request.
+The December 12 review of [#627](https://github.com/kyleve/Stuff/pull/627) at `18cd5849a` selected the first two phases. The [import check](00-verify-setup-decision.md#progress-and-recovery) and [onboarding flow](01-safe-onboarding.md#implementation-and-verification) are implemented and tested on the simulator. The owner will run the signed two-phone rehearsal separately. Until that passes, keep personal history local.
 
 The December 14 stack update connected this plan to the [merged rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md). It also accounts for [linked travel days](https://github.com/kyleve/Stuff/pull/717) in [phase 05](05-planned-stay-edits.md). The first two phases still define the scope of setup.
 
@@ -18,7 +18,7 @@ The December 14 stack update connected this plan to the [merged rollout checklis
 
 The [rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) owns the device trial. Before deleting the only installation with history, let pending GPS fixes save, keep the original export outside the app and test a restore from a copy in an isolated local-only store. Reopen it and check the saved history.
 
-Use [onboarding Replace](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) once on a fresh, local-only A. Check the restored history and confirm that recording is On with Always location access. That lets A publish the account version. Install the matching CloudKit-enabled Development build over A’s existing installation so it keeps the same App Group store. Verify the upload before starting B on the same iCloud account. B never imports the ZIP and can leave recording off.
+Use [onboarding Replace](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) once on a fresh, local-only A installed from Xcode or with `./Where/install`. Check the restored history and confirm that recording is On with Always location access. That lets A publish the account version. Install the matching [InstallerKit download](../../Where/DISTRIBUTION.md) over A’s existing installation so it keeps the same App Group store. Verify the upload before starting B on the same iCloud account. B never imports the ZIP and can leave recording off.
 
 Rehearse two changes on matching signed builds with disposable data.
 
@@ -178,10 +178,10 @@ On November 29, review matched the inventory to main, the attribution stack and 
 
 A second November review traced manual edits, backups, stays and GPS reset. It added Siri logging over a personal note, merging an old backup after removal and distinguishing a retried reset from a second deliberate reset.
 
-On December 2, review against main at `f6c144165` confirmed that launch already opens one store, Settings already skips unchanged writes and the persisted empty read has a test. The updated cases cover a foreign import, a partial selection and independently authored edits. The readability revision keeps the same decisions, dependencies and verification work. The signed trial and runtime regressions remain pending. [Planning guidance](https://github.com/kyleve/Stuff/pull/635) · [GPS provenance](https://github.com/kyleve/Stuff/pull/573) · [Device profiles](https://github.com/kyleve/Stuff/pull/575) · [Action attribution](https://github.com/kyleve/Stuff/pull/577)
+On December 2, review against main at `f6c144165` confirmed that launch already opens one store, Settings already skips unchanged writes and the persisted empty read has a test. The updated cases cover a foreign import, a partial selection and independently authored edits. The readability revision keeps the same decisions, dependencies and verification work. [Planning guidance](https://github.com/kyleve/Stuff/pull/635) · [GPS provenance](https://github.com/kyleve/Stuff/pull/573) · [Device profiles](https://github.com/kyleve/Stuff/pull/575) · [Action attribution](https://github.com/kyleve/Stuff/pull/577)
 
 On December 9 the owner flagged that a person can switch accounts after leaving the picker. The revised [setup flow](01-safe-onboarding.md#where-to-make-the-decision) and [Settings flow](01a-explicit-region-edits.md#how-settings-saves-a-draft) both check access even if the person changed nothing.
 
 The December 9 review checked [account model v6](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift) and [backup v12](../../Where/WhereCore/BACKUP_FORMAT.md#version-12-contents) on [main at `2f30c37f6`](https://github.com/kyleve/Stuff/tree/2f30c37f6e876a62aa9992fb63ba865a43b6d918). Use the candidate build’s actual formats when verifying the archive.
 
-On December 12 we separated joining an existing list from editing it. Setup rechecks access at Finish and Settings does so at Save. The persisted read filters unfamiliar IDs, so phase 00 now checks for saved rows before filtering. An independent reader pointed out that Retry is available after a failure, while a successful empty read shows the picker. We clarified when to reopen setup. Technical review also caught that the signed import check needs a CloudKit-enabled build and A needs recording permission for first publication. The signed rehearsal and implementation checks are pending.
+On December 12 we separated joining an existing list from editing it. Setup rechecks access at Finish and Settings does so at Save. The persisted read filters unfamiliar IDs, so phase 00 now checks for saved rows before filtering. An independent reader pointed out that Retry is available after a failure, while a successful empty read shows the picker. We clarified when to reopen setup. Technical review also caught that the signed import check needs a CloudKit-enabled build and A needs recording permission for first publication. The simulator tests cover the first two phases. The signed trial still needs to confirm what happens when B reopens while A is idle.

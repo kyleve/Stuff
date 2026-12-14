@@ -167,6 +167,31 @@ struct WhereLaunchTests {
         )
     }
 
+    @Test func localDiscoverySharesOneDormantStoreUntilRetirement() async throws {
+        let coordinator = DataCompatibilityCoordinator.local(version: .current)
+        await coordinator.refresh { .disabled }
+        let bootstrap = WhereBootstrap(
+            installationContextStore: makeInstallationRecordingContextStore(),
+            preferences: makePreferences(),
+            arrivalActivity: .init(),
+            storeStorage: .inMemory,
+            makeWidgetRefresher: { _ in NoopWidgetTimelineRefresher() },
+            locationOutbox: NoopLocationOutbox(),
+            compatibility: coordinator,
+            installationLocation: .init(makeSource: { ScriptedLocationSource() }),
+        )
+        async let devices = bootstrap.discoverRecordingDevices()
+        let regions = try await bootstrap.discoverOnboardingRegions()
+        let discovered = try await devices
+        #expect(discovered.isEmpty)
+        #expect(!regions.hasSavedRegions)
+        #expect(try await bootstrap.discoverOnboardingRegions() == regions)
+        await bootstrap.shutdown()
+        await #expect(throws: CancellationError.self) {
+            try await bootstrap.discoverOnboardingRegions()
+        }
+    }
+
     /// A one-shot fix stamped "now" so it lands on today's calendar day.
     private func todayFix() -> LocationSample {
         LocationSample(

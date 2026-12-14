@@ -36,6 +36,11 @@ public final class WhereSession: WhereShutdownable {
     let scope: WhereScope
     var onDeviceRemoved: @MainActor (RecordingDeviceID) -> Void = { _ in }
 
+    /// A cloud-capable build opens local history when iCloud confirms there is no account.
+    var syncsWithICloud: Bool {
+        scope.compatibilityEvents.syncsWithICloud
+    }
+
     public func shutdown() async {
         isRetiring = true
         let notificationTasks = Array(notificationConfigurationTasks.values)

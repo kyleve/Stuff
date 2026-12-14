@@ -1,3 +1,4 @@
+import BroadwayCore
 import Foundation
 import LifecycleKit
 import Observation
@@ -8,13 +9,34 @@ import PeriscopeCore
 @MainActor
 @Observable
 final class OnboardingFlowModel {
-    enum Phase: Hashable {
+    enum Phase: Equatable {
         case intro
         case theme
+        case checkingRegions
+        case regionNotice(RegionNotice)
         case pickRegions
         case customize
         case recording
         case locationAccess(LocationStep)
+    }
+
+    struct RegionNotice: Equatable {
+        enum Reason {
+            case readFailed(any Error)
+            case saveFailed(any Error)
+            case historyChanged
+        }
+
+        let reason: Reason
+        private let id = PresentationID<RegionNotice>()
+
+        init(reason: Reason) {
+            self.reason = reason
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.id == rhs.id
+        }
     }
 
     enum LocationStep: Hashable {
@@ -34,7 +56,12 @@ final class OnboardingFlowModel {
     var phase: Phase
     var page = 0
     var theme: WhereTheme
-    let selection = PrimaryRegionDraft()
+    private(set) var selection = PrimaryRegionDraft()
+    private let startsAtRecordingChoice: Bool
+    private var regionDecision: OnboardingRegionDecision?
+    // A first recorder can reach the region picker after its permission review.
+    // A saved sidecar alone doesn't tell us whether this flow already asked.
+    private var confirmedRecording = false
     var deviceName: String
     var recordingEnabled: Bool
     var deviceDiscovery = DeviceDiscovery.idle
@@ -56,6 +83,7 @@ final class OnboardingFlowModel {
     ) {
         self.gate = gate
         self.installationContext = installationContext
+        self.startsAtRecordingChoice = startsAtRecordingChoice
         deviceName = installationContext.initialDisplayName
         phase = startsAtRecordingChoice ? .recording : .intro
         theme = initialTheme
@@ -82,8 +110,67 @@ final class OnboardingFlowModel {
         model.previewTheme(newTheme)
     }
 
-    func continueAfterThemeSelection() {
-        phase = restoreSelection.readyImport == nil ? .pickRegions : .recording
+    func continueAfterThemeSelection(using model: WhereModel) {
+        guard phase == .theme else { return }
+        if restoreSelection.readyImport != nil {
+            phase = .recording
+            return
+        }
+        model.performOnboarding { [self] in
+            await checkRegions(using: model)
+        }
+    }
+
+    private func checkRegions(using model: WhereModel) async {
+        phase = .checkingRegions
+        do {
+            let decision = try await model.onboardingRegions(rechecking: regionDecision)
+            guard !Task.isCancelled else { return }
+            guard let decision else {
+                // An empty account can require a recorder before Where can open the store.
+                // The same check runs again after this phone confirms its choice.
+                if confirmedRecording {
+                    throw DataCompatibilityFailure.recordingDeviceRequired
+                }
+                phase = .recording
+                return
+            }
+            regionDecision = decision
+            if !decision.hasSavedRows {
+                phase = .pickRegions
+            } else if confirmedRecording {
+                await finish(using: model)
+            } else {
+                phase = .recording
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            Self.logger.regionReadFailed(error: .restricted(.errorDetails, error))
+            phase = .regionNotice(.init(reason: .readFailed(error)))
+        }
+    }
+
+    func continueAfterRegions(from displayedPhase: Phase, using model: WhereModel) {
+        guard phase == displayedPhase, !model.isCompletingOnboarding else { return }
+        if phase == .pickRegions, selection.hasSelection {
+            phase = .customize
+        } else if confirmedRecording {
+            model.performOnboarding { [self] in await finish(using: model) }
+        } else {
+            phase = .recording
+        }
+    }
+
+    func continueAfterNotice(_ notice: RegionNotice, using model: WhereModel) {
+        guard phase == .regionNotice(notice) else { return }
+        model.performOnboarding { [self] in
+            switch notice.reason {
+                case .readFailed, .historyChanged:
+                    await checkRegions(using: model)
+                case .saveFailed:
+                    await finish(using: model)
+            }
+        }
     }
 
     func discoverRecordingDevices(using model: WhereModel) async {
@@ -132,22 +219,20 @@ final class OnboardingFlowModel {
                     return
                 case .locationAccess(.review):
                     break
-                case .intro, .theme, .pickRegions, .customize:
+                case .intro, .theme, .checkingRegions, .regionNotice, .pickRegions, .customize:
                     return
             }
-            await finish(using: model)
+            await confirmRecording(using: model)
         }
     }
 
-    private func finish(using model: WhereModel) async {
-        let readyImport = restoreSelection.readyImport
-        guard restoreSelection.selectedURL == nil || readyImport != nil else {
+    private func confirmRecording(using model: WhereModel) async {
+        guard restoreSelection.selectedURL == nil || restoreSelection.readyImport != nil else {
             assertionFailure("An onboarding restore must have an explicit import strategy.")
             discardPendingRestore()
             return
         }
         confirmationError = nil
-        isFinishing = true
         do {
             let context = try model.confirmInitialRecordingChoice(
                 isEnabled: recordingEnabled,
@@ -158,6 +243,7 @@ final class OnboardingFlowModel {
             guard context.automaticRecordingEnabled != nil else {
                 preconditionFailure("A confirmed installation context must carry its choice.")
             }
+            confirmedRecording = true
         } catch {
             Self.logger.installationContextWriteFailed(
                 error: .restricted(.errorDetails, error),
@@ -165,10 +251,23 @@ final class OnboardingFlowModel {
             confirmationError = error.localizedDescription
             intro.activity = .browsing
             phase = .recording
-            isFinishing = false
             return
         }
 
+        if needsRegionCheck, regionDecision == nil {
+            await checkRegions(using: model)
+        } else {
+            await finish(using: model)
+        }
+    }
+
+    private var needsRegionCheck: Bool {
+        !startsAtRecordingChoice && restoreSelection.readyImport == nil
+    }
+
+    private func finish(using model: WhereModel) async {
+        isFinishing = true
+        let readyImport = restoreSelection.readyImport
         if readyImport != nil {
             intro.activity = .restoringBackup(.preparing)
             phase = .intro
@@ -192,6 +291,11 @@ final class OnboardingFlowModel {
 
         if let readyImport {
             guard await importBackup(readyImport, into: scope, using: model) else { return }
+        } else if needsRegionCheck {
+            guard await finishRegions(using: model) else {
+                isFinishing = false
+                return
+            }
         }
         guard !Task.isCancelled else { return }
 
@@ -217,21 +321,50 @@ final class OnboardingFlowModel {
             return
         }
 
-        if selection.hasSelection {
-            do {
-                try await selection.commit(using: scope)
-            } catch {
-                Self.logger.regionCommitFailed(
-                    error: .restricted(.errorDetails, error),
-                )
-            }
-        }
         guard !Task.isCancelled else { return }
         if !model.hasOnboarded {
             model.completeOnboarding()
         }
         model.onboardingWelcome.present()
         gate.complete()
+    }
+
+    private func finishRegions(using model: WhereModel) async -> Bool {
+        guard let regionDecision else {
+            preconditionFailure("Ordinary setup requires a region check before Finish.")
+        }
+        do {
+            // Even a skip belongs to the account and history that supplied the decision.
+            let current = try await model.finishOnboardingRegions(
+                regionDecision,
+                choices: selection.desiredPrimaryRegions,
+            )
+            guard !Task.isCancelled else { return false }
+            if !current {
+                // Keep the old identity solely to decide whether the new read needs
+                // a fresh import. None of its proposed choices may cross that boundary.
+                selection = PrimaryRegionDraft()
+                phase = .regionNotice(.init(reason: .historyChanged))
+            }
+            return current
+        } catch let error as RecordingPersistenceError
+            where error == .currentDeviceRemoved(installationContext.currentDevice.id)
+        {
+            guard !Task.isCancelled else { return false }
+            Self.logger.recordingConfigurationFailed(error: .restricted(.errorDetails, error))
+            gate.fail(error)
+            return false
+        } catch {
+            guard !Task.isCancelled else { return false }
+            if selection.hasSelection {
+                Self.logger.regionCommitFailed(error: .restricted(.errorDetails, error))
+                phase = .regionNotice(.init(reason: .saveFailed(error)))
+            } else {
+                Self.logger.regionReadFailed(error: .restricted(.errorDetails, error))
+                phase = .regionNotice(.init(reason: .readFailed(error)))
+            }
+            return false
+        }
     }
 
     func enterDemoMode(using model: WhereModel) {
@@ -357,6 +490,7 @@ final class OnboardingFlowModel {
             guard !Task.isCancelled else { return false }
             restoreSelection.discardUncommittedSelection()
             await model.endSession()
+            confirmedRecording = false
             intro.activity = .failed(.init(flow: .restoreBackup, error: error))
             phase = .intro
             isFinishing = false

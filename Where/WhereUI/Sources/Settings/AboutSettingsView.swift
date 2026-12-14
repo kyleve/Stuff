@@ -23,7 +23,7 @@ struct AboutSettingsView: View {
     private let buildInfo: BuildInfo
     private let attribution: AttributionManifest?
     private let dataSources: [RegionDataSource]
-    private let diagnosticReportingConfiguration: DiagnosticReportingConfiguration
+    private let privacyPassport: PrivacyPassportPresentation
 
     /// Defaults read the live values; the parameters exist so previews and tests
     /// can render a stamped build and a populated report, neither of which a
@@ -33,25 +33,25 @@ struct AboutSettingsView: View {
         buildInfo: BuildInfo = .current(bundle: .main),
         attribution: AttributionManifest? = AppAttribution.main,
         dataSources: [RegionDataSource] = RegionDataSource.all,
-        diagnosticReportingConfiguration: DiagnosticReportingConfiguration =
-            .currentBuildDefaults,
+        privacyPassport: PrivacyPassportPresentation = .init(configuration: .currentBuildDefaults),
     ) {
         self.focus = focus
         self.buildInfo = buildInfo
         self.attribution = attribution
         self.dataSources = dataSources
-        self.diagnosticReportingConfiguration = diagnosticReportingConfiguration
+        self.privacyPassport = privacyPassport
     }
 
     var body: some View {
         SettingsFocusScope(focus: focus) {
             Form {
-                PrivacyPassportCard(presentation: PrivacyPassportPresentation(
-                    configuration: diagnosticReportingConfiguration,
-                ), disclosureInteraction: .linkToSettings)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
+                PrivacyPassportCard(
+                    presentation: privacyPassport,
+                    disclosureInteraction: .linkToSettings,
+                )
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
                 AboutVersionSection(buildInfo: buildInfo)
                 AboutCreditsSection(
                     credits: attribution?.credits(ofKind: .library) ?? [],

@@ -4,23 +4,12 @@ import SnapshotKit
 import SwiftUI
 @_spi(Testing) import WhereCore
 
-/// First-run onboarding, run as the launch's user-facing gate. A short paged
-/// intro to the passport concept, then picking the primary regions you spend
-/// time in and giving each a look, then confirming whether this device should
-/// record automatically. A separate step explains background location and
-/// handles permission before setup or a backup restore continues.
+/// The first-run launch gate. A new installation can join an existing history.
+/// Once the store is accessible, check for saved regions before offering a picker.
+/// Each installation still needs its own recording choice and permission review.
 ///
-/// No session exists behind this screen: the gate precedes every step that builds
-/// the user's world. The final choice may prepare and retain the real store solely
-/// to discover synced authority; services and GPS remain dormant.
-/// Onboarding is what brings the
-/// user's world into being — restoring a backup or finishing the flow logs in
-/// to the real scope (`WhereModel.resolveScope()`, which performs the app's one
-/// store open), commits the picked regions + appearances to it, persists the
-/// confirmed recording choice beside this installation's non-backed-up
-/// identity, and resolves the `LifecycleGateHandle` so launch continues. The
-/// steps after the gate then build the session, seed region styling, and pick
-/// up whatever permission was granted.
+/// Region and device discovery share the store that `WhereModel.resolveScope()`
+/// uses at Finish. Launch builds the session only after this gate completes.
 public struct OnboardingView: View {
     // The model is onboarding's whole world: it persists the app-level
     // `hasOnboarded` flag and vends the scope this flow creates. There is no
@@ -73,10 +62,22 @@ public struct OnboardingView: View {
                     OnboardingThemeSelectionView(
                         selection: flow.theme,
                         onSelect: { flow.selectTheme($0, using: model) },
-                        onContinue: flow.continueAfterThemeSelection,
+                        onContinue: { flow.continueAfterThemeSelection(using: model) },
                     )
-                case .pickRegions: OnboardingRegionSelection(flow: flow)
-                case .customize: OnboardingRegionCustomization(flow: flow)
+                    .disabled(model.isCompletingOnboarding)
+                case .checkingRegions:
+                    AppIconLoadingView(caption: String(localized: .onboardingRegionsChecking))
+                case let .regionNotice(notice):
+                    OnboardingRegionNotice(notice: notice) {
+                        flow.continueAfterNotice(notice, using: model)
+                    }
+                    .disabled(model.isCompletingOnboarding)
+                case .pickRegions:
+                    OnboardingRegionSelection(flow: flow)
+                        .disabled(model.isCompletingOnboarding)
+                case .customize:
+                    OnboardingRegionCustomization(flow: flow)
+                        .disabled(model.isCompletingOnboarding)
                 case .recording: OnboardingRecordingChoice(flow: flow)
                 case let .locationAccess(step):
                     OnboardingLocationAccess(
@@ -149,8 +150,50 @@ private struct OnboardingRestoreProgressView: View {
     }
 }
 
+private struct OnboardingRegionNotice: View {
+    let notice: OnboardingFlowModel.RegionNotice
+    let onContinue: () -> Void
+
+    var body: some View {
+        OnboardingScreen(title: String(localized: title), detail: String(localized: detail)) {
+            OnboardingSymbol(symbol: .map)
+            Spacer(minLength: 0)
+        } actions: {
+            OnboardingAction(title: actionTitle, action: onContinue)
+        }
+    }
+
+    private var title: LocalizedStringResource {
+        switch notice.reason {
+            case .readFailed: .onboardingRegionsReadErrorTitle
+            case .saveFailed: .onboardingRegionsSaveErrorTitle
+            case .historyChanged: .onboardingRegionsChangedTitle
+        }
+    }
+
+    private var detail: LocalizedStringResource {
+        switch notice.reason {
+            case .readFailed: .onboardingRegionsReadErrorDetail
+            case .saveFailed: .onboardingRegionsSaveErrorDetail
+            case .historyChanged: .onboardingRegionsChangedDetail
+        }
+    }
+
+    private var actionTitle: LocalizedStringResource {
+        switch notice.reason {
+            case .readFailed, .saveFailed: .commonRetry
+            case .historyChanged: .onboardingContinue
+        }
+    }
+}
+
 private struct OnboardingRegionSelection: View {
     let flow: OnboardingFlowModel
+    @Environment(WhereModel.self) private var model
+
+    private var actionTitle: LocalizedStringResource {
+        flow.selection.hasSelection ? .onboardingNext : .onboardingContinue
+    }
 
     var body: some View {
         NavigationStack {
@@ -160,8 +203,9 @@ private struct OnboardingRegionSelection: View {
                 .navigationTitle(String(localized: .onboardingRegionsHeading))
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     OnboardingFooter {
-                        OnboardingAction(title: .onboardingNext) { flow.phase = .customize }
-                            .disabled(!flow.selection.hasSelection)
+                        OnboardingAction(title: actionTitle) {
+                            flow.continueAfterRegions(from: .pickRegions, using: model)
+                        }
                     }
                 }
         }
@@ -170,13 +214,14 @@ private struct OnboardingRegionSelection: View {
 
 private struct OnboardingRegionCustomization: View {
     let flow: OnboardingFlowModel
+    @Environment(WhereModel.self) private var model
 
     var body: some View {
         NavigationStack {
             RegionCustomizationSteps(
                 draft: flow.selection,
                 onBack: { flow.phase = .pickRegions },
-                onFinish: { flow.phase = .recording },
+                onFinish: { flow.continueAfterRegions(from: .customize, using: model) },
             ) { region, appearance in
                 RegionAppearanceEditor(
                     region: region,
@@ -385,6 +430,16 @@ struct OnboardingPage: Identifiable {
                     .environment(\.locale, Locale(identifier: "en_US"))
                 },
                 phaseSnapshot(name: "Regions", phase: .pickRegions),
+                phaseSnapshot(
+                    name: "RegionsUnavailable",
+                    phase: .regionNotice(
+                        .init(reason: .readFailed(URLError(.notConnectedToInternet))),
+                    ),
+                ),
+                phaseSnapshot(
+                    name: "RegionsChanged",
+                    phase: .regionNotice(.init(reason: .historyChanged)),
+                ),
                 phaseSnapshot(name: "Customize", phase: .customize),
                 phaseSnapshot(
                     name: "RecordingOff",
@@ -549,6 +604,20 @@ struct OnboardingPage: Identifiable {
                             device: .iPhoneFullContent,
                         ),
                     ]
+                case .checkingRegions:
+                    [SnapshotConfiguration(device: .iPhone)]
+                case let .regionNotice(notice):
+                    if case .readFailed = notice.reason {
+                        [
+                            SnapshotConfiguration(device: .iPhoneFullContent),
+                            SnapshotConfiguration(
+                                dynamicType: .accessibility5,
+                                device: .iPhoneFullContent,
+                            ),
+                        ]
+                    } else {
+                        [SnapshotConfiguration(device: .iPhoneFullContent)]
+                    }
                 case .theme, .recording:
                     .fullContentPhoneLightDark
             }

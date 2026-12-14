@@ -1,6 +1,6 @@
 # 00. Wait for the right import and check for saved regions
 
-**Status** `ready` · **Dependencies** None · [Overview](README.md) · [STU-356](https://linear.app/kve/issue/STU-356) · [STU-183](https://linear.app/kve/issue/STU-183)
+**Status** `blocked` on signed verification · **Dependencies** None · [Overview](README.md) · [STU-356](https://linear.app/kve/issue/STU-356) · [STU-183](https://linear.app/kve/issue/STU-183)
 
 ## Does this phone have saved regions yet?
 
@@ -12,9 +12,9 @@ Apple schedules imports. One successful batch can contain New York while Ontario
 
 ## 1. Find out which import belongs to Where
 
-Today the observer hears import notifications from across the process. A success from some other database could let onboarding continue before Where has received any of its data. Apple includes a store identifier with every event. Our first task is to prove we can match that identifier to the database that Where opened on this phone.
+The observer hears import notifications from across the process. A success from some other database could let onboarding continue before Where has received any of its data. Apple includes a store identifier with every event. Compare it with the identifier that SwiftData exposes for the single configuration on the opened container.
 
-Use a signed Development build with [CloudKit enabled](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) and a disposable account. The default Development build runs locally. Capture an import and compare its identifier with the value available for the opened Where store. The public metadata at the configured store URL is one place to try. Record the OS, app revision and evidence for the match. Turn the example into a repeatable test that rejects an event for another store. [Current observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) · [Event identifier for the store](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event/storeidentifier) · [Store metadata](https://developer.apple.com/documentation/coredata/nsstoreuuidkey)
+Use a signed Development build with [CloudKit enabled](../../Where/Where/README.md#cloudkit-rollout-and-device-validation) and a disposable account. A [Where Dev download](../../Where/DISTRIBUTION.md) from this revision uses Development iCloud. A regular Xcode install stays local. Capture an import and compare its identifier with the value available for the opened Where store. The simulator check compares SwiftData’s identifier with the public metadata at the configured store URL. The signed check must also compare the real notification. Record the OS, app revision and evidence for the match. Turn the example into a repeatable test that rejects an event for another store. [Current observer](../../Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) · [Event identifier for the store](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event/storeidentifier) · [Store metadata](https://developer.apple.com/documentation/coredata/nsstoreuuidkey)
 
 ### What if the person quits partway through setup?
 
@@ -26,7 +26,7 @@ If either the identity check or the relaunch check fails, record what happened a
 
 ## 2. Use the same import for region setup and device discovery
 
-`WhereBootstrap.prepareStore()` already opens one container. Where checks compatibility before granting access to that store, then keeps it for device discovery and later service setup. This is the natural place to remember the import. The current discovery observer is too short-lived. Each call creates one, and its first success, cancellation or ten-second timeout ends observation permanently. [Bootstrap and admission](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/WhereUI/Sources/Launch/AGENTS.md)
+`WhereBootstrap.prepareStore()` already opens one container. Where checks compatibility before granting access to that store, then keeps it for device discovery and later service setup. This is the natural place to remember the import. The old discovery observer lasted for one call. A timeout stopped observation, so Retry could miss the import that had just finished. [Bootstrap and admission](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) · [Launch contract](../../Where/WhereUI/Sources/Launch/AGENTS.md)
 
 Start listening before the mirrored store opens so that an early completion is available when the first screen asks. Once the store is known, accept only a completed, successful import that matches it. Ignore exports and unfinished imports. Both readers can then proceed in their ordinary sequence without requiring a second event or overlapping waits.
 
@@ -62,8 +62,18 @@ Extend the existing WhereCore and WhereUI suites and add the focused readiness s
 
 ## Progress and recovery
 
-- [ ] Record the store match and the result of reopening B while A stays idle.
-- [ ] Share the verified observation and check for saved rows during launch.
-- [ ] Run the focused checks and record the signed results before personal rollout.
+On December 12 the owner deferred the signed rehearsal and requested both implementation phases. The app now observes imports before opening the mirrored store. It uses [SwiftData’s store identifier](https://developer.apple.com/documentation/swiftdata/modelcontainer/storeidentifier%28forconfigurationnamed%3A%29) for that configuration. It rejects older imports that began before this opening. A separate per-opening ID and the compatibility grant keep a stale decision from following the same file into a new session.
 
-**Resume as of December 12, 2026.** Start with the signed trial in step 1 on matching CloudKit-enabled Development builds. Verify an early empty read and a later saved row separately. Implementation and device testing are pending.
+- [x] Match imports, share the first success across setup reads and support Retry. The [observer tests](../../Where/WhereCore/Tests/CloudKitImportReadinessTests.swift) compare a temporary SQLite store’s identifier with Core Data metadata. They inject the event fields, including a foreign success, a late failure and an old account’s import.
+- [x] Read presence and generation in a single snapshot. Check unknown and corrupt rows, admission changes and a local store shared by both readers.
+- [ ] **Signed check.** Use disposable data to compare a real import with the expected identifier, then quit and reopen B while A stays idle. No success carries across launches. If iOS supplies no new event, setup will wait and offer Retry. Resolve that case before using personal data.
+
+Review caught a stale store held by the compatibility test fixture. It now hands off only a store prepared for discovery. A failed opening releases its store so the next request can start fresh. The [lockout model](../../Where/Specifications/CompatibilityLockout/README.md) still covers opening identity, admission and retirement. All 22 cases of `./tla-check CompatibilityLockout` produced their expected outcomes. The model does not simulate CloudKit delivery or transaction commits.
+
+On iPhone 17 with iOS 27.2, all 162 tests passed. The run included the architecture and host checks. SwiftFormat, the Core catalog and agent guidance checks passed.
+
+```sh
+./test --only WhereCoreTests/CloudKitImportReadinessTests --only WhereCoreTests/PrimaryRegionStoreTests --only WhereUITests/WhereLaunchTests --only WhereUITests/WhereCompatibilityModelTests --only WhereCoreTests/WhereServicesTests --only WhereCoreTests/LocationIngestorTests --only WhereUITests/DeveloperOnboardingModelTests
+```
+
+[Phase 01](01-safe-onboarding.md#implementation-and-verification) now uses this result. Resume with the signed check above before trying the flow with personal history.

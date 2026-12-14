@@ -520,6 +520,17 @@
     "iPhone Xʀ" : {
       "extractionState" : "manual"
     },
+    "onboarding.error.cloudCheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where couldn’t finish checking iCloud for your saved data."
+          }
+        }
+      }
+    },
     "planning.error.stayAlreadyExists" : {
       "extractionState" : "manual",
       "localizations" : {

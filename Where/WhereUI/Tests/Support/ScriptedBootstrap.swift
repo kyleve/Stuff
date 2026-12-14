@@ -39,6 +39,10 @@ final class ScriptedBootstrap: WhereScopeAssembling {
         return services
     }
 
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        try await services.onboardingRegionState()
+    }
+
     func discoverRecordingDevices() async throws -> [RecordingDevice] {
         []
     }
@@ -74,6 +78,10 @@ final class FailingBootstrap: WhereScopeAssembling {
         throw AssemblyFailure()
     }
 
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        throw AssemblyFailure()
+    }
+
     func discoverRecordingDevices() async throws -> [RecordingDevice] {
         []
     }
@@ -104,6 +112,10 @@ final class FailingLogStoreBootstrap: WhereScopeAssembling {
         services
     }
 
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        try await services.onboardingRegionState()
+    }
+
     func discoverRecordingDevices() async throws -> [RecordingDevice] {
         []
     }
@@ -121,6 +133,10 @@ final class UnusedBootstrap: WhereScopeAssembling {
 
     func makeServices() async throws -> WhereServices {
         Issue.record("A suite that shouldn't log in asked for services")
+        throw Unexpected()
+    }
+
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
         throw Unexpected()
     }
 

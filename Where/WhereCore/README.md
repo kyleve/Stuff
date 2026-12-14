@@ -31,6 +31,7 @@ A newer shared version requires an app update. The publishing device includes ev
 The [publication model](../Specifications/CompatibilityPublication/README.md) checks bounded competing writes, recording eligibility, and receipt-based admission.
 
 The atomic App Group receipt preserves the highest observed version and its reason so the lockout can explain the change on relaunch. The receipt is excluded from backups.
+When several launch steps need the same decision, the coordinator can reuse a successful check completed since the caller’s cutoff. It always waits for a newer check in progress because that check may revoke access. The completion time lives only in memory.
 Transient failures permit offline access only after the same account and version passed verification.
 CloudKit must still identify that account. Missing, corrupt, unreadable, or blocked receipts do not grant offline access.
 `LocalDataCompatibilityTransport` reports this build's format through the same coordinator, which still checks the durable floor and saves a receipt. The cloud transport delegates to it only after CloudKit confirms `.noAccount`; restricted, indeterminate, and temporarily unavailable accounts remain blocking. A local receipt never substitutes for cloud publication or cloud offline evidence.
@@ -64,11 +65,10 @@ one it belongs to rather than to a god-object:
   local-only, or in-memory store. On-disk modes carry their App Group identifier;
   the host chooses that policy and group, so WhereCore contains no audience
   default. `SwiftDataStore.inMemory()` is the convenience used by tests and
-  previews. Each
-  process opens its on-disk store **once** and injects it where it's needed —
-  in the app, the launch's `resolve-scope` step opens it and the App Intents
-  stack shares it via `WhereServices.forIntents(sharingStoreOf:)` — so two
-  subsystems never race to create/open the same store file. It also
+  previews. Each process opens its on-disk store **once**. If onboarding
+  prepared the store, `resolve-scope` reuses that instance. The App Intents
+  stack shares it via `WhereServices.forIntents(sharingStoreOf:)` so two
+  subsystems never race to create the same store file. It also
   holds the user's **tracked / primary regions** (`trackedRegions()` /
   `setTrackedRegion(_:id:)`, plus `primaryRegions()` / `setPrimaryRegions(_:)`
   which surface and persist each region's picked `RegionAppearance` — color
@@ -77,6 +77,19 @@ one it belongs to rather than to a god-object:
   Settings region picker. Recording identity and synced status are split into
   installation profiles, append-only removal tombstones and target-owned advisory check-ins.
   The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
+- **`CloudKitImportReadiness`** starts before a mirrored store opens and
+  matches completed imports to SwiftData’s store identifier. Setup and
+  recording discovery can share one success. A timeout or a cancelled
+  reader leaves observation available for Retry until the opening retires.
+- **`onboardingRegionState()`** reads the current generation and whether anyone
+  saved a region in one snapshot. It identifies the open store so Finish can
+  reject a decision from a different opening. A saved ID this build cannot
+  display still counts. The default California and New York suggestions count
+  only if someone actually saved them. `finishOnboardingRegions(_:from:)`
+  checks the original store and generation. Skipping the picker or leaving it
+  empty requires no further region read. For a first selection, the store
+  checks for saved rows inside the write transaction so a late arrival or
+  a retried save leaves the existing list intact.
 - **`WhereDataGeneration`** — the account-wide logical generation that keeps late
   uploads from an offline device from repopulating data after Reset or Replace.
   Each destructive operation appends one immutable node naming every real

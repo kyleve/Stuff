@@ -1,14 +1,14 @@
 # 01. Join the existing history without writing regions
 
-**Status** `outline` · **Depends on** [00 · Import and read](00-verify-setup-decision.md) · [STU-356](https://linear.app/kve/issue/STU-356)
+**Status** `blocked` on signed verification · **Depends on** [00 · Import and read](00-verify-setup-decision.md) · [STU-356](https://linear.app/kve/issue/STU-356)
 
 Phone A restored the backup and uploaded its history to iCloud. You open Where on a fresh phone B. If B finds even one saved region, go straight from theme selection to this phone’s recording choice. Leave the list alone. B can finish setup while more choices arrive without overwriting their order, colors or authors. [US-01 and US-03](README.md#stories-and-requirements)
 
 ## Where to make the decision
 
-Today `OnboardingFlowModel.continueAfterThemeSelection()` skips the region picker for a backup restore. Ordinary setup always opens an empty draft. At Finish, a nonempty draft replaces the whole list, so picking just New York can remove Ontario if it has since arrived. [Onboarding flow](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) · [Draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) · [Store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+Previously, only a backup restore skipped region setup. Ordinary setup opened an empty draft. At Finish, a nonempty draft replaced the whole list, so picking just New York could remove Ontario if it had since arrived. [Onboarding flow](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) · [Draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) · [Store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
 
-Keep the existing restore path. For ordinary setup, use phase 00’s result to decide whether to show the picker. If the wait times out or the read fails, stay in setup and offer Retry. When rows exist, skip both selection and appearance editing. Do not create a replacement list from whatever portion of A’s data happens to be visible.
+A restore still bypasses the picker. For ordinary setup, Where uses phase 00’s result. If the wait times out or the read fails, setup offers Retry. A single saved row lets B skip both selection and appearance editing. That way, B never builds a replacement list from a partial copy of A’s choices.
 
 The diagram follows ordinary setup. The recording step includes any location permission review. At Finish, check access to the same account, store and generation even when the picker was skipped. If any changed, discard the previous decision and repeat the import and read checks.
 
@@ -50,6 +50,26 @@ A’s explicit Replace skips the picker and restores the archive’s choices. If
 
 Use focused tests for delivery order and matching signed Development builds with disposable history for the [rollout rehearsal](../2026-11-29-where-sync-rollout/01-two-phone-trial.md). The fuzzer can follow. [Picker tests](../../Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift) · [Onboarding tests](../../Where/WhereUI/Tests/OnboardingFlowModelTests.swift) · [Launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) · [Store tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
 
-## Refinement trigger and resume point
+## Implementation and verification
 
-After phase 00 establishes how to identify an import and read saved rows, refine the skip and empty-list paths in the existing flow. Start with the no-write test. The December 12 decision leaves [editing existing choices](01a-explicit-region-edits.md) and [deselection](02-retain-deselected-regions.md) for later. Leave region settings unchanged on both personal phones until those paths are verified.
+The December 12 implementation keeps the [decision](../../Where/WhereUI/Sources/Model/OnboardingRegionDecision.swift) with the account access grant, the open store and the current history. Even reopening the same file gives it a new identity. If compatibility requires a first recorder, Where asks for that confirmation locally before checking regions.
+
+- [x] **Join with saved choices.** The flow tests count region writes through Finish with recording on and off. They cover more than the picker’s five choices, custom and missing appearances, and choices that arrive during setup. A separate store test checks rows with unfamiliar IDs.
+- [x] **Save only a first selection.** Continue with no choices writes nothing. A transaction checks the generation and the stored rows again before saving. If Ontario has arrived, Where drops the draft and offers to check again. A failed write keeps the draft. If the save succeeded but its acknowledgement was lost, Retry sees the saved rows and avoids a second write.
+- [x] **Handle changes in access.** Review found that a reset can reach B before the new history’s regions do. Where waits for a fresh import when the mirrored history changes. Review also found a pending save could resume while GPS was shutting down. Revocation now cancels setup first. The [compatibility tests](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift) exercise both races. The store also rejects a first selection from a removed installation.
+- [ ] **Rehearse with matching signed builds.** The owner will run this check separately. Restore the disposable archive once on A and verify the upload. On B, run [the import and idle relaunch checks](00-verify-setup-decision.md#progress-and-recovery) during setup. Finish without importing the archive on B and compare both phones after relaunch. Stop if B shows an empty picker despite A’s saved choices, or if B changes A’s list.
+
+On December 12, all 249 selected tests across 15 suites passed on the iPhone 17 simulator with iOS 27.2. The three snapshot suites passed with recording disabled. We reviewed the empty picker in light and dark mode, on iPad and at the largest text size. The new screens distinguish a failed check from a change in history. The architecture and lint checks also passed.
+
+```sh
+./test --skip-architecture --skip-host-tests --only WhereCoreTests/CloudKitImportReadinessTests --only WhereCoreTests/PrimaryRegionStoreTests --only WhereUITests/WhereLaunchTests --only WhereUITests/WhereCompatibilityModelTests --only WhereUITests/OnboardingFlowModelTests --only WhereUITests/DeveloperOnboardingModelTests --only WhereUITests/PrimaryRegionSelectionModelTests --only WhereUITests/WhereFlyoverCatalogTests --only WhereCoreTests/DeviceRecordingControllerTests --only WhereUITests/WhereResetTests --only WhereUITests/OnboardingImportRecoveryModelTests --only WhereCoreTests/RecordingOnboardingRecommendationTests --only WhereUITests/DemoModeTests --only WhereCoreTests/WhereServicesTests --only WhereCoreTests/LocationIngestorTests
+./test --snapshots --skip-architecture --only WhereUISnapshotTests/OnboardingViewSnapshotTests --only WhereUISnapshotTests/DeveloperOnboardingViewSnapshotTests --only WhereUISnapshotTests/RegionPickerViewSnapshotTests --record never --review
+./test --architecture-only
+./swiftformat --lint
+./xcstrings --lint
+./sf-symbols --lint
+```
+
+## Resume point
+
+Record the signed results here before connecting personal history. Keep [editing existing choices](01a-explicit-region-edits.md) and [deselection](02-retain-deselected-regions.md) separate. Leave region settings unchanged on both personal phones until those paths are verified.

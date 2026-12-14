@@ -11,6 +11,159 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    @Test(arguments: [false, true])
+    func sessionSyncModeFollowsTheAdmittedAccount(hasAccount: Bool) async throws {
+        let transport: any DataCompatibilityTransport = if hasAccount {
+            LaunchCompatibilityTransport(version: 2)
+        } else {
+            LocalDataCompatibilityTransport(version: .init(rawValue: 2))
+        }
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+        )
+        let scope = try await model.resolveScope()
+        let session = model.startSession(scope: scope)
+        #expect(session.syncsWithICloud == hasAccount)
+        await model.shutdownForCompatibility()
+    }
+
+    @Test func replacedCloudHistoryReturnsToDiscoveryBeforeOpeningAnEmptyPicker() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: harness,
+            transport: LaunchCompatibilityTransport(version: 2),
+        )
+        let initial = try await model.onboardingRegions()
+        let original = try #require(initial)
+        _ = try await model.resolveScope()
+        let store = try #require(harness.stores.first?.store)
+        try await store.perform {
+            _ = try await store.rotateDataGeneration(
+                reason: .accountReset,
+                changedBy: CurrentRecordingDevice.preview.id,
+                at: Date(),
+            )
+        }
+        #expect(try await !model.finishOnboardingRegions(original, choices: []))
+        harness.holdNextOpen = true
+        let retry = Task { try await model.onboardingRegions(rechecking: original) }
+        try await waitForAsync { harness.isOpening }
+        #expect(model.activeScope == nil)
+        harness.releaseOpen()
+        let result = try await retry.value
+        let fresh = try #require(result)
+        #expect(fresh.state.storeID != original.state.storeID)
+        #expect(harness.opens == 2)
+        _ = try await model.resolveScope()
+        #expect(try await !model.finishOnboardingRegions(original, choices: []))
+        await model.shutdownForCompatibility()
+    }
+
+    @Test func revokingAccessCancelsAHeldFirstSelectionBeforeGPSStops() async throws {
+        let transport = LaunchCompatibilityTransport(version: 2)
+        let store = try TestStore()
+        let source = CompatibilityLocationSource()
+        let compatibility = WhereCompatibilityModel(coordinator: DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: LaunchCompatibilityReceipt(),
+            version: .init(rawValue: 2),
+        ))
+        let model = WhereModel.forTesting(
+            services: WhereServices.forTesting(store: store, locationSource: source),
+            preferences: makePreferences(),
+            logSystem: .isolated(),
+            compatibility: compatibility,
+            installationLocation: .init(makeSource: { source }),
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
+        defer { withExtendedLifetime(launcher) {} }
+        let result = try await model.onboardingRegions()
+        let decision = try #require(result)
+        let write = TestStore.OperationGate()
+        await store.gateNextPrimaryRegionsWrite(with: write)
+        let stopping = CompatibilityWorkHold()
+        source.holdNextStop = stopping
+        var cancelled = false
+        model.performOnboarding {
+            do {
+                _ = try await model.finishOnboardingRegions(
+                    decision,
+                    choices: [.init(region: .newYork, appearance: nil, order: 0)],
+                )
+            } catch is CancellationError {
+                cancelled = true
+            } catch {
+                Issue.record(error)
+            }
+        }
+        await write.waitUntilReached()
+        await transport.setVersion(3)
+        await compatibility.refresh(model: model)
+        try await waitForAsync { stopping.isWaiting }
+        await write.release()
+        try await waitForAsync { !model.isCompletingOnboarding }
+        #expect(cancelled)
+        #expect(try await !store.hasSavedPrimaryRegions())
+        stopping.release()
+        try await waitForAsync { model.activeScope == nil }
+    }
+
+    @Test func regionReadWaitsForTheFirstRecorderAndReusesItsStore() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let context = InstallationRecordingContext(
+            currentDevice: InstallationRecordingContext.testing.currentDevice,
+            registeredAt: Date(),
+            recordingChoice: .unconfirmed,
+            isRejoining: false,
+        )
+        let model = model(
+            currentVersion: 2,
+            context: context,
+            harness: harness,
+            transport: transport,
+        )
+        let deferred = try await model.onboardingRegions()
+        #expect(deferred == nil)
+        #expect(harness.opens == 0)
+
+        try model.confirmInitialRecordingChoice(isEnabled: true)
+        let read = try await model.onboardingRegions()
+        let decision = try #require(read)
+        #expect(!decision.hasSavedRows)
+        #expect(await transport.version.rawValue == 2)
+        #expect(model.activeScope == nil)
+        let scope = try await model.resolveScope()
+        #expect(try await scope.services.onboardingRegionState() == decision.state)
+        #expect(harness.opens == 1)
+        await model.shutdownForCompatibility()
+    }
+
+    @Test func lockoutDuringRegionDiscoveryRejectsTheLateRead() async throws {
+        let harness = CompatibilityLaunchHarness()
+        harness.holdNextOpen = true
+        let transport = LaunchCompatibilityTransport(version: 2)
+        let model = model(
+            currentVersion: 2,
+            context: .testing,
+            harness: harness,
+            transport: transport,
+        )
+        let reader = Task { try await model.onboardingRegions() }
+        try await waitForAsync { harness.isOpening }
+        await transport.setVersion(3)
+        await model.compatibility.refresh(model: model)
+        harness.releaseOpen()
+        await #expect(throws: DataCompatibilityFailure.self) { try await reader.value }
+        #expect(model.activeScope == nil)
+        await model.shutdownForCompatibility()
+    }
+
     @Test func recorderCanObtainPermissionAndPublishBeforeOpeningHistory() async throws {
         let harness = CompatibilityLaunchHarness()
         harness.initialAuthorization = .notDetermined
@@ -139,10 +292,10 @@ struct WhereCompatibilityModelTests {
             await transport.changeDomain(domain)
             try await waitForAsync { model.compatibility.coordinator.state.allowsStore == false }
         } else {
-            await transport.setRejectsReads(true)
+            await transport.setReadError(.invalidRecord)
             await model.compatibility.refresh(model: model)
             #expect(model.compatibility.coordinator.state.allowsStore == false)
-            await transport.setRejectsReads(false)
+            await transport.setReadError(nil)
         }
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.coordinator.state.allowsStore)
@@ -215,11 +368,11 @@ struct WhereCompatibilityModelTests {
         model.performOnboarding { activated = await model.activateDemo(demo) }
         try await waitForAsync { logout.isWaiting }
 
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         #expect(!model.compatibility.coordinator.state.allowsStore)
         let retirement = Task.immediate { await model.shutdownForCompatibility() }
-        await transport.setRejectsReads(false)
+        await transport.setReadError(nil)
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.coordinator.state.allowsStore)
         logout.release()
@@ -299,15 +452,44 @@ struct WhereCompatibilityModelTests {
             transport: transport,
         )
         let clock = CompatibilityPollClock()
-        model.compatibility.setPollWait { try await clock.wait() }
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        await model.compatibility.refresh(model: model)
         model.compatibility.setForeground(true, model: model)
         defer { model.compatibility.setForeground(false, model: model) }
-        try await waitForAsync { clock.waitCount == 1 }
+        try await waitForAsync { clock.intervals == [.seconds(600)] }
         #expect(model.compatibility.coordinator.state.allowsStore)
         await transport.setVersion(2)
         clock.tick()
         try await waitForAsync { !model.compatibility.coordinator.state.allowsStore }
         #expect(harness.opens == 0)
+    }
+
+    @Test func offlineAccessShortensThePendingWaitUntilVerificationSucceeds() async throws {
+        let transport = LaunchCompatibilityTransport(version: 1)
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: CompatibilityLaunchHarness(),
+            transport: transport,
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
+        await launcher.run()
+        let clock = CompatibilityPollClock()
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        model.compatibility.setForeground(true, model: model)
+        defer { model.compatibility.setForeground(false, model: model) }
+        try await waitForAsync { clock.intervals == [.seconds(600)] }
+
+        await transport.setReadError(.unavailable(URLError(.notConnectedToInternet)))
+        await model.compatibility.refresh(model: model)
+        try await waitForAsync { clock.intervals == [.seconds(600), .seconds(60)] }
+        #expect(!model.compatibility.isBlocking(model))
+
+        await transport.setReadError(nil)
+        clock.tick()
+        try await waitForAsync { clock.intervals == [.seconds(600), .seconds(60), .seconds(600)] }
+        #expect(launcher.phase.isReady)
+        await model.session?.shutdown()
     }
 
     @Test func onboardingCompletionHasOneProcessOwnedTask() async throws {
@@ -318,18 +500,17 @@ struct WhereCompatibilityModelTests {
             harness: harness,
             transport: LaunchCompatibilityTransport(version: 1),
         )
-        let clock = CompatibilityPollClock()
+        let hold = CompatibilityWorkHold()
         var starts = 0
         model.performOnboarding {
             starts += 1
-            do { try await clock.wait() }
-            catch { Issue.record(error) }
+            await hold.wait()
         }
-        try await waitForAsync { clock.waitCount == 1 }
+        try await waitForAsync { hold.isWaiting }
         model.performOnboarding { starts += 1 }
         #expect(starts == 1)
         #expect(model.isCompletingOnboarding)
-        clock.tick()
+        hold.release()
         try await waitForAsync { !model.isCompletingOnboarding }
     }
 
@@ -337,7 +518,7 @@ struct WhereCompatibilityModelTests {
         currentVersion: Int,
         context: InstallationRecordingContext,
         harness: CompatibilityLaunchHarness,
-        transport: LaunchCompatibilityTransport,
+        transport: any DataCompatibilityTransport,
         now: @escaping @Sendable () -> Date = { Date() },
     ) -> WhereModel {
         let preferences = makePreferences()
@@ -381,6 +562,53 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { harness.source.stops > 0 }
     }
 
+    @Test func launchKeepsTheSameSplashThroughCloudVerificationAndStoreOpening() async throws {
+        let verification = CompatibilityWorkHold()
+        let harness = CompatibilityLaunchHarness()
+        let model = model(
+            currentVersion: 1,
+            context: .testing,
+            harness: harness,
+            transport: LaunchCompatibilityTransport(version: 1, firstRead: verification),
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .undetermined)
+        let launch = Task { await launcher.run() }
+        defer {
+            harness.holdNextOpen = false
+            verification.release()
+            harness.releaseOpen()
+            launch.cancel()
+        }
+        try await waitForAsync { verification.isWaiting }
+        let host = UIHostingController(rootView: RootView(
+            model: model,
+            launcher: launcher,
+            primaryAppIconName: "AppIcon",
+            presentationVisibilityOverride: true,
+        ))
+        try await show(host) { controller in
+            controller.view.window?.layer.speed = 1
+            let foreground = Task { await launcher.enterForeground() }
+            defer { foreground.cancel() }
+            let caption = String(localized: .launchCaptionTitle)
+            try await waitForAsync { HostedAccessibility.isVisible(caption, in: controller.view) }
+            #expect(model.compatibility.isBlocking(model))
+            #expect(harness.opens == 0)
+
+            // A second splash would lose the slow-launch caption when verification finishes.
+            harness.holdNextOpen = true
+            verification.release()
+            try await waitForAsync { harness.isOpening }
+            controller.view.layoutIfNeeded()
+            #expect(HostedAccessibility.isVisible(caption, in: controller.view))
+            harness.releaseOpen()
+            try await waitForAsync { launcher.phase.isReady }
+            await foreground.value
+        }
+        await launch.value
+        await model.shutdownForCompatibility()
+    }
+
     @Test func updateLockoutCanBrowseAppUpdatesWithoutOpeningHistory() async throws {
         let harness = CompatibilityLaunchHarness()
         let model = model(
@@ -390,7 +618,6 @@ struct WhereCompatibilityModelTests {
             transport: LaunchCompatibilityTransport(version: 2),
         )
         let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: .userForeground)
-        await model.compatibility.refresh(model: model)
         let host = UIHostingController(rootView: RootView(
             model: model,
             launcher: launcher,
@@ -399,6 +626,9 @@ struct WhereCompatibilityModelTests {
         ))
         try await show(host) { controller in
             controller.view.window?.layer.speed = 1
+            let launch = Task { await launcher.run() }
+            defer { launcher.phase.gateHandle?.fail(CancellationError()); launch.cancel() }
+            try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
             let updatesLabel = String(localized: .updatesTitle)
             let doneLabel = String(localized: .commonDone)
             try await activateButton(updatesLabel, in: controller.view)
@@ -465,8 +695,14 @@ struct WhereCompatibilityModelTests {
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
         #expect(harness.opens == 0)
         #expect(reloads == 1, "Initial blocked evidence invalidates an existing widget timeline")
+        let clock = CompatibilityPollClock()
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        model.compatibility.setForeground(true, model: model)
+        defer { model.compatibility.setForeground(false, model: model) }
+        try await waitForAsync { clock.intervals == [.seconds(30)] }
         await transport.setVersion(2)
-        await model.compatibility.refresh(model: model)
+        clock.tick()
+        try await waitForAsync { clock.intervals == [.seconds(30), .seconds(600)] }
         await launch.value
         #expect(launcher.phase.isReady)
         #expect(harness.opens == 1)
@@ -531,11 +767,11 @@ struct WhereCompatibilityModelTests {
             launcher.phase.gateHandle?.fail(CancellationError())
         }
         await launcher.run()
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
 
-        await transport.setRejectsReads(false)
+        await transport.setReadError(nil)
         await model.compatibility.refresh(model: model)
         try await waitForAsync { hold.isWaiting && launcher.phase.isReady }
         #expect(harness.opens == 2)
@@ -543,7 +779,7 @@ struct WhereCompatibilityModelTests {
         let recoveredStore = try #require(harness.stores.last)
         #expect(await model.session?.services.ingestor.isActive == true)
 
-        await transport.setRejectsReads(true)
+        await transport.setReadError(.invalidRecord)
         await model.compatibility.refresh(model: model)
         #expect(model.compatibility.isBlocking(model))
         try await waitForAsync { !launcher.phase.isReady }

@@ -122,7 +122,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         preferences: WherePreferences,
     ) -> UpdateModel? {
         guard buildEnvironment.audience == .development, !buildEnvironment.isRunningTests,
-              let installed = BuildInfo.current(bundle: .main).distribution else { return nil }
+              let installed = buildEnvironment.distribution else { return nil }
         let client = UpdateClient(session: URLSession(configuration: .ephemeral))
         return UpdateModel(service: UpdateService(
             installed: installed,
@@ -274,9 +274,10 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
             guard !Task.isCancelled, self?.isSceneActive == true else { return }
             // Promotion precedes the first wait for admission so the splash is visible while
             // foreground-only launch work runs. The runner still owns its headless drive.
+            let isLaunchPromotion = launcher.reason != .userForeground
             await launcher.enterForeground()
             guard !Task.isCancelled, self?.isSceneActive == true else { return }
-            await model.compatibility.refresh(model: model)
+            await model.compatibility.refresh(model: model, duringLaunch: isLaunchPromotion)
             guard !Task.isCancelled, self?.isSceneActive == true,
                   !model.compatibility.isBlocking(model) else { return }
             await model.session?.appBecameActive()

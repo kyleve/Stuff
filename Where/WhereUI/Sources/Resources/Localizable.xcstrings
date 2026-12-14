@@ -2471,28 +2471,6 @@
         }
       }
     },
-    "compatibility.checking.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking that this version of Where can use your data."
-          }
-        }
-      }
-    },
-    "compatibility.checking.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking iCloud"
-          }
-        }
-      }
-    },
     "compatibility.openSettings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5544,6 +5522,39 @@
         }
       }
     },
+    "onboarding.regions.changed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your saved regions or the history on this device changed during setup. Where will check again without replacing your choices."
+          }
+        }
+      }
+    },
+    "onboarding.regions.changed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your history changed"
+          }
+        }
+      }
+    },
+    "onboarding.regions.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checking your saved regions…"
+          }
+        }
+      }
+    },
     "onboarding.regions.heading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5551,6 +5562,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where needs to check for regions you’ve already chosen before you can continue setup."
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t check saved regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your choices are still here. Retry to check whether they were saved."
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t confirm your regions"
           }
         }
       }
@@ -8297,6 +8352,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data"
+          }
+        }
+      }
+    },
+    "settings.data.sync.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "local storage, on this device, cloud storage"
+          }
+        }
+      }
+    },
+    "settings.data.sync.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "settings.data.sync.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "settings.data.sync.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Sync"
           }
         }
       }
@@ -11196,6 +11295,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Your location history is stored on your devices and in your private iCloud account. Diagnostic logs can also include locations with your permission."
+          }
+        }
+      }
+    },
+    "settings.privacy.locationLocal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud."
+          }
+        }
+      }
+    },
+    "settings.privacy.locationLocalDiagnostics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud. Diagnostic logs can also include locations with your permission."
           }
         }
       }

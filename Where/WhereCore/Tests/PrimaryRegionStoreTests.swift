@@ -1,7 +1,8 @@
 import Foundation
 import RegionKit
+import SwiftData
 import Testing
-@testable import WhereCore
+@_spi(Testing) @testable import WhereCore
 
 /// The store's primary-region view: the same tracked-region rows, surfaced with
 /// their picked ``RegionAppearance`` and pick order for the picker/customization
@@ -20,6 +21,10 @@ struct PrimaryRegionStoreTests {
         #expect(primary.allSatisfy { $0.appearance == nil })
         #expect(primary.allSatisfy { $0.changedByDeviceID == nil })
         #expect(try await store.persistedPrimaryRegions().isEmpty)
+        let state = try await store.onboardingRegionState()
+        #expect(!state.hasSavedRegions)
+        #expect(state.storeID == store.openingID)
+        #expect(state.generationID == .initial)
         // Order is dense and canonical (0..<n) so the customization step has a
         // stable sequence.
         #expect(primary.map(\.order) == Array(0 ..< primary.count))
@@ -29,6 +34,180 @@ struct PrimaryRegionStoreTests {
         -> PrimaryRegion
     {
         PrimaryRegion(region: region, appearance: appearance, order: order)
+    }
+
+    @Test func onboardingDistinguishesSavedDefaultsFromDisplayDefaults() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let defaults = try await store.primaryRegions()
+        try await store.perform {
+            try await store.setPrimaryRegions(defaults, changedBy: WhereCoreTestSupport.authorID)
+        }
+        #expect(try await store.onboardingRegionState().hasSavedRegions)
+
+        let replacement = try await store.perform {
+            try await store.rotateDataGeneration(
+                reason: .backupReplace,
+                changedBy: WhereCoreTestSupport.authorID,
+                at: Date(timeIntervalSinceReferenceDate: 1),
+            )
+        }
+        let state = try await store.onboardingRegionState()
+        #expect(state.generationID == replacement.id)
+        #expect(!state.hasSavedRegions)
+    }
+
+    @Test func onboardingRecognizesAnUnfamiliarChoiceWithoutRewritingIt() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let context = ModelContext(container)
+        context.insert(SDTrackedRegion(
+            regionID: "unfamiliar",
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        try context.save()
+        #expect(try await store.persistedPrimaryRegions().isEmpty)
+        #expect(try await store.onboardingRegionState().hasSavedRegions)
+        let result = try await store.saveInitialPrimaryRegions(
+            [pick(.newYork, nil, 0)],
+            changedBy: RecordingDeviceID(rawValue: UUID()),
+            expectedDataGenerationID: .initial,
+        )
+        #expect(result == .alreadyChosen)
+        let reader = ModelContext(container)
+        let rows = try reader.fetch(FetchDescriptor<SDTrackedRegion>())
+        #expect(rows.map(\.regionID) == ["unfamiliar"])
+        #expect(rows.first?.changedByDeviceID == WhereCoreTestSupport.authorID.rawValue)
+    }
+
+    @Test func anotherOpeningOfTheSameHistoryCannotFinishSetup() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let original = SwiftDataStore(modelContainer: container)
+        let state = try await original.onboardingRegionState()
+        let reopened = SwiftDataStore(modelContainer: container)
+        let services = WhereServices.forTesting(
+            store: reopened,
+            locationSource: ScriptedLocationSource(),
+        )
+
+        let draft = [pick(.ontario, nil, 0)]
+        #expect(try await !services.finishOnboardingRegions([], from: state))
+        #expect(try await !services.finishOnboardingRegions(draft, from: state))
+        #expect(try await reopened.persistedPrimaryRegions().isEmpty)
+        await services.shutdown()
+    }
+
+    @Test func firstSelectionCanBeRetriedWithoutReplacingTheOriginalChoices() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
+        let state = try await services.onboardingRegionState()
+        let look = appearance(.red, "🍁", .starFill)
+        let draft = [pick(.ontario, look, 0), pick(.newYork, nil, 1)]
+        #expect(try await services.finishOnboardingRegions(draft, from: state))
+        let saved = try await store.persistedPrimaryRegions()
+        #expect(saved.map(\.region) == [.ontario, .newYork])
+        #expect(saved.map(\.appearance) == [look, nil])
+        #expect(saved.map(\.order) == [0, 1])
+        #expect(saved.allSatisfy { $0.changedByDeviceID == services.recording.currentDevice.id })
+
+        // A lost acknowledgement can cause a retry after the original save succeeded.
+        #expect(try await !services.finishOnboardingRegions(draft, from: state))
+        #expect(try await store.persistedPrimaryRegions() == saved)
+        await services.shutdown()
+    }
+
+    @Test func aRemovedInstallationCannotPublishItsFirstSelection() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let device = WhereCoreTestSupport.authorID
+        try await store.perform {
+            try await store.addRecordingDeviceRemoval(.init(
+                id: .init(rawValue: UUID()),
+                deviceID: device,
+                removedAt: Date(),
+                removedByDeviceID: .init(rawValue: UUID()),
+            ))
+        }
+        await #expect(throws: RecordingPersistenceError.currentDeviceRemoved(device)) {
+            try await store.saveInitialPrimaryRegions(
+                [pick(.newYork, nil, 0)],
+                changedBy: device,
+                expectedDataGenerationID: .initial,
+            )
+        }
+        #expect(try await store.persistedPrimaryRegions().isEmpty)
+    }
+
+    @Test func firstSelectionRejectsAnEmptyReplacementHistory() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let state = try await store.onboardingRegionState()
+        try await store.perform {
+            _ = try await store.rotateDataGeneration(
+                reason: .accountReset,
+                changedBy: WhereCoreTestSupport.authorID,
+                at: Date(timeIntervalSinceReferenceDate: 2),
+            )
+        }
+        await #expect(throws: RecordingPersistenceError.dataGenerationChanged) {
+            try await store.saveInitialPrimaryRegions(
+                [pick(.newYork, nil, 0)],
+                changedBy: WhereCoreTestSupport.authorID,
+                expectedDataGenerationID: state.generationID,
+            )
+        }
+        #expect(try await store.persistedPrimaryRegions().isEmpty)
+    }
+
+    @Test func anImportDuringTheFirstSaveDiscardsTheDraft() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let local = SwiftDataStore(modelContainer: container)
+        let remote = SwiftDataStore(modelContainer: container)
+        let author = RecordingDeviceID(rawValue: UUID())
+        let ontario = pick(.ontario, appearance(.red, "🍁", .starFill), 0)
+
+        // Nest the save to put a second writer exactly between staging and commit.
+        await #expect(throws: WhereStoreReadConflictError.changedDuringTransaction) {
+            try await local.perform {
+                _ = try await local.saveInitialPrimaryRegions(
+                    [pick(.newYork, nil, 0)],
+                    changedBy: WhereCoreTestSupport.authorID,
+                    expectedDataGenerationID: .initial,
+                )
+                try await remote.perform {
+                    try await remote.setPrimaryRegions([ontario], changedBy: author)
+                }
+            }
+        }
+        let retry = try await local.saveInitialPrimaryRegions(
+            [pick(.newYork, nil, 0)],
+            changedBy: WhereCoreTestSupport.authorID,
+            expectedDataGenerationID: .initial,
+        )
+        #expect(retry == .alreadyChosen)
+        let saved = try await local.persistedPrimaryRegions()
+        #expect(saved.map(\.region) == [.ontario])
+        #expect(saved.first?.changedByDeviceID == author)
+        #expect(saved.first?.appearance == ontario.appearance)
+    }
+
+    @Test func onboardingRejectsMissingAuthorshipEvenAfterAValidRow() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let context = ModelContext(container)
+        context.insert(SDTrackedRegion(
+            regionID: Region.france.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        let invalid = SDTrackedRegion()
+        invalid.regionID = Region.newYork.rawValue
+        context.insert(invalid)
+        try context.save()
+        await #expect(throws: ActionAttributionError.missingAuthor) {
+            try await store.onboardingRegionState()
+        }
     }
 
     @Test func replacePersistsAppearanceAndOrder() async throws {

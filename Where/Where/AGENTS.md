@@ -76,19 +76,19 @@ layering, and the domain rules this target merely starts up.
 - **The regular runtime owns exactly one of each shared thing** — one
   `FileInstallationRecordingContextStore`, one `WhereModel`, one
   `IntentServices`, one launcher. Create them here and inject down, per
-  [Composition](../../.agents/references/swift-conventions.md#composition-create-once-inject-down). The
-  launch's `resolve-scope` step is the process's only store open. It runs
-  *behind* the onboarding gate. This target opens nothing at startup. The
+  [Composition](../../.agents/references/swift-conventions.md#composition-create-once-inject-down). Onboarding discovery
+  and `resolve-scope` share the process's one store opening through `WhereBootstrap`. This target opens nothing at startup. The
   intents stack derives from whatever scope the launch resolves, in the
   `onServicesReady` hook.
 - **Only the app owns the CloudKit capability.** Keep its App Group, CloudKit
   container (`iCloud.com.stuff.where`), Push Notifications entitlement, and
   remote-notification background mode together in `Apps/Project.swift`; widgets and
   the share extension stay App Group-only and never open a CloudKit container.
-- **Choose the regular runtime's store explicitly.** Beta and App Store use
-  `.cloudKit`; Development uses `.localOnly` unless built with
-  `WHERE_CLOUDKIT_VALIDATION` (`./Where/install --cloudkit`); the choice must
-  survive every process relaunch.
+- **Choose the store from the installed build on every launch.** A local
+  Development build can browse updates too. Only a validated InstallerKit
+  publication or an explicit `./Where/install --cloudkit` validation build
+  enables Development sync. Beta and App Store always use CloudKit.
+  Keep hosted tests in memory. Guard: `WhereBuildEnvironmentTests`.
 - **Nothing here may assume the user has a store.** `didFinishLaunching` starts
   the ambient log sources and drives the launch. Anything wanting the user's
   data waits for `.ready` and checks what it got. The Spotlight indexing after

@@ -98,7 +98,7 @@ struct ResolveScopeStep: BudgetedLaunchStep {
         if let recoveryError = model.takeInterruptedOnboardingImportError() {
             throw recoveryError
         }
-        let scope = try await model.resolveScope()
+        let scope = try await model.resolveScope(duringLaunch: true)
         try await model.preflightPendingImportRecovery(in: scope)
         return scope
     }
@@ -310,7 +310,7 @@ struct CompatibilityGate: LifecycleGate {
     let modes: LifecycleModeSet = .all
 
     func isNeeded(_: Void) async -> Bool {
-        await model.compatibility.refresh(model: model)
+        await model.compatibility.refresh(model: model, duringLaunch: true)
         return model.compatibility.isBlocking(model)
     }
 }

@@ -6,7 +6,7 @@ The [trial checklist](01-two-phone-trial.md) follows that order. The first miles
 
 ## What needs to land first?
 
-Suppose the backup includes New York and Ontario. Today B starts with an empty picker. If you choose New York and iCloud delivers both regions before Finish, B can delete Ontario and send that deletion back to A. Turning off recording on B leaves that write in place. [Onboarding](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) · [Region draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) · [Store write](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift)
+Suppose the backup includes New York and Ontario. Previously, B started with an empty picker. If you chose New York and iCloud delivered both regions before Finish, B could delete Ontario on both phones, even with recording off. [Onboarding](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift) now skips that picker when it finds saved choices. This keeps setup from passing an incomplete [region draft](../../Where/WhereUI/Sources/Regions/PrimaryRegionDraft.swift) to the [store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift).
 
 Only two changes from the [onboarding plan](../2026-11-29-region-selection/README.md#before-connecting-b-to-personal-history) are needed for this route.
 
@@ -61,4 +61,4 @@ The November 29 review reserved destructive tests for a disposable account. On D
 
 After the owner confirmed the empty iCloud account, a second reader flagged that A’s recording requirement came too late. We moved it to restore setup and checked the local-to-cloud store configuration and first publication rules against `ae818ba58`. Both builds use the same App Group. Technical review also caught that the archive reader can succeed before a database write fails. The checklist now requires a test restore before deleting the original installation. A signed run must still demonstrate that the restored rows upload.
 
-The assessment is complete. Begin with [onboarding phase 00](../2026-11-29-region-selection/00-verify-setup-decision.md), then verify the shorter phase 01 on a signed build. The [personal trial](01-two-phone-trial.md#progress-and-resume-point) still needs those results and a separate request to proceed.
+As of December 14, [#720](https://github.com/kyleve/Stuff/pull/720) implements both onboarding phases. Simulator tests cover the import check and the decision to skip region setup. The [signed rehearsal](01-two-phone-trial.md#progress-and-resume-point) still needs to confirm that B can resume while A is idle and finish without writing any regions.

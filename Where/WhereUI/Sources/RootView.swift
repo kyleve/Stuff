@@ -112,17 +112,20 @@ public struct RootView: View {
         RootStyledContent { stylesheet in
             ZStack {
                 Group {
-                    if model.compatibility.isBlocking(model) {
-                        DataCompatibilityView(state: model.compatibility.coordinator.state) {
-                            await model.compatibility.refresh(model: model)
-                        }
-                    } else {
-                        WhereSessionLaunch(
-                            model: model,
-                            launcher: launcher,
-                            style: stylesheet.launch,
-                            isPresentationVisible: isLifecyclePresentationVisible,
-                        )
+                    switch launchPresentation {
+                        case .sessionLaunch:
+                            WhereSessionLaunch(
+                                model: model,
+                                launcher: launcher,
+                                style: stylesheet.launch,
+                                isPresentationVisible: isLifecyclePresentationVisible,
+                            )
+                        case let .blocked(failure):
+                            DataCompatibilityView(failure: failure) {
+                                await model.compatibility.refresh(model: model)
+                            }
+                        case .retiring:
+                            LaunchSplashView()
                     }
                 }
                 // Extend the app content's safe area by the floating HUD's footprint so
@@ -158,6 +161,27 @@ public struct RootView: View {
             .environment(\.primaryAppIconName, primaryAppIconName)
         }
         .whereEnvironment(environment)
+    }
+
+    private enum LaunchPresentation {
+        case sessionLaunch
+        case blocked(DataCompatibilityFailure)
+        case retiring
+    }
+
+    private var launchPresentation: LaunchPresentation {
+        guard model.compatibility.isBlocking(model) else { return .sessionLaunch }
+        switch model.compatibility.coordinator.state {
+            case .checking:
+                // The launch gate already prevents opening history. Keeping the container mounted
+                // lets the pulse and slow-launch caption continue when verification succeeds.
+                return .sessionLaunch
+            case let .blocked(failure):
+                return .blocked(failure)
+            case .allowed, .offline:
+                // Access can recover before the old account's session finishes shutting down.
+                return .retiring
+        }
     }
 
     private var environment: WhereEnvironment {
