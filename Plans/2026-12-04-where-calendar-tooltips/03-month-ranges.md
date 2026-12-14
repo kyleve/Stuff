@@ -2,7 +2,7 @@
 
 - Status: ready
 - Depends on: [02 — Day inspection and attachments](02-day-inspection.md), which includes [01](01-tooltip-container.md)
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-02, Q-03, Q-04, Q-06
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-02–04, Q-06, Q-07
 
 ## Deliverable
 
@@ -28,15 +28,31 @@ Add a pure grouping operation beside [CalendarModel](../../Where/WhereUI/Sources
 3. Otherwise extend the previous ordinary run only when the calendar days are consecutive and their display facts match. Start a new run after an event even if the stay on both sides is identical. Keep empty runs, including the entire month when appropriate. Never merge across a month boundary. Use logical day adjacency.
 4. On refresh, regroup when the displayed facts or event membership change. Refresh details and actions even if the boundaries stay identical. Keep a partial-data or retry indication from 02 while a source is unavailable.
 
-For the [illustrated October](README.md), expect **1–13**, **14**, **15–31**.
+In the [illustrated October](README.md), California on **1–13** and New York on **15–31** surround **14**, a flight day with two saved items.
 Add a note on the 20th without changing anyone's location.
 The last run becomes **15–19**, **20** with one saved item, **21–31**.
 Removing that note rejoins the run.
 An attention flag on the 14th adds text to the existing row and keeps the total at 31 dates.
 
+### When two plans share a date
+
+Consider a future October with exact California dates of October 1–14 and New York dates of October 14–31.
+Both plans include the 14th. [PlannedStayOverlap](../../Where/WhereCore/Sources/Forecasting/PlannedStayOverlap.swift) calls this a travel day.
+With planning visible and no other activity, **Your Year** shows 1–13 in California, 14 in both regions and 15–31 in New York.
+The **California** calendar shows 1–14 in California and 15–31 with no California activity.
+Use the same visible memberships as the day card. The overlap alone supplies neither a completed flight nor an attachment action.
+
 ## Activation and zoom
 
-[CalendarOverviewMonthButton](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift) currently expands immediately. Change its live button to select the month by first logical day and use the whole tile as the anchor. Retain its zoom frame and rejection feedback. Pass selection through the overview grid and scroll view to the stable calendar owner. Never attach live presentation to zoom copies. Replace the previous card on another month tap. Inspection alone must leave mode, position and preferences unchanged.
+[CalendarOverviewMonthButton](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift) currently expands immediately.
+Change its live button to select the month by first logical day. Supply the full tile and current viewport so the pointer can follow the [visible portion](01-tooltip-container.md#3-fit-the-card-after-measuring-it).
+Retain the tile's zoom frame and rejection feedback.
+Pass selection through the overview grid and scroll view to the stable calendar owner.
+Never attach live presentation to zoom copies.
+
+Replace the previous card on another month tap.
+Keep the underlying calendar updating while the card is open.
+Inspection alone must leave mode, position and preferences unchanged.
 
 Render a localized month and year heading, close control, divided date ranges and **Show month** in the shared shell.
 Reuse the [day tooltip fill](02-day-inspection.md#install-and-style-the-host) across the heading, scrolling rows and footer.
@@ -47,7 +63,7 @@ Wrap or stack long rows.
 Bound the scrolling list, keep close and zoom reachable and reset the list position on month replacement.
 Preserve reading position on an ordinary refresh when possible.
 Give each attachment action its date in spoken output.
-Reuse the same date route and return to overview at the same position.
+Pass the row's date through [the same attachment check as a day tap](02-day-inspection.md#check-the-date-when-opening-an-item) and return to overview at the same position.
 
 For **Show month**, recheck availability at activation and invoke the existing [CalendarContentView](../../Where/WhereUI/Sources/Primary/CalendarContentView.swift) expansion through `changeZoom` with the selected month target.
 Dismiss before a successful zoom so the floating card cannot travel with a tile copy.
@@ -66,8 +82,14 @@ Keep the existing spoken month summary, including badges within stay spans as ch
 The new range rules apply only inside the tooltip.
 Change the activation hint to inspection and move focus into the card.
 Support escape and restore focus to the tile on dismissal or to the expanded month after zoom.
-The spatial overlay normally restores focus in `finishZoom`.
-Also restore it once the destination lays out when Reduce Motion or missing measurements bypass that completion.
+
+During the [zoom fallback fade](../../Where/WhereUI/Sources/Primary/CalendarZoomTransitionState.swift) the destination becomes visible before [CalendarScrollView](../../Where/WhereUI/Sources/Primary/CalendarScrollView.swift) exposes it to VoiceOver.
+Restore focus once, according to how the zoom started.
+
+- If a zoom phase began, let `finishZoom` restore focus. This covers moving tiles and the fallback fade when destination measurements never arrive.
+- If no phase began because of Reduce Motion or missing source geometry, focus the selected month once the live destination is laid out and accessible.
+
+Cancel pending focus on interruption, including a switch to Timeline. A late completion must leave the new screen's focus alone.
 Keep non-color cues for events and unavailable detail.
 Update localized copy, previews, the [WhereUI README](../../Where/WhereUI/README.md) and any instructions describing immediate expansion.
 Follow [calendar](../../Where/WhereUI/Sources/Year/AGENTS.md), [theme](../../Where/WhereUI/Sources/Shared/AGENTS.md) and [test](../../Where/WhereUI/Tests/AGENTS.md) contracts.
@@ -79,10 +101,12 @@ Run from the repository root using [running-tests](../../.agents/skills/running-
 | Coverage | Procedure and observable pass condition |
 | --- | --- |
 | R-04, R-05 | Run `./test WhereUITests`. Test the October split and rejoin, leap February, empty and fully flagged months, multiple regions, a change in plan certainty, assumed home, hidden plans, focus and adjacent events. Expanding the ranges back to dates reproduces the original ordered days exactly once. Adjacent ordinary runs differ. Every action resolves to its own date. |
+| R-04, R-05, R-07 | Check both calendars in the [shared date example](#when-two-plans-share-a-date). Move the departure and arrival to the 15th while the card is open. Verify the new ranges in the card and memberships in the underlying grid, with no invented flight or attachment. |
 | R-01, R-06, R-07 | Update [CalendarContentViewTests](../../Where/WhereUI/Tests/CalendarContentViewTests.swift), including the direct November and March activations and `selectMonth`. Mount 01's host in every affected harness. Use an exact action label and role or scoped identifier. Prefix matching can confuse the card heading with the tile or **Show month** with the toolbar's **Show Months**. Assert inspection first, then activate **Show month**. Retain repeated zoom, resize, restoration, estimate and reduced-motion assertions. Keep model availability and month accessibility guards. Verify unavailable feedback and a planned month becoming available or unavailable mid-inspection. |
 | R-02, R-05, R-07 | Extend CalendarContentView snapshot subjects and the theme sheet from 02. Run `./test --snapshots --only WhereUISnapshotTests/CalendarContentViewSnapshotTests` plus any separate sheet suite. Inspect and assert after recording. Cover a first or last column, the opposite pointer edge, an empty month, mixed ranges, long content and accessibility text. Confirm the tip points to the tapped tile, shadows are intact and the final action is reachable. |
 | R-02, R-07 | Compare the same dense month at 10% and 80% Standard tint in light and dark appearances. Toggle Reduce Transparency partway down the list. The fill updates without resetting the scroll position or focus. Verify readable dates and working actions. Flat stays opaque in both settings. |
-| R-04, R-06, R-07 | Exercise Your Year and Locations on phone and split layouts. Tap, replace, dismiss, scroll inside a dense card and open a note and a file on different dates. Close each viewer and verify overview position. Expand the selected month. Repeat with VoiceOver and Reduce Motion together. Verify focus after zoom with and without a moving overlay. Pinch, toolbar and estimate must still work. Reopen to verify independent zoom memory. |
+| R-04, R-06, R-07 | Exercise Your Year and Locations on phone and split layouts. Tap, replace, dismiss, scroll inside a dense card and open a note and a file on different dates. Move or delete an item before opening its stale row and confirm the date check from 02. Close each viewer and verify overview position. Pinch, toolbar and estimate must still work. Reopen to verify independent zoom memory. |
+| R-06, R-07 | Extend [CalendarZoomOverlayTests](../../Where/WhereUI/Tests/CalendarZoomOverlayTests.swift) and CalendarContentViewTests. Verify one focus transfer to the selected month after moving tiles, a missing-destination fade, missing source geometry and Reduce Motion. Check with VoiceOver, including Reduce Motion. Switch to Timeline during zoom and verify no late announcement or focus change. |
 | Integration | Run `./swiftformat --lint`, `./sf-symbols --lint`, `./xcstrings --lint` and affected `./test`. Inspect changed references and record results and runtime limits. |
 
 ## Recovery and progress

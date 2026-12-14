@@ -2,13 +2,13 @@
 
 - Status: ready
 - Depends on: None
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-05, Q-06
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-05–07
 
 ## Deliverable
 
 A developer can put `.tooltipContainer()` around a view hierarchy and present interactive content from a descendant.
 A button in a clipped, scrolling child can display a larger card outside its bounds.
-Moving the target slides the same card.
+When the control moves or the caller selects a nearby control in the same grid, the card slides into place and shows the current action.
 This is independently testable groundwork for both calendar scales.
 
 This delivers [R-01, R-02 and the shared part of R-07](README.md#requirements) for US-01–04.
@@ -23,7 +23,7 @@ A developer chooses the overlay layer by modifier placement.
 A host above a scroll clip can draw past it.
 A host inside a clip still respects ancestors above it.
 
-Proposed Swift usage, omitting style and layout overrides.
+Proposed Swift usage, omitting style and geometry inputs.
 Only the container spelling is fixed.
 
 ```swift
@@ -38,14 +38,17 @@ NavigationStack {
 .tooltipContainer()
 ```
 
-The proposed optional bound target carries caller data and a rectangle in the modified view's local coordinates.
-An optional point inside it can steer the tip during a drag.
-Clearing the target dismisses.
-The caller can derive the rectangle from the selected descendant's measured bounds.
-For a single control, allow the source to use its own bounds.
-Keep the local selection authoritative.
-For a measured descendant, derive placement from the latest bounds separately from any pending request to reveal an offscreen selection.
-Use typed source data.
+The proposed optional bound target carries typed caller data, the full target rectangle and an optional point to steer the tip during a drag.
+Measure a selected descendant in the modified view's local coordinates or use the control's own bounds.
+Clearing the target dismisses the card.
+
+Suppose only the last row of a month is visible in a short scroll view.
+The tip must point to that row, even though the card itself can extend above the scroll view.
+For a clipped source, also supply the visible viewport in the same coordinates, accounting for enclosing clips and controls that obscure the source.
+The host resolves both rectangles together. It can use its own safe bounds when there is no inner clip.
+
+The caller owns any pending scroll to an offscreen selection.
+It can present a fresh target once the selection becomes visible, as in [day inspection](02-day-inspection.md#revealing-a-day-with-voiceover).
 Erase heterogeneous content only at the shared host boundary if needed.
 
 The host owns placement and transient animation.
@@ -74,13 +77,19 @@ Clear the binding on external dismissal.
 During exit, keep the last visible geometry and content just long enough to animate out, immediately disable input and accessibility, then remove the view.
 Handle loss of source, clipped-away anchors, nested containers and independent scenes.
 Keep decorative layers inert.
+Present the card as a partial overlay. Leave the underlying views mounted and updating.
 Let outside interaction reach underlying controls and scroll gestures.
 A simultaneous dismissal must ignore taps inside the card and respect a newly selected target in the same interaction.
 
 ### 3. Fit the card after measuring it
 
-Use the host's safe bounds by default.
-Allow a caller to supply a smaller usable rectangle for the target point in host coordinates, so Where can apply its pane rules.
+Intersect the target with the source viewport and the host's visible bounds to find where the tip can point.
+If the intersection has no area, remove the card even if the full target is still inside the host.
+Otherwise use the center of the visible portion or clamp the drag point to it.
+
+Fit the **card** within the host's safe bounds.
+Allow a caller to restrict these bounds to the unobstructed pane around the target point in host coordinates.
+Keep the tip within the visible part of that pane. The source viewport limits the tip alone.
 Measure at the bounded width, prefer above, flip below if necessary, then use the roomier side with a bounded scrolling body.
 Reserve space for the tip and outer margins.
 Clamp the body horizontally, slide the tip along its edge clear of the corners and aim back into the source.
@@ -88,7 +97,7 @@ When neither side of a tall tile fits, allow partial overlap.
 Aim at a visible strip within the tile and lay the card toward the larger free area.
 Keep the target identifiable and controls reachable.
 Keep the pointer off the user's finger when space allows.
-Recompute on size, content, direction and anchor changes.
+Recompute on size, content, direction, viewport and anchor changes.
 Never resize the underlying scroll layout.
 
 ### 4. Draw and animate one shape
@@ -126,6 +135,7 @@ Run from the repository root with the pinned Xcode and [running-tests](../../.ag
 | Coverage | Procedure and observable pass condition |
 | --- | --- |
 | R-01, X-02 | Run `./test BroadwayUITests`. Hosted tests move the container inside and outside the clip and verify the visible and tappable extent changes. Exercise nesting, no host, two independent roots, rapid replacement, stale teardown and dismissal. One activation invokes the current action exactly once. |
+| R-01, R-02, R-07 | In a small inner scroll view leave one row of the target visible. The tip stays on that row while a button outside the clip remains tappable. Scroll the target just outside the inner viewport but still inside the host. The card and its actions disappear. |
 | R-02, R-07 | In the same bundle check geometry at all edges, supplied restricted bounds, right-to-left layout, size changes and oversized text. Check the tip still addresses the target, the body fits and long content remains reachable. Verify motion policy under trait changes. |
 | R-02, R-07 | Move a mounted card over contrasting bands. The frosted fill picks up the changing backdrop through the body and pointer. The opaque fill blocks it. Change tint in place and verify the label, controls, stroke and both shadows retain their own opacity. |
 | R-01, R-02, R-07 | Exercise the mounted example. Record opening, repeated movement, reversal during exit and dismissal at normal and reduced motion. Inspect the border and both shadows on light and dark surroundings. Outside scroll, another target and inside buttons must work without an extra tap. Verify that a clipped descendant's visible overflow is actually tappable. Verify VoiceOver escape and that dismissed controls disappear. Retain a clip or explicit observations. |

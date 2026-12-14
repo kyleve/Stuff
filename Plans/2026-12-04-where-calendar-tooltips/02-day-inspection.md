@@ -2,19 +2,19 @@
 
 - Status: ready
 - Depends on: [01 — Broadway tooltip container](01-tooltip-container.md)
-- [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04, Q-05, Q-06
+- [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04–07
 
 ## Deliverable
 
 In Your Year or a Locations calendar, tap a day to read it.
 Hold briefly and drag to compare days without moving the calendar.
-Lift on a travel day and open its saved items.
+Lift to keep the card open. Tap **View attachments** to open that day's saved items.
 A plain swipe still scrolls.
 The same day facts and action will feed the month summary.
 
 This delivers [R-01–04 and R-07](README.md#requirements) for US-01, US-03 and US-04, while preserving R-06.
 Respect [X-01–03](README.md#scope-boundaries).
-Keep overview activation unchanged until 03.
+Until 03, tapping a month in the overview still zooms straight into it.
 
 Follow the [Where contract](../../Where/AGENTS.md), [date rules](../../Where/Guidance/dates.md), [calendar contract](../../Where/WhereUI/Sources/Year/AGENTS.md), [presentation rules](../../Where/WhereUI/Sources/Shared/AGENTS.md) and [test contract](../../Where/WhereUI/Tests/AGENTS.md).
 UI paths below start in [WhereUI Sources](../../Where/WhereUI/Sources).
@@ -51,6 +51,7 @@ Share the region and membership calculation with [MonthGridView](../../Where/Whe
 Preserve canonical order, multiple recorded regions, certain and possible plans, assumed home, attention, and hidden planning.
 Match region focus for presence.
 Flights and saved items stay date-wide like the badges.
+For example, if October 14 includes California and New York, the California calendar shows California and still offers both of that day's saved items.
 Label that scope in a focused calendar.
 Empty focused days can say there is no activity for this region.
 Avoid claiming the person was nowhere.
@@ -83,9 +84,14 @@ Both navigation paths must reach it.
 Supply the same wrapper for interactive standalone preview, Flyover and hosted test roots that bypass MainTabs.
 Avoid nesting another host around a production grid.
 
+A day or month tooltip covers only part of the calendar.
+Keep the calendar and any visible Locations cards updating normally while it is open.
+Showing a tooltip leaves `LocationsContent.isCardSurfaceUncovered` unchanged.
+
 At that layer, adapt `AdaptivePaneGeometryReader` and `unobstructedBounds(near:)` to 01's placement input.
 Keep target, pane exclusions and safe bounds in the same coordinates, including injected lab regions.
 The tooltip can extend beyond a month tile or scroll view.
+Supply the actual unobscured calendar viewport separately so the pointer stays on a visible part of the selected day or month.
 Keep it clear of physical divisions and occlusions.
 Check toolbar, bottom mode picker and tab bar overlap in the actual hierarchy.
 Do not introduce another system reserved-region reader.
@@ -145,20 +151,24 @@ On resize recompute placement if the source remains visible.
 Guard cleanup by source identity during overlapping Locations transitions.
 Never let a tooltip persist over the welcome or a different calendar.
 
+### Revealing a day with VoiceOver
+
 Keep one spoken month with the existing summary.
 Add **Inspect days** on the detailed month, opening its first visible real date.
 If only the heading or footer is visible, reveal the nearest date.
-Provide accessible previous and next date actions.
+Provide previous and next date actions across the months rendered by `CalendarModel.visibleMonths`.
+Stop at the first and last available dates.
 Announce the selected date and details, expose separate buttons and restore focus to the originating month on close when available.
 Avoid repeated announcements for movement inside one date.
 Preserve zoom focus handling.
 
-An accessibility action can request a date outside the viewport.
-Keep that pending date at the calendar while revealing its cell programmatically.
-A missing anchor can remove the old card without clearing the request.
-Present and focus the requested date once its bounds are visible.
-Cancel a pending reveal on a newer request, user scroll or context change.
-This lets someone reach every day even when a large month only partly fits.
+At large text sizes the middle of a month can be offscreen even after scrolling to its heading.
+[CalendarDetailMonths](../../Where/WhereUI/Sources/Primary/CalendarDetailMonths.swift) already lays out all the rows.
+Use their measured positions to reveal the requested day while retaining the month and estimate scroll targets.
+
+1. Keep the pending date in `CalendarContentView` while the calendar scrolls. The old card can disappear when its cell leaves the viewport.
+2. If the day needs revealing, use [BScrollPosition](../../Shared/Broadway/BroadwayUI/Sources/BScrollPosition.swift)'s `scrollTo(id:anchor:)` on the existing month target. Center a month that fits. For a taller month, choose a vertical alignment that brings the row toward the center of the unobstructed viewport. Clamp to top or bottom near the ends. Keep the date out of saved scroll state.
+3. Confirm the requested cell is visible in the current layout before presenting and focusing it once. Cancel on a newer request, a user scroll, a context change or a planning update that removes the requested month. Ignore late layout callbacks for a cancelled request.
 
 ## Open the right items
 
@@ -171,14 +181,38 @@ Keep the route independent of the tooltip's view lifetime.
 
 Resolve the selected date against the live metadata, including while the list is open.
 Clear the route on a change of year or calendar owner.
-Show that day's items with [EvidenceRow](../../Where/WhereUI/Sources/Evidence/EvidenceRow.swift) and open [EvidenceDetailView](../../Where/WhereUI/Sources/Evidence/EvidenceDetailView.swift) by current ID.
-A single result can open directly.
-The detail view owns a model initialized from an immutable record.
-Recreate its identity on replacement and invalidate the destination on removal so old metadata or bytes cannot appear for a different selection.
-Handle a missing item, metadata-only note and failed blob read distinctly.
-Reuse the detail viewer's loading and fallback behavior.
+Show that day's items with [EvidenceRow](../../Where/WhereUI/Sources/Evidence/EvidenceRow.swift).
+A single result can open directly through the same check as a row tap.
 Return to the same calendar location with the tooltip dismissed.
 Keep the whole-year Settings list intact.
+
+A capture at 11:30 p.m. on October 14 in California can read as October 15 on a phone set to New York time.
+Make the grouping calendar available to WhereUI through `EvidenceReader`.
+For the calendar viewer, pass that Gregorian calendar and its time zone to [WhereFormat](../../Where/WhereUI/Sources/Shared/WhereFormat.swift) for the row, its VoiceOver label and the detail heading.
+All three must agree with the date used to select the item.
+
+### Check the date when opening an item
+
+An October 14 list can still show an item after another device has moved it to October 15.
+The existing [EvidenceDetailModel](../../Where/WhereUI/Sources/Model/EvidenceDetailModel.swift) holds the original record and loads bytes by ID alone.
+That can pair an old heading with another day's file. A deleted record and a note without a file can both return no bytes.
+
+Add a detail read to `EvidenceReader` for the selected `CalendarDay` and item ID.
+Use one [WhereStore.readSnapshot](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) for both reads.
+Look up `evidence(withID:)` first and derive the day from its current `capturedAt` in the same aggregator calendar used for grouping.
+Only read `evidenceBlob(for:)` if the record exists and still belongs to that day.
+
+| Result | What the traveler sees |
+| --- | --- |
+| Missing or moved | The item is unavailable for this date. Refresh the list and stay on the selected day. |
+| Matching record | Show the current heading, note and preview together. A record with no bytes still shows its metadata and note. |
+| Read failure or conflicting write during the snapshot | Offer retry without showing a partial result. Repeat the whole check on retry. |
+
+Reuse the presentation in [EvidenceDetailView](../../Where/WhereUI/Sources/Evidence/EvidenceDetailView.swift) with the validated record and optional bytes.
+Avoid a second ID-only fetch from its existing load task.
+Use the scene's existing change and activation signals to recheck the open item, even if only its bytes changed.
+Discard superseded results, including errors, after dismissal, replacement or a newer request for the same item.
+Invalidate the displayed detail when the item leaves the selected date.
 
 Update WhereCore and WhereUI READMEs for the read API and day behavior.
 Check related localized guidance.
@@ -192,8 +226,12 @@ Commit each verified step with its coverage.
 | Coverage | Procedure and observable pass condition |
 | --- | --- |
 | R-04, X-01 | Run `./test WhereCoreTests` and `./test WhereUITests`. Extend EvidenceReaderTests and YearReportModelTests. Cover local midnight, DST, selected-year boundaries, two items on one date, a note, same-key edits, empty results and failure with retry. Gate reads and release stale results after newer success, A→B→A year changes and deactivation. Badge, item count and action must agree. No blob read before detail. |
+| R-04, X-01 | Delay the list refresh. Move the same ID from October 14 to 15 or delete it before opening it on the 14th. Expect unavailable and zero blob reads. Keep a real note readable. Replace the file on the same day, including a bytes-only change. Check the refreshed preview and discard a late result after dismissal or reselection. |
+| R-04, R-07 | Group the late October 14 capture in Pacific time with the device set to Eastern time. Verify October 14 on the card, row, spoken label and detail. Check both entry points and retain Settings coverage. |
+| R-04 | Use the external commit setup in [SwiftDataStoreTests](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift) to exercise a change between the record and file reads. Reject the mixed result, then retry with current data. Cover both the single-item shortcut and a row tap. |
 | R-03, R-04 | Test hit mapping with a non-Sunday week start, blanks, uneven rows, scroll offsets and adjacent visible months. Exercise multiple and gapped flights, uncertain arrival, dismissal, focus, hidden plans and empty days. Change content under an open card. Check the latest details and item IDs. Verify rapid dragging causes no additional store reads or whole-year rebuild per pointer sample. |
-| R-01, R-06, R-07 | Mount both entry paths. Retain CalendarContentViewTests, month summaries, estimate, zoom, restoration and layout guards. Exercise compact push, split selection replacement, resize, tab changes and welcome interruption. At large text sizes, use VoiceOver to cross the viewport edge in both directions, interrupt a reveal by scrolling, then verify escape and focus return. Verify item selection, detail and return at runtime, including note-only, deleted and failed preview cases. |
+| R-01, R-06, R-07 | Mount both entry paths. Retain CalendarContentViewTests, month summaries, estimate, zoom, restoration and layout guards. Exercise compact push, split selection replacement, resize, tab changes and welcome interruption. Change a visible region count with the tooltip open. The Locations card updates as usual. Verify item selection, detail and return at runtime, including note-only, deleted and failed preview cases. |
+| R-06, R-07 | With VoiceOver and a month taller than the viewport, reach its first, middle and last rows. Step both ways across a month boundary past an estimate. Check both ends of the available dates. Interrupt a reveal by scrolling or removing the plan that made a future month available. No stale focus returns. Check escape, focus return and month restoration after remount. |
 | R-02, R-03, R-07 | Record a real touch sequence on a phone. Compare quick vertical swipe, short hold, diagonal scrub through a gap, rapid reversal, lift, inside button, outside tap and pinch. Check continuous movement, no repeated entrance, no lost action and no stuck scrolling. Repeat with Reduce Motion. |
 | Appearance | Add a tooltip comparison sheet via `whereThemeSnapshot` and an integrated calendar case. Run `./test --snapshots --only WhereUISnapshotTests/CalendarContentViewSnapshotTests` plus the new suite if separate. Record then assert separately. Inspect Standard and Flat, light and dark, accessibility text, both pointer edges, outline and shadows. Check an injected occlusion. |
 | R-02, R-07 | Extend `WhereStylesheetTests` to verify that Reduce Transparency strengthens the tint, Flat stays opaque and motion changes independently. Compare the same mounted date over colored bands with Reduce Transparency off and on. Inspect the resolved style against the 10% and 80% design values at review time. System material also affects rendered pixels. Toggle while open, then drag and activate the attachment button. Check the pointer, contrast, selection and action throughout. |

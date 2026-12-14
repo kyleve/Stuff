@@ -38,7 +38,8 @@ Implementation needs a separate request.
 Discovery at `03ead0466` and the initial design review are complete.
 [STU-365](https://linear.app/kve/issue/STU-365/inspect-days-and-month-ranges-in-where-with-interactive-calendar) tracks delivery.
 The December 4 follow-up selected the glass treatment in [Q-06](#questions-and-resolutions).
-The revised plans are reviewed and ready in order. All six product questions are settled.
+On December 14 the user requested attachment validation and accepted the placement, accessibility and month test improvements from the review against `0bf7d8a5a`.
+All three plans are reviewed and ready in order. All seven questions are settled, including [Q-07](#questions-and-resolutions) on live updates behind tooltips.
 The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for design review.
 For implementation, await a separate request and start at the [01 resume point](01-tooltip-container.md#recovery-and-progress).
 
@@ -58,10 +59,10 @@ For implementation, await a separate request and start at the [01 resume point](
 | R-01 | BroadwayUI exposes `.tooltipContainer()`. The nearest host presents one interactive card across intermediate clipping boundaries. Separate roots operate independently. | US-04 | 01, 02 |
 | R-02 | Use the [theme and accessibility treatment](#glass-and-reduce-transparency) on both cards. Keep rounded corners, an attached chevron pointing at the source, a continuous outside stroke and two shadows. Fit the visible space. Grow and fade in, shrink and fade out with a spring. Slide the same card as the target moves. | US-01–04 | 01, 02, 03 |
 | R-03 | Tap any real day, or hold briefly and drag in any direction. Follow the finger, keep the last date on lift and allow ordinary swipes to scroll. | US-01 | 02 |
-| R-04 | Show the date, visible regions, planning qualifiers, attention state, completed flight details and a separate action for that date’s saved items, including notes. Handle multiple, missing, changing and empty results. | US-01–03 | 02, 03 |
+| R-04 | Show the date, visible regions, planning qualifiers, attention state, completed flight details and a separate action for that date’s saved items, including notes. Check the current record still belongs to that date before loading its file. Handle multiple, missing, changing and empty results. | US-01–03 | 02, 03 |
 | R-05 | Tapping a month opens chronological, inclusive ranges covering every date exactly once. Separate changes of stay or plan and isolate each flight, attachment or attention date. | US-02, US-03 | 03 |
 | R-06 | **Show month** uses existing expansion and availability. Preserve pinch, toolbar, estimate navigation, zoom preferences and scroll restoration. | US-01, US-02 | 02, 03 |
-| R-07 | Support Your Year and region calendars, compact and split layouts, both themes, larger text, VoiceOver, Reduce Transparency and Reduce Motion. Keep actions usable after release. Clear obsolete cards and restore context on return. | US-01–04 | 01–03 |
+| R-07 | Support Your Year and region calendars, compact and split layouts, both themes, larger text, VoiceOver, Reduce Transparency and Reduce Motion. Keep visible UI updating behind the tooltip and actions usable after release. Clear obsolete cards and restore context on return. | US-01–04 | 01–03 |
 
 ## Scope boundaries
 
@@ -79,9 +80,11 @@ Use a close control, accessibility escape and an outside tap.
 An outside tap on another date retargets in one gesture.
 Ordinary calendar scrolling dismisses the card.
 Scrolling a long card keeps it open.
+The calendar and visible Locations cards continue to update behind either tooltip.
 Do not place a transparent intercepting sheet over the calendar.
 
 On attachment activation, dismiss the tooltip and present the date’s items from the calendar.
+If an item moved to another day before its file loads, explain that it is unavailable for this date.
 Closing the viewer leaves the same zoom and scroll position.
 A new visit starts with no tooltip.
 These dismissal and return details are proposed defaults, as is showing an explanatory summary for unavailable months.
@@ -89,7 +92,7 @@ These dismissal and return details are proposed defaults, as is showing an expla
 
 ## Research and evidence
 
-Source inspection at `03ead0466` establishes the following constraints.
+Initial source inspection at `03ead0466` established the following constraints. The December 14 revision checked the affected paths against `0bf7d8a5a`.
 
 | Current owner | Consequence |
 | --- | --- |
@@ -99,6 +102,8 @@ Source inspection at `03ead0466` establishes the following constraints.
 | [YearReportModel](../../Where/WhereUI/Sources/Model/YearReportModel.swift) supplies badge sets. [EvidenceReader](../../Where/WhereCore/Sources/Evidence/EvidenceReader.swift) already reads metadata to form its set. [FlightAssessment](../../Where/WhereCore/Sources/DataResolution/Flights/FlightAssessment.swift) can contain gaps. | Retain grouped metadata from that read. Build details from supported flight days. Two different sets of items can mark the very same dates. |
 | [BroadwayUI](../../Shared/Broadway/BroadwayUI/README.md) already supplies scoped SwiftUI infrastructure to Where. [AdaptivePaneGeometry](../../Where/WhereUI/Sources/Shared/AdaptivePaneGeometry.swift) knows Where's reserved regions. | Keep generic presentation in BroadwayUI. Inject app-specific placement bounds and style from Where. |
 | [WhereStylesheet](../../Where/WhereUI/Sources/Shared/WhereStylesheet.swift) resolves Reduce Transparency independently of Reduce Motion. The [Flat theme contract](../../Where/WhereUI/Sources/Shared/AGENTS.md) excludes glass. | Resolve the tooltip fill in Where and pass it to Broadway. Keep Flat opaque and preserve motion preferences under either tint. |
+| [EvidenceDetailModel](../../Where/WhereUI/Sources/Model/EvidenceDetailModel.swift) loads a file by ID. [SwiftDataStore](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift) can return no bytes for either a missing record or a present note. | Read the record and optional bytes together with the existing snapshot boundary. Verify its date before reading bytes. A later change still requires revalidation. |
+| [CalendarDetailMonths](../../Where/WhereUI/Sources/Primary/CalendarDetailMonths.swift) registers month and estimate scroll targets. [CalendarZoomTransitionState](../../Where/WhereUI/Sources/Primary/CalendarZoomTransitionState.swift) completes both movement and a fallback fade. | Use the measured day to align the existing month target. Restore focus after zoom completion whenever a phase started. |
 
 Repository source and the user’s choices were sufficient for planning.
 Cross-container coordinates, recognizer precedence, animation feel and spoken focus need mounted verification on the repository toolchain.
@@ -117,7 +122,7 @@ Revisit the next plan after the preceding checks, particularly the host geometry
 
 ## Questions and resolutions
 
-All answers below came from the user's December 4, 2026 replies.
+Q-01 through Q-06 came from the user's December 4, 2026 replies. Q-07 came from the December 14 review response.
 Q-01 through Q-05 settled the initial design. Q-06 revises the background after comparing glass with the original fill.
 Closure reflects the consistency review below.
 
@@ -126,9 +131,10 @@ Closure reflects the consistency review below.
 | Q-01 | closed | Ordinary swipes scroll. Tap directly or hold briefly, drag freely and lift to pin. [Day gestures](02-day-inspection.md#touch-and-accessibility), R-03. | Resolved for 02 |
 | Q-02 | closed | Keep direct zoom reachable through **Show month** alongside pinch and toolbar. [Month activation](03-month-ranges.md#activation-and-zoom), R-06. | Resolved for 03 |
 | Q-03 | closed | Group consecutive equivalent days across the entire month, including empty spans. Break out event dates. [Range rules](03-month-ranges.md#range-rules), R-05. | Resolved for 03 |
-| Q-04 | closed | Open saved items by day, including notes, separately from flight details. [Attachments](02-day-inspection.md#open-the-right-items), R-04 and X-01. | Resolved for 02 and 03 |
+| Q-04 | closed | Open saved items by day, including notes, separately from flight details. The December 14 reply confirms [checking the date at detail load](02-day-inspection.md#check-the-date-when-opening-an-item) even when the list is stale. R-04 and X-01. | Resolved for 02 and 03 |
 | Q-05 | closed | Share the API across apps in BroadwayUI. Where supplies calendar content and styling. [Host contract](01-tooltip-container.md#host-contract), R-01 and R-02. | Resolved for 01–03 |
 | Q-06 | closed | The user chose 10% and 80% on the preview's glass tint opacity scale. This replaces the solid Standard fill for both zoom levels. See [shared rendering](01-tooltip-container.md#4-draw-and-animate-one-shape), [Where styling](02-day-inspection.md#install-and-style-the-host) and [month checks](03-month-ranges.md#acceptance-and-verification), R-02 and R-07. | Resolved for 01–03 |
+| Q-07 | closed | Day and month tooltips cover only part of the screen. Keep the visible UI updating behind them. [Presentation](#discovery-and-shared-decisions), R-07. | Resolved for 01–03 |
 
 ## Plan review
 
@@ -144,6 +150,19 @@ Rechecked those paths against the calendar source and hosted tests.
 The December 4 revision review checked all three plans against the theme and accessibility owners at `03ead0466`, unchanged on main through `d74bcefe5`.
 The original solid illustration remains a layout reference. The new matched comparison shows the revised tint decision.
 Broadway accepts the fill, Where resolves it and both calendar scales verify it. The revision keeps Reduce Motion independent and checks changes while a card is open.
+
+### December 14, 2026 revision
+
+Two independent reviewers checked the overview, three plans and both illustrations. This review supersedes the earlier checks for the revised paths.
+The readability pass led to clearer examples of retargeting, month activation and which facts a region filter hides. The reader rechecked those passages and the shared date example.
+
+The technical pass against `0bf7d8a5a` checked target clipping, row visibility, zoom focus with and without a transition, and overlapping plans.
+It also found that a device time zone could change the displayed date even after a correct record lookup.
+The reviewer rechecked the revised date handling across grouping, detail reads, labels and VoiceOver.
+Plan 02 uses the existing store snapshot contract and specifies tests for changes during a read. The storage protocol stays unchanged.
+
+The user declined pausing updates behind partial overlays. [Q-07](#questions-and-resolutions) applies to both tooltips.
+The separate attachment viewer opens after dismissal and retains existing sheet presentation rules.
 
 This is design review.
 The example is drawn, the Swift sketch is illustrative and no runtime behavior has been verified.
