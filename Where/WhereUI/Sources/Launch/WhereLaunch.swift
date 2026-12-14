@@ -277,6 +277,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
 
     private let installationContextStore: any InstallationRecordingContextStoring
     private let storeStorage: SwiftDataStore.Storage
+    private let cloudAccount: (any CloudAccountStatusReading)?
     private let makeWidgetRefresher: @MainActor (DataCompatibilityAdmission)
         -> any WidgetTimelineRefreshing
     private let locationOutbox: any LocationOutbox
@@ -303,12 +304,11 @@ public final class WhereBootstrap: WhereScopeAssembling {
         init(
             storage: SwiftDataStore.Storage,
             admission: DataCompatibilityAdmission,
-            discovery: Bool,
         ) {
             self.admission = admission
             // SwiftData can finish the first import before the open returns. Observe now
             // and bind the buffered events to the resulting store before using them.
-            readiness = discovery && storage.usesCloudKit ? CloudKitImportReadiness() : nil
+            readiness = storage.usesCloudKit ? CloudKitImportReadiness() : nil
             readiness?.start()
             task = Task.detached(priority: .userInitiated) {
                 try SwiftDataStore.make(storage: storage)
@@ -326,6 +326,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
         preferences: WherePreferences,
         arrivalActivity: RegionArrivalNotificationActivity,
         storeStorage: SwiftDataStore.Storage,
+        cloudAccount: (any CloudAccountStatusReading)?,
         makeWidgetRefresher: @escaping @MainActor (DataCompatibilityAdmission)
             -> any WidgetTimelineRefreshing,
         locationOutbox: any LocationOutbox,
@@ -336,6 +337,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
         self.arrivalActivity = arrivalActivity
         self.preferences = preferences
         self.storeStorage = storeStorage
+        self.cloudAccount = cloudAccount
         self.makeWidgetRefresher = makeWidgetRefresher
         self.locationOutbox = locationOutbox
         self.compatibility = compatibility
@@ -370,10 +372,13 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 "A real scope cannot open before this installation confirms recording.",
             )
             let admission = try compatibility.requireAccess()
-            let store = try await prepareStore(discovery: false).store
+            let prepared = try await prepareStore(discovery: false)
             try compatibility.requireAccess(admission)
             let services = try await WhereServices.make(
-                store: store,
+                store: prepared.store,
+                cloudSync: cloudAccount.map {
+                    CloudSyncStatus(account: $0, observation: prepared.readiness)
+                },
                 locationSource: source,
                 preferences: preferences,
                 installationContext: installationContext,
@@ -449,6 +454,20 @@ public final class WhereBootstrap: WhereScopeAssembling {
         }
     }
 
+    static func bind(
+        _ observation: CloudKitImportReadiness?,
+        to store: SwiftDataStore,
+        discovery: Bool,
+    ) throws {
+        do {
+            try observation?.bind(to: store)
+        } catch CloudKitImportReadiness.Failure.unidentifiedStore where !discovery {
+            // Discovery needs proof of an import. An established session can still use its
+            // store if we cannot identify which transfers to show in Settings.
+            logger.syncActivityUnavailable()
+        }
+    }
+
     private func prepareStore(discovery: Bool) async throws -> PreparedStore {
         let admission = try compatibility.requireAccess()
         let opening: StoreOpening
@@ -462,7 +481,6 @@ public final class WhereBootstrap: WhereScopeAssembling {
                 opening = StoreOpening(
                     storage: storeStorage.admitted(for: admission.domain),
                     admission: admission,
-                    discovery: discovery,
                 )
                 storeState = .opening(opening)
         }
@@ -471,7 +489,7 @@ public final class WhereBootstrap: WhereScopeAssembling {
             try compatibility.requireAccess(opening.admission)
             switch storeState {
                 case let .opening(current) where current === opening:
-                    try opening.readiness?.bind(to: store)
+                    try Self.bind(opening.readiness, to: store, discovery: discovery)
                     let prepared = PreparedStore(
                         store: store,
                         admission: opening.admission,

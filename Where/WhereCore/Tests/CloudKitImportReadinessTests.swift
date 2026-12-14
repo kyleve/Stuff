@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import Observation
 import SwiftData
 import Testing
 @_spi(Testing) @testable import WhereCore
@@ -46,6 +47,9 @@ struct CloudKitImportReadinessTests {
         complete(readiness, store: foreignID)
         try readiness.bind(to: store)
         complete(readiness, store: foreignID)
+        let activity = try #require(readiness.activity)
+        #expect(activity.download == nil)
+        #expect(activity.upload == nil)
         await #expect(throws: CloudKitImportReadiness.Timeout.self) {
             try await readiness.waitForImport()
         }
@@ -63,13 +67,30 @@ struct CloudKitImportReadinessTests {
             try readiness.bind(to: store)
         }
         complete(readiness, store: identifier)
-        // A later transient failure cannot undo the import that already committed.
-        complete(readiness, store: identifier, succeeded: false)
+        // The later failure belongs in Settings. Both readers can still use the first import.
+        let retry = Date().addingTimeInterval(1)
+        let finish = retry.addingTimeInterval(2)
+        readiness.receive(
+            type: .import,
+            identifier: UUID(),
+            storeIdentifier: identifier,
+            startDate: retry,
+            endDate: finish,
+            succeeded: false,
+            error: ImportError(),
+        )
         if beforeBinding {
+            #expect(readiness.activity == nil)
             try readiness.bind(to: store)
         }
         try await readiness.waitForImport()
         try await readiness.waitForImport()
+        guard case let .failed(date, error) = readiness.activity?.download else {
+            Issue.record("Expected the more recent import failure")
+            return
+        }
+        #expect(date == finish)
+        #expect(error is ImportError)
     }
 
     @Test func ignoresSetupExportsAndUnfinishedImports() async throws {
@@ -81,18 +102,84 @@ struct CloudKitImportReadinessTests {
         for type in [NSPersistentCloudKitContainer.EventType.setup, .export, .import] {
             readiness.receive(
                 type: type,
+                identifier: UUID(),
                 storeIdentifier: identifier,
                 startDate: Date(),
                 endDate: type == .import ? nil : Date(),
                 succeeded: true,
                 error: nil,
             )
+            if type == .setup {
+                #expect(readiness.activity?.download == nil)
+                #expect(readiness.activity?.upload == nil)
+            }
         }
         await #expect(throws: CloudKitImportReadiness.Timeout.self) {
             try await readiness.waitForImport()
         }
         complete(readiness, store: identifier)
         try await readiness.waitForImport()
+    }
+
+    @Test(arguments: [true, false])
+    func keepsRetryResultDespiteLateAndDuplicateExports(beforeBinding: Bool) async throws {
+        let readiness = CloudKitImportReadiness()
+        readiness.start()
+        let store = try SwiftDataStore.inMemory()
+        let identifier = try storeIdentifier(store)
+        complete(readiness, store: identifier)
+        if !beforeBinding {
+            try readiness.bind(to: store)
+            try await readiness.waitForImport()
+        }
+
+        let first = UUID()
+        let retry = UUID()
+        let start = Date()
+        let retryStart = start.addingTimeInterval(5)
+        let finish = retryStart.addingTimeInterval(2)
+        @MainActor func export(_ id: UUID, start: Date, end: Date?, error: (any Error)? = nil) {
+            readiness.receive(
+                type: .export,
+                identifier: id,
+                storeIdentifier: identifier,
+                startDate: start,
+                endDate: end,
+                succeeded: end != nil && error == nil,
+                error: error,
+            )
+        }
+        export(first, start: start, end: start.addingTimeInterval(1), error: ImportError())
+        export(retry, start: retryStart, end: nil)
+        // A timestamp alone cannot identify the completion for this retry.
+        export(UUID(), start: retryStart, end: finish, error: ImportError())
+        if beforeBinding {
+            #expect(readiness.activity == nil)
+            try readiness.bind(to: store)
+        }
+        guard case let .started(date) = readiness.activity?.upload else {
+            Issue.record("Expected an upload that has only started")
+            return
+        }
+        #expect(date == retryStart)
+
+        await confirmation("The visible page sees the upload finish") { changed in
+            withObservationTracking {
+                _ = readiness.activity
+            } onChange: {
+                changed()
+            }
+            export(retry, start: retryStart, end: finish)
+        }
+        export(first, start: start, end: finish.addingTimeInterval(3), error: ImportError())
+        export(retry, start: retryStart, end: nil)
+        guard case let .completed(end) = readiness.activity?.upload,
+              case .completed = readiness.activity?.download
+        else {
+            Issue.record("Expected both the import and the successful upload retry")
+            return
+        }
+        #expect(end == finish)
     }
 
     @Test(arguments: [true, false])
@@ -154,6 +241,7 @@ struct CloudKitImportReadinessTests {
         complete(readiness, store: identifier)
         readiness.invalidate()
         complete(readiness, store: identifier)
+        #expect(readiness.activity == nil)
         await #expect(throws: CancellationError.self) { try await pending.value }
         await #expect(throws: CancellationError.self) { try await readiness.waitForImport() }
     }
@@ -176,6 +264,7 @@ struct CloudKitImportReadinessTests {
         }
         next.receive(
             type: .import,
+            identifier: UUID(),
             storeIdentifier: identifier,
             startDate: .distantPast,
             endDate: Date(),
@@ -185,6 +274,7 @@ struct CloudKitImportReadinessTests {
         if beforeBinding {
             try next.bind(to: store)
         }
+        #expect(next.activity?.download == nil)
         await #expect(throws: CloudKitImportReadiness.Timeout.self) {
             try await next.waitForImport()
         }
@@ -205,6 +295,7 @@ struct CloudKitImportReadinessTests {
     ) {
         readiness.receive(
             type: .import,
+            identifier: UUID(),
             storeIdentifier: identifier,
             startDate: Date(),
             endDate: Date(),

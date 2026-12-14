@@ -55,10 +55,13 @@ struct SettingsSearchTests {
 
     @Test func demoModeHidesOnlyTheGroupsThatReachPastIt() {
         let hidden = SettingsDestination.allCases.filter { !$0.isAvailableInDemoMode }
-        // Data writes or restores an archive, erases, and resets; appearance
-        // includes an app-icon setting that outlives the process. Everything else
-        // is safe to explore, and the list would be a poor demo without it.
-        #expect(Set(hidden) == [.data, .appearance, .privacyDiagnostics, .updates])
+        #expect(Set(hidden) == [
+            .data,
+            .appearance,
+            .privacyDiagnostics,
+            .cloudSyncStatus,
+            .updates,
+        ])
     }
 
     @Test func updatesRequireAnEligibleBuildAndStayOutOfDemo() {
@@ -117,6 +120,59 @@ struct SettingsSearchTests {
         })
     }
 
+    @Test func syncSearchTargetsTheAccountAndEachDirection() {
+        let queries: [(String, CloudSyncStatusView.Item)] = [
+            ("iCloud", .account),
+            ("download", .download),
+            ("upload", .upload),
+        ]
+        for (query, item) in queries {
+            #expect(SettingsCatalog.results(matching: query).contains {
+                $0.destination == .cloudSyncStatus && $0.focus == SettingsFocus(item)
+            })
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func syncSearchOpensTheDetailAndReturnsToResults(regularWidth: Bool) async throws {
+        let navigation = SettingsView.Navigation()
+        let upload = CloudSyncStatusView.Item.upload
+        let account = CloudSyncStatusView.Item.account.title
+        navigation.searchText = upload.title
+        let root = SettingsView(
+            report: PreviewSupport.loadedYearReportModel(),
+            initialNavigation: navigation,
+        )
+        .environment(PreviewSupport.loadedSession())
+        .environment(PreviewSupport.loadedModel())
+        .whereBroadwayRoot()
+        let host = UIHostingController(rootView: root)
+        host.traitOverrides.horizontalSizeClass = regularWidth ? .regular : .compact
+        host.traitOverrides.verticalSizeClass = .regular
+        try await show(host) { controller in
+            if regularWidth {
+                controller.view.frame.size = CGSize(width: 1024, height: 768)
+                controller.view.layoutIfNeeded()
+            }
+            try await activateHostedButton(upload.title, in: controller.view) {
+                $0.hasPrefix(upload.title)
+            }
+            try await waitForHostedState("Open iCloud Sync Status", in: controller.view) {
+                navigation.selectedRoute?.focus == SettingsFocus(upload)
+                    && HostedAccessibility.isVisible(account, in: controller.view)
+            }
+            navigation.selectedRoute = nil
+            navigation.compactColumn = .sidebar
+            try await waitForHostedState("Return to the upload result", in: controller.view) {
+                !HostedAccessibility.isVisible(account, in: controller.view)
+                    && HostedAccessibility.objects(in: controller.view).contains {
+                        $0.accessibilityLabel?.hasPrefix(upload.title) == true
+                            && $0.accessibilityTraits.contains(.button)
+                    }
+            }
+        }
+    }
+
     @Test func matchesLocationWelcomeVisibilityOnGreetingKeyword() {
         let results = SettingsCatalog.results(matching: "greeting")
 
@@ -144,7 +200,11 @@ struct SettingsSearchTests {
 
     @Test func dataResolutionFollowsAlertsAndStoragePrecedesExploreFeatures() throws {
         #expect(SettingsListSection.notifications.destinations == [.alerts, .dataResolution])
-        #expect(SettingsListSection.storage.destinations == [.data, .privacyDiagnostics])
+        #expect(SettingsListSection.storage.destinations == [
+            .data,
+            .privacyDiagnostics,
+            .cloudSyncStatus,
+        ])
         let sections = SettingsListSection.allCases
         let storage = try #require(sections.firstIndex(of: .storage))
         let explore = try #require(sections.firstIndex(of: .exploreFeatures))

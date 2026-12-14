@@ -78,9 +78,13 @@ one it belongs to rather than to a god-object:
   installation profiles, append-only removal tombstones and target-owned advisory check-ins.
   The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
 - **`CloudKitImportReadiness`** starts before a mirrored store opens and
-  matches completed imports to SwiftData’s store identifier. Setup and
-  recording discovery can share one success. A timeout or a cancelled
-  reader leaves observation available for Retry until the opening retires.
+  matches imports and exports to SwiftData’s store identifier. Setup and
+  recording discovery share the first successful import. A timeout or a
+  cancelled reader leaves observation available for Retry.
+  Settings reads `activity` for the latest attempt in each direction.
+  A later import failure appears there even though discovery can still use
+  the first success. The observer discards these results when the store closes
+  and ignores attempts that began before this opening.
 - **`onboardingRegionState()`** reads the current generation and whether anyone
   saved a region in one snapshot. It identifies the open store so Finish can
   reject a decision from a different opening. A saved ID this build cannot

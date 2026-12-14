@@ -35,6 +35,7 @@ extension WhereServices {
     ) async throws -> WhereServices {
         try await make(
             store: store,
+            cloudSync: nil,
             locationSource: IdleLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,

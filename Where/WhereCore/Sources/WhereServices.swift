@@ -40,6 +40,8 @@ private struct DerivedDataReconciler {
 public struct WhereServices: WhereShutdownable {
     /// Pure reads: `YearReport` + location projections.
     public let reports: ReportReader
+    /// Absent for installations configured for local storage only.
+    public let cloudSync: CloudSyncStatus?
     /// Lazy, read-only expansion of non-primary history for Elsewhere browsing.
     public let elsewhere: ElsewhereResolver
     /// Pure reads over user-attached evidence (per-year list, per-day keys for
@@ -117,6 +119,7 @@ public struct WhereServices: WhereShutdownable {
 
     /// Retire owned loops and GPS without erasing user data or the durable retry outbox.
     public func shutdown() async {
+        await cloudSync?.invalidate()
         await recording.shutdown()
         await regionArrivals.shutdown()
         await remoteDataChangeReconciler.shutdown()
@@ -131,6 +134,7 @@ public struct WhereServices: WhereShutdownable {
         @_spi(Testing)
         public static func forTesting(
             store: any WhereStore,
+            cloudSync: CloudSyncStatus? = nil,
             locationSource: any LocationSource,
             preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: InstallationRecordingContext = .testing,
@@ -152,6 +156,7 @@ public struct WhereServices: WhereShutdownable {
         ) -> WhereServices {
             WhereServices(
                 store: store,
+                cloudSync: cloudSync,
                 locationSource: locationSource,
                 preferences: preferences,
                 installationContext: installationContext,
@@ -174,6 +179,7 @@ public struct WhereServices: WhereShutdownable {
 
     init(
         store: any WhereStore,
+        cloudSync: CloudSyncStatus?,
         locationSource: any LocationSource,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
@@ -385,6 +391,7 @@ public struct WhereServices: WhereShutdownable {
             onCommitted: { await derivedData.reconcile() },
         )
         self.store = store
+        self.cloudSync = cloudSync
         self.attributor = attributor
         self.liveAttribution = liveAttribution
         self.aggregator = aggregator
@@ -407,6 +414,7 @@ public struct WhereServices: WhereShutdownable {
     /// through the synchronous `forTesting` factory.
     public static func make(
         store: any WhereStore,
+        cloudSync: CloudSyncStatus?,
         locationSource: any LocationSource,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
@@ -433,6 +441,7 @@ public struct WhereServices: WhereShutdownable {
         )
         let services = WhereServices(
             store: store,
+            cloudSync: cloudSync,
             locationSource: locationSource,
             preferences: preferences,
             installationContext: installationContext,

@@ -65,6 +65,17 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
+    @Test func syncRowsGiveAccessibilityTextTheFullWidth() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.xxxLarge)
+        let regular = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(regular.settings.syncRowLayout == .inline)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility1)
+        let accessible = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(accessible.settings.syncRowLayout == .stacked)
+    }
+
+    @MainActor
     @Test func pickerSilhouettesRespondToTextSizeAndContrast() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)

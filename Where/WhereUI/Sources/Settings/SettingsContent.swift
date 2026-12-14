@@ -120,7 +120,7 @@ struct SettingsContent: View {
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .devices,
                  .alerts, .dataResolution, .appearance, .year, .siri,
                  .widgets, .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization,
-                 .data, .privacyDiagnostics, .updates, .about:
+                 .data, .privacyDiagnostics, .cloudSyncStatus, .updates, .about:
                 assertionFailure("\(route.destination) is a push destination, not a sheet")
         }
     }
@@ -140,7 +140,7 @@ struct SettingsContent: View {
             case .placesYear, .recording, .privacyBackups, .attachments, .loggedDays, .regions,
                  .alerts, .dataResolution, .appearance, .siri, .widgets,
                  .shareEvidence, .estimatedTime, .insightsAccuracy, .personalization, .data,
-                 .privacyDiagnostics, .about:
+                 .privacyDiagnostics, .cloudSyncStatus, .about:
                 nil
         }
     }

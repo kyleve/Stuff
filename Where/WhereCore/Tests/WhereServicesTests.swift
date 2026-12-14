@@ -61,6 +61,7 @@ struct WhereServicesTests {
         }
         let services = try await WhereServices.make(
             store: store,
+            cloudSync: nil,
             locationSource: ScriptedLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
@@ -1155,6 +1156,7 @@ struct WhereServicesTests {
         let widget = SpyWidgetRefresher()
         let destination = WhereServices(
             store: destinationStore,
+            cloudSync: nil,
             locationSource: ScriptedLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,

@@ -1,10 +1,30 @@
 import CoreData
 import Foundation
+import Observation
 import SwiftData
 
-/// One observation belongs to one store opening. Region setup and recording discovery
-/// can reuse its first successful import, even when it happened before either read.
+/// The latest attempts observed during this store opening. A completed operation
+/// covers the store as a whole and says nothing about a particular edit.
+public struct CloudSyncActivity: Sendable {
+    public enum Attempt: Sendable {
+        case started(Date)
+        case completed(Date)
+        case failed(Date, any Error)
+    }
+
+    public let download: Attempt?
+    public let upload: Attempt?
+
+    public init(download: Attempt?, upload: Attempt?) {
+        self.download = download
+        self.upload = upload
+    }
+}
+
+/// Region setup and recording discovery share the first successful import.
+/// Settings keeps following both directions until this opening retires.
 @MainActor
+@Observable
 public final class CloudKitImportReadiness: NSObject {
     public struct Timeout: LocalizedError {
         public init() {}
@@ -61,22 +81,89 @@ public final class CloudKitImportReadiness: NSObject {
         }
     }
 
+    private struct Event {
+        struct ID: Hashable {
+            let value: UUID
+        }
+
+        let id: ID
+        let start: Date
+        let attempt: CloudSyncActivity.Attempt
+
+        var result: ImportResult? {
+            switch attempt {
+                case .started: nil
+                case .completed: .success(())
+                case let .failed(_, error): .failure(error)
+            }
+        }
+
+        func supersedes(_ previous: Event?) -> Bool {
+            guard let previous else { return true }
+            if previous.id == id {
+                return previous.result == nil && result != nil
+            }
+            // A slow failure can arrive after the retry has already succeeded.
+            return start > previous.start
+        }
+    }
+
+    private struct StoreProgress {
+        var download: Event?
+        var upload: Event?
+        var readiness: ImportResult?
+
+        @discardableResult
+        mutating func record(
+            _ event: Event,
+            type: NSPersistentCloudKitContainer.EventType,
+        ) -> ImportResult? {
+            if type == .export {
+                if event.supersedes(upload) {
+                    upload = event
+                }
+                return nil
+            }
+
+            if event.supersedes(download) {
+                download = event
+            }
+            // Settings shows a later failure. Discovery can still use the first
+            // success, even if both arrived before we knew the store ID.
+            if case .success = readiness {
+                return nil
+            }
+            guard let result = event.result else { return nil }
+            readiness = result
+            return result
+        }
+    }
+
     private enum State {
         case idle
-        case opening(since: Date, imports: [StoreID: ImportResult])
-        case bound(since: Date, store: StoreID, pendingError: (any Error)?)
-        case ready
+        case opening(since: Date, stores: [StoreID: StoreProgress])
+        case bound(since: Date, store: StoreID, progress: StoreProgress)
         case invalidated
     }
 
     private var state = State.idle
-    private var waiters: [ImportWait] = []
-    private var timeout: Duration = .seconds(10)
+    @ObservationIgnored private var waiters: [ImportWait] = []
+    @ObservationIgnored private var timeout: Duration = .seconds(10)
+
+    /// A matched store can have no attempts yet. Until we identify it, even
+    /// the presence of an attempt in the opening buffer tells us nothing.
+    public var activity: CloudSyncActivity? {
+        guard case let .bound(_, _, progress) = state else { return nil }
+        return CloudSyncActivity(
+            download: progress.download?.attempt,
+            upload: progress.upload?.attempt,
+        )
+    }
 
     /// Start before opening the container. SwiftData can import while constructing it.
     public func start() {
         guard case .idle = state else { return }
-        state = .opening(since: Date(), imports: [:])
+        state = .opening(since: Date(), stores: [:])
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(eventChanged(_:)),
@@ -89,7 +176,7 @@ public final class CloudKitImportReadiness: NSObject {
     /// container, so an event for another database in this process cannot release setup.
     public func bind(to store: SwiftDataStore) throws {
         let container = store.modelContainer
-        guard case let .opening(since, imports) = state,
+        guard case let .opening(since, stores) = state,
               container.configurations.count == 1,
               let configuration = container.configurations.first,
               let identifier = container.storeIdentifier(forConfigurationNamed: configuration.name),
@@ -100,13 +187,7 @@ public final class CloudKitImportReadiness: NSObject {
         }
 
         let storeID = StoreID(rawValue: identifier)
-        switch imports[storeID] {
-            case .success: markReady()
-            case let .failure(error):
-                state = .bound(since: since, store: storeID, pendingError: error)
-            case nil:
-                state = .bound(since: since, store: storeID, pendingError: nil)
-        }
+        state = .bound(since: since, store: storeID, progress: stores[storeID] ?? StoreProgress())
     }
 
     public func invalidate() {
@@ -120,13 +201,17 @@ public final class CloudKitImportReadiness: NSObject {
     public func waitForImport() async throws {
         try Task.checkCancellation()
         switch state {
-            case .ready: return
             case .idle, .opening: throw Failure.unidentifiedStore
             case .invalidated: throw CancellationError()
-            case let .bound(since, store, pendingError):
-                if let pendingError {
-                    state = .bound(since: since, store: store, pendingError: nil)
-                    throw pendingError
+            case let .bound(since, store, progress):
+                switch progress.readiness {
+                    case .success: return
+                    case let .failure(error):
+                        var progress = progress
+                        progress.readiness = nil
+                        state = .bound(since: since, store: store, progress: progress)
+                        throw error
+                    case nil: break
                 }
         }
 
@@ -151,6 +236,7 @@ public final class CloudKitImportReadiness: NSObject {
         Task { @MainActor [weak self] in
             self?.receive(
                 type: event.type,
+                identifier: event.identifier,
                 storeIdentifier: event.storeIdentifier,
                 startDate: event.startDate,
                 endDate: event.endDate,
@@ -162,47 +248,43 @@ public final class CloudKitImportReadiness: NSObject {
 
     func receive(
         type: NSPersistentCloudKitContainer.EventType,
+        identifier: UUID,
         storeIdentifier: String,
         startDate: Date,
         endDate: Date?,
         succeeded: Bool,
         error: (any Error)?,
     ) {
-        guard type == .import, endDate != nil else { return }
-        let result: ImportResult = succeeded ? .success(()) :
-            .failure(error ?? Failure.failedWithoutError)
+        guard type == .import || type == .export else { return }
+        let attempt: CloudSyncActivity.Attempt = if let endDate {
+            succeeded ? .completed(endDate) :
+                .failed(endDate, error ?? Failure.failedWithoutError)
+        } else {
+            .started(startDate)
+        }
+        let event = Event(id: .init(value: identifier), start: startDate, attempt: attempt)
         let storeID = StoreID(rawValue: storeIdentifier)
         // Reopening the same file after an account change keeps the store identifier.
         // An import begun before this opening can finish after the new observer starts.
         switch state {
-            case .idle, .ready, .invalidated: return
-            case let .opening(since, imports):
+            case .idle, .invalidated: return
+            case let .opening(since, stores):
                 guard startDate >= since else { return }
-                if case .success = imports[storeID] {
-                    return
-                }
-                var imports = imports
-                imports[storeID] = result
-                state = .opening(since: since, imports: imports)
-            case let .bound(since, store, _):
+                var stores = stores
+                stores[storeID, default: StoreProgress()].record(event, type: type)
+                state = .opening(since: since, stores: stores)
+            case let .bound(since, store, progress):
                 guard startDate >= since, storeID == store else { return }
-                switch result {
-                    case .success: markReady()
-                    case let .failure(error):
-                        state = .bound(
-                            since: since,
-                            store: store,
-                            pendingError: waiters.isEmpty ? error : nil,
-                        )
-                        resolveWaiters(result)
+                var progress = progress
+                let result = progress.record(event, type: type)
+                if case .failure = result, !waiters.isEmpty {
+                    progress.readiness = nil
+                }
+                state = .bound(since: since, store: store, progress: progress)
+                if let result {
+                    resolveWaiters(result)
                 }
         }
-    }
-
-    private func markReady() {
-        state = .ready
-        NotificationCenter.default.removeObserver(self)
-        resolveWaiters(.success(()))
     }
 
     private func resolveWaiters(_ result: ImportResult) {

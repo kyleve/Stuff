@@ -194,6 +194,12 @@ The reusable panes also support iPad layouts. There is no HomeView target.
   the latest available attachment, or a labeled example when none is available.
   Sparse reports keep the illustrative Siri copy and empty widget state.
   **Data** shows whether the current session uses iCloud above the backup and erase controls.
+  **iCloud Sync Status** follows Privacy & Diagnostics. It checks account availability when
+  opened and on foreground entry. A local-only build skips the account check. A cloud build
+  can show an available account while the open store still keeps changes on this device.
+  The download and upload rows follow the latest attempt in each direction for this opening
+  of the store. A completed transfer says nothing about whether a particular edit arrived.
+  Closing Settings leaves observation running. Retiring the session clears the results.
   The read-only row and privacy card reflect the account admitted when the store opened.
   An enabled row does not tell you whether a particular upload has finished. Data is
   followed by a persisted **Privacy & Diagnostics** screen for crash reports,
