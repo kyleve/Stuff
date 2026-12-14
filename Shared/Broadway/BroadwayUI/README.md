@@ -74,6 +74,11 @@ Give each source its own binding. Presenting another source clears the old
 one. Changes within a source slide the same presentation. Pass `BTooltipStyle`
 to customize the fill, pointer, shadows, outline and motion.
 
+For a frosted fill, `blurScale` controls how much detail shows through the
+backdrop. Its default of 1 keeps the system material's full blur. Smaller
+positive values shorten the blur. Zero leaves only the tint. The tint opacity
+is independent, and opaque fills ignore this setting.
+
 ## Scroll restoration
 
 `BScrollPosition` exposes a native `ScrollPosition` binding. Add

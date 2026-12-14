@@ -36,7 +36,7 @@ Completed flights appear in both history views. The calendar shows an airplane o
 Each calendar month is one accessibility element. Its label gives regional totals; its value reads chronological stay spans with dated attachment and flight cues.
 Tap any detailed date to inspect it, or hold briefly and slide across visible dates. Lifting keeps the last card open. Ordinary swipes scroll. VoiceOver's **Inspect days** action starts on a visible day. Previous and next actions reveal rows in adjacent months using the existing month scroll targets.
 
-`MainTabs` places the BroadwayUI tooltip container above the tab content and below the welcome overlay. The calendar and any visible Locations cards keep updating underneath. The Standard theme tints a frosted background at 10%, or 80% with Reduce Transparency. Flat uses opaque paper. Reduce Motion switches to a fade and immediate repositioning.
+`MainTabs` places the BroadwayUI tooltip container above the tab content and below the welcome overlay. The calendar and any visible Locations cards keep updating underneath. The Standard theme uses a short blur to let calendar colors show through. The blur increases at accessibility text sizes to keep larger month headings from competing with the controls. The system background tint stays at 10%, or 80% with Reduce Transparency. Flat uses opaque paper. Reduce Motion switches to a fade and immediate repositioning.
 
 **View attachments** opens that date's saved items, including notes, independently of flight details. The viewer reads the current record and optional file together, checking the selected day in the evidence calendar. If the item moved or disappeared, it stays on the original date and shows an unavailable state.
 

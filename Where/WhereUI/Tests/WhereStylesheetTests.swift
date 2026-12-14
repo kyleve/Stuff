@@ -15,6 +15,7 @@ struct WhereStylesheetTests {
     @Test(arguments: [false, true])
     func tooltipMaterialRespectsTransparencySeparatelyFromMotion(reducedMotion: Bool) throws {
         var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
         context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: reducedMotion)
         let regular = try context.stylesheets.get(WhereStylesheet.self).tooltip
         context.traitOverrides.accessibility = BAccessibility(
@@ -30,6 +31,11 @@ struct WhereStylesheetTests {
         }
         #expect(color == other)
         #expect(opacity < strengthened)
+        #expect(regular.blurScale == reduced.blurScale)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
+        let enlarged = try context.stylesheets.get(WhereStylesheet.self).tooltip
+        #expect(enlarged.blurScale > reduced.blurScale)
+        #expect(enlarged.fill == reduced.fill)
         #expect(regular.reduceMotion == reducedMotion)
         #expect(reduced.reduceMotion == reducedMotion)
 

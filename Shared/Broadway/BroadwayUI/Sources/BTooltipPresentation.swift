@@ -164,7 +164,13 @@ private nonisolated struct BTooltipSurface: View, Animatable {
                 case let .opaque(color):
                     shape.fill(color)
                 case let .frosted(tint, opacity):
-                    shape.fill(.ultraThinMaterial)
+                    // Scale just the material. Reducing its opacity would let
+                    // sharp text through. Expand the path first so the scaled
+                    // backdrop still covers the entire body and pointer.
+                    let scale = min(shape.style.blurScale, 1)
+                    if scale > 0 {
+                        shape.scale(1 / scale).fill(.ultraThinMaterial).scaleEffect(scale)
+                    }
                     shape.fill(tint.opacity(opacity))
             }
             BTooltipOutline(shape: shape)

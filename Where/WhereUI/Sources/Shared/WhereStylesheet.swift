@@ -54,6 +54,7 @@ struct WhereStylesheet: BStylesheet {
 
     init() {
         tooltip.fill = .frosted(tint: Color(uiColor: .systemBackground), opacity: 0.1)
+        tooltip.blurScale = 1 / 3
     }
 
     init(context: SlicingContext) throws {
@@ -109,6 +110,8 @@ struct WhereStylesheet: BStylesheet {
             calendar.overview.dayHeight = 28
             calendar.overview.dayFontSize = 16
             calendar.overview.titleFontSize = 22
+            // Larger month headings need more diffusion behind the close control.
+            tooltip.blurScale = 2 / 3
             calendar.day.minHeight = 56
             calendar.day.numberFontSize = 24
             calendar.day.numberSize = 36

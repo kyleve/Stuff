@@ -40,6 +40,9 @@ public struct BTooltipStyle: Equatable, Sendable {
     }
 
     public var fill: Fill = .opaque(Color(uiColor: .systemBackground))
+    /// Fraction of the system material's blur radius for a frosted fill.
+    /// A shorter blur preserves more of the colors behind the card.
+    public var blurScale: CGFloat = 1
     public var maximumWidth: CGFloat = 330
     public var margin: CGFloat = 12
     public var cornerRadius: CGFloat = 20
