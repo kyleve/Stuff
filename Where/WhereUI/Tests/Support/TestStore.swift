@@ -92,6 +92,7 @@ actor TestStore: WhereStore {
     private var nextPrimaryRegionsWriteGate: OperationGate?
     private(set) var plannedStayWriteCount = 0
     private(set) var primaryRegionWriteCount = 0
+    private(set) var savedRegionCheckCount = 0
 
     private var shouldFailNextSavedRegionCheck = false
     private var shouldFailNextPrimaryRegionsWrite = false
@@ -357,6 +358,7 @@ actor TestStore: WhereStore {
     }
 
     func hasSavedPrimaryRegions() async throws -> Bool {
+        savedRegionCheckCount += 1
         if shouldFailNextSavedRegionCheck {
             shouldFailNextSavedRegionCheck = false
             throw SavedRegionCheckFailure()

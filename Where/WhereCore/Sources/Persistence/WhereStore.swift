@@ -34,7 +34,7 @@ public struct OnboardingRegionState: Sendable, Equatable {
     }
 }
 
-public enum InitialRegionSaveResult: Sendable, Equatable {
+enum InitialRegionSaveResult: Sendable, Equatable {
     case saved
     case alreadyChosen
 }

@@ -48,21 +48,11 @@ extension WhereModel {
                 compatibility.coordinator.state.admission == decision.admission
         }
         guard stillAdmitted() else { return false }
-        let current = try await scope.services.onboardingRegionState()
+        let finished = try await scope.services.finishOnboardingRegions(
+            choices,
+            from: decision.state,
+        )
         try Task.checkCancellation()
-        guard stillAdmitted(), decision.matches(current) else { return false }
-        guard !choices.isEmpty else { return true }
-        guard !decision.hasSavedRows, !current.hasSavedRegions else { return false }
-
-        do {
-            let result = try await scope.services.saveInitialPrimaryRegions(
-                choices,
-                expectedDataGenerationID: current.generationID,
-            )
-            try Task.checkCancellation()
-            return result == .saved && stillAdmitted()
-        } catch RecordingPersistenceError.dataGenerationChanged {
-            return false
-        }
+        return finished && stillAdmitted()
     }
 }

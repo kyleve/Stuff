@@ -80,6 +80,23 @@ struct PrimaryRegionStoreTests {
         #expect(rows.first?.changedByDeviceID == WhereCoreTestSupport.authorID.rawValue)
     }
 
+    @Test func anotherOpeningOfTheSameHistoryCannotFinishSetup() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let original = SwiftDataStore(modelContainer: container)
+        let state = try await original.onboardingRegionState()
+        let reopened = SwiftDataStore(modelContainer: container)
+        let services = WhereServices.forTesting(
+            store: reopened,
+            locationSource: ScriptedLocationSource(),
+        )
+
+        let draft = [pick(.ontario, nil, 0)]
+        #expect(try await !services.finishOnboardingRegions([], from: state))
+        #expect(try await !services.finishOnboardingRegions(draft, from: state))
+        #expect(try await reopened.persistedPrimaryRegions().isEmpty)
+        await services.shutdown()
+    }
+
     @Test func firstSelectionCanBeRetriedWithoutReplacingTheOriginalChoices() async throws {
         let store = try SwiftDataStore.inMemory()
         let services = WhereServices.forTesting(
@@ -89,11 +106,7 @@ struct PrimaryRegionStoreTests {
         let state = try await services.onboardingRegionState()
         let look = appearance(.red, "🍁", .starFill)
         let draft = [pick(.ontario, look, 0), pick(.newYork, nil, 1)]
-        let result = try await services.saveInitialPrimaryRegions(
-            draft,
-            expectedDataGenerationID: state.generationID,
-        )
-        #expect(result == .saved)
+        #expect(try await services.finishOnboardingRegions(draft, from: state))
         let saved = try await store.persistedPrimaryRegions()
         #expect(saved.map(\.region) == [.ontario, .newYork])
         #expect(saved.map(\.appearance) == [look, nil])
@@ -101,11 +114,7 @@ struct PrimaryRegionStoreTests {
         #expect(saved.allSatisfy { $0.changedByDeviceID == services.recording.currentDevice.id })
 
         // A lost acknowledgement can cause a retry after the original save succeeded.
-        let retry = try await services.saveInitialPrimaryRegions(
-            draft,
-            expectedDataGenerationID: state.generationID,
-        )
-        #expect(retry == .alreadyChosen)
+        #expect(try await !services.finishOnboardingRegions(draft, from: state))
         #expect(try await store.persistedPrimaryRegions() == saved)
         await services.shutdown()
     }

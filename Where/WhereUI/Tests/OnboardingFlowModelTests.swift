@@ -38,6 +38,7 @@ struct OnboardingFlowModelTests {
         try await waitForAsync { !app.isCompletingOnboarding }
 
         #expect(app.hasOnboarded)
+        #expect(await store.savedRegionCheckCount == 1)
         #expect(try await !store.hasSavedPrimaryRegions())
         #expect(await store.primaryRegionWriteCount == 0)
     }
@@ -78,8 +79,24 @@ struct OnboardingFlowModelTests {
 
         #expect(app.hasOnboarded)
         #expect(app.installationRecordingContext.automaticRecordingEnabled == recording)
+        #expect(await store.savedRegionCheckCount == 1)
         #expect(await store.primaryRegionWriteCount == writes)
         #expect(try await store.primaryRegions() == saved)
+    }
+
+    @Test func firstSelectionChecksSavedRowsOnlyAtDiscoveryAndInsideTheSave() async throws {
+        let store = try TestStore()
+        let app = makeApp(store: store, source: ScriptedLocationSource())
+        let flow = try await makeFirstSelection(using: app)
+        #expect(await store.savedRegionCheckCount == 1)
+
+        flow.continueSetup(from: .recording, using: app)
+        try await waitForAsync { !app.isCompletingOnboarding }
+
+        #expect(app.hasOnboarded)
+        #expect(await store.savedRegionCheckCount == 2)
+        #expect(await store.primaryRegionWriteCount == 1)
+        #expect(try await store.primaryRegions().map(\.region) == [.newYork])
     }
 
     @Test func failedReadOffersRetryWithoutShowingThePicker() async throws {

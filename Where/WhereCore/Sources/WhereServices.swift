@@ -489,22 +489,29 @@ public struct WhereServices: WhereShutdownable {
         try await store.onboardingRegionState()
     }
 
-    /// Apply the first choices only while the original history still has no saved regions.
-    /// If iCloud delivered choices in the meantime, discard the draft and read again.
-    public func saveInitialPrimaryRegions(
+    /// False means setup needs to read the current history again. A skipped picker
+    /// still belongs to the original history, but has no choices to reconcile.
+    public func finishOnboardingRegions(
         _ regions: [PrimaryRegion],
-        expectedDataGenerationID: WhereDataGenerationID,
-    ) async throws -> InitialRegionSaveResult {
-        guard !regions.isEmpty else { return .saved }
-        let result = try await store.saveInitialPrimaryRegions(
-            regions,
-            changedBy: recording.currentDevice.id,
-            expectedDataGenerationID: expectedDataGenerationID,
-        )
-        if result == .saved {
-            try await reconcilePrimaryRegions()
+        from original: OnboardingRegionState,
+    ) async throws -> Bool {
+        guard store.openingID == original.storeID else { return false }
+        if regions.isEmpty {
+            return try await store.dataGeneration().id == original.generationID
         }
-        return result
+        guard !original.hasSavedRegions else { return false }
+        do {
+            let result = try await store.saveInitialPrimaryRegions(
+                regions,
+                changedBy: recording.currentDevice.id,
+                expectedDataGenerationID: original.generationID,
+            )
+            guard result == .saved else { return false }
+        } catch RecordingPersistenceError.dataGenerationChanged {
+            return false
+        }
+        try await reconcilePrimaryRegions()
+        return true
     }
 
     /// Replace the user's primary (tracked) regions with `regions` — the
