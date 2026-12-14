@@ -41,7 +41,7 @@ The December 4 follow-up selected the glass treatment in [Q-06](#questions-and-r
 On December 14 the user requested attachment validation and accepted the placement, accessibility and month test improvements from the review against `0bf7d8a5a`.
 All seven decisions are settled, including [Q-07](#questions-and-resolutions) on live updates behind tooltips.
 The user requested publication and [PR #656](https://github.com/kyleve/Stuff/pull/656) is open for implementation review.
-Implementation is underway on `plan/where-calendar-tooltips` in the same checkout. The shared host is verified. Continue at the [02 resume point](02-day-inspection.md#recovery-and-progress).
+Implementation is underway on `plan/where-calendar-tooltips` in the same checkout. The shared host and day flow have passed simulator checks. Continue at the [03 resume point](03-month-ranges.md#recovery-and-progress).
 The primary agent owns Broadway, integration, validation and publication. The evidence, cards and interaction agents report independent groundwork for 02 and 03 to the primary agent for verification in that order.
 
 ## User stories

@@ -1087,6 +1087,122 @@ struct YearReportModelTests {
 
     // MARK: - Evidence day keys
 
+    @Test func calendarEvidenceKeepsLastGoodRowsOnFailureAndRetriesSameDay() async throws {
+        let store = try TestStore()
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
+        let report = YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: makePreferences(),
+        )
+        let day = Self.cday(2026, 10, 14)
+        let date = Self.day(2026, 10, 14)
+        #expect(report.isLoadingEvidence)
+        await store.failNextEvidenceRead()
+        await report.refreshEvidenceDayKeys()
+        #expect(!report.isLoadingEvidence)
+        #expect(report.evidenceError is EvidenceReadFailure)
+        await report.refreshEvidenceDayKeys()
+        #expect(report.evidenceError == nil)
+        #expect(report.evidenceByDay.isEmpty)
+
+        let note = Evidence(
+            kind: .document,
+            capturedAt: date,
+            note: "Trip",
+            contentType: .plainText,
+        )
+        try await services.journal.addEvidence(note)
+        await report.refreshEvidenceDayKeys()
+        let file = Evidence(kind: .photo, capturedAt: date, contentType: .image)
+        try await services.journal.addEvidence(file, blob: Data([1]))
+        await store.failNextEvidenceRead()
+        await report.refreshEvidenceDayKeys()
+        #expect(report.evidenceByDay[day]?.map(\.id) == [note.id])
+        #expect(report.evidenceDayKeys == [day])
+        #expect(report.evidenceError is EvidenceReadFailure)
+        await report.refreshEvidenceDayKeys()
+        let items = try #require(report.evidenceByDay[day])
+        #expect(Set(items.map(\.id)) == [note.id, file.id])
+        #expect(report.evidenceDayKeys == [day])
+        #expect(report.evidenceError == nil)
+        #expect(await store.blobReadCount == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func newerEvidenceWinsOverLateResults(failOlderRead: Bool) async throws {
+        let store = try TestStore()
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
+        let report = YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: makePreferences(),
+        )
+        let gate = TestStore.OperationGate()
+        await store.gateNextEvidenceRead(with: gate)
+        if failOlderRead {
+            await store.failNextEvidenceRead()
+        }
+        let pending = Task { await report.refreshEvidenceDayKeys() }
+        await gate.waitUntilReached()
+        let item = Evidence(
+            kind: .email,
+            capturedAt: Self.day(2026, 10, 14),
+            contentType: .plainText,
+        )
+        try await services.journal.addEvidence(item)
+        await report.refreshEvidenceDayKeys()
+        await gate.release()
+        await pending.value
+        #expect(report.evidenceError == nil)
+        #expect(report.evidenceByDay[Self.cday(2026, 10, 14)]?.first?.id == item.id)
+    }
+
+    @Test func yearAndLifecycleChangesInvalidateSuspendedCalendarReads() async throws {
+        let store = try TestStore()
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+        )
+        let report = YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: makePreferences(),
+        )
+        let gate = TestStore.OperationGate()
+        await store.gateNextEvidenceRead(with: gate)
+        let pending = Task { await report.refreshEvidenceDayKeys() }
+        await gate.waitUntilReached()
+        await report.select(year: 2025)
+        let item = Evidence(
+            kind: .email,
+            capturedAt: Self.day(2026, 10, 14),
+            contentType: .plainText,
+        )
+        try await services.journal.addEvidence(item)
+        await report.select(year: 2026)
+        await gate.release()
+        await pending.value
+        #expect(report.evidenceDayKeys == [Self.cday(2026, 10, 14)])
+
+        let failure = TestStore.OperationGate()
+        await store.gateNextEvidenceRead(with: failure)
+        await store.failNextEvidenceRead()
+        let refresh = Task { await report.refreshEvidenceDayKeys() }
+        await failure.waitUntilReached()
+        report.deactivate()
+        await failure.release()
+        await refresh.value
+        #expect(report.evidenceError == nil)
+        #expect(report.evidenceDayKeys == [Self.cday(2026, 10, 14)])
+    }
+
     /// `activate()` loads the evidence day-keys the calendar badge reads, keyed
     /// to the capture day (in the model's calendar).
     @Test func activateLoadsEvidenceDayKeys() async throws {

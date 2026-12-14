@@ -72,6 +72,7 @@
                 PlannedStaysView.flyoverData,
                 PlannedStayEditor.flyoverData,
                 CalendarContentView.flyoverData,
+                CalendarAttachmentsView.flyoverData,
                 ElsewhereView.flyoverData,
                 RegionDaysView.flyoverData,
                 ResolutionView.flyoverData,

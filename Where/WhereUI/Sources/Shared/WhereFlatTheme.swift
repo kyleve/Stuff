@@ -21,6 +21,12 @@ enum WhereFlatTheme {
             radius: 10,
             offsetY: 4,
         )
+        var tooltip = base.tooltip
+        tooltip.fill = .opaque(paper.base)
+        tooltip.outline = .black.opacity(outline.opacity)
+        tooltip.outlineWidth = outline.width
+        tooltip.ambient = .init(color: shadow.color, radius: shadow.radius, offset: shadow.offsetY)
+        overrides.tooltip = tooltip
         let regionSurface = WhereStylesheet.MatteSurface(
             fill: .init(
                 base: BModeVarying(light: Color.white, dark: .black)[mode],

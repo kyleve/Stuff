@@ -49,6 +49,11 @@ struct LocationsRegionCalendar: View {
             planningDestination: $navigation.planningDestination,
             onPresentationReady: onPresentationReady,
         )
+        .transformEnvironment(\.calendarActive) { active in
+            active = active && navigation.calendar?.id == calendar.id &&
+                navigation.flightReview == nil && !navigation.showingResolution &&
+                navigation.planningDestination == nil
+        }
     }
 }
 
@@ -78,6 +83,7 @@ struct LocationsNoRegion: View {
                 arrangement: .compact,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

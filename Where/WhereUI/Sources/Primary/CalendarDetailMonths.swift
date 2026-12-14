@@ -9,6 +9,7 @@ struct CalendarDetailMonths: View {
     let focusedRegion: Region?
     let forecasts: [LocationForecast]
     let focusedTarget: AccessibilityFocusState<CalendarPresentationState.Target?>.Binding
+    let onInspect: (CalendarDay) -> Void
     let onPlan: () -> Void
     @Environment(\.stylesheet) private var stylesheet
 
@@ -24,6 +25,9 @@ struct CalendarDetailMonths: View {
                 )
                 .id(target)
                 .accessibilityFocused(focusedTarget, equals: target)
+                .accessibilityAction(named: Text(.calendarInspectDays)) {
+                    onInspect(month.firstCalendarDay)
+                }
                 if month.id == estimateMonth?.id {
                     let target = CalendarPresentationState.Target.estimate(month.firstCalendarDay)
                     CalendarDetailEstimateTile(
@@ -82,6 +86,7 @@ private struct CalendarDetailEstimateTile: View {
                 initialMode: .detail,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

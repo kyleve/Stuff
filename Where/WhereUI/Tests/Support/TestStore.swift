@@ -9,6 +9,8 @@ struct PrimaryRegionSaveFailure: Error, Equatable {}
 /// Thrown by planned-stay writes when failure injection is enabled.
 struct PlannedStaySaveFailure: Error, Equatable {}
 
+struct EvidenceReadFailure: Error, Equatable {}
+
 /// Thrown by `TestStore.samples(in:)` when failure injection is enabled, so a
 /// year-report load can be forced to fail.
 struct SampleReadFailure: LocalizedError, Equatable {
@@ -80,6 +82,11 @@ actor TestStore: WhereStore {
     private var arrival: CheckedContinuation<Void, Never>?
 
     private var nextProfileReadGate: OperationGate?
+    private var nextEvidenceReadGate: OperationGate?
+    private var nextBlobReadGate: OperationGate?
+    private var shouldFailNextEvidenceRead = false
+    private var shouldFailNextBlobRead = false
+    private(set) var blobReadCount = 0
     private var nextRecordingDevicesReadGate: OperationGate?
 
     private var nextPlanningOperationGate: OperationGate?
@@ -120,6 +127,24 @@ actor TestStore: WhereStore {
     func gateNextProfileRead(with gate: OperationGate) {
         precondition(nextProfileReadGate == nil)
         nextProfileReadGate = gate
+    }
+
+    func gateNextEvidenceRead(with gate: OperationGate) {
+        precondition(nextEvidenceReadGate == nil)
+        nextEvidenceReadGate = gate
+    }
+
+    func gateNextBlobRead(with gate: OperationGate) {
+        precondition(nextBlobReadGate == nil)
+        nextBlobReadGate = gate
+    }
+
+    func failNextEvidenceRead() {
+        shouldFailNextEvidenceRead = true
+    }
+
+    func failNextBlobRead() {
+        shouldFailNextBlobRead = true
     }
 
     func failNextRecordingDeviceWrite() {
@@ -315,7 +340,16 @@ actor TestStore: WhereStore {
     }
 
     func evidence(in interval: DateInterval) async throws -> [Evidence] {
-        try await backing.evidence(in: interval)
+        let gate = nextEvidenceReadGate
+        nextEvidenceReadGate = nil
+        let fail = shouldFailNextEvidenceRead
+        shouldFailNextEvidenceRead = false
+        let records = try await backing.evidence(in: interval)
+        await gate?.suspend()
+        if fail {
+            throw EvidenceReadFailure()
+        }
+        return records
     }
 
     func evidence(withID id: UUID) async throws -> Evidence? {
@@ -327,7 +361,17 @@ actor TestStore: WhereStore {
     }
 
     func evidenceBlob(for id: UUID) async throws -> Data? {
-        try await backing.evidenceBlob(for: id)
+        blobReadCount += 1
+        let gate = nextBlobReadGate
+        nextBlobReadGate = nil
+        let fail = shouldFailNextBlobRead
+        shouldFailNextBlobRead = false
+        let bytes = try await backing.evidenceBlob(for: id)
+        await gate?.suspend()
+        if fail {
+            throw EvidenceReadFailure()
+        }
+        return bytes
     }
 
     func failNextPrimaryRegionsWrite() {

@@ -1,6 +1,6 @@
 # 02 — Inspect a day and open its saved items
 
-- Status: ready
+- Status: complete
 - Depends on: [01 — Broadway tooltip container](01-tooltip-container.md)
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-01, Q-04–07
 
@@ -248,10 +248,14 @@ The December 4 answers Q-01 and Q-04 settle touch intent and date ownership.
 The December 4 glass revision Q-06 sets the two Standard tint opacities. Flat follows its existing opaque theme contract.
 Sheet routing, focus traversal and gesture implementation are proposed means to those ends.
 
-- [ ] Verify grouped metadata and shared day facts.
-- [ ] Integrate the themed host, gestures, accessible inspection and attachment route.
-- [ ] Verify, review and publish with visual and runtime evidence.
+- [x] Verify grouped metadata and shared day facts.
+- [x] Integrate the themed host, gestures, accessible inspection and attachment route.
+- [x] Verify, review and publish with visual and runtime evidence.
 
-**Execution record and outcome.** Not started.
+**Execution record and outcome.** Implemented in [PR #656](https://github.com/kyleve/Stuff/pull/656) with the host from `ef14b0d2d`. A tap inspects a measured date. A long press starts tracking after 0.25 seconds. A normal swipe remains with the scroll view. Toolbar, tab and year changes cancel a pending inspection. The location cards continue updating under the tooltip. Only opening the attachment sheet invokes the normal covered-screen rule.
 
-**Resume point.** After 01, confirm the proven host API. Begin with the same-date metadata replacement test. Pass the verified date projection and action to [03](03-month-ranges.md).
+On December 14 the calendar, stylesheet, year report, grouped evidence and attachment checks passed on iPhone 17, iOS 27.2. A Broadway clipping failure in the combined run was fixed and rerun in [01](01-tooltip-container.md#recovery-and-progress). The 40-test rerun included same-year retry, stale item, changed bytes and background reactivation cases. Review added a guard to hide an old preview immediately if its saved date changes before a new read finishes.
+
+Recorded and checked the day and saved-items iPhone references in `CalendarInspectionSnapshotTests` and `CalendarAttachmentsViewSnapshotTests` with `./test --snapshots` and `--record never` after recording. Theme comparisons for both scales are in 03. These are synthetic fixtures. The hosted activation checks do not simulate a finger, a screen reader or a physical fold.
+
+**Resume point.** [03](03-month-ranges.md) can reuse the measured source, daily facts and date-scoped attachment route. Confirm the hold duration, VoiceOver focus and document gestures on hardware.

@@ -445,10 +445,50 @@ enum WhereFormat {
         ))
     }
 
-    static func calendarMonthAndYear(_ date: Date, calendar: Calendar) -> String {
+    static func calendarMonthAndYear(
+        _ date: Date,
+        calendar: Calendar,
+        abbreviated: Bool = false,
+    ) -> String {
         let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
-            .month(.wide).year()
+            .month(abbreviated ? .abbreviated : .wide).year()
         return date.formatted(format)
+    }
+
+    static func calendarInspectionDay(
+        _ day: CalendarDay,
+        calendar: Calendar,
+        abbreviated: Bool = false,
+    ) -> String {
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .weekday(abbreviated ? .abbreviated : .wide)
+            .month(abbreviated ? .abbreviated : .wide).day()
+        return day.startOfDay(in: calendar).formatted(format)
+    }
+
+    static func calendarInspectionRange(_ days: ClosedRange<CalendarDay>) -> String {
+        let first = days.lowerBound.day.formatted()
+        guard days.lowerBound != days.upperBound else { return first }
+        return String(localized: .calendarTooltipPeriod(first, days.upperBound.day.formatted()))
+    }
+
+    static func calendarAttachmentAction(count: Int) -> String {
+        String(localized: .calendarTooltipAttachments(count.formatted()))
+    }
+
+    static func calendarFlightTime(_ instant: Date, calendar: Calendar) -> String {
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day().hour().minute()
+        return instant.formatted(format)
+    }
+
+    static func calendarFlightPeriod(_ period: DateInterval, calendar: Calendar) -> String {
+        let start = calendarFlightTime(period.start, calendar: calendar)
+        guard period.start != period.end else { return start }
+        let time = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).hour().minute()
+        let end = calendar.isDate(period.start, inSameDayAs: period.end)
+            ? period.end.formatted(time) : calendarFlightTime(period.end, calendar: calendar)
+        return String(localized: .calendarTooltipPeriod(start, end))
     }
 
     static func calendarDateRange(
@@ -551,8 +591,29 @@ enum WhereFormat {
         String(localized: .timelinePlannedRowAccessibility(region, range, dayCount(days)))
     }
 
-    static func evidenceRowAccessibility(kind: EvidenceKind, date: Date) -> String {
-        let day = date.formatted(.dateTime.month(.wide).day().year())
+    static func evidenceCapture(
+        _ date: Date,
+        style: Date.FormatStyle.DateStyle,
+        calendar: Calendar?,
+    ) -> String {
+        guard let calendar else { return date.formatted(date: style, time: .shortened) }
+        return date.formatted(Date.FormatStyle(
+            date: style,
+            time: .shortened,
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+        ))
+    }
+
+    static func evidenceRowAccessibility(
+        kind: EvidenceKind,
+        date: Date,
+        calendar: Calendar?,
+    ) -> String {
+        let format = calendar.map {
+            Date.FormatStyle(calendar: $0, timeZone: $0.timeZone)
+        } ?? .dateTime
+        let day = date.formatted(format.month(.wide).day().year())
         return String(localized: .evidenceRowAccessibility(kind.displayName, day))
     }
 

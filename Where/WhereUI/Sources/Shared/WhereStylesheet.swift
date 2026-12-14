@@ -26,6 +26,7 @@ struct WhereStylesheet: BStylesheet {
     var flightStatus = FlightStatusStyle()
     var flightReviewPoint = FlightReviewPointStyle()
     var calendar = CalendarStyle.standard
+    var tooltip = BTooltipStyle()
     var appIcon = AppIconStyle.standard
     var timeline = TimelineStyle.standard
     var regionMap = RegionMapStyle.standard
@@ -51,9 +52,12 @@ struct WhereStylesheet: BStylesheet {
     var developerOverlay = DeveloperOverlayStyle.standard
     var deviceLayoutLab = DeviceLayoutLabStyle()
 
-    init() {}
+    init() {
+        tooltip.fill = .frosted(tint: Color(uiColor: .systemBackground), opacity: 0.1)
+    }
 
     init(context: SlicingContext) throws {
+        self.init()
         // Start from the fixed scale (property defaults), then adjust the slice
         // of tokens that should react to the current traits. Everything else
         // stays constant, so a default/system context reproduces `default`.
@@ -125,6 +129,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Transparency flattens the cards: drop the decorative rim-glow
         // layer (the translucent halo) on both card variants.
         if traits.accessibility.isReduceTransparencyEnabled {
+            tooltip.fill = .frosted(tint: Color(uiColor: .systemBackground), opacity: 0.8)
             onboarding.usesOpaqueSurfaces = true
             onboarding.showsArtwork = false
             onboarding.footer.backgroundOpacity = 1
@@ -138,6 +143,8 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            tooltip.outline = .primary.opacity(0.6)
+            tooltip.outlineWidth = 1.5
             regionPicker.backgroundDarkening = 0.25
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
@@ -147,6 +154,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
+            tooltip.reduceMotion = true
             regionPicker.selectionAnimation = nil
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade

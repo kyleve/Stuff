@@ -126,6 +126,7 @@ struct LocationsView: View {
             }
         }
         .visitedRegionsBackground(report)
+        .modifier(CalendarAttachmentPresenter(report: report, owner: navigation.calendar?.id))
         .sheet(item: $navigation.flightReview) { review in
             LocationsFlightReviewSheet(review: review, report: report) {
                 navigation.flightReview = nil
@@ -533,6 +534,7 @@ private struct ResolveIssueCountBadge: View {
                         world: world,
                     ) {
                         LocationsView(report: state.report)
+                            .whereTooltipContainer()
                     },
                     WhereFlyoverData.hostedVariant(
                         id: "empty",
@@ -540,6 +542,7 @@ private struct ResolveIssueCountBadge: View {
                         world: world,
                     ) {
                         LocationsView(report: PreviewSupport.emptyYearReportModel())
+                            .whereTooltipContainer()
                     },
                 ],
                 reset: state.reset,

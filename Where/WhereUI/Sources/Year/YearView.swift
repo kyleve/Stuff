@@ -44,6 +44,9 @@ struct YearView: View {
                             scrollRole: ScrollRole.calendar,
                             planningDestination: $planningDestination,
                         )
+                        .transformEnvironment(\.calendarActive) { active in
+                            active = active && mode == .calendar && planningDestination == nil
+                        }
                     case .timeline:
                         PresenceTimelineList(
                             report: report,
@@ -67,6 +70,7 @@ struct YearView: View {
             }
         }
         .visitedRegionsBackground(report)
+        .modifier(CalendarAttachmentPresenter(report: report, owner: mode))
         .modifier(PlanningPresentation(report: report, destination: $planningDestination))
     }
 }
@@ -171,6 +175,7 @@ private struct YearModeButton: View {
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
                 YearView(report: PreviewSupport.loadedYearReportModel())
+                    .whereTooltipContainer()
             }
             whereSnapshot(
                 name: "ModePicker",
@@ -190,6 +195,7 @@ private struct YearModeButton: View {
                 let report = PreviewSupport.loadedYearReportModel()
                 let _ = report.preferences.setCalendarOverview(true, forKey: .year)
                 YearView(report: report)
+                    .whereTooltipContainer()
             }
         }
     }
@@ -200,6 +206,7 @@ private struct YearModeButton: View {
 
     #Preview("Empty") {
         YearView(report: PreviewSupport.emptyYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif
@@ -220,6 +227,7 @@ private struct YearModeButton: View {
                         world: world,
                     ) {
                         YearView(report: world.report, initialMode: .calendar)
+                            .whereTooltipContainer()
                     },
                     WhereFlyoverData.hostedVariant(
                         id: "timeline",
@@ -227,6 +235,7 @@ private struct YearModeButton: View {
                         world: world,
                     ) {
                         YearView(report: world.report, initialMode: .timeline)
+                            .whereTooltipContainer()
                     },
                 ],
             )

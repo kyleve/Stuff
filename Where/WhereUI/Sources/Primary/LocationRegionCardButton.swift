@@ -95,6 +95,7 @@ struct LocationRegionCardButton: View {
 #if DEBUG
     #Preview("Region card selection") {
         LocationsView(report: PreviewSupport.loadedYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif

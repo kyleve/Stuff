@@ -208,6 +208,7 @@ private struct LocationsElsewhereMessage: View {
 #if DEBUG
     #Preview("Locations loading and cards") {
         LocationsView(report: PreviewSupport.loadedYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif

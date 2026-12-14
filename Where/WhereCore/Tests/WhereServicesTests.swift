@@ -668,6 +668,44 @@ struct WhereServicesTests {
         )
     }
 
+    @Test func detailRejectsRemoteChangeBetweenMetadataAndFileReads() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let local = SwiftDataStore(modelContainer: container)
+        let remote = SwiftDataStore(modelContainer: container)
+        let item = Evidence(
+            kind: .document,
+            capturedAt: WhereCoreTestSupport.iso("2026-10-14T23:30:00-07:00"),
+            contentType: .plainText,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        let moved = Evidence(
+            id: item.id,
+            kind: .document,
+            capturedAt: WhereCoreTestSupport.iso("2026-10-15T01:00:00-07:00"),
+            contentType: .plainText,
+            addedByDeviceID: CurrentRecordingDevice.preview.id,
+        )
+        try await local.perform { try await local.write(evidence: item, blob: nil) }
+        let intercepted = ToggleFailingStore(backing: local, afterReadingEvidence: {
+            try await remote.perform { try await remote.write(
+                evidence: moved,
+                blob: Data("new".utf8),
+            ) }
+        })
+        let services = WhereServices.forTesting(
+            store: intercepted,
+            locationSource: ScriptedLocationSource(),
+            aggregator: Self.makeAggregator(),
+        )
+        let day = CalendarDay(year: 2026, month: 10, day: 14)
+        await #expect(throws: RecordingPersistenceError.dataGenerationChanged) {
+            try await services.evidence.detail(for: item.id, on: day)
+        }
+        #expect(try await services.evidence.detail(for: item.id, on: day) == nil)
+        #expect(try await services.evidence.detail(for: item.id, on: day.adding(days: 1))?
+            .evidence == moved)
+    }
+
     @Test func evidenceRoundTripsViaJournal() async throws {
         let (services, _, _) = try Self.makeServices()
         let evidence = Evidence(
@@ -1854,16 +1892,19 @@ private actor ToggleFailingStore: WhereStore {
     private let backing: SwiftDataStore
     private let failCorrections: Bool
     private let afterReadingRevisions: (@Sendable () async throws -> Void)?
+    private var afterReadingEvidence: (@Sendable () async throws -> Void)?
     private var shouldFail = false
 
     init(
         backing: SwiftDataStore,
         failCorrections: Bool = false,
         afterReadingRevisions: (@Sendable () async throws -> Void)? = nil,
+        afterReadingEvidence: (@Sendable () async throws -> Void)? = nil,
     ) {
         self.backing = backing
         self.failCorrections = failCorrections
         self.afterReadingRevisions = afterReadingRevisions
+        self.afterReadingEvidence = afterReadingEvidence
     }
 
     func setShouldFail(_ value: Bool) {
@@ -2006,7 +2047,11 @@ private actor ToggleFailingStore: WhereStore {
     }
 
     func evidence(withID id: UUID) async throws -> Evidence? {
-        try await backing.evidence(withID: id)
+        let item = try await backing.evidence(withID: id)
+        let action = afterReadingEvidence
+        afterReadingEvidence = nil
+        try await action?()
+        return item
     }
 
     func allEvidence() async throws -> [Evidence] {

@@ -50,6 +50,7 @@ private struct CalendarRejectionOutline: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

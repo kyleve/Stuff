@@ -117,6 +117,7 @@ struct LocationsCardsView: View {
 #if DEBUG
     #Preview {
         LocationsView(report: PreviewSupport.loadedYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif

@@ -11,7 +11,6 @@ import WherePresentation
 /// `EvidenceDetailModel` (they live separately from the metadata). Pushed from
 /// the evidence list.
 struct EvidenceDetailView: View {
-    @Environment(\.stylesheet) private var stylesheet
     @State private var model: EvidenceDetailModel
 
     init(evidence: Evidence, report: YearReportModel) {
@@ -30,14 +29,8 @@ struct EvidenceDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: stylesheet.spacing.xxLarge) {
-                EvidenceDetailHeader(evidence: model.evidence)
-                EvidenceAttachmentPreview(
-                    state: model.blobState,
-                    contentType: model.evidence.contentType,
-                )
-            }
-            .padding()
+            EvidenceDetailContent(evidence: model.evidence, state: model.blobState, calendar: nil)
+                .padding()
         }
         .navigationTitle(model.evidence.kind.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -52,16 +45,36 @@ struct EvidenceDetailView: View {
     }
 }
 
+/// The calendar passes a verified pair directly. Only Settings runs the separate blob loader.
+struct EvidenceDetailContent: View {
+    let evidence: Evidence
+    let state: EvidenceDetailModel.BlobState
+    let calendar: Calendar?
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: stylesheet.spacing.xxLarge) {
+            EvidenceDetailHeader(evidence: evidence, calendar: calendar)
+            EvidenceAttachmentPreview(state: state, contentType: evidence.contentType)
+        }
+    }
+}
+
 private struct EvidenceDetailHeader: View {
     let evidence: Evidence
+    let calendar: Calendar?
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
         VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
             Label(evidence.kind.displayName, systemSymbol: evidence.kind.symbol)
                 .font(.title3.weight(.semibold))
-            Text(evidence.capturedAt.formatted(date: .complete, time: .shortened))
-                .foregroundStyle(.secondary)
+            Text(WhereFormat.evidenceCapture(
+                evidence.capturedAt,
+                style: .complete,
+                calendar: calendar,
+            ))
+            .foregroundStyle(.secondary)
             if let region = evidence.region {
                 Label(region.localizedName, systemSymbol: .mappinAndEllipse)
                     .foregroundStyle(.secondary)

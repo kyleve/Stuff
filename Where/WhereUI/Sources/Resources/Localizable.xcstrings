@@ -316,6 +316,18 @@
         }
       }
     },
+    "calendar.inspectDays" : {
+      "comment" : "VoiceOver action to inspect the individual days in a calendar month.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Inspect days"
+          }
+        }
+      }
+    },
     "calendar.month.combination.accessibility" : {
       "comment" : "Accessibility value component for the number of days shared by one exact combination of regions. The first argument is a localized day count; the second is a localized region list.",
       "extractionState" : "manual",
@@ -515,6 +527,149 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Calendar · %@"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.allRegions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flights and attachments cover all regions."
+          }
+        }
+      }
+    },
+    "calendar.tooltip.attachments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View attachments (%@)"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No locations shown"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.emptyRegion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activity shown for %@"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some details may be out of date."
+          }
+        }
+      }
+    },
+    "calendar.tooltip.nextDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next day"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments include notes."
+          }
+        }
+      }
+    },
+    "calendar.tooltip.observed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Observed flight times"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.period" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.previousDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous day"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.showMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show month"
+          }
+        }
+      }
+    },
+    "calendar.tooltip.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No visible plans reach this future month."
           }
         }
       }
@@ -3328,6 +3483,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Add evidence"
+          }
+        }
+      }
+    },
+    "evidence.day.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved items for this day"
+          }
+        }
+      }
+    },
+    "evidence.day.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is no longer available for this day."
           }
         }
       }

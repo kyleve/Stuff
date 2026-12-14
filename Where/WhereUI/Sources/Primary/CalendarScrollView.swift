@@ -12,9 +12,11 @@ struct CalendarScrollView: View {
     let showsEstimateCard: Bool
     let presentation: CalendarPresentationState
     let zoom: CalendarZoomTransitionState
+    let inspection: CalendarInspection
     let position: Binding<ScrollPosition>
     let focusedTarget: AccessibilityFocusState<Target?>.Binding
     @Binding var scrollOffset: CGPoint
+    let onReveal: (CalendarDay) -> Void
     let onExpand: (Target) -> Void
     let onPinch: (CGFloat, Target?) -> Void
     let onPlan: () -> Void
@@ -23,6 +25,7 @@ struct CalendarScrollView: View {
     let finishZoom: (CalendarZoomTransitionState.ID) -> Void
 
     @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.calendarActive) private var calendarActive
 
     var body: some View {
         let availableMonths = CalendarModel.visibleMonths(
@@ -35,6 +38,7 @@ struct CalendarScrollView: View {
             .isEmpty
             ? currentMonth : nil
         let overview = presentation.mode == .overview
+        let canInspectDays = calendarActive && !overview && zoom.phase == nil
 
         ScrollView {
             Group {
@@ -57,12 +61,22 @@ struct CalendarScrollView: View {
                         focusedRegion: focusedRegion,
                         forecasts: forecasts,
                         focusedTarget: focusedTarget,
+                        onInspect: { month in
+                            if let day = inspection.firstDayToInspect(in: month) {
+                                onReveal(day)
+                            }
+                        },
                         onPlan: onPlan,
                     )
                 }
             }
             .padding()
             .whereContentRoot()
+            .overlayPreferenceValue(CalendarDayFrames.self) { anchors in
+                if !overview {
+                    CalendarDayMeasurement(anchors: anchors, inspection: inspection)
+                }
+            }
             // Keep the content origin at the full scroll width so zoom measurements
             // retain the centered column's horizontal offset.
             .transformAnchorPreference(
@@ -84,9 +98,27 @@ struct CalendarScrollView: View {
         } action: { _, value in
             scrollOffset = value
         }
-        .simultaneousGesture(MagnifyGesture().onEnded { value in
-            onPinch(value.magnification, target(at: value.startAnchor))
-        })
+        .onScrollPhaseChange { _, phase in
+            // A programmatic reveal for VoiceOver must survive its own scroll.
+            if phase == .interacting || phase == .decelerating {
+                inspection.dismiss()
+            }
+        }
+        .gesture(CalendarInspectionGesture(
+            kind: .tap,
+            inspection: inspection,
+            enabled: canInspectDays,
+        ))
+        .gesture(CalendarInspectionGesture(
+            kind: .hold,
+            inspection: inspection,
+            enabled: canInspectDays,
+        ))
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { _ in inspection.dismiss() }
+            .onEnded { value in
+                onPinch(value.magnification, target(at: value.startAnchor))
+            })
         .sensoryFeedback(.impact(weight: .light), trigger: presentation.rejectionTrigger)
         .onChange(of: presentation.rejectionTrigger) {
             AccessibilityNotification.Announcement(String(localized: .calendarMonthUnavailable))
@@ -119,10 +151,22 @@ struct CalendarScrollView: View {
                 mode: overview ? .overview : .detail,
                 scrollOffset: scrollOffset,
                 zoom: zoom,
+                inspection: inspection,
+                presentation: presentation,
                 canReveal: canReveal,
                 onPresentationReady: onPresentationReady,
             )
         }
+        .overlay { CalendarInspectionHighlight(inspection: inspection) }
+        .modifier(CalendarInspectionTooltip(
+            inspection: inspection,
+            months: months,
+            report: report,
+            focusedRegion: focusedRegion,
+            presentation: presentation,
+            onExpand: onExpand,
+            onReveal: onReveal,
+        ))
         .allowsHitTesting(zoom.phase == nil)
         .accessibilityHidden(zoom.phase != nil)
         .overlay {
@@ -176,6 +220,8 @@ private struct CalendarZoomMeasurement: View {
     let mode: CalendarPresentationState.Mode
     let scrollOffset: CGPoint
     let zoom: CalendarZoomTransitionState
+    let inspection: CalendarInspection
+    let presentation: CalendarPresentationState
     let canReveal: Bool
     let onPresentationReady: (() -> Void)?
 
@@ -189,7 +235,9 @@ private struct CalendarZoomMeasurement: View {
                     scrollOffset: scrollOffset,
                 )
             } action: { value in
+                guard mode == presentation.mode else { return }
                 zoom.updateMeasurement(value)
+                inspection.updateLayout(value)
             }
             .onGeometryChange(for: Bool.self) { proxy in
                 canReveal && proxy.size.width > 0 && proxy.size.height > 0
@@ -226,6 +274,7 @@ struct CalendarZoomOverlay<TileContent: View>: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

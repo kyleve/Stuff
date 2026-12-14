@@ -6,6 +6,12 @@ import WherePresentation
 /// One evidence row: kind glyph, kind name, capture date, and a note snippet.
 struct EvidenceRow: View {
     let evidence: Evidence
+    let calendar: Calendar?
+
+    init(evidence: Evidence, calendar: Calendar? = nil) {
+        self.evidence = evidence
+        self.calendar = calendar
+    }
 
     @Environment(\.stylesheet) private var stylesheet
 
@@ -18,9 +24,13 @@ struct EvidenceRow: View {
             VStack(alignment: .leading, spacing: stylesheet.spacing.xxSmall) {
                 Text(evidence.kind.displayName)
                     .font(.headline)
-                Text(evidence.capturedAt.formatted(date: .abbreviated, time: .shortened))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(WhereFormat.evidenceCapture(
+                    evidence.capturedAt,
+                    style: .abbreviated,
+                    calendar: calendar,
+                ))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 if let note = evidence.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote)
@@ -32,7 +42,11 @@ struct EvidenceRow: View {
         .padding(.vertical, stylesheet.spacing.xxSmall)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            WhereFormat.evidenceRowAccessibility(kind: evidence.kind, date: evidence.capturedAt),
+            WhereFormat.evidenceRowAccessibility(
+                kind: evidence.kind,
+                date: evidence.capturedAt,
+                calendar: calendar,
+            ),
         )
         // Log View Mode: reveal an inspect badge that opens this archive's
         // evidence-scope events. A no-op in release.

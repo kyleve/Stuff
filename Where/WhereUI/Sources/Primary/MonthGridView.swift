@@ -103,26 +103,21 @@ struct MonthGridView: View {
     private func bandGeometry(at index: Int) -> DayBandGeometry {
         let days = month.days
         let day = days[index]
-        let regions = displayedRegions(for: day)
+        let current = presence(for: day)
+        let regions = current.regions
         guard !regions.isEmpty else { return .none }
 
-        let regionSet = Set(regions)
-        let projected = memberships(for: day)
         let column = (month.leadingBlankCount + index) % month.weekdayCount
         let isRowStart = column == 0
         let isRowEnd = column == month.weekdayCount - 1
-        let joinsLeft = index > 0
-            && Set(displayedRegions(for: days[index - 1])) == regionSet
-            && memberships(for: days[index - 1]) == projected
-        let joinsRight = index < days.count - 1
-            && Set(displayedRegions(for: days[index + 1])) == regionSet
-            && memberships(for: days[index + 1]) == projected
+        let joinsLeft = index > 0 && presence(for: days[index - 1]) == current
+        let joinsRight = index < days.count - 1 && presence(for: days[index + 1]) == current
 
         let band = calendar.regionBand
         let halfGap = calendar.month.gridSpacing / 2
         return DayBandGeometry(
             regions: regions,
-            memberships: projected,
+            memberships: current.memberships,
             column: column,
             leadingRadius: joinsLeft ? (isRowStart ? band.continuationRadius : 0) : band
                 .cornerRadius,
@@ -133,23 +128,16 @@ struct MonthGridView: View {
         )
     }
 
-    private func displayedRegions(for day: CalendarDayCell) -> [Region] {
-        Region.inCanonicalOrder(Set(day.regions).union(memberships(for: day).keys))
+    private func memberships(for day: CalendarDayCell) -> [Region: PlanningDayPresence.Membership] {
+        presence(for: day).memberships
     }
 
-    private func memberships(for day: CalendarDayCell) -> [Region: PlanningDayPresence.Membership] {
-        let key = CalendarDay(from: day.date, in: dateCalendar)
-        guard let presence = plannedPresence(key) else { return [:] }
-        var regions = presence.possibleRegions
-        if let home = presence.homeAssumption {
-            regions.insert(home.region)
-        }
-        if let focusedRegion {
-            regions = regions.intersection([focusedRegion])
-        }
-        return Dictionary(uniqueKeysWithValues: regions.compactMap { region in
-            presence.membership(in: region).map { (region, $0) }
-        })
+    private func presence(for day: CalendarDayCell) -> CalendarDayPresence {
+        CalendarDayPresence(
+            cell: day,
+            planned: plannedPresence(CalendarDay(from: day.date, in: dateCalendar)),
+            focusedRegion: focusedRegion,
+        )
     }
 }
 
@@ -305,6 +293,8 @@ private struct CalendarMonthTallyLabel: View {
 
 #if DEBUG
     #Preview {
-        CalendarContentView(report: PreviewSupport.loadedYearReportModel()).whereBroadwayRoot()
+        CalendarContentView(report: PreviewSupport.loadedYearReportModel())
+            .whereTooltipContainer()
+            .whereBroadwayRoot()
     }
 #endif

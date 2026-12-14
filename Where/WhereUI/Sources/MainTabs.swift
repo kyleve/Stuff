@@ -88,6 +88,10 @@ struct MainTabs: View {
                     initialRegion: previewConfiguration.region,
                     openElsewhere: { selection.selected = .elsewhere },
                 )
+                .environment(
+                    \.calendarActive,
+                    selection.selected == .locations && welcomePresentation == nil,
+                )
                 .reportingDeveloperTabBarInset()
             }
 
@@ -104,6 +108,10 @@ struct MainTabs: View {
 
             Tab(String(localized: .tabYear), systemSymbol: .calendar, value: TabID.year) {
                 YearView(report: report, initialMode: previewConfiguration.yearMode)
+                    .environment(
+                        \.calendarActive,
+                        selection.selected == .year && welcomePresentation == nil,
+                    )
                     .reportingDeveloperTabBarInset()
             }
 
@@ -125,6 +133,7 @@ struct MainTabs: View {
                 ((!isInDemoMode && updates?.needsAttention == true) ? 1 : 0))
         }
         .bScrollRestorationScope()
+        .whereTooltipContainer()
         .accessibilityHidden(welcomePresentation != nil)
         .onChange(of: report.hasElsewhere, initial: true) { _, hasElsewhere in
             selection.reconcile(hasElsewhere: hasElsewhere)

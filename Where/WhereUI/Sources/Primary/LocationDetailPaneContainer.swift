@@ -79,6 +79,7 @@ private struct LocationsPaneCalendar: View {
         let navigation = LocationsView.Navigation(report: report)
         let _ = navigation.select(region: .california)
         LocationDetailPaneContainer(report: report, navigation: navigation)
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif
