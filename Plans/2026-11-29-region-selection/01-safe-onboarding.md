@@ -48,7 +48,7 @@ A’s explicit Replace skips the picker and restores the archive’s choices. If
 - Check A’s recording recommendation on B with a recent, stale or removed profile. Exercise recording-only setup, rejoin, demo, headless launch and lockout. Keep the existing confirmation and permission boundaries. [Recommendation](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift)
 - Restore a synthetic archive once on A. Interrupt it immediately after commit and verify recovery. Try B on the same account after A’s upload, then relaunch both. Reserve overlapping Backup Merge tests for [phase 04](04-backup-merge.md).
 
-Use focused tests for delivery order and matching signed Development builds with disposable history for the [rollout rehearsal](https://github.com/kyleve/Stuff/pull/718). The fuzzer can follow. [Picker tests](../../Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift) · [Onboarding tests](../../Where/WhereUI/Tests/OnboardingFlowModelTests.swift) · [Launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) · [Store tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
+Use focused tests for delivery order and matching signed Development builds with disposable history for the [rollout rehearsal](../2026-11-29-where-sync-rollout/01-two-phone-trial.md). The fuzzer can follow. [Picker tests](../../Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift) · [Onboarding tests](../../Where/WhereUI/Tests/OnboardingFlowModelTests.swift) · [Launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) · [Store tests](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift)
 
 ## Refinement trigger and resume point
 

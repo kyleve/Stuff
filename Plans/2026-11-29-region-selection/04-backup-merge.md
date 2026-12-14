@@ -4,7 +4,7 @@
 
 Imagine merging last month’s backup into your phone. The archive says you spent Friday in Ontario. You have since corrected Friday to New York and removed Ontario from your primary list. You want the missing history in the archive, but you also want those later decisions to survive.
 
-With **Merge**, Where should import compatible changes and flag any day where it had to keep the phone’s version. Importing the same file again should leave user records alone. **Replace** deliberately starts a new generation of history from the archive. The [first rollout](https://github.com/kyleve/Stuff/pull/718) uses only Replace on a fresh local installation, so Merge can wait.
+With **Merge**, Where should import compatible changes and flag any day where it had to keep the phone’s version. Importing the same file again should leave user records alone. **Replace** deliberately starts a new generation of history from the archive. The [first rollout](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) uses only Replace on a fresh local installation, so Merge can wait.
 
 ## Why a region can disappear during Merge
 

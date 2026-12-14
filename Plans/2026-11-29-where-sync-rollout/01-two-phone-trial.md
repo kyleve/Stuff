@@ -1,6 +1,6 @@
 # 01. Restore on A, then join from B
 
-**Status** `blocked` for personal history · **Depends on** [onboarding phases 00 and 01](https://github.com/kyleve/Stuff/pull/627) · [Rollout scope](README.md#scope-and-decisions)
+**Status** `blocked` for personal history · **Depends on** [onboarding phases 00 and 01](../2026-11-29-region-selection/README.md#before-connecting-b-to-personal-history) · [Rollout scope](README.md#scope-and-decisions)
 
 Only phone A has your Where history. Where has only run locally, so there’s no second history to reconcile. Restore the backup once, on A. When A has uploaded the restored history, B can join the same account without choosing regions again.
 
@@ -46,7 +46,7 @@ If data disappears or an incompatible installation can still open history, pause
 
 ## Progress and resume point
 
-Start with [phase 00](https://github.com/kyleve/Stuff/pull/627). The [setup fix](https://linear.app/kve/issue/STU-356) and a signed rehearsal are still pending. Record the build, account environment, observed results and any missing evidence for each run.
+Start with [phase 00](../2026-11-29-region-selection/00-verify-setup-decision.md). The [setup fix](https://linear.app/kve/issue/STU-356) and a signed rehearsal are still pending. Record the build, account environment, observed results and any missing evidence for each run.
 
 - [ ] Verify the two onboarding changes on disposable data.
 - [ ] Once authorized, verify the personal backup, restore A and confirm the upload.

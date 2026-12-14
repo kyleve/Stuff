@@ -2,9 +2,9 @@
 
 **Status** `outline` · Independent of region setup and journal edits · [US-04 · R-11](README.md#stories-and-requirements) · [STU-359](https://linear.app/kve/issue/STU-359)
 
-Phone B opens a trip due to end March 10. Phone A extends it to March 12. The change reaches B while the editor is still open. Today pressing Save on B can put March 10 back, even if the person simply opened the trip to look at it.
+Phone B opens a trip due to end March 10 and changes the destination. Phone A extends the trip to March 12. If the extension reaches B before Save, Where detects that the original trip has changed and rejects the save. That protects March 12, but B cannot save the new destination from that draft.
 
-The editor copies the destination, arrival and departure into a draft. It enables Save for any valid draft. The coordinator checks that the trip still exists and then writes **all three** values as a newer revision. The current tests already cover separate trips and a deletion that has reached the editor. [Editor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) · [Coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) · [Revision ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift)
+The [editor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) also enables Save for an unchanged valid draft. If the original trip still matches, the [coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) can write a redundant revision. When the phones save offline, neither sees the other’s edit in time to reject it.
 
 ## If the other edit has reached this phone
 
@@ -15,6 +15,8 @@ Compare the final draft with the original. In the example, leaving the draft alo
 Read the current revision in the expected generation before committing. If the requested value is already there, keep its author and treat the edit as saved. If the same field has changed to a third value, ask for review. A deleted trip stays deleted. An old draft loses permission to write on account or generation change. Home and other trips have their own identities.
 
 Run the coordinator’s date checks on the **combined** result. A new arrival from A might be after B’s proposed departure, even though each edit looked valid on its own. Keep the draft available for correction. Reuse existing revision selection, deletion via a nil value and the saved `changedByDeviceID` to attribute a successful change. [Stay record](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift) · [Forecasting contracts](../../Where/WhereCore/Sources/Forecasting/AGENTS.md)
+
+Keep the [linked travel day preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) accurate. Moving a departure can also move the next stay’s arrival. Recheck the affected neighbors against the preview before saving the confirmed changes together. If a neighbor has changed in a way that alters the proposed move, do not apply the move without confirmation. Leave any stay the person excluded untouched.
 
 ## If both phones saved offline
 
@@ -29,6 +31,8 @@ An invalid combined date range needs a decision before shipping (Q-12). In the o
 ## How to verify the change
 
 **Through the editor.** Reproduce March 10 and March 12. Count raw revisions after an unchanged Save, then check the effective dates after changing only the destination. Retry after losing the acknowledgement. Also exercise a same-field disagreement, a compatible date change, an invalid combined range and deletion or generation rotation before Save. A failed write should leave the prior trip intact and the draft available.
+
+**Linked dates.** Move the departure and confirm the next arrival moves with it. Repeat with the next stay excluded. Then change the next stay on A before B saves and verify B cannot silently apply a different move or commit only part of the preview.
 
 **Through sync.** Deliver independent offline changes in opposite orders, repeat deliveries and reopen both stores. Both should show every compatible edit. Also deliver an older change after deletion and check the trip stays deleted.
 

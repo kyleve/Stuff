@@ -1,6 +1,6 @@
 # Set up a second phone without changing saved regions
 
-Where has only run locally on phone A. The Development iCloud account has no Where data. We can start from one verified backup, restore it once on a fresh A and let B join the history A uploads.
+The [first rollout](../2026-11-29-where-sync-rollout/README.md) starts with one local history on phone A and an empty Development iCloud account. Restore one verified backup on a fresh A and let B join the history A uploads.
 
 Suppose the backup contains New York and Ontario. Today a fresh B opens an empty picker and requires a selection. If you pick just New York and Ontario arrives before Finish, the save can delete Ontario on both phones. Turning recording off on B leaves that write in place.
 
@@ -10,11 +10,13 @@ For this rollout, **skip region setup when B finds saved choices**. B still need
 
 On December 12, 2026 the owner confirmed the local-only starting point and chose the simpler rollout. [Phase 00](00-verify-setup-decision.md) is ready to establish which import belongs to Where. Use that evidence to refine [phase 01](01-safe-onboarding.md), the only other change needed here before the first personal trial. The remaining phases are outlines for later editing. Implementation and installation await a separate request.
 
+The December 14 stack update connected this plan to the [merged rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md). It also accounts for [linked travel days](https://github.com/kyleve/Stuff/pull/717) in [phase 05](05-planned-stay-edits.md). The first two phases still define the scope of setup.
+
 ## Backlog and delivery order
 
 ### Before connecting B to personal history
 
-The [rollout checklist](https://github.com/kyleve/Stuff/pull/718) owns the device trial. Before deleting the only installation with history, let pending GPS fixes save, keep the original export outside the app and test a restore from a copy in an isolated local-only store. Reopen it and check the saved history.
+The [rollout checklist](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) owns the device trial. Before deleting the only installation with history, let pending GPS fixes save, keep the original export outside the app and test a restore from a copy in an isolated local-only store. Reopen it and check the saved history.
 
 Use [onboarding Replace](../2026-11-20-where-device-attribution/01-location-provenance.md#recovery) once on a fresh, local-only A. Check the restored history and confirm that recording is On with Always location access. That lets A publish the account version. Install the matching CloudKit-enabled Development build over A’s existing installation so it keeps the same App Group store. Verify the upload before starting B on the same iCloud account. B never imports the ZIP and can leave recording off.
 
