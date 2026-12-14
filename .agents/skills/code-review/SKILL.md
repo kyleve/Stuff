@@ -13,7 +13,10 @@ Implementation tasks include correcting supported findings within their scope.
 
 - Record base/head revisions and uncommitted changes. A stack slice uses its parent as the base.
 - Review the complete diff and affected callers against the request and applicable module contracts. Report any unreviewed scope.
-- Before probing failures in new history, retries, or a second state owner, ask which supported scenario fails if the existing owner keeps only the current value or makes a single attempt. Prefer the simpler design when it meets the behavior and compatibility requirements.
+- Before probing failure paths, ask what you could remove without losing a guarantee. Which supported scenario requires the extra state, repeated validation, or recovery step?
+  For example, could the existing owner keep only the current value, make a single attempt, or check a prerequisite when it commits the change?
+  In Swift, consider whether [a type or an operation’s lifetime](../../../.agents/references/swift-conventions.md#modeling-state) could rule out the failure.
+  Even when tests pass, flag unnecessary complexity if you can show how a simpler design preserves behavior and compatibility.
 - Trace the ordinary path from a caller to its result. Check that names and comments describe what the caller can read or change. Use the [ordinary-path examples](references/repository-checks.md#ordinary-path) when reviewing enum decisions or display text.
 - Check explanations beside changed code against the behavior that motivates them. If a maintainer could remove a necessary check because its purpose is obscure, identify the case it protects. Apply the [writing guidance](../../../AGENTS.md#writing).
 - For changed contracts, identify the owning rule and actual guard or coverage gap. Use relevant sections of [repository checks](references/repository-checks.md) for known failure mechanisms.
