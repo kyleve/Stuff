@@ -77,6 +77,42 @@ struct CalendarContentViewTests {
         }
     }
 
+    @Test func openDayRefreshesItsCountAndPresentsTheLatestItems() async throws {
+        let fixture = CalendarInspectionFixture()
+        let report = fixture.report
+        let day = fixture.day
+        let items = try #require(report.evidenceByDay[day])
+        report.setEvidenceByDay([day: Array(items.prefix(1))])
+        let inspection = CalendarInspection(initialSelection: day)
+        let host = UIHostingController(rootView: NavigationStack {
+            CalendarContentView(report: report, showsEstimateCard: false, inspection: inspection)
+        }
+        .whereTooltipContainer()
+        .whereBroadwayRoot())
+        try await show(host) { host in
+            try await waitForCalendar("single item") {
+                element(WhereFormat.calendarAttachmentAction(count: 1), in: host.view) != nil
+            }
+            // The badge stays the same, but the action must open a list instead of one item.
+            report.setEvidenceByDay([day: items])
+            let label = WhereFormat.calendarAttachmentAction(count: 2)
+            try await waitForCalendar("second item") { element(label, in: host.view) != nil }
+            try activate(#require(element(label, in: host.view)))
+            try await waitForCalendar("both saved items") {
+                guard let sheet = host.presentedViewController?.view else { return false }
+                return inspection.target == nil && items.allSatisfy { item in
+                    let row = WhereFormat.evidenceRowAccessibility(
+                        kind: item.kind,
+                        date: item.capturedAt,
+                        calendar: report.services.evidence.calendar,
+                    )
+                    return element(row, in: sheet) != nil
+                }
+            }
+            host.dismiss(animated: false)
+        }
+    }
+
     @Test func unavailableMonthStaysInOverviewUntilPlanningMakesItAvailable() async throws {
         let report = PreviewSupport.plannedStayYearReportModel(
             showsEstimatedTimeAndPlanning: false,

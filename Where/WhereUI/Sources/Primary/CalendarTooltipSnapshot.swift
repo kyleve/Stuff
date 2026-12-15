@@ -9,30 +9,15 @@
     struct CalendarTooltipSnapshot: View, SnapshotProviding {
         private let fixture: CalendarInspectionFixture
         private let month: CalendarMonth
-        @State private var target: BTooltipTarget<CalendarDay>?
+        @State private var inspection: CalendarInspection
 
         init() {
             let fixture = CalendarInspectionFixture()
             self.fixture = fixture
-            let report = fixture.report
-            guard let year = report.report else {
-                preconditionFailure("Travel inspection requires a loaded report")
-            }
-            do {
-                let months = try year.calendarMonths(
-                    calendar: report.calendar,
-                    referenceDate: report.referenceDate,
-                    evidenceDays: report.evidenceDayKeys,
-                    flightDays: report.flightDayKeys,
-                )
-                guard let month = months.first(where: { $0.month == fixture.day.month }) else {
-                    preconditionFailure("No month contains the selected day")
-                }
-                self.month = month
-            } catch {
-                preconditionFailure("Invalid calendar fixture: \(error)")
-            }
-            _target = State(initialValue: BTooltipTarget(selection: fixture.day))
+            month = fixture.month
+            let inspection = CalendarInspection()
+            inspection.target = BTooltipTarget(selection: fixture.day)
+            _inspection = State(initialValue: inspection)
         }
 
         var body: some View {
@@ -43,7 +28,7 @@
                             anchor: anchor,
                             month: month,
                             report: fixture.report,
-                            target: $target,
+                            inspection: inspection,
                         )
                     }
                 }
@@ -53,6 +38,7 @@
                 .clipped()
                 .background(.background)
                 .whereTooltipContainer()
+                .modifier(CalendarAttachmentPresenter(report: fixture.report, owner: fixture.day))
         }
 
         static var snapshots: [SnapshotCase] {
@@ -78,7 +64,7 @@
         let anchor: Anchor<CGRect>
         let month: CalendarMonth
         let report: YearReportModel
-        @Binding var target: BTooltipTarget<CalendarDay>?
+        let inspection: CalendarInspection
         @Environment(\.stylesheet) private var stylesheet
 
         var body: some View {
@@ -87,18 +73,13 @@
                 RoundedRectangle(cornerRadius: stylesheet.calendar.regionBand.cornerRadius)
                     .strokeBorder(.tint)
                     .frame(width: rect.width, height: rect.height)
-                    .tooltip(target: $target) { day in
-                        CalendarDayTooltip(
-                            day: day,
-                            month: month,
-                            report: report,
-                            focusedRegion: nil,
-                            previous: nil,
-                            next: nil,
-                            openAttachments: { _ in },
-                            close: { target = nil },
-                        )
-                    }
+                    .modifier(CalendarInspectionTooltip(
+                        inspection: inspection,
+                        months: [month],
+                        report: report,
+                        focusedRegion: nil,
+                        onReveal: { _ in },
+                    ))
                     .position(x: rect.midX, y: rect.midY)
             }
         }

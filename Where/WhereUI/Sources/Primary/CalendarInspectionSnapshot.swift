@@ -1,4 +1,5 @@
 #if DEBUG
+    import RegionKit
     import SnapshotKit
     import SwiftUI
     import WhereCore
@@ -31,6 +32,33 @@
                     contentType: .plainText,
                 ),
             ]])
+        }
+
+        var month: CalendarMonth {
+            guard let year = report.report else {
+                preconditionFailure("Travel inspection requires a loaded report")
+            }
+            do {
+                let months = try year.calendarMonths(
+                    calendar: report.calendar,
+                    referenceDate: report.referenceDate,
+                    evidenceDays: report.evidenceDayKeys,
+                    flightDays: report.flightDayKeys,
+                )
+                guard let month = months.first(where: { $0.month == day.month }) else {
+                    preconditionFailure("No month contains the selected day")
+                }
+                return month
+            } catch {
+                preconditionFailure("Invalid calendar fixture: \(error)")
+            }
+        }
+
+        func facts(focusedRegion: Region?) -> CalendarDayInspection {
+            guard let cell = month.days.first(where: { $0.dayOfMonth == day.day }) else {
+                preconditionFailure("No cell contains the selected day")
+            }
+            return CalendarDayInspection(cell: cell, report: report, focusedRegion: focusedRegion)
         }
     }
 

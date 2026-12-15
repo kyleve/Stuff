@@ -24,10 +24,9 @@ struct CalendarInspectionFacts: View {
                 )
             }
             CalendarInspectionStatus(
+                facts: facts,
                 report: report,
                 focusedRegion: focusedRegion,
-                hasAttachments: facts.attachmentCount > 0,
-                hasFlights: !facts.flights.isEmpty,
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -76,11 +75,10 @@ private struct CalendarInspectionAttachmentAction: View {
 
 #if DEBUG
     #Preview {
-        let report = PreviewSupport.loadedYearReportModel()
-        let month = PreviewSupport.calendarAccessibilityMonth(calendar: report.calendar)
+        let fixture = CalendarInspectionFixture()
         CalendarInspectionFacts(
-            facts: CalendarDayInspection(cell: month.days[5], report: report, focusedRegion: nil),
-            report: report,
+            facts: fixture.facts(focusedRegion: nil),
+            report: fixture.report,
             focusedRegion: nil,
             openAttachments: { _ in },
         )

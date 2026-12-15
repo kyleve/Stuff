@@ -2,15 +2,15 @@ import RegionKit
 import SwiftUI
 
 struct CalendarInspectionStatus: View {
+    let facts: CalendarDayInspection
     let report: YearReportModel
     let focusedRegion: Region?
-    let hasAttachments: Bool
-    let hasFlights: Bool
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
+        let hasAttachments = facts.attachmentCount > 0
         VStack(alignment: .leading, spacing: stylesheet.spacing.xSmall) {
-            if focusedRegion != nil, hasFlights || hasAttachments {
+            if focusedRegion != nil, !facts.flights.isEmpty || hasAttachments {
                 Text(.calendarTooltipAllRegions)
             }
             if hasAttachments {
@@ -34,11 +34,11 @@ struct CalendarInspectionStatus: View {
 
 #if DEBUG
     #Preview {
+        let fixture = CalendarInspectionFixture()
         CalendarInspectionStatus(
-            report: PreviewSupport.loadedYearReportModel(),
+            facts: fixture.facts(focusedRegion: .california),
+            report: fixture.report,
             focusedRegion: .california,
-            hasAttachments: true,
-            hasFlights: true,
         )
         .whereBroadwayRoot()
     }

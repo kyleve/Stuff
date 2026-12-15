@@ -189,6 +189,7 @@ struct CalendarContentView: View {
         // Log View Mode: reveal an inspect badge for this calendar's events. A
         // no-op in release.
         .debugLogInspectable(WhereLog.session(CalendarViewLog.self))
+        .modifier(CalendarAttachmentPresenter(report: report, owner: focusedRegion))
         .modifier(PlanningPresentation(
             report: report,
             destination: planningDestination,

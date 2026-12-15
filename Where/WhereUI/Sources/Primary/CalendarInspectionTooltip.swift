@@ -11,39 +11,32 @@ struct CalendarInspectionTooltip: ViewModifier {
     let onReveal: (CalendarDay) -> Void
     @Environment(\.calendarActive) private var active
     @Environment(\.openCalendarAttachments) private var open
-    @State private var localRoute: CalendarAttachmentRoute?
 
     func body(content: Content) -> some View {
-        content
-            .tooltip(target: $inspection.target) { day in
-                if let month = months
-                    .first(where: { $0.year == day.year && $0.month == day.month })
-                {
-                    CalendarDayTooltip(
-                        day: day,
-                        month: month,
+        content.tooltip(target: $inspection.target) { day in
+            if let month = months.first(where: { $0.year == day.year && $0.month == day.month }),
+               let cell = month.days.first(where: { $0.dayOfMonth == day.day })
+            {
+                CalendarDayTooltip(
+                    facts: CalendarDayInspection(
+                        cell: cell,
                         report: report,
                         focusedRegion: focusedRegion,
-                        previous: inspection.previousDay.map { day in { onReveal(day) } },
-                        next: inspection.nextDay.map { day in { onReveal(day) } },
-                        openAttachments: openAttachments,
-                        close: { inspection.target = nil },
-                    )
-                }
+                    ),
+                    report: report,
+                    focusedRegion: focusedRegion,
+                    previous: inspection.previousDay.map { day in { onReveal(day) } },
+                    next: inspection.nextDay.map { day in { onReveal(day) } },
+                    openAttachments: openAttachments,
+                    close: { inspection.target = nil },
+                )
             }
-            .sheet(item: $localRoute) { route in
-                CalendarAttachmentsView(day: route.day, report: report)
-            }
-            .onChange(of: report.selectedYear) { localRoute = nil }
+        }
     }
 
     private func openAttachments(_ day: CalendarDay) {
-        guard active, day.year == report.selectedYear else { return }
-        if let open {
-            open(day)
-        } else {
-            localRoute = CalendarAttachmentRoute(day: day)
-        }
+        guard active, day.year == report.selectedYear, let open else { return }
+        open(day)
         inspection.dismiss()
     }
 }
@@ -66,18 +59,24 @@ extension EnvironmentValues {
 struct CalendarAttachmentPresenter<Owner: Equatable>: ViewModifier {
     let report: YearReportModel
     let owner: Owner
+    @Environment(\.openCalendarAttachments) private var inheritedAction
     @State private var route: CalendarAttachmentRoute?
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.calendarAttachmentsPresented, route != nil)
-            .environment(\.openCalendarAttachments) { day in
-                route = CalendarAttachmentRoute(day: day)
-            }
-            .sheet(item: $route) { item in
-                CalendarAttachmentsView(day: item.day, report: report)
-            }
-            .onChange(of: owner) { route = nil }
-            .onChange(of: report.selectedYear) { route = nil }
+        // Standalone calendars own the presentation only when no navigation host does.
+        if inheritedAction != nil {
+            content
+        } else {
+            content
+                .environment(\.calendarAttachmentsPresented, route != nil)
+                .environment(\.openCalendarAttachments) { day in
+                    route = CalendarAttachmentRoute(day: day)
+                }
+                .sheet(item: $route) { item in
+                    CalendarAttachmentsView(day: item.day, report: report)
+                }
+                .onChange(of: owner) { route = nil }
+                .onChange(of: report.selectedYear) { route = nil }
+        }
     }
 }

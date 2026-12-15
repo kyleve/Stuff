@@ -38,7 +38,7 @@ Tap any detailed date to inspect it, or hold briefly and slide across visible da
 
 `MainTabs` places the BroadwayUI tooltip container above the tab content and below the welcome overlay. The calendar and any visible Locations cards keep updating underneath. The Standard theme uses a short blur to let calendar colors show through. The blur increases at accessibility text sizes to keep larger month headings from competing with the controls. The system background tint stays at 10%, or 80% with Reduce Transparency. Flat uses opaque paper. Reduce Motion switches to a fade and immediate repositioning.
 
-**View attachments** opens that date's saved items, including notes, independently of flight details. The viewer reads the current record and optional file together, checking the selected day in the evidence calendar. If the item moved or disappeared, it stays on the original date and shows an unavailable state.
+**View attachments** opens that date's saved items, including notes, independently of flight details. Your Year and Locations own the sheet so it can stay open when the calendar moves between panes. A standalone calendar uses the same presenter. Settings and the calendar use the evidence calendar for dates and spoken times. The viewer reads the current record and optional file together, checking the selected day in that calendar. If the item moved or disappeared, it stays on the original date and shows an unavailable state.
 
 The calendar initially opens at full size. It remembers the last zoom level separately for Your Year and each region through `WherePreferences`.
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
