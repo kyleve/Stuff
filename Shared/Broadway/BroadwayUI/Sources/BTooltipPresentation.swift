@@ -15,7 +15,7 @@ struct BTooltipPresentation: View {
     var body: some View {
         let layout = placement.layout(for: height)
         let frame = layout.frame
-        let extensionY = style.tipHeight / frame.height
+        let extensionY = style.geometry.tipHeight / frame.height
         let tip = UnitPoint(
             x: layout.tipX / frame.width,
             y: layout.above ? 1 + extensionY : -extensionY,
@@ -33,13 +33,16 @@ struct BTooltipPresentation: View {
         .contentShape(shape)
         .background { BTooltipSurface(shape: shape) }
         .opacity(isReadyForDisplay ? 1 : 0)
-        .scaleEffect(!isReadyForDisplay && !style.reduceMotion ? 0.75 : 1, anchor: tip)
+        .scaleEffect(isReadyForDisplay ? 1 : style.motion.hiddenScale, anchor: tip)
         .allowsHitTesting(isReadyForDisplay)
         .accessibilityHidden(!isReadyForDisplay)
-        .transition(BTooltipExit(anchor: tip, reduceMotion: style.reduceMotion))
+        .transition(BTooltipExit(anchor: tip, hiddenScale: style.motion.hiddenScale))
         .position(x: frame.midX, y: frame.midY)
-        .animation(style.reduceMotion || !isReadyForDisplay ? nil : style.slide, value: layout)
-        .animation(style.reduceMotion ? style.fade : style.spring, value: isReadyForDisplay)
+        .animation(
+            style.motion.reduceMotion || !isReadyForDisplay ? nil : style.motion.slide,
+            value: layout,
+        )
+        .animation(style.motion.transition, value: isReadyForDisplay)
     }
 }
 
@@ -47,15 +50,18 @@ struct BTooltipPresentation: View {
 /// all touches and focus as soon as dismissal starts, even on rapid reopen.
 private struct BTooltipExit: Transition {
     let anchor: UnitPoint
-    let reduceMotion: Bool
+    let hiddenScale: CGFloat
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        let leaving = phase == .didDisappear
+        let leaving = switch phase {
+            case .willAppear, .identity: false
+            case .didDisappear: true
+        }
         content
             .allowsHitTesting(!leaving)
             .accessibilityHidden(leaving)
             .opacity(leaving ? 0 : 1)
-            .scaleEffect(leaving && !reduceMotion ? 0.75 : 1, anchor: anchor)
+            .scaleEffect(leaving ? hiddenScale : 1, anchor: anchor)
     }
 }
 
@@ -101,6 +107,7 @@ private struct BTooltipShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
+        let style = style.geometry
         let width = rect.width
         let height = rect.height
         let radius = min(style.cornerRadius, width / 2, height / 2)
@@ -143,14 +150,14 @@ private nonisolated struct BTooltipSurface: View, Animatable {
 
     var body: some View {
         ZStack {
-            switch shape.style.fill {
+            switch shape.style.surface.fill {
                 case let .opaque(color):
                     shape.fill(color)
-                case let .frosted(tint, opacity):
+                case let .frosted(tint, opacity, blurScale):
                     // Scale just the material. Reducing its opacity would let
                     // sharp text through. Expand the path first so the scaled
                     // backdrop still covers the entire body and pointer.
-                    let scale = min(shape.style.blurScale, 1)
+                    let scale = min(blurScale, 1)
                     if scale > 0 {
                         shape.scale(1 / scale).fill(.ultraThinMaterial).scaleEffect(scale)
                     }
@@ -167,8 +174,8 @@ private struct BTooltipOutline: View {
     let shape: BTooltipShape
 
     var body: some View {
-        let style = shape.style
-        let pad = style.tipHeight + max(
+        let style = shape.style.surface
+        let pad = shape.style.geometry.tipHeight + max(
             style.ambient.radius + abs(style.ambient.offset),
             style.contact.radius + abs(style.contact.offset),
         ) * 3

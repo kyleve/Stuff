@@ -26,7 +26,7 @@ struct WhereStylesheet: BStylesheet {
     var flightStatus = FlightStatusStyle()
     var flightReviewPoint = FlightReviewPointStyle()
     var calendar = CalendarStyle.standard
-    var tooltip = BTooltipStyle()
+    var tooltip: BTooltipStyle
     var appIcon = AppIconStyle.standard
     var timeline = TimelineStyle.standard
     var regionMap = RegionMapStyle.standard
@@ -52,13 +52,22 @@ struct WhereStylesheet: BStylesheet {
     var developerOverlay = DeveloperOverlayStyle.standard
     var deviceLayoutLab = DeviceLayoutLabStyle()
 
-    init() {
-        tooltip.fill = .frosted(tint: Color(uiColor: .systemBackground), opacity: 0.1)
-        tooltip.blurScale = 1 / 3
+    private init(tooltip: BTooltipStyle, largeText: Bool, reduceTransparency: Bool) {
+        self.tooltip = tooltip
+        // Larger month headings need more diffusion behind the close control.
+        self.tooltip.surface.fill = .frosted(
+            tint: Color(uiColor: .systemBackground),
+            opacity: reduceTransparency ? 0.8 : 0.1,
+            blurScale: largeText ? 2 / 3 : 1 / 3,
+        )
     }
 
     init(context: SlicingContext) throws {
-        self.init()
+        try self.init(
+            tooltip: context.stylesheets.get(BTooltipStyle.self),
+            largeText: context.traits.contentSizeCategory.isAccessibilitySize,
+            reduceTransparency: context.traits.accessibility.isReduceTransparencyEnabled,
+        )
         // Start from the fixed scale (property defaults), then adjust the slice
         // of tokens that should react to the current traits. Everything else
         // stays constant, so a default/system context reproduces `default`.
@@ -111,13 +120,15 @@ struct WhereStylesheet: BStylesheet {
             calendar.overview.dayHeight = 28
             calendar.overview.dayFontSize = 16
             calendar.overview.titleFontSize = 22
-            // Larger month headings need more diffusion behind the close control.
-            tooltip.blurScale = 2 / 3
             calendar.day.minHeight = 56
             calendar.day.numberFontSize = 24
             calendar.day.numberSize = 36
             calendar.month.weekdayFontSize = 14
             calendar.month.stacksFooter = true
+            calendar.inspection.abbreviatesDate = true
+            calendar.inspection.minimumDetailsHeight = 56
+            // The scaled symbol already fills most of the button at large sizes.
+            calendar.inspection.closeTargetOutset = 5
             timeline.overview.pinsToViewport = false
             timeline.row.stacksDayCount = true
             featureDiscovery.siri.bubble.indent = 0
@@ -133,7 +144,6 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Transparency flattens the cards: drop the decorative rim-glow
         // layer (the translucent halo) on both card variants.
         if traits.accessibility.isReduceTransparencyEnabled {
-            tooltip.fill = .frosted(tint: Color(uiColor: .systemBackground), opacity: 0.8)
             onboarding.usesOpaqueSurfaces = true
             onboarding.showsArtwork = false
             onboarding.footer.backgroundOpacity = 1
@@ -147,8 +157,6 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
-            tooltip.outline = .primary.opacity(0.6)
-            tooltip.outlineWidth = 1.5
             regionPicker.backgroundDarkening = 0.25
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
@@ -158,7 +166,6 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
-            tooltip.reduceMotion = true
             regionPicker.selectionAnimation = nil
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade
@@ -195,7 +202,11 @@ struct WhereStylesheet: BStylesheet {
 
     /// The fixed token set: the fallback used off the `View` tree (layout
     /// helpers, tests) and when no Broadway root has seeded a context.
-    static let `default` = WhereStylesheet()
+    static let `default` = WhereStylesheet(
+        tooltip: .default,
+        largeText: false,
+        reduceTransparency: false,
+    )
 }
 
 // MARK: - Flight status
@@ -1505,6 +1516,16 @@ extension WhereStylesheet {
     /// future theme a single surface to reskin.
     struct CalendarStyle: Equatable {
         var overview = Overview()
+        var inspection = Inspection()
+
+        struct Inspection: Equatable {
+            var abbreviatesDate = false
+            var minimumDetailsHeight: CGFloat = 44
+            var closeTargetSize: CGFloat = 44
+            /// Align the 22-point glyph with the text inset and extend the hit area into the
+            /// padding.
+            var closeTargetOutset: CGFloat = 11
+        }
 
         struct Overview: Equatable {
             var columns = 3

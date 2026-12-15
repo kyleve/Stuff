@@ -1,10 +1,11 @@
+import BroadwayCore
 import SwiftUI
 
 extension View {
     /// Render the nearest descendant's active tooltip at this layer. Put
     /// this outside any clipping containers that the card should cross.
     public func tooltipContainer(
-        style: BTooltipStyle = BTooltipStyle(),
+        style: BTooltipStyle? = nil,
         bounds: (@MainActor (GeometryProxy, CGPoint) -> CGRect)? = nil,
     ) -> some View {
         modifier(BTooltipContainer(style: style, bounds: bounds))
@@ -120,16 +121,19 @@ private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
 }
 
 private struct BTooltipContainer: ViewModifier {
-    let style: BTooltipStyle
+    let style: BTooltipStyle?
     let bounds: (@MainActor (GeometryProxy, CGPoint) -> CGRect)?
     @State private var scope = BTooltipScope()
+    @Environment(\.bContext) private var context
     /// A shared host can also run outside a Broadway root.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let source = scope.active
-        var appearance = style
-        appearance.reduceMotion = style.reduceMotion || reduceMotion
+        var appearance = style ?? context.stylesheet(BTooltipStyle.self, fallback: .default)
+        if reduceMotion {
+            appearance.motion.reduceMotion = true
+        }
         return content
             .environment(\.tooltipScope, scope)
             .simultaneousGesture(
@@ -148,8 +152,7 @@ private struct BTooltipContainer: ViewModifier {
                     }
                 }
                 .animation(
-                    request == nil ?
-                        (appearance.reduceMotion ? appearance.fade : appearance.spring) : nil,
+                    request == nil ? appearance.motion.transition : nil,
                     value: request?.id,
                 )
             }
@@ -177,7 +180,12 @@ private struct BTooltipContainer: ViewModifier {
         let near = point ?? (visible.isEmpty ? .zero : CGPoint(x: visible.midX, y: visible.midY))
         let area = CGRect(origin: .zero, size: proxy.size)
         let safe = area.intersection(bounds?(proxy, near) ?? area)
-        let placement = BTooltipPlacement(target: visible, point: point, bounds: safe, style: style)
+        let placement = BTooltipPlacement(
+            target: visible,
+            point: point,
+            bounds: safe,
+            style: style.geometry,
+        )
         Group {
             if let placement {
                 BTooltipPresentation(
@@ -192,7 +200,7 @@ private struct BTooltipContainer: ViewModifier {
             }
         }
         .animation(
-            placement == nil ? (style.reduceMotion ? style.fade : style.spring) : nil,
+            placement == nil ? style.motion.transition : nil,
             value: placement == nil,
         )
     }

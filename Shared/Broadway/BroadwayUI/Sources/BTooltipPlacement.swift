@@ -36,7 +36,7 @@ struct BTooltipPlacement {
     private let preferAbove: Bool
 
     /// The host clips the target to its source viewport before choosing the pane.
-    init?(target: CGRect, point: CGPoint?, bounds: CGRect, style: BTooltipStyle) {
+    init?(target: CGRect, point: CGPoint?, bounds: CGRect, style: BTooltipStyle.Geometry) {
         let visible = target.intersection(bounds)
         let separation = style.tipHeight + style.gap
         guard !visible.isEmpty, style.maximumWidth > 0, bounds.width > 2 * style.margin,

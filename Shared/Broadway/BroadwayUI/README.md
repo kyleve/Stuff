@@ -48,17 +48,17 @@ the source stays inline and no card appears.
 
 var body: some View {
     NavigationStack {
-        ScrollView {
-            Button(item.name) { target = .init(selection: item.id) }
-                .tooltip(target: $target) { id in
-                    ItemInspector(id: id, close: { target = nil })
-                }
-        }
+        Button(item.name) { target = .init(selection: item.id) }
+            .tooltip(target: $target) { id in
+                ItemInspector(id: id, close: { target = nil })
+            }
     }
     .tooltipContainer()
 }
 ```
 
+The short initializer anchors to the entire control. If a scroll view or
+another container can clip it, supply a live viewport or dismiss on scroll.
 For a grid, attach one source to the grid or viewport. Pass the selected cell's
 `rect`, the visible `viewport` and an optional tracking `point` in that source's
 local coordinates. Keep those rectangles current during layout and scrolling.
@@ -71,13 +71,17 @@ explicitly. Provide a close action, allow long content to scroll within the
 proposed size, and wait for `isTooltipPresented` before moving accessible
 focus. Outside taps, escape and loss of the source dismiss the active card.
 Give each source its own binding. Presenting another source clears the old
-one. Changes within a source slide the same presentation. Pass `BTooltipStyle`
-to customize the fill, pointer, shadows, outline and motion.
+one. Changes within a source slide the same presentation.
 
-For a frosted fill, `blurScale` controls how much detail shows through the
-backdrop. Its default of 1 keeps the system material's full blur. Smaller
-positive values shorten the blur. Zero leaves only the tint. The tint opacity
-is independent, and opaque fills ignore this setting.
+By default the container resolves the shared `BTooltipStyle` stylesheet from
+the Broadway context. It adapts the outline and transitions to accessibility
+settings. An app stylesheet can start with `try context.stylesheets.get(BTooltipStyle.self)`,
+customize `geometry`, `surface` or `motion`, and pass the result to
+`.tooltipContainer(style:)`.
+
+Set `surface.fill` to `.opaque(color)` or `.frosted(tint:opacity:blurScale:)`.
+The tint opacity is independent of blur. A scale of 1 keeps the full system
+blur, smaller positive values shorten it, and zero leaves only the tint.
 
 ## Scroll restoration
 

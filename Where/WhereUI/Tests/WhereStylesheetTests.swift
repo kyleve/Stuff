@@ -23,21 +23,23 @@ struct WhereStylesheetTests {
             isReduceTransparencyEnabled: true,
         )
         let reduced = try context.stylesheets.get(WhereStylesheet.self).tooltip
-        guard case let .frosted(color, opacity) = regular.fill,
-              case let .frosted(other, strengthened) = reduced.fill
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
+        let enlarged = try context.stylesheets.get(WhereStylesheet.self).tooltip
+        guard case let .frosted(color, opacity, blur) = regular.surface.fill,
+              case let .frosted(other, strengthened, reducedBlur) = reduced.surface.fill,
+              case let .frosted(largeColor, largeOpacity, largeBlur) = enlarged.surface.fill
         else {
-            Issue.record("Standard should use the material at both settings")
+            Issue.record("Standard should use the material at all sizes and settings")
             return
         }
         #expect(color == other)
         #expect(opacity < strengthened)
-        #expect(regular.blurScale == reduced.blurScale)
-        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
-        let enlarged = try context.stylesheets.get(WhereStylesheet.self).tooltip
-        #expect(enlarged.blurScale > reduced.blurScale)
-        #expect(enlarged.fill == reduced.fill)
-        #expect(regular.reduceMotion == reducedMotion)
-        #expect(reduced.reduceMotion == reducedMotion)
+        #expect(blur == reducedBlur)
+        #expect(largeBlur > reducedBlur)
+        #expect(largeColor == other)
+        #expect(largeOpacity == strengthened)
+        #expect(regular.motion.reduceMotion == reducedMotion)
+        #expect(reduced.motion.reduceMotion == reducedMotion)
 
         var themes = BThemes()
         themes[WhereTheme.self] = .alternate
@@ -48,8 +50,8 @@ struct WhereStylesheetTests {
                 isReduceTransparencyEnabled: reducedTransparency,
             )
             let tooltip = try flat.stylesheets.get(WhereStylesheet.self).tooltip
-            #expect(tooltip.reduceMotion == reducedMotion)
-            guard case .opaque = tooltip.fill else {
+            #expect(tooltip.motion.reduceMotion == reducedMotion)
+            guard case .opaque = tooltip.surface.fill else {
                 Issue.record("Flat must always use an opaque tooltip")
                 return
             }

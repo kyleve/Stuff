@@ -1,3 +1,4 @@
+import BroadwayCore
 @testable import BroadwayUI
 import Observation
 import SwiftUI
@@ -7,11 +8,29 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct BTooltipTests {
+    @Test func sharedStyleFollowsAccessibilityTraits() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(BTooltipStyle.self)
+        #expect(regular == .default)
+        #expect(regular.motion.hiddenScale < 1)
+
+        context.traitOverrides.accessibility = BAccessibility(
+            isDarkerSystemColorsEnabled: true,
+            isReduceMotionEnabled: true,
+        )
+        let accessible = try context.stylesheets.get(BTooltipStyle.self)
+        #expect(regular.geometry == accessible.geometry)
+        #expect(regular.surface.outlineWidth < accessible.surface.outlineWidth)
+        #expect(accessible.motion.hiddenScale == 1)
+        #expect(accessible.motion.transition == accessible.motion.fade)
+    }
+
     @Test func clippedTargetControlsTheTipButDoesNotConfineTheCard() throws {
         let host = CGRect(x: 0, y: 0, width: 340, height: 650)
         let viewport = CGRect(x: 0, y: 300, width: 340, height: 180)
         let target = CGRect(x: 61, y: 180, width: 60, height: 150)
-        let style = BTooltipStyle()
+        let style = BTooltipStyle.default.geometry
         let plan = try #require(BTooltipPlacement(
             target: target.intersection(viewport),
             point: nil,
@@ -32,7 +51,7 @@ struct BTooltipTests {
 
     @Test func leadingEdgeAndTallTargetsRespectTheChosenPane() throws {
         let pane = CGRect(x: 420, y: 0, width: 300, height: 400)
-        let style = BTooltipStyle()
+        let style = BTooltipStyle.default.geometry
         let top = try #require(BTooltipPlacement(
             target: CGRect(x: 422, y: 5, width: 50, height: 40),
             point: nil,
@@ -66,7 +85,7 @@ struct BTooltipTests {
             target: CGRect(x: 100, y: 110, width: 40, height: 40),
             point: nil,
             bounds: pane,
-            style: BTooltipStyle(),
+            style: BTooltipStyle.default.geometry,
         ))
         let long = placement.layout(for: 700)
         #expect(!long.above)
