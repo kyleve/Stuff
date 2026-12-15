@@ -6,12 +6,7 @@ import WherePresentation
 /// One evidence row: kind glyph, kind name, capture date, and a note snippet.
 struct EvidenceRow: View {
     let evidence: Evidence
-    let calendar: Calendar?
-
-    init(evidence: Evidence, calendar: Calendar? = nil) {
-        self.evidence = evidence
-        self.calendar = calendar
-    }
+    let calendar: Calendar
 
     @Environment(\.stylesheet) private var stylesheet
 
@@ -57,7 +52,12 @@ struct EvidenceRow: View {
 #if DEBUG
     #Preview("Evidence row") {
         if let evidence = PreviewSupport.sampleEvidence().first {
-            EvidenceRow(evidence: evidence).padding().whereBroadwayRoot()
+            EvidenceRow(
+                evidence: evidence,
+                calendar: PreviewSupport.previewServices().evidence.calendar,
+            )
+            .padding()
+            .whereBroadwayRoot()
         }
     }
 #endif

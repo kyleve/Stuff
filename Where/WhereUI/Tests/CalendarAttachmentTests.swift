@@ -10,11 +10,14 @@ import Testing
 struct CalendarAttachmentTests {
     private let day = CalendarDay(year: 2026, month: 10, day: 14)
 
-    private func report(store: TestStore) -> YearReportModel {
+    private func report(
+        store: TestStore,
+        timeZone: TimeZone = TimeZone(identifier: "America/Los_Angeles")!,
+    ) -> YearReportModel {
         let services = WhereServices.forTesting(
             store: store,
             locationSource: ScriptedLocationSource(),
-            aggregator: DayAggregator(timeZone: TimeZone(identifier: "America/Los_Angeles")!),
+            aggregator: DayAggregator(timeZone: timeZone),
         )
         return YearReportModel(
             services: services,
@@ -66,6 +69,31 @@ struct CalendarAttachmentTests {
                 timeZone: calendar.timeZone,
             ))
             #expect(text == expected)
+        }
+    }
+
+    @Test(arguments: ["America/Los_Angeles", "America/New_York"])
+    func settingsUsesTheGroupingDayInTheRowAndDetail(timeZoneID: String) async throws {
+        let timeZone = try #require(TimeZone(identifier: timeZoneID))
+        let report = try report(store: TestStore(), timeZone: timeZone)
+        let item = try document()
+        try await report.services.journal.addEvidence(item)
+        let calendar = report.services.evidence.calendar
+        let label = WhereFormat.evidenceRowAccessibility(
+            kind: item.kind,
+            date: item.capturedAt,
+            calendar: calendar,
+        )
+        let heading = WhereFormat.evidenceCapture(
+            item.capturedAt,
+            style: .complete,
+            calendar: calendar,
+        )
+        let list = NavigationStack { EvidenceListView(report: report) }.whereBroadwayRoot()
+        try await show(UIHostingController(rootView: list)) { host in
+            let row = try await visibleElement(label, in: host.view)
+            try #require(row.accessibilityActivate())
+            _ = try await visibleElement(heading, in: host.view)
         }
     }
 

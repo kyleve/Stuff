@@ -29,14 +29,19 @@ struct EvidenceDetailView: View {
 
     var body: some View {
         ScrollView {
-            EvidenceDetailContent(evidence: model.evidence, state: model.blobState, calendar: nil)
-                .padding()
+            EvidenceDetailContent(
+                evidence: model.evidence,
+                state: model.blobState,
+                calendar: model.calendar,
+            )
+            .padding()
         }
         .navigationTitle(model.evidence.kind.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if model.blobState == .idle {
-                await model.load()
+            switch model.blobState {
+                case .idle: await model.load()
+                case .loading, .loaded, .failed: break
             }
         }
         // Log View Mode: reveal an inspect badge for this screen's
@@ -49,7 +54,7 @@ struct EvidenceDetailView: View {
 struct EvidenceDetailContent: View {
     let evidence: Evidence
     let state: EvidenceDetailModel.BlobState
-    let calendar: Calendar?
+    let calendar: Calendar
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
@@ -62,7 +67,7 @@ struct EvidenceDetailContent: View {
 
 private struct EvidenceDetailHeader: View {
     let evidence: Evidence
-    let calendar: Calendar?
+    let calendar: Calendar
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {

@@ -584,10 +584,9 @@ enum WhereFormat {
     static func evidenceCapture(
         _ date: Date,
         style: Date.FormatStyle.DateStyle,
-        calendar: Calendar?,
+        calendar: Calendar,
     ) -> String {
-        guard let calendar else { return date.formatted(date: style, time: .shortened) }
-        return date.formatted(Date.FormatStyle(
+        date.formatted(Date.FormatStyle(
             date: style,
             time: .shortened,
             calendar: calendar,
@@ -598,11 +597,9 @@ enum WhereFormat {
     static func evidenceRowAccessibility(
         kind: EvidenceKind,
         date: Date,
-        calendar: Calendar?,
+        calendar: Calendar,
     ) -> String {
-        let format = calendar.map {
-            Date.FormatStyle(calendar: $0, timeZone: $0.timeZone)
-        } ?? .dateTime
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
         let day = date.formatted(format.month(.wide).day().year())
         return String(localized: .evidenceRowAccessibility(kind.displayName, day))
     }

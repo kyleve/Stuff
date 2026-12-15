@@ -26,6 +26,10 @@ public final class EvidenceDetailModel {
     private let services: WhereServices
     private static let logger = WhereLog.evidence(EvidenceDetailModelLog.self)
 
+    var calendar: Calendar {
+        services.evidence.calendar
+    }
+
     init(evidence: Evidence, services: WhereServices) {
         self.evidence = evidence
         self.services = services
