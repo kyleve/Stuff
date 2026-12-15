@@ -10,7 +10,7 @@ import WhereCore
 final class CalendarAttachmentModel {
     enum State {
         case loading
-        case loaded(EvidenceReader.Detail)
+        case loaded(EvidenceReader.Detail, revision: YearReportModel.AttachmentRevision)
         case unavailable
         case failed(any Error)
     }
@@ -18,21 +18,25 @@ final class CalendarAttachmentModel {
     let day: CalendarDay
     let itemID: Evidence.ID
     let report: YearReportModel
-    private var result: State = .loading
-    private var validated: YearReportModel.AttachmentRevision?
+    private var storedState: State = .loading
 
     var state: State {
-        guard case let .loaded(detail) = result,
-              validated != report.activeAttachmentRevision else { return result }
-        // An unrelated write shouldn't reset a zoomed PDF. Once we leave the
-        // foreground or the metadata no longer matches, hide the old bytes
-        // immediately, even when the new detail read is still in flight.
-        guard let current = report.activeAttachmentRevision,
-              validated?.lifecycle == current.lifecycle,
-              current.year == day.year,
-              report.evidenceByDay[day]?.contains(detail.evidence) == true
-        else { return .loading }
-        return result
+        switch storedState {
+            case .loading, .unavailable, .failed:
+                return storedState
+            case let .loaded(detail, revision):
+                guard let current = report.activeAttachmentRevision else { return .loading }
+                if current == revision {
+                    return storedState
+                }
+                // An unrelated write shouldn't reset a zoomed PDF. Keep the file
+                // during revalidation only while its metadata still matches.
+                guard current.lifecycle == revision.lifecycle,
+                      current.year == day.year,
+                      report.evidenceByDay[day]?.contains(detail.evidence) == true
+                else { return .loading }
+                return storedState
+        }
     }
 
     @ObservationIgnored private var requestID = UUID()
@@ -49,33 +53,34 @@ final class CalendarAttachmentModel {
               revision.year == day.year else { return }
         let request = UUID()
         requestID = request
-        if case .failed = state {
-            result = .loading
+        switch storedState {
+            case .failed: storedState = .loading
+            case .loading, .loaded, .unavailable: break
         }
 
+        let result: Result<EvidenceReader.Detail?, any Error>
         do {
-            let detail = try await report.services.evidence.detail(for: itemID, on: day)
-            guard !Task.isCancelled, requestID == request,
-                  report.activeAttachmentRevision == revision
-            else { return }
-            if let detail {
-                validated = revision
-                result = .loaded(detail)
-            } else {
-                result = .unavailable
+            result = try await .success(report.services.evidence.detail(for: itemID, on: day))
+        } catch {
+            result = .failure(error)
+        }
+        guard !Task.isCancelled, requestID == request,
+              report.activeAttachmentRevision == revision
+        else { return }
+        switch result {
+            case let .success(.some(detail)):
+                storedState = .loaded(detail, revision: revision)
+            case .success(nil):
+                storedState = .unavailable
                 if report.evidenceByDay[day]?.contains(where: { $0.id == itemID }) == true {
                     await report.reconcileMissingAttachment(at: revision)
                 }
-            }
-        } catch {
-            guard !Task.isCancelled, requestID == request,
-                  report.activeAttachmentRevision == revision
-            else { return }
-            result = .failed(error)
-            Self.logger.blobLoadFailed(
-                evidenceID: .restricted(.identifier, String(describing: itemID)),
-                error: .restricted(.errorDetails, error),
-            )
+            case let .failure(error):
+                storedState = .failed(error)
+                Self.logger.blobLoadFailed(
+                    evidenceID: .restricted(.identifier, String(describing: itemID)),
+                    error: .restricted(.errorDetails, error),
+                )
         }
     }
 }

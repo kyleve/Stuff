@@ -34,7 +34,7 @@ struct CalendarAttachmentDetail: View {
                     } actions: {
                         Button(String(localized: .commonRetry)) { retry.fire() }
                     }
-                case let .loaded(detail):
+                case let .loaded(detail, _):
                     EvidenceDetailContent(
                         evidence: detail.evidence,
                         state: .loaded(detail.blob),

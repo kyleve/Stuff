@@ -97,6 +97,34 @@ struct CalendarAttachmentTests {
         }
     }
 
+    @Test func unrelatedWritesKeepThePreviewOnlyWithinTheSameActivation() async throws {
+        let report = try report(store: TestStore())
+        let item = try document()
+        let file = Data("original".utf8)
+        try await report.services.journal.addEvidence(item, blob: file)
+        await report.activate()
+        defer { report.deactivate() }
+        let model = CalendarAttachmentModel(day: day, itemID: item.id, report: report)
+        await model.load()
+
+        let other = Evidence(kind: .photo, capturedAt: item.capturedAt, contentType: .image)
+        try await report.services.journal.addEvidence(other)
+        try await waitForAsync { report.evidenceByDay[day]?.count == 2 }
+        guard case let .loaded(detail, revision) = model.state else {
+            Issue.record("An unrelated write reset the preview")
+            return
+        }
+        #expect(detail.blob == file)
+        #expect(revision != report.activeAttachmentRevision)
+
+        report.deactivate()
+        await report.activate()
+        guard case .loading = model.state else {
+            Issue.record("Matching metadata alone cannot validate bytes across activations")
+            return
+        }
+    }
+
     @Test func oldBytesAreHiddenWhileAMovedItemAwaitsRevalidation() async throws {
         let store = try TestStore()
         let report = report(store: store)
@@ -186,7 +214,7 @@ struct CalendarAttachmentTests {
         obsolete.cancel()
         await cancelled.release()
         await obsolete.value
-        guard case let .loaded(detail) = model.state else {
+        guard case let .loaded(detail, _) = model.state else {
             Issue.record("Older results replaced the successful note")
             return
         }
