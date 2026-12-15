@@ -4,10 +4,10 @@ import WhereCore
 
 extension YearReportModel.LoadState {
     var isReportUnavailable: Bool {
-        if case .failed(.reportUnavailable) = self {
-            return true
+        switch self {
+            case .failed(.reportUnavailable): true
+            case .idle, .loading, .loaded, .failed(.clearFailed): false
         }
-        return false
     }
 }
 

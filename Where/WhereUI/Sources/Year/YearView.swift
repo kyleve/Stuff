@@ -44,14 +44,17 @@ struct YearView: View {
                             scrollRole: ScrollRole.calendar,
                             planningDestination: $planningDestination,
                         )
-                        .transformEnvironment(\.calendarActive) { active in
-                            active = active && mode == .calendar && planningDestination == nil
-                        }
                     case .timeline:
                         PresenceTimelineList(
                             report: report,
                             planningDestination: $planningDestination,
                         )
+                }
+            }
+            .transformEnvironment(\.calendarActive) { active in
+                switch mode {
+                    case .calendar: active = active && planningDestination == nil
+                    case .timeline: active = false
                 }
             }
             .containerBackground(.clear, for: .navigation)

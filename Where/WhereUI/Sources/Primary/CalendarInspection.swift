@@ -36,13 +36,15 @@ final class CalendarInspection {
 
     var target: Target? {
         get {
-            guard case let .showing(item) = state else { return nil }
-            return item
+            switch state {
+                case .idle, .revealing: nil
+                case let .showing(item): item
+            }
         }
         set {
             if let newValue {
                 state = .showing(newValue)
-            } else if case let .showing(item) = state {
+            } else if let item = self.target {
                 // An ordinary close should return focus. Zoom and interrupted
                 // inspections use dismiss() to leave the destination in control.
                 state = .idle
@@ -71,23 +73,24 @@ final class CalendarInspection {
     }
 
     func updateDays(_ frames: [CalendarDay: CGRect]) {
-        if case let .revealing(day) = state, days[day] != nil, frames[day] == nil {
-            dismiss()
-        }
+        let previous = days
         days = frames
-        refresh()
+        refresh(previousDays: previous)
     }
 
     func updateLayout(_ measurement: CalendarZoomTransitionState.Measurement?) {
-        layout = measurement?.mode == .detail ? measurement : nil
+        layout = measurement?.mode.showsDayGrid == true ? measurement : nil
         refresh()
     }
 
-    private func refresh() {
+    private func refresh(previousDays: [CalendarDay: CGRect] = [:]) {
         switch state {
             case .idle: break
             case let .revealing(day):
-                if let item = visibleTarget(day, point: nil) {
+                // Wait for the first measurement, but cancel if a measured day disappears.
+                if previousDays[day] != nil, days[day] == nil {
+                    dismiss()
+                } else if let item = visibleTarget(day, point: nil) {
                     state = .showing(item)
                 }
             case let .showing(item):

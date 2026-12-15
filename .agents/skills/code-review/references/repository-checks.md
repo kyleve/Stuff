@@ -20,7 +20,7 @@ Keep history in the audit PR.
 
 ## Ordinary path
 
-- When Swift code treats enum cases differently, trace what a newly added case would do. If it needs an explicit decision, use an [exhaustive switch](../../../../.agents/references/swift-conventions.md#types-state-and-api-design). A single-case predicate can intentionally group every other case together.
+- Check [enum decisions](../../../../.agents/references/swift-conventions.md#types-state-and-api-design) by adding a hypothetical case to the input or its nested failure reason. Would the compiler flag the decision? Look for `if case` and `guard case` followed by a fallback result, especially in getters that control error visibility or retry. Distinguish those decisions from extracting the payload of one event.
 - When a helper supplies a Where label, follow one app-authored label to its [module string catalog](../../../../Where/Guidance/presentation.md#localization), even if the helper lives in Core. User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks catalog serialization.
 
 ## Domain types and state

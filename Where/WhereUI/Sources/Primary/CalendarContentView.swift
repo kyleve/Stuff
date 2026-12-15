@@ -68,7 +68,7 @@ struct CalendarContentView: View {
     }
 
     private var calendarPosition: Binding<ScrollPosition> {
-        presentation.mode == .overview ? $overviewPosition : $detailPosition
+        presentation.mode.showsDayGrid ? $detailPosition : $overviewPosition
     }
 
     @State private var scrollOffset = CGPoint.zero
@@ -101,7 +101,7 @@ struct CalendarContentView: View {
         self.model = model
         _localPresentation =
             State(initialValue: CalendarPresentationState(mode: model
-                    .isOverview(fallback: initialMode == .overview) ? .overview : .detail))
+                    .isOverview(fallback: !initialMode.showsDayGrid) ? .overview : .detail))
         _detailPosition = BScrollPosition(
             Self.self,
             role: scrollRole,
@@ -225,8 +225,10 @@ struct CalendarContentView: View {
             }
         }
         .onChange(of: scenePhase) {
-            if scenePhase != .active {
-                interruptCalendar()
+            switch scenePhase {
+                case .active: break
+                case .inactive, .background: interruptCalendar()
+                @unknown default: interruptCalendar()
             }
         }
         .onChange(of: planningDestination.wrappedValue != nil) {
@@ -234,7 +236,7 @@ struct CalendarContentView: View {
                 interruptCalendar()
             }
         }
-        .onChange(of: presentation.mode) { model.setOverview(presentation.mode == .overview) }
+        .onChange(of: presentation.mode) { model.setOverview(!presentation.mode.showsDayGrid) }
         .onChange(of: stylesheet.calendar.overview.usesSpatialMotion) { zoom.cancel() }
         .onDisappear { interruptCalendar() }
     }
@@ -245,7 +247,7 @@ struct CalendarContentView: View {
     }
 
     private func reveal(_ day: CalendarDay) {
-        guard presentation.mode == .detail, zoom.phase == nil,
+        guard presentation.mode.showsDayGrid, zoom.phase == nil,
               let command = inspection.reveal(day)
         else { return }
         _detailPosition.scrollTo(id: .month(command.month), anchor: command.anchor)
@@ -258,7 +260,7 @@ struct CalendarContentView: View {
                 _detailPosition.scrollTo(id: initialTarget, anchor: .bottom)
             }
         }
-        if presentation.mode == .detail, let target = detailTarget {
+        if presentation.mode.showsDayGrid, let target = detailTarget {
             // A new native scroll view must receive the command after its content mounts.
             _detailPosition.scrollTo(id: target, anchor: _detailPosition.anchor ?? .top)
         }
@@ -325,12 +327,15 @@ struct CalendarContentView: View {
                 )
             }
             zoom.updateMeasurement(nil)
-            zoom.requestFocusAfterLayout(presentation.mode == .detail ? detailTarget : nil)
-            if presentation.mode == .overview {
-                overviewPosition = ScrollPosition(
-                    idType: CalendarPresentationState.Target.self,
-                    edge: .top,
-                )
+            switch presentation.mode {
+                case .detail:
+                    zoom.requestFocusAfterLayout(detailTarget)
+                case .overview:
+                    zoom.requestFocusAfterLayout(nil)
+                    overviewPosition = ScrollPosition(
+                        idType: CalendarPresentationState.Target.self,
+                        edge: .top,
+                    )
             }
         }
     }
@@ -362,11 +367,12 @@ private struct CalendarZoomButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(
-                mode == .detail ? String(localized: .calendarShowYear) :
-                    String(localized: .calendarShowMonths),
-                systemSymbol: mode == .detail ? .squareGrid3x3 : .rectangleGrid1x2,
-            )
+            switch mode {
+                case .detail:
+                    Label(String(localized: .calendarShowYear), systemSymbol: .squareGrid3x3)
+                case .overview:
+                    Label(String(localized: .calendarShowMonths), systemSymbol: .rectangleGrid1x2)
+            }
         }
         .disabled(disabled)
     }

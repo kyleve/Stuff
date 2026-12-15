@@ -57,8 +57,12 @@ struct CalendarInspectionGesture: UIGestureRecognizerRepresentable {
                         inspection.lift()
                 }
             case .cancelled, .failed:
-                if kind == .hold, inspection.target?.point != nil {
-                    inspection.dismiss()
+                switch kind {
+                    case .tap: break
+                    case .hold:
+                        if inspection.target?.point != nil {
+                            inspection.dismiss()
+                        }
                 }
             case .possible: break
             @unknown default: break

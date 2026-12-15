@@ -9,6 +9,13 @@ final class CalendarPresentationState {
     enum Mode: Hashable {
         case detail
         case overview
+
+        var showsDayGrid: Bool {
+            switch self {
+                case .detail: true
+                case .overview: false
+            }
+        }
     }
 
     enum Target: Hashable {

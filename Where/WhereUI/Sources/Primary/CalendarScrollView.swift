@@ -38,12 +38,12 @@ struct CalendarScrollView: View {
         let estimateMonth = showsEstimateCard && report.showsEstimatedTimeAndPlanning && !forecasts
             .isEmpty
             ? currentMonth : nil
-        let overview = presentation.mode == .overview
-        let canInspectDays = calendarActive && !overview && zoom.phase == nil
+        let mode = presentation.mode
+        let canInspectDays = calendarActive && mode.showsDayGrid && zoom.phase == nil
 
         ScrollView {
             Group {
-                if overview {
+                if !mode.showsDayGrid {
                     CalendarOverviewGrid(
                         months: months,
                         availableMonths: availableMonths,
@@ -74,7 +74,7 @@ struct CalendarScrollView: View {
             .padding()
             .whereContentRoot()
             .overlayPreferenceValue(CalendarDayFrames.self) { anchors in
-                if !overview {
+                if mode.showsDayGrid {
                     CalendarDayMeasurement(anchors: anchors, inspection: inspection)
                 }
             }
@@ -84,12 +84,12 @@ struct CalendarScrollView: View {
                 key: CalendarZoomFrames.self,
                 value: .bounds,
             ) { frames, content in
-                frames[overview ? .overview : .detail, default: [:]][.content] = content
+                frames[mode, default: [:]][.content] = content
             }
         }
         // Each mode keeps its own binding while outgoing content finishes its transition.
         .scrollPosition(position)
-        .id(presentation.mode)
+        .id(mode)
         .transition(stylesheet.calendar.overview.transition)
         .onScrollGeometryChange(for: CGPoint.self) {
             CGPoint(
@@ -101,9 +101,11 @@ struct CalendarScrollView: View {
         }
         .onScrollPhaseChange { _, phase in
             // A programmatic reveal for VoiceOver must survive its own scroll.
-            if phase == .interacting || phase == .decelerating {
-                inspection.dismiss()
-                zoom.requestFocusAfterLayout(nil)
+            switch phase {
+                case .interacting, .decelerating:
+                    inspection.dismiss()
+                    zoom.requestFocusAfterLayout(nil)
+                case .idle, .tracking, .animating: break
             }
         }
         .gesture(CalendarInspectionGesture(
@@ -128,7 +130,7 @@ struct CalendarScrollView: View {
         }
         .task(id: CalendarLayoutID(
             year: report.selectedYear,
-            mode: presentation.mode,
+            mode: mode,
             availableMonths: availableMonths.map(\.firstCalendarDay),
             estimateMonth: estimateMonth.map(\.firstCalendarDay),
         )) {
@@ -149,8 +151,8 @@ struct CalendarScrollView: View {
         .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
             let canReveal = onPresentationReady != nil && presentation.year == report.selectedYear
             CalendarZoomMeasurement(
-                anchors: anchors[overview ? .overview : .detail] ?? [:],
-                mode: overview ? .overview : .detail,
+                anchors: anchors[mode] ?? [:],
+                mode: mode,
                 scrollOffset: scrollOffset,
                 zoom: zoom,
                 inspection: inspection,

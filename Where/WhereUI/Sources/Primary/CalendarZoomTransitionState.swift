@@ -92,7 +92,7 @@ final class CalendarZoomTransitionState {
     @ObservationIgnored private var retriedPosition = false
 
     func takeReadyFocus(realign: (Target) -> Void = { _ in }) -> Target? {
-        guard phase == nil, let pendingFocus, let measurement, measurement.mode == .detail,
+        guard phase == nil, let pendingFocus, let measurement, measurement.mode.showsDayGrid,
               let frame = measurement.frames[pendingFocus]
         else { return nil }
         // The native scroll position can discard a command issued before
@@ -240,7 +240,7 @@ final class CalendarZoomTransitionState {
     func finish(_ id: ID, restoreFocus: (Target) -> Void = { _ in }) -> Bool {
         guard let source = phase?.source, source.id == id else { return false }
         phase = nil
-        if source.destination == .detail, let target = source.focus {
+        if source.destination.showsDayGrid, let target = source.focus {
             restoreFocus(target)
         }
         return true

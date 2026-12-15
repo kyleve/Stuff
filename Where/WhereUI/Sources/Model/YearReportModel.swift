@@ -151,17 +151,17 @@ public final class YearReportModel {
     }
 
     var evidenceError: (any Error)? {
-        if case let .failed(error, _) = evidenceState {
-            return error
+        switch evidenceState {
+            case let .failed(error, _): error
+            case .loading, .loaded: nil
         }
-        return nil
     }
 
     var isLoadingEvidence: Bool {
-        if case .loading = evidenceState {
-            return true
+        switch evidenceState {
+            case .loading: true
+            case .loaded, .failed: false
         }
-        return false
     }
 
     /// Bytes can change under the same ID and identical metadata. Only the
@@ -574,10 +574,10 @@ public final class YearReportModel {
             let records = try await services.evidence.groupedByDay(for: revision.year)
             guard !Task.isCancelled, revision == attachmentRevision, requestID == evidenceRequestID
             else { return }
-            if case let .loaded(previous) = evidenceState, previous == records {
-                return
+            switch evidenceState {
+                case let .loaded(previous) where previous == records: return
+                case .loading, .loaded, .failed: evidenceState = .loaded(records)
             }
-            evidenceState = .loaded(records)
         } catch {
             guard !Task.isCancelled, revision == attachmentRevision, requestID == evidenceRequestID
             else { return }
