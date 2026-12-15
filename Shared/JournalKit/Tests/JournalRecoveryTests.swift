@@ -97,3 +97,28 @@ struct JournalRecoveryTests {
         try JournalRecovery.remove(directory: directory) // no throw on absence
     }
 }
+
+extension JournalRecoveryTests {
+    @Test func writerRejectsFramesThatRecoveryCannotRead() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let oversized = Data(count: JournalFraming.maximumEntryByteCount + 1)
+        let expected = JournalError.entryTooLarge(byteCount: oversized.count)
+        #expect(throws: expected) {
+            try Journal(
+                directory: directory,
+                configuration: .init(maximumByteCount: 1024, segmentHeader: oversized),
+            )
+        }
+        let journal = try Journal(
+            directory: directory,
+            configuration: .init(maximumByteCount: 1024),
+        )
+        #expect(throws: expected) { try journal.append(oversized, sync: .processDeath) }
+        try journal.append(payload("next"), sync: .processDeath)
+        journal.close()
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["next"])
+        #expect(!result.foundTornEntry)
+    }
+}

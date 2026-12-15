@@ -17,7 +17,7 @@ import os
 ///
 /// The journal is payload-agnostic: what the bytes mean, and any ordering
 /// or deduplication semantics, belong to the caller.
-public final class Journal: @unchecked Sendable {
+public final class Journal: Sendable {
     public struct Configuration: Sendable {
         /// Total byte budget across segments; on overflow the oldest
         /// segment is dropped whole.
@@ -45,120 +45,149 @@ public final class Journal: @unchecked Sendable {
         case full
     }
 
-    private struct State {
-        var segmentIndex: Int
-        var descriptor: Int32
-        var segmentByteCount: Int
-        var totalByteCount: Int
+    private struct SegmentSize: Sendable {
+        let index: Int
+        let byteCount: Int
+    }
+
+    /// Only a fully initialized segment can receive entries. Releasing it closes
+    /// its descriptor, even if opening the next segment or writing its header fails.
+    private struct Segment: Sendable {
+        let index: Int
+        let file: FileHandle
+        var byteCount = 0
+    }
+
+    private enum Writer: Sendable {
+        case writable(Segment)
+        case needsSegment(index: Int)
+        case closed
+    }
+
+    private struct State: Sendable {
+        var writer: Writer
+        var retired: [SegmentSize]
         var droppedSegmentCount = 0
-        var isClosed = false
-        /// A short write left torn bytes at the segment's tail; recovery
-        /// would stop there, so nothing more may append to it — the next
-        /// append rotates to a fresh segment first.
-        var segmentIsPoisoned = false
         #if DEBUG
             var pendingShortWrite = false
             var pendingRemovalFailure = false
+            var pendingSyncFailure = false
         #endif
-    }
 
-    /// Segments rotate at half the budget so at most two exist: dropping
-    /// the older one can never discard the newest entries.
-    private var segmentBudget: Int {
-        configuration.maximumByteCount / 2
+        mutating func retire(_ segment: Segment) {
+            retired.append(SegmentSize(index: segment.index, byteCount: segment.byteCount))
+            writer = .needsSegment(index: segment.index + 1)
+        }
     }
 
     public let directory: URL
-    private let configuration: Configuration
+    private let maximumByteCount: Int
+    private let framedHeader: Data?
     private let state: OSAllocatedUnfairLock<State>
 
     /// Opens a journal in `directory` (created if needed), continuing after
     /// the highest existing segment so prior entries are never overwritten.
     public init(directory: URL, configuration: Configuration) throws {
         self.directory = directory
-        self.configuration = configuration
+        maximumByteCount = configuration.maximumByteCount
+        framedHeader = try configuration.segmentHeader.map(JournalFraming.frame)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let existing = try JournalSegments.indexes(in: directory)
         let index = (existing.last ?? 0) + 1
-        let descriptor = try JournalSegments.open(index: index, in: directory)
-        let existingBytes = try existing.reduce(0) { total, index in
-            try total + (JournalSegments.byteCount(of: index, in: directory))
+        let retired = try existing.map { index in
+            try SegmentSize(
+                index: index,
+                byteCount: JournalSegments.byteCount(of: index, in: directory),
+            )
         }
         state = OSAllocatedUnfairLock(initialState: State(
-            segmentIndex: index,
-            descriptor: descriptor,
-            segmentByteCount: 0,
-            totalByteCount: existingBytes,
+            writer: .needsSegment(index: index),
+            retired: retired,
         ))
         try state.withLock { state in
-            try writeSegmentHeader(&state)
+            _ = try openSegment(index, state: &state)
         }
     }
 
-    deinit {
-        close()
+    /// Append one entry synchronously. A torn write retires its segment
+    /// because recovery stops at the first incomplete frame.
+    public func append(_ payload: Data, sync: Sync) throws {
+        let frame = try JournalFraming.frame(payload)
+        try state.withLock { state in
+            var segment = try writableSegment(for: frame.count, state: &state)
+            try writeFrame(frame, to: &segment, state: &state)
+            state.writer = .writable(segment)
+            switch sync {
+                case .processDeath: break
+                case .full:
+                    var descriptor = segment.file.fileDescriptor
+                    #if DEBUG
+                        if state.pendingSyncFailure {
+                            state.pendingSyncFailure = false
+                            descriptor = -1
+                        }
+                    #endif
+                    guard fcntl(descriptor, F_FULLFSYNC) >= 0 else {
+                        throw JournalError.syncFailed(errno: errno)
+                    }
+            }
+            // A failed replacement must leave the last complete checkpoint recoverable.
+            trimRetiredSegments(currentBytes: segment.byteCount, state: &state)
+        }
     }
 
-    /// Append one entry. Synchronous; safe from any thread. Throws when the
-    /// journal is closed or the write fails (disk full). A *partial* write
-    /// (some bytes landed, then failure) poisons the segment: recovery
-    /// stops at torn bytes, so the next append rotates to a fresh segment
-    /// rather than stranding everything written after the tear.
-    public func append(_ payload: Data, sync: Sync) throws {
-        let framed = JournalFraming.frame(payload)
-        try state.withLock { state in
-            guard !state.isClosed else { throw JournalError.closed }
-            if state.segmentIsPoisoned
-                ||
-                (state.segmentByteCount + framed.count > segmentBudget && state
-                    .segmentByteCount > 0)
-            {
-                try rotate(&state)
-                state.segmentIsPoisoned = false
-            }
-
-            var bytesToWrite = framed[...]
-            #if DEBUG
-                if state.pendingShortWrite {
-                    state.pendingShortWrite = false
-                    bytesToWrite = framed.prefix(framed.count / 2)
+    private func writableSegment(for length: Int, state: inout State) throws -> Segment {
+        switch state.writer {
+            case .closed: throw JournalError.closed
+            case let .needsSegment(index):
+                return try openSegment(index, state: &state)
+            case let .writable(segment):
+                if segment.byteCount > 0, segment.byteCount + length > maximumByteCount / 2 {
+                    state.retire(segment)
+                    return try openSegment(segment.index + 1, state: &state)
                 }
-            #endif
-            let written = bytesToWrite.withUnsafeBytes { buffer in
-                write(state.descriptor, buffer.baseAddress, buffer.count)
-            }
+                return segment
+        }
+    }
 
-            if written == framed.count {
-                state.segmentByteCount += framed.count
-                state.totalByteCount += framed.count
-            } else if written > 0 {
-                // Torn bytes are on disk (disk-full's shape): account for
-                // them and poison the segment so later entries land
-                // parseably in the next one.
-                state.segmentByteCount += written
-                state.totalByteCount += written
-                state.segmentIsPoisoned = true
-                throw JournalError.writeFailed(errno: errno)
-            } else {
-                // Nothing landed; the segment is still clean.
-                throw JournalError.writeFailed(errno: errno)
+    private func writeFrame(_ frame: Data, to segment: inout Segment, state: inout State) throws {
+        var bytes = frame[...]
+        #if DEBUG
+            if state.pendingShortWrite {
+                state.pendingShortWrite = false
+                bytes = frame.prefix(frame.count / 2)
             }
-            if case .full = sync {
-                _ = fcntl(state.descriptor, F_FULLFSYNC)
+        #endif
+        let written = bytes.withUnsafeBytes { buffer in
+            write(segment.file.fileDescriptor, buffer.baseAddress, buffer.count)
+        }
+        guard written >= 0 else { throw JournalError.writeFailed(errno: errno) }
+        segment.byteCount += written
+        guard written == frame.count else {
+            // Only a partial frame poisons the tail. This includes the header
+            // written during rotation, before the segment is made writable.
+            if written > 0 {
+                state.retire(segment)
             }
+            throw JournalError.writeFailed(errno: EIO)
         }
     }
 
     #if DEBUG
-        /// Testing seam: the next append writes only half its frame and
+        /// Testing seam: the next append writes only half its first frame and
         /// reports failure — the shape of a disk-full torn write.
         @_spi(Testing) public func injectShortWriteOnNextAppend() {
             state.withLock { $0.pendingShortWrite = true }
         }
 
-        /// Testing seam: the next segment removal during rotation fails —
+        /// Exercise the actual kernel error path without closing a live file.
+        @_spi(Testing) public func injectFailureOnNextFullSync() {
+            state.withLock { $0.pendingSyncFailure = true }
+        }
+
+        /// Testing seam: the next segment removal fails —
         /// the accounting must not pretend it succeeded.
-        @_spi(Testing) public func injectRemovalFailureOnNextRotation() {
+        @_spi(Testing) public func injectFailureOnNextRemoval() {
             state.withLock { $0.pendingRemovalFailure = true }
         }
     #endif
@@ -171,33 +200,36 @@ public final class Journal: @unchecked Sendable {
 
     /// Close the journal; further appends throw. Idempotent.
     public func close() {
-        state.withLock { state in
-            guard !state.isClosed else { return }
-            Darwin.close(state.descriptor)
-            state.isClosed = true
-        }
+        state.withLock { $0.writer = .closed }
     }
 
-    private func rotate(_ state: inout State) throws {
-        Darwin.close(state.descriptor)
-        let next = state.segmentIndex + 1
-        state.descriptor = try JournalSegments.open(index: next, in: directory)
-        state.segmentIndex = next
-        state.segmentByteCount = 0
-        try writeSegmentHeader(&state)
-        // Drop oldest segments until the (pre-append) total fits the budget.
-        var indexes = try JournalSegments.indexes(in: directory)
-        while state.totalByteCount > configuration.maximumByteCount, indexes.count > 1 {
-            let oldest = indexes.removeFirst()
-            let bytes = try JournalSegments.byteCount(of: oldest, in: directory)
-            // Only account for what actually leaves the disk: a segment
-            // that fails to delete is still there (a later rotation
-            // retries it), and the loop moves to the next-oldest so the
-            // byte budget still wins.
-            guard removeSegment(oldest, state: &state) else { continue }
-            state.totalByteCount -= bytes
-            state.droppedSegmentCount += 1
+    private func openSegment(_ index: Int, state: inout State) throws -> Segment {
+        // The writer stays in needsSegment until the open and header succeed.
+        // Even a smaller subsequent append must retry a failed rotation.
+        let descriptor = try JournalSegments.open(index: index, in: directory)
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var segment = Segment(index: index, file: file)
+        if let framedHeader {
+            try writeFrame(framedHeader, to: &segment, state: &state)
         }
+        state.writer = .writable(segment)
+        return segment
+    }
+
+    private func trimRetiredSegments(currentBytes: Int, state: inout State) {
+        var total = state.retired.reduce(currentBytes) { $0 + $1.byteCount }
+        guard total > maximumByteCount else { return }
+        // A failed deletion still counts. Keep it for retry and try the next oldest.
+        var retained: [SegmentSize] = []
+        for segment in state.retired {
+            if total > maximumByteCount, removeSegment(segment.index, state: &state) {
+                total -= segment.byteCount
+                state.droppedSegmentCount += 1
+            } else {
+                retained.append(segment)
+            }
+        }
+        state.retired = retained
     }
 
     private func removeSegment(_ index: Int, state: inout State) -> Bool {
@@ -214,28 +246,12 @@ public final class Journal: @unchecked Sendable {
             return false
         }
     }
-
-    /// Write the configured header as the segment's first entry — every
-    /// segment must be self-describing, since rotation drops whole
-    /// segments from the oldest end.
-    private func writeSegmentHeader(_ state: inout State) throws {
-        guard let header = configuration.segmentHeader else { return }
-        let framed = JournalFraming.frame(header)
-        let written = framed.withUnsafeBytes { buffer in
-            write(state.descriptor, buffer.baseAddress, buffer.count)
-        }
-        guard written == framed.count else {
-            if written > 0 {
-                state.segmentIsPoisoned = true
-            }
-            throw JournalError.writeFailed(errno: errno)
-        }
-        state.segmentByteCount += framed.count
-        state.totalByteCount += framed.count
-    }
 }
 
 public enum JournalError: Error, Equatable {
     case closed
+    case entryTooLarge(byteCount: Int)
     case writeFailed(errno: Int32)
+    /// The complete entry reached the file, but its durability is uncertain.
+    case syncFailed(errno: Int32)
 }

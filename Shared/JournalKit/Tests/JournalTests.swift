@@ -100,7 +100,7 @@ struct JournalTests {
         )
         for index in 0 ..< 60 {
             if index.isMultiple(of: 5) {
-                journal.injectRemovalFailureOnNextRotation()
+                journal.injectFailureOnNextRemoval()
             }
             try journal.append(
                 payload("entry-\(index)-" + String(repeating: "x", count: 90)),
@@ -113,12 +113,7 @@ struct JournalTests {
         // near the budget instead of growing with the append count.
         let onDisk = try FileManager.default.contentsOfDirectory(atPath: directory.path)
             .reduce(0) { total, name in
-                let path = directory.appendingPathComponent(name).path
-                let size = (
-                    try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int,
-                ) ??
-                    0
-                return total + (size ?? 0)
+                try total + Data(contentsOf: directory.appendingPathComponent(name)).count
             }
         #expect(onDisk <= 2048)
 
@@ -179,14 +174,15 @@ struct JournalTests {
         )
         let threads = 4
         let perThread = 250
-        await withTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             for thread in 0 ..< threads {
                 group.addTask {
                     for index in 0 ..< perThread {
-                        try? journal.append(payload("t\(thread)-\(index)"), sync: .processDeath)
+                        try journal.append(payload("t\(thread)-\(index)"), sync: .processDeath)
                     }
                 }
             }
+            try await group.waitForAll()
         }
         journal.close()
 
@@ -199,5 +195,97 @@ struct JournalTests {
             let expected = (0 ..< perThread).map { "t\(thread)-\($0)" }
             #expect(mine == expected)
         }
+    }
+}
+
+extension JournalTests {
+    @Test func aFailedRotationMustReopenEvenForASmallerAppend() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = try Journal(directory: directory, configuration: .init(maximumByteCount: 48))
+        // The first frame leaves room for an empty frame, but not another 16 bytes.
+        try journal.append(payload("12345678"), sync: .processDeath)
+        let blocked = directory.appendingPathComponent("2.journalsegment")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
+        #expect(throws: JournalError.writeFailed(errno: EISDIR)) {
+            try journal.append(payload("abcdefgh"), sync: .processDeath)
+        }
+        try FileManager.default.removeItem(at: blocked)
+        try journal.append(Data(), sync: .processDeath)
+        journal.close()
+
+        #expect(FileManager.default.fileExists(atPath: blocked.path))
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["12345678", ""])
+        #expect(!result.foundTornEntry)
+    }
+
+    @Test func aTornHeaderRetiresItsSegmentBeforeAnyPayload() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = try Journal(
+            directory: directory,
+            configuration: .init(maximumByteCount: 64, segmentHeader: payload("head")),
+        )
+        try journal.append(payload("first"), sync: .processDeath)
+        journal.injectShortWriteOnNextAppend()
+        #expect(throws: JournalError.writeFailed(errno: EIO)) {
+            try journal.append(payload("second"), sync: .processDeath)
+        }
+        try journal.append(payload("third"), sync: .processDeath)
+        journal.close()
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["head", "first", "head", "third"])
+        #expect(result.foundTornEntry)
+    }
+
+    @Test func recoveryReportsALostMiddleSegmentWhenTheOldestSurvives() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = try Journal(directory: directory, configuration: .init(maximumByteCount: 32))
+        // One 16-byte frame per segment. The next rotation must drop a segment.
+        for entry in ["11111111", "22222222"] {
+            try journal.append(payload(entry), sync: .processDeath)
+        }
+        journal.injectFailureOnNextRemoval()
+        try journal.append(payload("33333333"), sync: .processDeath)
+        journal.close()
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["11111111", "33333333"])
+        #expect(journal.droppedSegmentCount == 1)
+        #expect(result.droppedOlderEntries)
+    }
+
+    @Test func aFailedReplacementPreservesThePreviousCheckpoint() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = try Journal(directory: directory, configuration: .init(maximumByteCount: 16))
+        try journal.append(payload("last good checkpoint"), sync: .processDeath)
+        journal.injectShortWriteOnNextAppend()
+        #expect(throws: JournalError.writeFailed(errno: EIO)) {
+            try journal.append(payload("incomplete"), sync: .processDeath)
+        }
+        journal.close()
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["last good checkpoint"])
+        #expect(result.foundTornEntry)
+        #expect(!result.droppedOlderEntries)
+    }
+
+    @Test func onlyFullSyncRequiresAKernelFlushAndReportsItsFailure() throws {
+        let directory = makeJournalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = try Journal(directory: directory, configuration: .init(maximumByteCount: 16))
+        journal.injectFailureOnNextFullSync()
+        try journal.append(payload("before"), sync: .processDeath)
+        #expect(throws: JournalError.syncFailed(errno: EBADF)) {
+            try journal.append(payload("uncertain"), sync: .full)
+        }
+        let result = try JournalRecovery.recover(directory: directory)
+        #expect(texts(result.payloads) == ["before", "uncertain"])
+        #expect(journal.droppedSegmentCount == 0)
+        try journal.append(payload("after"), sync: .full)
+        journal.close()
+        #expect(try texts(JournalRecovery.recover(directory: directory).payloads) == ["after"])
     }
 }
