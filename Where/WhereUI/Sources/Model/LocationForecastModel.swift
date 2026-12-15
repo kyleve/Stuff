@@ -47,15 +47,17 @@ final class LocationForecastModel {
     }
 
     var isLoading: Bool {
-        if case .loading = loadState {
-            return true
+        switch loadState {
+            case .loading: true
+            case .idle, .loaded, .failed: false
         }
-        return false
     }
 
     var loadFailure: Error? {
-        guard case let .failed(_, error) = loadState else { return nil }
-        return error
+        switch loadState {
+            case let .failed(_, error): error
+            case .idle, .loading, .loaded: nil
+        }
     }
 
     var today: CalendarDay {

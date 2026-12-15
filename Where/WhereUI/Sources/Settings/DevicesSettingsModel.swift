@@ -28,10 +28,9 @@ final class DevicesSettingsModel {
         case failed(Failure)
 
         var isReadyForSearchFocus: Bool {
-            if case .loaded = self {
-                true
-            } else {
-                false
+            switch self {
+                case .loaded: true
+                case .idle, .loading, .empty, .failed: false
             }
         }
     }
@@ -52,7 +51,10 @@ final class DevicesSettingsModel {
     }
 
     var presentedFailureCanRetry: Bool {
-        presentedFailure?.context == .refresh
+        switch presentedFailure?.context {
+            case .refresh: true
+            case .initialLoad, .operation, nil: false
+        }
     }
 
     init(session: WhereSession) {
@@ -117,8 +119,9 @@ final class DevicesSettingsModel {
         do {
             try await apply(session.recordingDevices())
             state = rows.isEmpty ? .empty : .loaded
-            if presentedFailure?.context == .refresh {
-                presentedFailure = nil
+            switch presentedFailure?.context {
+                case .refresh: presentedFailure = nil
+                case .initialLoad, .operation, nil: break
             }
         } catch {
             let failure = Failure(

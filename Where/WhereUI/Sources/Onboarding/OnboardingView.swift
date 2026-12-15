@@ -324,17 +324,17 @@ final class OnboardingIntroState {
     var activity: Activity = .browsing
 
     var isBuildingDemo: Bool {
-        if case .buildingDemo = activity {
-            return true
+        switch activity {
+            case .buildingDemo: true
+            case .browsing, .restoringBackup, .failed: false
         }
-        return false
     }
 
     var failure: Failure? {
-        if case let .failed(failure) = activity {
-            return failure
+        switch activity {
+            case let .failed(failure): failure
+            case .browsing, .buildingDemo, .restoringBackup: nil
         }
-        return nil
     }
 
     /// Drives the failure alert. Dismissing it returns the intro to browsing,

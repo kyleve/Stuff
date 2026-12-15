@@ -24,10 +24,9 @@ struct WhereWidgetEntry: TimelineEntry {
     }
 
     var isBlocked: Bool {
-        if case .blocked = content {
-            true
-        } else {
-            false
+        switch content {
+            case .available, .absent: false
+            case .blocked: true
         }
     }
 
