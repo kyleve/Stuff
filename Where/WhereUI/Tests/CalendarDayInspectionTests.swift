@@ -37,6 +37,7 @@ struct CalendarDayInspectionTests {
             regionsByDay: [day: [.california, .newYork]],
             calendar: report.calendar,
             referenceDate: flight.startedAt,
+            missingDates: [day],
             evidenceDays: [day],
             flightDays: report.flightDayKeys,
         )
@@ -54,6 +55,7 @@ struct CalendarDayInspectionTests {
         report.setEvidenceByDay([day: items])
         let focused = CalendarDayInspection(cell: cell, report: report, focusedRegion: .california)
         #expect(focused.presence.regions == [.california])
+        #expect(focused.needsAttention)
         #expect(focused.flights == [flight])
         #expect(focused.attachmentCount == 2)
         report.setEvidenceByDay([day: Array(items.prefix(1))])
@@ -61,6 +63,38 @@ struct CalendarDayInspectionTests {
         #expect(current.attachmentCount == 1)
         #expect(Set(current.presence.regions) == [.california, .newYork])
         #expect(report.evidenceDayKeys == [day])
+    }
+
+    @Test func dayShowsOnlyVisibleHomeAndTravelPlans() throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let arrival = CalendarDay(year: report.selectedYear, month: 10, day: 3)
+        let stay = try PlannedStay(
+            id: .init(rawValue: UUID()),
+            region: .newYork,
+            arrival: .init(earliest: arrival, latest: arrival.adding(days: 2)),
+            departure: .init(exact: arrival.adding(days: 9)),
+        )
+        report.forecasts.setPlanning(.init(stays: [stay], homeRegion: .california))
+        let month = try PresenceCalendar.month(
+            year: arrival.year,
+            month: arrival.month,
+            regionsByDay: [:],
+            calendar: report.calendar,
+            referenceDate: report.referenceDate,
+            flightDays: [],
+        )
+        let cell = try #require(month.days.first { $0.dayOfMonth == arrival.day })
+        let all = CalendarDayInspection(cell: cell, report: report, focusedRegion: nil)
+        #expect(all.presence.memberships == [
+            .california: .homeAssumed(.possible),
+            .newYork: .planned(.possible),
+        ])
+        let focused = CalendarDayInspection(cell: cell, report: report, focusedRegion: .newYork)
+        #expect(focused.presence.regions == [.newYork])
+        let hidden = PreviewSupport.plannedStayYearReportModel(showsEstimatedTimeAndPlanning: false)
+        hidden.forecasts.setPlanning(report.forecasts.planning)
+        let withoutPlans = CalendarDayInspection(cell: cell, report: hidden, focusedRegion: nil)
+        #expect(withoutPlans.presence.regions.isEmpty)
     }
 
     @Test func groupsOnlySupportedTravelAndReplacesTimingUnderTheSameBadge() {

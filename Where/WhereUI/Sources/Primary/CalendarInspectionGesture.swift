@@ -43,7 +43,7 @@ struct CalendarInspectionGesture: UIGestureRecognizerRepresentable {
         switch gesture.state {
             case .began:
                 if let day = inspection.day(at: point) {
-                    inspection.inspect(.day(day), point: point)
+                    inspection.inspect(day, point: point)
                 }
             case .changed:
                 inspection.drag(to: point)
@@ -51,7 +51,7 @@ struct CalendarInspectionGesture: UIGestureRecognizerRepresentable {
                 switch kind {
                     case .tap:
                         if let day = inspection.day(at: point) {
-                            inspection.inspect(.day(day))
+                            inspection.inspect(day)
                         }
                     case .hold:
                         inspection.lift()

@@ -36,11 +36,7 @@ struct CalendarInspectionHighlight: View {
 
     var body: some View {
         if let target = inspection.target {
-            let radius = switch target.selection {
-                case .day: stylesheet.calendar.regionBand.cornerRadius
-                case .month: stylesheet.calendar.overview.cornerRadius
-            }
-            RoundedRectangle(cornerRadius: radius)
+            RoundedRectangle(cornerRadius: stylesheet.calendar.regionBand.cornerRadius)
                 .strokeBorder(.tint)
                 .frame(width: target.rect.width, height: target.rect.height)
                 .position(x: target.rect.midX, y: target.rect.midY)

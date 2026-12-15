@@ -4,6 +4,9 @@
 - Depends on: [02 — Day inspection and attachments](02-day-inspection.md), which includes [01](01-tooltip-container.md)
 - [Overview and decisions](README.md#questions-and-resolutions) · Q-02–04, Q-06, Q-07
 
+> Historical record of `ce3e1a8f5` in [PR #656](https://github.com/kyleve/Stuff/pull/656).
+> [Plan 04](04-direct-month-zoom.md) replaces month inspection with direct zoom. The zoom focus fixes remain in effect.
+
 ## Deliverable
 
 Tap October in the overview to inspect the month in place.
@@ -28,7 +31,7 @@ Add a pure grouping operation beside [CalendarModel](../../Where/WhereUI/Sources
 3. Otherwise extend the previous ordinary run only when the calendar days are consecutive and their display facts match. Start a new run after an event even if the stay on both sides is identical. Keep empty runs, including the entire month when appropriate. Never merge across a month boundary. Use logical day adjacency.
 4. On refresh, regroup when the displayed facts or event membership change. Refresh details and actions even if the boundaries stay identical. Keep a partial-data or retry indication from 02 while a source is unavailable.
 
-In the [illustrated October](README.md), California on **1–13** and New York on **15–31** surround **14**, a flight day with two saved items.
+In the [illustrated October](calendar-tooltips.png), California on **1–13** and New York on **15–31** surround **14**, a flight day with two saved items.
 Add a note on the 20th without changing anyone's location.
 The last run becomes **15–19**, **20** with one saved item, **21–31**.
 Removing that note rejoins the run.

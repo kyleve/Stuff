@@ -10,8 +10,6 @@ struct CalendarOverviewGrid: View {
     let focusedRegion: Region?
     let forecasts: [LocationForecast]
     let presentation: CalendarPresentationState
-    let focusedTarget: AccessibilityFocusState<CalendarPresentationState.Target?>.Binding
-    let onInspect: (CalendarDay) -> Void
     let onExpand: (CalendarPresentationState.Target) -> Void
     @Environment(\.stylesheet) private var stylesheet
 
@@ -31,9 +29,8 @@ struct CalendarOverviewGrid: View {
                         report: report,
                         focusedRegion: focusedRegion,
                         presentation: presentation,
-                        onInspect: onInspect,
+                        onExpand: onExpand,
                     )
-                    .accessibilityFocused(focusedTarget, equals: .month(month.firstCalendarDay))
                 }
             }
             if let estimateMonth {

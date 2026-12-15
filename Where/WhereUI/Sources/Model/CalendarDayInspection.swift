@@ -35,7 +35,7 @@ extension YearReportModel {
     }
 }
 
-/// The grid, day card and month ranges use the same visible planning memberships.
+/// The grid and day card use the same visible planning memberships.
 /// A plan that happens to share a region with a recorded visit is still a distinct fact.
 struct CalendarDayPresence: Equatable {
     let recorded: Set<Region>
@@ -71,8 +71,8 @@ struct CalendarDayPresence: Equatable {
 }
 
 /// Date-wide actions stay available when the calendar filters presence by region.
-struct CalendarDayInspection: Identifiable {
-    let id: CalendarDay
+struct CalendarDayInspection {
+    let day: CalendarDay
     let presence: CalendarDayPresence
     let needsAttention: Bool
     let flights: [FlightAssessment]
@@ -80,8 +80,7 @@ struct CalendarDayInspection: Identifiable {
 
     @MainActor
     init(cell: CalendarDayCell, report: YearReportModel, focusedRegion: Region?) {
-        let day = CalendarDay(from: cell.date, in: report.calendar)
-        id = day
+        day = CalendarDay(from: cell.date, in: report.calendar)
         presence = CalendarDayPresence(
             cell: cell,
             planned: report.showsEstimatedTimeAndPlanning ? report.forecasts

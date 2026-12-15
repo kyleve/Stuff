@@ -8,8 +8,6 @@ struct CalendarInspectionTooltip: ViewModifier {
     let months: [CalendarMonth]
     let report: YearReportModel
     let focusedRegion: Region?
-    let presentation: CalendarPresentationState
-    let onExpand: (CalendarPresentationState.Target) -> Void
     let onReveal: (CalendarDay) -> Void
     @Environment(\.calendarActive) private var active
     @Environment(\.openCalendarAttachments) private var open
@@ -17,52 +15,26 @@ struct CalendarInspectionTooltip: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .tooltip(target: $inspection.target) { selection in
-                if let month = months.first(where: { $0.firstCalendarDay == selection.month }) {
-                    card(selection, in: month)
+            .tooltip(target: $inspection.target) { day in
+                if let month = months
+                    .first(where: { $0.year == day.year && $0.month == day.month })
+                {
+                    CalendarDayTooltip(
+                        day: day,
+                        month: month,
+                        report: report,
+                        focusedRegion: focusedRegion,
+                        previous: inspection.previousDay.map { day in { onReveal(day) } },
+                        next: inspection.nextDay.map { day in { onReveal(day) } },
+                        openAttachments: openAttachments,
+                        close: { inspection.target = nil },
+                    )
                 }
             }
             .sheet(item: $localRoute) { route in
                 CalendarAttachmentsView(day: route.day, report: report)
             }
             .onChange(of: report.selectedYear) { localRoute = nil }
-    }
-
-    @ViewBuilder
-    private func card(
-        _ selection: CalendarInspection.Selection,
-        in month: CalendarMonth,
-    ) -> some View {
-        switch selection {
-            case let .day(day):
-                CalendarDayTooltip(
-                    day: day,
-                    month: month,
-                    report: report,
-                    focusedRegion: focusedRegion,
-                    previous: inspection.previousDay.map { day in { onReveal(day) } },
-                    next: inspection.nextDay.map { day in { onReveal(day) } },
-                    openAttachments: openAttachments,
-                    close: { inspection.target = nil },
-                )
-            case let .month(first):
-                let destination = CalendarPresentationState.Target.month(first)
-                CalendarMonthTooltip(
-                    month: month,
-                    report: report,
-                    focusedRegion: focusedRegion,
-                    isAvailable: presentation.isAvailable(destination),
-                    showMonth: {
-                        guard active else { return }
-                        if presentation.isAvailable(destination) {
-                            inspection.dismiss()
-                        }
-                        onExpand(destination)
-                    },
-                    openAttachments: openAttachments,
-                    close: { inspection.target = nil },
-                )
-        }
     }
 
     private func openAttachments(_ day: CalendarDay) {

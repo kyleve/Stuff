@@ -43,10 +43,10 @@ Tap any detailed date to inspect it, or hold briefly and slide across visible da
 The calendar initially opens at full size. It remembers the last zoom level separately for Your Year and each region through `WherePreferences`.
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
 Pinch inward or tap Show Year to see all twelve months in a three-column overview.
-Tap any month for a summary of every day. Consecutive days with identical stays or plans share a row, as do empty stretches. Flights, attachments and days needing attention get their own dates. Choose **Show month** in the card to zoom in. Pinching outward on an available month still zooms directly.
+Tap a month or pinch outward on it to zoom straight to that month. Day tooltips are available in the full-size grid.
 The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
 Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
-Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. The summary explains the restriction. Trying **Show month** gives a light haptic and a brief shake or a reduced-motion pulse, keeping the summary open.
+Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Tapping an unavailable month keeps the overview open, gives a light haptic and briefly shakes the tile. VoiceOver announces that the month is unavailable.
 The overview uses stronger region fills, with extra opacity in dark mode. Future plans retain diagonal stripes; possible dates retain hollow dots and dashed outlines.
 Month cards are transparent in both zoom levels, so the screen background shows through. The current month uses an accent outline and title.
 Future months included by planning remain available. Accessibility text sizes use one column; Reduce Motion replaces the shake with an outline pulse.

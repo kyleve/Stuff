@@ -305,6 +305,17 @@
         }
       }
     },
+    "calendar.expandMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show this month in the full-size calendar."
+          }
+        }
+      }
+    },
     "calendar.inspectDays" : {
       "comment" : "VoiceOver action to inspect the individual days in a calendar month.",
       "extractionState" : "manual",
@@ -313,17 +324,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Inspect days"
-          }
-        }
-      }
-    },
-    "calendar.inspectMonth" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inspect days and travel events in this month."
           }
         }
       }
@@ -648,28 +648,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous day"
-          }
-        }
-      }
-    },
-    "calendar.tooltip.showMonth" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show month"
-          }
-        }
-      }
-    },
-    "calendar.tooltip.unavailable" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No visible plans reach this future month."
           }
         }
       }

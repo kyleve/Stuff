@@ -3,21 +3,20 @@
     import SwiftUI
     import WhereCore
 
-    /// One screen per zoom level exercises the real scroll viewport, measured
-    /// source and navigation chrome. The component sheets cover the theme matrix.
-    struct CalendarInspectionSnapshot: SnapshotProviding, View {
-        let mode: CalendarPresentationState.Mode
-        private let report: YearReportModel
-        @State private var inspection: CalendarInspection
+    /// Use the same travel day for the full calendar and each tooltip theme panel.
+    @MainActor
+    struct CalendarInspectionFixture {
+        let report: YearReportModel
+        let day: CalendarDay
 
-        init(mode: CalendarPresentationState.Mode) {
-            self.mode = mode
+        init() {
             let report = PreviewSupport.interruptedStayYearReportModel()
             self.report = report
             guard let flight = report.completedFlights.first else {
                 preconditionFailure("Expected the completed flight fixture")
             }
             let day = CalendarDay(from: flight.startedAt, in: report.calendar)
+            self.day = day
             report.setEvidenceByDay([day: [
                 Evidence(
                     kind: .planeTicket,
@@ -32,9 +31,18 @@
                     contentType: .plainText,
                 ),
             ]])
-            let first = CalendarDay(year: day.year, month: day.month, day: 1)
-            _inspection = State(initialValue: CalendarInspection(initialSelection:
-                mode == .detail ? .day(day) : .month(first)))
+        }
+    }
+
+    /// Exercise the measured day in the real scrolling calendar and navigation chrome.
+    struct CalendarInspectionSnapshot: SnapshotProviding, View {
+        private let report: YearReportModel
+        @State private var inspection: CalendarInspection
+
+        init() {
+            let fixture = CalendarInspectionFixture()
+            report = fixture.report
+            _inspection = State(initialValue: CalendarInspection(initialSelection: fixture.day))
         }
 
         var body: some View {
@@ -43,7 +51,6 @@
                     report: report,
                     showsEstimateCard: false,
                     inspection: inspection,
-                    initialMode: mode,
                 )
                 .navigationTitle(String(localized: .tabYear))
                 .navigationBarTitleDisplayMode(.inline)
@@ -53,10 +60,7 @@
 
         static var snapshots: [SnapshotCase] {
             whereSnapshot(name: "Day", configurations: [.init(device: .iPhone)]) {
-                CalendarInspectionSnapshot(mode: .detail)
-            }
-            whereSnapshot(name: "Month", configurations: [.init(device: .iPhone)]) {
-                CalendarInspectionSnapshot(mode: .overview)
+                CalendarInspectionSnapshot()
             }
         }
     }

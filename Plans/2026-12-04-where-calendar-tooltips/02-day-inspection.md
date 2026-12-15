@@ -10,11 +10,10 @@ In Your Year or a Locations calendar, tap a day to read it.
 Hold briefly and drag to compare days without moving the calendar.
 Lift to keep the card open. Tap **View attachments** to open that day's saved items.
 A plain swipe still scrolls.
-The same day facts and action will feed the month summary.
+The original [month summary](03-month-ranges.md) also used these facts. [Plan 04](04-direct-month-zoom.md) keeps inspection in the full-size calendar.
 
 This delivers [R-01–04 and R-07](README.md#requirements) for US-01, US-03 and US-04, while preserving R-06.
 Respect [X-01–03](README.md#scope-boundaries).
-Until 03, tapping a month in the overview still zooms straight into it.
 
 Follow the [Where contract](../../Where/AGENTS.md), [date rules](../../Where/Guidance/dates.md), [calendar contract](../../Where/WhereUI/Sources/Year/AGENTS.md), [presentation rules](../../Where/WhereUI/Sources/Shared/AGENTS.md) and [test contract](../../Where/WhereUI/Tests/AGENTS.md).
 UI paths below start in [WhereUI Sources](../../Where/WhereUI/Sources).
@@ -84,21 +83,20 @@ Both navigation paths must reach it.
 Supply the same wrapper for interactive standalone preview, Flyover and hosted test roots that bypass MainTabs.
 Avoid nesting another host around a production grid.
 
-A day or month tooltip covers only part of the calendar.
+A day tooltip covers only part of the calendar.
 Keep the calendar and any visible Locations cards updating normally while it is open.
 Showing a tooltip leaves `LocationsContent.isCardSurfaceUncovered` unchanged.
 
 At that layer, adapt `AdaptivePaneGeometryReader` and `unobstructedBounds(near:)` to 01's placement input.
 Keep target, pane exclusions and safe bounds in the same coordinates, including injected lab regions.
 The tooltip can extend beyond a month tile or scroll view.
-Supply the actual unobscured calendar viewport separately so the pointer stays on a visible part of the selected day or month.
+Supply the actual unobscured calendar viewport separately so the pointer stays on a visible part of the selected day.
 Keep it clear of physical divisions and occlusions.
 Check toolbar, bottom mode picker and tab bar overlap in the actual hierarchy.
 Do not introduce another system reserved-region reader.
 
 Add a tooltip style to `WhereStylesheet`.
 Resolve the fill from the theme and `traits.accessibility.isReduceTransparencyEnabled` when slicing.
-Both calendar scales consume the same resolved style.
 
 | Theme | Default | Reduce Transparency |
 | --- | --- | --- |

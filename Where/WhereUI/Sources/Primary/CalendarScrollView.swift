@@ -52,11 +52,6 @@ struct CalendarScrollView: View {
                         focusedRegion: focusedRegion,
                         forecasts: forecasts,
                         presentation: presentation,
-                        focusedTarget: focusedTarget,
-                        onInspect: { month in
-                            guard calendarActive, zoom.phase == nil else { return }
-                            inspection.inspect(.month(month))
-                        },
                         onExpand: onExpand,
                     )
                 } else {
@@ -172,8 +167,6 @@ struct CalendarScrollView: View {
             months: months,
             report: report,
             focusedRegion: focusedRegion,
-            presentation: presentation,
-            onExpand: onExpand,
             onReveal: onReveal,
         ))
         .allowsHitTesting(zoom.phase == nil)

@@ -3,7 +3,6 @@ import SFSafeSymbols
 import SwiftUI
 import WhereCore
 
-/// Shared by a single inspected day and the first day of each month range.
 struct CalendarInspectionFacts: View {
     let facts: CalendarDayInspection
     let report: YearReportModel
@@ -24,6 +23,12 @@ struct CalendarInspectionFacts: View {
                     openAttachments: openAttachments,
                 )
             }
+            CalendarInspectionStatus(
+                report: report,
+                focusedRegion: focusedRegion,
+                hasAttachments: facts.attachmentCount > 0,
+                hasFlights: !facts.flights.isEmpty,
+            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -53,7 +58,7 @@ private struct CalendarInspectionAttachmentAction: View {
 
     var body: some View {
         let label = WhereFormat.calendarAttachmentAction(count: facts.attachmentCount)
-        Button { openAttachments(facts.id) } label: {
+        Button { openAttachments(facts.day) } label: {
             Label(label, systemSymbol: .paperclip)
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity)
@@ -64,7 +69,7 @@ private struct CalendarInspectionAttachmentAction: View {
         .accessibilityIdentifier("calendar.tooltip.attachments")
         .accessibilityLabel(WhereFormat.calendarBadgeAccessibility(
             badge: label,
-            dates: WhereFormat.calendarInspectionDay(facts.id, calendar: calendar),
+            dates: WhereFormat.calendarInspectionDay(facts.day, calendar: calendar),
         ))
     }
 }

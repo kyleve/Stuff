@@ -445,13 +445,9 @@ enum WhereFormat {
         ))
     }
 
-    static func calendarMonthAndYear(
-        _ date: Date,
-        calendar: Calendar,
-        abbreviated: Bool = false,
-    ) -> String {
+    static func calendarMonthAndYear(_ date: Date, calendar: Calendar) -> String {
         let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
-            .month(abbreviated ? .abbreviated : .wide).year()
+            .month(.wide).year()
         return date.formatted(format)
     }
 
@@ -464,12 +460,6 @@ enum WhereFormat {
             .weekday(abbreviated ? .abbreviated : .wide)
             .month(abbreviated ? .abbreviated : .wide).day()
         return day.startOfDay(in: calendar).formatted(format)
-    }
-
-    static func calendarInspectionRange(_ days: ClosedRange<CalendarDay>) -> String {
-        let first = days.lowerBound.day.formatted()
-        guard days.lowerBound != days.upperBound else { return first }
-        return String(localized: .calendarTooltipPeriod(first, days.upperBound.day.formatted()))
     }
 
     static func calendarAttachmentAction(count: Int) -> String {

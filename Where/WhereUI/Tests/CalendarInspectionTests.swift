@@ -35,18 +35,18 @@ struct CalendarInspectionTests {
         let press = CGPoint(x: 245, y: 30)
         let day = try #require(inspection.day(at: press))
         #expect(day == first)
-        inspection.inspect(.day(day), point: press)
+        inspection.inspect(day, point: press)
         #expect(inspection.target?.rect.origin == CGPoint(x: 240, y: 20))
         #expect(inspection.previousDay == nil)
         let movement = CGPoint(x: 256, y: 43)
         inspection.drag(to: movement)
         #expect(inspection.target?.point == movement)
         inspection.drag(to: CGPoint(x: 200, y: 67))
-        #expect(inspection.target?.selection == .day(first))
+        #expect(inspection.target?.selection == first)
         inspection.drag(to: CGPoint(x: 35, y: 128))
         inspection.lift()
         inspection.drag(to: press)
-        #expect(inspection.target?.selection == .day(first.adding(days: 1)))
+        #expect(inspection.target?.selection == first.adding(days: 1))
         #expect(inspection.target?.point == nil)
         #expect(inspection.previousDay == first)
         #expect(inspection.nextDay == nil)
@@ -54,32 +54,24 @@ struct CalendarInspectionTests {
         #expect(inspection.returnFocus == .month(first))
     }
 
-    @Test func inspectingPartiallyVisibleMonthsUsesTheTileAndDismissesOnRemoval() {
+    @Test func overviewCannotInspectStaleDetailFrames() {
         let inspection = CalendarInspection()
-        let october = CGRect(x: 8, y: -70, width: 140, height: 100)
-        let november = CGRect(x: 160, y: 170, width: 140, height: 100)
+        let cell = CGRect(x: 20, y: 30, width: 44, height: 44)
+        let point = CGPoint(x: cell.midX, y: cell.midY)
+        inspection.updateDays([first: cell])
+        inspection.updateLayout(layout(offset: 0))
+        inspection.inspect(first)
+        #expect(inspection.target?.selection == first)
+
         inspection.updateLayout(.init(
             mode: .overview,
-            frames: [.month(first): october, .month(next): november],
+            frames: [.month(first): viewport],
             viewport: viewport,
             content: viewport,
         ))
-        inspection.inspect(.month(first))
-        #expect(inspection.target?.rect == october)
-        #expect(inspection.target?.viewport == viewport)
-        #expect(inspection.day(at: CGPoint(x: 40, y: 10)) == nil)
-        inspection.inspect(.month(next))
-        #expect(inspection.target?.rect == november)
-        #expect(inspection.returnFocus == nil)
-        inspection.target = nil
-        #expect(inspection.returnFocus == .month(next))
-        inspection.inspect(.month(first))
-        inspection.updateLayout(.init(
-            mode: .overview,
-            frames: [.month(next): november],
-            viewport: viewport,
-            content: viewport,
-        ))
+        #expect(inspection.target == nil)
+        #expect(inspection.day(at: point) == nil)
+        inspection.inspect(first)
         #expect(inspection.target == nil)
         #expect(inspection.returnFocus == nil)
     }
@@ -89,7 +81,7 @@ struct CalendarInspectionTests {
         inspection.updateDays([first: CGRect(x: 10, y: 30, width: 40, height: 50)])
         inspection.updateLayout(layout(offset: 0))
         let point = CGPoint(x: 20, y: 65)
-        inspection.inspect(.day(first), point: point)
+        inspection.inspect(first, point: point)
         inspection.dismiss()
         inspection.drag(to: point)
         inspection.lift()
@@ -113,12 +105,12 @@ struct CalendarInspectionTests {
         #expect(inspection.target == nil)
         inspection.updateLayout(layout(offset: 200))
         #expect(inspection.firstDayToInspect(in: first) == middle)
-        #expect(inspection.target?.selection == .day(middle))
+        #expect(inspection.target?.selection == middle)
         #expect(inspection.target?.rect.midY == viewport.midY)
         #expect(inspection.reveal(first)?.anchor == .top)
         #expect(inspection.reveal(last)?.anchor == .bottom)
         inspection.updateLayout(layout(offset: 400))
-        #expect(inspection.target?.selection == .day(last))
+        #expect(inspection.target?.selection == last)
         inspection.updateLayout(layout(offset: 560))
         #expect(inspection.target == nil)
         #expect(inspection.firstDayToInspect(in: first) == last)
@@ -130,7 +122,7 @@ struct CalendarInspectionTests {
         let nextRect = CGRect(x: 68, y: 665, width: 44, height: 44)
         inspection.updateDays([last: lastRect, next: nextRect])
         inspection.updateLayout(layout(offset: 400))
-        inspection.inspect(.day(last))
+        inspection.inspect(last)
         #expect(inspection.nextDay == next)
         #expect(inspection.reveal(next)?.month == next)
         inspection.dismiss()
@@ -142,7 +134,7 @@ struct CalendarInspectionTests {
         inspection.updateLayout(layout(offset: 540))
         inspection.updateDays([last: lastRect, next: nextRect])
         #expect(inspection.target == nil)
-        inspection.inspect(.day(next))
+        inspection.inspect(next)
         #expect(inspection.previousDay == last)
         #expect(inspection.nextDay == nil)
     }

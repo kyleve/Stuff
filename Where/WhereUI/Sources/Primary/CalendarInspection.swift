@@ -7,19 +7,7 @@ import WhereCore
 /// remounted calendar must not inherit its selection or unfinished scroll.
 @MainActor @Observable
 final class CalendarInspection {
-    enum Selection: Hashable {
-        case day(CalendarDay)
-        case month(CalendarDay)
-
-        var month: CalendarDay {
-            switch self {
-                case let .day(day): CalendarDay(year: day.year, month: day.month, day: 1)
-                case let .month(first): first
-            }
-        }
-    }
-
-    typealias Target = BTooltipTarget<Selection>
+    typealias Target = BTooltipTarget<CalendarDay>
 
     struct Reveal {
         let month: CalendarDay
@@ -28,7 +16,7 @@ final class CalendarInspection {
 
     private enum State {
         case idle
-        case revealing(Selection)
+        case revealing(CalendarDay)
         case showing(Target)
     }
 
@@ -40,7 +28,7 @@ final class CalendarInspection {
     private var days: [CalendarDay: CGRect] = [:]
     @ObservationIgnored private var layout: CalendarZoomTransitionState.Measurement?
 
-    init(initialSelection: Selection? = nil) {
+    init(initialSelection: CalendarDay? = nil) {
         if let initialSelection {
             state = .revealing(initialSelection)
         }
@@ -58,7 +46,7 @@ final class CalendarInspection {
                 // An ordinary close should return focus. Zoom and interrupted
                 // inspections use dismiss() to leave the destination in control.
                 state = .idle
-                returnFocus = .month(item.selection.month)
+                returnFocus = .month(item.selection.firstOfMonth)
             }
         }
     }
@@ -72,7 +60,7 @@ final class CalendarInspection {
     }
 
     private func neighbor(offset: Int) -> CalendarDay? {
-        guard case let .day(day) = target?.selection else { return nil }
+        guard let day = target?.selection else { return nil }
         let candidate = day.adding(days: offset)
         return days[candidate] == nil ? nil : candidate
     }
@@ -83,7 +71,7 @@ final class CalendarInspection {
     }
 
     func updateDays(_ frames: [CalendarDay: CGRect]) {
-        if case let .revealing(.day(day)) = state, days[day] != nil, frames[day] == nil {
+        if case let .revealing(day) = state, days[day] != nil, frames[day] == nil {
             dismiss()
         }
         days = frames
@@ -91,15 +79,15 @@ final class CalendarInspection {
     }
 
     func updateLayout(_ measurement: CalendarZoomTransitionState.Measurement?) {
-        layout = measurement
+        layout = measurement?.mode == .detail ? measurement : nil
         refresh()
     }
 
     private func refresh() {
         switch state {
             case .idle: break
-            case let .revealing(selection):
-                if let item = visibleTarget(selection, point: nil) {
+            case let .revealing(day):
+                if let item = visibleTarget(day, point: nil) {
                     state = .showing(item)
                 }
             case let .showing(item):
@@ -110,31 +98,22 @@ final class CalendarInspection {
         }
     }
 
-    private func visibleTarget(_ selection: Selection, point: CGPoint?) -> Target? {
-        guard let layout else { return nil }
-        let rect: CGRect
-        switch selection {
-            case let .day(day):
-                guard layout.mode == .detail, let bounds = days[day] else { return nil }
-                rect = bounds.offsetBy(dx: layout.content.minX, dy: layout.content.minY)
-            case let .month(first):
-                guard layout.mode == .overview, let tile = layout.frames[.month(first)]
-                else { return nil }
-                rect = tile
-        }
+    private func visibleTarget(_ day: CalendarDay, point: CGPoint?) -> Target? {
+        guard let layout, let bounds = days[day] else { return nil }
+        let rect = bounds.offsetBy(dx: layout.content.minX, dy: layout.content.minY)
         guard !rect.intersection(layout.viewport).isEmpty else { return nil }
-        return Target(selection: selection, rect: rect, viewport: layout.viewport, point: point)
+        return Target(selection: day, rect: rect, viewport: layout.viewport, point: point)
     }
 
     func day(at point: CGPoint) -> CalendarDay? {
-        guard let layout, layout.mode == .detail,
+        guard let layout,
               layout.viewport.contains(point) else { return nil }
         let local = CGPoint(x: point.x - layout.content.minX, y: point.y - layout.content.minY)
         return days.first { $0.value.contains(local) }?.key
     }
 
-    func inspect(_ selection: Selection, point: CGPoint? = nil) {
-        guard let item = visibleTarget(selection, point: point) else { return }
+    func inspect(_ day: CalendarDay, point: CGPoint? = nil) {
+        guard let item = visibleTarget(day, point: point) else { return }
         returnFocus = nil
         state = .showing(item)
     }
@@ -143,7 +122,7 @@ final class CalendarInspection {
         // Cancelled recognizers may still report motion. Only a recognized
         // press can start tracking. Leave the last valid date pinned in gaps.
         guard target?.point != nil, let day = day(at: point) else { return }
-        inspect(.day(day), point: point)
+        inspect(day, point: point)
     }
 
     func lift() {
@@ -152,10 +131,10 @@ final class CalendarInspection {
     }
 
     func firstDayToInspect(in month: CalendarDay) -> CalendarDay? {
-        guard let layout, layout.mode == .detail else { return nil }
+        guard let layout else { return nil }
         let candidates = days.keys.filter { $0.year == month.year && $0.month == month.month }
             .sorted()
-        if let visible = candidates.first(where: { visibleTarget(.day($0), point: nil) != nil }) {
+        if let visible = candidates.first(where: { visibleTarget($0, point: nil) != nil }) {
             return visible
         }
         // At large text sizes only the heading or footer may be onscreen.
@@ -167,25 +146,31 @@ final class CalendarInspection {
     /// taller than the viewport. SwiftUI aligns the same fractional point on
     /// the month and viewport, so solve for the row center and clamp at edges.
     func reveal(_ day: CalendarDay) -> Reveal? {
-        let selection = Selection.day(day)
-        guard let layout, layout.mode == .detail, let bounds = days[day],
-              let tile = layout.frames[.month(selection.month)]
+        let month = day.firstOfMonth
+        guard let layout, let bounds = days[day],
+              let tile = layout.frames[.month(month)]
         else {
             dismiss()
             return nil
         }
-        if visibleTarget(selection, point: nil) != nil {
-            inspect(selection)
+        if visibleTarget(day, point: nil) != nil {
+            inspect(day)
             return nil
         }
-        state = .revealing(selection)
+        state = .revealing(day)
         let travel = tile.height - layout.viewport.height
         let rowCenter = bounds.midY + layout.content.minY - tile.minY
         let offset = rowCenter - layout.viewport.height / 2
         let alignment = travel > 0 ? min(1, max(0, offset / travel)) : UnitPoint.center.y
         return Reveal(
-            month: selection.month,
+            month: month,
             anchor: UnitPoint(x: UnitPoint.center.x, y: alignment),
         )
+    }
+}
+
+extension CalendarDay {
+    fileprivate var firstOfMonth: CalendarDay {
+        CalendarDay(year: year, month: month, day: 1)
     }
 }

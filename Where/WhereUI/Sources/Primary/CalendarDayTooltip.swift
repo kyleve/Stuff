@@ -17,44 +17,55 @@ struct CalendarDayTooltip: View {
         if let cell = month.days.first(where: { $0.dayOfMonth == day.day }),
            day.year == month.year, day.month == month.month
         {
-            let facts = CalendarDayInspection(
-                cell: cell,
+            let heading = CalendarInspectionHeading(
+                day: day,
+                calendar: report.calendar,
+                previous: previous,
+                next: next,
+                close: close,
+            )
+            let details = CalendarInspectionFacts(
+                facts: CalendarDayInspection(
+                    cell: cell,
+                    report: report,
+                    focusedRegion: focusedRegion,
+                ),
                 report: report,
                 focusedRegion: focusedRegion,
+                openAttachments: openAttachments,
             )
-            CalendarInspectionPanel(
-                heading: CalendarInspectionHeading(
-                    title: WhereFormat.calendarInspectionDay(day, calendar: report.calendar),
-                    abbreviatedTitle: WhereFormat.calendarInspectionDay(
-                        day,
-                        calendar: report.calendar,
-                        abbreviated: true,
-                    ),
-                    previous: previous,
-                    next: next,
-                    close: close,
-                ),
-            ) {
-                VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
-                    CalendarInspectionFacts(
-                        facts: facts,
-                        report: report,
-                        focusedRegion: focusedRegion,
-                        openAttachments: openAttachments,
-                    )
-                    CalendarInspectionStatus(
-                        report: report,
-                        focusedRegion: focusedRegion,
-                        hasAttachments: facts.attachmentCount > 0,
-                        hasFlights: !facts.flights.isEmpty,
-                    )
-                }
-            } footer: {
-                EmptyView()
+            let stack = CalendarInspectionStack(heading: heading, details: details)
+            let rowHeight = stylesheet.calendar.day.minHeight
+            // Pin the heading when the viewport can fit it above one row of details.
+            ViewThatFits(in: .vertical) {
+                stack.fixedSize(horizontal: false, vertical: true)
+                CalendarInspectionStack(
+                    heading: heading,
+                    details: ScrollView { details }
+                        .frame(minHeight: rowHeight, idealHeight: 2 * rowHeight),
+                )
+                ScrollView { stack }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.horizontal, stylesheet.spacing.xxLarge)
+            .padding(.vertical, stylesheet.spacing.large)
             // Reset internal scrolling and announce only changes of date. The
             // containing shell keeps animating as the drag moves within a day.
             .id(day)
+        }
+    }
+}
+
+private struct CalendarInspectionStack<Details: View>: View {
+    let heading: CalendarInspectionHeading
+    let details: Details
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
+            heading
+            details
         }
     }
 }

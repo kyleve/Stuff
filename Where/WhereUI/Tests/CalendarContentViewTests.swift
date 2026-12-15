@@ -10,20 +10,32 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct CalendarContentViewTests {
-    @Test func inspectDaysUsesTheVisibleGridAndRetargetsOneInteractiveCard() async throws {
+    @Test func monthTapZoomsDirectlyAndInspectDaysRetargetsOneCard() async throws {
         let report = PreviewSupport.loadedYearReportModel()
         let inspection = CalendarInspection()
         let july = CalendarDay(year: report.selectedYear, month: 7, day: 1)
         let host = UIHostingController(rootView: NavigationStack {
-            CalendarContentView(report: report, showsEstimateCard: false, inspection: inspection)
+            CalendarContentView(
+                report: report,
+                showsEstimateCard: false,
+                inspection: inspection,
+                initialMode: .overview,
+            )
         }
         .whereTooltipContainer()
         .whereBroadwayRoot())
         try await show(host) { host in
+            try await waitForCalendar("July tile") {
+                isEnabled("Show Months", in: host.view)
+                    && isVisible("July", in: host.view, expanded: false)
+            }
+            try activate(#require(element("July", in: host.view)))
             try await waitForCalendar("visible July rows") {
                 isVisible("July", in: host.view, expanded: true)
+                    && isEnabled("Show Year", in: host.view)
                     && inspection.firstDayToInspect(in: july) != nil
             }
+            #expect(inspection.target == nil)
             let month = try #require(element("July", in: host.view))
             let action = try #require(month.accessibilityCustomActions?.first {
                 $0.name == "Inspect days"
@@ -37,7 +49,7 @@ struct CalendarContentViewTests {
                 _ = target.perform(action.selector, with: action)
             }
             try await waitForCalendar("first visible day") {
-                inspection.target?.selection == .day(first)
+                inspection.target?.selection == first
                     && element(
                         WhereFormat.calendarInspectionDay(first, calendar: report.calendar),
                         in: host.view,
@@ -46,9 +58,9 @@ struct CalendarContentViewTests {
             let rect = try #require(inspection.target?.rect)
             let point = CGPoint(x: rect.midX, y: rect.midY)
             #expect(inspection.day(at: point) == first)
-            inspection.inspect(.day(first), point: point)
+            inspection.inspect(first, point: point)
             let next = first.adding(days: 1)
-            inspection.inspect(.day(next))
+            inspection.inspect(next)
             try await waitForCalendar("next date and one action") {
                 element(
                     WhereFormat.calendarInspectionDay(next, calendar: report.calendar),
@@ -65,7 +77,7 @@ struct CalendarContentViewTests {
         }
     }
 
-    @Test func rejectedExpansionKeepsTheMonthOpenUntilPlanningMakesItAvailable() async throws {
+    @Test func unavailableMonthStaysInOverviewUntilPlanningMakesItAvailable() async throws {
         let report = PreviewSupport.plannedStayYearReportModel(
             showsEstimatedTimeAndPlanning: false,
         )
@@ -85,49 +97,22 @@ struct CalendarContentViewTests {
             try await waitForCalendar("August tile") {
                 isVisible("August", in: host.view, expanded: false) && presentation.year != nil
             }
-            let unavailable = "No visible plans reach this future month."
-            try await inspectMonth("August", in: host.view)
             #expect(!presentation.isAvailable(.month(august)))
-            #expect(presentation.rejectedTarget == nil)
-            #expect(inspection.target?.selection == .month(august))
-            #expect(element(unavailable, in: host.view) != nil)
-            try activate(#require(showMonth(in: host.view)))
+            try activate(#require(element("August", in: host.view)))
             try await waitForCalendar("rejected expansion") {
                 presentation.rejectedTarget == .month(august)
             }
             #expect(presentation.mode == .overview)
-            #expect(inspection.target?.selection == .month(august))
-            #expect(element(unavailable, in: host.view) != nil)
+            #expect(inspection.target == nil)
 
             try await report.setEstimatedTimeAndPlanningEnabled(true)
-            try await waitForCalendar("August plan becomes available in the same card") {
+            try await waitForCalendar("August plan becomes available") {
                 presentation.isAvailable(.month(august))
-                    && element(unavailable, in: host.view) == nil
-                    && showMonth(in: host.view) != nil
             }
-            #expect(inspection.target?.selection == .month(august))
-            try await report.setEstimatedTimeAndPlanningEnabled(false)
-            try await waitForCalendar("August becomes unavailable again") {
-                !presentation
-                    .isAvailable(.month(august)) && element(unavailable, in: host.view) != nil
-            }
-            let previousRejection = presentation.rejectionTrigger
-            try activate(#require(showMonth(in: host.view)))
-            try await waitForCalendar("availability rechecked before expansion") {
-                presentation.rejectionTrigger != previousRejection
-            }
-            #expect(presentation.mode == .overview)
-            #expect(inspection.target?.selection == .month(august))
-            try await report.setEstimatedTimeAndPlanningEnabled(true)
-            try await waitForCalendar("August becomes available again") {
-                presentation
-                    .isAvailable(.month(august)) && element(unavailable, in: host.view) == nil
-            }
-            try activate(#require(showMonth(in: host.view)))
+            try activate(#require(element("August", in: host.view)))
             try await waitForCalendar("August detail") {
                 isEnabled("Show Year", in: host.view)
                     && isVisible("August", in: host.view, expanded: true)
-                    && showMonth(in: host.view) == nil
             }
             #expect(inspection.target == nil)
         }
@@ -174,8 +159,7 @@ struct CalendarContentViewTests {
                 element("November", in: host.view) != nil && isEnabled("Show Months", in: host.view)
             }
             for iteration in 0 ..< 6 {
-                try await inspectMonth("November", in: host.view)
-                try activate(#require(showMonth(in: host.view)))
+                try activate(#require(element("November", in: host.view)))
                 if !reduceMotion {
                     try await waitForCalendar("month transition to start") {
                         element("Show Year", in: host.view)?.accessibilityTraits
@@ -265,34 +249,12 @@ struct CalendarContentViewTests {
         }
     }
 
-    private func showMonth(in view: UIView) -> NSObject? {
-        HostedAccessibility.objects(in: view).first {
-            $0.accessibilityLabel == "Show month" && $0.accessibilityTraits.contains(.button)
-        }
-    }
-
-    private func inspectMonth(_ month: String, in view: UIView) async throws {
-        let tile = try #require(HostedAccessibility.objects(in: view).first {
-            $0.accessibilityLabel?.hasPrefix(month) == true &&
-                $0.accessibilityTraits.contains(.button)
-        })
-        try activate(tile)
-        try await waitForCalendar("\(month) summary before zoom") {
-            showMonth(in: view) != nil && HostedAccessibility.objects(in: view).contains {
-                $0.accessibilityLabel?.hasPrefix(month) == true &&
-                    $0.accessibilityTraits.contains(.header)
-            }
-        }
-        #expect(isEnabled("Show Months", in: view))
-    }
-
     private func selectMonth(_ month: String, in view: UIView) async throws {
         try activate(#require(element("Show Year", in: view)))
         try await waitForCalendar("overview before selecting month") {
             isEnabled("Show Months", in: view) && isVisible(month, in: view, expanded: false)
         }
-        try await inspectMonth(month, in: view)
-        try activate(#require(showMonth(in: view)))
+        try activate(#require(element(month, in: view)))
         try await waitForCalendar("selected month in detail") {
             isEnabled("Show Year", in: view) && isVisible(
                 month,
@@ -512,8 +474,7 @@ struct CalendarContentViewTests {
                 "Show Months",
                 in: host.view,
             ) }
-            try await inspectMonth("March", in: host.view)
-            try activate(#require(showMonth(in: host.view)))
+            try activate(#require(element("March", in: host.view)))
             try await waitForCalendar("California March") {
                 isEnabled("Show Year", in: host.view) && isVisible(
                     "March",
