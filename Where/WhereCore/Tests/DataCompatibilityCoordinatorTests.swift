@@ -242,6 +242,78 @@ struct DataCompatibilityCoordinatorTests {
         #expect(!coordinator.state.allowsStore)
     }
 
+    @Test func launchReusesOnlyAVerificationInsideItsWindow() async throws {
+        let transport = ScriptedDataCompatibilityTransport(version: 1)
+        let coordinator = DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: InMemoryDataCompatibilityReceipt(),
+            version: .baseline,
+        )
+        let start = ContinuousClock.now
+        await coordinator.refresh { .disabled }
+        let admission = try coordinator.requireAccess()
+        await coordinator.refresh(reusingVerificationSince: start) { .disabled }
+        #expect(await transport.readCount == 1)
+        #expect(try coordinator.requireAccess() == admission)
+
+        await transport.setVersion(2)
+        let afterVerification = ContinuousClock.now + .seconds(1)
+        await coordinator.refresh(reusingVerificationSince: afterVerification) { .disabled }
+        #expect(await transport.readCount == 2)
+        #expect(throws: DataCompatibilityFailure.self) { try coordinator.requireAccess(admission) }
+    }
+
+    @Test(arguments: [true, false])
+    func failedRefreshPreventsLaunchFromReusingAnEarlierSuccess(isOffline: Bool) async {
+        let transport = ScriptedDataCompatibilityTransport(version: 1)
+        let coordinator = DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: InMemoryDataCompatibilityReceipt(),
+            version: .baseline,
+        )
+        let start = ContinuousClock.now
+        await coordinator.refresh { .disabled }
+        let error: DataCompatibilityTransportError = isOffline ? offline : .invalidRecord
+        await transport.setReadError(error)
+        await coordinator.refresh { .disabled }
+        #expect(coordinator.state.allowsStore == isOffline)
+
+        await transport.setReadError(nil)
+        await coordinator.refresh(reusingVerificationSince: start) { .disabled }
+        #expect(await transport.readCount == 3)
+        guard case .allowed = coordinator.state else {
+            Issue.record("A fresh read should restore verified access")
+            return
+        }
+    }
+
+    @Test func launchWaitsForAnInFlightRevocationDespiteARecentSuccess() async throws {
+        let transport = ScriptedDataCompatibilityTransport(version: 1)
+        let coordinator = DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: InMemoryDataCompatibilityReceipt(),
+            version: .baseline,
+        )
+        let start = ContinuousClock.now
+        await coordinator.refresh { .disabled }
+        try #require(coordinator.state.allowsStore)
+        await transport.setVersion(2)
+        await transport.holdRead()
+        let push = Task { await coordinator.refresh { .disabled } }
+        try await waitForCompatibility { await transport.isReadHeld }
+
+        // Capture the decision at the moment launch resumes. A premature return
+        // would expose the old grant even though the push eventually revokes it.
+        let launch = Task.immediate {
+            await coordinator.refresh(reusingVerificationSince: start) { .disabled }
+            return coordinator.state.allowsStore
+        }
+        await transport.releaseRead()
+        await push.value
+        #expect(await launch.value == false)
+        #expect(await transport.readCount == 2)
+    }
+
     @Test func overlappingTriggersShareOneVerification() async throws {
         let transport = ScriptedDataCompatibilityTransport(version: 1)
         let coordinator = DataCompatibilityCoordinator(

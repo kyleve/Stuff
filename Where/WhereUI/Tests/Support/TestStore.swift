@@ -6,6 +6,8 @@ struct ManualSaveFailure: Error, Equatable {}
 
 struct PrimaryRegionSaveFailure: Error, Equatable {}
 
+struct SavedRegionCheckFailure: Error, Equatable {}
+
 /// Thrown by planned-stay writes when failure injection is enabled.
 struct PlannedStaySaveFailure: Error, Equatable {}
 
@@ -37,6 +39,8 @@ struct RecordingDeviceSaveFailure: Error, Equatable {}
 ///
 /// Everything else forwards to the backing store so reads stay deterministic.
 actor TestStore: WhereStore {
+    nonisolated let openingID = WhereStoreOpeningID()
+
     /// Holds one store read or write at its suspension boundary until the test releases it.
     actor OperationGate {
         private enum State {
@@ -94,8 +98,12 @@ actor TestStore: WhereStore {
     private var nextExportReadGate: OperationGate?
     private var nextPrimaryRegionsWriteGate: OperationGate?
     private(set) var plannedStayWriteCount = 0
+    private(set) var primaryRegionWriteCount = 0
+    private(set) var savedRegionCheckCount = 0
 
+    private var shouldFailNextSavedRegionCheck = false
     private var shouldFailNextPrimaryRegionsWrite = false
+    private var shouldLoseNextRegionAcknowledgement = false
     private var shouldFailManualDay = false
     private var shouldFailPlannedStay = false
     private var failingStayID: PlannedStay.ID?
@@ -200,7 +208,14 @@ actor TestStore: WhereStore {
     // MARK: - WhereStore
 
     func perform<T: Sendable>(_ block: @Sendable () async throws -> T) async throws -> T {
-        try await backing.perform(block)
+        let writesBefore = primaryRegionWriteCount
+        let result = try await backing.perform(block)
+        if shouldLoseNextRegionAcknowledgement, primaryRegionWriteCount > writesBefore {
+            // A failure thrown inside the transaction would roll the write back.
+            shouldLoseNextRegionAcknowledgement = false
+            throw PrimaryRegionSaveFailure()
+        }
+        return result
     }
 
     nonisolated func changes() -> AsyncStream<Void> {
@@ -378,6 +393,23 @@ actor TestStore: WhereStore {
         shouldFailNextPrimaryRegionsWrite = true
     }
 
+    func loseNextRegionAcknowledgement() {
+        shouldLoseNextRegionAcknowledgement = true
+    }
+
+    func failNextSavedRegionCheck() {
+        shouldFailNextSavedRegionCheck = true
+    }
+
+    func hasSavedPrimaryRegions() async throws -> Bool {
+        savedRegionCheckCount += 1
+        if shouldFailNextSavedRegionCheck {
+            shouldFailNextSavedRegionCheck = false
+            throw SavedRegionCheckFailure()
+        }
+        return try await backing.hasSavedPrimaryRegions()
+    }
+
     func gateNextPrimaryRegionsWrite(with gate: OperationGate) {
         precondition(nextPrimaryRegionsWriteGate == nil)
         nextPrimaryRegionsWriteGate = gate
@@ -388,6 +420,7 @@ actor TestStore: WhereStore {
     }
 
     func setPrimaryRegions(_ regions: [PrimaryRegion]) async throws {
+        primaryRegionWriteCount += 1
         if let gate = nextPrimaryRegionsWriteGate {
             nextPrimaryRegionsWriteGate = nil
             await gate.suspend()

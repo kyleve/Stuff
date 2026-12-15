@@ -538,8 +538,8 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     /// this is the supported entry point for opening a store.
     ///
     /// Each process opens its on-disk store **once** and injects it where
-    /// it's needed — in the app, the launch's `resolve-scope` step opens it
-    /// (only once the user has committed to using the app for real) and
+    /// it's needed — in the app, the launch's `resolve-scope` step reuses
+    /// the store opened for discovery during onboarding and
     /// the App Intents stack shares it via
     /// `WhereServices.forIntents(sharingStoreOf:)` — rather than a second
     /// caller opening another container over the same file (two containers
@@ -647,7 +647,10 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     /// Process/store-instance author stamped on every local write. A sibling
     /// process opens a distinct store instance and therefore gets a distinct
     /// value, allowing persistent history to distinguish its commits from ours.
-    private nonisolated let localTransactionAuthor = "where-\(UUID().uuidString)"
+    public nonisolated let openingID = WhereStoreOpeningID()
+    private nonisolated var localTransactionAuthor: String {
+        "where-\(openingID.value.uuidString)"
+    }
 
     /// Fans "committed data changed" pings to `changes()` subscribers. Fired
     /// once per outermost `perform` commit (see `perform`).
@@ -2290,13 +2293,27 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         try readPrimaryRegions(defaultsWhenEmpty: false)
     }
 
-    private func readPrimaryRegions(defaultsWhenEmpty: Bool) throws -> [PrimaryRegion] {
+    public func hasSavedPrimaryRegions() async throws -> Bool {
+        let rows = try primaryRegionRows()
+        // An unfamiliar ID still represents a choice. Validate the stored rows
+        // before the display path filters IDs or combines duplicate entries.
+        for row in rows {
+            guard let id = row.regionID, !id.isEmpty else {
+                throw ActionAttributionError.incompleteRecord
+            }
+            guard row.changedByDeviceID != nil else { throw ActionAttributionError.missingAuthor }
+        }
+        return !rows.isEmpty
+    }
+
+    private func primaryRegionRows() throws -> [SDTrackedRegion] {
         let context = readContext()
         let generationID = try readGenerationID(in: context)
-        let descriptor = GenerationScopedFetch.trackedRegions(
-            belongingTo: generationID,
-        )
-        let rows = try context.fetch(descriptor)
+        return try context.fetch(GenerationScopedFetch.trackedRegions(belongingTo: generationID))
+    }
+
+    private func readPrimaryRegions(defaultsWhenEmpty: Bool) throws -> [PrimaryRegion] {
+        let rows = try primaryRegionRows()
         // No rows means the user hasn't chosen yet — mirror `trackedRegions()`'s
         // default fallback so the picker/customization UI opens on the
         // out-of-the-box set rather than empty.

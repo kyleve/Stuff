@@ -14,37 +14,35 @@ struct DataCompatibilityView: View {
     @Environment(UpdateModel.self) private var updates: UpdateModel?
     @State private var isRetrying = false
     @AccessibilityFocusState private var titleFocused: Bool
-    let state: DataCompatibilityCoordinator.State
+    let failure: DataCompatibilityFailure
     private let previewImageName: String?
     let retry: @MainActor () async -> Void
 
     init(
-        state: DataCompatibilityCoordinator.State,
+        failure: DataCompatibilityFailure,
         previewImageName: String? = nil,
         retry: @escaping @MainActor () async -> Void,
     ) {
-        self.state = state
+        self.failure = failure
         self.previewImageName = previewImageName
         self.retry = retry
     }
 
     private var title: LocalizedStringResource {
-        switch state {
-            case .checking, .allowed, .offline: .compatibilityCheckingTitle
-            case .blocked(.updateRequired): .compatibilityUpdateTitle
-            case .blocked(.recordingDeviceRequired): .compatibilityRecordingTitle
-            case .blocked(.locationPermissionRequired): .compatibilityPermissionTitle
-            case .blocked(.verificationRequired): .compatibilityVerificationTitle
+        switch failure {
+            case .updateRequired: .compatibilityUpdateTitle
+            case .recordingDeviceRequired: .compatibilityRecordingTitle
+            case .locationPermissionRequired: .compatibilityPermissionTitle
+            case .verificationRequired: .compatibilityVerificationTitle
         }
     }
 
     private var message: LocalizedStringResource {
-        switch state {
-            case .checking, .allowed, .offline: .compatibilityCheckingMessage
-            case .blocked(.updateRequired): .compatibilityUpdateMessage
-            case .blocked(.recordingDeviceRequired): .compatibilityRecordingMessage
-            case .blocked(.locationPermissionRequired): .compatibilityPermissionMessage
-            case .blocked(.verificationRequired): .compatibilityVerificationMessage
+        switch failure {
+            case .updateRequired: .compatibilityUpdateMessage
+            case .recordingDeviceRequired: .compatibilityRecordingMessage
+            case .locationPermissionRequired: .compatibilityPermissionMessage
+            case .verificationRequired: .compatibilityVerificationMessage
         }
     }
 
@@ -61,20 +59,18 @@ struct DataCompatibilityView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
             Text(message).foregroundStyle(.secondary)
-            if case let .blocked(.updateRequired(_, reason)) = state,
+            if case let .updateRequired(_, reason) = failure,
                let explanation = reason?.localized(preferredLocales: Locale.preferredLocales)
             {
                 CompatibilityUpdateReason(explanation: explanation)
             }
-            if case .checking = state {
-                ProgressView()
-            } else if case .blocked(.updateRequired) = state {
+            if case .updateRequired = failure {
                 if !isInDemoMode, let updates {
                     CompatibilityAppUpdatesButton(model: updates)
                 }
             } else {
                 CompatibilityRetryButton(isRetrying: $isRetrying, retry: retry)
-                if case .blocked(.locationPermissionRequired) = state {
+                if case .locationPermissionRequired = failure {
                     CompatibilityOpenSettingsButton()
                 }
             }
@@ -166,17 +162,17 @@ private struct CompatibilityUpdatesSheet: View {
 
 #if DEBUG
     extension DataCompatibilityView: SnapshotProviding {
-        private static func preview(state: DataCompatibilityCoordinator.State) -> Self {
-            Self(state: state, previewImageName: "AppIconClassic", retry: {})
+        private static func preview(failure: DataCompatibilityFailure) -> Self {
+            Self(failure: failure, previewImageName: "AppIconClassic", retry: {})
         }
 
-        private static var previewUpdateRequiredState: DataCompatibilityCoordinator.State {
-            .blocked(.updateRequired(
+        private static var previewUpdateRequired: DataCompatibilityFailure {
+            .updateRequired(
                 .init(rawValue: 2),
                 reason: .init(
                     translations: ["en": String(localized: .compatibilityPreviewUpdateReason)],
                 ),
-            ))
+            )
         }
 
         static var snapshots: [SnapshotCase] {
@@ -185,14 +181,14 @@ private struct CompatibilityUpdatesSheet: View {
                 configurations: .fullContentScreenRepresentative,
                 measurementReadiness: .immediate,
             ) {
-                preview(state: previewUpdateRequiredState)
+                preview(failure: previewUpdateRequired)
             }
             whereThemeSnapshot(
                 name: "UpdateRequiredWithAppUpdates",
                 configurations: .fullContentPhoneLightDarkWithAX5,
                 measurementReadiness: .immediate,
             ) {
-                preview(state: previewUpdateRequiredState)
+                preview(failure: previewUpdateRequired)
                     .environment(InstallerPreview.model(.available))
             }
             whereThemeSnapshot(
@@ -200,21 +196,21 @@ private struct CompatibilityUpdatesSheet: View {
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,
             ) {
-                preview(state: .blocked(.recordingDeviceRequired))
+                preview(failure: .recordingDeviceRequired)
             }
             whereThemeSnapshot(
                 name: "Permission",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,
             ) {
-                preview(state: .blocked(.locationPermissionRequired))
+                preview(failure: .locationPermissionRequired)
             }
             whereThemeSnapshot(
                 name: "Verification",
                 configurations: .fullContentPhoneLightDark,
                 measurementReadiness: .immediate,
             ) {
-                preview(state: .blocked(.verificationRequired(URLError(.notConnectedToInternet))))
+                preview(failure: .verificationRequired(URLError(.notConnectedToInternet)))
             }
         }
     }

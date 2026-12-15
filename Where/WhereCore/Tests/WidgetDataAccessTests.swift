@@ -87,6 +87,103 @@ struct WidgetDataAccessTests {
         #expect(try access.readWidgetSnapshot(version: .baseline) == snapshot)
     }
 
+    @Test func reopeningAfterABlockedWidgetReadRequestsANewTimeline() async throws {
+        defer { cleanup() }
+        let access = AppGroupDataAccess(directory: directory)
+        let reloader = CountingWidgetReloader()
+        let services = try await makeServices(access: access, reloader: reloader)
+        await services.widgets.refreshIfStale()
+        let verified = try #require(try access.load())
+        let original = try #require(try access.readWidgetSnapshot(version: .baseline))
+
+        // The widget read while access was unavailable. The app still remembers a fresh
+        // snapshot and has no store change to publish when the user opens it again.
+        try access.save(.init(
+            domain: verified.domain,
+            version: .baseline,
+            access: .blocked,
+            removedDeviceID: nil,
+        ))
+        #expect(throws: DataCompatibilityFailure.self) {
+            try access.readWidgetSnapshot(version: .baseline)
+        }
+        try access.save(verified)
+        await services.widgets.refreshIfStale()
+        #expect(reloader.count == 2)
+        #expect(try access.readWidgetSnapshot(version: .baseline) == original)
+    }
+
+    @Test func reopeningRetriesAFailedWriteEvenWithAFreshOlderFile() async throws {
+        defer { cleanup() }
+        let access = AppGroupDataAccess(directory: directory)
+        let reloader = CountingWidgetReloader()
+        let services = try await makeServices(access: access, reloader: reloader)
+        await services.widgets.refreshIfStale()
+        let verified = try #require(try access.load())
+        try access.save(.init(
+            domain: verified.domain,
+            version: .baseline,
+            access: .blocked,
+            removedDeviceID: nil,
+        ))
+        try await services.journal.addManualDay(
+            date: snapshot.day,
+            regions: [.newYork],
+            audit: nil,
+        )
+        try access.save(verified)
+        let previous = try #require(try access.readWidgetSnapshot(version: .baseline))
+        #expect(previous.dayRegions.isEmpty)
+
+        await services.widgets.refreshIfStale()
+        let recovered = try #require(try access.readWidgetSnapshot(version: .baseline))
+        #expect(recovered.dayRegions == [.newYork])
+    }
+
+    @Test func reopeningReplacesAMismatchedFileEvenWhenTheLastWriteWasRecent() async throws {
+        defer { cleanup() }
+        let access = AppGroupDataAccess(directory: directory)
+        let reloader = CountingWidgetReloader()
+        let services = try await makeServices(access: access, reloader: reloader)
+        await services.widgets.refreshIfStale()
+        let original = try #require(try access.readWidgetSnapshot(version: .baseline))
+        try WidgetSnapshotStore(directory: directory).write(
+            .init(snapshot: snapshot, version: .baseline, domain: .local),
+        )
+        #expect(throws: DataCompatibilityTransportError.self) {
+            try access.readWidgetSnapshot(version: .baseline)
+        }
+
+        await services.widgets.refreshIfStale()
+        #expect(try access.readWidgetSnapshot(version: .baseline) == original)
+        #expect(reloader.count == 2)
+    }
+
+    private func makeServices(
+        access: AppGroupDataAccess,
+        reloader: CountingWidgetReloader,
+    ) async throws -> WhereServices {
+        let coordinator = DataCompatibilityCoordinator(
+            transport: ScriptedDataCompatibilityTransport(version: 1),
+            receipts: access,
+            version: .baseline,
+        )
+        await coordinator.refresh { .disabled }
+        let refresher = try WidgetCenterTimelineRefresher(
+            access: access,
+            coordinator: coordinator,
+            admission: coordinator.requireAccess(),
+            reloader: reloader,
+        )
+        let now = snapshot.day
+        return try WhereServices.forTesting(
+            store: SwiftDataStore.inMemory(),
+            locationSource: ScriptedLocationSource(),
+            widgetRefresher: refresher,
+            now: { now },
+        )
+    }
+
     @Test(arguments: [true, false])
     func receiptChangeDuringReadRejectsEvidence(hasSnapshot: Bool) throws {
         defer { cleanup() }
@@ -135,7 +232,7 @@ struct WidgetDataAccessTests {
             admission: coordinator.requireAccess(),
             reloader: reloader,
         )
-        await old.publish(snapshot)
+        try await old.publish(snapshot)
         #expect(try access.readWidgetSnapshot(version: .baseline) == snapshot)
         await transport.changeAccount()
         try await waitForCompatibility { coordinator.state.allowsStore == false }
@@ -152,8 +249,10 @@ struct WidgetDataAccessTests {
             dayRegions: [.newYork],
             totals: [.newYork: 3],
         )
-        await current.publish(replacement)
-        await old.publish(snapshot)
+        try await current.publish(replacement)
+        await #expect(throws: DataCompatibilityFailure.self) {
+            try await old.publish(snapshot)
+        }
         #expect(try access.readWidgetSnapshot(version: .baseline) == replacement)
         #expect(reloader.count == 3)
     }

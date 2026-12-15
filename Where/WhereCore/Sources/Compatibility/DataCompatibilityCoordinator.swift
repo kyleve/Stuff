@@ -48,6 +48,7 @@ public final class DataCompatibilityCoordinator {
     @ObservationIgnored private let transport: any DataCompatibilityTransport
     @ObservationIgnored private let receipts: any DataCompatibilityReceiptStoring
     @ObservationIgnored private var verification: Task<Void, Never>?
+    @ObservationIgnored private var verifiedAt: ContinuousClock.Instant?
     @ObservationIgnored private var accountObservation: Task<Void, Never>?
     @ObservationIgnored private var epoch: UInt64 = 0
     @ObservationIgnored private var versionFloor = VersionFloor()
@@ -85,13 +86,20 @@ public final class DataCompatibilityCoordinator {
         verification?.cancel()
     }
 
+    /// Launch can ask whether a check it just ran still covers the next step. A new
+    /// verification may be revoking access, so always join it before using the last result.
     public func refresh(
+        reusingVerificationSince earliest: ContinuousClock.Instant? = nil,
         recording: @escaping @MainActor () async throws -> RecordingEligibility,
     ) async {
         if let verification {
             await verification.value
             return
         }
+        if let earliest, let verifiedAt, verifiedAt >= earliest, case .allowed = state {
+            return
+        }
+        verifiedAt = nil
         let epoch = epoch
         let task = Task { [weak self] in
             guard let self else { return }
@@ -268,6 +276,7 @@ public final class DataCompatibilityCoordinator {
                 }
                 try checkEpoch(epoch)
                 try save(domain: currentDomain, access: .verified)
+                verifiedAt = .now
                 set(.allowed(.init(domain: currentDomain, epoch: epoch)))
                 return
             }

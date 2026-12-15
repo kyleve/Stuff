@@ -1141,6 +1141,8 @@ private actor OneShotGate {
 /// `WhereStore` that lets a test toggle whether `add(sample:)` succeeds; every
 /// other API forwards to a real in-memory `SwiftDataStore`.
 private actor ToggleFailingStore: WhereStore {
+    nonisolated let openingID = WhereStoreOpeningID()
+
     private let backing: SwiftDataStore
     private var shouldFail = false
     private var nextExpectedGenerationGate: OneShotGate?

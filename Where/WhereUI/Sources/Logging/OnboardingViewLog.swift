@@ -3,6 +3,15 @@ import PeriscopeCore
 /// Structured events for `OnboardingView`.
 @LogScope("Onboarding")
 enum OnboardingViewLog {
+    @LogEvent("region-read-failed", level: .warning)
+    struct RegionReadFailed {
+        @LogField(exposure: .restricted, kind: .errorDetails)
+        var error: LogError
+        var message: String {
+            "Failed to check saved regions during onboarding: \(error.description)"
+        }
+    }
+
     @LogEvent("region-commit-failed", level: .warning, version: 2)
     struct RegionCommitFailed {
         @LogField(exposure: .restricted, kind: .errorDetails)

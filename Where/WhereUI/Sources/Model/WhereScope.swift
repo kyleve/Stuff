@@ -250,6 +250,7 @@ public final class WhereScope: WhereShutdownable {
         let demoNow: @Sendable () -> Date = { referenceDate }
         let preferences = WherePreferences(store: InMemoryKeyValueStore())
         let services = try await makeInMemoryServices(
+            store: makeInMemoryStore(),
             preferences: preferences,
             installationContext: .demo,
             now: demoNow,
@@ -289,9 +290,17 @@ public final class WhereScope: WhereShutdownable {
         return scope
     }
 
+    static func makeInMemoryStore() async throws -> SwiftDataStore {
+        // Creating a SwiftData container synchronously can stall the entry animation.
+        try await Task.detached(priority: .userInitiated) {
+            try SwiftDataStore.inMemory()
+        }.value
+    }
+
     /// Shared disposable service wiring for demos and the developer onboarding preview.
     /// Location is scripted; notification, widget, outbox, and recovery collaborators are no-ops.
     static func makeInMemoryServices(
+        store: SwiftDataStore,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
         now: @escaping @Sendable () -> Date,
@@ -303,17 +312,9 @@ public final class WhereScope: WhereShutdownable {
             horizontalAccuracy: 12,
             source: .gpsVisit,
         ))
-        // Off the main actor, as the real scope opens its store
-        // (`WhereBootstrap.makeServices`): building a container is synchronous
-        // work, and this one runs while the entry interstitial is animating.
-        // Everything else here already hops off — seeding and the log store are
-        // `nonisolated async` — so this call was the last main-actor stall on
-        // the way into demo mode.
-        let store = try await Task.detached(priority: .userInitiated) {
-            try SwiftDataStore.inMemory()
-        }.value
         return try await WhereServices.make(
             store: store,
+            cloudSync: nil,
             locationSource: locationSource,
             preferences: preferences,
             installationContext: installationContext,

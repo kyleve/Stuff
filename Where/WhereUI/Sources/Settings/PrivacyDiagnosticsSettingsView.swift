@@ -4,6 +4,7 @@ import WhereCore
 
 /// Controls the process's vendor-neutral crash, replay, and remote-log choices.
 struct PrivacyDiagnosticsSettingsView: View {
+    let privacyPassport: PrivacyPassportPresentation
     var focus: SettingsFocus?
 
     @Environment(WhereModel.self) private var model
@@ -12,12 +13,13 @@ struct PrivacyDiagnosticsSettingsView: View {
         let reporting = model.diagnosticReporting
         SettingsFocusScope(focus: focus) {
             Form {
-                PrivacyPassportCard(presentation: PrivacyPassportPresentation(
-                    configuration: reporting.effectiveConfiguration,
-                ), disclosureInteraction: .staticContent)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
+                PrivacyPassportCard(
+                    presentation: privacyPassport,
+                    disclosureInteraction: .staticContent,
+                )
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
 
                 DiagnosticCaptureSection(reporting: reporting)
 
@@ -285,7 +287,7 @@ extension RemoteLogLevel {
 
         var body: some View {
             NavigationStack {
-                PrivacyDiagnosticsSettingsView()
+                PrivacyDiagnosticsSettingsView(privacyPassport: .init(configuration: effective))
             }
             .environment(PreviewSupport.loadedModel(
                 savedDiagnosticReporting: saved,

@@ -2626,28 +2626,6 @@
         }
       }
     },
-    "compatibility.checking.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking that this version of Where can use your data."
-          }
-        }
-      }
-    },
-    "compatibility.checking.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking iCloud"
-          }
-        }
-      }
-    },
     "compatibility.openSettings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5721,6 +5699,39 @@
         }
       }
     },
+    "onboarding.regions.changed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your saved regions or the history on this device changed during setup. Where will check again without replacing your choices."
+          }
+        }
+      }
+    },
+    "onboarding.regions.changed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your history changed"
+          }
+        }
+      }
+    },
+    "onboarding.regions.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checking your saved regions…"
+          }
+        }
+      }
+    },
     "onboarding.regions.heading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5728,6 +5739,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Where needs to check for regions you’ve already chosen before you can continue setup."
+          }
+        }
+      }
+    },
+    "onboarding.regions.readError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t check saved regions"
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your choices are still here. Retry to check whether they were saved."
+          }
+        }
+      }
+    },
+    "onboarding.regions.saveError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t confirm your regions"
           }
         }
       }
@@ -8474,6 +8529,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data"
+          }
+        }
+      }
+    },
+    "settings.data.sync.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "local storage, on this device, cloud storage"
+          }
+        }
+      }
+    },
+    "settings.data.sync.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "settings.data.sync.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "settings.data.sync.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Sync"
           }
         }
       }
@@ -11377,6 +11476,28 @@
         }
       }
     },
+    "settings.privacy.locationLocal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud."
+          }
+        }
+      }
+    },
+    "settings.privacy.locationLocalDiagnostics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where stores your location history on this device without syncing it to iCloud. Diagnostic logs can also include locations with your permission."
+          }
+        }
+      }
+    },
     "settings.privacy.logs.debug" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12013,6 +12134,380 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daily summary"
+          }
+        }
+      }
+    },
+    "settings.sync.account.available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        }
+      }
+    },
+    "settings.sync.account.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        }
+      }
+    },
+    "settings.sync.account.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Account"
+          }
+        }
+      }
+    },
+    "settings.sync.account.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Sync Status,Apple Account,sign in"
+          }
+        }
+      }
+    },
+    "settings.sync.account.local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Used"
+          }
+        }
+      }
+    },
+    "settings.sync.account.restricted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restricted"
+          }
+        }
+      }
+    },
+    "settings.sync.account.signedOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed Out"
+          }
+        }
+      }
+    },
+    "settings.sync.account.temporary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporarily Unavailable"
+          }
+        }
+      }
+    },
+    "settings.sync.account.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account Status"
+          }
+        }
+      }
+    },
+    "settings.sync.account.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Check"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.completed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed %@"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed %@. %@"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Activity on This Device"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activity observed"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync is off"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %@"
+          }
+        }
+      }
+    },
+    "settings.sync.activity.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity unavailable"
+          }
+        }
+      }
+    },
+    "settings.sync.download.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sync,import,incoming"
+          }
+        }
+      }
+    },
+    "settings.sync.download.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download from iCloud"
+          }
+        }
+      }
+    },
+    "settings.sync.failure.account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your iCloud account in Settings."
+          }
+        }
+      }
+    },
+    "settings.sync.failure.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your internet connection."
+          }
+        }
+      }
+    },
+    "settings.sync.failure.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where couldn’t finish the transfer."
+          }
+        }
+      }
+    },
+    "settings.sync.failure.storage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iCloud storage is full."
+          }
+        }
+      }
+    },
+    "settings.sync.footer.build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build of Where saves data only on this device."
+          }
+        }
+      }
+    },
+    "settings.sync.footer.local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where opened while you were signed out of iCloud. Changes stay on this device until Where reconnects."
+          }
+        }
+      }
+    },
+    "settings.sync.footer.session" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where shows activity since the app opened. To check whether a change arrived, look for it on the other device."
+          }
+        }
+      }
+    },
+    "settings.sync.footer.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where can’t tell which iCloud activity belongs to the open database."
+          }
+        }
+      }
+    },
+    "settings.sync.storage.cloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses iCloud"
+          }
+        }
+      }
+    },
+    "settings.sync.storage.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud,local storage,device"
+          }
+        }
+      }
+    },
+    "settings.sync.storage.local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored on This Device"
+          }
+        }
+      }
+    },
+    "settings.sync.storage.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where Data"
+          }
+        }
+      }
+    },
+    "settings.sync.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Sync Status"
+          }
+        }
+      }
+    },
+    "settings.sync.upload.keywords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sync,export,outgoing"
+          }
+        }
+      }
+    },
+    "settings.sync.upload.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload to iCloud"
           }
         }
       }

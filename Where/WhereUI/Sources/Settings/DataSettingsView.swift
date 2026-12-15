@@ -9,13 +9,19 @@ import WhereCore
 /// the database, erase the selected year's data, or reset the entire app.
 struct DataSettingsDestination: View {
     let report: YearReportModel
+    let privacyPassport: PrivacyPassportPresentation
     var focus: SettingsFocus?
 
     var body: some View {
         ObservableHostingView {
             BackupModel(services: report.services)
         } content: { backup in
-            DataSettingsView(report: report, backup: backup, focus: focus)
+            DataSettingsView(
+                report: report,
+                backup: backup,
+                privacyPassport: privacyPassport,
+                focus: focus,
+            )
         }
     }
 }
@@ -23,6 +29,7 @@ struct DataSettingsDestination: View {
 struct DataSettingsView: View {
     let report: YearReportModel
     let backup: BackupModel
+    let privacyPassport: PrivacyPassportPresentation
     var focus: SettingsFocus?
 
     @Environment(WhereModel.self) private var model
@@ -41,9 +48,8 @@ struct DataSettingsView: View {
         @Bindable var backup = backup
         SettingsFocusScope(focus: focus) {
             Form {
-                DataPrivacyPassport(presentation: PrivacyPassportPresentation(
-                    configuration: model.diagnosticReporting.effectiveConfiguration,
-                ))
+                DataPrivacyPassport(presentation: privacyPassport)
+                DataSyncSection(syncsWithICloud: privacyPassport.syncsWithICloud)
                 BackupSettingsSection(backup: backup, onExport: requestExport)
                 EraseYearSection(
                     year: report.selectedYear,
@@ -101,12 +107,14 @@ extension DataSettingsView: SettingsSection {
     }
 
     enum Item: SettingsItem {
+        case cloudSync
         case exportBackup
         case eraseYear
         case resetApp
 
         var title: String {
             switch self {
+                case .cloudSync: String(localized: .settingsDataSyncTitle)
                 case .exportBackup: String(localized: .settingsBackupExport)
                 case .eraseYear: String(localized: .settingsEraseYearTitle)
                 case .resetApp: String(localized: .settingsResetErase)
@@ -115,10 +123,31 @@ extension DataSettingsView: SettingsSection {
 
         var keywords: [String] {
             switch self {
+                case .cloudSync: splitKeywords(String(localized: .settingsDataSyncKeywords))
                 case .exportBackup: splitKeywords(String(localized: .settingsKeywordsExport))
                 case .eraseYear: splitKeywords(String(localized: .settingsKeywordsEraseYear))
                 case .resetApp: splitKeywords(String(localized: .settingsKeywordsReset))
             }
+        }
+    }
+}
+
+private struct DataSyncSection: View {
+    let syncsWithICloud: Bool
+
+    var body: some View {
+        let title = DataSettingsView.Item.cloudSync.title
+        let status = String(localized: syncsWithICloud ? .settingsDataSyncOn : .settingsDataSyncOff)
+        Section {
+            LabeledContent {
+                Text(status)
+            } label: {
+                Label(title, systemSymbol: .icloud)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(title)
+            .accessibilityValue(status)
+            .settingsRow(DataSettingsView.Item.cloudSync)
         }
     }
 }
@@ -227,19 +256,32 @@ private struct DataPrivacyPassport: View {
                     SnapshotConfiguration(device: .iPadFullContent),
                 ],
             ) {
-                DataSettingsSnapshot()
+                DataSettingsSnapshot(syncsWithICloud: false)
+            }
+            whereSnapshot(
+                name: "iCloud",
+                configurations: [.init(device: .iPhoneFullContent)],
+            ) {
+                DataSettingsSnapshot(syncsWithICloud: true)
             }
         }
     }
 
     private struct DataSettingsSnapshot: View {
+        let syncsWithICloud: Bool
+
         var body: some View {
+            let model = PreviewSupport.loadedModel()
             NavigationStack {
                 DataSettingsView(
                     report: PreviewSupport.loadedYearReportModel(),
                     backup: PreviewSupport.backupModel(),
+                    privacyPassport: .init(
+                        configuration: model.diagnosticReporting.effectiveConfiguration,
+                        syncsWithICloud: syncsWithICloud,
+                    ),
                 )
-                .environment(PreviewSupport.loadedModel())
+                .environment(model)
                 .environment(PreviewSupport.loadedSession())
             }
         }
@@ -256,7 +298,10 @@ private struct DataPrivacyPassport: View {
             DataSettingsView.self,
             title: "Data",
         ) { world in
-            DataSettingsDestination(report: world.report)
+            DataSettingsDestination(report: world.report, privacyPassport: .init(
+                configuration: world.model.diagnosticReporting.effectiveConfiguration,
+                syncsWithICloud: world.session.syncsWithICloud,
+            ))
         }
     }
 #endif

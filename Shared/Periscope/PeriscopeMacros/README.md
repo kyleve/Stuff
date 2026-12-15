@@ -75,9 +75,14 @@ The generated values preserve the literal's decoded text.
 
 ## Development
 
-The root `Package.swift` pins SwiftSyntax exactly.
 Run the host tests with `./test PeriscopeMacrosTests`.
 This command does not select an iOS simulator.
+
+The runner derives a test package under `.build/periscope-macro-tests` from the root
+`Package.swift` and `Package.resolved`. It keeps both macro targets, links to this
+directory, and resolves only the pinned SwiftSyntax revision. Edit the root manifest
+to change dependencies. Running the isolated package with `swift test` lets SwiftPM
+use prebuilt SwiftSyntax when available and skips unrelated app dependencies.
 
 Macro expansion tests use SwiftSyntax test support and Swift Testing.
 The compiler tests generated constraints when application targets compile.

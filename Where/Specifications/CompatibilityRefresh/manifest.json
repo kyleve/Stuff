@@ -1,0 +1,94 @@
+{
+  "source": "pluscal",
+  "module": "CompatibilityRefresh.tla",
+  "cases": [
+    {
+      "name": "current",
+      "config": "Current.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "current-more-inputs",
+      "config": "CurrentMoreInputs.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "broken-always-read",
+      "config": "AlwaysRead.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRepeatLaunchRead is violated."
+    },
+    {
+      "name": "broken-trust-old-grant",
+      "config": "TrustOldGrant.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant JoinBeforeReuse is violated."
+    },
+    {
+      "name": "broken-ignore-expiry",
+      "config": "IgnoreExpiry.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyFreshLaunchReuse is violated."
+    },
+    {
+      "name": "broken-reuse-on-return",
+      "config": "ReuseOnReturn.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyFreshLaunchReuse is violated."
+    },
+    {
+      "name": "broken-reuse-on-push",
+      "config": "ReuseOnPush.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyFreshLaunchReuse is violated."
+    },
+    {
+      "name": "broken-trust-stamp",
+      "config": "TrustStamp.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyFreshLaunchReuse is violated."
+    },
+    {
+      "name": "broken-eager-poll",
+      "config": "EagerPoll.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant WaitBeforePolling is violated."
+    },
+    {
+      "name": "broken-keep-long-wait",
+      "config": "KeepLongWait.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant RecoveryCadence is violated."
+    },
+    {
+      "name": "broken-match-interval",
+      "config": "MatchInterval.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoCancelledPoll is violated."
+    },
+    {
+      "name": "broken-skip-poll",
+      "config": "SkipPoll.cfg",
+      "expect": "fail",
+      "outputContains": "Temporal properties were violated"
+    },
+    {
+      "name": "reach-joined-revocation",
+      "config": "JoinedRevocation.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoJoinedRevocation is violated."
+    },
+    {
+      "name": "reach-poll-recovery",
+      "config": "PollRecovery.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoPollRecovery is violated."
+    },
+    {
+      "name": "reach-draining-poll",
+      "config": "DrainingPoll.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDrainingPoll is violated."
+    }
+  ]
+}

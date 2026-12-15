@@ -24,11 +24,18 @@
             #expect(flow.deviceName == "iPhone 15 Pro")
             #expect(flow.installationContext.currentDevice.id != CurrentRecordingDevice.preview.id)
             flow.deviceName = "Travel\nPhone"
+            flow.phase = .theme
             flow.selectTheme(.alternate, using: preview.model)
+            flow.continueAfterThemeSelection(using: preview.model)
+            try await waitForAsync { !preview.model.isCompletingOnboarding }
+            #expect(flow.phase == .pickRegions)
             flow.selection.toggle(.california)
+            flow.continueAfterRegions(from: .pickRegions, using: preview.model)
+            #expect(flow.phase == .customize)
+            flow.continueAfterRegions(from: .customize, using: preview.model)
+            #expect(flow.phase == .recording)
             await flow.discoverRecordingDevices(using: preview.model)
             #expect(preview.model.activeScope == nil)
-            flow.phase = .recording
             flow.continueSetup(from: .recording, using: preview.model)
             try await waitForAsync { flow.phase == .locationAccess(.request) }
             flow.continueSetup(from: .locationAccess(.request), using: preview.model)
@@ -167,7 +174,7 @@
             flow.handleRestoreSelection(.success(archive))
             flow.chooseRestoreStrategy(.replace)
             flow.recordingEnabled = false
-            flow.continueAfterThemeSelection()
+            flow.continueAfterThemeSelection(using: preview.model)
             flow.continueSetup(from: .recording, using: preview.model)
             await drive.value
             let restored = try #require(preview.model.activeScope)

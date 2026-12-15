@@ -61,6 +61,7 @@ struct WhereServicesTests {
         }
         let services = try await WhereServices.make(
             store: store,
+            cloudSync: nil,
             locationSource: ScriptedLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
@@ -1193,6 +1194,7 @@ struct WhereServicesTests {
         let widget = SpyWidgetRefresher()
         let destination = WhereServices(
             store: destinationStore,
+            cloudSync: nil,
             locationSource: ScriptedLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,
@@ -1872,6 +1874,10 @@ private actor SpyDailySummaryScheduler: DailySummaryScheduling {
 private actor SpyWidgetRefresher: WidgetTimelineRefreshing {
     private(set) var publishedSnapshots: [WidgetSnapshot] = []
 
+    func reloadIfCurrent(_ snapshot: WidgetSnapshot) async -> Bool {
+        lastSnapshot == snapshot
+    }
+
     var publishCount: Int {
         publishedSnapshots.count
     }
@@ -1889,6 +1895,8 @@ private struct ToggleFailingStoreError: Error {}
 
 /// Injects sample or manual-correction write failures into an in-memory store.
 private actor ToggleFailingStore: WhereStore {
+    nonisolated let openingID = WhereStoreOpeningID()
+
     private let backing: SwiftDataStore
     private let failCorrections: Bool
     private let afterReadingRevisions: (@Sendable () async throws -> Void)?

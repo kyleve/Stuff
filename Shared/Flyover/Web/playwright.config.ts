@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
     testDir: './tests/browser',
-    workers: 2,
+    workers: process.env.CI ? 2 : 6,
     retries: 0,
     use: { baseURL: 'http://127.0.0.1:4329/atlas/', trace: 'retain-on-failure' },
     webServer: {

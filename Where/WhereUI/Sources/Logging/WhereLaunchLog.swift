@@ -25,6 +25,13 @@ enum WhereLaunchLog {
         }
     }
 
+    @LogEvent(
+        "sync-activity-unavailable",
+        level: .warning,
+        message: "Could not identify the store for iCloud activity",
+    )
+    struct SyncActivityUnavailable {}
+
     @LogEvent("services-assembled", message: "WhereServices assembled")
     struct ServicesAssembled {}
 

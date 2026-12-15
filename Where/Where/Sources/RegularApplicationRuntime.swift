@@ -122,7 +122,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         preferences: WherePreferences,
     ) -> UpdateModel? {
         guard buildEnvironment.audience == .development, !buildEnvironment.isRunningTests,
-              let installed = BuildInfo.current(bundle: .main).distribution else { return nil }
+              let installed = buildEnvironment.distribution else { return nil }
         let client = UpdateClient(session: URLSession(configuration: .ephemeral))
         return UpdateModel(service: UpdateService(
             installed: installed,
@@ -145,12 +145,14 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
         let installationLocation = InstallationLocation.live()
         // Match SwiftData's CloudKit container. Signing entitlements select its
         // Development or Production environment, independently of the app audience.
-        let transport: any DataCompatibilityTransport = storeStorage.usesCloudKit
+        let cloud = storeStorage.usesCloudKit
             ? CloudKitDataCompatibilityTransport(
                 containerIdentifier: "iCloud.com.stuff.where",
                 version: .current,
             )
-            : LocalDataCompatibilityTransport(version: .current)
+            : nil
+        let transport: any DataCompatibilityTransport = cloud ??
+            LocalDataCompatibilityTransport(version: .current)
         let receipts: any DataCompatibilityReceiptStoring = buildEnvironment.isRunningTests
             ? InMemoryDataCompatibilityReceiptStore(receipt: nil)
             :
@@ -173,6 +175,7 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
                     preferences: preferences,
                     arrivalActivity: arrivalActivity,
                     storeStorage: storeStorage,
+                    cloudAccount: cloud,
                     makeWidgetRefresher: {
                         buildEnvironment.makeWidgetRefresher(
                             coordinator: coordinator,
@@ -274,9 +277,10 @@ final class RegularApplicationRuntime: WhereApplicationRuntime {
             guard !Task.isCancelled, self?.isSceneActive == true else { return }
             // Promotion precedes the first wait for admission so the splash is visible while
             // foreground-only launch work runs. The runner still owns its headless drive.
+            let isLaunchPromotion = launcher.reason != .userForeground
             await launcher.enterForeground()
             guard !Task.isCancelled, self?.isSceneActive == true else { return }
-            await model.compatibility.refresh(model: model)
+            await model.compatibility.refresh(model: model, duringLaunch: isLaunchPromotion)
             guard !Task.isCancelled, self?.isSceneActive == true,
                   !model.compatibility.isBlocking(model) else { return }
             await model.session?.appBecameActive()

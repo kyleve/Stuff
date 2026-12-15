@@ -597,27 +597,24 @@ RESULTS=()
 LOGS=()
 
 if [ "$HOST_MACROS" = true ]; then
-    echo "==> Building PeriscopeMacrosTests on the host"
-    macro_build_log="$WORKDIR/PeriscopeMacrosTests-build.log"
-    # A target build stops at the test module and does not link the .xctest bundle.
-    # The synthesized product links it without building the package's iOS-only targets.
-    if ! mise exec -- swift build --product PeriscopeMacrosTests >"$macro_build_log" 2>&1; then
-        echo "error: build failed for PeriscopeMacrosTests. Tail of $macro_build_log:" >&2
-        tail -n 30 "$macro_build_log" >&2
-        exit 1
-    fi
-    macro_bin_dir="$(mise exec -- swift build --show-bin-path)"
-    macro_bundle="$macro_bin_dir/PeriscopeMacrosTests.xctest"
-    if [ ! -d "$macro_bundle" ]; then
-        echo "error: SwiftPM did not produce PeriscopeMacrosTests.xctest" >&2
-        exit 1
-    fi
     echo "==> Testing PeriscopeMacrosTests on macOS"
     macro_log="$WORKDIR/PeriscopeMacrosTests.log"
+    # SwiftPM can use prebuilt SwiftSyntax when it builds and runs the suite itself.
     set +e
-    xcrun xctest "$macro_bundle" 2>&1 | tee "$macro_log"
-    macro_status="${PIPESTATUS[0]}"
+    {
+        macro_package="$(python3 -m Tools.periscope_macro_package)" &&
+            mise exec -- swift test --package-path "$macro_package" \
+                --scratch-path .build/periscope-macro-tests --force-resolved-versions
+    } 2>&1 | tee "$macro_log"
+    pipeline_statuses=("${PIPESTATUS[@]}")
     set -e
+    macro_status="${pipeline_statuses[0]}"
+    [ "$macro_status" -eq 0 ] && macro_status="${pipeline_statuses[1]}"
+    # XCTest can report zero before Swift Testing runs. Require the Swift Testing summary.
+    if [ "$macro_status" -eq 0 ] && ! grep -Eq 'Test run with [1-9][0-9]* tests? ' "$macro_log"; then
+        echo "error: Swift Testing reported no tests for PeriscopeMacrosTests. See $macro_log" >&2
+        macro_status=1
+    fi
     LOGS+=("$macro_log")
     [ "$macro_status" -ne 0 ] && overall_status="$macro_status"
 fi

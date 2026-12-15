@@ -40,6 +40,8 @@ private struct DerivedDataReconciler {
 public struct WhereServices: WhereShutdownable {
     /// Pure reads: `YearReport` + location projections.
     public let reports: ReportReader
+    /// Absent for installations configured for local storage only.
+    public let cloudSync: CloudSyncStatus?
     /// Lazy, read-only expansion of non-primary history for Elsewhere browsing.
     public let elsewhere: ElsewhereResolver
     /// Pure reads over user-attached evidence (per-year list, per-day keys for
@@ -117,6 +119,7 @@ public struct WhereServices: WhereShutdownable {
 
     /// Retire owned loops and GPS without erasing user data or the durable retry outbox.
     public func shutdown() async {
+        await cloudSync?.invalidate()
         await recording.shutdown()
         await regionArrivals.shutdown()
         await remoteDataChangeReconciler.shutdown()
@@ -131,6 +134,7 @@ public struct WhereServices: WhereShutdownable {
         @_spi(Testing)
         public static func forTesting(
             store: any WhereStore,
+            cloudSync: CloudSyncStatus? = nil,
             locationSource: any LocationSource,
             preferences: WherePreferences = WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: InstallationRecordingContext = .testing,
@@ -152,6 +156,7 @@ public struct WhereServices: WhereShutdownable {
         ) -> WhereServices {
             WhereServices(
                 store: store,
+                cloudSync: cloudSync,
                 locationSource: locationSource,
                 preferences: preferences,
                 installationContext: installationContext,
@@ -174,6 +179,7 @@ public struct WhereServices: WhereShutdownable {
 
     init(
         store: any WhereStore,
+        cloudSync: CloudSyncStatus?,
         locationSource: any LocationSource,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
@@ -385,6 +391,7 @@ public struct WhereServices: WhereShutdownable {
             onCommitted: { await derivedData.reconcile() },
         )
         self.store = store
+        self.cloudSync = cloudSync
         self.attributor = attributor
         self.liveAttribution = liveAttribution
         self.aggregator = aggregator
@@ -407,6 +414,7 @@ public struct WhereServices: WhereShutdownable {
     /// through the synchronous `forTesting` factory.
     public static func make(
         store: any WhereStore,
+        cloudSync: CloudSyncStatus?,
         locationSource: any LocationSource,
         preferences: WherePreferences,
         installationContext: InstallationRecordingContext,
@@ -433,6 +441,7 @@ public struct WhereServices: WhereShutdownable {
         )
         let services = WhereServices(
             store: store,
+            cloudSync: cloudSync,
             locationSource: locationSource,
             preferences: preferences,
             installationContext: installationContext,
@@ -484,6 +493,36 @@ public struct WhereServices: WhereShutdownable {
         try await store.primaryRegions()
     }
 
+    /// Recheck setup against the store that the finished scope actually opened.
+    public func onboardingRegionState() async throws -> OnboardingRegionState {
+        try await store.onboardingRegionState()
+    }
+
+    /// False means setup needs to read the current history again. A skipped picker
+    /// still belongs to the original history, but has no choices to reconcile.
+    public func finishOnboardingRegions(
+        _ regions: [PrimaryRegion],
+        from original: OnboardingRegionState,
+    ) async throws -> Bool {
+        guard store.openingID == original.storeID else { return false }
+        if regions.isEmpty {
+            return try await store.dataGeneration().id == original.generationID
+        }
+        guard !original.hasSavedRegions else { return false }
+        do {
+            let result = try await store.saveInitialPrimaryRegions(
+                regions,
+                changedBy: recording.currentDevice.id,
+                expectedDataGenerationID: original.generationID,
+            )
+            guard result == .saved else { return false }
+        } catch RecordingPersistenceError.dataGenerationChanged {
+            return false
+        }
+        try await reconcilePrimaryRegions()
+        return true
+    }
+
     /// Replace the user's primary (tracked) regions with `regions` — the
     /// picker/customization commit path. One `perform`, so the whole change
     /// (upserts + removals-by-omission) is a single atomic transaction that
@@ -492,6 +531,10 @@ public struct WhereServices: WhereShutdownable {
         try await store.performInCurrentGeneration {
             try await store.setPrimaryRegions(regions, changedBy: recording.currentDevice.id)
         }
+        try await reconcilePrimaryRegions()
+    }
+
+    private func reconcilePrimaryRegions() async throws {
         if let liveAttribution {
             await liveAttribution.reconcile()
             await regionArrivals.setTrackedRegions(Set(liveAttribution.loadedRegions))

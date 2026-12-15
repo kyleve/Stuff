@@ -1,7 +1,8 @@
 import Foundation
+import InstallerKit
 import WhereCore
 
-/// Audience-specific values selected by this host target's compiler condition.
+/// The host selects an audience at compile time and reads the signed build identity at launch.
 ///
 /// Only the app and extension targets see `WHERE_*`; package modules receive
 /// the concrete App Group, storage, and presentation values produced here.
@@ -16,6 +17,7 @@ struct WhereBuildEnvironment: Equatable {
     let appGroupIdentifier: String
     let primaryAppIconName: String
     let isRunningTests: Bool
+    let distribution: InstalledBuild?
 
     var storage: SwiftDataStore.Storage {
         storage(forCloudKitValidationBuild: Self.validatesCloudKit)
@@ -29,7 +31,9 @@ struct WhereBuildEnvironment: Equatable {
         }
         switch audience {
             case .development:
-                return validatesCloudKit
+                // A local build can browse the same catalog as a download. Only a
+                // published build has a validated channel, revision and run.
+                return distribution?.publication != nil || validatesCloudKit
                     ? .cloudKit(appGroupIdentifier: appGroupIdentifier)
                     : .localOnly(appGroupIdentifier: appGroupIdentifier)
             case .beta, .appStore:
@@ -71,6 +75,8 @@ struct WhereBuildEnvironment: Equatable {
             stampedAudience == audience.rawValue,
             "WhereAudience does not match the target's compiler condition",
         )
+        let installed = InstalledBuild(infoDictionary: infoDictionary
+            .compactMapValues { $0 as? String })
         return WhereBuildEnvironment(
             audience: audience,
             appGroupIdentifier: requireString(
@@ -82,6 +88,8 @@ struct WhereBuildEnvironment: Equatable {
                 in: infoDictionary,
             ),
             isRunningTests: processEnvironment["XCTestConfigurationFilePath"] != nil,
+            distribution: audience == .development && installed?.appID.rawValue == "where"
+                ? installed : nil,
         )
     }
 

@@ -3,6 +3,21 @@ import Testing
 @testable import WhereCore
 
 struct CloudKitDataCompatibilityTransportTests {
+    @Test func readingAccountStatusPreservesAllCloudKitStates() {
+        #expect(CloudAccountStatus(.available) == .available)
+        #expect(CloudAccountStatus(.noAccount) == .signedOut)
+        #expect(CloudAccountStatus(.restricted) == .restricted)
+        #expect(CloudAccountStatus(.temporarilyUnavailable) == .temporarilyUnavailable)
+        #expect(CloudAccountStatus(.couldNotDetermine) == .unknown)
+    }
+
+    @Test func failureExplanationsAreLimitedToKnownCauses() {
+        #expect(CloudSyncFailure(CKError(.networkUnavailable)) == .network)
+        #expect(CloudSyncFailure(CKError(.quotaExceeded)) == .storage)
+        #expect(CloudSyncFailure(CKError(.notAuthenticated)) == .account)
+        #expect(CloudSyncFailure(CKError(.internalError)) == .other)
+    }
+
     @Test func onlyConfirmedNoAccountUsesLocalModeWithoutLookingUpIdentity() async throws {
         let domain = try await CloudKitDataCompatibilityTransport.resolveDomain(
             status: .noAccount,

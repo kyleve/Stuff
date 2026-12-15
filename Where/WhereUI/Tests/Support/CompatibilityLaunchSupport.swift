@@ -23,16 +23,14 @@ final class CompatibilityWorkHold {
 
 @MainActor
 final class CompatibilityPollClock {
-    private let stream: AsyncStream<Void>
-    private let continuation: AsyncStream<Void>.Continuation
-    private(set) var waitCount = 0
+    private var continuation: AsyncStream<Void>.Continuation?
+    private(set) var intervals: [Duration] = []
 
-    init() {
-        (stream, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
-    }
-
-    func wait() async throws {
-        waitCount += 1
+    func wait(_ interval: Duration) async throws {
+        // Cancelling a timer finishes its stream. Each replacement needs its own.
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        self.continuation = continuation
+        intervals.append(interval)
         for await _ in stream {
             try Task.checkCancellation()
             return
@@ -41,13 +39,14 @@ final class CompatibilityPollClock {
     }
 
     func tick() {
-        continuation.yield()
+        continuation?.yield()
     }
 }
 
 actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     var version: DataModelVersion
-    private var rejectsReads = false
+    private var firstRead: CompatibilityWorkHold?
+    private var readError: DataCompatibilityTransportError?
     private var currentDomain = DataCompatibilityDomain.cloud(.init(
         containerIdentifier: "iCloud.test",
         userRecordName: "launch-test",
@@ -55,8 +54,9 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     private nonisolated let stream: AsyncStream<Void>
     private nonisolated let continuation: AsyncStream<Void>.Continuation
 
-    init(version: Int) {
+    init(version: Int, firstRead: CompatibilityWorkHold? = nil) {
         self.version = .init(rawValue: version)
+        self.firstRead = firstRead
         (stream, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -69,8 +69,8 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
         version = .init(rawValue: value)
     }
 
-    func setRejectsReads(_ value: Bool) {
-        rejectsReads = value
+    func setReadError(_ error: DataCompatibilityTransportError?) {
+        readError = error
     }
 
     func domain() async throws -> DataCompatibilityDomain {
@@ -78,7 +78,12 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     }
 
     func read(domain _: DataCompatibilityDomain) async throws -> PersistedDataModelVersion? {
-        guard !rejectsReads else { throw DataCompatibilityTransportError.invalidRecord }
+        let hold = firstRead
+        firstRead = nil
+        await hold?.wait()
+        if let readError {
+            throw readError
+        }
         return .init(version: version, revision: String(version.rawValue))
     }
 
@@ -163,7 +168,7 @@ final class CompatibilityLaunchHarness {
         return source
     }
 
-    func services(context: InstallationRecordingContext) async throws -> WhereServices {
+    func openStore() async throws -> SwiftDataStore {
         opens += 1
         let store = try SwiftDataStore.inMemory()
         stores.append(StoreReference(store))
@@ -171,21 +176,43 @@ final class CompatibilityLaunchHarness {
             holdNextOpen = false
             await withCheckedContinuation { opening = $0 }
         }
-        return WhereServices.forTesting(
-            store: store,
-            locationSource: source,
-            installationContext: context,
-        )
+        return store
     }
 }
 
 @MainActor
-struct CompatibilityLaunchBootstrap: WhereScopeAssembling {
+final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
     let harness: CompatibilityLaunchHarness
     let context: any InstallationRecordingContextStoring
+    private var prepared: SwiftDataStore?
+
+    init(harness: CompatibilityLaunchHarness, context: any InstallationRecordingContextStoring) {
+        self.harness = harness
+        self.context = context
+    }
+
+    func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        if let prepared {
+            return try await prepared.onboardingRegionState()
+        }
+        let store = try await harness.openStore()
+        prepared = store
+        return try await store.onboardingRegionState()
+    }
+
     func makeServices() async throws -> WhereServices {
-        try await harness
-            .services(context: context.resolve())
+        let store: SwiftDataStore
+        if let prepared {
+            store = prepared
+            self.prepared = nil
+        } else {
+            store = try await harness.openStore()
+        }
+        return try WhereServices.forTesting(
+            store: store,
+            locationSource: harness.source,
+            installationContext: context.resolve(),
+        )
     }
 
     func discoverRecordingDevices() async throws -> [RecordingDevice] {
@@ -203,6 +230,7 @@ struct CompatibilityLaunchBootstrap: WhereScopeAssembling {
 final class CompatibilityLocationSource: LocationSource {
     private let scripted: ScriptedLocationSource
     private(set) var stops = 0
+    var holdNextStop: CompatibilityWorkHold?
     private(set) var permissionRequests = 0
     var nextPermissionDecision: (@MainActor () async -> LocationAuthorizationStatus)?
 
@@ -221,6 +249,9 @@ final class CompatibilityLocationSource: LocationSource {
     func start() async {}
     func stop() async {
         stops += 1
+        let hold = holdNextStop
+        holdNextStop = nil
+        await hold?.wait()
     }
 
     func requestCurrentLocation() async -> CurrentLocationResult {

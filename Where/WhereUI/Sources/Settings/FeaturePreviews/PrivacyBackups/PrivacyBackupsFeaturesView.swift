@@ -5,7 +5,7 @@ import WhereCore
 
 /// A read-only walkthrough of privacy & backups with explicit actions into existing screens.
 struct PrivacyBackupsFeaturesView: View {
-    let configuration: DiagnosticReportingConfiguration
+    let privacyPassport: PrivacyPassportPresentation
     let focus: SettingsFocus?
 
     var body: some View {
@@ -14,7 +14,7 @@ struct PrivacyBackupsFeaturesView: View {
             tagline: .settingsExplorePrivacyBackupsTagline,
             focus: focus,
         ) {
-            PrivacyBackupsFeaturesContent(configuration: configuration)
+            PrivacyBackupsFeaturesContent(privacyPassport: privacyPassport)
         }
     }
 }
@@ -61,20 +61,26 @@ extension PrivacyBackupsFeaturesView: SettingsSection {
                 configurations: .fullContentPhoneLightDark,
             ) {
                 PrivacyBackupsFeaturesView(
-                    configuration: .defaults(isDebugBuild: false),
+                    privacyPassport: .init(configuration: .defaults(isDebugBuild: false)),
                     focus: nil,
                 )
             }
             whereSnapshot(name: "DiagnosticsOff", configurations: .fullContentPhoneLightDark) {
-                PrivacyBackupsFeaturesView(configuration: DiagnosticReportingConfiguration(
-                    sharesCrashReports: false,
-                    sharesSessionReplays: false,
-                    remoteLogging: .off,
-                ), focus: nil)
+                PrivacyBackupsFeaturesView(
+                    privacyPassport: .init(configuration: DiagnosticReportingConfiguration(
+                        sharesCrashReports: false,
+                        sharesSessionReplays: false,
+                        remoteLogging: .off,
+                    )),
+                    focus: nil,
+                )
             }
             whereSnapshot(name: "Demo", configurations: .fullContentPhoneLightDark) {
                 PrivacyBackupsFeaturesView(
-                    configuration: .defaults(isDebugBuild: false),
+                    privacyPassport: .init(
+                        configuration: .defaults(isDebugBuild: false),
+                        syncsWithICloud: false,
+                    ),
                     focus: nil,
                 )
                 .environment(\.isInDemoMode, true)

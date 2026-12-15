@@ -38,6 +38,8 @@ unchanged before returning.
 
 ## Compatibility verification
 
+- [CompatibilityRefresh](CompatibilityRefresh/README.md) checks when launch can reuse a recent
+  result, how foreground timers change during recovery, and whether polling continues without pushes.
 - [CompatibilityLockout](CompatibilityLockout/README.md) checks current-decision admission,
   suspended completions, repeated lockouts during recovery, and scope/GPS retirement.
 - [CompatibilityPublication](CompatibilityPublication/README.md) checks recording eligibility,

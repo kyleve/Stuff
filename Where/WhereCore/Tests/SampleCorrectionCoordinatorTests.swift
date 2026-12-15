@@ -448,6 +448,7 @@ struct SampleCorrectionCoordinatorTests {
         )
         let services = WhereServices(
             store: store,
+            cloudSync: nil,
             locationSource: ScriptedLocationSource(),
             preferences: WherePreferences(store: InMemoryKeyValueStore()),
             installationContext: .testing,

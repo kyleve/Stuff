@@ -41,10 +41,7 @@ struct SettingsDestinationView: View {
                     focus: route.focus,
                 )
             case .privacyBackups:
-                PrivacyBackupsFeaturesView(
-                    configuration: model.diagnosticReporting.effectiveConfiguration,
-                    focus: route.focus,
-                )
+                PrivacyBackupsFeaturesView(privacyPassport: privacyPassport, focus: route.focus)
             case .siri:
                 SiriFeaturesView(
                     focus: route.focus,
@@ -75,20 +72,31 @@ struct SettingsDestinationView: View {
                     iconModel: iconModel,
                 )
             case .data:
-                DataSettingsDestination(report: report, focus: route.focus)
+                DataSettingsDestination(
+                    report: report,
+                    privacyPassport: privacyPassport,
+                    focus: route.focus,
+                )
             case .privacyDiagnostics:
-                PrivacyDiagnosticsSettingsView(focus: route.focus)
+                PrivacyDiagnosticsSettingsView(privacyPassport: privacyPassport, focus: route.focus)
+            case .cloudSyncStatus:
+                if !isInDemoMode {
+                    CloudSyncStatusDestination(session: session, focus: route.focus)
+                }
             case .updates:
                 if let updates, !isInDemoMode {
                     DevelopmentUpdatesView(model: updates, focus: route.focus)
                 }
             case .about:
-                AboutSettingsView(
-                    focus: route.focus,
-                    diagnosticReportingConfiguration: model.diagnosticReporting
-                        .effectiveConfiguration,
-                )
+                AboutSettingsView(focus: route.focus, privacyPassport: privacyPassport)
         }
+    }
+
+    private var privacyPassport: PrivacyPassportPresentation {
+        PrivacyPassportPresentation(
+            configuration: model.diagnosticReporting.effectiveConfiguration,
+            syncsWithICloud: session.syncsWithICloud,
+        )
     }
 
     private var featureDiscoveryPresentation: FeatureDiscoveryPresentation {

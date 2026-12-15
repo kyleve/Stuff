@@ -2,6 +2,7 @@ import WhereCore
 
 /// The privacy promise derived from what this process is actually sharing.
 struct PrivacyPassportPresentation: Equatable {
+    let syncsWithICloud: Bool
     let locationDetail: String
     let disclosures: [Disclosure]
 
@@ -38,10 +39,22 @@ struct PrivacyPassportPresentation: Equatable {
     }
 
     init(configuration: DiagnosticReportingConfiguration) {
+        self.init(configuration: configuration, syncsWithICloud: true)
+    }
+
+    init(configuration: DiagnosticReportingConfiguration, syncsWithICloud: Bool) {
+        self.syncsWithICloud = syncsWithICloud
         let policy = configuration.remoteLogging.exportPolicy
-        locationDetail = policy.mode == .diagnostic && policy[.location]
-            ? String(localized: .settingsPrivacyLocationDiagnostics)
-            : String(localized: .settingsPrivacyLocation)
+        let sharesLocations = policy.mode == .diagnostic && policy[.location]
+        if syncsWithICloud {
+            locationDetail = sharesLocations
+                ? String(localized: .settingsPrivacyLocationDiagnostics)
+                : String(localized: .settingsPrivacyLocation)
+        } else {
+            locationDetail = sharesLocations
+                ? String(localized: .settingsPrivacyLocationLocalDiagnostics)
+                : String(localized: .settingsPrivacyLocationLocal)
+        }
 
         var disclosures: [Disclosure] = []
         if !configuration.sharesCrashReports,

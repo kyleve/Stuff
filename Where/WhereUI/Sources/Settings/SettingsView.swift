@@ -271,6 +271,7 @@ struct SettingsDetailColumn: View {
                 .push(to: PersonalizationFeaturesView.flyoverID),
                 .push(to: DataSettingsView.flyoverID),
                 .push(to: PrivacyDiagnosticsSettingsView.flyoverID),
+                .push(to: CloudSyncStatusView.flyoverID),
                 .push(to: DevelopmentUpdatesView.flyoverID),
                 .push(to: AboutSettingsView.flyoverID),
             ],
