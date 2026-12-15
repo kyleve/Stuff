@@ -9,8 +9,49 @@
       "outputContains": "Invariant MemoNoDoubleRun is violated."
     },
     {
+      "name": "beforeFailure",
+      "config": "BeforeFailure.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant FailureIsTerminal is violated."
+    },
+    {
+      "name": "beforeMemo",
+      "config": "BeforeMemo.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant LaunchOwnsResult is violated."
+    },
+    {
+      "name": "beforeTeardown",
+      "config": "BeforeTeardown.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant PromotionPreservesTeardown is violated."
+    },
+    {
+      "name": "failureReachability",
+      "config": "FailureReachability.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoVisibleFailure is violated."
+    },
+    {
+      "name": "gateReachability",
+      "config": "GateReachability.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoVisibleTeardownGate is violated."
+    },
+    {
+      "name": "relaunchReachability",
+      "config": "RelaunchReachability.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRelaunchWithPendingCapture is violated."
+    },
+    {
       "name": "current",
       "config": "Current.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "repeated",
+      "config": "Repeated.cfg",
       "expect": "pass"
     }
   ]

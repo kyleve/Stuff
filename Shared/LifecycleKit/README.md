@@ -219,24 +219,29 @@ If a teardown node throws, the runner parks in the terminal `.failed` and does *
 A thrown erase never reaches the session drop, so state stays intact and relaunching the app returns to the working app rather than a half-erased one.
 A teardown's detached children drain *before* the relaunch, so no torn-down-world work overlaps the fresh launch.
 
-Teardown starts from an empty run-once set (the launch attempt is over), so a teardown plan may freely reuse launch node IDs.
-There is no retry re-walk that would consult a live launch memo, so no cross-plan disjointness precondition is needed.
+Teardown runs once without a memo, so a teardown plan may freely reuse launch node IDs.
+It keeps the reason it started with, even if a scene activates while cleanup is suspended.
+Activation makes the current surface visible, including any parked teardown gate.
+Once cleanup succeeds and its children drain, the fresh launch uses the latest reason and a new memo.
 
 ## Correctness points designed in deliberately
 
 - **Failure is terminal.** A thrown node parks `.failed` with no retry — the recovery is relaunching the app.
   (Retry's original customer, a fresh install's transient store-open race, was fixed structurally by injection.
   Genuinely retryable work belongs to the layer that understands it.)
-- **Promotion re-walks with the memo** skipping completed nodes, so completed work never runs twice within an attempt (the memo exists only for promotion — a fresh launch never re-walks a node).
-  A fresh attempt (first `run()`, the start of a teardown, the relaunch after it) clears the memo.
+- **Promotion preserves the current attempt.** Activating a scene reveals an existing failure without retrying it.
+  During a headless launch, promotion reuses the attempt's memo of completed outputs.
+  A step that finishes while the headless drive drains still records its result, so the foreground drive skips it.
 - **Skipping cannot corrupt the data flow.** Only pass-through positions (`thenKeeping`, gates, detached children) may be mode-gated or conditional.
   A skipped gate is *not* memoized, so `isNeeded` re-evaluates when the launch is promoted (a cold `.undetermined` start still onboards once it becomes user-visible).
 - **`.ready` never waits for the fan, and the fan cannot regress it.**
   `.ready(Launch)` publishes the moment the trunk finishes.
   Detached children drain behind it and report failures only on `detachedFailures`.
-- **Drives never overlap.** All drives (`run` / `enterForeground` / `teardown`) serialize through a single internal task.
-  A new drive cancels the in-flight one and awaits it draining first.
-  A parked gate's wait throws `CancellationError` on cancellation — "drive cancelled" (stop quietly) is distinct from a node throwing (→ `.failed`) — which is what lets `teardown()` / `enterForeground()` interrupt a launch parked on onboarding instead of hanging forever behind it.
+- **Drives never overlap.** Repeated `run()` calls join the current task.
+  A replacement cancels the in-flight drive and waits for it to drain.
+  A parked launch gate's wait throws `CancellationError` on cancellation, so teardown or promotion can interrupt onboarding.
+  Promotion joins an in-flight teardown, preserving its gate and remaining cleanup.
+  A dependency can throw `CancellationError` while the owning drive is still active. That failure is reported like any other node error. Only cancellation of the drive itself hands control to a replacement.
   A superseded drive that throws a *real* error reports cancelled rather than clobbering the phase the new drive owns, and a superseded drive's gate handle resolves to a no-op.
 - **Synchronous `initializePrerequisites` vs. async steps.** It runs synchronously at `init` for cheap, must-exist-now wiring (e.g. installing a `CLLocationManager` delegate a queued background event cannot wait for).
   Everything expensive — including opening a store that may run a slow migration — belongs in an async step, so it never blocks `didFinishLaunching` (and the system watchdog).
@@ -247,3 +252,4 @@ The engine is exercised with Swift Testing.
 Targeted suites cover ordering, value threading, mode gating, gates, detached isolation, promotion (memo run-once), terminal failure, and teardown (including reusing launch node IDs).
 A seeded fuzz suite drives randomized plans against an independent model (200 seeds).
 Because a real gate suspends, drive the runner from a `Task` and poll `runner.phase` until it parks, then resolve the handle.
+The [launch lifecycle model](../../Where/Specifications/LaunchLifecycle/README.md) checks scene activation racing with launch failure, cleanup and relaunch.
