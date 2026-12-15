@@ -18,21 +18,6 @@ extension YearReportModel {
         loadState.isReportUnavailable || evidenceError != nil || dataIssueScanError != nil
             || (showsEstimatedTimeAndPlanning && forecasts.loadFailure != nil)
     }
-
-    func retryCalendarInspection() async {
-        if loadState.isReportUnavailable {
-            await refresh()
-        }
-        if evidenceError != nil {
-            await refreshEvidenceDayKeys()
-        }
-        if dataIssueScanError != nil {
-            await rescanForIssues()
-        }
-        if showsEstimatedTimeAndPlanning, forecasts.loadFailure != nil {
-            await forecasts.refresh()
-        }
-    }
 }
 
 /// The grid and day card use the same visible planning memberships.

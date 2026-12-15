@@ -13,7 +13,8 @@ struct CalendarDayInspectionTests {
             selectedYear: PreviewSupport.year,
             preferences: PreviewSupport.previewPreferences(),
         )
-        await report.refresh()
+        await report.activate()
+        defer { report.deactivate() }
         let original = try #require(report.report)
         #expect(!report.hasCalendarInspectionFailure)
         await store.failSamples()
@@ -25,6 +26,33 @@ struct CalendarDayInspectionTests {
         #expect(await store.sampleReadCount > attempts)
         let clearFailure = YearReportModel.LoadState.failed(.clearFailed(message: "Clear failed"))
         #expect(!clearFailure.isReportUnavailable)
+    }
+
+    @Test func retryStopsBeforeTheNextFailedSourceWhenTheSceneDeactivates() async throws {
+        let store = try TestStore()
+        let preferences = PreviewSupport.previewPreferences()
+        preferences.showsEstimatedTimeAndPlanning = true
+        let report = YearReportModel(
+            services: PlanningModelTestSupport.services(store: store),
+            selectedYear: PreviewSupport.year,
+            preferences: preferences,
+        )
+        await report.activate()
+        await store.failNextEvidenceRead()
+        await report.refreshEvidenceDayKeys()
+        await store.failPlanningReads()
+        await report.forecasts.refresh()
+        try #require(report.evidenceError != nil && report.forecasts.loadFailure != nil)
+
+        await store.allowPlanningReads()
+        let gate = TestStore.OperationGate()
+        await store.gateNextEvidenceRead(with: gate)
+        let retry = Task { await report.retryCalendarInspection() }
+        await gate.waitUntilReached()
+        report.deactivate()
+        await gate.release()
+        await retry.value
+        #expect(report.forecasts.loadFailure != nil)
     }
 
     @Test func focusedPresenceKeepsDateWideItemsFreshWithoutChangingGridKeys() throws {

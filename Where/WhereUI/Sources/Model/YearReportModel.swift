@@ -554,6 +554,28 @@ public final class YearReportModel {
         }
     }
 
+    /// Retry only failed sources. A deactivation during one read invalidates
+    /// the whole retry, including work that hasn't started yet.
+    func retryCalendarInspection() async {
+        guard isActive, !Task.isCancelled else { return }
+        let requestedLifecycle = lifecycleRevision
+        if loadState.isReportUnavailable {
+            await refresh()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if evidenceError != nil {
+            await refreshEvidenceDayKeys()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if dataIssueScanError != nil {
+            await rescanForIssues()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if showsEstimatedTimeAndPlanning, forecasts.loadFailure != nil {
+            await forecasts.refresh()
+        }
+    }
+
     /// An intervening write can supersede a read before the next refresh
     /// reaches this step. Also reject results after switching away and back.
     /// A missing detail invalidates the date list for the whole scene. This
