@@ -1,111 +1,76 @@
 # Repository review checks
 
-Use only sections matching the changed behavior or a plausible failure mechanism.
-The linked owner defines policy and exceptions; tests identify concrete regression evidence.
-Keep history in the audit PR.
-
-## Failure-pattern index
-
-| Pattern | Probe |
-| --- | --- |
-| Copies of a data struct share mutable state | [Copy isolation](#domain-types-and-state) |
-| A mounted view shows an old selection, edits the wrong model, or stops responding | [State ownership and interruption](#mounted-views-and-interrupted-transitions) |
-| Old/cancelled work publishes after a newer request | [Completion ordering](#domain-types-and-state) |
-| A consumer creates another resource or retains an old session | [Launch and reset](#composition-and-transactions) |
-| A write leaves sibling readers stale | [Transaction and reconciliation](#composition-and-transactions) |
-| Display values become persisted identities | [Days and wire formats](#dates-and-persisted-data) |
-| A fixture bypasses the production path | [Capture and fixtures](#rendering-and-fixtures) |
-| Recovery overwrites another owner's files | [Publication boundaries](#tools-and-publication) |
-| An isolated green test misses a linking failure | [Full-scheme linkage](#target-graph-and-guards) |
+Choose only the examples that could expose a mistake in this diff. Linked owners define the rules and exceptions.
 
 ## Ordinary path
 
-- Check [enum decisions](../../../../.agents/references/swift-conventions.md#types-state-and-api-design) by adding a hypothetical case to the input or its nested failure reason. Would the compiler flag the decision? Look for `if case` and `guard case` followed by a fallback result, especially in getters that control error visibility or retry. Distinguish those decisions from extracting the payload of one event.
-- When a helper supplies a Where label, follow one app-authored label to its [module string catalog](../../../../Where/Guidance/presentation.md#localization), even if the helper lives in Core. User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks catalog serialization.
+- **Enum decisions.** Add a hypothetical case, including to a nested failure reason. Does the compiler flag each [decision](../../../../.agents/references/swift-conventions.md#types-state-and-api-design), such as whether to show Retry? Equality checks and `if case` or `guard case` fallbacks can silently exclude new cases. Distinguish these decisions from extracting one event's payload.
+- **Where labels.** Follow app-authored text from the helper, even in Core, to its [module catalog](../../../../Where/Guidance/presentation.md#localization). User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks serialization only.
+- **Tests that fail on call N.** Trigger the failure at the event N represents and assert the outcome. In [share tests](../../../../Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), losing access before opening the store and after staging an attachment exercise different guarantees. Keep counts when they are the requirement, as with retry limits.
 
 ## Domain types and state
 
-[Swift conventions](../../../../.agents/references/swift-conventions.md) own value semantics, domain identities, coupled state, parameter defaults, and error propagation.
-When a data struct gains reference-backed state, trace a write through one copy and verify the original still reads its previous value. See `copyIndependence` in [BTraitsTests](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
-When two presentations or requests for the same entity can overlap, finish the older one and verify the newer one still has its state.
-
-For completion ordering, release superseded work after the newer request finishes.
-For failure state, fail a refresh after a successful result.
-[UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) guards both through `foregroundReentrySupersedesCancelledCheck` and `failedManualCheckKeepsLastResultAndOriginalError`.
+- **[Value semantics](../../../../.agents/references/swift-conventions.md#types-state-and-api-design).** Mutate a copy with reference-backed storage. Does the original still read the old value? See [BTraits copy independence](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
+- **[State transitions](../../../../.agents/references/swift-conventions.md#modeling-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
 
 ## Mounted views and interrupted transitions
 
-Use the [UI ownership rules](../../../../.agents/skills/building-ui/SKILL.md#state-ownership-and-interrupted-transitions) and probe the relevant lifetime boundary.
+For [UI state ownership](../../../../.agents/skills/building-ui/SKILL.md#state-ownership-and-interrupted-transitions), change the input at the point where the view could lose track of its owner.
 
-- **Before mounting**, construct the view, then select or clear an item. Mount it and check that the detail agrees with the current selection in both cases. See [Locations selection ownership](../../../../Where/WhereUI/README.md#locations-composition) and [coupled-state conventions](../../../../.agents/references/swift-conventions.md#modeling-state).
-- **While mounted**, replace the input without changing view identity. Check the rendered value and perform the next edit. Verify that only the new owner receives it. [Locations tests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) cover both cases in `calendarUsesLatestSelectionWhenLocationsMounts` and `mountedCardsSendSelectionToTheCurrentNavigation`.
-- **On dismissal**, leave immediately after an edit that should persist. Verify the saved result even if the view never renders again. See the [Devices tests](../../../../Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
-- **During a transition**, trace what blocks input and what releases it. Slow the animation or hold the data load open. Check that a fallback cannot finish the transition early. Exercise a real interruption, such as backgrounding or cancelling a gesture, then check accessibility and perform another action. See the [welcome cover tests](../../../../Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift).
-- **For a suspected missing callback**, verify that the production parent can reach the stalled state in the regression test. Check whether the operation ever starts. For example, Your Year waited for January to align beyond the scroll limit, so the zoom animation never started. [`bottomAlignmentCanBeLimitedByTheStartOfTheCalendar`](../../../../Where/WhereUI/Tests/CalendarZoomTransitionStateTests.swift) checks that zoom can start at the reachable edge.
-- **When presentations can overlap**, reopen the same item. Deliver the old completion late and verify the new presentation still responds. The [Locations reopening test](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) checks scrolling after a rapid reopen.
+- **Before mounting**, construct the view, select or clear an item, then mount. Does the [detail](../../../../Where/WhereUI/README.md#locations-composition) show the latest selection?
+- **While mounted**, replace the input without changing view identity. Check the rendered value and who receives the next edit.
+- **During removal**, reopen the same item, deliver the old completion and try scrolling. [Locations tests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) cover all three timings.
+- **On dismissal**, leave immediately after an edit. Check that it persists without another render, as in the [Devices binding test](../../../../Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
+- **While input is blocked**, can the parent start the animation? [January zoom](../../../../Where/WhereUI/Tests/CalendarZoomTransitionStateTests.swift) could wait for alignment beyond the scroll limit. Slow the animation or hold the load open to catch premature completion. After an [interruption](../../../../Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift), check accessibility and perform another action.
 
 ## Composition and transactions
 
-Use [launch ownership](../../../../Where/Guidance/launch.md#scopes-and-the-launch), [WhereCore](../../../../Where/WhereCore/AGENTS.md#shape--invariants), and [WhereIntents](../../../../Where/WhereIntents/AGENTS.md#invariants).
-Probe pre-install intent access and reset/relaunch: [IntentServicesTests](../../../../Where/WhereIntents/Tests/IntentServicesTests.swift) and [WhereResetTests](../../../../Where/WhereUI/Tests/WhereResetTests.swift), including `loggingOutReleasesTheScopeBeforeTheNextLoginOpensOne`.
-
-For store changes, probe a commit between snapshot acquisition and notification; see `readSnapshotRejectsCommitBeforeNotification` in [SwiftDataStoreTests](../../../../Where/WhereCore/Tests/SwiftDataStoreTests.swift).
-Trace post-write reconciliation to widgets, reminders, reports, and intents.
-[Data-resolution instructions](../../../../Where/WhereCore/Sources/DataResolution/AGENTS.md) own attribution and scan publication.
-Constructor/transaction lint does not establish lifetime or reconciliation coverage.
+- **[Launch and reset](../../../../Where/Guidance/launch.md#scopes-and-the-launch).** Request [intent services](../../../../Where/WhereIntents/AGENTS.md#invariants) before installation and [cancel a waiting caller](../../../../Where/WhereIntents/Tests/IntentServicesTests.swift). After [logout](../../../../Where/WhereUI/Tests/WhereResetTests.swift), does the old scope disappear before the next one opens?
+- **[Store changes](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations).** Commit between snapshot acquisition and notification ([store tests](../../../../Where/WhereCore/Tests/SwiftDataStoreTests.swift)). Follow a successful write through widgets, reminders, reports, intents and [scan publication](../../../../Where/WhereCore/Sources/DataResolution/AGENTS.md). Transaction lint cannot establish that readers caught up.
 
 ## Inference and thresholds
 
-Use the [flight inference contract](../../../../Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md).
-Challenge an absolute cutoff with a shorter/sparser event retaining independent corroboration, plus a contradictory observation that must keep the result unknown.
-See [FlightDisplacementInferenceTests](../../../../Where/WhereCore/Tests/FlightDisplacementInferenceTests.swift) and `shortSparseFlightUsesCalculatedSpeedAndPreservesGroundPoints` in [FlightTrajectoryAnalyzerTests](../../../../Where/WhereCore/Tests/FlightTrajectoryAnalyzerTests.swift).
+Challenge a [flight cutoff](../../../../Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md) with a [shorter, sparser event](../../../../Where/WhereCore/Tests/FlightTrajectoryAnalyzerTests.swift) retaining independent evidence, then [contradictory observations](../../../../Where/WhereCore/Tests/FlightDisplacementInferenceTests.swift) that should keep the result unknown.
 
 ## Dates and persisted data
 
-Use [Where dates](../../../../Where/Guidance/dates.md#dates), [storage contracts](../../../../Where/WhereCore/AGENTS.md#shape--invariants), and [wire-format conventions](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats).
-Probe timezone changes and non-Gregorian calendars against [CalendarDayTests](../../../../Where/WhereCore/Tests/CalendarDayTests.swift).
-Check implicit `.current` arguments as well as `Calendar.current`; the [calendar lint gap](../../../../.bumper/RULES.md#gregorian-calendar) is explicit.
-Where's backup transformation and Periscope's historical raw records have different migration contracts.
+- Check [logical days](../../../../Where/Guidance/dates.md#dates) across [time zones](../../../../Where/WhereCore/Tests/CalendarDayTests.swift) and with a non-Gregorian device calendar. [Calendar lint](../../../../.bumper/RULES.md#gregorian-calendar) misses implicit `.current` arguments.
+- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
 
 ## UI structure and Broadway
 
-Use [building-ui](../../building-ui/SKILL.md) and the [Where stylesheet owner](../../../../Where/WhereUI/Sources/Shared/AGENTS.md#design-system--wherestylesheet).
-[WhereStylesheetTests](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift) guards trait derivation and root propagation.
-For large wrapped rows/Forms, a computed `some View` property does not bound the enclosing generic value like a nominal child view.
-[FeatureGuidePageTests](../../../../Where/WhereUI/Tests/FeatureGuidePageTests.swift) and [LocationsViewTests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) carry local size guards, not universal budgets.
+- For a large Form or wrapped row, a computed `some View` helper leaves the enclosing generic value intact. Check [named child views](../../building-ui/SKILL.md#swiftui-view-extraction) and the local size guards in [Feature Guide](../../../../Where/WhereUI/Tests/FeatureGuidePageTests.swift) and [Locations](../../../../Where/WhereUI/Tests/LocationsViewTests.swift).
+- Change a trait at the root and check the [resolved style](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift) against [Where's stylesheet](../../../../Where/WhereUI/Sources/Shared/AGENTS.md#design-system--wherestylesheet).
 
 ## Target graph and guards
 
-Trace dependencies through [Package.swift](../../../../Package.swift), [Apps/Project.swift](../../../../Apps/Project.swift), and [Tests/Project.swift](../../../../Tests/Project.swift).
-Check aggregate test coverage in [Workspace.swift](../../../../Workspace.swift) and enforced boundaries in the [Bumper catalog](../../../../.bumper/RULES.md).
-For package links, check [direct dependencies and type identity](../../../../.agents/references/targets.md#direct-dependencies-and-type-identity), including the full-suite stylesheet regression.
-Architecture guards live in [WhereArchitectureTests](../../../../.bumper/Tests/WhereArchitectureTests.swift) and [WhereProjectRulesTests](../../../../.bumper/Tests/WhereProjectRulesTests.swift).
+An isolated test can pass with a single copy of an environment key while the full scheme links two. Check [direct imports and type identity](../../../../.agents/references/targets.md#direct-dependencies-and-type-identity) across the [package](../../../../Package.swift), [apps](../../../../Apps/Project.swift), [test hosts](../../../../Tests/Project.swift) and [aggregate schemes](../../../../Workspace.swift).
+Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](../../../../.bumper/Tests/WhereArchitectureTests.swift) and [project](../../../../.bumper/Tests/WhereProjectRulesTests.swift) mutation tests.
 
 ## Rendering and fixtures
 
-Use [SnapshotKitTesting](../../../../Shared/SnapshotKitTesting/AGENTS.md) for capture changes.
-[assertHTMLSnapshots](../../../../Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) is an existing hosted pipeline integration; [its tests](../../../../Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift) cover constraints and cancellation.
-For service-backed preview data, [InstallerPreview](../../../../Shared/InstallerKitUI/Sources/InstallerPreview.swift) demonstrates typed production-path fixtures.
-Raw wire fixtures remain appropriate for serialization tests.
-[SnapshotKit](../../../../Shared/SnapshotKit/AGENTS.md) owns lazy descriptor construction and readiness.
+- For [snapshot readiness](../../../../Shared/SnapshotKit/AGENTS.md), trace a lazy descriptor through [hosted capture](../../../../Shared/SnapshotKitTesting/AGENTS.md). See [HTML capture](../../../../Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) and its [constraint and cancellation tests](../../../../Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift).
+- Does a [service-backed preview](../../../../Shared/InstallerKitUI/Sources/InstallerPreview.swift) exercise the production path? Raw wire fixtures still suit serialization tests.
 
 ## Classified logging
 
-Use [PeriscopeCore](../../../../Shared/Periscope/PeriscopeCore/AGENTS.md#invariants) and [macro authoring rules](../../../../.bumper/RULES.md#classified-periscope-events).
-Macro lint cannot establish content safety or filtered-sink use.
-Check independent grants and restrictive composition against `allRequiredControlsMustBeEnabled` and `personalDataIsNotAWildcard` in [LogExportPolicyTests](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportPolicyTests.swift).
-[LogExportableTests](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportableTests.swift) and [LogErrorTests](../../../../Shared/Periscope/PeriscopeCore/Tests/LogErrorTests.swift) cover nested policies and structured errors.
+[Macro checks](../../../../.bumper/RULES.md#classified-periscope-events) cannot verify actual content or sink filtering. Withhold one required grant and follow [nested values](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportableTests.swift) and [errors](../../../../Shared/Periscope/PeriscopeCore/Tests/LogErrorTests.swift) through [export](../../../../Shared/Periscope/PeriscopeCore/AGENTS.md#classification-and-export). [Personal data approval](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportPolicyTests.swift) is not a wildcard.
 
 ## Tools and publication
 
-Use [Tools](../../../../Tools/AGENTS.md) for root commands and [InstallerKit](../../../../Tools/InstallerKit/AGENTS.md) for signing/publication.
+### File replacement, cleanup and skill installation
 
-- Probe pre-commit, rollback, post-commit cleanup, and competing destinations. Guards: [FileTransaction](../../../../Tools/Tests/file_transaction_test.rb), [Flyover publication](../../../../Tools/Tests/test_flyover_publication.py), and the affected public-command tests.
-- For Pages jobs that reuse a completed build, retry deployment and retention after a newer run on the same main SHA. The old attempt must neither publish nor displace newer queued work. Probe the current-run exception and failed identity lookup too; see `test_retry_reuses_only_the_latest_main_build` and `test_retry_preserves_the_newer_publication_waiting_behind_an_active_run` in [retention tests](../../../../Tools/Tests/test_flyover_retention.py), the [Pages workflow](../../../../.github/workflows/installer-pages.yml), and [publication ownership](../../../../Tools/AGENTS.md#flyover-publication).
-- For skill-copy migration followed by external updates, fail the second fetch after the first skill changes, then retry. Matching copies must remain usable through the partial update; see `test_partial_update_can_retry_after_matching_copies_are_migrated` in [sync tests](../../../../Tools/Tests/sync_agents_test.rb) and the [migration ordering contract](../../../../.agents/references/agent-maintenance.md#shared-instructions-and-skills).
-- For ownership-based deletion, probe inaccessible owners, retargeted checkout symlinks, and parent traversal before normalization. [Worktree cleanup tests](../../../../Tools/Tests/test_worktree_cleanup.py) cover these; preflight does not establish atomicity.
-- For shared transport policy, inject failure below the default adapter, not only through an injected mock. Guards: [installer commands](../../../../Tools/Tests/test_circleci_distribution.py) and [shared client/poller](../../../../Tools/Tests/test_circleci_pipeline.py), including discarded-response cleanup.
-- For setup/continuation, fail setup before the requested publication workflow exists; the poller must terminate without waiting for the publication deadline.
-- When project generation or signing paths change, check the generated PR source with both the deployed controller from `main` and the proposed controller. A build using only the proposed controller can hide a broken archive handoff. Follow [installer controller ownership](../../../../Tools/InstallerKit/AGENTS.md#publication); the [unsigned preflight](../../../../Tools/InstallerKit/signing_preflight.rb) checks targets, workspace, scheme, and signing settings. [Preflight tests](../../../../Tools/Tests/signing_preflight_test.rb) reject an unresolved app project even when the root package project exists; [CI](../../../../.github/workflows/ci.yml) runs both controller/source pairings. This does not establish signed-export or installation success.
-- When changing a CloudKit app’s distribution settings, inspect the exported host’s signed iCloud environment. A Development scheme or a profile permitting both environments does not establish which database the export selects. Follow the [installer signing contract](../../../../Tools/InstallerKit/README.md#shared-ios-installer) and the trusted `icloud_environment` setting. [Signing workflow tests](../../../../Tools/Tests/signing_workflow_test.rb) check Gym’s export plist; [archive staging tests](../../../../Tools/Tests/test_circleci_archive.py) reject Production, missing, or unreadable signed entitlements before upload. These checks do not establish two-device sync behavior.
-- For signing/controllers, trace trusted code and executable caches separately from selected PR source. Use a synthetic token in transport/argument failures and inspect child diagnostics too. [Signing state tests](../../../../Tools/Tests/signing_state_test.rb) guard redaction and retryable cleanup.
+- Fail a [replacement](../../../../Tools/Tests/file_transaction_test.rb), rollback and post-commit cleanup separately. Introduce a [competing destination](../../../../Tools/Tests/test_flyover_publication.py) before recovery. Check the [public command](../../../../Tools/AGENTS.md#mutations) too.
+- For [worktree cleanup](../../../../Tools/Tests/test_worktree_cleanup.py), try an inaccessible owner, a retargeted symlink and `..` before normalization. Preflight cannot guarantee atomic deletion.
+- During [skill migration](../../../../.agents/references/agent-maintenance.md#shared-instructions-and-skills), fail the second fetch after the first update. Can a [retry](../../../../Tools/Tests/sync_agents_test.rb) still use matching copies?
+
+### CircleCI and Pages
+
+- Fail transport below the default adapter in the [installer command](../../../../Tools/Tests/test_circleci_distribution.py). Does the [client](../../../../Tools/Tests/test_circleci_pipeline.py) close discarded responses? Fail setup before publication exists and check that polling stops promptly.
+- Retry [Pages deployment](../../../../.github/workflows/installer-pages.yml) and [Flyover retention](../../../../Tools/AGENTS.md#flyover-publication) after a newer run on the same main SHA. Can the old run publish or displace newer queued work? [Retry tests](../../../../Tools/Tests/test_flyover_retention.py) also cover the current run and failed identity lookup.
+
+### Installer signing and export
+
+- **Project paths.** Check the [unsigned preflight](../../../../Tools/InstallerKit/signing_preflight.rb) against generated PR source with both the [deployed controller](../../../../Tools/InstallerKit/AGENTS.md#publication) and the proposed one, as [CI](../../../../.github/workflows/ci.yml) does. A [root package project](../../../../Tools/Tests/signing_preflight_test.rb) can exist while the app project is missing.
+- **CloudKit.** Compare trusted [`icloud_environment`](../../../../Tools/InstallerKit/README.md#shared-ios-installer), [export options](../../../../Tools/Tests/signing_workflow_test.rb) and the [exported host’s signed entitlement](../../../../Tools/Tests/test_circleci_archive.py). A Development scheme or dual-environment profile can still yield Production. Signed entitlement checks do not exercise two-device sync.
+- **Credentials.** Trace trusted code and executable caches separately from PR source. Force transport and argument failures with a synthetic token. Inspect child diagnostics and [verify redaction and retryable cleanup](../../../../Tools/Tests/signing_state_test.rb).

@@ -1,64 +1,40 @@
 ---
 name: review-lessons
-description: Audit historical human and agent review findings to improve repository guidance and enforcement.
+description: Learn from recurring review feedback, designs simplified after review and defects that escaped into main. Use for historical PR audits.
 ---
 
 # Review lessons
 
-Use [code-review](../code-review/SKILL.md) for a current diff, [todo-triage](../todo-triage/SKILL.md) for backlog/module audits, and [github-workflow](../github-workflow/SKILL.md) for publication.
-Historical audits do not authorize replies or resolution changes on old threads.
+What did the owner have to catch that a reviewer could reasonably have caught earlier?
 
-## Window and sources
+Use [code-review](../code-review/SKILL.md) for a live diff. An audit never authorizes replying to or resolving old threads. For advice-only requests, return recommendations without edits or publication.
 
-- Use the selected base, otherwise a clean branch from current `origin/main`. Continue an unfinished matching audit PR.
-- Fix a UTC end time before collection. Start at the last complete audit's recorded end, or three months earlier when no record exists.
-- Use three months of overlapping context for recurrence analysis; do not count it again as new evidence.
-- Collect PRs updated in the window, including older, closed, and open PRs: inline/resolved threads, submitted reviews, conversation comments, and later corrections.
-- Include available agent-review reports and findings fixed before publication. Search Linear history and dated `MODULE_AUDIT.md` reports under [BACKLOG.md](../../../BACKLOG.md). Also inspect merged fixes without review comments.
-- Paginate each collection, split capped searches, and filter individual events by the window. Record inaccessible reports and missing pages. Partial runs must not advance the last complete audit boundary.
+## Start with what changed
 
-## Establish lessons
+Honor the requested scope. For a scheduled run, use current `origin/main` and continue any matching open audit PR. Set a UTC cutoff before collecting.
 
-For each candidate, trace the report to its final disposition, fix, current source, owning guidance, and guard.
-Recover pre-review revisions when needed after rewrites; report unavailable history.
-For clarification gaps, compare the question with the description available at that time, not today's edited body.
-Check whether a supposedly missed rule existed when the defect was introduced.
+For each source, start at the last collection cutoff for the same scope, including reports with no edits. If no matching cutoff is available, start with the past month. Revisit gaps from incomplete collections and older examples relevant to a suspected pattern. Count only new occurrences.
 
-Deduplicate by defect across human and agent reports.
-Distinguish confirmed defects, accepted design decisions, declined suggestions, and unverified claims.
-Prioritize recurring mechanisms and single failures with substantial consequences.
+Use [github-workflow](../github-workflow/SKILL.md) to find PRs updated in the window, including open and closed work. Page through results, split capped searches and filter individual events by date. Look for three kinds of evidence.
 
-## Correct the owner
+- Repeated owner corrections in reviews, conversations and inline threads, including resolved ones. AI posts can share the owner’s login.
+- Code removed or simplified during review or soon after merge. What assumption made it seem necessary?
+- Follow-up fixes, even without review comments. Compare with findings that agents caught before publication.
 
-| Evidence | Action |
-| --- | --- |
-| Missing non-obvious contract | Add it to the deepest applicable instructions or workflow skill, with its guard/source. |
-| Existing rule missed | Repair discovery or consolidate duplicate owners. |
-| Missing or ineffective deterministic guard | Prefer compiler/lint/test enforcement. Follow code-review's guard checks and the [Bumper catalog](../../../.bumper/RULES.md) where applicable. |
-| Obsolete or generic guidance | Correct or remove it; do not preserve wording that adds no decision value. |
-| Repeated PR-context gap | Refine the relevant [PR-writing guidance](../github-workflow/references/pr-writing.md). |
-| No supported gap | Leave guidance unchanged. |
+Follow promising leads into earlier revisions, tests and relevant [Linear history](../../../BACKLOG.md) or module audits. Count the same problem once across replies, stacked PRs and rewrites.
 
-Use the current owner's instructions before editing.
-For a confirmed mechanism that lacks a useful review probe, update [repository checks](../code-review/references/repository-checks.md) with a trigger, discriminating probe, and owner/guard links.
-Keep fix history in the audit record. Replace stale examples instead of accumulating them.
-File separate product work through todo-triage, with duplicate/history checks.
+## Explain the miss
 
-## Verify and publish
+Trace each selected finding from the original decision to its outcome. What did the author and reviewer know then? Check the guidance and guards in force at the time. Distinguish an overlooked requirement from a changed product decision, a declined suggestion or an unverified claim.
 
-Assess prior corrections only against comparable changes after they landed; a quiet period alone does not prove effectiveness.
-Report comparable-change counts and any recurrences.
+Would following the rule have helped? If it made a design harder to follow, narrow or remove it. Resolve conflicts at the owner. Repair discovery if a useful rule was hard to find. Prefer a compiler check or regression test when it can reliably distinguish the mistake from a valid alternative. A judgment call can be worth reporting without changing anything.
 
-Run guidance synchronization/checks, validate changed skills, and exercise changed executable guards.
-Publish supported corrections through github-workflow; leave the PR open.
-No-change runs need no commit or PR. Do not add instructions to fill an audit quota.
+Keep history in the report. Add or replace a [review example](../code-review/references/repository-checks.md) only when it shows a decision a future reviewer might still miss after existing checks pass. Respect explicit preferences. Route separate product work through [todo-triage](../todo-triage/SKILL.md).
 
-Keep this record in the PR or response:
+## Report the result
 
-- UTC window, source revision, and complete/partial coverage.
-- Collection counts, human/agent sources, and inaccessible evidence.
-- Verified changes and each selected lesson's trigger, mechanism, outcome, owner, and correction or reason for no change.
-- Prior corrections' observed effects and limits.
-- Checks and deferred issue links.
+Lead with the strongest evidence and what, if anything, should change. Link the original concern and outcome. Count comparable later changes and recurrences before judging a past correction. Say when there were none.
 
-Schedules invoke `$review-lessons`; cadence belongs in the scheduler.
+Record the source revision, UTC window, coverage, collection cutoff and any gaps in the run summary or PR. Keep an incomplete source’s last reliable cutoff so the next run can retry it. Verifying only selected outcomes still allows a complete collection to advance.
+
+A useful report can finish the audit. For authorized changes, follow the [guidance checks](../../../.agents/AGENTS.md), validate edited skills and exercise affected guards. Publish verified corrections through github-workflow and leave the PR open.
