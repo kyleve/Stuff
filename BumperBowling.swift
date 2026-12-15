@@ -195,6 +195,7 @@ let bumper = BumperProject {
 
     Rules {
         ApplyAssertions(.whereArchitecture)
+        booleanCaseFallbackRule
         whereProjectRules
         periscopeAuthoringRules
     }
