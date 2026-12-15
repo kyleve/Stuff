@@ -134,6 +134,26 @@ struct BTooltipTests {
         }
     }
 
+    @Test func simultaneousSelectionsReleaseTheOtherBindingForReuse() async throws {
+        let first = TooltipFixture()
+        let second = TooltipFixture()
+        let root = VStack {
+            TooltipSourceProbe(model: first)
+            TooltipSourceProbe(model: second)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .tooltipContainer()
+        try await show(UIHostingController(rootView: root)) { _ in
+            first.target = .init(selection: 1)
+            second.target = .init(selection: 1)
+            try await waitForAsync { first.presented || second.presented }
+            let (active, other) = first.presented ? (first, second) : (second, first)
+            try #require(other.target == nil)
+            other.target = .init(selection: 1)
+            try await waitForAsync { active.target == nil && other.presented }
+        }
+    }
+
     @Test func displacementClearsTheCurrentBindingEvenWhenTheSelectionIsEqual() async throws {
         let original = TooltipFixture()
         let replacement = TooltipFixture()

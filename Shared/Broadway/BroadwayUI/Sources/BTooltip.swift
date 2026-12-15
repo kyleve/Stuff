@@ -62,12 +62,12 @@ private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
     @Environment(\.tooltipScope) private var scope
 
     private struct State: Equatable {
-        let active: Bool
+        let active: Namespace.ID?
         let target: BTooltipTarget<Selection>?
     }
 
     private var state: State {
-        State(active: scope?.active == id, target: target)
+        State(active: scope?.active, target: target)
     }
 
     /// Geometry preferences can arrive before onChange. Clipping must dismiss
@@ -101,12 +101,13 @@ private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
                     scope?.remove(id)
                     return
                 }
-                // The binding can change owners with an equal target. Clear
-                // the current binding here instead of retaining an old setter
-                // at the host. A simultaneous retarget wins over dismissal.
-                if previous.active, !current.active, previous.target == current.target {
+                guard current.active != id else { return }
+                // Two siblings can select in the same update. The losing source
+                // may never observe itself as active. When another source wins,
+                // clear the current binding unless its target also changed.
+                if previous.active != current.active, previous.target == current.target {
                     target = nil
-                } else if !current.active {
+                } else {
                     scope?.active = id
                 }
             }
