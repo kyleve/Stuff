@@ -2870,6 +2870,7 @@ private struct WhereBroadwayRootModifier: ViewModifier {
 
 // MARK: - Environment
 
+@MainActor
 extension EnvironmentValues {
     /// The active Where design tokens, resolved from the Broadway `BContext`
     /// seeded by `whereBroadwayRoot()`. With no root present (e.g. isolated

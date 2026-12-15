@@ -1,6 +1,4 @@
 @testable import BroadwayCore
-import Dispatch
-import Synchronization
 import Testing
 
 // MARK: - Test Fixtures
@@ -94,8 +92,21 @@ private struct ThreeNodeCycleC: BStylesheet {
     }
 }
 
-private struct FailingError: Error, Equatable {}
+private struct FailingSheet: BStylesheet {
+    final class Failure: Error {
+        let resolver: BStylesheets
 
+        init(resolver: BStylesheets) {
+            self.resolver = resolver
+        }
+    }
+
+    init(context: SlicingContext) throws {
+        throw Failure(resolver: context.stylesheets)
+    }
+}
+
+@MainActor
 struct BContextStylesheetTests {
     private func makeContext(
         traits: BTraits = .init(),
@@ -220,6 +231,7 @@ struct BContextStylesheetTests {
 
 // MARK: - BContext Tests
 
+@MainActor
 struct BContextTests {
     @Test("Default init produces equal instances")
     func defaultEquality() {
@@ -275,15 +287,11 @@ struct BContextTests {
 // MARK: - Stylesheet Cache Sharing
 
 /// Identity distinguishes independent creations even when they resolve the same inputs.
-/// Each test scopes its own instrumentation to the lookup it wants to observe.
 private final class ObservedSheet: BStylesheet {
-    @TaskLocal static var onCreate: (@Sendable (BStylesheets) throws -> Void)?
-
     let color: ColorTheme
     let voiceOver: Bool
 
-    init(context: SlicingContext) throws {
-        try Self.onCreate?(context.stylesheets)
+    init(context: SlicingContext) {
         color = context.themes[ColorTheme.self]
         voiceOver = context.traits.accessibility.isVoiceOverRunning
     }
@@ -293,29 +301,20 @@ private final class ObservedSheet: BStylesheet {
     }
 }
 
+@MainActor
 struct BStylesheetCacheSharingTests {
     @Test("Cold copies share one creation and independent contexts have separate caches")
     func sharing() throws {
         let original = BContext()
         let copy = original
         let independent = BContext()
-        let count = Mutex(0)
 
-        try ObservedSheet.$onCreate.withValue({ _ in count.withLock { $0 += 1 } }) {
-            let first = try original.stylesheets.get(ObservedSheet.self)
-            let repeated = try original.stylesheets.get(ObservedSheet.self)
-            let copied = try copy.stylesheets.get(ObservedSheet.self)
-
-            #expect(count.withLock { $0 } == 1)
-            #expect(first === repeated)
-            #expect(first === copied)
-            #expect(original == independent)
-            #expect(original.stylesheets == independent.stylesheets)
-
-            let separate = try independent.stylesheets.get(ObservedSheet.self)
-            #expect(first !== separate)
-            #expect(count.withLock { $0 } == 2)
-        }
+        let first = try original.stylesheets.get(ObservedSheet.self)
+        #expect(try original.stylesheets.get(ObservedSheet.self) === first)
+        #expect(try copy.stylesheets.get(ObservedSheet.self) === first)
+        #expect(original == independent)
+        #expect(original.stylesheets == independent.stylesheets)
+        #expect(try independent.stylesheets.get(ObservedSheet.self) !== first)
     }
 
     @Test("Changing traits, overrides or themes selects a key and returning to it reuses the sheet")
@@ -346,64 +345,16 @@ struct BStylesheetCacheSharingTests {
 
     @Test("A resolver retained from a throwing initializer can retry without a stale cycle")
     func retryAfterThrow() throws {
-        let context = BContext()
-        let retained = Mutex<BStylesheets?>(nil)
-        let error = #expect(throws: StylesheetError.self) {
-            try ObservedSheet.$onCreate.withValue({ resolver in
-                retained.withLock { $0 = resolver }
-                throw FailingError()
-            }) {
-                _ = try context.stylesheets.get(ObservedSheet.self)
+        func attempt(_ resolver: BStylesheets) throws -> FailingSheet.Failure {
+            let error = try #require(throws: StylesheetError.self) {
+                _ = try resolver.get(FailingSheet.self)
             }
-        }
-        guard case let .creationFailed(_, underlying) = error else {
-            Issue.record("Expected the original initializer failure")
-            return
-        }
-        #expect(underlying is FailingError)
-
-        let resolver = try #require(retained.withLock { $0 })
-        let retried = try resolver.get(ObservedSheet.self)
-        #expect(try context.stylesheets.get(ObservedSheet.self) === retried)
-    }
-
-    @Test("An overlapping copy can resolve another theme and publish the same key first")
-    func simultaneousMisses() throws {
-        let original = BContext()
-        var copy = original
-        let entered = DispatchSemaphore(value: 0)
-        let resume = DispatchSemaphore(value: 0)
-        let finished = DispatchSemaphore(value: 0)
-        let first = Mutex<Result<ObservedSheet, any Error>?>(nil)
-
-        DispatchQueue.global().async {
-            let result = Result {
-                try ObservedSheet.$onCreate.withValue({ _ in
-                    entered.signal()
-                    try #require(resume.wait(timeout: .now() + 5) == .success)
-                }) {
-                    try original.stylesheets.get(ObservedSheet.self)
-                }
-            }
-            first.withLock { $0 = result }
-            finished.signal()
+            guard case let .creationFailed(_, underlying) = error else { throw error }
+            return try #require(underlying as? FailingSheet.Failure)
         }
 
-        let winner: ObservedSheet
-        do {
-            defer { resume.signal() }
-            try #require(entered.wait(timeout: .now() + 5) == .success)
-
-            winner = try copy.stylesheets.get(ObservedSheet.self)
-            copy.themes[ColorTheme.self] = .dark
-            let dark = try copy.stylesheets.get(ObservedSheet.self)
-            #expect(dark.color == .dark)
-            #expect(winner.color == .light)
-        }
-
-        try #require(finished.wait(timeout: .now() + 5) == .success)
-        let result = try #require(first.withLock { $0 })
-        #expect(try result.get() === winner)
-        #expect(try original.stylesheets.get(ObservedSheet.self) === winner)
+        let first = try attempt(BContext().stylesheets)
+        let retry = try attempt(first.resolver)
+        #expect(retry !== first)
     }
 }

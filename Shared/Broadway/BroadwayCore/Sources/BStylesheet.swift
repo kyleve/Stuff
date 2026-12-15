@@ -7,10 +7,10 @@
 
 /// A type that computes derived style values from a ``SlicingContext``.
 ///
-/// Initializers must derive their result from the supplied context without
-/// side effects. Concurrent cache misses can run the same initializer more
-/// than once. Resolve dependencies synchronously through `context.stylesheets`.
-public protocol BStylesheet: Equatable, Sendable {
+/// Derive styles from the supplied inputs and resolve dependencies
+/// synchronously through `context.stylesheets`.
+public protocol BStylesheet: Equatable {
+    @MainActor
     init(context: SlicingContext) throws
 }
 

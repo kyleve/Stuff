@@ -18,6 +18,7 @@ struct WhereWidgetStylesheet: BStylesheet {
     init(context _: SlicingContext) {}
 }
 
+@MainActor
 extension EnvironmentValues {
     var widgetStylesheet: WhereWidgetStylesheet {
         bContext.stylesheet(WhereWidgetStylesheet.self, fallback: .default)

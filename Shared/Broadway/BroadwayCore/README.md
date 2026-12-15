@@ -36,12 +36,18 @@ Each new `BContext` owns a cache. Copies share it and keep their own inputs. UIK
 Reading `context.stylesheets` captures the current merged traits and themes. Read it again after changing inputs to select the new key.
 Returning to a previous key reuses its sheet. Entries live as long as the cache, and equality ignores the cache.
 
-### Changes for stylesheet authors
+### Actor isolation
 
-`BStylesheet`, `BTraitsValue` and `BTheme` now require `Sendable`. `EquatableIgnored` is sendable only when its wrapped value is sendable. The inputs on `SlicingContext` are read-only.
-Derive sheets from those inputs and resolve dependencies synchronously through `context.stylesheets`.
-Keep initialization free of side effects. Concurrent misses can run an initializer more than once for the same key.
-Every successful caller receives the first published value. A thrown error leaves the caller free to retry.
+UIKit and SwiftUI can pass a `BContext` around as a value. Only the main actor can resolve a stylesheet.
+Call `stylesheet(_:fallback:)` or `stylesheets.get(_:)` from the main actor and mark computed SwiftUI
+environment properties that resolve a sheet `@MainActor`. Views keep using `@Environment`.
+
+`BStylesheet.init(context:)` runs synchronously on the main actor. Derive the sheet from the read-only
+inputs and resolve dependencies through `context.stylesheets`. The cache tracks the keys of nested
+initializers to report cycles. Throwing removes the key from that stack and leaves the sheet uncached for retry.
+
+Trait and theme values travel with the context, so `BTraitsValue` and `BTheme` require `Sendable`.
+`EquatableIgnored` is sendable only when its wrapped value is sendable.
 
 ## Install
 

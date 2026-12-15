@@ -39,6 +39,51 @@ struct BContextEnvironmentTests {
 
         #expect(env.bContext.traits.mode == .dark)
     }
+
+    @Test("SwiftUI resolves a stylesheet on the main actor at mount and after scoped trait changes")
+    func stylesheetIsolation() throws {
+        let box = StylesheetProbeBox()
+        func content(reduceMotion: Bool) -> some View {
+            StylesheetProbe(box: box)
+                .bTraitOverrides { _, overrides in
+                    overrides.accessibility = BAccessibility(isReduceMotionEnabled: reduceMotion)
+                }
+                .broadwayRoot()
+        }
+        let host = UIHostingController(rootView: content(reduceMotion: false))
+        try show(host) { _ in
+            try waitFor { box.reduceMotion == false }
+            host.rootView = content(reduceMotion: true)
+            try waitFor { box.reduceMotion == true }
+            host.rootView = content(reduceMotion: false)
+            try waitFor { box.reduceMotion == false }
+        }
+    }
+}
+
+@MainActor
+extension EnvironmentValues {
+    fileprivate var probeStylesheet: BTooltipStyle {
+        // SwiftUI may compute the value before body. Check the executor at the lookup itself.
+        MainActor.preconditionIsolated()
+        return bContext.stylesheet(BTooltipStyle.self, fallback: .default)
+    }
+}
+
+@MainActor
+private final class StylesheetProbeBox {
+    var reduceMotion: Bool?
+}
+
+private struct StylesheetProbe: View {
+    @Environment(\.probeStylesheet) private var style
+    let box: StylesheetProbeBox
+
+    var body: some View {
+        Color.clear.onChange(of: style.motion.reduceMotion, initial: true) { _, value in
+            box.reduceMotion = value
+        }
+    }
 }
 
 // MARK: - SwiftUI → UIKit mirroring

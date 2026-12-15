@@ -261,6 +261,7 @@ extension EnvironmentValues {
     /// falls back to ``PeriscopeStylesheet/default``. A resolution failure is a
     /// programmer error (the initializer never throws), so it traps in debug and
     /// falls back to `default` in release.
+    @MainActor
     var stylesheet: PeriscopeStylesheet {
         bContext.stylesheet(PeriscopeStylesheet.self, fallback: .default)
     }

@@ -7,7 +7,7 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](.
 ## Scope & invariants
 
 - **Share only the stylesheet cache across context copies.** Derive the key from the merged traits and themes on each read. Keep earlier entries for callers that return to those inputs. Cache identity and contents must stay out of equality.
-- Keep lookup synchronous for SwiftUI environment getters. Initializers can resolve other sheets, so run them outside the cache lock. Concurrent misses can compute the same sheet twice. Return the first published value to both callers and keep cycle detection local to each dependency chain. See `BStylesheetCacheSharingTests`.
+- Keep stylesheet resolution synchronous on the main actor. Nested initializers share the cache's dependency stack until the lookup returns or throws. A suspension would let unrelated lookups join that stack. See `BStylesheetCacheSharingTests` and `BContextEnvironmentTests.stylesheetIsolation()`.
 
 - **Scale authored geometry with `BScaledDimension` during slicing.** Pass the slice's content-size category explicitly.
 

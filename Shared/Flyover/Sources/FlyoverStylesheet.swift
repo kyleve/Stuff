@@ -161,6 +161,7 @@ extension FlyoverStylesheet {
     }
 }
 
+@MainActor
 extension EnvironmentValues {
     var flyoverStylesheet: FlyoverStylesheet {
         bContext.stylesheet(FlyoverStylesheet.self, fallback: .default)

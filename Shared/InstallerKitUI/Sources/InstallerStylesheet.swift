@@ -124,6 +124,7 @@ struct InstallerStylesheet: BStylesheet {
     }
 }
 
+@MainActor
 extension EnvironmentValues {
     var installerStylesheet: InstallerStylesheet {
         bContext.stylesheet(InstallerStylesheet.self, fallback: .default)
