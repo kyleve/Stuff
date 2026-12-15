@@ -18,7 +18,7 @@ struct CalendarInspectionHeading: View {
             Text(WhereFormat.calendarInspectionDay(
                 day,
                 calendar: calendar,
-                abbreviated: stylesheet.calendar.month.stacksFooter,
+                abbreviated: stylesheet.calendar.inspection.abbreviatesDate,
             ))
             .font(.headline)
             .fixedSize(horizontal: false, vertical: true)
@@ -43,18 +43,22 @@ struct CalendarInspectionHeading: View {
 
 private struct CalendarInspectionCloseButton: View {
     let close: () -> Void
+    @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
+        let style = stylesheet.calendar.inspection
         Button(action: close) {
             Label(String(localized: .calendarTooltipClose), systemSymbol: .xmarkCircleFill)
                 .labelStyle(.iconOnly)
                 .font(.title2)
                 .foregroundStyle(.secondary)
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: style.closeTargetSize, minHeight: style.closeTargetSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("calendar.tooltip.close")
+        // Align the glyph with the text inset while keeping its hit area centered.
+        .padding(.trailing, -style.closeTargetOutset)
     }
 }
 
