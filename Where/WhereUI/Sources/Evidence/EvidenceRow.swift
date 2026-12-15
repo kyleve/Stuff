@@ -43,6 +43,7 @@ struct EvidenceRow: View {
                 calendar: calendar,
             ),
         )
+        .accessibilityValue(WhereFormat.evidenceRowValue(evidence, calendar: calendar))
         // Log View Mode: reveal an inspect badge that opens this archive's
         // evidence-scope events. A no-op in release.
         .debugLogInspectable(WhereLog.evidence)

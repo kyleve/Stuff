@@ -594,6 +594,14 @@ enum WhereFormat {
         ))
     }
 
+    static func evidenceRowValue(_ evidence: Evidence, calendar: Calendar) -> String {
+        let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).hour()
+            .minute()
+        let time = evidence.capturedAt.formatted(format)
+        guard let note = evidence.note, !note.isEmpty else { return time }
+        return accessibilityList([time, note])
+    }
+
     static func evidenceRowAccessibility(
         kind: EvidenceKind,
         date: Date,

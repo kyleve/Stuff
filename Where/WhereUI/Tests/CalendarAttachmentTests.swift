@@ -229,7 +229,12 @@ struct CalendarAttachmentTests {
         let item = try document()
         try await report.services.journal.addEvidence(item, blob: Data("first file".utf8))
         if multipleItems {
-            let second = Evidence(kind: .photo, capturedAt: item.capturedAt, contentType: .image)
+            let second = Evidence(
+                kind: item.kind,
+                capturedAt: item.capturedAt,
+                note: "Train",
+                contentType: .plainText,
+            )
             try await report.services.journal.addEvidence(second)
         }
         await report.activate()
@@ -242,7 +247,13 @@ struct CalendarAttachmentTests {
                     date: item.capturedAt,
                     calendar: report.services.evidence.calendar,
                 )
-                let row = try await visibleElement(label, in: host.view)
+                _ = try await visibleElement(label, in: host.view)
+                let rows = HostedAccessibility.objects(in: host.view).filter {
+                    $0.accessibilityLabel?.contains(label) == true
+                }
+                let row = try #require(rows
+                    .first { $0.accessibilityValue?.contains("Hotel") == true })
+                #expect(rows.contains { $0.accessibilityValue?.contains("Train") == true })
                 #expect(await store.blobReadCount == 0)
                 try #require(row.accessibilityActivate())
             }
