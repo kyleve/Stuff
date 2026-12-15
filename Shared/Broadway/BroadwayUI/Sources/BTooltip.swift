@@ -12,7 +12,7 @@ extension View {
 
     /// Keep the selection at the source. The content runs at the nearest
     /// container, so pass any environment values local to this subtree explicitly.
-    public func tooltip<Selection: Hashable>(
+    public func tooltip<Selection: Equatable>(
         target: Binding<BTooltipTarget<Selection>?>,
         @ViewBuilder content: @escaping @MainActor (Selection) -> some View,
     ) -> some View {
@@ -55,7 +55,7 @@ extension EnvironmentValues {
     @Entry fileprivate var tooltipScope: BTooltipScope?
 }
 
-private struct BTooltipSource<Selection: Hashable, Card: View>: ViewModifier {
+private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
     @Binding var target: BTooltipTarget<Selection>?
     let card: @MainActor (Selection) -> Card
     @Namespace private var id
@@ -176,14 +176,11 @@ private struct BTooltipContainer: ViewModifier {
         let near = point ?? (visible.isEmpty ? .zero : CGPoint(x: visible.midX, y: visible.midY))
         let area = CGRect(origin: .zero, size: proxy.size)
         let safe = area.intersection(bounds?(proxy, near) ?? area)
-        let clipped = visible.intersection(safe).isEmpty
+        let placement = BTooltipPlacement(target: visible, point: point, bounds: safe, style: style)
         Group {
-            if !clipped {
+            if let placement {
                 BTooltipPresentation(
-                    target: rect,
-                    viewport: viewport,
-                    point: point,
-                    bounds: safe,
+                    placement: placement,
                     style: style,
                     content: request.draw(),
                 )
@@ -193,7 +190,10 @@ private struct BTooltipContainer: ViewModifier {
                 Color.clear.allowsHitTesting(false).onAppear(perform: request.dismiss)
             }
         }
-        .animation(clipped ? (style.reduceMotion ? style.fade : style.spring) : nil, value: clipped)
+        .animation(
+            placement == nil ? (style.reduceMotion ? style.fade : style.spring) : nil,
+            value: placement == nil,
+        )
     }
 }
 

@@ -6,57 +6,40 @@ extension EnvironmentValues {
 }
 
 struct BTooltipPresentation: View {
-    let target: CGRect
-    let viewport: CGRect
-    let point: CGPoint?
-    let bounds: CGRect
+    let placement: BTooltipPlacement
     let style: BTooltipStyle
     let content: AnyView
     @State private var height: CGFloat?
-    @State private var presented = false
-
-    private func placement(_ height: CGFloat) -> BTooltipPlacement? {
-        BTooltipPlacement(
-            target: target,
-            viewport: viewport,
-            point: point,
-            bounds: bounds,
-            style: style,
-            idealHeight: height,
-        )
-    }
+    @State private var isReadyForDisplay = false
 
     var body: some View {
-        if let limit = placement(bounds.height),
-           let layout = placement(height.flatMap { $0 > 0 ? $0 : nil } ?? limit.frame.height)
-        {
-            let frame = layout.frame
-            let extensionY = style.tipHeight / frame.height
-            let tip = UnitPoint(
-                x: layout.tipX / frame.width,
-                y: layout.above ? 1 + extensionY : -extensionY,
-            )
-            let shape = BTooltipShape(style: style, above: layout.above, tipX: layout.tipX)
-            BTooltipSize(limit: limit.frame.size) {
-                content.environment(\.isTooltipPresented, presented)
-            }
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-            // Resolve the first side and position before scaling in. Otherwise a
-            // short card can fly across its source from the measurement side.
-            .onChange(of: height) { _, measured in
-                presented = (measured ?? 0) > 0
-            }
-            .contentShape(shape)
-            .background { BTooltipSurface(shape: shape) }
-            .opacity(!presented ? 0 : 1)
-            .scaleEffect(!presented && !style.reduceMotion ? 0.75 : 1, anchor: tip)
-            .allowsHitTesting(presented)
-            .accessibilityHidden(!presented)
-            .transition(BTooltipExit(anchor: tip, reduceMotion: style.reduceMotion))
-            .position(x: frame.midX, y: frame.midY)
-            .animation(style.reduceMotion || !presented ? nil : style.slide, value: layout)
-            .animation(style.reduceMotion ? style.fade : style.spring, value: presented)
+        let layout = placement.layout(for: height)
+        let frame = layout.frame
+        let extensionY = style.tipHeight / frame.height
+        let tip = UnitPoint(
+            x: layout.tipX / frame.width,
+            y: layout.above ? 1 + extensionY : -extensionY,
+        )
+        let shape = BTooltipShape(style: style, above: layout.above, tipX: layout.tipX)
+        BTooltipSize(limit: placement.limit) {
+            content.environment(\.isTooltipPresented, isReadyForDisplay)
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 > 0 ? $0 : nil }
+        // Resolve the first side and position before scaling in. Otherwise a
+        // short card can fly across its source from the measurement side.
+        .onChange(of: height) { _, measured in
+            isReadyForDisplay = measured != nil
+        }
+        .contentShape(shape)
+        .background { BTooltipSurface(shape: shape) }
+        .opacity(isReadyForDisplay ? 1 : 0)
+        .scaleEffect(!isReadyForDisplay && !style.reduceMotion ? 0.75 : 1, anchor: tip)
+        .allowsHitTesting(isReadyForDisplay)
+        .accessibilityHidden(!isReadyForDisplay)
+        .transition(BTooltipExit(anchor: tip, reduceMotion: style.reduceMotion))
+        .position(x: frame.midX, y: frame.midY)
+        .animation(style.reduceMotion || !isReadyForDisplay ? nil : style.slide, value: layout)
+        .animation(style.reduceMotion ? style.fade : style.spring, value: isReadyForDisplay)
     }
 }
 

@@ -13,24 +13,20 @@ struct BTooltipTests {
         let target = CGRect(x: 61, y: 180, width: 60, height: 150)
         let style = BTooltipStyle()
         let plan = try #require(BTooltipPlacement(
-            target: target,
-            viewport: viewport,
+            target: target.intersection(viewport),
             point: nil,
             bounds: host,
             style: style,
-            idealHeight: 132,
-        ))
+        )).layout(for: 132)
         #expect(plan.above)
         #expect(plan.frame.maxY + style.tipHeight + style.gap == viewport.minY)
         #expect(plan.frame.minX + plan.tipX == target.midX)
         #expect(host.contains(plan.frame))
         #expect(BTooltipPlacement(
-            target: target.offsetBy(dx: 0, dy: -31),
-            viewport: viewport,
+            target: target.offsetBy(dx: 0, dy: -31).intersection(viewport),
             point: nil,
             bounds: host,
             style: style,
-            idealHeight: 132,
         ) == nil)
     }
 
@@ -39,35 +35,68 @@ struct BTooltipTests {
         let style = BTooltipStyle()
         let top = try #require(BTooltipPlacement(
             target: CGRect(x: 422, y: 5, width: 50, height: 40),
-            viewport: pane,
             point: nil,
             bounds: pane,
             style: style,
-            idealHeight: 170,
-        ))
+        )).layout(for: 170)
         #expect(!top.above)
         #expect(pane.contains(top.frame))
         #expect(top.frame.minX + top.tipX == 447)
         let sliver = try #require(BTooltipPlacement(
             target: CGRect(x: 715, y: 250, width: 50, height: 30),
-            viewport: pane,
             point: nil,
             bounds: pane,
             style: style,
-            idealHeight: 80,
-        ))
+        )).layout(for: 80)
         #expect(sliver.frame.minX + sliver.tipX == 717.5)
         let large = try #require(BTooltipPlacement(
             target: pane,
-            viewport: pane,
             point: CGPoint(x: 580, y: 295),
             bounds: pane,
             style: style,
-            idealHeight: 700,
-        ))
+        )).layout(for: 700)
         #expect(large.above)
         #expect(pane.contains(large.frame))
         #expect(large.frame.maxY < 295)
+    }
+
+    @Test func shortCardFitsAboveEvenWhenThereIsMoreRoomBelow() throws {
+        let pane = CGRect(x: 0, y: 0, width: 300, height: 400)
+        let placement = try #require(BTooltipPlacement(
+            target: CGRect(x: 100, y: 110, width: 40, height: 40),
+            point: nil,
+            bounds: pane,
+            style: BTooltipStyle(),
+        ))
+        let long = placement.layout(for: 700)
+        #expect(!long.above)
+        #expect(long.frame.size == placement.limit)
+        #expect(pane.contains(long.frame))
+        let short = placement.layout(for: 40)
+        #expect(short.above)
+        #expect(short.frame.height == 40)
+        #expect(short.tipX == long.tipX)
+    }
+
+    @Test func visibleTargetDismissesWhenThePaneHasNoRoomForACard() async throws {
+        let model = TooltipFixture()
+        let root = TooltipSourceProbe(model: model)
+            .frame(width: 260, height: 400)
+            .tooltipContainer { proxy, point in
+                let height: CGFloat = model.restrictPane ? 20 : proxy.size.height
+                return CGRect(
+                    x: 0,
+                    y: point.y - height / 2,
+                    width: proxy.size.width,
+                    height: height,
+                )
+            }
+        try await show(UIHostingController(rootView: root)) { _ in
+            model.target = .init(selection: 1)
+            try await waitForAsync { model.presented }
+            model.restrictPane = true
+            try await waitForAsync { model.target == nil && model.button?.window == nil }
+        }
     }
 
     @Test func nestedHostsOwnIndependentSelectionsAndOldSourcesCannotDismissTheirSuccessor(
@@ -167,6 +196,7 @@ struct BTooltipTests {
     var source = CGRect.zero
     var target: BTooltipTarget<Int>?
     var mounted = true
+    var restrictPane = false
     var presented = false
     weak var button: UIButton?
     var actions: [Int] = []
