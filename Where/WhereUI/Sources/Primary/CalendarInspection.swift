@@ -115,6 +115,11 @@ final class CalendarInspection {
         return days.first { $0.value.contains(local) }?.key
     }
 
+    func tap(at point: CGPoint) {
+        guard let day = day(at: point) else { return }
+        inspect(day)
+    }
+
     func inspect(_ day: CalendarDay, point: CGPoint? = nil) {
         guard let item = visibleTarget(day, point: point) else { return }
         returnFocus = nil

@@ -108,13 +108,11 @@ struct CalendarScrollView: View {
                 case .idle, .tracking, .animating: break
             }
         }
-        .gesture(CalendarInspectionGesture(
-            kind: .tap,
-            inspection: inspection,
-            enabled: canInspectDays,
-        ))
-        .gesture(CalendarInspectionGesture(
-            kind: .hold,
+        .gesture(
+            SpatialTapGesture().onEnded { inspection.tap(at: $0.location) },
+            isEnabled: canInspectDays,
+        )
+        .gesture(CalendarInspectionLongPress(
             inspection: inspection,
             enabled: canInspectDays,
         ))

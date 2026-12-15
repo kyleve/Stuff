@@ -22,6 +22,27 @@ struct CalendarInspectionTests {
         )
     }
 
+    @Test func tapsRetargetVisibleDatesWithoutStartingADrag() {
+        let inspection = CalendarInspection()
+        let second = first.adding(days: 1)
+        inspection.updateDays([
+            first: CGRect(x: 20, y: 300, width: 40, height: 44),
+            second: CGRect(x: 68, y: 300, width: 40, height: 44),
+        ])
+        inspection.updateLayout(layout(offset: 280))
+        let firstPoint = CGPoint(x: 30, y: 40)
+        let secondPoint = CGPoint(x: 80, y: 40)
+        inspection.tap(at: CGPoint(x: 65, y: 40))
+        #expect(inspection.target == nil)
+        inspection.tap(at: firstPoint)
+        #expect(inspection.target?.selection == first)
+        inspection.drag(to: secondPoint)
+        #expect(inspection.target?.selection == first)
+        inspection.tap(at: secondPoint)
+        #expect(inspection.target?.selection == second)
+        #expect(inspection.target?.point == nil)
+    }
+
     @Test func onlyMeasuredDaysRespondAndScrubbingRetainsTheLastDateThroughGaps() throws {
         let inspection = CalendarInspection()
         // A shortened first week followed by a row with taller cells.
