@@ -5,98 +5,76 @@
 //  Created by Kyle Van Essen on 3/3/26.
 //
 
-import Foundation
+import Synchronization
 
-/// A keyed cache of ``BStylesheet`` instances, scoped to a specific
-/// combination of traits and themes. Stylesheets are created lazily on
-/// first access and cached for subsequent lookups with the same key.
-public struct BStylesheets: Equatable, @unchecked Sendable {
-    /// The current trait values (accessibility, size class, etc.).
-    private var traits: BTraits
+/// Resolves stylesheets for a snapshot of a context's merged traits and themes.
+public struct BStylesheets: Equatable, Sendable {
+    let traits: BTraits
+    let themes: BThemes
+    @EquatableIgnored private var cache: Cache
 
-    /// The current theme values.
-    private var themes: BThemes
-
-    init(traits: BTraits, themes: BThemes) {
+    init(traits: BTraits, themes: BThemes, cache: Cache) {
         self.traits = traits
         self.themes = themes
+        self.cache = cache
     }
-
-    /// Keeps the resolver’s trait key in sync with ``BContext/traits``.
-    /// `package` matches the monorepo `-package-name Broadway` set in Tuist (SE-0386).
-    package mutating func updateTraits(_ newTraits: BTraits) {
-        traits = newTraits
-    }
-
-    /// Keeps the resolver’s theme key in sync with ``BContext/themes``.
-    package mutating func updateThemes(_ newThemes: BThemes) {
-        themes = newThemes
-    }
-
-    // MARK: Lookup
 
     /// Returns the cached stylesheet of the given type, creating it lazily if needed.
     ///
     /// - Throws: ``StylesheetError/cyclicDependency(path:)`` if creation triggers
     ///   a dependency cycle, or ``StylesheetError/creationFailed(type:underlying:)``
     ///   if the stylesheet's initializer throws.
-    public func get<Stylesheet: BStylesheet>(_: Stylesheet
-        .Type) throws(StylesheetError) -> Stylesheet
-    {
-        let key = Key(
-            stylesheet: .init(Stylesheet.self),
-            traits: traits,
-            themes: themes,
-        )
-
-        guard let value = cache[key], let value = value.base as? Stylesheet else {
-            let id = TypeIdentifier(Stylesheet.self)
-
-            let creating = _creating.wrappedValue._unsafeUnderlyingValue
-
-            if let cycleStart = creating.firstIndex(of: id) {
-                let path = creating[cycleStart...].map(\.debugDescription) + [id.debugDescription]
-                throw .cyclicDependency(path: path)
-            }
-
-            _creating.wrappedValue._unsafeUnderlyingValue.append(id)
-            defer { _creating.wrappedValue._unsafeUnderlyingValue.removeLast() }
-
-            let context = SlicingContext(traits: traits, themes: themes, stylesheets: self)
-
-            do {
-                let new = try Stylesheet(context: context)
-                _cache.wrappedValue._unsafeUnderlyingValue[key] = AnyEquatable(new)
-                return new
-            } catch let error as StylesheetError {
-                throw error
-            } catch {
-                throw .creationFailed(type: id.debugDescription, underlying: error)
-            }
+    public func get<Sheet: BStylesheet>(_: Sheet.Type) throws(StylesheetError) -> Sheet {
+        let key = Key(type: .init(Sheet.self), traits: traits, themes: themes)
+        if let sheet = cache.values.withLock({ $0[key] as? Sheet }) {
+            return sheet
         }
 
-        return value
+        let dependency = Dependency(cache: ObjectIdentifier(cache), key: key)
+        let path = Self.path
+        if let start = path.firstIndex(of: dependency) {
+            let cycle = path[start...].map(\.key.type.debugDescription)
+            throw .cyclicDependency(path: cycle + [key.type.debugDescription])
+        }
+
+        // A sheet can resolve other sheets, so construction must run outside the lock.
+        let sheet: Sheet
+        do {
+            sheet = try Self.$path.withValue(path + [dependency]) {
+                try Sheet(context: SlicingContext(stylesheets: self))
+            }
+        } catch let error as StylesheetError {
+            throw error
+        } catch {
+            throw .creationFailed(type: key.type.debugDescription, underlying: error)
+        }
+
+        // Another lookup may have finished while this one was computing the same sheet.
+        return cache.values.withLock { values in
+            if let winner = values[key] as? Sheet {
+                return winner
+            }
+            values[key] = sheet
+            return sheet
+        }
     }
 
-    /// Explicitly sets a cached stylesheet value for the given type,
-    /// replacing any previously cached instance for the current traits and themes.
-    mutating func set<Stylesheet: BStylesheet>(_ newValue: Stylesheet) {
-        let key = Key(stylesheet: .init(Stylesheet.self), traits: traits, themes: themes)
-        cache[key] = AnyEquatable(newValue)
+    final class Cache: Sendable {
+        fileprivate let values = Mutex<[Key: any BStylesheet]>([:])
     }
 
-    // MARK: Cache
-
-    // TODO: Eventually we should clear this out on memory warnings for sheets not accessed within 10(?) min
-    @EquatableIgnored @CopyOnWrite private var cache: [Key: AnyEquatable] = [:]
-
-    @EquatableIgnored @CopyOnWrite private var creating: [TypeIdentifier] = []
-
-    /// Cache key combining the stylesheet type with the traits and themes
-    /// that were active at creation time.
-    struct Key: Hashable {
-        let stylesheet: TypeIdentifier
+    fileprivate struct Key: Hashable {
+        let type: TypeIdentifier
         let traits: BTraits
         let themes: BThemes
+    }
+
+    /// Only synchronous calls nested inside the current initializer are dependencies.
+    /// A copied context can resolve the same type independently, even on another task.
+    @TaskLocal private static var path: [Dependency] = []
+
+    private struct Dependency: Equatable {
+        let cache: ObjectIdentifier
+        let key: Key
     }
 }

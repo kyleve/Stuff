@@ -5,25 +5,24 @@
 //  Created by Kyle Van Essen on 3/31/26.
 //
 
-import Foundation
-
 /// A type that computes derived style values from a ``SlicingContext``.
 ///
-/// Conform to this protocol to define a stylesheet that is lazily created
-/// and cached by ``BStylesheets``. A stylesheet's `init` receives the current
-/// traits and themes and may access other stylesheets through the context;
-/// circular dependencies are detected at runtime and throw a
-/// ``CyclicDependencyError``.
-public protocol BStylesheet: Equatable {
+/// Initializers must derive their result from the supplied context without
+/// side effects. Concurrent cache misses can run the same initializer more
+/// than once. Resolve dependencies synchronously through `context.stylesheets`.
+public protocol BStylesheet: Equatable, Sendable {
     init(context: SlicingContext) throws
 }
 
-/// The context passed to ``BStylesheet/init(context:)`` during lazy creation,
-/// providing access to the current traits, themes, and other stylesheets. The
-/// cache is keyed on traits and themes, so a stylesheet that reads them is
-/// re-created whenever they change.
+/// A stylesheet and its dependencies always see the same inputs.
 public struct SlicingContext {
-    public var traits: BTraits
-    public var themes: BThemes
-    public var stylesheets: BStylesheets
+    public var traits: BTraits {
+        stylesheets.traits
+    }
+
+    public var themes: BThemes {
+        stylesheets.themes
+    }
+
+    public let stylesheets: BStylesheets
 }

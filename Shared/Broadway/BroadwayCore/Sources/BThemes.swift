@@ -13,7 +13,7 @@ import Foundation
 /// typography scales) that are used by stylesheets during slicing.
 /// Provide a ``defaultValue`` that is returned when the theme has not been
 /// explicitly set.
-public protocol BTheme: Equatable, Hashable {
+public protocol BTheme: Hashable, Sendable {
     static var defaultValue: Self { get }
 }
 

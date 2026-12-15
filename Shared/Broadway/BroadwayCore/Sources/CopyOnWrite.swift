@@ -47,7 +47,7 @@ public struct CopyOnWrite<Value> {
     /// otherwise mutates in place.
     public var wrappedValue: Value {
         get {
-            _unsafeUnderlyingValue
+            box.value
         }
 
         set {
@@ -57,17 +57,6 @@ public struct CopyOnWrite<Value> {
                 box.value = newValue
             }
         }
-    }
-
-    /// Direct access to the underlying value **without** copy-on-write protection.
-    ///
-    /// - Important: Mutations through this property bypass the uniqueness check,
-    ///   meaning changes will be visible to all instances that share the same
-    ///   underlying storage. Only use this when you are certain the storage is
-    ///   not shared, or when shared mutation is intentional.
-    @_spi(CopyOnWrite) public var _unsafeUnderlyingValue: Value {
-        get { box.value }
-        nonmutating set { box.value = newValue }
     }
 
     private var box: Box
