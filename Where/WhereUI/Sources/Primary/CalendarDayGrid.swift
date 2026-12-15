@@ -72,6 +72,15 @@ private struct CalendarWeekRow: View {
                         compact: compact,
                         isAvailable: isAvailable,
                     )
+                    .anchorPreference(key: CalendarDayFrames.self, value: .bounds) { bounds in
+                        guard !compact else { return [:] }
+                        let day = CalendarDay(
+                            year: month.year,
+                            month: month.month,
+                            day: month.days[index].dayOfMonth,
+                        )
+                        return [day: bounds]
+                    }
                 } else {
                     Color.clear.frame(height: minHeight)
                 }

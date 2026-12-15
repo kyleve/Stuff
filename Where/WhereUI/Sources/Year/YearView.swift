@@ -51,6 +51,12 @@ struct YearView: View {
                         )
                 }
             }
+            .transformEnvironment(\.calendarActive) { active in
+                switch mode {
+                    case .calendar: active = active && planningDestination == nil
+                    case .timeline: active = false
+                }
+            }
             .containerBackground(.clear, for: .navigation)
             // Crossfade between the two views rather than hard-cutting.
             .animation(.default, value: mode)
@@ -67,6 +73,7 @@ struct YearView: View {
             }
         }
         .visitedRegionsBackground(report)
+        .modifier(CalendarAttachmentPresenter(report: report, owner: mode))
         .modifier(PlanningPresentation(report: report, destination: $planningDestination))
     }
 }
@@ -171,6 +178,7 @@ private struct YearModeButton: View {
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
                 YearView(report: PreviewSupport.loadedYearReportModel())
+                    .whereTooltipContainer()
             }
             whereSnapshot(
                 name: "ModePicker",
@@ -190,6 +198,7 @@ private struct YearModeButton: View {
                 let report = PreviewSupport.loadedYearReportModel()
                 let _ = report.preferences.setCalendarOverview(true, forKey: .year)
                 YearView(report: report)
+                    .whereTooltipContainer()
             }
         }
     }
@@ -200,6 +209,7 @@ private struct YearModeButton: View {
 
     #Preview("Empty") {
         YearView(report: PreviewSupport.emptyYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif
@@ -220,6 +230,7 @@ private struct YearModeButton: View {
                         world: world,
                     ) {
                         YearView(report: world.report, initialMode: .calendar)
+                            .whereTooltipContainer()
                     },
                     WhereFlyoverData.hostedVariant(
                         id: "timeline",
@@ -227,6 +238,7 @@ private struct YearModeButton: View {
                         world: world,
                     ) {
                         YearView(report: world.report, initialMode: .timeline)
+                            .whereTooltipContainer()
                     },
                 ],
             )

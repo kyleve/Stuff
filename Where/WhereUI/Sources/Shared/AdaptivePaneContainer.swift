@@ -1,20 +1,28 @@
+import BroadwayUI
 import SwiftUI
 
 /// Shares physical container geometry with pane layout, the welcome overlay, and developer
 /// overlays.
 struct AdaptivePaneGeometryReader<Content: View>: View {
-    // Physical reserved-region coordinates require the live direction at this container.
-    @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.adaptivePaneRegions) private var injectedRegions
     @ViewBuilder var content: (AdaptivePaneGeometry) -> Content
+    private var resolver = AdaptivePaneGeometryResolver()
+
+    init(@ViewBuilder content: @escaping (AdaptivePaneGeometry) -> Content) {
+        self.content = content
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            content(geometry(in: proxy))
+            content(resolver.geometry(in: proxy))
         }
     }
+}
 
-    private func geometry(in proxy: GeometryProxy) -> AdaptivePaneGeometry {
+private struct AdaptivePaneGeometryResolver: DynamicProperty {
+    // Physical reserved-region coordinates require the live direction at this container.
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.adaptivePaneRegions) private var injectedRegions
+    func geometry(in proxy: GeometryProxy) -> AdaptivePaneGeometry {
         var geometry = AdaptivePaneGeometry(proxy: proxy, layoutDirection: layoutDirection)
         if let injectedRegions {
             let origin = proxy.frame(in: .named(injectedRegions.coordinateSpace)).origin
@@ -27,6 +35,23 @@ struct AdaptivePaneGeometryReader<Content: View>: View {
             }
         }
         return geometry
+    }
+}
+
+private struct WhereTooltipContainer: ViewModifier {
+    @Environment(\.stylesheet) private var stylesheet
+    private var resolver = AdaptivePaneGeometryResolver()
+
+    func body(content: Content) -> some View {
+        content.tooltipContainer(style: stylesheet.tooltip) { proxy, point in
+            resolver.geometry(in: proxy).unobstructedBounds(near: point)
+        }
+    }
+}
+
+extension View {
+    func whereTooltipContainer() -> some View {
+        modifier(WhereTooltipContainer())
     }
 }
 

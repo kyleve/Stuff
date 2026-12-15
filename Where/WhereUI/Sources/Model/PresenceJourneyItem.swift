@@ -77,7 +77,7 @@ enum PresenceJourneyItem: Identifiable, Hashable {
         }
     }
 
-    private static func flightOrder(_ lhs: FlightAssessment, _ rhs: FlightAssessment) -> Bool {
+    static func flightOrder(_ lhs: FlightAssessment, _ rhs: FlightAssessment) -> Bool {
         if lhs.startedAt != rhs.startedAt {
             return lhs.startedAt < rhs.startedAt
         }

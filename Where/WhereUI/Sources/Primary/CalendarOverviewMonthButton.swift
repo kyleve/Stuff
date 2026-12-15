@@ -42,6 +42,7 @@ struct CalendarOverviewMonthButton: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

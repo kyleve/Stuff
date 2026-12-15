@@ -113,6 +113,12 @@ one it belongs to rather than to a god-object:
   dismissals. Writes await reminder/issue reconciliation and widget publication
   after committing. The local fan-out does not yet refresh daily summaries;
   that gap is tracked in [Where backlog](https://linear.app/kve/view/1cdf347a9c54).
+- **`EvidenceReader`** — `groupedByDay(for:)` returns the selected year's saved
+  records, including notes, in capture order with stable ID tie breaks. Calendar
+  badges and lists share this metadata. Format capture dates using the reader's
+  calendar. Open an item with `detail(for:on:)` to verify its current date and
+  read its optional file in one snapshot. A missing or moved item returns nil,
+  a note can have no bytes, and a conflicting read throws.
 - **`PlannedStayCoordinator`** — stores independent travel plans and an optional forecast home
   region. Each plan has a stable identity and inclusive arrival and departure windows.
   Creating or deleting a stay affects only that plan. `PlannedStayEdit` previews a change

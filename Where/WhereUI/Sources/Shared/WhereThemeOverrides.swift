@@ -1,10 +1,12 @@
 import BroadwayCore
+import BroadwayUI
 import SwiftUI
 import WhereCore
 
 /// Sparse, resolved component overrides. Nil inherits the trait-adjusted base;
 /// concrete values, including zero, replace only the named field.
 struct WhereThemeOverrides: Equatable {
+    var tooltip: BTooltipStyle?
     var card = Card()
     var elsewhere = Elsewhere()
     var welcome = Welcome()
@@ -68,6 +70,9 @@ struct WhereThemeOverrides: Equatable {
 
     /// Applies values only; theme selection and trait decisions belong to resolution.
     func apply(to sheet: inout WhereStylesheet) {
+        if let tooltip {
+            sheet.tooltip = tooltip
+        }
         if let value = onboarding.usesOpaqueSurfaces {
             sheet.onboarding.usesOpaqueSurfaces = value
         }

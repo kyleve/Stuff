@@ -12,6 +12,53 @@ import WhereCore
 /// Component snapshots own authored appearance.
 struct WhereStylesheetTests {
     @MainActor
+    @Test(arguments: [false, true])
+    func tooltipMaterialRespectsTransparencySeparatelyFromMotion(reducedMotion: Bool) throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
+        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: reducedMotion)
+        let regular = try context.stylesheets.get(WhereStylesheet.self).tooltip
+        context.traitOverrides.accessibility = BAccessibility(
+            isReduceMotionEnabled: reducedMotion,
+            isReduceTransparencyEnabled: true,
+        )
+        let reduced = try context.stylesheets.get(WhereStylesheet.self).tooltip
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility5)
+        let enlarged = try context.stylesheets.get(WhereStylesheet.self).tooltip
+        guard case let .frosted(color, opacity, blur) = regular.surface.fill,
+              case let .frosted(other, strengthened, reducedBlur) = reduced.surface.fill,
+              case let .frosted(largeColor, largeOpacity, largeBlur) = enlarged.surface.fill
+        else {
+            Issue.record("Standard should use the material at all sizes and settings")
+            return
+        }
+        #expect(color == other)
+        #expect(opacity < strengthened)
+        #expect(blur == reducedBlur)
+        #expect(largeBlur > reducedBlur)
+        #expect(largeColor == other)
+        #expect(largeOpacity == strengthened)
+        #expect(regular.motion.reduceMotion == reducedMotion)
+        #expect(reduced.motion.reduceMotion == reducedMotion)
+
+        var themes = BThemes()
+        themes[WhereTheme.self] = .alternate
+        var flat = BContext(traits: .system, themes: themes)
+        for reducedTransparency in [true, false] {
+            flat.traitOverrides.accessibility = BAccessibility(
+                isReduceMotionEnabled: reducedMotion,
+                isReduceTransparencyEnabled: reducedTransparency,
+            )
+            let tooltip = try flat.stylesheets.get(WhereStylesheet.self).tooltip
+            #expect(tooltip.motion.reduceMotion == reducedMotion)
+            guard case .opaque = tooltip.surface.fill else {
+                Issue.record("Flat must always use an opaque tooltip")
+                return
+            }
+        }
+    }
+
+    @MainActor
     @Test(arguments: DynamicTypeSize.allCases)
     func launcherMatchesSwiftUIScaledMetric(size: DynamicTypeSize) throws {
         let box = ScaledDimensionProbeBox()

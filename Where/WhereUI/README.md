@@ -34,12 +34,19 @@ refreshes retain successful same-year content and offer retry.
 
 Completed flights appear in both history views. The calendar shows an airplane on each local flight day. Attachments and flights share one badge at the top-right of the day. The badge widens when both icons are present.
 Each calendar month is one accessibility element. Its label gives regional totals; its value reads chronological stay spans with dated attachment and flight cues.
+Tap any detailed date to inspect it, or hold briefly and slide across visible dates. Lifting keeps the last card open. Ordinary swipes scroll. VoiceOver's **Inspect days** action starts on a visible day. Previous and next actions reveal rows in adjacent months using the existing month scroll targets.
+
+`MainTabs` places the BroadwayUI tooltip container above the tab content and below the welcome overlay. The calendar and any visible Locations cards keep updating underneath. The Standard theme uses a short blur to let calendar colors show through. The blur increases at accessibility text sizes to keep larger month headings from competing with the controls. The system background tint stays at 10%, or 80% with Reduce Transparency. Flat uses opaque paper. Reduce Motion switches to a fade and immediate repositioning.
+
+**View attachments** opens that date's saved items, including notes, independently of flight details. Your Year and Locations own the sheet so it can stay open when the calendar moves between panes. A standalone calendar uses the same presenter. Settings and the calendar use the evidence calendar for dates and spoken times. The viewer reads the current record and optional file together, checking the selected day in that calendar. If the item moved or disappeared, it stays on the original date and shows an unavailable state.
+
 The calendar initially opens at full size. It remembers the last zoom level separately for Your Year and each region through `WherePreferences`.
 `CalendarContentView` accepts an optional `CalendarZoomKey`; `nil` keeps zoom in memory without reading or writing preferences.
 Pinch inward or tap Show Year to see all twelve months in a three-column overview.
-Tap an available month or pinch outward over it to return to full size. The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
+Tap a month or pinch outward on it to zoom straight to that month. Day tooltips are available in the full-size grid.
+The full-size estimate panel sits below the overview grid. Tapping it opens its position in the detailed calendar.
 Visible months move and scale between their measured positions in each zoom level. The estimate panel moves at full size. `CalendarZoomTransitionState` accepts the nearest reachable position when a scroll edge prevents exact alignment. If the mode change finishes before the destination is ready, the outgoing tiles crossfade to the live calendar. Input returns when the tile movement or fallback fade finishes. Reduce Motion uses the ordinary crossfade without blocking input.
-Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Activating one gives a light haptic and a brief shake.
+Gray month titles and day numbers mark months unavailable in the full-size view. Their region and projection colors remain visible. Tapping an unavailable month keeps the overview open, gives a light haptic and briefly shakes the tile. VoiceOver announces that the month is unavailable.
 The overview uses stronger region fills, with extra opacity in dark mode. Future plans retain diagonal stripes; possible dates retain hollow dots and dashed outlines.
 Month cards are transparent in both zoom levels, so the screen background shows through. The current month uses an accent outline and title.
 Future months included by planning remain available. Accessibility text sizes use one column; Reduce Motion replaces the shake with an outline pulse.

@@ -104,6 +104,7 @@ private struct CalendarZoomEndpoint<Content: View>: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

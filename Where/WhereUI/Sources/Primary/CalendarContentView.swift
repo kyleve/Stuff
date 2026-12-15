@@ -36,6 +36,8 @@ struct CalendarContentView: View {
     let report: YearReportModel
 
     @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.calendarActive) private var calendarActive
     @State private var monthsLoad: Result<[CalendarMonth], Error>?
     @State private var localPresentation: CalendarPresentationState
     private let suppliedPresentation: CalendarPresentationState?
@@ -45,6 +47,12 @@ struct CalendarContentView: View {
 
     @AccessibilityFocusState private var focusedTarget: CalendarPresentationState.Target?
     @State private var zoom = CalendarZoomTransitionState()
+    @State private var localInspection = CalendarInspection()
+    private let suppliedInspection: CalendarInspection?
+    private var inspection: CalendarInspection {
+        suppliedInspection ?? localInspection
+    }
+
     @BScrollPosition<
         CalendarPresentationState.Target,
         CalendarContentView.ScrollContext
@@ -60,7 +68,7 @@ struct CalendarContentView: View {
     }
 
     private var calendarPosition: Binding<ScrollPosition> {
-        presentation.mode == .overview ? $overviewPosition : $detailPosition
+        presentation.mode.showsDayGrid ? $detailPosition : $overviewPosition
     }
 
     @State private var scrollOffset = CGPoint.zero
@@ -73,6 +81,7 @@ struct CalendarContentView: View {
         showsPlanningAction: Bool = true,
         showsZoomAction: Bool = true,
         presentationState: CalendarPresentationState? = nil,
+        inspection: CalendarInspection? = nil,
         initialMode: CalendarPresentationState.Mode = .detail,
         persistenceKey: CalendarZoomKey? = nil,
         scrollRole: some Hashable = ScrollRole.detail,
@@ -86,12 +95,13 @@ struct CalendarContentView: View {
         self.showsZoomAction = showsZoomAction
         self.onPresentationReady = onPresentationReady
         suppliedPresentation = presentationState
+        suppliedInspection = inspection
         suppliedPlanningDestination = planningDestination
         let model = CalendarModel(report: report, persistenceKey: persistenceKey)
         self.model = model
         _localPresentation =
             State(initialValue: CalendarPresentationState(mode: model
-                    .isOverview(fallback: initialMode == .overview) ? .overview : .detail))
+                    .isOverview(fallback: !initialMode.showsDayGrid) ? .overview : .detail))
         _detailPosition = BScrollPosition(
             Self.self,
             role: scrollRole,
@@ -116,9 +126,11 @@ struct CalendarContentView: View {
                                 showsEstimateCard: showsEstimateCard,
                                 presentation: presentation,
                                 zoom: zoom,
+                                inspection: inspection,
                                 position: calendarPosition,
                                 focusedTarget: $focusedTarget,
                                 scrollOffset: $scrollOffset,
+                                onReveal: reveal,
                                 onExpand: { target in changeZoom { expand(target) } },
                                 onPinch: { magnification, destination in
                                     changeZoom { finishPinch(
@@ -128,6 +140,10 @@ struct CalendarContentView: View {
                                 },
                                 onPlan: { planningDestination.wrappedValue = .list },
                                 restorePosition: restorePosition,
+                                realign: { _detailPosition.scrollTo(
+                                    id: $0,
+                                    anchor: _detailPosition.anchor ?? .top,
+                                ) },
                                 onPresentationReady: onPresentationReady,
                                 finishZoom: finishZoom,
                             )
@@ -173,6 +189,7 @@ struct CalendarContentView: View {
         // Log View Mode: reveal an inspect badge for this calendar's events. A
         // no-op in release.
         .debugLogInspectable(WhereLog.session(CalendarViewLog.self))
+        .modifier(CalendarAttachmentPresenter(report: report, owner: focusedRegion))
         .modifier(PlanningPresentation(
             report: report,
             destination: planningDestination,
@@ -195,10 +212,46 @@ struct CalendarContentView: View {
                 }
             }
         }
-        .onChange(of: report.selectedYear) { zoom.cancel() }
-        .onChange(of: presentation.mode) { model.setOverview(presentation.mode == .overview) }
+        .onChange(of: inspection.returnFocus) {
+            if let target = inspection.returnFocus, zoom.phase == nil {
+                focusedTarget = target
+                inspection.returnFocus = nil
+            }
+        }
+        .onChange(of: report.selectedYear) { interruptCalendar() }
+        .onChange(of: focusedRegion) { interruptCalendar() }
+        .onChange(of: calendarActive) {
+            if !calendarActive {
+                interruptCalendar()
+            }
+        }
+        .onChange(of: scenePhase) {
+            switch scenePhase {
+                case .active: break
+                case .inactive, .background: interruptCalendar()
+                @unknown default: interruptCalendar()
+            }
+        }
+        .onChange(of: planningDestination.wrappedValue != nil) {
+            if planningDestination.wrappedValue != nil {
+                interruptCalendar()
+            }
+        }
+        .onChange(of: presentation.mode) { model.setOverview(!presentation.mode.showsDayGrid) }
         .onChange(of: stylesheet.calendar.overview.usesSpatialMotion) { zoom.cancel() }
-        .onDisappear { zoom.cancel() }
+        .onDisappear { interruptCalendar() }
+    }
+
+    private func interruptCalendar() {
+        inspection.dismiss()
+        zoom.cancel()
+    }
+
+    private func reveal(_ day: CalendarDay) {
+        guard presentation.mode.showsDayGrid, zoom.phase == nil,
+              let command = inspection.reveal(day)
+        else { return }
+        _detailPosition.scrollTo(id: .month(command.month), anchor: command.anchor)
     }
 
     private func restorePosition(_ initialTarget: CalendarPresentationState.Target?) {
@@ -208,17 +261,14 @@ struct CalendarContentView: View {
                 _detailPosition.scrollTo(id: initialTarget, anchor: .bottom)
             }
         }
-        if presentation.mode == .detail, let target = detailTarget {
+        if presentation.mode.showsDayGrid, let target = detailTarget {
             // A new native scroll view must receive the command after its content mounts.
             _detailPosition.scrollTo(id: target, anchor: _detailPosition.anchor ?? .top)
         }
     }
 
     private func finishZoom(_ id: CalendarZoomTransitionState.ID) {
-        guard zoom.finish(id) else { return }
-        if presentation.mode == .detail {
-            focusedTarget = detailTarget
-        }
+        zoom.finish(id) { focusedTarget = $0 }
     }
 
     private func expand(_ target: CalendarPresentationState.Target) {
@@ -265,6 +315,7 @@ struct CalendarContentView: View {
             let source = zoom.measurement
             intent()
             guard presentation.mode != previousMode else { return }
+            inspection.dismiss()
             focusedTarget = nil
             if motion.usesSpatialMotion, let source,
                source.mode == previousMode
@@ -277,11 +328,15 @@ struct CalendarContentView: View {
                 )
             }
             zoom.updateMeasurement(nil)
-            if presentation.mode == .overview {
-                overviewPosition = ScrollPosition(
-                    idType: CalendarPresentationState.Target.self,
-                    edge: .top,
-                )
+            switch presentation.mode {
+                case .detail:
+                    zoom.requestFocusAfterLayout(detailTarget)
+                case .overview:
+                    zoom.requestFocusAfterLayout(nil)
+                    overviewPosition = ScrollPosition(
+                        idType: CalendarPresentationState.Target.self,
+                        edge: .top,
+                    )
             }
         }
     }
@@ -313,11 +368,12 @@ private struct CalendarZoomButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(
-                mode == .detail ? String(localized: .calendarShowYear) :
-                    String(localized: .calendarShowMonths),
-                systemSymbol: mode == .detail ? .squareGrid3x3 : .rectangleGrid1x2,
-            )
+            switch mode {
+                case .detail:
+                    Label(String(localized: .calendarShowYear), systemSymbol: .squareGrid3x3)
+                case .overview:
+                    Label(String(localized: .calendarShowMonths), systemSymbol: .rectangleGrid1x2)
+            }
         }
         .disabled(disabled)
     }
@@ -386,6 +442,7 @@ private struct CalendarPlanningButton: View {
                         showsEstimateCard: false,
                     )
                 }
+                .whereTooltipContainer()
             }
             whereSnapshot(
                 name: "FlightAndEvidenceBadges",
@@ -463,6 +520,7 @@ private struct CalendarPlanningButton: View {
                 NavigationStack {
                     CalendarContentView(report: PreviewSupport.loadedYearReportModel())
                 }
+                .whereTooltipContainer()
             }
             calendar.detail(
                 name: "Empty",
@@ -642,12 +700,14 @@ private struct CalendarPlanningButton: View {
         static let flyoverData = WhereFlyoverData.snapshots(
             CalendarContentView.self,
             title: "Region Calendar",
+            routes: [.modal(to: CalendarAttachmentsView.flyoverID)],
         )
 
         static let yearFlyoverData = WhereFlyoverData.snapshots(
             CalendarContentView.self,
             id: WhereFlyoverScreenID(CalendarContentView.self, in: YearView.self),
             title: "Calendar",
+            routes: [.modal(to: CalendarAttachmentsView.flyoverID)],
         )
     }
 #endif

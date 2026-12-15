@@ -76,6 +76,7 @@ private struct RegionCalendarTransition: ViewModifier {
 #if DEBUG
     #Preview("Compact calendar") {
         LocationsView(report: PreviewSupport.loadedYearReportModel(), initialRegion: .california)
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif

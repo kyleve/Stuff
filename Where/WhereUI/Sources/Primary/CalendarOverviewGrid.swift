@@ -76,6 +76,7 @@ private struct CalendarOverviewEstimateButton: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

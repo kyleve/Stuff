@@ -35,7 +35,7 @@ Module instructions add local contracts to these repository conventions.
 - Core/store APIs require explicit arguments. Defaults are limited to SwiftUI convenience initializers or zero values whose omission cannot change semantics.
   An empty collection that suppresses evidence is not such a default.
 - For `Equatable` stored values, guard `oldValue != newValue` before `didSet` side effects.
-- Enumerate every case in enum switches. Use `@unknown default` only for non-frozen external enums.
+- When deriving a value or choosing behavior from an enum, use an exhaustive `switch`. Name every case, including nested cases that drive the decision. This includes Boolean and optional getters, so a new case requires an explicit choice. Reserve `if case` and `guard case` for extracting a particular event's payload. Use `@unknown default` only for non-frozen external enums.
 - Document non-obvious types and algorithm decisions. Name heuristic thresholds and document their units and decision meaning beside the owning policy.
 
 ### Errors and failure

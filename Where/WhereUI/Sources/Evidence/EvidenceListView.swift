@@ -39,21 +39,25 @@ struct EvidenceListView: View {
     }
 
     var body: some View {
-        EvidenceListContent(state: model.loadState, add: { showingAdd = true })
-            .navigationTitle(WhereFormat.evidenceListTitle(year: report.selectedYear))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AddEvidenceButton(add: { showingAdd = true })
-                }
+        EvidenceListContent(
+            state: model.loadState,
+            calendar: report.services.evidence.calendar,
+            add: { showingAdd = true },
+        )
+        .navigationTitle(WhereFormat.evidenceListTitle(year: report.selectedYear))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddEvidenceButton(add: { showingAdd = true })
             }
-            .navigationDestination(for: Evidence.self) { evidence in
-                EvidenceDetailView(evidence: evidence, report: report)
-            }
-            .task(id: loadID) { await model.load(for: report.selectedYear) }
-            .sheet(isPresented: $showingAdd, onDismiss: reloadAfterCompose) {
-                AddEvidenceView(report: report)
-            }
+        }
+        .navigationDestination(for: Evidence.self) { evidence in
+            EvidenceDetailView(evidence: evidence, report: report)
+        }
+        .task(id: loadID) { await model.load(for: report.selectedYear) }
+        .sheet(isPresented: $showingAdd, onDismiss: reloadAfterCompose) {
+            AddEvidenceView(report: report)
+        }
     }
 
     private var loadID: LoadID {
@@ -69,6 +73,7 @@ struct EvidenceListView: View {
 
 private struct EvidenceListContent: View {
     let state: EvidenceListModel.LoadState
+    let calendar: Calendar
     let add: () -> Void
 
     var body: some View {
@@ -76,7 +81,7 @@ private struct EvidenceListContent: View {
             case .idle, .loading:
                 AppIconLoadingView(caption: String(localized: .primaryLoading))
             case let .loaded(items):
-                EvidenceItemsList(items: items)
+                EvidenceItemsList(items: items, calendar: calendar)
             case .empty:
                 EmptyEvidenceList(add: add)
             case let .failed(message):
@@ -100,6 +105,7 @@ private struct AddEvidenceButton: View {
 
 private struct EvidenceItemsList: View {
     let items: [Evidence]
+    let calendar: Calendar
 
     var body: some View {
         List {
@@ -107,7 +113,7 @@ private struct EvidenceItemsList: View {
             // ascending by `capturedAt`.
             ForEach(items.reversed()) { evidence in
                 NavigationLink(value: evidence) {
-                    EvidenceRow(evidence: evidence)
+                    EvidenceRow(evidence: evidence, calendar: calendar)
                 }
             }
         }

@@ -19,9 +19,11 @@ struct LocationsContent: View {
 
     @State private var isCardSurfaceVisible = false
     @Environment(\.stylesheet.card.regular.surface) private var cardSurface
+    @Environment(\.calendarAttachmentsPresented) private var calendarAttachmentsPresented
 
     private var isCardSurfaceUncovered: Bool {
         isCardSurfaceVisible
+            && !calendarAttachmentsPresented
             && navigation.flightReview == nil
             && !navigation.showingResolution
             && navigation.planningDestination == nil
@@ -60,6 +62,7 @@ struct LocationsContent: View {
 #if DEBUG
     #Preview("Locations") {
         LocationsView(report: PreviewSupport.loadedYearReportModel())
+            .whereTooltipContainer()
             .whereBroadwayRoot()
     }
 #endif

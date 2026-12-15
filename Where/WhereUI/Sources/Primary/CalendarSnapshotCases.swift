@@ -103,7 +103,7 @@
             if let readiness {
                 MountedCalendarSnapshot(readiness: readiness, content: content)
             } else {
-                content(nil)
+                content(nil).whereTooltipContainer()
             }
         }
     }
@@ -190,6 +190,7 @@
                 presentationState: presentation,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

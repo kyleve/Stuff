@@ -32,8 +32,9 @@ struct CalendarZoomOverlayTests {
         let zoom = CalendarZoomTransitionState()
         var faded = false
         var moved = false
+        var restored: [CalendarPresentationState.Target] = []
         let overlay = CalendarZoomOverlayFixture(zoom: zoom, mounted: { _ in }) { id in
-            moved = zoom.finish(id)
+            moved = zoom.finish(id) { restored.append($0) }
         }
         try await show(UIHostingController(rootView: overlay)) { host in
             host.view.window?.layer.speed = 1
@@ -41,16 +42,21 @@ struct CalendarZoomOverlayTests {
                 // Once the crossfade starts, late geometry must not start a second animation.
                 zoom.updateMeasurement(destination)
                 #expect(zoom.phase?.showsTiles == false)
-                faded = zoom.finish(id)
+                #expect(zoom.takeReadyFocus() == nil)
+                faded = zoom.finish(id) { restored.append($0) }
             }) {
                 begin(zoom)
+                zoom.requestFocusAfterLayout(month)
                 if hasDestination {
                     zoom.updateMeasurement(destination)
+                    #expect(zoom.takeReadyFocus() == nil)
                 }
             }
             try await waitForAsync { zoom.phase == nil }
             #expect(faded == !hasDestination)
             #expect(moved == hasDestination)
+            #expect(restored == [month])
+            #expect(zoom.takeReadyFocus() == nil)
         }
     }
 

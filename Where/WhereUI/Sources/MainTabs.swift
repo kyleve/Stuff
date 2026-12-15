@@ -76,6 +76,13 @@ struct MainTabs: View {
         ))
     }
 
+    private func isCalendarActive(in tab: TabID) -> Bool {
+        switch selection.selected {
+            case .locations, .year: selection.selected == tab && welcomePresentation == nil
+            case .elsewhere, .settings: false
+        }
+    }
+
     var body: some View {
         TabView(selection: $selection.selected) {
             Tab(
@@ -88,6 +95,7 @@ struct MainTabs: View {
                     initialRegion: previewConfiguration.region,
                     openElsewhere: { selection.selected = .elsewhere },
                 )
+                .environment(\.calendarActive, isCalendarActive(in: .locations))
                 .reportingDeveloperTabBarInset()
             }
 
@@ -104,6 +112,7 @@ struct MainTabs: View {
 
             Tab(String(localized: .tabYear), systemSymbol: .calendar, value: TabID.year) {
                 YearView(report: report, initialMode: previewConfiguration.yearMode)
+                    .environment(\.calendarActive, isCalendarActive(in: .year))
                     .reportingDeveloperTabBarInset()
             }
 
@@ -125,6 +134,7 @@ struct MainTabs: View {
                 ((!isInDemoMode && updates?.needsAttention == true) ? 1 : 0))
         }
         .bScrollRestorationScope()
+        .whereTooltipContainer()
         .accessibilityHidden(welcomePresentation != nil)
         .onChange(of: report.hasElsewhere, initial: true) { _, hasElsewhere in
             selection.reconcile(hasElsewhere: hasElsewhere)

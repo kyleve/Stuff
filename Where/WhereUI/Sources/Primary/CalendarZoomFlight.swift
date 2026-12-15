@@ -57,6 +57,7 @@ struct CalendarZoomFlight<TileContent: View>: View {
                 initialMode: .overview,
             )
         }
+        .whereTooltipContainer()
         .whereBroadwayRoot()
     }
 #endif

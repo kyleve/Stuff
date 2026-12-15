@@ -123,15 +123,81 @@ public final class YearReportModel {
 
     public private(set) var loadState: LoadState = .idle
 
-    /// Start-of-day keys for days in the selected year that carry at least one
-    /// piece of evidence. Refreshed alongside the report on every committed
-    /// write (so a newly added attachment lights up its day), and fed into the
-    /// calendar's `hasEvidence` day badge. Evidence is metadata only, so this is
-    /// tracked separately from `report` (which drives residency).
-    public private(set) var evidenceDayKeys: Set<CalendarDay> = []
+    /// Markers, counts and rows share one publication. A failed refresh can
+    /// retain the current year's records, including a confirmed empty year.
+    private enum EvidenceState {
+        case loading
+        case loaded([CalendarDay: [Evidence]])
+        case failed(any Error, previous: [CalendarDay: [Evidence]]?)
+
+        var records: [CalendarDay: [Evidence]]? {
+            switch self {
+                case .loading: nil
+                case let .loaded(records): records
+                case let .failed(_, previous): previous
+            }
+        }
+    }
+
+    private var evidenceState: EvidenceState = .loading
+    @ObservationIgnored private var evidenceRequestID = UUID()
+
+    var evidenceByDay: [CalendarDay: [Evidence]] {
+        evidenceState.records ?? [:]
+    }
+
+    public var evidenceDayKeys: Set<CalendarDay> {
+        Set(evidenceByDay.keys)
+    }
+
+    var evidenceError: (any Error)? {
+        switch evidenceState {
+            case let .failed(error, _): error
+            case .loading, .loaded: nil
+        }
+    }
+
+    var isLoadingEvidence: Bool {
+        switch evidenceState {
+            case .loading: true
+            case .loaded, .failed: false
+        }
+    }
+
+    /// Bytes can change under the same ID and identical metadata. Only the
+    /// open detail needs to read them again after a write or reactivation.
+    struct AttachmentRevision: Equatable {
+        let lifecycle: UUID
+        let evidence: UUID
+        let year: Int
+    }
+
+    var attachmentRevision: AttachmentRevision {
+        AttachmentRevision(
+            lifecycle: lifecycleRevision,
+            evidence: evidenceRevision,
+            year: selectedYear,
+        )
+    }
+
+    var activeAttachmentRevision: AttachmentRevision? {
+        isActive ? attachmentRevision : nil
+    }
 
     /// One coherent assessment drives Locations, the review list, and actionable badges.
-    public private(set) var dataIssueScan: DataIssueScanResult?
+    public private(set) var dataIssueScan: DataIssueScanResult? {
+        didSet {
+            guard oldValue?.completedFlights != dataIssueScan?.completedFlights else { return }
+            // Timing can change without changing a badge. Refresh details once per
+            // assessment so a finger moving across days only needs a dictionary lookup.
+            calendarFlights = CalendarDayInspection.flightsByDay(
+                completedFlights,
+                calendar: calendar,
+            )
+        }
+    }
+
+    private(set) var calendarFlights: [CalendarDay: [FlightAssessment]] = [:]
     public private(set) var dataIssueScanError: String?
     private var recordingDeviceNames: [RecordingDeviceID: String] = [:]
     public private(set) var dataIssueCount = 0
@@ -141,9 +207,7 @@ public final class YearReportModel {
     }
 
     var flightDayKeys: Set<CalendarDay> {
-        completedFlights.reduce(into: []) { days, flight in
-            days.formUnion(flight.completedDays(in: calendar).filter { $0.year == selectedYear })
-        }
+        Set(calendarFlights.keys.filter { $0.year == selectedYear })
     }
 
     var correctionReviews: [GPSCorrectionReview] {
@@ -465,7 +529,8 @@ public final class YearReportModel {
         loadedYear = nil
         // Clear the previous year's evidence markers too, so the calendar can't
         // briefly badge the new year's days with the old year's evidence.
-        evidenceDayKeys = []
+        evidenceRequestID = UUID()
+        evidenceState = .loading
         dataIssueScan = nil
         dataIssueCount = 0
         dataIssueScanError = nil
@@ -489,25 +554,58 @@ public final class YearReportModel {
         }
     }
 
-    /// Reload the set of days carrying evidence for the selected year. Runs on
-    /// the same triggers as `refresh()` (activate, year switch, any committed
-    /// write), so an added/removed attachment updates the calendar badge without
-    /// a bespoke signal. Keeps the last good value and logs on failure rather
-    /// than blanking the markers.
+    /// Retry only failed sources. A deactivation during one read invalidates
+    /// the whole retry, including work that hasn't started yet.
+    func retryCalendarInspection() async {
+        guard isActive, !Task.isCancelled else { return }
+        let requestedLifecycle = lifecycleRevision
+        if loadState.isReportUnavailable {
+            await refresh()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if evidenceError != nil {
+            await refreshEvidenceDayKeys()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if dataIssueScanError != nil {
+            await rescanForIssues()
+            guard requestedLifecycle == lifecycleRevision, !Task.isCancelled else { return }
+        }
+        if showsEstimatedTimeAndPlanning, forecasts.loadFailure != nil {
+            await forecasts.refresh()
+        }
+    }
+
+    /// An intervening write can supersede a read before the next refresh
+    /// reaches this step. Also reject results after switching away and back.
+    /// A missing detail invalidates the date list for the whole scene. This
+    /// read can supersede the observer's in-flight refresh. Closing the viewer
+    /// must not cancel both updates and leave a moved item on the old date.
+    func reconcileMissingAttachment(at revision: AttachmentRevision) async {
+        await Task { @MainActor in
+            guard revision == activeAttachmentRevision else { return }
+            await refreshEvidenceDayKeys()
+        }.value
+    }
+
     func refreshEvidenceDayKeys() async {
-        // Capture the year this load is for; the model is reentrant while
-        // awaiting, so a concurrent `select(year:)` could otherwise install
-        // keys under the wrong year's label.
-        let requestedYear = selectedYear
+        let revision = attachmentRevision
+        let requestID = UUID()
+        evidenceRequestID = requestID
         do {
-            let keys = try await services.evidence.dayKeys(for: requestedYear)
-            guard requestedYear == selectedYear else { return }
-            if evidenceDayKeys != keys {
-                evidenceDayKeys = keys
+            let records = try await services.evidence.groupedByDay(for: revision.year)
+            guard !Task.isCancelled, revision == attachmentRevision, requestID == evidenceRequestID
+            else { return }
+            switch evidenceState {
+                case let .loaded(previous) where previous == records: return
+                case .loading, .loaded, .failed: evidenceState = .loaded(records)
             }
         } catch {
+            guard !Task.isCancelled, revision == attachmentRevision, requestID == evidenceRequestID
+            else { return }
+            evidenceState = .failed(error, previous: evidenceState.records)
             Self.logger.evidenceDayKeysLoadFailed(
-                year: .restricted(.domainValue, requestedYear),
+                year: .restricted(.domainValue, revision.year),
                 error: .restricted(.errorDetails, error),
             )
         }
@@ -804,6 +902,11 @@ public final class YearReportModel {
 
 #if DEBUG
     @_spi(Testing) extension YearReportModel {
+        /// Supply metadata for synchronous calendar previews without seeding files.
+        public func setEvidenceByDay(_ records: [CalendarDay: [Evidence]]) {
+            evidenceState = .loaded(records)
+        }
+
         /// Inject a badge count for previews/tests without seeding raw samples.
         public func setDataIssueScan(_ scan: DataIssueScanResult) {
             dataIssueScan = scan

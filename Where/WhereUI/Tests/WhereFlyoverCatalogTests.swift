@@ -4,6 +4,20 @@
 
     @MainActor
     struct WhereFlyoverCatalogTests {
+        @Test func calendarEntrypointsShareTheAttachmentSheetAndDetail() {
+            let catalog = WhereFlyoverCatalog.make(world: .preview())
+            let sheet = CalendarAttachmentsView.flyoverID
+            for calendar in [CalendarContentView.flyoverData, CalendarContentView.yearFlyoverData] {
+                #expect(catalog.transitions.contains {
+                    $0.source == calendar.id && $0.destination == sheet && $0.kind == .modal
+                })
+            }
+            #expect(catalog.transitions.contains {
+                $0.source == sheet && $0.destination == EvidenceDetailView.flyoverID && $0
+                    .kind == .push
+            })
+        }
+
         @Test func settingsGuideAnnotationFixturesDoNotAddInteractiveVariants() {
             let screen = InsightsAccuracyFeaturesView.flyoverData.screen(in: .preview())
 
