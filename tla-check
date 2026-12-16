@@ -18,6 +18,7 @@ runs_dir="$tool_root/runs"
 usage() {
     cat <<'EOF'
 Usage: ./tla-check [--list] [SPEC ...]
+       ./tla-check --review-at COMMIT [--repository CHECKOUT] [--witness CASE 'PREDICATE'] SPEC_OR_FOLDER
 
 Generate and run TLA+ model checks declared under
 Where/Specifications/*/manifest.json.
@@ -25,6 +26,9 @@ With no SPEC names, every discoverable spec is checked.
 
 Options:
   --list    Print discoverable spec folder names and exit
+  --review-at  Record a named Git commit for explicit private Mr Review import.
+  --repository  Read pinned Git objects from this checkout. Defaults to the tool repository.
+  --witness    Also record a passing case reaching a conjunction of named predicates.
   --help    Show this help
 
 PlusCal manifests are translated only inside the retained run directory;
@@ -113,7 +117,7 @@ run_spec() {
 }
 
 main() {
-    local list_only=false
+    local list_only=false review_commit='' capture_repo='' witness_case='' witness_condition=''
     local specs=()
 
     while [[ $# -gt 0 ]]; do
@@ -121,6 +125,22 @@ main() {
             -h | --help)
                 usage
                 exit 0
+                ;;
+            --review-at)
+                [[ $# -ge 2 && "$2" =~ ^[0-9a-f]{40}$ ]] || { usage >&2; exit 2; }
+                review_commit="$2"
+                shift 2
+                ;;
+            --repository)
+                [[ $# -ge 2 && "$2" = /* ]] || { usage >&2; exit 2; }
+                capture_repo="$2"
+                shift 2
+                ;;
+            --witness)
+                [[ $# -ge 3 && -n "$2" && -n "$3" ]] || { usage >&2; exit 2; }
+                witness_case="$2"
+                witness_condition="$3"
+                shift 3
                 ;;
             --list)
                 list_only=true
@@ -143,6 +163,17 @@ main() {
         esac
     done
 
+    if [[ -n "$review_commit" ]]; then
+        [[ ${#specs[@]} -eq 1 && "${specs[0]}" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && "$list_only" = false ]] || { usage >&2; exit 2; }
+        ensure_tools
+        local capture_dir model_folder="${specs[0]}"
+        if [[ "$model_folder" != */* ]]; then model_folder="Where/Specifications/$model_folder"; fi
+        capture_dir="$(mktemp -d "$runs_dir/capture.XXXXXXXX")"
+        (cd "$repo_root" && python3 -m Tools.tla_capture "${capture_repo:-$repo_root}" "$capture_dir" "$jar_path" \
+            "$review_commit" "$model_folder" "$witness_case" "$witness_condition")
+        return
+    fi
+    if [[ -n "$witness_case" || -n "$capture_repo" ]]; then usage >&2; exit 2; fi
     if $list_only; then
         list_specs
         exit 0

@@ -1,0 +1,11 @@
+[[visualizations]]
+name = "Protocol folder"
+target = "folder"
+path = '^Where/Specifications/[^/]+$'
+viewer = "tla"
+
+[[visualizations]]
+name = "Protocol source"
+target = "file"
+path = '^Where/Specifications/[^/]+/([^/]+\.(tla|cfg)|manifest\.json)$'
+viewer = "tla"
