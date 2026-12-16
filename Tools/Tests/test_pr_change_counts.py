@@ -119,6 +119,36 @@ class PRChangeCountsTests(unittest.TestCase):
         self.write(".gitattributes", "")
         self.assert_report(expected)
 
+    def test_plan_material_and_saved_revisions_have_separate_rows(self):
+        plan = "Plans/Example"
+        history = f"{plan}/review/versions"
+        self.write(f"{plan}/retired.md", "old plan page\n")
+        self.write(f"{history}/old/inventory.json", "old inventory\n")
+        self.write(f"{plan}/moved.md", "moving outside the plan\n")
+        base = self.commit()
+
+        self.git("mv", f"{plan}/moved.md", "moved.md")
+        self.git("rm", f"{plan}/retired.md", f"{history}/old/inventory.json")
+        self.write(f"{plan}/README.md", "new plan page\n")
+        self.write(f"{plan}/illustrations/diagram.png", b"\0diagram")
+        self.write(f"{plan}/review/threads/question.json", "{}\n")
+        self.write(f"{history}/new/files/README.md.source", "saved page\n")
+        self.write(f"{history}/new/inventory.json", "{}\n")
+        self.write(f"{history}/new/changes.md", "why it changed\n")
+        self.write("App/Plans/README.md", "outside top-level Plans\n")
+        self.commit()
+
+        self.assert_report(
+            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
+            "| --- | ---: | ---: | ---: | ---: |\n"
+            "| Plan revision history | 4 | 3 | 1 | 0 |\n"
+            "| Plans | 4 | 2 | 1 | 1 |\n"
+            "| Markdown | 2 | 1 | 0 | 0 |\n"
+            "| **Total** | 10 | 6 | 2 | 1 |\n",
+            "--base",
+            base,
+        )
+
     def test_empty_diff_and_invalid_revision(self):
         self.commit()
         self.assert_report(

@@ -6,6 +6,14 @@
 
 [Describe the situation that prompted the work. Walk the reader through what will change and why the proposed approach fits. Explain the scope in terms of that outcome.]
 
+<!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
+
+## Review focus
+
+<!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->
+
+- [Decision](#replace-with-heading) [What should the reviewer check, and what could go wrong?]
+
 ## Planning checkpoint
 
 - Updated: [Date and relevant source revision]

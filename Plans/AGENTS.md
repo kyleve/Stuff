@@ -20,6 +20,12 @@ Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, review,
 - Link selected work and work deferred outside the series to Linear issues under [BACKLOG.md](../BACKLOG.md).
   Plans describe execution of selected work, not a second backlog.
 
+## Keep proposals reviewable
+
+Keep the proposal, named history, figures, discussion and execution evidence in planning PRs. Put code, tests and ordinary module docs in implementation PRs. Follow the [PR reference format](../.agents/skills/github-workflow/references/pr-writing.md#link-a-plan) so reviewers can open the proposal that guided each change. Track the actual PRs and governing revisions in the series.
+
+Refine an open proposal in place while it has no dependents. When planning moves beyond the code under review or changes a design that lower PRs already implement, stack a new planning PR above them. Leave their references intact unless the code deliberately adopts the revision. Record that choice. A merged planning PR stays the source of its proposal. Publish later progress or discussion separately and link the original.
+
 ## Status
 
 Use `outline`, `draft`, `ready`, `executing`, `blocked`, `complete`, or `superseded`.
@@ -91,7 +97,13 @@ If the old import finishes late, the new account could appear to have synced. Th
 
 Give each paragraph one idea. Use headings that name the decision or the question a reviewer is likely to ask.
 Introduce unfamiliar terms in context. Briefly repeat a premise when it lets someone read a numbered plan on its own.
-Keep checkpoints and execution records compact. Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
+Keep checkpoints and execution records compact. For each consequential choice, ask what the reader needs to see. A flow can reveal a missing failure path. A sequence can show who owns a write. Plot measured data with units and provenance. For comparisons keep the same example, framing and scale. Label illustrative examples, state the takeaway in prose and make the plan readable in Git. Text alone is fine for a simple choice.
+
+Use repository-native Mermaid fences or tracked relative figures with descriptive alternative text. Keep assets under the series, usually in `illustrations/`. Link supplementary Markdown from a page. Declare extra chart inputs explicitly. Keep private scratch material outside the series. See the [worked example](README.md#illustrate-a-decision).
+
+Under `## Review focus`, lead each bullet with a relative link to the affected heading or unique embedded figure. Ask a concrete question and explain why it matters. A nested quote can narrow a heading to a unique excerpt. Refresh targets, reasons and supporting evidence when the design changes. Omit the section when there is nothing specific to inspect. Focus never limits the full review.
+
+Use tables for lookups and comparisons. When a cell needs a paragraph of reasoning, move the explanation into the surrounding prose.
 
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.
