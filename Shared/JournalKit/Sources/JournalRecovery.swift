@@ -12,8 +12,8 @@ public enum JournalRecovery {
         public let payloads: [Data]
         /// Whether a segment ended in a torn or corrupt entry.
         public let foundTornEntry: Bool
-        /// Whether the writer dropped older segments to stay in budget —
-        /// entries older than `payloads.first` existed and are gone.
+        /// Whether any earlier segment is missing, including gaps between
+        /// surviving segments after a deletion failed.
         public let droppedOlderEntries: Bool
     }
 
@@ -32,9 +32,10 @@ public enum JournalRecovery {
         return Recovered(
             payloads: payloads,
             foundTornEntry: foundTornEntry,
-            // Segment numbering starts at 1; a higher floor means the
-            // writer rotated older segments away.
-            droppedOlderEntries: (indexes.first ?? 1) > 1,
+            // Numbering starts at one. A failed removal can preserve segment
+            // one while a later segment is dropped to meet the budget.
+            droppedOlderEntries: indexes.enumerated()
+                .contains { offset, index in index != offset + 1 },
         )
     }
 
@@ -89,7 +90,11 @@ enum JournalFraming {
     /// Refuse absurd lengths (torn length bytes can decode as garbage).
     static let maximumEntryByteCount = 64 * 1024 * 1024
 
-    static func frame(_ payload: Data) -> Data {
+    static func frame(_ payload: Data) throws -> Data {
+        // Recovery stops at an oversized length, hiding this and every later frame.
+        guard payload.count <= maximumEntryByteCount else {
+            throw JournalError.entryTooLarge(byteCount: payload.count)
+        }
         var framed = Data(capacity: payload.count + 8)
         withUnsafeBytes(of: UInt32(payload.count).littleEndian) { framed.append(contentsOf: $0) }
         withUnsafeBytes(of: CRC32.checksum(payload).littleEndian) { framed.append(contentsOf: $0) }

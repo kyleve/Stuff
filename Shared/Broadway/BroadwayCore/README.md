@@ -6,11 +6,11 @@ It carries the current traits, themes, and a lazily-populated stylesheet cache.
 
 ## Public API
 
-- **`BContext`** — root environment container (`baseTraits` + `traitOverrides` → `traits`, plus `themes` and a cached `BStylesheets`). `Equatable` + `Sendable`. `stylesheet(_:fallback:)` resolves a stylesheet inline (no `try`), trapping in debug and returning the fallback in release on a programmer error.
+- **`BContext`** — root environment container (`baseTraits` + `traitOverrides` → `traits`, plus `themes`). `Equatable` + `Sendable`. `stylesheet(_:fallback:)` resolves a stylesheet inline (no `try`), trapping in debug and returning the fallback in release on a programmer error.
 - **`BTraits` / `BThemes`** — type-keyed containers for trait and theme values. `BTraits.Overrides` layers scoped overrides over base traits.
-- **`BStylesheets`** — lazy, cached stylesheet resolver scoped to traits+themes.
+- **`BStylesheets`** — a resolver for a snapshot of the merged traits and themes. `get(_:)` creates sheets lazily and throws `StylesheetError` for dependency cycles or failed initialization.
 - **`BAccessibility`** — accessibility snapshot (`.current()`) + observation: a `UIViewController`-based `BTraitsValue` observer, plus a view-controller-free `.changes()` `AsyncStream` a SwiftUI root can consume from a `.task`.
-- **Utilities** — `AnyEquatable` (type-erased `Equatable`), `CopyOnWrite` (`@_spi(CopyOnWrite)` copy-on-write wrapper), `EquatableIgnored`, `TypeIdentifier`, `StylesheetError`.
+- **Utilities** — `CopyOnWrite`, `EquatableIgnored`, `StylesheetError`.
 
 `BScaledDimension.value(_:relativeTo:category:)` scales authored geometry with
 system font metrics and an explicit Broadway content-size category. Use it during
@@ -30,11 +30,24 @@ let resolvedOpacity = opacity[context.traits.mode]
 Both default to compact. Their UIKit initializers map unspecified and unknown values to compact, so styling consumers need only two cases.
 `BTraits.system` registers both for live UIKit observation. Scoped overrides use the matching properties on `BTraits.Overrides`.
 
-## How it works
+## Stylesheet resolution
 
-`BContext` holds a `BStylesheets` cache that is rebuilt whenever `baseTraits`, `traitOverrides`, or `themes` change (via `didSet`).
-The cache is `@EquatableIgnored`, so two contexts compare equal on their inputs, not on the derived cache.
-`BContext+UITraits.swift` bridges the context onto a `UITraitCollection` custom trait (guarded by `#if canImport(UIKit)`).
+Each new `BContext` owns a cache. Copies share it and keep their own inputs. UIKit propagates the context through a custom trait on `UITraitCollection`.
+Reading `context.stylesheets` captures the current merged traits and themes. Read it again after changing inputs to select the new key.
+Returning to a previous key reuses its sheet. Entries live as long as the cache, and equality ignores the cache.
+
+### Actor isolation
+
+UIKit and SwiftUI can pass a `BContext` around as a value. Only the main actor can resolve a stylesheet.
+Call `stylesheet(_:fallback:)` or `stylesheets.get(_:)` from the main actor and mark computed SwiftUI
+environment properties that resolve a sheet `@MainActor`. Views keep using `@Environment`.
+
+`BStylesheet.init(context:)` runs synchronously on the main actor. Derive the sheet from the read-only
+inputs and resolve dependencies through `context.stylesheets`. The cache tracks the keys of nested
+initializers to report cycles. Throwing removes the key from that stack and leaves the sheet uncached for retry.
+
+Trait and theme values travel with the context, so `BTraitsValue` and `BTheme` require `Sendable`.
+`EquatableIgnored` is sendable only when its wrapped value is sendable.
 
 ## Install
 

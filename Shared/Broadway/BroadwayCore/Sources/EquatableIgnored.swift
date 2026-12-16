@@ -22,7 +22,7 @@ import Foundation
 /// }
 /// ```
 /// In this example, `cache` will never affect the equality of two `Example` instances.
-@propertyWrapper public struct EquatableIgnored<Value>: Equatable, Hashable, @unchecked Sendable {
+@propertyWrapper public struct EquatableIgnored<Value>: Equatable, Hashable {
     public var wrappedValue: Value
 
     public init(wrappedValue: Value) {
@@ -35,3 +35,5 @@ import Foundation
 
     public func hash(into _: inout Hasher) {}
 }
+
+extension EquatableIgnored: Sendable where Value: Sendable {}

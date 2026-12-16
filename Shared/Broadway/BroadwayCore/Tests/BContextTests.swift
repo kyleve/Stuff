@@ -42,28 +42,6 @@ private struct LeafStylesheet: BStylesheet {
     }
 }
 
-private struct CountingStylesheet: BStylesheet, Equatable {
-    static var initCount = 0
-
-    var color: ColorTheme
-
-    init(context: SlicingContext) {
-        Self.initCount += 1
-        color = context.themes[ColorTheme.self]
-    }
-}
-
-/// Counts its own creations, like `CountingStylesheet`, but with a separate
-/// counter so the serialized cache-sharing tests don't race the parallel
-/// `CountingStylesheet` tests that share global mutable state.
-private struct CacheCountingStylesheet: BStylesheet {
-    static var initCount = 0
-
-    init(context _: SlicingContext) {
-        Self.initCount += 1
-    }
-}
-
 private struct TraitReadingStylesheet: BStylesheet {
     var voiceOver: Bool
 
@@ -114,14 +92,21 @@ private struct ThreeNodeCycleC: BStylesheet {
     }
 }
 
-private struct FailingError: Error, Equatable {}
+private struct FailingSheet: BStylesheet {
+    final class Failure: Error {
+        let resolver: BStylesheets
 
-private struct FailingStylesheet: BStylesheet {
-    init(context _: SlicingContext) throws {
-        throw FailingError()
+        init(resolver: BStylesheets) {
+            self.resolver = resolver
+        }
+    }
+
+    init(context: SlicingContext) throws {
+        throw Failure(resolver: context.stylesheets)
     }
 }
 
+@MainActor
 struct BContextStylesheetTests {
     private func makeContext(
         traits: BTraits = .init(),
@@ -210,28 +195,30 @@ struct BContextStylesheetTests {
 
     // MARK: - Cycle Detection
 
-    @Test("Circular stylesheet dependency throws cyclicDependency")
-    func cycleThrows() {
-        let stylesheets = BStylesheets(traits: .init(), themes: .init())
+    @Test("Cycles include the repeated type and exclude unrelated ancestors")
+    func cyclePaths() {
+        let resolver = BContext().stylesheets
 
-        #expect(throws: StylesheetError.self) {
-            _ = try stylesheets.get(CycleA.self)
-        }
-    }
-
-    @Test("cyclicDependency error includes the dependency path")
-    func cyclePath() {
-        let stylesheets = BStylesheets(traits: .init(), themes: .init())
-
-        let error = #expect(throws: StylesheetError.self) {
-            _ = try stylesheets.get(CycleA.self)
+        func check(_ type: (some BStylesheet).Type, path: [String]) {
+            let error = #expect(throws: StylesheetError.self) {
+                _ = try resolver.get(type)
+            }
+            guard case let .cyclicDependency(actual) = error else {
+                Issue.record("Expected a cycle through \(type)")
+                return
+            }
+            #expect(actual == path)
         }
 
-        if case let .cyclicDependency(path) = error {
-            #expect(path.first == "CycleA")
-            #expect(path.last == "CycleA")
-            #expect(path.count == 3)
-        }
+        check(SelfCycle.self, path: ["SelfCycle", "SelfCycle"])
+        check(CycleA.self, path: ["CycleA", "CycleB", "CycleA"])
+        check(CycleC.self, path: ["CycleA", "CycleB", "CycleA"])
+        check(ThreeNodeCycleA.self, path: [
+            "ThreeNodeCycleA",
+            "ThreeNodeCycleB",
+            "ThreeNodeCycleC",
+            "ThreeNodeCycleA",
+        ])
     }
 
     @Test("cyclicDependency description shows the full cycle path")
@@ -240,73 +227,11 @@ struct BContextStylesheetTests {
 
         #expect(error.description == "Stylesheet dependency cycle: CycleA → CycleB → CycleA")
     }
-
-    @Test("Self-referencing stylesheet throws cyclicDependency")
-    func selfCycle() {
-        let stylesheets = BStylesheets(traits: .init(), themes: .init())
-
-        #expect(throws: StylesheetError.self) {
-            _ = try stylesheets.get(SelfCycle.self)
-        }
-    }
-
-    @Test("Three-node cycle throws cyclicDependency with full path")
-    func threeNodeCycle() {
-        let stylesheets = BStylesheets(traits: .init(), themes: .init())
-
-        let error = #expect(throws: StylesheetError.self) {
-            _ = try stylesheets.get(ThreeNodeCycleA.self)
-        }
-
-        if case let .cyclicDependency(path) = error {
-            #expect(path.count == 4)
-            #expect(path.first == "ThreeNodeCycleA")
-            #expect(path.last == "ThreeNodeCycleA")
-        }
-    }
-
-    @Test("Non-cycle error wraps in creationFailed")
-    func nonCycleThrow() {
-        let stylesheets = BStylesheets(traits: .init(), themes: .init())
-
-        let error = #expect(throws: StylesheetError.self) {
-            _ = try stylesheets.get(FailingStylesheet.self)
-        }
-
-        if case let .creationFailed(_, underlying) = error {
-            #expect(underlying is FailingError)
-        }
-    }
-
-    @Test("set() replaces the cached stylesheet")
-    func setAndGet() throws {
-        var stylesheets = BStylesheets(traits: .init(), themes: .init())
-        var sheet = try stylesheets.get(TestStylesheet.self)
-        #expect(sheet.color == .light)
-
-        sheet.color = .dark
-        stylesheets.set(sheet)
-
-        let retrieved = try stylesheets.get(TestStylesheet.self)
-        #expect(retrieved.color == .dark)
-    }
-
-    @Test("Changing traits re-creates the stylesheet")
-    func traitsInvalidationProvenByCounter() throws {
-        CountingStylesheet.initCount = 0
-
-        var context = BContext()
-        _ = try context.stylesheets.get(CountingStylesheet.self)
-        #expect(CountingStylesheet.initCount == 1)
-
-        context.baseTraits.accessibility = BAccessibility(isVoiceOverRunning: true)
-        _ = try context.stylesheets.get(CountingStylesheet.self)
-        #expect(CountingStylesheet.initCount == 2)
-    }
 }
 
 // MARK: - BContext Tests
 
+@MainActor
 struct BContextTests {
     @Test("Default init produces equal instances")
     func defaultEquality() {
@@ -361,38 +286,75 @@ struct BContextTests {
 
 // MARK: - Stylesheet Cache Sharing
 
-/// The stylesheet cache is a copy-on-write box that `get` writes in place via
-/// `_unsafeUnderlyingValue`. Because value copies share that box, a stylesheet is
-/// created once per (type, traits, themes) key and reused across repeated access
-/// and across copies of a `BContext` — the memoization holds until a
-/// trait/theme change swaps in a fresh cache. Serialized because the tests share
-/// `CacheCountingStylesheet.initCount`.
-@Suite(.serialized)
-struct BStylesheetCacheSharingTests {
-    @Test("Repeated access on one context creates the stylesheet only once")
-    func repeatedAccessCreatesOnce() throws {
-        CacheCountingStylesheet.initCount = 0
-        let context = BContext()
+/// Identity distinguishes independent creations even when they resolve the same inputs.
+private final class ObservedSheet: BStylesheet {
+    let color: ColorTheme
+    let voiceOver: Bool
 
-        _ = try context.stylesheets.get(CacheCountingStylesheet.self)
-        _ = try context.stylesheets.get(CacheCountingStylesheet.self)
-
-        #expect(CacheCountingStylesheet.initCount == 1)
+    init(context: SlicingContext) {
+        color = context.themes[ColorTheme.self]
+        voiceOver = context.traits.accessibility.isVoiceOverRunning
     }
 
-    @Test("A cached stylesheet is reused across value copies of a context")
-    func reusedAcrossContextCopies() throws {
-        CacheCountingStylesheet.initCount = 0
+    static func == (lhs: ObservedSheet, rhs: ObservedSheet) -> Bool {
+        lhs.color == rhs.color && lhs.voiceOver == rhs.voiceOver
+    }
+}
+
+@MainActor
+struct BStylesheetCacheSharingTests {
+    @Test("Cold copies share one creation and independent contexts have separate caches")
+    func sharing() throws {
         let original = BContext()
-
-        _ = try original.stylesheets.get(CacheCountingStylesheet.self)
-        #expect(CacheCountingStylesheet.initCount == 1)
-
-        // Copying the context copies the copy-on-write box *reference*, so the
-        // copy shares the populated cache and doesn't re-create the stylesheet.
         let copy = original
-        _ = try copy.stylesheets.get(CacheCountingStylesheet.self)
+        let independent = BContext()
 
-        #expect(CacheCountingStylesheet.initCount == 1)
+        let first = try original.stylesheets.get(ObservedSheet.self)
+        #expect(try original.stylesheets.get(ObservedSheet.self) === first)
+        #expect(try copy.stylesheets.get(ObservedSheet.self) === first)
+        #expect(original == independent)
+        #expect(original.stylesheets == independent.stylesheets)
+        #expect(try independent.stylesheets.get(ObservedSheet.self) !== first)
+    }
+
+    @Test("Changing traits, overrides or themes selects a key and returning to it reuses the sheet")
+    func inputChanges() throws {
+        var context = BContext()
+        context.themes[ColorTheme.self] = .light
+        let initial = context.stylesheets
+        let light = try initial.get(ObservedSheet.self)
+
+        context.themes[ColorTheme.self] = .dark
+        let dark = try context.stylesheets.get(ObservedSheet.self)
+        #expect(dark.color == .dark)
+        #expect(try initial.get(ObservedSheet.self) === light)
+
+        context.traitOverrides.accessibility = BAccessibility(isVoiceOverRunning: true)
+        let accessible = try context.stylesheets.get(ObservedSheet.self)
+        #expect(accessible.voiceOver)
+
+        context.traitOverrides.accessibility = nil
+        #expect(try context.stylesheets.get(ObservedSheet.self) === dark)
+        context.themes[ColorTheme.self] = .light
+        #expect(try context.stylesheets.get(ObservedSheet.self) === light)
+
+        context.baseTraits.accessibility = BAccessibility(isVoiceOverRunning: true)
+        context.themes[ColorTheme.self] = .dark
+        #expect(try context.stylesheets.get(ObservedSheet.self) === accessible)
+    }
+
+    @Test("A resolver retained from a throwing initializer can retry without a stale cycle")
+    func retryAfterThrow() throws {
+        func attempt(_ resolver: BStylesheets) throws -> FailingSheet.Failure {
+            let error = try #require(throws: StylesheetError.self) {
+                _ = try resolver.get(FailingSheet.self)
+            }
+            guard case let .creationFailed(_, underlying) = error else { throw error }
+            return try #require(underlying as? FailingSheet.Failure)
+        }
+
+        let first = try attempt(BContext().stylesheets)
+        let retry = try attempt(first.resolver)
+        #expect(retry !== first)
     }
 }

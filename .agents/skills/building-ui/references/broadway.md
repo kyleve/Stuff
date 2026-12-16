@@ -8,8 +8,8 @@ For a module that owns a design language:
 
 1. Define one `BStylesheet` with a deterministic `static let default` for
    off-tree layout helpers, tests, and rootless fallbacks.
-2. Resolve the active sheet from `bContext` through a typed
-   `EnvironmentValues` property. Views read it with `@Environment`.
+2. Resolve the active sheet from `bContext` through a typed `@MainActor`
+   property on `EnvironmentValues`. Views read it with `@Environment`.
 3. Seed `broadwayRoot(themes:)` at the composition root. Export a module root
    helper when downstream targets must seed the same context without importing
    Broadway directly. A self-contained public tool can seed its own root so it

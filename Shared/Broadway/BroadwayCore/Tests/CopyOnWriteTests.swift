@@ -1,4 +1,4 @@
-@_spi(CopyOnWrite) @testable import BroadwayCore
+import BroadwayCore
 import Testing
 
 struct CopyOnWriteTests {
@@ -58,27 +58,6 @@ struct CopyOnWriteTests {
         // With a single owner, mutation should work and the value should update.
         cow.wrappedValue.append(4)
         #expect(cow.wrappedValue == [1, 2, 3, 4])
-    }
-
-    // MARK: - Unsafe Underlying Value
-
-    @Test("Unsafe access reads the current value")
-    func unsafeRead() {
-        let cow = CopyOnWrite(wrappedValue: "test")
-        #expect(cow._unsafeUnderlyingValue == "test")
-    }
-
-    @Test("Unsafe mutation bypasses copy-on-write")
-    func unsafeMutationBypassesCOW() {
-        let a = CopyOnWrite(wrappedValue: [1, 2, 3])
-        let b = a
-
-        // Unsafe mutation on `b` should also affect `a`
-        // since they share the same box.
-        b._unsafeUnderlyingValue = [99]
-
-        #expect(a.wrappedValue == [99])
-        #expect(b.wrappedValue == [99])
     }
 
     // MARK: - Equatable

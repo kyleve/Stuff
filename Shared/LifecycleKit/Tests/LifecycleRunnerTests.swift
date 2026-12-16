@@ -130,6 +130,20 @@ struct LifecycleRunnerDetachedTests {
         #expect(runner.detachedFailures.first?.error is StepError)
     }
 
+    @Test func aCancelledDependencyIsReportedByItsCurrentDetachedChild() async {
+        let runner = LifecycleRunner(
+            reason: .userForeground,
+            plan: LaunchPlan(FixtureStep<Void, Void>("root") { _, _ in })
+                .detached {
+                    FixtureStep<Void, Void>("child") { _, _ in throw CancellationError() }
+                },
+        )
+        await runner.run()
+        #expect(runner.phase.isReady)
+        #expect(runner.detachedFailures.first?.stepID == AnyHashable("child"))
+        #expect(runner.detachedFailures.first?.error is CancellationError)
+    }
+
     @Test func detachedChildrenHonorModeGating() async {
         var executed: [String] = []
         let runner = LifecycleRunner(
@@ -458,6 +472,63 @@ struct LifecycleRunnerForegroundPromotionTests {
 
 @MainActor
 struct LifecycleRunnerFailureTests {
+    @Test func aCancelledDependencyDoesNotLeaveAnActiveDriveRunning() async {
+        let runner = LifecycleRunner(
+            reason: .undetermined,
+            plan: LaunchPlan(FixtureStep<Void, Void>("dependency") { _, _ in
+                throw CancellationError()
+            }),
+        )
+        await runner.run()
+        await runner.enterForeground()
+        #expect(runner.phase.failed(at: "dependency"))
+        #expect(runner.phase.failure?.error is CancellationError)
+    }
+
+    @Test func aCancelledGateDependencyEndsTheCurrentTeardown() async throws {
+        let runner = LifecycleRunner(
+            reason: .undetermined,
+            plan: LaunchPlan(FixtureStep<Void, Void>("launch") { _, _ in }),
+        )
+        await runner.run()
+        let reset = Task {
+            await runner.teardown(
+                LaunchPlan(FixtureGate<Void>("erase", modes: .all)),
+                input: (),
+            )
+        }
+        try await waitUntil { runner.phase.isAwaitingGate("erase") }
+        let gate = try #require(runner.phase.gateHandle)
+        gate.fail(CancellationError())
+        await reset.value
+        await runner.enterForeground()
+        #expect(runner.phase.failed(at: "erase"))
+        #expect(runner.phase.failure?.error is CancellationError)
+    }
+
+    @Test func foregroundRevealsTheOriginalHeadlessFailureWithoutRetrying() async {
+        final class LaunchError: Error {}
+        let failure = LaunchError()
+        var attempts = 0
+        let runner = LifecycleRunner(
+            reason: .undetermined,
+            plan: LaunchPlan(FixtureStep<Void, Void>("open") { _, _ in
+                attempts += 1
+                if attempts == 1 {
+                    throw failure
+                }
+            }),
+        )
+
+        await runner.run()
+        #expect(runner.phase.failed(at: "open"))
+        await runner.enterForeground()
+
+        #expect(runner.reason == .userForeground)
+        #expect(runner.phase.failure?.error as? LaunchError === failure)
+        #expect(attempts == 1)
+    }
+
     @Test func thrownErrorParksInFailedAndStopsSubsequentNodes() async {
         var executed: [String] = []
         let runner = LifecycleRunner(

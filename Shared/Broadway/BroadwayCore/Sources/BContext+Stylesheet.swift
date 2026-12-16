@@ -3,6 +3,7 @@
 //  BroadwayCore
 //
 
+@MainActor
 extension BContext {
     /// Resolves `type` from this context's stylesheet cache, returning a
     /// fallback instead of throwing so it can be read inline (e.g. a SwiftUI

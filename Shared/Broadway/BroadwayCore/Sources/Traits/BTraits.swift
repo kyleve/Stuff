@@ -122,7 +122,7 @@ public struct BTraits: Equatable, Hashable, @unchecked Sendable {
 /// the trait has not been explicitly set. Types that need live system
 /// observation override ``currentValue(from:)`` and
 /// ``makeObserver(onChange:)`` to supply a snapshot and an observer.
-public protocol BTraitsValue: Hashable {
+public protocol BTraitsValue: Hashable, Sendable {
     associatedtype Observer: BTraitsValueObserver
 
     static var defaultValue: Self { get }

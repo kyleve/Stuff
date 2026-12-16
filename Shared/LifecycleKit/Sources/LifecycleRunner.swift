@@ -21,14 +21,9 @@ import Observation
 ///   nodes (gates, foreground work) run. (Promotion is the *only* reason the
 ///   memo exists — a fresh launch never re-walks a node.)
 ///
-/// Drives never overlap. The internal `State` folds the launch reason, the
-/// "has run" flag, and the in-flight drive task into one value so invalid
-/// combinations are unrepresentable; `reason` and `phase` are its public
-/// projections. A new drive (`run`/`enterForeground`/`teardown`) cancels the
-/// in-flight one and awaits it draining before starting — cooperative
-/// cancellation (a parked gate's `waitForResolution()` throws
-/// `CancellationError`) keeps that drain from hanging behind a gate waiting
-/// on a tap that will never come.
+/// A replacement drive cancels its predecessor and waits for it to drain.
+/// Promotion can replace a headless launch. During teardown it only makes the
+/// current surface visible and selects the reason for the next launch.
 @MainActor
 @Observable
 public final class LifecycleRunner<Launch: Sendable> {
@@ -59,81 +54,51 @@ public final class LifecycleRunner<Launch: Sendable> {
     /// a fresh attempt begins, like the memoized outputs.
     public private(set) var detachedFailures: [LifecycleFailure] = []
 
-    /// The runner's drive lifecycle. One value so e.g. "not started yet" can't
-    /// also hold a drive task, and the launch reason always travels with it.
-    private enum State {
-        /// Built; `run()` not yet called. Carries the reason it will launch with.
-        case notStarted(LifecycleReason)
-        /// `run()` (or a re-drive) has started. Carries the current reason and
-        /// the most recent drive task — which may already have completed, so
-        /// late `run()`/`teardown()`/`enterForeground()` callers can await it.
-        case running(reason: LifecycleReason, task: Task<Void, Never>)
+    /// A promotion and the headless launch it supersedes share this memo.
+    /// A step can finish successfully while the old drive drains, so the
+    /// replacement must see those late writes too. Teardown never uses a memo.
+    @MainActor
+    private final class LaunchMemo {
+        var outputs: [AnyHashable: any Sendable] = [:]
+    }
 
-        /// The launch reason, which every case carries. Lives on the state so
-        /// callers read `state.reason` instead of re-switching at each use site.
-        var reason: LifecycleReason {
+    /// Which plan owns the task, including while its detached children drain.
+    /// The task stays available after completion so later run() calls can join it.
+    private enum Drive {
+        case notStarted
+        case launch(memo: LaunchMemo, task: Task<Void, Never>)
+        case teardown(Task<Void, Never>)
+
+        var task: Task<Void, Never>? {
             switch self {
-                case let .notStarted(reason): reason
-                case let .running(reason, _): reason
+                case .notStarted: nil
+                case let .launch(_, task), let .teardown(task): task
             }
         }
     }
 
-    private var state: State
+    @ObservationIgnored private var drive: Drive = .notStarted
+    @ObservationIgnored private let launchNodes: [LaunchPlanNode]
 
-    /// Why the app launched this time. A not-yet-foreground launch
-    /// (`.background` or `.undetermined`) can be promoted to a foreground one
-    /// via `enterForeground()`; the container observes this to stop rendering
-    /// nothing and start building real UI.
-    public var reason: LifecycleReason {
-        state.reason
-    }
+    /// Scene activation makes the current phase visible even if the plan has
+    /// already failed or teardown is still running.
+    public private(set) var reason: LifecycleReason
 
     /// Changes only the observed launch reason, modeling a promotion whose
     /// intermediate drive phases coalesced between SwiftUI renders.
     @_spi(Testing)
     public func promoteReasonToForegroundForTesting() {
-        switch state {
-            case .notStarted:
-                state = .notStarted(.userForeground)
-            case let .running(_, task):
-                state = .running(reason: .userForeground, task: task)
-        }
+        reason = .userForeground
     }
-
-    @ObservationIgnored private let launchNodes: [LaunchPlanNode]
-
-    /// The output of every node that ran to completion during the current
-    /// attempt, keyed by node ID — the run-once set that lets an
-    /// `enterForeground()` promotion's re-walk skip completed work and thread
-    /// the recorded value into the next node.
-    ///
-    /// Only nodes that actually *ran to completion* are recorded; a node
-    /// skipped by mode gating or a gate whose `isNeeded` was false is not, so
-    /// it re-evaluates once the launch is promoted. Reset when a *fresh*
-    /// attempt begins (first `run()`, the start of a teardown, and the
-    /// relaunch after it), so each fresh walk starts from an empty set —
-    /// which is why a teardown plan may freely reuse launch node IDs.
-    @ObservationIgnored private var memo: [AnyHashable: any Sendable] = [:]
 
     public init(
         reason: LifecycleReason,
         initializePrerequisites: @MainActor () -> Void = {},
         plan: LaunchPlan<some Hashable & Sendable, Void, Launch>,
     ) {
-        state = .notStarted(reason)
+        self.reason = reason
         launchNodes = plan.nodes
         initializePrerequisites()
-    }
-
-    /// The in-flight (or most recently finished) drive task, if `run()` has
-    /// been called.
-    private var currentTask: Task<Void, Never>? {
-        if case let .running(_, task) = state {
-            task
-        } else {
-            nil
-        }
     }
 
     /// Walk the plan once. Safe to call repeatedly; only the first call
@@ -142,30 +107,34 @@ public final class LifecycleRunner<Launch: Sendable> {
     /// children have drained (`.ready` is published as soon as the trunk
     /// finishes, before the children do).
     public func run() async {
-        switch state {
-            case let .notStarted(reason):
-                // A fresh attempt starts with a clean slate; nothing has run yet.
-                memo.removeAll()
-                detachedFailures.removeAll()
-                await drive(reason: reason)
-            case let .running(_, task):
-                await task.value
+        if let task = drive.task {
+            await task.value
+        } else {
+            await launch(memo: LaunchMemo())
         }
     }
 
-    /// Promote a not-yet-foreground launch (`.background` or `.undetermined`)
-    /// to a foreground one and re-drive the plan so foreground-only nodes
-    /// (gates, foreground work) now run. No-op for a runner that already
-    /// launched in the foreground.
-    ///
-    /// Call this only once the scene is genuinely active: it fires when a
-    /// window exists, which is exactly when a background/undetermined launch
-    /// has become a user-visible one. The re-drive skips nodes that already
-    /// completed (see `memo`), so work serviced during the headless drive
-    /// isn't run a second time.
+    /// Call only when a scene becomes active. A headless launch resumes with
+    /// its completed outputs and runs any newly applicable foreground nodes.
+    /// A terminal failure becomes visible without retrying the failed node.
     public func enterForeground() async {
-        guard reason != .userForeground else { return }
-        await drive(reason: .userForeground)
+        guard reason.buildsNoViewTree else { return }
+        reason = .userForeground
+        switch phase {
+            case .failed: return
+            case .launching, .running, .awaitingGate, .ready: break
+        }
+
+        switch drive {
+            case .notStarted:
+                await run()
+            case let .launch(memo, _):
+                await launch(memo: memo)
+            case let .teardown(task):
+                // The original teardown may still need a visible gate or a
+                // final cleanup step. Its relaunch will see the new reason.
+                await task.value
+        }
     }
 
     /// Run a teardown `plan` rooted at `input` (logout / erase), then
@@ -191,49 +160,45 @@ public final class LifecycleRunner<Launch: Sendable> {
     /// in-flight drive, drains it, walks the teardown once, then relaunches
     /// from the top — landing in `.ready` only if both complete.
     package func teardownErased(nodes: [LaunchPlanNode], input: any Sendable) async {
-        let previous = currentTask
+        let previous = drive.task
         previous?.cancel()
-        let reason = reason
+        let teardownReason = reason
         phase = .launching
         let task = Task { [weak self] in
             guard let self else { return }
             await previous?.value
-            // Teardown starts from an empty run-once set: the launch attempt
-            // is over (its drive drained above), so clearing here means a
-            // teardown node may freely reuse a launch node's ID — there is no
-            // shared-memo collision, which is why the combinator engine no
-            // longer needs a cross-plan disjointness precondition. Teardown
-            // runs exactly once (no retry), so nothing re-reads these entries.
-            memo.removeAll()
-            let tornDown = await withDiscardingTaskGroup(returning: Bool.self) { group in
-                let outcome = await self.walk(nodes, input: input, group: &group)
-                guard case .completed = outcome, !Task.isCancelled else { return false }
-                return true
+            let outcome = await withDiscardingTaskGroup { group in
+                await self.walk(
+                    nodes,
+                    input: input,
+                    reason: teardownReason,
+                    memo: nil,
+                    group: &group,
+                )
             }
-            guard tornDown else { return }
-            // The relaunch is a fresh attempt: clear the teardown's entries so
-            // every launch node re-runs over the torn-down state.
-            memo.removeAll()
+            // A newer teardown may have superseded this one while its
+            // detached children drained. Only the owner may start a launch.
+            guard case .completed = outcome, !Task.isCancelled,
+                  case let .teardown(owner) = drive else { return }
+            let memo = LaunchMemo()
+            drive = .launch(memo: memo, task: owner)
             detachedFailures.removeAll()
-            await runLaunchPlan()
+            await runLaunchPlan(memo: memo)
         }
-        state = .running(reason: reason, task: task)
+        drive = .teardown(task)
         await task.value
     }
 
-    /// Cancel any in-flight drive, then drive the launch plan on a fresh
-    /// task, landing in `.ready` if the trunk completes. The new task drains
-    /// the cancelled one before running, so two drives never overlap.
-    private func drive(reason newReason: LifecycleReason) async {
-        let previous = currentTask
+    private func launch(memo: LaunchMemo) async {
+        let previous = drive.task
         previous?.cancel()
         phase = .launching
         let task = Task { [weak self] in
             guard let self else { return }
             await previous?.value
-            await runLaunchPlan()
+            await runLaunchPlan(memo: memo)
         }
-        state = .running(reason: newReason, task: task)
+        drive = .launch(memo: memo, task: task)
         await task.value
     }
 
@@ -241,9 +206,15 @@ public final class LifecycleRunner<Launch: Sendable> {
     /// children it spawns), publishing `.ready` with the trunk's output as
     /// soon as the trunk completes — *before* the children drain, which
     /// happens on scope exit. A superseded (cancelled) walk publishes nothing.
-    private func runLaunchPlan() async {
+    private func runLaunchPlan(memo: LaunchMemo) async {
         await withDiscardingTaskGroup { group in
-            let outcome = await self.walk(self.launchNodes, input: (), group: &group)
+            let outcome = await self.walk(
+                self.launchNodes,
+                input: (),
+                reason: self.reason,
+                memo: memo,
+                group: &group,
+            )
             guard case let .completed(value) = outcome, !Task.isCancelled else { return }
             self.phase = .ready(value as! Launch)
         }
@@ -268,6 +239,8 @@ public final class LifecycleRunner<Launch: Sendable> {
     private func walk(
         _ nodes: [LaunchPlanNode],
         input: any Sendable,
+        reason: LifecycleReason,
+        memo: LaunchMemo?,
         group: inout DiscardingTaskGroup,
     ) async -> WalkOutcome {
         var value = input
@@ -282,7 +255,7 @@ public final class LifecycleRunner<Launch: Sendable> {
                     // Already finished this attempt (e.g. before an
                     // `enterForeground()` promotion re-drove from the top) —
                     // don't run it again; adopt its recorded output.
-                    if let memoized = memo[node.id] {
+                    if let memoized = memo?.outputs[node.id] {
                         value = memoized
                         break
                     }
@@ -294,24 +267,19 @@ public final class LifecycleRunner<Launch: Sendable> {
                     phase = .running(context)
                     do {
                         let output = try await node.run(value, context)
-                        memo[node.id] = output
+                        memo?.outputs[node.id] = output
                         value = output
-                    } catch is CancellationError {
-                        return .cancelled
                     } catch {
-                        // A superseded drive can still throw a *real* error
-                        // from its in-flight step (the work isn't required to
-                        // be cancellation-responsive). The superseding drive
-                        // owns `phase` now, so a dying drive must report
-                        // `.cancelled` rather than clobber the new drive's
-                        // state with `.failed`.
+                        // A dependency can throw CancellationError while this drive
+                        // is still current. Only a cancelled drive can leave phase
+                        // publication to its replacement.
                         guard !Task.isCancelled else { return .cancelled }
                         phase = .failed(LifecycleFailure(stepID: node.id, error: error))
                         return .failed
                     }
 
                 case let .gate(node):
-                    if memo[node.id] != nil {
+                    if memo?.outputs[node.id] != nil {
                         break
                     }
                     guard node.modes.contains(reason.modeSet) else { break }
@@ -326,9 +294,7 @@ public final class LifecycleRunner<Launch: Sendable> {
                     phase = .awaitingGate(handle)
                     do {
                         try await handle.waitForResolution()
-                        memo[node.id] = value
-                    } catch is CancellationError {
-                        return .cancelled
+                        memo?.outputs[node.id] = value
                     } catch {
                         guard !Task.isCancelled else { return .cancelled }
                         phase = .failed(LifecycleFailure(stepID: node.id, error: error))
@@ -338,9 +304,15 @@ public final class LifecycleRunner<Launch: Sendable> {
                 case let .detached(children):
                     // Fan out and keep walking: children never block the trunk.
                     for child in children {
-                        guard memo[child.id] == nil,
+                        guard memo?.outputs[child.id] == nil,
                               child.modes.contains(reason.modeSet) else { continue }
-                        spawnDetached(child, value: value, group: &group)
+                        spawnDetached(
+                            child,
+                            value: value,
+                            reason: reason,
+                            memo: memo,
+                            group: &group,
+                        )
                     }
             }
             index += 1
@@ -356,9 +328,10 @@ public final class LifecycleRunner<Launch: Sendable> {
     private func spawnDetached(
         _ child: DetachedNode,
         value: any Sendable,
+        reason: LifecycleReason,
+        memo: LaunchMemo?,
         group: inout DiscardingTaskGroup,
     ) {
-        let reason = reason
         // Formed as a main-actor `@Sendable` closure so it may capture the
         // (non-`Sendable`, main-actor-confined) node; the group task then
         // captures only this closure, which crosses safely.
@@ -366,9 +339,7 @@ public final class LifecycleRunner<Launch: Sendable> {
             let context = LifecycleStepContext(stepID: child.id, reason: reason)
             do {
                 try await child.run(value, context)
-                self?.memo[child.id] = ()
-            } catch is CancellationError {
-                // Superseded drive draining — deliberately not a failure.
+                memo?.outputs[child.id] = ()
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 detachedFailures.append(LifecycleFailure(stepID: child.id, error: error))
@@ -385,36 +356,32 @@ public final class LifecycleRunner<Launch: Sendable> {
 @MainActor
 extension LifecycleRunner.Phase {
     public var isLaunching: Bool {
-        if case .launching = self {
-            true
-        } else {
-            false
+        switch self {
+            case .launching: true
+            case .running, .awaitingGate, .failed, .ready: false
         }
     }
 
     public var isReady: Bool {
-        if case .ready = self {
-            true
-        } else {
-            false
+        switch self {
+            case .ready: true
+            case .launching, .running, .awaitingGate, .failed: false
         }
     }
 
     /// The trunk's output, once the launch finished.
     public var readyValue: Launch? {
-        if case let .ready(value) = self {
-            value
-        } else {
-            nil
+        switch self {
+            case let .ready(value): value
+            case .launching, .running, .awaitingGate, .failed: nil
         }
     }
 
     /// The context of the currently running trunk step, if any.
     public var runningContext: LifecycleStepContext? {
-        if case let .running(context) = self {
-            context
-        } else {
-            nil
+        switch self {
+            case let .running(context): context
+            case .launching, .awaitingGate, .failed, .ready: nil
         }
     }
 
@@ -425,19 +392,17 @@ extension LifecycleRunner.Phase {
 
     /// The handle of the gate the trunk is parked at, if any.
     public var gateHandle: LifecycleGateHandle? {
-        if case let .awaitingGate(handle) = self {
-            handle
-        } else {
-            nil
+        switch self {
+            case let .awaitingGate(handle): handle
+            case .launching, .running, .failed, .ready: nil
         }
     }
 
     /// The failure, if the launch failed.
     public var failure: LifecycleFailure? {
-        if case let .failed(failure) = self {
-            failure
-        } else {
-            nil
+        switch self {
+            case let .failed(failure): failure
+            case .launching, .running, .awaitingGate, .ready: nil
         }
     }
 

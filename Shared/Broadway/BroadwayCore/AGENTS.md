@@ -6,10 +6,8 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](.
 
 ## Scope & invariants
 
-- **Keep the `BStylesheets` lookup key in sync on `BContext`.** Every `didSet` on `baseTraits`, `traitOverrides`, or `themes` must call `updateTraits` or `updateThemes`.
-- Keep `stylesheets` out of equality with `@EquatableIgnored`.
-- Context value copies share one cache. Keep `get(_:)` non-mutating and create each stylesheet once per `(type, traits, themes)` key by writing through the copy-on-write box's `_unsafeUnderlyingValue`. Expose box internals through `@_spi(CopyOnWrite)` for this write and tests.
-- Trait/theme changes move the lookup key without evicting old entries. Resolve fresh sheets through lookups; reading `context.stylesheets` does not re-resolve. See `BStylesheets.swift`'s eviction TODO and `BStylesheetCacheSharingTests`.
+- **Share only the stylesheet cache across context copies.** Derive the key from the merged traits and themes on each read. Keep earlier entries for callers that return to those inputs. Cache identity and contents must stay out of equality.
+- Keep stylesheet resolution synchronous on the main actor. Nested initializers share the cache's dependency stack until the lookup returns or throws. A suspension would let unrelated lookups join that stack. See `BStylesheetCacheSharingTests` and `BContextEnvironmentTests.stylesheetIsolation()`.
 
 - **Scale authored geometry with `BScaledDimension` during slicing.** Pass the slice's content-size category explicitly.
 
