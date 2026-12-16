@@ -1,13 +1,27 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-private struct WhereAudience {
-    struct Installer {
-        let appID: String
-        let repositoryURL: String
-        let feedURL: String
-    }
+private struct Installer {
+    let appID: String
 
+    func apply(to settings: inout SettingsDictionary) {
+        settings["INSTALLER_APP_ID"] = .string(appID)
+        settings["INSTALLER_REPOSITORY_URL"] = "https://github.com/kyleve/Stuff"
+        settings["INSTALLER_FEED_URL"] = "https://kyleve.github.io/Stuff/updates.json"
+        // The archive command supplies the published channel, run and attempt.
+        settings["INSTALLER_CHANNEL"] = "local"
+    }
+}
+
+private func applyAdHocProfile(_ profile: String, to settings: inout SettingsDictionary) {
+    // Leave local signing, simulator builds and Mac Catalyst untouched.
+    guard !profile.isEmpty else { return }
+    settings["CODE_SIGN_STYLE[sdk=iphoneos*]"] = "Manual"
+    settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+    settings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = .string(profile)
+}
+
+private struct WhereAudience {
     let schemeName: String
     let configuration: Configuration
     let condition: String
@@ -33,11 +47,7 @@ private let whereAudiences: [WhereAudience] = [
         shareBundleID: "com.stuff.where.development.share",
         appGroupIdentifier: "group.com.stuff.where.development",
         primaryAppIconName: "AppIcon",
-        installer: .init(
-            appID: "where",
-            repositoryURL: "https://github.com/kyleve/Stuff",
-            feedURL: "https://kyleve.github.io/Stuff/updates.json",
-        ),
+        installer: .init(appID: "where"),
     ),
     WhereAudience(
         schemeName: "Where Beta",
@@ -111,19 +121,10 @@ private func whereHostSettings(
             if case .app = target {
                 settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = .string(audience
                     .primaryAppIconName)
-                if let installer = audience.installer {
-                    settings["INSTALLER_APP_ID"] = .string(installer.appID)
-                    settings["INSTALLER_REPOSITORY_URL"] = .string(installer.repositoryURL)
-                    settings["INSTALLER_FEED_URL"] = .string(installer.feedURL)
-                    // CI's archive command overrides this with its published channel and run.
-                    settings["INSTALLER_CHANNEL"] = "local"
-                }
+                audience.installer?.apply(to: &settings)
             }
-            if case .debug = audience.configuration.variant, !target.adhocProfile.isEmpty {
-                settings["CODE_SIGN_STYLE[sdk=iphoneos*]"] = "Manual"
-                settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
-                settings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = .string(target
-                    .adhocProfile)
+            if case .debug = audience.configuration.variant {
+                applyAdHocProfile(target.adhocProfile, to: &settings)
             }
             var configuration = audience.configuration
             configuration.settings = settings
