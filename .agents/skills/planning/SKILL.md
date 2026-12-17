@@ -20,11 +20,9 @@ If the target is ambiguous, inspect the request, branch, and linked PR before as
 
 ## Scope plan changes to the PR
 
-Before editing or recording a revision, check [Keep proposals reviewable](../../../Plans/AGENTS.md#keep-proposals-reviewable) for the series’ publication rules. Verify the exact named reference before publishing. If the owner has chosen a shared PR for the series, use it. Otherwise split mixed changes even when they touch the same page and follow these rules.
+Before editing, check the series checkpoint and linked PRs. Follow [Keep proposals reviewable](../../../Plans/AGENTS.md#keep-proposals-reviewable) to reuse the open PR, including when refining a later phase. After a merge, link the follow-up to the merged work.
 
-- Keep an implementation PR focused on the steps it delivers. Include progress, verification evidence, and plan corrections needed to understand or verify that code.
-- When a plan change goes beyond the code under review, open a separate [stacked PR](../github-workflow/references/stacks.md) above the implementation it builds on. This includes refining later steps or advancing the planning horizon. Reuse an existing planning PR in that stack if it already covers the change.
-- When a decision replaces work in an open PR, [revisit the stack](../github-workflow/references/stacks.md#when-later-work-replaces-an-earlier-implementation). Explain the change in the live plan, update delivery links and preserve named revisions and discussion.
+When a decision changes, explain what it replaces in the live plan. Preserve named revisions and discussion. Update the delivery links for work that adopts the change and verify the PR’s named reference before publishing.
 
 ## Maintain the checkpoint
 

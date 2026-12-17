@@ -22,9 +22,9 @@ Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, review,
 
 ## Keep proposals reviewable
 
-Keep the proposal, named history, figures, discussion and execution evidence in planning PRs. Put code, tests and ordinary module docs in implementation PRs. Follow the [PR reference format](../.agents/skills/github-workflow/references/pr-writing.md#link-a-plan) so reviewers can open the proposal that guided each change. Track the actual PRs and governing revisions in the series.
+Keep a plan series and its implementation in one PR. While it is open, add later phases, revisions, discussion, code, tests and verification evidence there. Use focused commits so reviewers can follow what changed since their last pass. Open another PR for the series only after the current one merges.
 
-Refine an open proposal in place while it has no dependents. When planning moves beyond the code under review or changes a design that lower PRs already implement, stack a new planning PR above them. Leave their references intact unless the code deliberately adopts the revision. Record that choice. A merged planning PR stays the source of its proposal. Publish later progress or discussion separately and link the original.
+Follow the [PR reference format](../.agents/skills/github-workflow/references/pr-writing.md#link-a-plan). Record which PR and named revision guided each delivery in the series. When work continues after a merge, link back to the earlier PR and preserve its history and discussion.
 
 ## Status
 

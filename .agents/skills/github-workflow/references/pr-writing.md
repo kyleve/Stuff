@@ -32,7 +32,9 @@ Follow the [planning PR rules](../../../../Plans/AGENTS.md#keep-proposals-review
 - Planning PR: #687
 ```
 
-Use one phase per implementation. A proposal may list multiple phase IDs separated by commas. Fill in its own PR number after opening. Pin the full named revision, including when stacking above an earlier proposal. For evidence-only or discussion-only follow-ups use ordinary links to the proposal and conversation. Unrelated PRs need no section.
+Use one list per series. Pin the full named revision and set `Planning PR` to the PR that introduced it. When the same PR proposes and implements the revision, fill in its own number after opening. List phase IDs for that revision separated by commas. Link earlier revisions in prose so the reader sees one current reference per series.
+
+For evidence-only or discussion-only follow-ups use ordinary links to the proposal and conversation. Unrelated PRs need no section.
 
 Keep **Review focus** separate and optional. Explain why each target matters. Prefer a GitHub permalink to a file, heading or line range on the actual old or new comparison commit. Check both sides after a push. Clearly label background links that point elsewhere. Preserve the author’s prose.
 
