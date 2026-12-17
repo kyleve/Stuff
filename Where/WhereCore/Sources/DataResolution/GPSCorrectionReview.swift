@@ -11,13 +11,23 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         case completed(FlightAssessment)
     }
 
+    /// Either endpoint can be unknown, and both can be in the same region.
+    public struct FlightRegions: Hashable, Sendable {
+        public let departure: Region?
+        public let arrival: Region?
+
+        public var distinctRegions: [Region] {
+            [departure, arrival == departure ? nil : arrival].compactMap(\.self)
+        }
+    }
+
     public let id: DataIssueID
     public let day: DayPresence
     public let points: [SampleCorrectionPoint]
     public let state: State
     public let flights: [FlightAssessment]
     public let pointCorrections: [FlightPointCorrection]
-    private let regionsByFlight: [FlightAssessment.ID: [Region]]
+    private let regionsByFlight: [FlightAssessment.ID: FlightRegions]
 
     public init(
         id: DataIssueID,
@@ -57,7 +67,7 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         state: State,
         flights: [FlightAssessment],
         pointCorrections: [FlightPointCorrection],
-        regionsByFlight: [FlightAssessment.ID: [Region]],
+        regionsByFlight: [FlightAssessment.ID: FlightRegions],
     ) {
         self.id = id
         self.day = day
@@ -70,9 +80,9 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Distinct known regions in departure, arrival order, even across local midnight.
-    public func flightRegions(for flight: FlightAssessment) -> [Region] {
-        regionsByFlight[flight.id] ?? []
+    /// Effective attribution for the flight, even across local midnight.
+    public func flightRegions(for flight: FlightAssessment) -> FlightRegions {
+        regionsByFlight[flight.id] ?? FlightRegions(departure: nil, arrival: nil)
     }
 
     public var flight: FlightAssessment? {
@@ -117,7 +127,7 @@ extension GPSCorrectionReview {
     static func endpointRegions(
         for flights: [FlightAssessment],
         samplesByID: [LocationSample.ID: [AttributedLocationSample]],
-    ) -> [FlightAssessment.ID: [Region]] {
+    ) -> [FlightAssessment.ID: FlightRegions] {
         flights.reduce(into: [:]) { result, flight in
             func observation(_ id: LocationSample.ID) -> AttributedLocationSample? {
                 guard !flight.airborneSampleIDs.contains(id),
@@ -144,18 +154,22 @@ extension GPSCorrectionReview {
                     {
                         nearbyGround.formUnion(entry.regions)
                     }
-                } else if !flight.isPending {
+                } else if flight.progress.arrival?.isTimingUncertain == false {
+                    // A stop after a long gap proves travel ended, but the person
+                    // may have left the arrival region by the time GPS resumed.
                     arrival.formUnion(entry.regions)
                 }
             }
             let departure = start.isEmpty || start == [.other] ? nearbyGround : start
-            let endpoints = departure == arrival ? [departure] : [departure, arrival]
-            result[flight.id] = endpoints.compactMap { regions in
-                guard regions.count == 1, let region = regions.first, region != .other else {
-                    return nil
-                }
-                return region
-            }
+            result[flight.id] = FlightRegions(
+                departure: namedRegion(in: departure),
+                arrival: namedRegion(in: arrival),
+            )
         }
+    }
+
+    private static func namedRegion(in regions: Set<Region>) -> Region? {
+        guard regions.count == 1, let region = regions.first, region != .other else { return nil }
+        return region
     }
 }

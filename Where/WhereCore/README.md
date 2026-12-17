@@ -324,10 +324,12 @@ one it belongs to rather than to a god-object:
   leave longer gaps uncorrected because they can hide real travel.
   Proposals carry a GPS-only `Kind` and order edits by timestamp, then sample identity.
   Each reviewed day produces at most one actionable issue.
-  `GPSCorrectionReview.flightRegions(for:)` returns distinct, unambiguous named regions
-  in departure and arrival order. It uses the recording device's effective attribution
-  across midnight while keeping points and edits on their own days. An unconfirmed
-  flight can supply only a departure.
+  `GPSCorrectionReview.flightRegions(for:)` resolves departure and arrival separately
+  from the recording device's effective attribution across midnight. Missing or
+  ambiguous endpoints stay nil. Pending flights and ground observations after
+  an unsupported gap can establish only the departure region.
+  `distinctRegions` lists each known region once in travel order for artwork.
+  Review points and edits stay on their own days.
 - **`SampleCorrectionCoordinator`** — reviews exact GPS edits and reassesses them
   in the guarded store transaction before Apply. Any changed evidence refreshes
   the review instead of expanding the reviewed sample set. Supported airborne

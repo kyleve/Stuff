@@ -101,7 +101,7 @@ struct SampleCorrectionAssessment {
         conflictingSampleIDs: Set<UUID>,
         allAirborne: Set<UUID>,
         flights: [FlightAssessment],
-        regionsByFlight: [FlightAssessment.ID: [Region]],
+        regionsByFlight: [FlightAssessment.ID: GPSCorrectionReview.FlightRegions],
         reads: DataIssueReads,
         primaryRegions: [Region],
         driftThresholdMeters: Double,
