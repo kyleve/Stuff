@@ -4,3 +4,8 @@
 # assets) are untouched, and so future modules that adopt snapshot testing are
 # covered automatically.
 **/__Snapshots__/**/*.png filter=lfs diff=lfs merge=lfs -text
+
+# Keep the explanation and inventory visible. Only exact historical source
+# copies fold by default on GitHub. Never transform the bytes during checkout.
+Plans/*/review/versions/** -text -filter
+Plans/*/review/versions/*/files/** linguist-generated=true

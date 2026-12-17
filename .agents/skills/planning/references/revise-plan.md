@@ -5,7 +5,7 @@ This procedure integrates feedback, answers, and execution findings. Its caller 
 1. Read the overview, affected plans and dependencies, execution records, and relevant source.
    Identify the change and its request, comment URL, or question ID. Return decisions that conflict with user direction or exceed existing authorization.
 2. Apply the [Plans contract](../../../../Plans/AGENTS.md#structure-and-ownership) for stable IDs, filenames, and completed history. Preserve human edits.
-3. Update affected requirements, exclusions, decisions, diagrams, sketches, steps, and acceptance together, at the appropriate planning horizon.
+3. Revisit the [visuals and review questions](../../../../Plans/AGENTS.md#reviewable-design). Move or retire outdated marks. Update the drawing, explanation and evidence together, and check the changed view. Update affected requirements, exclusions, decisions, diagrams, sketches, steps, and acceptance together, at the appropriate planning horizon.
    Revisit affected discovery or research in [Develop an initial plan](develop-plan.md). A plan-only revision does not authorize implementation.
 4. Record the decision, reason, date, and source at its owner; link shared decisions or question histories instead of copying them.
    Record declined requests and reasons. Link deferred selected work to its outline/refinement trigger and outside work to an issue through [todo-triage](../../todo-triage/SKILL.md).

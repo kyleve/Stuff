@@ -15,6 +15,8 @@ CATEGORIES = (
     "Snapshots added",
     "Snapshots removed",
     "Snapshots changed",
+    "Plans",
+    "Plan revision history",
     "Markdown",
     "Configuration",
     "Tooling",
@@ -87,7 +89,8 @@ SOURCE_SUFFIXES = {
 
 
 def file_category(path, original, status):
-    path = PurePosixPath(os.fsdecode(path).lower())
+    destination = os.fsdecode(path)
+    path = PurePosixPath(destination.lower())
     directories = path.parts[:-1]
     snapshot = "__snapshots__" in directories
     was_snapshot = "__snapshots__" in os.fsdecode(original).lower().split("/")[:-1]
@@ -97,6 +100,11 @@ def file_category(path, original, status):
         if status == b"D" or not snapshot:
             return "Snapshots removed"
         return "Snapshots changed"
+    if destination.startswith("Plans/"):
+        plan_directories = PurePosixPath(destination).parts[:-1]
+        if plan_directories[2:4] == ("review", "versions"):
+            return "Plan revision history"
+        return "Plans"
     if path.suffix in {".md", ".markdown"}:
         return "Markdown"
     if {"tests", "snapshottests"}.intersection(directories) or any(

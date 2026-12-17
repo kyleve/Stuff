@@ -12,6 +12,14 @@
 
 [Explain the problem this step solves, how it fits into the larger change and what someone will be able to observe when it works.]
 
+<!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
+
+## Review focus
+
+<!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->
+
+- [Decision](#replace-with-heading) [What should the reviewer check, and what could go wrong?]
+
 ## Experiment design
 
 <!-- Keep this section only for an experiment deliverable. It uses the same status and execution sections as other plans. -->
