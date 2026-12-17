@@ -21,7 +21,7 @@ Check the owner and actual coverage of changed contracts. Use matching [reposito
 
 For an executable rule, verify the actual failing form, diagnostic, valid exception, file selection and CI invocation.
 
-For implementation changing behavior or contracts, get a fresh independent review before publication or handoff when available. Give the reviewer the request, scope, revisions, governing rules and raw artifacts before the author’s conclusions. Cover shared boundaries across slices. Report unavailable review. Mechanical and documentation-only changes are exempt by default.
+For implementation work that changes behavior or contracts, run one fresh subagent review before publication or handoff when available. Give the reviewer the request, scope, revisions, governing rules and raw artifacts before the author’s conclusions. Cover shared boundaries across slices. Report unavailable review. Mechanical and documentation-only changes are exempt by default.
 
 ## Findings and handoff
 
