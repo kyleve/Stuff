@@ -40,17 +40,21 @@ struct SampleCorrectionAssessment {
             samples: reads.history.rawSamples,
             now: now,
         )
+        // A departure and its confirmed arrival can belong to different review days.
+        // Resolve their effective regions together without broadening either day's edits.
+        let samplesByID = Dictionary(grouping: reads.history.samples, by: \.sample.id)
+        let regionsByFlight = GPSCorrectionReview.endpointRegions(
+            for: flights,
+            samplesByID: samplesByID,
+        )
+        // Revisions follow a sample identity across days. A conflict anywhere
+        // in the reviewed snapshot must prevent correcting that identity.
+        let conflictingSampleIDs = Set(samplesByID.filter { Set($0.value).count > 1 }.keys)
         // Bucket effective attribution only after trajectory analysis. This keeps
         // flight inference independent of the calendar used to show the review.
         let byDay = Dictionary(grouping: reads.history.samples) {
             CalendarDay(from: $0.sample.timestamp, in: calendar)
         }
-        // Revisions follow a sample identity across days. A conflict anywhere
-        // in the reviewed snapshot must prevent correcting that identity.
-        let conflictingSampleIDs = Set(Dictionary(
-            grouping: reads.history.samples,
-            by: \.sample.id,
-        ).filter { Set($0.value).count > 1 }.keys)
         let revisionsBySample = Dictionary(grouping: reads.history.revisions, by: \.sampleID)
         let allAirborne = flights.reduce(into: Set<UUID>()) { $0.formUnion($1.airborneSampleIDs) }
         // Produce one review per report day. Adjacent-day observations provide
@@ -77,6 +81,7 @@ struct SampleCorrectionAssessment {
                     conflictingSampleIDs: conflictingSampleIDs,
                     allAirborne: allAirborne,
                     flights: flights,
+                    regionsByFlight: regionsByFlight,
                     reads: reads,
                     primaryRegions: primaryRegions,
                     driftThresholdMeters: driftThresholdMeters,
@@ -96,6 +101,7 @@ struct SampleCorrectionAssessment {
         conflictingSampleIDs: Set<UUID>,
         allAirborne: Set<UUID>,
         flights: [FlightAssessment],
+        regionsByFlight: [FlightAssessment.ID: [Region]],
         reads: DataIssueReads,
         primaryRegions: [Region],
         driftThresholdMeters: Double,
@@ -225,6 +231,7 @@ struct SampleCorrectionAssessment {
 
         // Capture all decision inputs with the proposal. Apply must reassess them
         // inside its store transaction before writing these exact sample edits.
+        let state: GPSCorrectionReview.State
         if !edits.isEmpty {
             let proposal = SampleCorrectionProposal(
                 kind: kind,
@@ -234,37 +241,23 @@ struct SampleCorrectionAssessment {
                 dataGenerationID: reads.dataGenerationID,
                 evidence: evidence,
             )
-            return GPSCorrectionReview(
-                id: reviewID,
-                day: presence,
-                points: points,
-                state: .ready(proposal, flight: completedFlights.last),
-                flights: dayFlights,
-                pointCorrections: pointCorrections,
-            )
+            state = .ready(proposal, flight: completedFlights.last)
+        } else if let pending {
+            // With no completed-flight edits left, keep unfinished trips reviewable.
+            state = .pending(pending)
+        } else {
+            // A landed flight without GPS edits remains an informational review.
+            guard let flight = dayFlights.last else { return nil }
+            state = .completed(flight)
         }
-        // With no completed-flight edits left, keep unfinished trips reviewable.
-        // Boundary cleanup still waits while any flight on this day is unresolved.
-        if let pending {
-            return GPSCorrectionReview(
-                id: reviewID,
-                day: presence,
-                points: points,
-                state: .pending(pending),
-                flights: dayFlights,
-                pointCorrections: pointCorrections,
-            )
-        }
-        // A landed flight without GPS edits remains an informational review.
-        // A day without flight evidence or edits needs no review.
-        guard let flight = dayFlights.last else { return nil }
         return GPSCorrectionReview(
             id: reviewID,
             day: presence,
             points: points,
-            state: .completed(flight),
+            state: state,
             flights: dayFlights,
             pointCorrections: pointCorrections,
+            regionsByFlight: regionsByFlight,
         )
     }
 
