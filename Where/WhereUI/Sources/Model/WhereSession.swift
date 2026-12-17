@@ -75,15 +75,20 @@ public final class WhereSession: WhereShutdownable {
     /// Whether background GPS ingestion is currently attached. Derived from the applied state,
     /// so it cannot drift from the configuration Core durably acknowledged.
     public var isTracking: Bool {
-        guard case let .applied(configuration) = recordingRuntimeState else { return false }
-        return configuration.device.status == .recording
+        switch recordingRuntimeState {
+            case let .applied(configuration):
+                switch configuration.device.status {
+                    case .recording: true
+                    case .unknown, .off, .permissionRequired: false
+                }
+            case .unavailable, .removed: false
+        }
     }
 
     public var isCurrentDeviceRemoved: Bool {
-        if case .removed = recordingRuntimeState {
-            true
-        } else {
-            false
+        switch recordingRuntimeState {
+            case .removed: true
+            case .applied, .unavailable: false
         }
     }
 
@@ -181,8 +186,10 @@ public final class WhereSession: WhereShutdownable {
     /// Latest resolved desired policy for this installation, available only after Core applies
     /// and acknowledges it. This gates foreground capture without a second mutable mirror.
     private var recordingEnabled: Bool {
-        guard case let .applied(configuration) = recordingRuntimeState else { return false }
-        return configuration.localAutomaticRecordingEnabled == true
+        switch recordingRuntimeState {
+            case let .applied(configuration): configuration.localAutomaticRecordingEnabled == true
+            case .unavailable, .removed: false
+        }
     }
 
     /// A process-unique session identity. A typed token rather than a raw `Int`
@@ -452,11 +459,12 @@ public final class WhereSession: WhereShutdownable {
         }
         lastRecordingRuntimeSequence = update.sequence
         recordingRuntimeState = update.state
-        if case .unavailable = update.state {
-            didRegisterRecordingDevice = false
-        } else if case .removed = update.state {
-            didRegisterRecordingDevice = false
-            onDeviceRemoved(services.recording.currentDevice.id)
+        switch update.state {
+            case .applied: break
+            case .unavailable: didRegisterRecordingDevice = false
+            case .removed:
+                didRegisterRecordingDevice = false
+                onDeviceRemoved(services.recording.currentDevice.id)
         }
     }
 

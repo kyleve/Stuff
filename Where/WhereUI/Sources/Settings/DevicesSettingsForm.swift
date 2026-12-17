@@ -162,18 +162,15 @@ private struct DeviceRecordingStatusRow: View {
     }
 
     private var statusStyle: HierarchicalShapeStyle {
-        let runtimeIsAvailable = if row.isCurrent {
-            if case .applied = session.recordingRuntimeState {
-                true
-            } else {
-                false
-            }
-        } else {
-            true
+        switch row.status {
+            case .recording:
+                guard row.isCurrent else { return .primary }
+                switch session.recordingRuntimeState {
+                    case .applied: return .primary
+                    case .unavailable, .removed: return .secondary
+                }
+            case .off, .unknown, .permissionRequired: return .secondary
         }
-        return row.status == .recording && runtimeIsAvailable
-            ? .primary
-            : .secondary
     }
 }
 

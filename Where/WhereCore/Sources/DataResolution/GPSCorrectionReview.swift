@@ -100,10 +100,10 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
     }
 
     public var isPending: Bool {
-        if case .pending = state {
-            return true
+        switch state {
+            case .pending: true
+            case .ready, .completed: false
         }
-        return false
     }
 
     /// Dismiss only the actionable suggestion. Unfinished flights on the same

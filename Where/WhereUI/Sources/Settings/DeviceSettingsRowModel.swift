@@ -74,18 +74,17 @@ final class DeviceSettingsRowModel: Identifiable {
     }
 
     var isSaving: Bool {
-        if case .saving = operationState {
-            true
-        } else {
-            false
+        switch operationState {
+            case .saving: true
+            case .idle, .failed: false
         }
     }
 
     private var hasRecordingIntent: Bool {
-        if case .saving(.setRecordingEnabled) = operationState {
-            return true
+        switch operationState {
+            case .saving(.setRecordingEnabled): true
+            case .idle, .saving(.rename), .saving(.remove), .failed: pendingRecordingIntent
         }
-        return pendingRecordingIntent
     }
 
     var displayName: String {

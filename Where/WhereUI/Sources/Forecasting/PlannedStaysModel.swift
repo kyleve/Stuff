@@ -46,10 +46,10 @@ final class PlannedStaysModel {
     }
 
     var isSaving: Bool {
-        if case .saving = saveState {
-            return true
+        switch saveState {
+            case .saving: true
+            case .idle, .failed: false
         }
-        return false
     }
 
     private var sortedStays: [PlannedStay] {

@@ -390,10 +390,9 @@ public actor LocationIngestor: WhereShutdownable {
 
     /// Whether the current device policy authorizes automatic location samples.
     public var isRecordingAuthorized: Bool {
-        if case .open = recordingAuthority {
-            true
-        } else {
-            false
+        switch recordingAuthority {
+            case .closed: false
+            case .open: true
         }
     }
 
@@ -425,7 +424,7 @@ public actor LocationIngestor: WhereShutdownable {
     /// is checked before acquisition and again before persistence, so a synced Off
     /// policy can revoke a fix already in flight.
     public func captureTodayIfNeeded(now: Date) {
-        guard case .open = recordingAuthority, captureTask == nil else { return }
+        guard isRecordingAuthorized, captureTask == nil else { return }
         captureTask = Task { [weak self] in
             await self?.performTodayCapture(now: now)
             await self?.clearCaptureTask()
@@ -809,11 +808,7 @@ public actor LocationIngestor: WhereShutdownable {
 
         /// Whether the automatic-sample authority gate is currently open.
         @_spi(Testing) public var testingIsAcceptingSamples: Bool {
-            if case .open = recordingAuthority {
-                true
-            } else {
-                false
-            }
+            isRecordingAuthorized
         }
 
         @_spi(Testing) public func testingHasConsumedSample(id: UUID) -> Bool {

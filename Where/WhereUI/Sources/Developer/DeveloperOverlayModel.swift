@@ -38,14 +38,16 @@
             }
 
             var isMenuPresented: Bool {
-                self == .menu
+                switch self {
+                    case .menu: true
+                    case .collapsed, .floating, .fullScreen: false
+                }
             }
 
             var isFullScreen: Bool {
-                if case .fullScreen = self {
-                    true
-                } else {
-                    false
+                switch self {
+                    case .fullScreen: true
+                    case .collapsed, .menu, .floating: false
                 }
             }
 

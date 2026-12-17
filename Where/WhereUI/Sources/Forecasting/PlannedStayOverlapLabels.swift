@@ -32,23 +32,30 @@ extension [PlannedStayOverlap] {
 
     var travelDays: [CalendarDay] {
         let dates = compactMap { overlap -> CalendarDay? in
-            guard case let .travelDay(day) = overlap.kind else { return nil }
-            return day
+            switch overlap.kind {
+                case let .travelDay(day): day
+                case .definite, .possible: nil
+            }
         }
         return Set(dates).sorted()
     }
 
     var hasDefiniteOverlap: Bool {
         contains {
-            if case .definite = $0.kind {
-                return true
+            switch $0.kind {
+                case .definite: true
+                case .travelDay, .possible: false
             }
-            return false
         }
     }
 
     var hasPossibleOverlap: Bool {
-        contains { $0.kind == .possible }
+        contains {
+            switch $0.kind {
+                case .possible: true
+                case .travelDay, .definite: false
+            }
+        }
     }
 }
 

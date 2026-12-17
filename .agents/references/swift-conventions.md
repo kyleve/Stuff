@@ -36,6 +36,7 @@ Module instructions add local contracts to these repository conventions.
   An empty collection that suppresses evidence is not such a default.
 - For `Equatable` stored values, guard `oldValue != newValue` before `didSet` side effects.
 - When deriving a value or choosing behavior from an enum, use an exhaustive `switch`. Name every case, including nested cases that drive the decision. This includes Boolean and optional getters, so a new case requires an explicit choice. Reserve `if case` and `guard case` for extracting a particular event's payload. Use `@unknown default` only for non-frozen external enums.
+  [Bumper Bowling](../../.bumper/RULES.md#boolean-enum-decisions) checks simple Boolean fallbacks.
 - Document non-obvious types and algorithm decisions. Name heuristic thresholds and document their units and decision meaning beside the owning policy.
 
 ### Errors and failure
@@ -61,11 +62,22 @@ Run `./sf-symbols --lint`. `WhereShortcuts.swift` is the sole exception: its App
 
 ### Modeling state
 
-Make invalid states unrepresentable by grouping values that must agree in one enum or named value.
-For example, if only a failed request can have an error, put the error on the `failed` case. A successful request then cannot carry a stale error.
+Make state machines explicit when a reader would otherwise have to reconstruct the phases from flags, optionals and callback order.
+Prefer a model that makes the behavior easier to reason about, even when it takes more lines.
 
-Avoid independent loading/error/data flags, parallel indexed collections, and kind tags beside case-specific optionals.
+Make invalid states unrepresentable. Group values that must agree in one enum or named value.
+Avoid independently writable loading, error and data flags, parallel indexed collections and kind tags beside case-specific optionals.
 Use `Optional` or a dedicated case for absence instead of sentinel values. If only some enum cases are accepted, use a smaller type and convert explicitly.
+
+Nest a substate when it only exists during one phase. For example, `loaded(Report, refresh: RefreshState)` lets a failed refresh keep the report and makes refreshing without a report impossible.
+Put the error on the `failed` case so a successful request cannot carry a stale error. Derive facts like `isRefreshing` from the state.
+Keep facts that can change independently in separate values.
+
+Types constrain the possible states. Let the owner expose only legal transitions from the current state.
+For example, a refresh can finish after the user opens another report. Accept a result only while its request is still active.
+
+Before implementation, use [tla-verify-protocol](../skills/tla-verify-protocol/SKILL.md) when changing a modeled protocol or when exploring event orderings can settle a material safety or progress question.
+Check that the implementation preserves the model’s assumptions.
 
 When operations share a resource but finish independently, let each operation own its state and cleanup.
 For example, if several callers wait on the same observer, each wait can use a short-lived object to manage its stream and timer.
