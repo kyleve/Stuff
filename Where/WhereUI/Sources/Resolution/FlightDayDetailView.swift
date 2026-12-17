@@ -79,22 +79,48 @@ struct FlightDayDetailView: View {
 private struct ReviewedFlightsSection: View {
     let review: GPSCorrectionReview
     let report: YearReportModel
+    @Environment(\.stylesheet.spacing) private var spacing
+    @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
         Section {
             if review.flights.isEmpty {
-                FlightStatusBanner(review: review, deviceLabel: nil)
+                FlightStatusBanner(review: review)
                     .listRowInsets(EdgeInsets())
             } else {
+                let showsDevices = report.showsFlightDevices(in: review)
                 ForEach(review.flights) { flight in
-                    FlightStatusBanner(
+                    ReviewedFlightRow(
                         review: review,
-                        deviceLabel: report.flightDeviceLabel(flight),
                         flight: flight,
+                        deviceLabel: showsDevices ? report.flightDeviceLabel(flight) : nil,
                     )
+                    .padding(.vertical, spacing.xSmall)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())
+                    .transition(FlightBannerTransition(motion: motion))
                 }
             }
+        }
+        .animation(motion.layoutAnimation(showing: false), value: review.flights.map(\.id))
+    }
+}
+
+private struct ReviewedFlightRow: View {
+    let review: GPSCorrectionReview
+    let flight: FlightAssessment
+    let deviceLabel: String?
+    @Environment(\.stylesheet.spacing) private var spacing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing.small) {
+            if let deviceLabel {
+                Text(deviceLabel)
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, spacing.large)
+            }
+            FlightStatusBanner(review: review, flight: flight)
         }
     }
 }
@@ -213,6 +239,7 @@ private struct FlightManualEditSection: View {
                     configurations: configurations(for: state),
                     // The review is seeded; the fixture report has no later scan to publish.
                     measurementReadiness: .immediate,
+                    prepareForCapture: PreviewSupport.prepareFlightArtwork,
                 ) {
                     NavigationStack {
                         FlightDayDetailView(
@@ -231,6 +258,7 @@ private struct FlightManualEditSection: View {
                         .proposal == nil ? .fullContentPhoneLightDark :
                         .fullContentScreenRepresentative,
                     measurementReadiness: .immediate,
+                    prepareForCapture: PreviewSupport.prepareFlightArtwork,
                 ) {
                     NavigationStack {
                         FlightDayDetailView(

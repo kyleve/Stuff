@@ -234,6 +234,11 @@ public final class YearReportModel {
         }.max { $0.lastObservationAt < $1.lastObservationAt }
     }
 
+    func showsFlightDevices(in review: GPSCorrectionReview) -> Bool {
+        let current = FlightAssessment.RecordingSource.device(services.recording.currentDevice.id)
+        return review.flights.contains { $0.id.recordingSource != current }
+    }
+
     func flightDeviceLabel(_ flight: FlightAssessment) -> String {
         switch flight.id.recordingSource {
             case .legacy:

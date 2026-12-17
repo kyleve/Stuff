@@ -70,6 +70,7 @@ private struct ResolutionFlightMonthSection: View {
     let month: ResolveModel.FlightMonth
     let report: YearReportModel
     let resolve: ResolveModel
+    @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
         Section {
@@ -83,6 +84,17 @@ private struct ResolutionFlightMonthSection: View {
             }
         } header: {
             Label(title, systemSymbol: .airplane)
+        }
+        .animation(motion.layoutAnimation(showing: false), value: noticeIDs)
+    }
+
+    /// An actionable issue can replace a banner while retaining the same day ID.
+    private var noticeIDs: [FlightAssessment.ID] {
+        month.rows.compactMap { row in
+            switch row {
+                case let .notice(review): review.flight?.id
+                case .issue: nil
+            }
         }
     }
 
@@ -98,6 +110,7 @@ private struct ResolutionFlightMonthSection: View {
 private struct FlightReviewLink: View {
     let review: GPSCorrectionReview
     let report: YearReportModel
+    @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
         NavigationLink {
@@ -106,10 +119,9 @@ private struct FlightReviewLink: View {
             VStack(alignment: .leading) {
                 Text(WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar))
                     .font(.headline)
-                FlightStatusBanner(
-                    review: review,
-                    deviceLabel: review.flight.map(report.flightDeviceLabel),
-                )
+                FlightStatusBanner(review: review)
+                    .id(review.flight?.id)
+                    .transition(FlightBannerTransition(motion: motion))
             }
         }
     }

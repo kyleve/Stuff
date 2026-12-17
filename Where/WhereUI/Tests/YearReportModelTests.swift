@@ -789,6 +789,9 @@ struct YearReportModelTests {
         ))
         #expect(report.liveFlightReview == shared)
         #expect(report.liveFlightAssessment(in: shared) == flight)
+        #expect(report.showsFlightDevices(in: shared))
+        #expect(report.showsFlightDevices(in: remote))
+        #expect(!report.showsFlightDevices(in: current))
 
         report.setDataIssueScan(DataIssueScanResult(
             revision: UUID(),

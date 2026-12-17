@@ -10,6 +10,18 @@ import WhereCore
 /// catalog value. A removed/renamed key is caught by the compiler, so these
 /// tests focus on the runtime logic, not that every simple symbol exists.
 struct WhereFormatTests {
+    @Test func flightRegionCodesUsePostalAbbreviationsAndCatalogCountries() throws {
+        #expect(WhereFormat.flightRegionCode(.california) == "CA")
+        #expect(WhereFormat.flightRegionCode(.newYork) == "NY")
+        #expect(WhereFormat.flightRegionCode(.ontario) == "ON")
+        #expect(WhereFormat.flightRegionCode(.france) == "FR")
+        let uk = try #require(Region(rawValue: "gb"))
+        #expect(WhereFormat.flightRegionCode(uk) == "GB")
+        #expect(WhereFormat.flightRegionCode(.other) == nil)
+        let unknown = try JSONDecoder().decode(Region.self, from: Data(#""us-ZZ""#.utf8))
+        #expect(WhereFormat.flightRegionCode(unknown) == nil)
+    }
+
     @Test func pickerHeadingDistinguishesSavedRegionsFromVisibleRowsAfterABackupMerge() {
         #expect(WhereFormat.regionPickerSelectionCount(selected: 2, max: 5) == "2 of 5 selected")
         #expect(WhereFormat

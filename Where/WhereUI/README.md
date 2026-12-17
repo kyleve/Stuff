@@ -325,11 +325,21 @@ confirmation, and the process reporting model applies and discloses the resultin
 Locations shows a quiet notice for this installation's recent flight evidence.
 Settings → Data Resolution → Flight banner duration controls how long the notice
 stays visible after the flight's last observation. The device-local default is 24 hours.
+The flight banner places the plane between two region pills. They show postal
+abbreviations or country codes, with full names for VoiceOver. A question mark
+holds the place of a missing endpoint. If neither endpoint is known, only the
+plane and its dashed path appear. The repeating Locations pattern uses the same
+known regions. Standard uses Liquid Glass and Flat uses matte paper.
+Reduce Transparency hides the print.
+The plane flies in on first appearance and flies out as the notice leaves.
+An updated reading for the same flight keeps the plane in place. Reduce Motion
+removes the plane travel and the card's lift and scale.
 Resolve groups flight reviews by month, with the newest month and review days first.
 Pending and completed reviews do not count as actionable issues. Historical device
 labels use the latest saved name, including after device removal.
-A shared review shows recording devices, the last
-observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
+Reviews show flight evidence and the exact sample edits. Device labels appear
+above the banners only when the review includes another device or legacy data.
+Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
 Completed flights remain correctable when another flight on the same day is pending.
 Each banner shows its flight's progress. Applying or dismissing the proposal retains pending flight information.

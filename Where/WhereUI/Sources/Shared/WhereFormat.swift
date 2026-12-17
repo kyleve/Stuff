@@ -46,6 +46,31 @@ enum WhereFormat {
         Duration.seconds(duration.timeInterval).formatted(.units(allowed: [.hours], width: .wide))
     }
 
+    /// US and Canadian subdivision IDs include the two-letter postal abbreviation.
+    struct SubdivisionCode {
+        let country: String
+        let subdivision: String
+
+        init?(_ region: Region) {
+            let parts = region.rawValue.split(separator: "-", maxSplits: 1)
+            guard parts.count == 2, parts[0] == "us" || parts[0] == "ca", parts[1].count == 2
+            else { return nil }
+            country = parts[0].uppercased()
+            subdivision = String(parts[1])
+        }
+    }
+
+    static func flightRegionCode(_ region: Region) -> String? {
+        guard let node = RegionCatalog.shared.node(for: region) else { return nil }
+        switch node.kind {
+            case .country:
+                let code = node.id.rawValue.uppercased()
+                return code.wholeMatch(of: #/[A-Z]{2}/#) == nil ? nil : code
+            case .state, .federalDistrict, .territory, .province:
+                return SubdivisionCode(region)?.subdivision
+        }
+    }
+
     /// Recorded sensor context with its reported uncertainty. Invalid values
     /// have no presentable measurement; neither value supplies arrival status.
     static func recordedFlightSpeed(_ speed: LocationMotion.Speed?) -> String? {
@@ -654,6 +679,18 @@ enum WhereFormat {
             .formatted(.measurement(width: .abbreviated, usage: .general))
         let removedNames = removed.map(\.localizedName).sorted().joined(separator: ", ")
         return String(localized: .resolutionFlightDetailExplanation(speed, removedNames))
+    }
+
+    static func flightRouteAccessibility(_ regions: GPSCorrectionReview.FlightRegions) -> String? {
+        switch (regions.departure, regions.arrival) {
+            case let (from?, to?):
+                String(localized: .flightStatusRoute(from.localizedName, to.localizedName))
+            case let (from?, nil):
+                String(localized: .flightStatusRouteDeparture(from.localizedName))
+            case let (nil, to?):
+                String(localized: .flightStatusRouteArrival(to.localizedName))
+            case (nil, nil): nil
+        }
     }
 
     static func resolutionFlightApply(regions: Set<Region>) -> String {

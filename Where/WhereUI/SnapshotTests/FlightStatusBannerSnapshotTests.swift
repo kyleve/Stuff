@@ -5,6 +5,6 @@ import Testing
 @MainActor
 struct FlightStatusBannerSnapshotTests {
     @Test func flightStatusBanner() async {
-        await assertSnapshots(of: FlightStatusBanner.self, captureMode: .immediateComponent)
+        await assertSnapshots(of: FlightStatusBanner.self)
     }
 }
