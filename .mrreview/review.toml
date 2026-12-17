@@ -1,0 +1,38 @@
+criticality = "regular"
+
+[[rules]]
+name = "Permission decision"
+path = '^Examples/RecordingReview/permission_replay\.py$'
+content = '^\s*if generation == self\.generation and self\.status == "waiting":$'
+criticality = "critical"
+reason = "This check decides whether an old permission result can restart recording."
+
+[[rules]]
+name = "Generated transcript digest"
+path = '^Examples/RecordingReview/permission_replay\.py$'
+content = '^\s*expected_sha256 = "[0-9a-f]{64}"$'
+criticality = "unimportant"
+reason = "The adjacent assertion checks the digest of the visible three-event transcript."
+
+[[rules]]
+name = "Model bounds"
+path = '^Where/Specifications/TrackingReconciliation/.*\.cfg$'
+criticality = "skim"
+
+[[rules]]
+name = "Recording gallery variants"
+path = '^Where/WhereUI/SnapshotTests/__Snapshots__/RecordingFeaturesViewSnapshotTests/.*\.png$'
+criticality = "unimportant"
+reason = "Keep secondary rendering variants available to expand."
+
+[[visualizations]]
+name = "Recording protocol folder"
+target = "folder"
+path = '^Where/Specifications/TrackingReconciliation$'
+viewer = "tla"
+
+[[visualizations]]
+name = "Recording protocol files"
+target = "file"
+path = '^Where/Specifications/TrackingReconciliation/([^/]+\.(tla|cfg)|manifest\.json)$'
+viewer = "tla"

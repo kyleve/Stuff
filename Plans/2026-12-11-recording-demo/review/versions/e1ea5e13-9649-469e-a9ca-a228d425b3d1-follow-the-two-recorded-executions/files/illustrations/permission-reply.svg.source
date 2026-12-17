@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 280" role="img" aria-labelledby="title desc">
+  <title id="title">Two recordings after the same On and Off taps</title>
+  <desc id="desc">In the broken run the recorder starts and stops, then the old start publishes On. In the corrected run the old permission grant is discarded. The recorder ends Off in both. Only the corrected indicator reads Off.</desc>
+  <rect width="580" height="280" rx="14" fill="#faf8f4"/>
+  <g font-family="system-ui,sans-serif" fill="#232e37">
+    <text x="20" y="39" font-size="24" font-weight="650">Tap On, then tap Off</text>
+    <text x="20" y="70" font-size="15">Both runs begin with the recorder off.</text>
+    <text x="30" y="107" font-size="14" font-weight="650">What finishes late?</text>
+    <g font-size="14" font-weight="650" text-anchor="middle">
+      <text x="432" y="107">Recorder</text>
+      <text x="517" y="107">Indicator</text>
+    </g>
+    <rect x="20" y="119" width="540" height="64" rx="6" fill="#eee8e3"/>
+    <text x="30" y="146" font-size="17" font-weight="650">Broken · Start publishes On</text>
+    <text x="30" y="169" font-size="15">The recorder has already stopped.</text>
+    <rect x="20" y="190" width="540" height="64" rx="6" fill="#e4eee9"/>
+    <text x="30" y="217" font-size="17" font-weight="650">Corrected · Permission returns</text>
+    <text x="30" y="240" font-size="15">Off has taken effect. Discard the grant.</text>
+    <g font-size="17" text-anchor="middle">
+      <text x="432" y="157">Off</text>
+      <text x="517" y="157" font-weight="650">On</text>
+      <text x="432" y="228">Off</text>
+      <text x="517" y="228" font-weight="650">Off</text>
+    </g>
+  </g>
+</svg>

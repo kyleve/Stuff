@@ -1,0 +1,38 @@
+{
+  "author" : "Codex",
+  "base" : "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+  "created" : "2026-12-11T19:33:26Z",
+  "digest" : "173e9ff75478ac276aff37cb3331580a4f6c1b519acbcac5577e00a46a3da88b",
+  "format" : 2,
+  "guidance" : [
+
+  ],
+  "id" : "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+  "inputs" : [
+    {
+      "digest" : "dc3a891716b5b38e6fb96bc992dc49c5466aebbc195a6052b7222d8349dc3fed",
+      "owner" : "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+      "path" : "01-recording-indicator.md"
+    },
+    {
+      "digest" : "9cca16b6bded709b684d1c24d2496b8fa10b72393808968a2ec914ec238e74ca",
+      "owner" : "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+      "path" : "README.md"
+    },
+    {
+      "digest" : "5bd8f0464b7da17254926bd7257978741a92d1923b33d2411eb279431e341b22",
+      "owner" : "39bf25c2-d662-43fa-baaa-d12c60dfd89f",
+      "path" : "illustrations/permission-reply.svg"
+    }
+  ],
+  "logDigest" : "051f380d6035107d706c5b26dc328b43abbdb8a5559794c6b0a4a512ab8105cd",
+  "order" : [
+    "cba6c8ee-f935-4bc6-90b5-1ea965ca7604",
+    "39bf25c2-d662-43fa-baaa-d12c60dfd89f"
+  ],
+  "parents" : [
+    "cba6c8ee-f935-4bc6-90b5-1ea965ca7604"
+  ],
+  "series" : "2026-12-11-recording-demo",
+  "title" : "Discard the late permission reply"
+}

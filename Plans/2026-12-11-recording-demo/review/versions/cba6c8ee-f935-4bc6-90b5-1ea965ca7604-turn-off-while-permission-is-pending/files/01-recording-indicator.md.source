@@ -1,0 +1,24 @@
+# 01 — Show the final recording state
+
+- **Status** draft
+- **Context** [Recording indicator demo](README.md)
+
+## The last permission reply
+
+The first draft specifies the indicator up to the Off tap.
+
+Start with the recorder Off. Tap On, leave permission unanswered, and tap Off. The indicator should still show Off immediately after that tap. This draft leaves the eventual permission response open.
+
+## Review focus
+
+- [Two taps and a late reply](illustrations/permission-reply.svg) Follow the same sequence in each row. Which value would tell the person the wrong thing?
+
+## Two taps and a late reply
+
+![Illustrative timeline from an On request to a late permission reply. The two designs have no specified final states yet.](illustrations/permission-reply.svg)
+
+The diagram illustrates the proposed test. The final two cells on each row are deliberately open so reviewers can identify the missing behavior.
+
+## Try this in review
+
+Select the final event in the figure and explain which settled result the plan should require. A note on the figure stays with the sample plan.

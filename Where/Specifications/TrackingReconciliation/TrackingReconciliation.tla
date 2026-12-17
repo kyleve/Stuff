@@ -23,7 +23,7 @@ variables submitted = 0,
           queue = <<>>,
           inFlight = 0,
           target = FALSE,
-          staleRejected = FALSE;
+          rejectedCommands = {};
 
 define {
     Quiescent ==
@@ -35,6 +35,7 @@ define {
               ELSE TRUE
 
     DesiredEffective == desired /\ Authorized
+    staleRejected == rejectedCommands # {}
 }
 
 fair process (Submit = <<"Submit", 0>>) {
@@ -113,7 +114,7 @@ CurrentPermissionCompleteStep:
             queue := Append(queue, self[2]);
         } else {
             taskPhase[self[2]] := "done" ||
-            staleRejected := TRUE;
+            rejectedCommands := rejectedCommands \cup {self[2]};
         };
     }
 }
@@ -165,7 +166,15 @@ TypeOK ==
     /\ queue \in Seq(CommandIDs)
     /\ inFlight \in 0..Len(Commands)
     /\ target \in BOOLEAN
-    /\ staleRejected \in BOOLEAN
+    /\ rejectedCommands \subseteq CommandIDs
+
+RejectedCommandsStayRetired ==
+    \A id \in rejectedCommands :
+        /\ id < submitted
+        /\ Commands[id]
+        /\ taskPhase[id] = "done"
+        /\ inFlight # id
+        /\ \A pos \in 1..Len(queue) : queue[pos] # id
 
 CurrentIntentIsImmediate ==
     Implementation = "current" => persisted = desired
