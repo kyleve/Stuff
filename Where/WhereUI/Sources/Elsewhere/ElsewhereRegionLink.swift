@@ -7,18 +7,12 @@ struct ElsewhereRegionLink: View {
     let item: ElsewhereRegion
     let content: ElsewhereModel.Content
     let report: YearReportModel
-    let model: ElsewhereModel
+    let open: (ElsewhereRegion) -> Void
     @Environment(\.stylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
 
     var body: some View {
-        NavigationLink {
-            RegionDaysView(
-                region: item.region,
-                report: report,
-                model: model,
-            )
-        } label: {
+        Button { open(item) } label: {
             RegionSummaryCard(
                 regionDays: RegionDays(
                     region: item.region,

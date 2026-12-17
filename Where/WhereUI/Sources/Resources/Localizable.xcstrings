@@ -6561,6 +6561,30 @@
         }
       }
     },
+    "primary.elsewhere" : {
+      "comment" : "Row on Locations that reveals visits outside the configured primary regions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elsewhere"
+          }
+        }
+      }
+    },
+    "primary.elsewhere.value" : {
+      "comment" : "VoiceOver value for Elsewhere with the distinct day count and the disclosure state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "primary.elsewhereOnly.description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6580,18 +6604,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "primary.elsewhereOnly.open" : {
-      "comment" : "Button on Locations that selects the Elsewhere tab.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See Elsewhere"
           }
         }
       }
@@ -12542,18 +12554,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Log today here"
-          }
-        }
-      }
-    },
-    "tab.elsewhere" : {
-      "comment" : "Tab for recorded visits outside the configured primary regions.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elsewhere"
           }
         }
       }

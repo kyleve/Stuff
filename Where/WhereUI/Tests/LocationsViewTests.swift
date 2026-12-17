@@ -39,6 +39,186 @@ struct LocationsViewTests {
 @MainActor
 @Suite(.serialized)
 struct LocationsViewTestsDuo {
+    @Test func elsewhereOpensDaysAndReturnsToTheSamePanel() async throws {
+        let report = PreviewSupport.elsewhereOnlyYearReportModel()
+        let navigation = LocationsView.Navigation(report: report)
+        let content = LocationsView(report: report, initialNavigation: navigation)
+            .environment(\.scenePhase, .active)
+            .whereBroadwayRoot()
+            .bScrollRestorationScope()
+        try await show(UIHostingController(rootView: content)) { controller in
+            let view = try #require(controller.view)
+            let label = String(localized: .primaryElsewhere)
+            let other = WhereFormat.regionDaysAccessibility(
+                region: Region.other.localizedName,
+                days: 9,
+            )
+            @MainActor func row() -> NSObject? {
+                HostedAccessibility.objects(in: view).first {
+                    $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button)
+                }
+            }
+            try await waitForHostedState("Collapsed Elsewhere", in: view) { row() != nil }
+            let initialFrame = try #require(row()?.accessibilityFrame)
+            #expect(report.elsewhere.content(for: report.selectedYear) == nil)
+            try await activateHostedButton(label, in: view) { $0 == label }
+            try await waitForHostedState("Other card and expanded row", in: view) {
+                HostedAccessibility.isVisible(other, in: view) &&
+                    row()?.accessibilityValue == WhereFormat.elsewhereValue(
+                        days: 9,
+                        isExpanded: true,
+                    )
+            }
+            #expect(row()?.accessibilityFrame == initialFrame)
+            let sheet = try await openElsewhereDays(in: controller, region: .other)
+            #expect(navigation.elsewhereRegion?.region == .other)
+            let done = String(localized: .commonDone)
+            try await activateHostedButton(done, in: sheet.view) { $0 == done }
+            try await waitForHostedState("Return to Elsewhere", in: view) {
+                controller.presentedViewController == nil &&
+                    navigation.elsewhereRegion == nil && HostedAccessibility.isVisible(
+                        other,
+                        in: view,
+                    )
+            }
+            try await activateHostedButton(label, in: view) { $0 == label }
+            try await waitForHostedState("Closed Elsewhere", in: view) {
+                !navigation.isElsewhereExpanded && !HostedAccessibility.isVisible(other, in: view)
+            }
+            try await activateHostedButton(label, in: view) { $0 == label }
+            try await waitForHostedState("Reopened Elsewhere", in: view) {
+                HostedAccessibility.isVisible(other, in: view)
+            }
+            await report.select(year: report.selectedYear - 1)
+            try await waitForHostedState("Year without visits", in: view) {
+                !navigation.isElsewhereExpanded && row() == nil
+            }
+        }
+    }
+
+    @Test func longElsewherePanelScrollsIndependentlyOfItsCloseButton() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let navigation = LocationsView.Navigation(report: report)
+        let content = LocationsView(report: report, initialNavigation: navigation)
+            .environment(\.scenePhase, .active)
+            .whereBroadwayRoot()
+            .bScrollRestorationScope()
+        try await show(UIHostingController(rootView: content)) { host in
+            let view = try #require(host.view)
+            view.frame = CGRect(x: 0, y: 0, width: 390, height: 410)
+            view.layoutIfNeeded()
+            let label = String(localized: .primaryElsewhere)
+            try await activateHostedButton(label, in: view) { $0 == label }
+            @MainActor func panel() -> UIScrollView? {
+                AdaptivePaneTestSupport.descendants(of: view, matching: UIScrollView.self)
+                    .first { $0.window != nil && $0.contentSize.height > $0.bounds.height &&
+                        HostedAccessibility.isVisible(
+                            WhereFormat.regionDaysAccessibility(
+                                region: Region.ontario.localizedName,
+                                days: 21,
+                            ),
+                            in: $0,
+                        )
+                    }
+            }
+            try await waitForHostedState("Scrollable region cards", in: view) { panel() != nil }
+            let scroll = try #require(panel())
+            scroll.setContentOffset(CGPoint(
+                x: 0,
+                y: scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset
+                    .bottom,
+            ), animated: false)
+            let last = WhereFormat.regionDaysAccessibility(
+                region: Region.other.localizedName,
+                days: 7,
+            )
+            try await waitForHostedState("Last region", in: view) {
+                HostedAccessibility.isVisible(last, in: view)
+            }
+            try await activateHostedButton(label, in: view) { $0 == label }
+            try await waitForStage("Closed scrolled panel") { !navigation.isElsewhereExpanded }
+        }
+    }
+
+    @Test func elsewhereCorrectionKeepsItsUnsavedRegionAcrossFolds() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let navigation = LocationsView.Navigation(report: report)
+        let state = AdaptivePaneHostState()
+        let host = UIHostingController(rootView: AdaptivePaneHostedSurface(state: state) {
+            LocationsView(report: report, initialNavigation: navigation)
+                .environment(\.scenePhase, .active)
+        }.bScrollRestorationScope())
+        host.safeAreaRegions = []
+        try await show(host) { controller in
+            try await AdaptivePaneTestSupport.resize(controller, state: state, to: .innerPortrait)
+            try await tapCard(for: .california, in: controller.view)
+            try await waitForStage("California calendar selected") {
+                navigation.selectedRegion == .california && navigation.compactColumn == .detail
+            }
+            let label = String(localized: .primaryElsewhere)
+            try await activateHostedButton(label, in: controller.view) { $0 == label }
+            try await waitForStage("Elsewhere above the selected calendar") {
+                navigation.isElsewhereExpanded
+            }
+            try await activateHostedButton(label, in: controller.view) { $0 == label }
+            try await waitForStage("Closing while wide preserves the selected calendar") {
+                !navigation.isElsewhereExpanded && navigation.compactColumn == .detail
+            }
+            try await activateHostedButton(label, in: controller.view) { $0 == label }
+            let sheet = try await openElsewhereDays(in: controller, region: .ontario)
+            defer { sheet.dismiss(animated: false) }
+            let day = try #require(navigation.elsewhereRegion?.days.first)
+            let date = day.displayDate.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+            try await activateHostedButton(date, in: sheet.view) { $0.contains(date) }
+
+            // The correction form starts with only Ontario selected. Change another region
+            // without saving so a new editor cannot silently replace the draft.
+            @MainActor func switches() -> [UISwitch] {
+                AdaptivePaneTestSupport.descendants(of: sheet.view, matching: UISwitch.self)
+            }
+            try await waitForHostedState("Correction form", in: sheet.view) {
+                HostedAccessibility.isVisible(String(localized: .relabelTitle), in: sheet.view)
+                    && switches().contains { !$0.isOn }
+            }
+            let toggle = try #require(switches().first { !$0.isOn })
+            toggle.setOn(true, animated: false)
+            toggle.sendActions(for: .valueChanged)
+            @MainActor func canSaveDraft() -> Bool {
+                HostedAccessibility.objects(in: sheet.view).contains {
+                    $0.accessibilityLabel == String(localized: .manualSave)
+                        && $0.accessibilityTraits.contains(.button)
+                        && !$0.accessibilityTraits.contains(.notEnabled)
+                }
+            }
+            try await waitForHostedState("Modified correction", in: sheet.view, until: canSaveDraft)
+            for pose in [
+                SnapshotConfiguration.DuoPose.outerPortrait,
+                .innerPortrait,
+                .outerPortrait,
+            ] {
+                try await AdaptivePaneTestSupport.resize(controller, state: state, to: pose)
+                #expect(controller.presentedViewController === sheet)
+                #expect(canSaveDraft())
+                #expect(navigation.selectedRegion == .california)
+                #expect(navigation.compactColumn == .sidebar)
+            }
+        }
+    }
+
+    private func openElsewhereDays(
+        in controller: UIViewController,
+        region: Region,
+    ) async throws -> UIViewController {
+        try await tapCard(for: region, in: controller.view)
+        try await waitForStage("Elsewhere day list") { controller.presentedViewController != nil }
+        let sheet = try #require(controller.presentedViewController)
+        try await waitForHostedState("Presented day list", in: sheet.view) {
+            !sheet.isBeingPresented && sheet.transitionCoordinator == nil &&
+                HostedAccessibility.isVisible(region.localizedName, in: sheet.view)
+        }
+        return sheet
+    }
+
     @Test func expandedScrollViewsResizeAcrossFlatAndFoldedPoses() async throws {
         let report = PreviewSupport.loadedYearReportModel()
         let state = AdaptivePaneHostState()
