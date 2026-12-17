@@ -393,6 +393,10 @@ public final class YearReportModel {
         loadedYear?.details.elsewhereInput
     }
 
+    var elsewhereDayCount: Int {
+        elsewhereInput?.dayCount ?? 0
+    }
+
     var hasElsewhere: Bool {
         elsewhereInput?.hasVisits == true
     }

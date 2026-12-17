@@ -177,7 +177,9 @@ one it belongs to rather than to a god-object:
   `locations(in:year:)` projections, and `representativeCoordinates(for:)`.
   `YearReportDetails` keeps the aggregate report, configured primary set, effective
   locations, and `ElsewhereInput` on one store snapshot. Its identity includes
-  location-only changes that do not alter day totals.
+  location-only changes that do not alter day totals. `ElsewhereInput.dayCount`
+  counts distinct report days with any non-primary visit without resolving
+  coordinates against the catalog.
 - **`ElsewhereResolver`** — an injected actor that lazily resolves ordinary Other
   coordinates against the existing catalog. Its `ElsewhereReport` keeps distinct
   days and map points together. Explicit corrections and manual assertions win.
@@ -483,7 +485,7 @@ let report = try await services.reports.yearReport(for: 2026)
 // Read the scene's aggregate and primary-region recorded fixes together.
 let details = try await services.reports.yearReportDetails(for: 2026)
 
-// Resolve named non-primary visits when the Elsewhere tab needs them.
+// Resolve named non-primary visits for Elsewhere cards, day lists, and maps.
 let elsewhere = try await services.elsewhere.resolve(details.elsewhereInput)
 
 // Write a manual day (the caller supplies the ManualEntryAudit); the journal
