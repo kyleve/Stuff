@@ -166,10 +166,10 @@ final class PlannedStayEditorModel {
     }
 
     var isSaving: Bool {
-        if case .saving = saveState {
-            return true
+        switch saveState {
+            case .saving: true
+            case .idle, .failed: false
         }
-        return false
     }
 
     var isEditing: Bool {

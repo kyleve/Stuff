@@ -1,6 +1,16 @@
 # Where Architecture Rules
 
-`BumperBowling.swift` turns documented module boundaries and classified-event authoring rules into source-level checks. The Where architecture rules scan production sources. The Periscope authoring rules also scan affected test targets.
+[`BumperBowling.swift`](../BumperBowling.swift) selects the source and test roots for these checks. The Where architecture rules scan production sources. The Periscope authoring rules also scan affected test targets.
+
+## Boolean enum decisions
+
+[`swift.boolean_case_fallback`](Sources/EnumDecisionRules.swift) catches a subset of the [Swift enum convention](../.agents/references/swift-conventions.md#types-state-and-api-design) in the configured `Sources/` directories.
+It flags a single `if case` or `guard case` matching an implicit member without binding a payload when the branch only yields or returns a Boolean literal.
+For example, `if case .failed(.reportUnavailable) = state { return true }` silently assigns a fallback to new failures. Switch over the outer state and each relevant failure reason.
+
+The [mutation tests](Tests/EnumDecisionRulesTests.swift) exercise nested patterns and event payload extraction.
+SwiftSyntax cannot resolve types here. Use equality for a non-enum constant such as `.zero`.
+Equality checks, qualified cases, compound conditions, payload bindings and more complex branches still need review.
 
 ## Direct imports
 

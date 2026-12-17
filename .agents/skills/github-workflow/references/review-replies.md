@@ -18,8 +18,7 @@ reviewer cannot tell their note was seen.
 
 **Historical audit (lessons or guidance changes):**
 
-Use [review-lessons](../../review-lessons/SKILL.md) for historical evidence,
-monthly audit windows, and guidance changes.
+Use [review-lessons](../../review-lessons/SKILL.md) to assess recurring feedback and past fixes.
 Use this skill for publishing the resulting PR.
 
 When addressing:

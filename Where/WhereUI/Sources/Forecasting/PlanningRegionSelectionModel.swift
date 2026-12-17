@@ -94,10 +94,10 @@ final class PlanningRegionSelectionModel {
     }
 
     var isSaving: Bool {
-        if case .saving = selectionState {
-            return true
+        switch selectionState {
+            case .saving: true
+            case .idle, .failed: false
         }
-        return false
     }
 
     var isSearching: Bool {

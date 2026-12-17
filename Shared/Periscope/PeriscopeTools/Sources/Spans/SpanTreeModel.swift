@@ -56,38 +56,36 @@ struct SpanNode: Identifiable, Hashable {
         }
     }
 
-    var isOpen: Bool {
-        if case .open = outcome {
-            return true
+    private var end: Outcome.Ended? {
+        switch outcome {
+            case .open: nil
+            case let .ended(end): end
         }
-        return false
+    }
+
+    var isOpen: Bool {
+        end == nil
     }
 
     /// The stored `SpanEnded` event, or `nil` while the span is still open.
     var ended: StoredLogEvent? {
-        if case let .ended(ended) = outcome {
-            return ended.event
-        }
-        return nil
+        end?.event
     }
 
     /// How the span ended, or `nil` while open (or when the end row recorded no
     /// exit).
     var exitMode: SpanExit.Mode? {
-        if case let .ended(ended) = outcome {
-            return ended.mode
-        }
-        return nil
+        end?.mode
     }
 
     /// The measured duration, or `nil` for an open span and for an end that
     /// couldn't produce one. Callers that must *distinguish* those — anything
     /// rendering the span — switch on ``outcome`` instead.
     var measuredDuration: Duration? {
-        guard case let .ended(ended) = outcome, case let .measured(duration) = ended.timing else {
-            return nil
+        switch end?.timing {
+            case let .measured(duration): duration
+            case .unmeasured, .undecodable, nil: nil
         }
-        return duration
     }
 }
 

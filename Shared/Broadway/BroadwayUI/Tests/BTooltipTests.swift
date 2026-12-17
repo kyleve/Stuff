@@ -147,8 +147,14 @@ struct BTooltipTests {
             try await waitForAsync { first.button?.window == nil }
             #expect(second.target?.selection == 3)
             #expect(nested.target?.selection == 2)
+
+            second.target = .init(selection: 4)
+            try await waitForAsync { second.button?.currentTitle == "4" }
+            // Removing the source must also clear a change SwiftUI hasn't rendered.
+            second.target = .init(selection: 5)
             second.mounted = false
-            try await waitForAsync { second.target == nil }
+            try await waitForAsync { second.button?.window == nil }
+            #expect(second.target == nil)
             #expect(nested.target?.selection == 2)
         }
     }
@@ -168,8 +174,11 @@ struct BTooltipTests {
             try await waitForAsync { first.presented || second.presented }
             let (active, other) = first.presented ? (first, second) : (second, first)
             try #require(other.target == nil)
+
+            // Reuse the same value immediately, before another frame is guaranteed.
             other.target = .init(selection: 1)
             try await waitForAsync { active.target == nil && other.presented }
+            #expect(other.target?.selection == 1)
         }
     }
 

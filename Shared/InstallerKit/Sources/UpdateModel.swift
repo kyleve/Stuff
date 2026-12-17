@@ -36,10 +36,10 @@ public final class UpdateModel {
     }
 
     public var isChecking: Bool {
-        if case .checking = state {
-            return true
+        switch state {
+            case .checking: true
+            case .idle, .loaded, .failed: false
         }
-        return false
     }
 
     public func refresh(force: Bool) async {

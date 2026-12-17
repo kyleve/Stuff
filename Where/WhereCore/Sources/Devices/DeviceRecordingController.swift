@@ -23,12 +23,15 @@ public actor DeviceRecordingController: WhereShutdownable {
         case off
         case on(enabledAt: Date)
 
-        var isEnabled: Bool {
-            if case .on = self {
-                true
-            } else {
-                false
+        var enabledAt: Date? {
+            switch self {
+                case .off: nil
+                case let .on(date): date
             }
+        }
+
+        var isEnabled: Bool {
+            enabledAt != nil
         }
     }
 
@@ -480,11 +483,7 @@ public actor DeviceRecordingController: WhereShutdownable {
         }
 
         let generation = snapshot.generation
-        let effectiveAt: Date? = if case let .on(enabledAt) = automaticRecordingChoice {
-            max(enabledAt, generation.changedAt)
-        } else {
-            nil
-        }
+        let effectiveAt = automaticRecordingChoice.enabledAt.map { max($0, generation.changedAt) }
         let keepSession = if let effectiveAt, authorization.allowsForegroundFix {
             await ingestor.canKeepRecordingSession(
                 generation: generation.id,

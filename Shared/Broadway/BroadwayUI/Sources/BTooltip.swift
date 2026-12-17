@@ -59,17 +59,7 @@ extension EnvironmentValues {
 private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
     @Binding var target: BTooltipTarget<Selection>?
     let card: @MainActor (Selection) -> Card
-    @Namespace private var id
     @Environment(\.tooltipScope) private var scope
-
-    private struct State: Equatable {
-        let active: Namespace.ID?
-        let target: BTooltipTarget<Selection>?
-    }
-
-    private var state: State {
-        State(active: scope?.active, target: target)
-    }
 
     /// Geometry preferences can arrive before onChange. Clipping must dismiss
     /// that geometry's own request, while a simultaneous outside tap must leave
@@ -84,39 +74,63 @@ private struct BTooltipSource<Selection: Equatable, Card: View>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .anchorPreference(key: BTooltipKey.self, value: .bounds) { anchor in
-                guard let target else { return [] }
-                return [BTooltipRequest(
-                    id: id,
-                    anchor: anchor,
-                    rect: target.rect,
-                    viewport: target.viewport,
-                    point: target.point,
-                    dismiss: dismissal(for: target),
-                    draw: { AnyView(card(target.selection)) },
-                )]
-            }
-            .onChange(of: state, initial: true) { previous, current in
-                guard current.target != nil else {
-                    scope?.remove(id)
-                    return
+        content.background {
+            if let target, let scope {
+                BTooltipSelection(scope: scope, target: target, dismiss: dismissal(for: target)) {
+                    AnyView(card(target.selection))
                 }
+            }
+        }
+    }
+}
+
+/// Clearing a displaced target and immediately selecting it again can exhaust
+/// SwiftUI's per-frame onChange limit. Give each selection a fresh observer
+/// while keeping the same identity as the user moves between cells.
+private struct BTooltipSelection<Selection: Equatable>: View {
+    let scope: BTooltipScope
+    let target: BTooltipTarget<Selection>
+    let dismiss: () -> Void
+    let draw: @MainActor () -> AnyView
+    @Namespace private var id
+
+    private struct State: Equatable {
+        let active: Namespace.ID?
+        let target: BTooltipTarget<Selection>
+    }
+
+    var body: some View {
+        let state = State(active: scope.active, target: target)
+        Color.clear
+            .allowsHitTesting(false)
+            .anchorPreference(key: BTooltipKey.self, value: .bounds, transform: requests)
+            .onChange(of: state, initial: true) { previous, current in
                 guard current.active != id else { return }
-                // Two siblings can select in the same update. The losing source
-                // may never observe itself as active. When another source wins,
-                // clear the current binding unless its target also changed.
+                // A sibling can win before we ever see ourselves as active.
+                // A new target in the same update still gets to claim the host.
                 if previous.active != current.active, previous.target == current.target {
-                    target = nil
+                    dismiss()
                 } else {
-                    scope?.active = id
+                    scope.active = id
                 }
             }
             .onDisappear {
-                guard let scope, scope.active == id else { return }
+                guard scope.active == id else { return }
                 scope.remove(id)
-                target = nil
+                dismiss()
             }
+    }
+
+    private func requests(_ anchor: Anchor<CGRect>) -> [BTooltipRequest] {
+        [BTooltipRequest(
+            id: id,
+            anchor: anchor,
+            rect: target.rect,
+            viewport: target.viewport,
+            point: target.point,
+            dismiss: dismiss,
+            draw: draw,
+        )]
     }
 }
 

@@ -51,10 +51,10 @@ enum SpanKindName: Hashable {
 
     /// Whether the name came from the message rather than the payload.
     var isRecovered: Bool {
-        if case .recovered = self {
-            return true
+        switch self {
+            case .recorded: false
+            case .recovered: true
         }
-        return false
     }
 }
 

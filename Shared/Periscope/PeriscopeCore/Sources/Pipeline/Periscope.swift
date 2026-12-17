@@ -840,10 +840,9 @@ public final class Periscope: LogRecorder, Sendable {
                 // leading scope run, so a just-added sink has its replay
                 // (including the system scope) before any record.
                 let leadingScopes = items.prefix { item in
-                    if case .scope = item {
-                        true
-                    } else {
-                        false
+                    switch item {
+                        case .scope: true
+                        case .record: false
                     }
                 }
                 items.insert(.record(dropReport), at: leadingScopes.count)

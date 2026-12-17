@@ -79,8 +79,8 @@ for PRs, pushes, review feedback, CI, and posting as the user. Always-on: use
 `gh`. Mark AI-posted content. **Addressing review feedback
 includes GitHub replies** on the threads you touch — not code-only fixes.
 
-Use [`review-lessons`](.agents/skills/review-lessons/SKILL.md) for the monthly
-PR-history audit or an explicit review of recurring failures.
+Use [`review-lessons`](.agents/skills/review-lessons/SKILL.md) for historical PR audits,
+recurring feedback and designs simplified after review.
 Use [`code-review`](.agents/skills/code-review/SKILL.md) for PR or branch reviews
 and the completed-diff review before publication. It owns review procedure and evidence.
 `github-workflow` owns publication and replies.

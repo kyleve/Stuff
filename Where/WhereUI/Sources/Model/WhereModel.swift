@@ -73,12 +73,14 @@ public final class WhereModel {
 
     /// A demo can be locked out, but its simulated permission and consent cannot publish metadata.
     private var usesInstallationRecording: Bool {
-        if case .retiring = startupState {
-            return false
-        }
-        return switch launchDemoState {
-            case .pending, .building: false
-            case .inactive: activeScope?.compatibilityEvents.permitsVersionPublication ?? true
+        switch startupState {
+            case .retiring: false
+            case .preparing, .opening, .open, .running, .locked:
+                switch launchDemoState {
+                    case .pending, .building: false
+                    case .inactive:
+                        activeScope?.compatibilityEvents.permitsVersionPublication ?? true
+                }
         }
     }
 
@@ -103,10 +105,10 @@ public final class WhereModel {
 
     /// Whether the cold-launch splash is currently building a requested demo.
     var isBuildingLaunchDemo: Bool {
-        if case .building = launchDemoState {
-            return true
+        switch launchDemoState {
+            case .building: true
+            case .inactive, .pending: false
         }
-        return false
     }
 
     /// Observable bring-up state for the active scope's durable log store.
