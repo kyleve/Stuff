@@ -1,0 +1,55 @@
+# 00 — Teach the four motion principles
+
+- Status: ready
+- Depends on: None
+- Shared context: [Overview](README.md) · [STU-383](https://linear.app/kve/issue/STU-383/use-motion-to-keep-dates-in-view-and-confirm-changes-in-where)
+
+## What a contributor should be able to decide
+
+In the proposed Calendar-to-Timeline switch, a recorded visit on the 15th appears in both views. A planned visit on the 17th has no matching mark on the ribbon. Carry the recorded colors to their dates and fade the plan with the grid. Moving both would make a plan look recorded. Contributors should be able to make that distinction on any screen.
+
+The [UI skill](../../.agents/skills/building-ui/SKILL.md) already covers interrupted transitions and readiness. Add the design decisions beside that advice. Keep the rules usable across apps and the examples in [Where’s presentation guide](../../Where/Guidance/presentation.md).
+
+## Steps
+
+1. Teach the [four principles](README.md#four-motion-principles) in the shared skill. Cover significance, immediate and interruptible input, a meaningful still state, and spatial continuity when the same data changes form. Keep existing safety and cancellation conditions intact.
+2. Illustrate each decision in Where, including when to skip an effect. Contrast a reliable date match with a missing one. Clearly label any example drawn from a proposed interaction. Keep the existing guidance routes and link the examples back to the shared principles.
+
+## Acceptance and verification
+
+For [R-07](README.md#requirements), follow the UI route in the [root contract](../../AGENTS.md) and the presentation route in the [Where contract](../../Where/AGENTS.md). A reader should be able to choose between a flourish, a quiet update and a spatial transition, explain how to interrupt it and describe what remains with Reduce Motion. Check that the two guides agree and that the Where examples distinguish shipped behavior from proposals.
+
+Follow [agent maintenance](../../.agents/references/agent-maintenance.md) and [guidance budgets](../../.agents/AGENTS.md). Run from the repository root and inspect the changed paths and links.
+
+```sh
+./sync-agents
+./sync-agents --check
+git diff --check
+```
+
+## Recovery
+
+If a link or size check fails, fix the canonical Markdown and repeat both sync commands. Keep the shared rules in one place. Leave unrelated local guidance alone.
+
+## Scope and decisions
+
+R-07 supports [all six stories](README.md#user-stories). The [exclusions](README.md#not-required-and-explicitly-avoided) still apply. This phase changes guidance only. All UI changes and runtime checks stay in 01–06.
+
+On December 18, 2026 the owner asked to deliver the principles first, separately from the region editor. This preserves [Q-02’s placement decision](README.md#questions-and-resolutions) and moves the guidance work out of [01](01-region-ink.md).
+
+## Progress
+
+- [ ] Write the four principles and Where examples.
+- [ ] Check both routes, review and publish the changes.
+
+## Execution record
+
+No guidance edits yet.
+
+## Resume point
+
+Add the principles to the UI skill.
+
+## Outcome
+
+Pending guidance delivery.

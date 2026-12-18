@@ -8,7 +8,7 @@ These six proposals extend the care already given to the flight banner, arrivals
 
 ## Four motion principles
 
-These are the proposed repository-wide rules for [building-ui](../../.agents/skills/building-ui/SKILL.md). The examples belong in [Where’s presentation guide](../../Where/Guidance/presentation.md). [Plan 01](01-region-ink.md#what-belongs-in-shared-guidance) owns both edits.
+These are the proposed repository-wide rules for [building-ui](../../.agents/skills/building-ui/SKILL.md). The examples belong in [Where’s presentation guide](../../Where/Guidance/presentation.md). [Phase 00](00-motion-principles.md) owns both edits. The examples below describe proposed app behavior.
 
 | Principle | Example in Where |
 | --- | --- |
@@ -21,9 +21,10 @@ These are the proposed repository-wide rules for [building-ui](../../.agents/ski
 
 [STU-383](https://linear.app/kve/issue/STU-383/use-motion-to-keep-dates-in-view-and-confirm-changes-in-where) tracks the series. The audit numbers preserve the original selection. The plan numbers give a suggested delivery order.
 
-| Plan | Audit | What someone sees | Work |
+| Plan | Audit | Outcome | Work |
 | --- | --- | --- | --- |
-| [01 · Region ink and seal](01-region-ink.md) | 2 | Try ink on the card and a glyph in the seal. Establish both guidance paths. | [STU-384](https://linear.app/kve/issue/STU-384/show-region-appearance-changes-in-the-card-ink-and-arrival-seal) |
+| [00 · Motion principles](00-motion-principles.md) | — | Give contributors shared rules and concrete Where examples. | [STU-383](https://linear.app/kve/issue/STU-383/use-motion-to-keep-dates-in-view-and-confirm-changes-in-where) |
+| [01 · Region ink and seal](01-region-ink.md) | 2 | Try ink on the card and a glyph in the seal. | [STU-384](https://linear.app/kve/issue/STU-384/show-region-appearance-changes-in-the-card-ink-and-arrival-seal) |
 | [02 · Linked stays](02-linked-stays.md) | 3 | See the other stay affected by an edit. | [STU-385](https://linear.app/kve/issue/STU-385/show-which-neighboring-stay-moves-with-an-edited-travel-day) |
 | [03 · Day inspection](03-day-inspection.md) | 8 | Feel the date pin once when lifting a finger. | [STU-386](https://linear.app/kve/issue/STU-386/mark-the-date-pinned-when-a-calendar-scrub-ends) |
 | [04 · All clear](04-all-clear.md) | 4 | Recognize the final successful correction. | [STU-387](https://linear.app/kve/issue/STU-387/stamp-all-clear-after-the-last-issue-is-resolved) |
@@ -32,19 +33,20 @@ These are the proposed repository-wide rules for [building-ui](../../.agents/ski
 
 ## Review focus
 
+- [Choosing the right motion](00-motion-principles.md#what-a-contributor-should-be-able-to-decide) Can someone outside Where decide when to stay quiet, add a flourish or carry a mark between views? The shared guidance must stand on its own.
 - [Shared dates and gaps](06-calendar-timeline.md#which-marks-can-move-together) Can someone follow the shared 15th without making a plan look recorded? The grid contains more information than the ribbon.
 - [Two paths to All clear](04-all-clear.md#what-earns-a-stamp) Could a failed correction or late scan stamp the wrong opening? The screen can look empty before confirmation.
 - [Reading position](05-timeline-position.md#which-dates-count) Does leaving a short edge row unmarked make the midpoint rule predictable? Selecting a nearby row could highlight the wrong visit.
 
 ## Planning checkpoint
 
-- December 18, 2026 · initial plan creation against [ed870e06b](https://github.com/kyleve/Stuff/commit/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2) · published for review.
-- The owner selected audit ideas 1, 2, 3, 4, 6 and 8 and added the spatial principle. Both [answers](#questions-and-resolutions) are incorporated. Six detailed plans are linked to Linear.
-- Both reviews and document checks are complete. [The planning PR](#review-and-delivery) is open. Implementation awaits a new request. Start at [01’s resume point](01-region-ink.md#resume-point) if the whole series is requested.
+- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · reviewed revision.
+- The owner asked to split the motion principles out of 01 and do them first. The [original choices](#questions-and-resolutions) stand. Only phase 00 is authorized for implementation.
+- Checked [PR #745](https://github.com/kyleve/Stuff/pull/745) at 23:14 UTC. No outstanding discussion or review threads. The split passed both reviews. Next, [deliver phase 00](00-motion-principles.md#resume-point).
 
 ## Planning horizon
 
-All six [numbered plans](#execution-order) are detailed now at the owner's request. There are no later outlines. Start with local changes, exercise the shared year geometry in 05 and then use it in 06. Only 06 depends on another delivery. Recheck the remaining assumptions after each phase, especially the measured ribbon before 06 and any changes to the Year host before resuming.
+[Phase 00](00-motion-principles.md) comes first at the owner’s request. All six [app plans](#execution-order) retain their numbers and implementation detail. For those phases, start with local changes, exercise the shared year geometry in 05 and then use it in 06. Only 06 depends on another delivery. Recheck the remaining assumptions after each phase, especially the measured ribbon before 06 and any changes to the Year host before resuming.
 
 ## User stories
 
@@ -67,7 +69,7 @@ All six [numbered plans](#execution-order) are detailed now at the owner's reque
 | R-04 | Only a successful Resolve action with a fresh, empty result can stamp the visible All clear screen once. | US-04 · [All clear](04-all-clear.md) |
 | R-05 | The pinned ribbon and rail identify the same displayed recorded stay. | US-05 · [Timeline position](05-timeline-position.md) |
 | R-06 | Eligible overview switches carry the same recorded dates both ways, preserving lanes, gaps and independent scroll positions. | US-06 · [Calendar ↔ Timeline](06-calendar-timeline.md) |
-| R-07 | Contributors find the four principles in shared UI guidance and concrete applications in Where. | All stories · [Region ink and seal](01-region-ink.md) |
+| R-07 | Contributors find the four principles in shared UI guidance and concrete applications in Where. | All stories · [Motion principles](00-motion-principles.md) |
 | R-08 | Interruptions leave the latest state usable. Passive updates stay quiet. Static and accessible presentations convey the same outcome. | All stories · [01–06](#execution-order) |
 
 ## Not required and explicitly avoided
@@ -96,13 +98,13 @@ These visual effects can be discarded. They own no write, navigation transition,
 
 ## Shared decisions
 
-The selection and guidance scope come from the owner’s December 18 request and answers. Delivery order, midpoint rule, timing, geometry and feedback mechanics are design proposals. Tune them against the acceptance examples. The draft and report remain authoritative even if the animation never runs.
+The selection and guidance scope come from the owner’s December 18 request and answers. After the guidance phase, the app delivery order, midpoint rule, timing, geometry and feedback mechanics are design proposals. Tune them against the acceptance examples. The draft and report remain authoritative even if the animation never runs.
 
 Keep motion local to its component and resolve style values in [WhereStylesheet](../../Where/WhereUI/Sources/Shared/WhereStylesheet.swift). Follow the [shared presentation contract](../../Where/WhereUI/Sources/Shared/AGENTS.md) and [MotionIsStatic](../../Where/WhereUI/Sources/Shared/MotionIsStatic.swift). Respect system feedback settings. Use a single light impact only for successful release and final resolution, independent of spatial movement. Keep captures silent and settled. Flat retains its matte treatment. Standard shares the existing surfaces and tilt work.
 
 ## Implementation checks
 
-For every plan, read the [Where](../../Where/AGENTS.md), [WhereUI](../../Where/WhereUI/AGENTS.md), affected source and [test](../../Where/WhereUI/Tests/AGENTS.md) contracts. Follow [building-ui](../../.agents/skills/building-ui/SKILL.md), [running-tests](../../.agents/skills/running-tests/SKILL.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Keep affected module documentation and previews current.
+For guidance checks, see [phase 00](00-motion-principles.md#acceptance-and-verification). For app phases 01–06, read the [Where](../../Where/AGENTS.md), [WhereUI](../../Where/WhereUI/AGENTS.md), affected source and [test](../../Where/WhereUI/Tests/AGENTS.md) contracts. Follow [building-ui](../../.agents/skills/building-ui/SKILL.md), [running-tests](../../.agents/skills/running-tests/SKILL.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Keep affected module documentation and previews current.
 
 - Run the numbered commands from the repository root. Extend the named suites with the stated cases. Use mounted Swift Testing fixtures and observable conditions for transitions. Avoid fixed sleeps. Run `./swiftformat --lint` for Swift changes, `./sf-symbols --lint` for symbol changes and `./xcstrings --lint` for catalog changes.
 - For R-08 and X-01 through X-04, compare matched fixtures before and after in Standard and Flat, light and dark, with large text, Reduce Motion and Differentiate Without Color. Check VoiceOver labels, order, focus and actions. Interrupt each effect, leave and reopen. Confirm the latest state is correct and no input or duplicate feedback is pending.
@@ -111,7 +113,7 @@ For every plan, read the [Where](../../Where/AGENTS.md), [WhereUI](../../Where/W
 ## Questions and resolutions
 
 - **Q-01 · closed.** Which plans need implementation detail now? This blocked the horizon. On December 18 the owner chose all six. Integrated into the [planning horizon](#planning-horizon) and each [numbered plan](#execution-order), covering R-01 through R-08. Closed after [both reviews](#plan-review) on December 18.
-- **Q-02 · closed.** Where should the four principles live? This blocked R-07. On December 18 the owner chose repository-wide guidance with examples in Where. Integrated into the [principles](#four-motion-principles) and [01](01-region-ink.md#what-belongs-in-shared-guidance). Closed after [both reviews](#plan-review) on December 18.
+- **Q-02 · closed.** Where should the four principles live? This blocked R-07. On December 18 the owner chose repository-wide guidance with examples in Where. Integrated into the [principles](#four-motion-principles) and originally assigned to 01. Closed after [both reviews](#plan-review) on December 18. The owner subsequently requested a separate first phase, so [00](00-motion-principles.md) now owns R-07.
 
 ## Plan review
 
@@ -119,8 +121,12 @@ December 18, 2026 · source `ed870e06b` · overview and all six detailed plans.
 
 - An independent reader reviewed each page before consulting the overview. Clarified the two editor hosts, switch state, date outline, first accepted scan, midpoint and eligible tiles. Added a stay-versus-flight comparison and the August figure. A second read confirmed the explanations and figure at 760 and 380 pixels. Simplified the remaining timing sentence in 02 to specify one emphasis per edit.
 - A separate technical reviewer traced the stories, dependencies, exclusions, source, acceptance checks and figure. A second reviewer checked Resolve ordering. Rechecked the in-memory save fixture in 02, the accepted-result token and same-turn failure cases in 04, and scroll offsets in 05. The reader also rechecked 04. Verified the final card measurement against the padding in `PresenceJourneyRow` and added checks for a gap and a joined plan.
-- Verified local links, review targets, suite references and the acyclic dependency from 06 to 05. All six are ready. No open questions or deferred requirements.
+- Verified local links, review targets, suite references and the acyclic dependency from 06 to 05. All six passed the initial review. No open questions or deferred requirements.
 - This is a plan review. Timing, native rendering, scrolling performance, VoiceOver and tactile feedback remain to be verified during implementation.
+
+### December 18 guidance split
+
+An independent reader prompted a direct comparison of recorded and planned visits in 00. The card and seal distinction now precedes the editor example in 01. A separate technical reviewer confirmed the guidance routes and R-07 ownership. Rechecked the examples and corrected the entry stamp’s fallback against `EntryStamp` and `RegionSummaryCard`. Verified links and dependencies at `091c6cbd9` with this revision. Phases 00 and 01 are ready. Phases 02–06 retain the original review.
 
 ## Review and delivery
 
@@ -128,4 +134,4 @@ December 18, 2026 · source `ed870e06b` · overview and all six detailed plans.
 
 ## Outcome
 
-Planning only. No runtime or guidance changes yet.
+Guidance delivery pending. App implementation awaits a separate request.
