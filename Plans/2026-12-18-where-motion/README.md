@@ -8,14 +8,14 @@ These six proposals extend the care already given to the flight banner, arrivals
 
 ## Four motion principles
 
-These are the proposed repository-wide rules for [building-ui](../../.agents/skills/building-ui/SKILL.md). The examples belong in [Where’s presentation guide](../../Where/Guidance/presentation.md). [Phase 00](00-motion-principles.md) owns both edits. The examples below describe proposed app behavior.
+[Phase 00](00-motion-principles.md) puts the four rules in [building-ui](../../.agents/skills/building-ui/SKILL.md#motion-principles) and the examples in [Where’s presentation guide](../../Where/Guidance/presentation.md#motion-in-where). Here is how the proposed app changes apply them.
 
-| Principle | Example in Where |
+| Principle | Application in the proposed interactions |
 | --- | --- |
-| **Match the motion to the meaning.** Give frequent actions brief, local feedback. Save a flourish for a meaningful change or accomplishment. Leave routine refreshes quiet. | A date outline settles on release. The All clear seal presses only after a correction succeeds. |
-| **Keep the person in control.** Apply the change immediately. Make motion interruptible and let the latest input win. | A third color choice replaces the second ink spread. Save never waits for a flourish. |
-| **Design the still version too.** Preserve the same information with a stable mark, readable text or a short fade when motion is reduced. Never rely on movement, color or touch feedback alone. | Brackets identify a stay even when their position updates instantly. The linked destination stays named. |
-| **Preserve framing when the same data changes form.** Use spatial motion to carry recognizable marks between their actual positions. If the match is uncertain, keep context with a stationary cue or fade. | A shared travel day moves from its month to the same date on the ribbon. A planned day with no recorded counterpart fades with the grid. |
+| Match the motion to the meaning | A date outline settles on release. The All clear seal presses only after a correction succeeds. |
+| Keep the person in control | A third color choice replaces the second ink spread. Save never waits for a flourish. |
+| Design the still version too | Brackets identify a stay even when their position updates instantly. The linked destination stays named. |
+| Preserve framing when the same data changes form | A shared travel day moves from its month to the same date on the ribbon. A planned day with no recorded counterpart fades with the grid. |
 
 ## Execution order
 
@@ -40,9 +40,9 @@ These are the proposed repository-wide rules for [building-ui](../../.agents/ski
 
 ## Planning checkpoint
 
-- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · reviewed revision.
+- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · verifying phase 00.
 - The owner asked to split the motion principles out of 01 and do them first. The [original choices](#questions-and-resolutions) stand. Only phase 00 is authorized for implementation.
-- Checked [PR #745](https://github.com/kyleve/Stuff/pull/745) at 23:14 UTC. No outstanding discussion or review threads. The split passed both reviews. Next, [deliver phase 00](00-motion-principles.md#resume-point).
+- Checked [PR #745](https://github.com/kyleve/Stuff/pull/745) at 23:14 UTC. No outstanding discussion or review threads. The split passed both reviews. Both guides passed their checks. Next, [review and publish](00-motion-principles.md#resume-point) the guidance.
 
 ## Planning horizon
 
@@ -130,8 +130,8 @@ An independent reader prompted a direct comparison of recorded and planned visit
 
 ## Review and delivery
 
-[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
+[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). The [revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63) separates phase 00 from 01 and guides the first delivery. Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
 
 ## Outcome
 
-Guidance delivery pending. App implementation awaits a separate request.
+Guidance verification passed. Publication pending. App implementation awaits a separate request.

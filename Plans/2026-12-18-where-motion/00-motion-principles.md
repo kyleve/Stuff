@@ -1,6 +1,6 @@
 # 00 — Teach the four motion principles
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-383](https://linear.app/kve/issue/STU-383/use-motion-to-keep-dates-in-view-and-confirm-changes-in-where)
 
@@ -39,16 +39,18 @@ On December 18, 2026 the owner asked to deliver the principles first, separately
 
 ## Progress
 
-- [ ] Write the four principles and Where examples.
+- [x] Write the four principles and Where examples.
 - [ ] Check both routes, review and publish the changes.
 
 ## Execution record
 
-No guidance edits yet.
+December 18, 2026 · started from [the reviewed split](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+The shared skill and Where examples passed `./sync-agents`, `./sync-agents --check` and `git diff --check`. Verified both guidance routes and their local links. The checker covered 59 instruction files and 13 owned skills. The UI skill uses 5,191 of 12,288 bytes. No Swift or app behavior changed.
 
 ## Resume point
 
-Add the principles to the UI skill.
+Review the guidance diff and publish it on the existing PR.
 
 ## Outcome
 
