@@ -13,6 +13,7 @@ struct CalendarContentViewTests {
     @Test func monthTapZoomsDirectlyAndInspectDaysRetargetsOneCard() async throws {
         let report = PreviewSupport.loadedYearReportModel()
         let inspection = CalendarInspection()
+        let initial = inspection.liftTrigger
         let july = CalendarDay(year: report.selectedYear, month: 7, day: 1)
         let host = UIHostingController(rootView: NavigationStack {
             CalendarContentView(
@@ -37,17 +38,8 @@ struct CalendarContentViewTests {
             }
             #expect(inspection.target == nil)
             let month = try #require(element("July", in: host.view))
-            let action = try #require(month.accessibilityCustomActions?.first {
-                $0.name == "Inspect days"
-            })
             let first = try #require(inspection.firstDayToInspect(in: july))
-            if let handler = action.actionHandler {
-                try #require(handler(action))
-            } else {
-                // SwiftUI can expose its action via the target/selector bridge.
-                let target = try #require(action.target as? NSObject)
-                _ = target.perform(action.selector, with: action)
-            }
+            try perform("Inspect days", on: month)
             try await waitForCalendar("first visible day") {
                 inspection.target?.selection == first
                     && element(
@@ -58,9 +50,9 @@ struct CalendarContentViewTests {
             let rect = try #require(inspection.target?.rect)
             let point = CGPoint(x: rect.midX, y: rect.midY)
             #expect(inspection.day(at: point) == first)
-            inspection.inspect(first, point: point)
+            let firstHeading = WhereFormat.calendarInspectionDay(first, calendar: report.calendar)
+            try perform("Next day", on: #require(element(firstHeading, in: host.view)))
             let next = first.adding(days: 1)
-            inspection.inspect(next)
             try await waitForCalendar("next date and one action") {
                 element(
                     WhereFormat.calendarInspectionDay(next, calendar: report.calendar),
@@ -70,10 +62,107 @@ struct CalendarContentViewTests {
                         $0.accessibilityLabel == "Close" && $0.accessibilityTraits.contains(.button)
                     } == 1
             }
+            let nextHeading = WhereFormat.calendarInspectionDay(next, calendar: report.calendar)
+            try perform("Previous day", on: #require(element(nextHeading, in: host.view)))
+            try await waitForCalendar("previous day") {
+                inspection.target?.selection == first && element(firstHeading, in: host.view) != nil
+            }
+            #expect(inspection.liftTrigger == initial)
             try activate(#require(element("Close", in: host.view)))
             try await waitForCalendar("dismissal") {
                 inspection.target == nil && element("Close", in: host.view) == nil
             }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func liftInAMonthGapPinsTheLastDayUntilDeactivation(reduceMotion: Bool) async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let inspection = CalendarInspection()
+        let july = CalendarDay(year: report.selectedYear, month: 7, day: 1)
+        let june = july.adding(days: -1)
+        func calendar(active: Bool) -> some View {
+            NavigationStack {
+                CalendarContentView(
+                    report: report,
+                    showsEstimateCard: false,
+                    inspection: inspection,
+                )
+                .environment(\.calendarActive, active)
+                .bTraitOverrides { _, overrides in
+                    overrides
+                        .accessibility = BAccessibility(isReduceMotionEnabled: reduceMotion)
+                }
+            }
+            .whereTooltipContainer()
+            .whereBroadwayRoot()
+        }
+        let host = UIHostingController(rootView: calendar(active: true))
+        try await show(host) { host in
+            host.view.frame.size = CGSize(width: 402, height: 834)
+            host.view.layoutIfNeeded()
+            try await waitForCalendar("visible June and July dates") {
+                isVisible("June", in: host.view, expanded: true)
+                    && isVisible("July", in: host.view, expanded: true)
+                    && inspection.firstDayToInspect(in: july) == july
+            }
+            inspection.inspect(june)
+            let first = try #require(inspection.target?.rect)
+            var expected = inspection.liftTrigger
+            inspection.inspect(june, point: CGPoint(x: first.midX, y: first.midY))
+            inspection.lift()
+            expected.fire()
+            try await waitForCalendar("pinned June date") {
+                element(
+                    WhereFormat.calendarInspectionDay(june, calendar: report.calendar),
+                    in: host.view,
+                ) != nil
+            }
+            #expect(inspection.liftTrigger == expected)
+
+            // Pinning the first date can finish the initial scroll. Start the
+            // next gesture with the day positions in the current viewport.
+            inspection.inspect(july)
+            let end = try #require(inspection.target?.rect)
+            let endPoint = CGPoint(x: end.midX, y: end.midY)
+            inspection.inspect(june)
+            let start = try #require(inspection.target?.rect)
+            let startPoint = CGPoint(x: start.midX, y: start.midY)
+            let gap = CGPoint(x: end.midX, y: (start.maxY + end.minY) / 2)
+            try #require(inspection.day(at: startPoint) == june)
+            try #require(inspection.day(at: endPoint) == july)
+            try #require(inspection.day(at: gap) == nil)
+
+            inspection.inspect(june, point: startPoint)
+            for point in [endPoint, startPoint, endPoint, gap] {
+                inspection.drag(to: point)
+            }
+            #expect(inspection.liftTrigger == expected)
+            #expect(inspection.target?.selection == july)
+            #expect(inspection.target?.point == endPoint)
+            inspection.lift()
+            expected.fire()
+            try await waitForCalendar("pinned July date") {
+                element(
+                    WhereFormat.calendarInspectionDay(july, calendar: report.calendar),
+                    in: host.view,
+                ) != nil
+            }
+            #expect(inspection.isPinnedByLift)
+            #expect(inspection.target?.rect == end)
+            #expect(inspection.target?.point == nil)
+            #expect(inspection.liftTrigger == expected)
+
+            host.rootView = calendar(active: false)
+            try await waitForCalendar("inactive calendar dismisses the tooltip") {
+                inspection.target == nil && element("Close", in: host.view) == nil
+            }
+            host.rootView = calendar(active: true)
+            try await selectMonth("July", in: host.view)
+            inspection.lift()
+            #expect(inspection.target == nil)
+            #expect(!inspection.isPinnedByLift)
+            #expect(inspection.liftTrigger == expected)
         }
     }
 
@@ -275,6 +364,17 @@ struct CalendarContentViewTests {
         return frame.intersects(view.convert(view.bounds, to: nil))
             &&
             (expanded ? frame.width > columnWidth / 2 : frame.width < columnWidth / 2)
+    }
+
+    private func perform(_ name: String, on element: NSObject) throws {
+        let action = try #require(element.accessibilityCustomActions?.first { $0.name == name })
+        if let handler = action.actionHandler {
+            try #require(handler(action))
+        } else {
+            // SwiftUI can expose its action via the target/selector bridge.
+            let target = try #require(action.target as? NSObject)
+            _ = target.perform(action.selector, with: action)
+        }
     }
 
     private func activate(_ element: NSObject) throws {

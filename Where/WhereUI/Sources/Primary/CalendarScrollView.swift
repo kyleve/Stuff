@@ -27,6 +27,7 @@ struct CalendarScrollView: View {
 
     @Environment(\.stylesheet) private var stylesheet
     @Environment(\.calendarActive) private var calendarActive
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let availableMonths = CalendarModel.visibleMonths(
@@ -121,6 +122,10 @@ struct CalendarScrollView: View {
             .onEnded { value in
                 onPinch(value.magnification, target(at: value.startAnchor))
             })
+        .sensoryFeedback(.impact(weight: .light), trigger: inspection.liftTrigger) { _, _ in
+            canInspectDays && scenePhase == .active && inspection.isPinnedByLift
+                && inspection.target?.selection.year == report.selectedYear
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: presentation.rejectionTrigger)
         .onChange(of: presentation.rejectionTrigger) {
             AccessibilityNotification.Announcement(String(localized: .calendarMonthUnavailable))
@@ -161,7 +166,11 @@ struct CalendarScrollView: View {
                 onPresentationReady: onPresentationReady,
             )
         }
-        .overlay { CalendarInspectionHighlight(inspection: inspection).clipped() }
+        .overlay {
+            if canInspectDays {
+                CalendarInspectionHighlight(inspection: inspection).clipped()
+            }
+        }
         .modifier(CalendarInspectionTooltip(
             inspection: inspection,
             months: months,
