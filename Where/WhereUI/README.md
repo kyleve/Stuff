@@ -653,6 +653,7 @@ Calendar, Elsewhere, Locations cards and states, and the full Timeline use regul
 Timeline's pinned ribbon uses the same limit as its rows. Calendar measures its full-width content anchor outside the modifier to preserve zoom offsets.
 The Settings list and selected preference pages, Explore Features, onboarding, region editors, and license text also use these roots.
 Native preference pages keep their Form/List containers. License text and the region appearance editor use `WhereScreen`.
+The editor applies swatches directly to the draft. Only its card preview spreads the new ink from the measured stamp. The glyph headings reuse the arrival seal artwork without triggering an arrival, replay, or extra tilt observation.
 
 ### Using tokens
 

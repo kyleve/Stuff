@@ -12,6 +12,7 @@ struct RegionSummaryCard: View {
     /// cannot remain legible in the narrow half-column preview.
     enum RenderPurpose {
         case content
+        case appearancePreview
         case themeSpecimen
     }
 
@@ -27,6 +28,7 @@ struct RegionSummaryCard: View {
     var variant: WhereStylesheet.CardStyle.Variant = .regular
 
     var renderPurpose: RenderPurpose = .content
+    var previewInk: RegionInkChange?
 
     /// When `true`, the card's Liquid Glass reacts to touch with the system's
     /// interactive press (scale + illumination), so a tappable card feels
@@ -53,8 +55,7 @@ struct RegionSummaryCard: View {
 
     /// An explicit style to render instead of resolving the region's look from
     /// `\.regionStyles`. The region-customization screen passes the in-progress
-    /// draft appearance so the card previews a pick before it's saved; every
-    /// other caller leaves it `nil` and gets the resolved look.
+    /// draft appearance. The card designer also supplies its own override.
     var styleOverride: RegionStyle?
 
     /// Recorded fixes from the card's selected-year projection. Primary and
@@ -116,7 +117,11 @@ struct RegionSummaryCard: View {
     /// Paper artwork uses the original region color. Dark glass uses a pale
     /// derivative while interactive Liquid Glass illuminates nearby surfaces.
     private var securityPrintTint: Color {
-        card.paper == nil ? cardStyles.securityPrint.tint(style.tint) : style.tint
+        printTint(style.tint)
+    }
+
+    private func printTint(_ color: Color) -> Color {
+        card.paper == nil ? cardStyles.securityPrint.tint(color) : color
     }
 
     private var contentTint: Color {
@@ -189,6 +194,17 @@ struct RegionSummaryCard: View {
         )
     }
 
+    private func securityPrint(_ tint: Color) -> RegionCardSecurityPrint {
+        RegionCardSecurityPrint(
+            card: card,
+            cardStyles: cardStyles,
+            tint: tint,
+            symbol: style.symbol,
+            regionPaths: regionPaths,
+            showsRecordedPoints: showsRecordedPoints,
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: card.contentSpacing) {
             HStack(alignment: .top, spacing: stylesheet.spacing.large) {
@@ -203,7 +219,7 @@ struct RegionSummaryCard: View {
 
                 Spacer(minLength: 0)
 
-                if renderPurpose == .content {
+                if renderPurpose != .themeSpecimen {
                     EntryStamp(
                         title: regionDays.region.localizedName.uppercased(),
                         year: year,
@@ -213,6 +229,9 @@ struct RegionSummaryCard: View {
                         regionPath: regionPaths?.stamp ?? Path(),
                         regionShape: card.regionShape,
                     )
+                    .anchorPreference(key: RegionStampBounds.self, value: .bounds) { anchor in
+                        renderPurpose == .appearancePreview ? anchor : nil
+                    }
                 }
             }
 
@@ -254,17 +273,21 @@ struct RegionSummaryCard: View {
         .animation(dayCount.animation, value: estimatedDays)
         .padding(card.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RegionCardSecurityPrint(
-                card: card,
-                cardStyles: cardStyles,
-                tint: securityPrintTint,
-                symbol: style.symbol,
-                regionPaths: regionPaths,
-                showsRecordedPoints: showsRecordedPoints,
-            )
+        .backgroundPreferenceValue(RegionStampBounds.self) { stamp in
+            if renderPurpose == .appearancePreview, let stamp,
+               let regionPaths, !regionPaths.stamp.isEmpty, !regionPaths.watermark.isEmpty
+            {
+                RegionInkReveal(
+                    stamp: stamp,
+                    change: previewInk,
+                    previous: previewInk.map { printTint($0.from.color) },
+                    current: securityPrintTint,
+                    draw: securityPrint,
+                )
+            } else {
+                securityPrint(securityPrintTint)
+            }
         }
-
         .modifier(RegionCardSurface(
             card: card,
             glassTintOpacity: cardStyles.glassTintOpacity,
