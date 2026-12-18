@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="666" viewBox="0 0 720 666" role="img" aria-labelledby="title desc">
+  <title id="title">Two files return while you stay in file four</title>
+  <desc id="desc">Seven files. Three are reviewed, one skipped and three remain. After a push files two and three return. Diamonds mark both. Two files stay reviewed and five remain. The blue pin stays in file four.</desc>
+  <style>
+    text { font: 23px Arial, sans-serif; fill: #203741 }
+    .heading { font: bold 30px Georgia, serif }
+    .file { font: bold 28px Arial, sans-serif }
+    .sub { fill: #475e6a }
+    .reviewed { fill: #12806d }
+    .remaining { fill: #cbd4dc }
+    .changed { fill: #ffcf73 }
+  </style>
+  <defs>
+    <pattern id="skip" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#e3e7ed"/>
+      <path d="M-3 3L3 -3 M0 12L12 0 M9 15L15 9" stroke="#637185" stroke-width="5"/>
+    </pattern>
+    <path id="tick" d="M-6 0L-2 4L6 -4" fill="none" stroke="white" stroke-width="3"/>
+    <path id="diamond" d="M0 -7L7 0L0 7L-7 0Z" fill="#714000"/>
+    <!-- The seven files share 600 units of width. Six gaps separate files. -->
+    <g id="common">
+      <rect x="18" y="0" width="684" height="193" rx="20" fill="white" stroke="#ccd7de"/>
+      <text class="file" x="360" y="44" text-anchor="middle">RetryPolicy.swift</text>
+      <text class="sub" x="360" y="78" text-anchor="middle">File 4 of 7 · Change 2 of 4</text>
+      <g transform="translate(0 110)">
+        <rect x="42" width="72" height="18" rx="3" class="reviewed"/>
+        <rect x="288" y="-4" width="180" height="26" rx="3" class="remaining"/>
+        <rect x="474" width="60" height="18" rx="3" class="reviewed"/>
+        <rect x="540" width="96" height="18" rx="3" class="remaining"/>
+        <rect x="642" width="36" height="18" rx="3" class="remaining"/>
+        <use href="#tick" x="78" y="9"/>
+        <use href="#tick" x="504" y="9"/>
+        <path d="M355.5 -14V31" stroke="white" stroke-width="10"/>
+        <path d="M355.5 -14V31" stroke="#075ec8" stroke-width="5"/>
+        <circle cx="355.5" cy="-13" r="7" fill="#075ec8" stroke="white" stroke-width="2"/>
+      </g>
+      <rect x="102" y="154" width="23" height="15" rx="2" class="reviewed"/>
+      <use href="#tick" x="113" y="161"/>
+      <rect x="276" y="154" width="23" height="15" rx="2" fill="url(#skip)"/>
+      <rect x="438" y="154" width="23" height="15" rx="2" class="remaining"/>
+    </g>
+  </defs>
+  <rect width="720" height="666" rx="16" fill="#f1f5f7"/>
+  <text x="24" y="43" class="heading">Before the push</text>
+  <text x="696" y="42" class="sub" text-anchor="end">Counting files</text>
+  <g transform="translate(0 62)">
+    <use href="#common"/>
+    <rect x="120" y="110" width="108" rx="3" height="18" class="reviewed"/>
+    <use href="#tick" x="174" y="119"/>
+    <rect x="234" y="110" width="48" height="18" rx="3" fill="url(#skip)"/>
+    <text x="134" y="170">3 reviewed</text>
+    <text x="308" y="170">1 skipped</text>
+    <text x="470" y="170">3 remaining</text>
+  </g>
+  <text x="24" y="307" class="heading">After you refresh</text>
+  <g transform="translate(0 326)">
+    <use href="#common"/>
+    <rect x="120" y="110" width="108" rx="3" height="18" class="changed"/>
+    <rect x="234" y="110" width="48" height="18" rx="3" class="changed"/>
+    <use href="#diamond" x="174" y="119"/>
+    <use href="#diamond" x="258" y="119"/>
+    <text x="134" y="170">2 reviewed</text>
+    <text x="308" y="170">0 skipped</text>
+    <text x="470" y="170">5 remaining</text>
+  </g>
+  <rect x="27" y="551" width="28" height="20" rx="3" class="changed"/>
+  <use href="#diamond" x="41" y="561"/>
+  <text x="70" y="569">Two of the five remaining files came back.</text>
+  <text x="70" y="601">One was reviewed. One was a skipped snapshot.</text>
+  <path d="M41 626V646" stroke="#075ec8" stroke-width="5"/>
+  <circle cx="41" cy="625" r="6" fill="#075ec8"/>
+  <text x="70" y="643">The pin still shows your place within file four.</text>
+</svg>

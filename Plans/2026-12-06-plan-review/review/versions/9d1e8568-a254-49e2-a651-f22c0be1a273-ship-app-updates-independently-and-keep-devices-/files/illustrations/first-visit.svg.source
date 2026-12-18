@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 996 424" width="996" height="424" role="img" aria-labelledby="title desc">
+<title id="title">Time to read the first change in PR 696</title>
+<desc id="desc">Local HTTPS medians for three visits per case on the mini. A new review with existing history and a prepared review both open faster. A fresh repository still needs its initial download.</desc>
+<rect width="996" height="424" fill="#f8fafc"/>
+<g font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">
+<text x="32" y="46" font-size="28" font-weight="650" fill="#152b40" text-anchor="start">How long until you can read the first change?</text>
+<text x="32" y="78" font-size="17" font-weight="400" fill="#536781" text-anchor="start">Same five files in PR #696. Median of three visits per case over local HTTPS on the mini.</text>
+<path d="M300.0 135v211" stroke="#ccd6df"/>
+<text x="300.0" y="121" font-size="15" font-weight="500" fill="#536781" text-anchor="middle">10 ms</text>
+<path d="M436.0 135v211" stroke="#ccd6df"/>
+<text x="436.0" y="121" font-size="15" font-weight="500" fill="#536781" text-anchor="middle">100 ms</text>
+<path d="M572.0 135v211" stroke="#ccd6df"/>
+<text x="572.0" y="121" font-size="15" font-weight="500" fill="#536781" text-anchor="middle">1 s</text>
+<path d="M708.0 135v211" stroke="#ccd6df"/>
+<text x="708.0" y="121" font-size="15" font-weight="500" fill="#536781" text-anchor="middle">10 s</text>
+<text x="844" y="121" font-size="16" font-weight="650" fill="#536781" text-anchor="end">Before</text>
+<text x="956" y="121" font-size="16" font-weight="650" fill="#08765a" text-anchor="end">After</text>
+<text x="32" y="165" font-size="17" font-weight="620" fill="#152b40" text-anchor="start">Another PR in the stack</text>
+<text x="32" y="188" font-size="15" font-weight="400" fill="#536781" text-anchor="start">Git history is already here</text>
+<path d="M583.61 160L455.76 172" stroke="#9aabb8" stroke-width="3"/>
+<circle cx="583.61" cy="160" r="7" fill="#536781"/><circle cx="455.76" cy="172" r="8" stroke="#f8fafc" stroke-width="2" fill="#08765a"/>
+<text x="844" y="172" font-size="19" font-weight="550" fill="#536781" text-anchor="end">1.22 s</text>
+<text x="956" y="172" font-size="19" font-weight="700" fill="#08765a" text-anchor="end">140 ms</text>
+<text x="32" y="241" font-size="17" font-weight="620" fill="#152b40" text-anchor="start">Ready in the background</text>
+<text x="32" y="264" font-size="15" font-weight="400" fill="#536781" text-anchor="start">Discovery reached this PR</text>
+<path d="M402.31 236L299.41 248" stroke="#9aabb8" stroke-width="3"/>
+<circle cx="402.31" cy="236" r="7" fill="#536781"/><circle cx="299.41" cy="248" r="8" stroke="#f8fafc" stroke-width="2" fill="#08765a"/>
+<text x="844" y="248" font-size="19" font-weight="550" fill="#536781" text-anchor="end">56.5 ms</text>
+<text x="956" y="248" font-size="19" font-weight="700" fill="#08765a" text-anchor="end">9.9 ms</text>
+<text x="32" y="317" font-size="17" font-weight="620" fill="#152b40" text-anchor="start">Empty review store</text>
+<text x="32" y="340" font-size="15" font-weight="400" fill="#536781" text-anchor="start">Includes the first download</text>
+<path d="M677.46 312L677.5 324" stroke="#9aabb8" stroke-width="3"/>
+<circle cx="677.46" cy="312" r="7" fill="#536781"/><circle cx="677.5" cy="324" r="8" stroke="#f8fafc" stroke-width="2" fill="#08765a"/>
+<text x="844" y="324" font-size="19" font-weight="550" fill="#536781" text-anchor="end">5.96 s</text>
+<text x="956" y="324" font-size="19" font-weight="700" fill="#08765a" text-anchor="end">5.97 s</text>
+<path d="M32 360H964" stroke="#ced8e0"/>
+<text x="32" y="387" font-size="16" font-weight="400" fill="#152b40" text-anchor="start">Farther left is faster. Each grid step is 10×. Timing ends when the first text patch arrives.</text>
+<text x="32" y="409" font-size="14" font-weight="400" fill="#536781" text-anchor="start">Both versions use build 0012. These timings exclude Tailscale, app rendering and work already done in the background.</text>
+</g></svg>

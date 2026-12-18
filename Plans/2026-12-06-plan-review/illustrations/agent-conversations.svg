@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="458" viewBox="0 0 1040 458" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to use the planning conversation</title>
+  <desc id="desc">Ask now forks the saved history, looks up the code and adds an open reply to the plan. Only an approved batch resumes the original conversation and may edit the plan.</desc>
+  <style>
+    text { font: 20px Arial, sans-serif; fill: #203444 }
+    .title { font-size: 29px; font-weight: bold }
+    .label { font-weight: bold }
+    .small { font-size: 17px }
+  </style>
+  <rect width="1040" height="458" rx="18" fill="#f5f7fa"/>
+  <text class="title" x="34" y="48">Ask while the planning conversation keeps working</text>
+  <rect x="34" y="84" width="252" height="298" rx="15" fill="#e2e9f3"/>
+  <text class="label" x="54" y="124">Original conversation</text>
+  <text x="54" y="167">Why we keep the old</text><text x="54" y="194">guide during updates</text>
+  <text class="small" x="54" y="333">The original can keep</text><text class="small" x="54" y="356">working during a question.</text>
+  <rect x="348" y="84" width="304" height="126" rx="15" fill="#d8eee9"/>
+  <text class="label" x="368" y="119">Ask now</text><text x="368" y="152">Fork the saved history.</text><text x="368" y="180">Read the download code.</text>
+  <rect x="714" y="84" width="292" height="126" rx="15" fill="#d8eee9"/>
+  <text class="label" x="734" y="119">Reply in the plan</text><text x="734" y="152">“Both copies stay on disk</text><text x="734" y="180">until verification succeeds.”</text>
+  <rect x="714" y="256" width="292" height="126" rx="15" fill="#f7e7ca"/>
+  <text class="label" x="734" y="291">Request a batch</text><text x="734" y="324">“Please document the</text><text x="734" y="352">extra space we need.”</text>
+  <rect x="348" y="256" width="304" height="126" rx="15" fill="#f7e7ca"/>
+  <text class="label" x="368" y="291">Return to the original</text><text x="368" y="324">Resume it when available</text><text x="368" y="352">or paste into the open chat.</text>
+  <path d="M296 147h40m-10-9 10 9-10 9 M662 147h40m-10-9 10 9-10 9 M704 319h-40m10-9-10 9 10 9 M338 319h-40m10-9-10 9 10 9" fill="none" stroke="#374f60" stroke-width="3"/>
+  <text class="small" x="34" y="426">Illustrative review. The reply leaves the thread open. You decide whether to request an edit, publish or resolve.</text>
+</svg>
