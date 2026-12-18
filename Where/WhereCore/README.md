@@ -77,6 +77,24 @@ one it belongs to rather than to a god-object:
   Settings region picker. Recording identity and synced status are split into
   installation profiles, append-only removal tombstones and target-owned advisory check-ins.
   The profile holds the hardware model identifier and optional nickname. Recording consent stays local.
+- **Record compatibility**. Callers keep using `WhereStore`. Treat
+  `StoreRecordCompatibilityError.requiresUpdate` as an unsupported data version,
+  even when the requested value looks absent. Invalid metadata and an unchecked
+  write set have distinct errors. Each `StoreRecord` has an optional
+  `minimumDataVersion`. Existing unmarked rows mean v6. Reading never backfills
+  them. A write retains at least the original minimum and the version required
+  by its content (v6 for today's shapes). A new shape that cannot be interpreted
+  as v6 must carry its own requirement before it can be distributed.
+  [CheckedRecordContext](Sources/Persistence/CheckedRecordContext.swift) checks the generation
+  graph first. Before a filtered lookup it looks for unsupported rows across the
+  relevant family, even outside the requested dates or IDs. Device removals and
+  profiles apply across generations. A failed check invalidates the entire
+  operation, including pending edits made before a caught nested failure.
+  Only the outer `perform` commits. A change in durable history between opening
+  the context and checking the write set aborts the save. Another process can
+  still commit **after** that check and lose a newer edit. See the
+  [release blocker](../../Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#progress-and-resume-point).
+  The launch and account checks remain in force.
 - **`CloudKitImportReadiness`** starts before a mirrored store opens and
   matches imports and exports to SwiftData’s store identifier. Setup and
   recording discovery share the first successful import. A timeout or a

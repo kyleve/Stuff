@@ -24,6 +24,19 @@ extension SwiftDataStoreTests {
         let registered = SwiftDataStore.inspectorModelTypes.map(ObjectIdentifier.init)
         #expect(Set(registered) == Set(records.map { ObjectIdentifier(type(of: $0)) }))
 
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        func checkPredicate<Record: StoreRecord>(_ record: Record) throws {
+            let context = ModelContext(container)
+            context.insert(record)
+            let descriptor = FetchDescriptor<Record>(predicate: Record.unsupportedRows)
+            for raw: Int? in [nil, 6, 0, -1, 7, Int.max] {
+                record.minimumDataVersion = raw
+                try context.save()
+                let hits = try ModelContext(container).fetch(descriptor)
+                #expect(hits.count == (raw == nil || raw == 6 ? 0 : 1))
+            }
+        }
+
         for record in records {
             #expect(record.minimumDataVersion == nil)
             #expect(try record.checkedMinimum().rawValue == 6)
@@ -41,6 +54,7 @@ extension SwiftDataStoreTests {
                     try record.checkedMinimum()
                 }
             }
+            try checkPredicate(record)
         }
     }
 
@@ -74,7 +88,224 @@ extension SwiftDataStoreTests {
             ], changedBy: author)
         }
         let updated = try #require(ModelContext(container).fetch(rows).first)
+        #expect(updated.minimumDataVersion == 6)
         #expect(updated.orderIndex == 1)
         #expect(updated.changedByDeviceID == author.rawValue)
+    }
+
+    private var futureRecord: StoreRecordCompatibilityError {
+        .requiresUpdate(.init(rawValue: 7))
+    }
+
+    @Test func staleRegionDraftCannotDeleteAnUnseenNewerRow() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let author = WhereCoreTestSupport.authorID
+        let original = RegionAppearance(color: .indigo, emoji: "🚕", symbolName: .starFill)
+        let edited = RegionAppearance(color: .orange, emoji: "🚕", symbolName: .starFill)
+        try await store.perform {
+            try await store.setPrimaryRegions([
+                .init(region: .newYork, appearance: original, order: 0),
+            ], changedBy: author)
+        }
+        let draft = try await store.persistedPrimaryRegions()
+        let selection = try #require(draft.first)
+        let sibling = ModelContext(container)
+        let france = SDTrackedRegion(
+            regionID: Region.france.rawValue,
+            generationID: .initial,
+            changedBy: author,
+        )
+        france.minimumDataVersion = 7
+        sibling.insert(france)
+        try sibling.save()
+        await #expect(throws: futureRecord) { try await store.hasSavedPrimaryRegions() }
+        await #expect(throws: futureRecord) { try await store.persistedPrimaryRegions() }
+        await #expect(throws: futureRecord) {
+            try await store.perform {
+                try await store.setPrimaryRegions([
+                    .init(region: selection.region, appearance: edited, order: 0),
+                ], changedBy: author)
+            }
+        }
+        let rows = try ModelContext(container).fetch(FetchDescriptor<SDTrackedRegion>())
+        #expect(rows.count == 2)
+        let saved = try #require(rows.first { $0.regionID == Region.newYork.rawValue })
+        #expect(saved.minimumDataVersion == 6)
+        #expect(saved.appearanceValue == original)
+        #expect(rows.first { $0.regionID == Region.france.rawValue }?.minimumDataVersion == 7)
+    }
+
+    @Test func filteredReadsAndCaughtNestedFailuresCannotHideNewerData() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let sibling = ModelContext(container)
+        let row = SDManualDay()
+        // An unrecognized shape may no longer populate the field used by the date predicate.
+        row.minimumDataVersion = 7
+        sibling.insert(row)
+        try sibling.save()
+        let date = CalendarDay(year: 2026, month: 12, day: 18)
+        await #expect(throws: futureRecord) { try await store.manualDays(in: date ... date) }
+        await #expect(throws: futureRecord) {
+            try await store.perform {
+                try await store.addBackupImportReceipt(
+                    id: UUID(),
+                    installationID: WhereCoreTestSupport.authorID,
+                )
+                do {
+                    try await store.perform { try await store.clearManualDay(date) }
+                    Issue.record("The nested write should have rejected the newer day")
+                } catch let error as StoreRecordCompatibilityError {
+                    #expect(error == futureRecord)
+                }
+            }
+        }
+        let check = ModelContext(container)
+        #expect(try check.fetch(FetchDescriptor<SDBackupImportReceipt>()).isEmpty)
+        #expect(try check.fetch(FetchDescriptor<SDManualDay>()).first?.minimumDataVersion == 7)
+    }
+
+    @Test func supersededRowsStayInertButRemovalsApplyAcrossGenerations() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        _ = try await store.perform {
+            try await store.rotateDataGeneration(
+                reason: .accountReset,
+                changedBy: WhereCoreTestSupport.authorID,
+                at: .now,
+            )
+        }
+        let other = ModelContext(container)
+        let old = SDManualDay()
+        old.minimumDataVersion = 7
+        other.insert(old)
+        let removal = SDRecordingDeviceRemoval()
+        removal.generationID = WhereDataGenerationID.initial.rawValue
+        removal.minimumDataVersion = 7
+        other.insert(removal)
+        try other.save()
+        #expect(try await store.allManualDays().isEmpty)
+        await #expect(throws: futureRecord) { try await store.recordingDeviceRemovals() }
+    }
+
+    @Test func incompatibleEvidenceCannotBeReadOverwrittenOrDeleted() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let sibling = ModelContext(container)
+        let id = UUID()
+        let row = SDEvidence()
+        row.id = id
+        row.blob = Data([1])
+        row.minimumDataVersion = 7
+        sibling.insert(row)
+        try sibling.save()
+        await #expect(throws: futureRecord) { try await store.evidenceBlob(for: id) }
+        await #expect(throws: futureRecord) {
+            try await store.perform { try await store.write(blob: Data([2]), for: id) }
+        }
+        await #expect(throws: futureRecord) {
+            try await store.perform { try await store.delete(for: id) }
+        }
+        let fresh = ModelContext(container)
+        let saved = try #require(fresh.fetch(FetchDescriptor<SDEvidence>()).first)
+        #expect(saved.blob == Data([1]))
+        #expect(saved.minimumDataVersion == 7)
+    }
+
+    @Test func caughtNestedErrorCannotCommitEarlierDeletes() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let author = WhereCoreTestSupport.authorID
+        let saved = PrimaryRegion(region: .newYork, appearance: nil, order: 0)
+        try await store.perform { try await store.setPrimaryRegions([saved], changedBy: author) }
+        await #expect(throws: ActionAttributionError.missingAuthor) {
+            try await store.perform {
+                do {
+                    try await store.perform {
+                        try await store.setPrimaryRegions([], changedBy: author)
+                        try await store.setPrimaryRegions([saved])
+                    }
+                    Issue.record("An unattributed region must be rejected")
+                } catch ActionAttributionError.missingAuthor {
+                    // The caller handled the failure after a successful deletion.
+                }
+            }
+        }
+        #expect(try await store.trackedRegions() == [.newYork])
+    }
+
+    @Test func futureCommitBeforeSave() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let author = WhereCoreTestSupport.authorID
+        await #expect(throws: WhereStoreReadConflictError.changedDuringTransaction) {
+            try await store.perform {
+                try await store.addBackupImportReceipt(id: UUID(), installationID: author)
+                let other = ModelContext(container)
+                let row = SDBackupImportReceipt()
+                row.minimumDataVersion = 7
+                other.insert(row)
+                try other.save()
+            }
+        }
+        let rows = try ModelContext(container).fetch(FetchDescriptor<SDBackupImportReceipt>())
+        #expect(rows.map(\.minimumDataVersion) == [7])
+        await #expect(throws: futureRecord) {
+            try await store.backupImportReceipt(id: UUID(), installationID: author)
+        }
+    }
+
+    @Test func futureGenerationAndInvalidReceiptFailBeforeDecoding() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let sibling = ModelContext(container)
+        let receipt = SDBackupImportReceipt()
+        receipt.minimumDataVersion = 0
+        sibling.insert(receipt)
+        try sibling.save()
+        await #expect(throws: StoreRecordCompatibilityError.invalidMinimum) {
+            try await store.backupImportReceipt(
+                id: UUID(),
+                installationID: WhereCoreTestSupport.authorID,
+            )
+        }
+        let future = SDWhereDataGeneration()
+        future.minimumDataVersion = 7
+        sibling.insert(future)
+        try sibling.save()
+        await #expect(throws: futureRecord) { try await store.dataGeneration() }
+        await #expect(throws: futureRecord) {
+            try await store.perform { try await store.allManualDays() }
+        }
+    }
+
+    @Test func rotationCannotClearFutureNickname() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let sibling = ModelContext(container)
+        let profile = SDRecordingDeviceProfile()
+        profile.nickname = "Original"
+        profile.minimumDataVersion = 7
+        sibling.insert(profile)
+        sibling.insert(SDTrackedRegion(
+            regionID: Region.newYork.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        try sibling.save()
+        await #expect(throws: futureRecord) {
+            try await store.perform {
+                try await store.rotateDataGeneration(
+                    reason: .accountReset,
+                    changedBy: WhereCoreTestSupport.authorID,
+                    at: .now,
+                )
+            }
+        }
+        let raw = ModelContext(container)
+        #expect(try raw.fetch(FetchDescriptor<SDRecordingDeviceProfile>()).first?
+            .nickname == "Original")
+        #expect(try raw.fetch(FetchDescriptor<SDTrackedRegion>()).count == 1)
+        #expect(try raw.fetch(FetchDescriptor<SDWhereDataGeneration>()).isEmpty)
     }
 }

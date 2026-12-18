@@ -850,6 +850,33 @@ struct SwiftDataStoreTests {
         #expect(try await store.allSamples() == [pending])
     }
 
+    @Test func newerDuplicateRejectsTheWholeEditWithoutNotifying() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let author = WhereCoreTestSupport.authorID
+        let sibling = ModelContext(store.modelContainer)
+        for version in [6, 7] {
+            let region = SDTrackedRegion(
+                regionID: Region.newYork.rawValue,
+                generationID: .initial,
+                changedBy: author,
+            )
+            region.minimumDataVersion = version
+            sibling.insert(region)
+        }
+        try sibling.save()
+        let stream = store.changes()
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await store.perform {
+                try await store.setPrimaryRegions([
+                    PrimaryRegion(region: .newYork, appearance: nil, order: 0),
+                ], changedBy: author)
+            }
+        }
+        let raw = try ModelContext(store.modelContainer).fetch(FetchDescriptor<SDTrackedRegion>())
+        #expect(raw.compactMap(\.minimumDataVersion).sorted() == [6, 7])
+        #expect(await !firstPing(stream, within: .milliseconds(200)))
+    }
+
     @Test func rolledBackWriteDoesNotPingChanges() async throws {
         let store = try SwiftDataStore.inMemory()
         let stream = store.changes()

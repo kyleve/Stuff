@@ -384,13 +384,11 @@ private enum GenerationScopedFetch {
 /// missing mandatory state; readers `compactMap` and log a fault rather than
 /// crashing on partial data.
 ///
-/// ## Context strategy: main is read-only, writes use a per-`perform` peer
+/// ## Context strategy
 ///
-/// The actor's auto-generated `modelContext` (the "main" context) is
-/// treated as **read-only**: every reader (`samples(in:)`,
-/// `evidence(in:)`, ...) called outside a `perform { ... }` block
-/// observes it, and any future SwiftUI `@Query` wired to the store
-/// would observe it too.
+/// Standalone reads use a fresh checked context so an object registered before an
+/// import cannot conceal a newer requirement. Snapshots and transactions share
+/// their own context for the lifetime of the operation.
 ///
 /// Every outermost `perform` call spins up a fresh peer
 /// `ModelContext(modelContainer)` and stashes it in `activeTransaction`
@@ -401,11 +399,8 @@ private enum GenerationScopedFetch {
 /// *inside* a `perform` also use the peer, so writes-within-the
 /// transaction are visible to subsequent reads in the same block.
 ///
-/// On outermost success the peer is `save()`d — that flushes the
-/// batched writes to the persistent store, and the main context
-/// picks the changes up on its next fetch. On outermost throw the
-/// peer is discarded without saving, so a partial transaction
-/// cleanly rolls back. Nested `perform` calls reuse the in-flight
+/// Outermost success commits once. An error discards the peer.
+/// Nested `perform` calls reuse the in-flight
 /// peer so they coalesce into a single transaction.
 ///
 /// ### Reentrancy & serialization
@@ -703,16 +698,13 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     private struct ActiveTransaction {
-        let context: ModelContext
+        let context: CheckedRecordContext
         var generation: WhereDataGeneration.Resolution
-        /// The earliest snapshot read in this transaction determines which
-        /// external commits may invalidate the pending evidence-based writes.
-        var snapshotHistoryTransactionID: Int64?
         var writesAttributedAction = false
     }
 
     private struct ActiveSnapshot {
-        let context: ModelContext
+        let context: CheckedRecordContext
         let generation: WhereDataGeneration
     }
 
@@ -796,7 +788,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     ) async throws -> T {
         let storeID = ObjectIdentifier(self)
         if Self.activeTransactionStores.contains(storeID) {
-            try pinMutationHistory()
             return try await block()
         }
         if Self.activeSnapshotStores.contains(storeID) {
@@ -804,7 +795,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         }
 
         return try await withExclusiveStoreOperation {
-            let peer = ModelContext(modelContainer)
+            let peer = try CheckedRecordContext(modelContainer, purpose: .snapshot)
             // A persistent-store transaction becomes fetch-visible atomically with
             // its history row, but SwiftData may signal the observer later.
             // Bracket every table fetch with the
@@ -813,7 +804,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             // changes and the assembled value is rejected. Our own `perform`s are
             // held behind `withExclusiveStoreOperation`, so a crossing commit can
             // only come from another process or CloudKit.
-            let startingHistoryTransactionID = try Self.latestHistoryTransactionID(in: peer)
             let generation = try Self.resolvedDataGeneration(in: peer)
             activeSnapshot = ActiveSnapshot(context: peer, generation: generation)
             defer { activeSnapshot = nil }
@@ -822,28 +812,15 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             ) {
                 try await block()
             }
-            guard try Self.latestHistoryTransactionID(in: peer)
-                == startingHistoryTransactionID
-            else {
-                throw RecordingPersistenceError.dataGenerationChanged
-            }
-            let current = try Self.resolvedDataGeneration(in: ModelContext(modelContainer))
-            guard current.id == generation.id else {
+            let current = try Self.resolvedDataGeneration(in: CheckedRecordContext(
+                modelContainer,
+                purpose: .read,
+            ))
+            guard current.id == generation.id, try !peer.historyChanged() else {
                 throw RecordingPersistenceError.dataGenerationChanged
             }
             return result
         }
-    }
-
-    /// The durable store generation used to bracket a multi-table read. History
-    /// is committed in the same transaction as the rows it describes, so it
-    /// cannot lag change observation.
-    private static func latestHistoryTransactionID(in context: ModelContext) throws -> Int64 {
-        var descriptor = HistoryDescriptor<DefaultHistoryTransaction>(
-            sortBy: [SortDescriptor(\.transactionIdentifier, order: .reverse)],
-        )
-        descriptor.fetchLimit = 1
-        return try context.fetchHistory(descriptor).first?.transactionIdentifier ?? .min
     }
 
     #if DEBUG
@@ -908,19 +885,27 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             {
                 throw RecordingPersistenceError.dataGenerationChanged
             }
-            return try await block()
+            do {
+                return try await block()
+            } catch {
+                // A nested write may have staged changes before failing. Its caller can
+                // handle the error, but the shared context can no longer commit safely.
+                mutationContext().reject(error)
+                throw error
+            }
         }
         // Outermost call: serialize against any other in-flight transaction so
         // overlapping top-level writers can't clobber `activeTransaction` through
         // actor reentrancy.
         return try await withExclusiveStoreOperation {
-            let peer = ModelContext(modelContainer)
-            peer.author = localTransactionAuthor
+            let peer = try CheckedRecordContext(
+                modelContainer,
+                purpose: .transaction(author: localTransactionAuthor),
+            )
             let generation = try Self.resolvedDataGenerationResolution(in: peer)
             activeTransaction = ActiveTransaction(
                 context: peer,
                 generation: generation,
-                snapshotHistoryTransactionID: nil,
             )
             defer { activeTransaction = nil }
             if let expectedDataGenerationID,
@@ -940,27 +925,21 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                 ) {
                     try await block()
                 }
-                // Outermost success: save the peer, which propagates the batched
-                // writes to the persistent store. The main `modelContext` picks the
-                // changes up on its next fetch. A throw before here (from the block
-                // or the save) skips the save, so the peer is discarded without
-                // reaching the persistent store — a clean rollback of the entire
-                // transaction — while the enclosing scopes still clear the active
-                // state and release the gate.
-                // readSnapshot inside a mutation uses this peer, but still
-                // needs its evidence protected from same-generation CloudKit
-                // or sibling-process commits. Keep this check and save adjacent
-                // with no suspension so a conflicting read discards every write.
-                if let startingHistoryTransactionID = activeTransaction?
-                    .snapshotHistoryTransactionID,
-                   try Self.latestHistoryTransactionID(in: peer) != startingHistoryTransactionID
-                {
-                    throw WhereStoreReadConflictError.changedDuringTransaction
-                }
                 if activeTransaction?.writesAttributedAction == true {
                     try Task.checkCancellation()
                 }
-                try peer.save()
+                do {
+                    try peer.save()
+                } catch WhereStoreReadConflictError.changedDuringTransaction {
+                    // Preserve the reset-specific recovery path for a losing generation.
+                    let current = try Self.resolvedDataGeneration(
+                        in: CheckedRecordContext(modelContainer, purpose: .read),
+                    )
+                    guard current.id == generation.current.id else {
+                        throw RecordingPersistenceError.dataGenerationChanged
+                    }
+                    throw WhereStoreReadConflictError.changedDuringTransaction
+                }
                 // The persistent store can import a CloudKit reset while this
                 // asynchronous transaction body is suspended. Saving old-generation
                 // rows is harmless (they are inert), but reporting success would
@@ -972,8 +951,12 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                         "A store transaction must retain its data generation through save.",
                     )
                 }
-                let currentGeneration = try Self
-                    .resolvedDataGeneration(in: ModelContext(modelContainer))
+                // Only the generation from this single fetch matters now. An unrelated
+                // writer crossing the fetch must not turn a committed save into a
+                // changedDuringTransaction error, which tells callers we rolled back.
+                let currentGeneration = try Self.resolvedDataGeneration(
+                    in: CheckedRecordContext(modelContainer, purpose: .snapshot),
+                )
                 guard currentGeneration.id == committedGenerationID else {
                     throw RecordingPersistenceError.dataGenerationChanged
                 }
@@ -1002,7 +985,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     /// them outside is a programmer error and traps so the broken
     /// contract surfaces immediately instead of silently no-op'ing
     /// the save.
-    private func mutationContext() -> ModelContext {
+    private func mutationContext() -> CheckedRecordContext {
         guard let context = activeTransaction?.context else {
             preconditionFailure(
                 "SwiftDataStore mutations must be called inside store.perform { ... }",
@@ -1014,8 +997,8 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     /// The context read methods fetch from. Inside `perform`, reads
     /// use the in-flight peer so writes-within-the-transaction are
     /// visible to subsequent reads in the same block. Outside, reads
-    /// observe the main `modelContext` (committed state only).
-    private func readContext() -> ModelContext {
+    /// use a new context to see the latest committed requirements.
+    private func readContext() throws -> CheckedRecordContext {
         let storeID = ObjectIdentifier(self)
         if Self.activeTransactionStores.contains(storeID) {
             guard let context = activeTransaction?.context else {
@@ -1029,7 +1012,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             }
             return context
         }
-        return modelContext
+        return try CheckedRecordContext(modelContainer, purpose: .read)
     }
 
     public func dataGeneration() async throws -> WhereDataGeneration {
@@ -1116,6 +1099,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                 "A complete generation join must resolve to its new persisted node.",
             )
         }
+        context.selectGeneration(next.id)
         activeTransaction?.generation = nextResolution
         return next
     }
@@ -1188,7 +1172,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         }
     }
 
-    private static func dataGenerationHistory(in context: ModelContext) throws
+    private static func dataGenerationHistory(in context: CheckedRecordContext) throws
         -> [WhereDataGeneration]
     {
         var descriptor = FetchDescriptor<SDWhereDataGeneration>(
@@ -1222,12 +1206,14 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     private static func resolvedDataGenerationResolution(
-        in context: ModelContext,
+        in context: CheckedRecordContext,
     ) throws -> WhereDataGeneration.Resolution {
-        try WhereDataGeneration.resolve(in: dataGenerationHistory(in: context))
+        let resolution = try WhereDataGeneration.resolve(in: dataGenerationHistory(in: context))
+        context.selectGeneration(resolution.current.id)
+        return resolution
     }
 
-    private static func resolvedDataGeneration(in context: ModelContext) throws
+    private static func resolvedDataGeneration(in context: CheckedRecordContext) throws
         -> WhereDataGeneration
     {
         try resolvedDataGenerationResolution(in: context).current
@@ -1236,21 +1222,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     /// Protect both the decision that selected the author and cancellation before commit.
     private func beginAttributedAction() throws {
         try Task.checkCancellation()
-        try pinMutationHistory()
         activeTransaction?.writesAttributedAction = true
-    }
-
-    /// Remember which commits were visible when this transaction first relied on a read.
-    /// For example, another writer can insert the same correction ID with a different
-    /// author after our lookup. The pre-save check then rejects our stale write.
-    private func pinMutationHistory() throws {
-        guard let transaction = activeTransaction else {
-            preconditionFailure("Reading mutation history requires an active transaction.")
-        }
-        if transaction.snapshotHistoryTransactionID == nil {
-            activeTransaction?.snapshotHistoryTransactionID = try Self
-                .latestHistoryTransactionID(in: transaction.context)
-        }
     }
 
     private func mutationGenerationID() -> WhereDataGenerationID {
@@ -1260,7 +1232,9 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         return activeTransaction.generation.current.id
     }
 
-    private func readGenerationID(in context: ModelContext) throws -> WhereDataGenerationID {
+    private func readGenerationID(in context: CheckedRecordContext) throws
+        -> WhereDataGenerationID
+    {
         if Self.activeTransactionStores.contains(ObjectIdentifier(self)), let activeTransaction {
             return activeTransaction.generation.current.id
         }
@@ -1271,7 +1245,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     private static func deleteRows(
-        in context: ModelContext,
+        in context: CheckedRecordContext,
         belongingTo generationID: WhereDataGenerationID,
     ) throws {
         for record in try context.fetch(GenerationScopedFetch.sampleAttributions(
@@ -1323,9 +1297,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
 
     public func add(sample: LocationSample) async throws {
         try sample.validateRecordingOrigin()
-        if sample.source.isGPS {
-            try pinMutationHistory()
-        } else {
+        if !sample.source.isGPS {
             try beginAttributedAction()
         }
         let context = mutationContext()
@@ -1379,7 +1351,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func samples(in interval: DateInterval) async throws -> [LocationSample] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.samples(
             belongingTo: generationID,
@@ -1401,7 +1373,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func allSamples() async throws -> [LocationSample] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.samples(
             belongingTo: generationID,
@@ -1447,7 +1419,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func allSampleAttributionRevisions() async throws -> [SampleAttributionRevision] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let records = try context
             .fetch(GenerationScopedFetch.sampleAttributions(belongingTo: generationID))
@@ -1531,7 +1503,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func recordingDeviceProfiles() async throws -> [RecordingDeviceProfile] {
-        let context = readContext()
+        let context = try readContext()
         var descriptor = FetchDescriptor<SDRecordingDeviceProfile>(
             sortBy: [SortDescriptor(\.registeredAt)],
         )
@@ -1567,7 +1539,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         guard profile.hasValidHardwareModelIdentifier else {
             throw RecordingPersistenceError.invalidHardwareModelIdentifier
         }
-        try pinMutationHistory()
         let context = mutationContext()
         let id = profile.id.rawValue
         let existing = try context.fetch(
@@ -1614,7 +1585,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func recordingDeviceCheckIns() async throws -> [RecordingDeviceCheckIn] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.checkIns(
             belongingTo: generationID,
@@ -1664,7 +1635,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func recordingDeviceRemovals() async throws -> [RecordingDeviceRemoval] {
-        let context = readContext()
+        let context = try readContext()
         var descriptor = FetchDescriptor<SDRecordingDeviceRemoval>(
             sortBy: [SortDescriptor(\.removedAt), SortDescriptor(\.id)],
         )
@@ -1755,7 +1726,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func evidence(withID id: UUID) async throws -> Evidence? {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let values = try context.fetch(GenerationScopedFetch.evidence(
             belongingTo: generationID,
@@ -1770,7 +1741,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func evidence(in interval: DateInterval) async throws -> [Evidence] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.evidence(
             belongingTo: generationID,
@@ -1789,7 +1760,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func allEvidence() async throws -> [Evidence] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.evidence(
             belongingTo: generationID,
@@ -1816,7 +1787,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func evidenceBlob(for id: UUID) async throws -> Data? {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.evidence(
             belongingTo: generationID,
@@ -1912,7 +1883,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func manualDays(in dayRange: ClosedRange<CalendarDay>) async throws -> [DayPresence] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.manualDays(
             belongingTo: generationID,
@@ -1931,7 +1902,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func allManualDays() async throws -> [DayPresence] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.manualDays(
             belongingTo: generationID,
@@ -1953,7 +1924,6 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         manualDays dayRange: ClosedRange<CalendarDay>,
         changedBy deviceID: RecordingDeviceID,
     ) async throws {
-        try pinMutationHistory()
         let context = mutationContext()
         let generationID = mutationGenerationID()
         let samples = try context.fetch(GenerationScopedFetch.samples(
@@ -1989,7 +1959,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func dismissedIssueIDs() async throws -> Set<DataIssueID> {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.dismissedIssues(
             belongingTo: generationID,
@@ -2005,7 +1975,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func allDismissedIssues() async throws -> [DismissedIssue] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.dismissedIssues(
             belongingTo: generationID,
@@ -2094,7 +2064,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func plannedStayRecords() async throws -> [PlannedStayRecord] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.plannedStays(
             belongingTo: generationID,
@@ -2152,7 +2122,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     public func homeRegionRecords() async throws -> [HomeRegionRecord] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.homeRegions(
             belongingTo: generationID,
@@ -2208,7 +2178,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     // MARK: - Tracked regions
 
     public func trackedRegions() async throws -> Set<Region> {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         let descriptor = GenerationScopedFetch.trackedRegions(
             belongingTo: generationID,
@@ -2307,7 +2277,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     }
 
     private func primaryRegionRows() throws -> [SDTrackedRegion] {
-        let context = readContext()
+        let context = try readContext()
         let generationID = try readGenerationID(in: context)
         return try context.fetch(GenerationScopedFetch.trackedRegions(belongingTo: generationID))
     }
@@ -2365,6 +2335,11 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         try beginAttributedAction()
         let context = mutationContext()
         let generationID = mutationGenerationID()
+        let attributed = try regions.map { entry in
+            guard let actor = entry.changedByDeviceID
+            else { throw ActionAttributionError.missingAuthor }
+            return (entry, actor)
+        }
         let desiredIDs = Set(regions.map(\.region.rawValue))
         // Delete every tracked row not in the desired set (and any row with a
         // nil id, which we can't resolve) — removals happen by omission.
@@ -2379,9 +2354,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         // Upsert each desired region's row (membership + appearance + order),
         // collapsing any accidental duplicate rows to one (CloudKit can't
         // enforce uniqueness).
-        for entry in regions {
-            guard let actor = entry.changedByDeviceID
-            else { throw ActionAttributionError.missingAuthor }
+        for (entry, actor) in attributed {
             let existing = try context.fetch(GenerationScopedFetch.trackedRegions(
                 belongingTo: generationID,
                 region: entry.region,
@@ -2428,6 +2401,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
 /// Installation-scoped commit proof for the backup import two-phase protocol.
 @Model
 final class SDBackupImportReceipt: StoreRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDBackupImportReceipt.minimumDataVersion)
     var minimumDataVersion: Int?
     var id: UUID?
     var installationID: UUID?
@@ -2458,6 +2432,7 @@ final class SDBackupImportReceipt: StoreRecord {
 /// only destructive rotations are persisted here.
 @Model
 final class SDWhereDataGeneration: StoreRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDWhereDataGeneration.minimumDataVersion)
     var minimumDataVersion: Int?
     var id: UUID?
     /// Legacy scalar parent. New multi-parent rows leave this nil so delivery of the new array
@@ -2517,6 +2492,7 @@ final class SDWhereDataGeneration: StoreRecord {
 
 @Model
 final class SDLocationSample: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDLocationSample.minimumDataVersion)
     var minimumDataVersion: Int?
     private static let logger = WhereLog.root(SwiftDataStoreLog.self)
 
@@ -2642,6 +2618,8 @@ final class SDLocationSample: GenerationScopedRecord {
 /// all three values: nil reset, empty exclusion, and explicit replacement regions.
 @Model
 final class SDSampleAttributionRevision: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDSampleAttributionRevision
+        .minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
@@ -2685,6 +2663,7 @@ final class SDSampleAttributionRevision: GenerationScopedRecord {
 
 @Model
 final class SDEvidence: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDEvidence.minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
@@ -2758,6 +2737,7 @@ final class SDEvidence: GenerationScopedRecord {
 
 @Model
 final class SDManualDay: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDManualDay.minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     /// Canonical, timezone-independent identity: the day's `CalendarDay` ISO
@@ -2852,6 +2832,7 @@ final class SDManualDay: GenerationScopedRecord {
 
 @Model
 final class SDDismissedIssue: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDDismissedIssue.minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     /// The dismissed issue's identity, stored as its `DataIssueID` `store://`
@@ -2901,6 +2882,7 @@ final class SDDismissedIssue: GenerationScopedRecord {
 /// needs all three style fields present.
 @Model
 final class SDTrackedRegion: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDTrackedRegion.minimumDataVersion)
     var minimumDataVersion: Int?
     var changedByDeviceID: UUID?
     var generationID: UUID?
@@ -2940,6 +2922,7 @@ final class SDTrackedRegion: GenerationScopedRecord {
 /// a partial payload is corrupt and never becomes an inferred plan.
 @Model
 final class SDPlannedStay: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDPlannedStay.minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
@@ -3013,6 +2996,7 @@ final class SDPlannedStay: GenerationScopedRecord {
 /// estimates; an unknown region or missing revision metadata is a corrupt row.
 @Model
 final class SDHomeRegion: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDHomeRegion.minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
@@ -3057,6 +3041,8 @@ final class SDHomeRegion: GenerationScopedRecord {
 /// Registration identity, hardware, and the editable synced name for an installation.
 @Model
 final class SDRecordingDeviceProfile: StoreRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDRecordingDeviceProfile
+        .minimumDataVersion)
     var minimumDataVersion: Int?
     var id: UUID?
     var systemName: String?
@@ -3108,6 +3094,8 @@ final class SDRecordingDeviceProfile: StoreRecord {
 /// normal operation, so a whole-value update cannot clobber user metadata.
 @Model
 final class SDRecordingDeviceCheckIn: GenerationScopedRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDRecordingDeviceCheckIn
+        .minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var deviceID: UUID?
@@ -3151,6 +3139,8 @@ final class SDRecordingDeviceCheckIn: GenerationScopedRecord {
 /// Irreversible installation removal tombstone.
 @Model
 final class SDRecordingDeviceRemoval: StoreRecord {
+    static let unsupportedRows = unsupportedVersions(at: \SDRecordingDeviceRemoval
+        .minimumDataVersion)
     var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?

@@ -1,9 +1,29 @@
 import Foundation
+import SwiftData
 import Synchronization
 import Testing
 @testable import WhereCore
 
 struct SharedEvidenceWriterTests {
+    @Test func shareCannotAttachToUnsupportedHistory() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        try await store.perform { try await store.addRecordingDeviceProfile(profile) }
+        let sibling = ModelContext(container)
+        let future = SDEvidence()
+        future.id = UUID()
+        future.minimumDataVersion = 7
+        sibling.insert(future)
+        try sibling.save()
+        let writer = SharedEvidenceWriter(access: FixedDataCompatibilityAccess(receipt: receipt()))
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await writer.save([.init(evidence: draft, blob: Data([7]))]) { store }
+        }
+        let rows = try ModelContext(container).fetch(FetchDescriptor<SDEvidence>())
+        #expect(rows.map(\.minimumDataVersion) == [7])
+        #expect(rows.first?.blob == nil)
+    }
+
     private let phone = RecordingDeviceID(rawValue: UUID())
     private var profile: RecordingDeviceProfile {
         .init(

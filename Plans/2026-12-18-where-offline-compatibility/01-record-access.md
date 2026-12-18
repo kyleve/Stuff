@@ -8,7 +8,7 @@ Someone should be able to recolor New York without deleting a region saved on th
 
 ## A save can delete an unseen row
 
-A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2364-L2378) deletes any row missing from the submission.
+A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2334-L2354) deletes any row missing from the submission.
 
 **Illustrative replay** of the same save on the v6 phone. Both versions of the code see the same two rows on disk.
 
@@ -52,7 +52,7 @@ A date predicate can miss a future record whose date representation changed. Cov
 
 Keep `perform` as the only commit owner. Inspect existing rows before mutation, including rows to be deleted, superseded, deduplicated or hidden by rotation. Set the outgoing minimum to at least the maximum of the preserved requirement and the content's requirement. Verify new, modified and deleted records at the outer save using their original requirements where applicable. Include a production path that cannot accidentally call unchecked bulk deletion.
 
-Keep [history conflict detection](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L945-L966) through save. Start protection before the first compatibility-sensitive read, including generation resolution, and discard the transaction on a crossing commit. Exercise the window between the final history check and the actual save in [02](02-protocol-evidence.md). An adjacent check alone cannot guarantee exclusion of another process. No rollout relies on such exclusion until demonstrated.
+Keep [history conflict detection](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L897-L942) through save. Start protection before the first compatibility-sensitive read, including generation resolution, and discard the transaction on a crossing commit. Exercise the window between the final history check and the actual save in [02](02-protocol-evidence.md). An adjacent check alone cannot guarantee exclusion of another process. No rollout relies on such exclusion until demonstrated.
 
 This guard protects what the local store can see. A different phone can change the same row while this one is offline. Even a perfectly checked local delete could later erase a higher-version edit during sync. [02 tests the disconnected case](02-protocol-evidence.md#what-if-both-phones-edit-the-same-row) before we can rely on the representation across devices.
 
@@ -83,8 +83,23 @@ Keep this groundwork off distributed builds until [04](04-device-publication.md)
 ## Progress and resume point
 
 - [x] Add the version contract and the pre-change schema fixture.
-- [ ] Route reads through checked access.
-- [ ] Protect complete transactions and exercise backup and share callers.
+- [x] Route reads through checked access.
+- [x] Protect complete transactions and exercise backup and share callers.
 - [ ] Record test counts, measured scan costs, findings, review and publication.
 
-December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24250e0e-16fe-4a79-a189-a61848be3877`. Added optional minimums to all 13 registered models. The first focused store and remote-change command above passed 68 tests on iOS 27.2, including migration of the pre-change v6 file, after correcting a test harness initializer. Next, enforce the requirements at the store boundary.
+December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24250e0e-16fe-4a79-a189-a61848be3877`. Added optional minimums to all 13 registered models. The first focused store and remote-change command above passed 68 tests on iOS 27.2, including migration of the pre-change v6 file, after correcting a test harness initializer. [Schema and fixture](https://github.com/kyleve/Stuff/commit/56aac2094f6a).
+
+[CheckedRecordContext](../../Where/WhereCore/Sources/Persistence/CheckedRecordContext.swift) validates selected rows before decoding and checks the full relevant scope before relying on a filter. The query asks SwiftData for every invalid or newer minimum, then checks scope. No requirement cache survives the operation. Every changed or deleted existing row must have been checked. Outgoing values keep the maximum of prior, current and required versions. A caught nested error aborts the shared transaction. Existing account verification and archive v12 remain intact.
+
+[Store coverage](../../Where/WhereCore/Tests/StoreRecordCompatibilityTests.swift) includes the registry, SQL queries on all 13 families, old-file migration, an out-of-range future day, replacement by omission, blob-only writes, a superseded generation, global removals, receipt handling, rotation and rollback. [Duplicate rejection](../../Where/WhereCore/Tests/SwiftDataStoreTests.swift) checks raw rows and notification silence. [Backup](../../Where/WhereCore/Tests/BackupCoordinatorTests.swift) and [sharing](../../Where/WhereCore/Tests/SharedEvidenceWriterTests.swift) exercise caller-visible failures. Review found two additional hazards. Validate region authors before deleting anything, and never report rollback for an unrelated commit crossing the post-save generation fetch. The new nested-error regression first reproduced the partial deletion and passed on a full rebuild.
+
+**Measured cost** on the same iPhone 17 / iOS 27.2 Simulator, Debug, Xcode 27.2. Seed a temporary disk store with 8,760 hourly v6 samples beginning January 1, 2025 UTC. Time four calls to `samples(in:)` for the first 24 hours, validating 24 hits each. The temporary timing probe was removed. These small samples describe this machine only.
+
+| Requirement check | Four elapsed times (ms) | Median |
+| --- | --- | ---: |
+| Materialize the family | 120.86, 114.78, 115.60, 112.38 | 115.19 ms |
+| Query unsupported minima first | 31.81, 24.47, 24.03, 24.00 | 24.25 ms |
+
+On December 18, `./test --no-generate --only WhereCoreTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` included every suite above. The runner reported 1,086 tests and no unexpected failures. [Swift Testing](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) reported one expected preservation failure in 02. `./swiftformat --lint`, `./sync-agents`, `./sync-agents --check`, `./tla-check --list` and both `./tla-check StorePerformSerialization` cases passed. The gate and its single owner are unchanged.
+
+The measured median fell by 79%. An index or cross-operation cache would need separate evidence. **This guard cannot arbitrate a competing commit inside SwiftData's save.** [02 reproduced data loss](02-protocol-evidence.md#automated-findings) in that interval. Keep this groundwork off distributed builds.
