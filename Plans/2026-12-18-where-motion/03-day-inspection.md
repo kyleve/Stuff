@@ -44,7 +44,8 @@ The owner selected idea 8 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 - [x] Expose a successful lift on the live inspection.
 - [x] Settle the highlight and fire one tick.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
@@ -60,10 +61,12 @@ Only the change from a tracked finger to a pinned date fires the release event. 
 
 The mounted test drives inspection state directly. Confirm recognizer delivery, one light impact per release and VoiceOver focus on a phone.
 
+Reviewed the changes against `codex/motion-02-linked-stays` and published [`7e5f24a9f`](https://github.com/kyleve/Stuff/commit/7e5f24a9f8507e4c74479b8d6174451f1b3a4e21) in [PR #749](https://github.com/kyleve/Stuff/pull/749). The linked issue remains in review.
+
 ## Resume point
 
-Publish this step on its own PR and record the reviewed revision.
+Use [PR #749](https://github.com/kyleve/Stuff/pull/749) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Implemented. Remaining verification is listed above.
+After a hold and drag, the tooltip stays pinned to the last valid date. Let the day outline settle once and mark the successful release with a single light impact. Taps, VoiceOver navigation, cancelled presses and crossing cells during a drag stay quiet.
