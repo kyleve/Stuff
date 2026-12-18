@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review keeps a requirement after the conversation ends</title>
+  <desc id="desc">Illustrative review. Kyle promotes “Bundle D3 and Dagre locally.” from an inline comment to a phase 08 requirement, then separately resolves the thread. An agent starting phase 08 sees the active requirement, a link to the resolved discussion and another agent’s hint about testing offline.</desc>
+  <style>
+    text { font: 20px Arial, sans-serif; fill: #192f39 }
+    .bold { font-weight: bold }
+    .small { font-size: 17px; fill: #526772 }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.3px; fill: #536772 }
+    .heading { font: bold 30px Georgia, serif }
+    .body { font: 22px Georgia, serif }
+    .blue { fill: #165aaf }
+    .purple { fill: #603993 }
+    .white { fill: white }
+  </style>
+  <rect width="1200" height="610" fill="#f1f4f6"/>
+  <rect width="1200" height="72" fill="#162e3b"/>
+  <path d="M34 23h23v26H34z M40 30h11 M40 36h11 M40 42h7" fill="none" stroke="white" stroke-width="2"/>
+  <text x="76" y="43" class="white bold">Mr Review</text>
+  <text x="198" y="43" style="fill:#a9bdc6">/</text>
+  <text x="227" y="43" class="white">Reviewer guidance</text>
+  <text x="1158" y="42" text-anchor="end" class="label" style="fill:#c2d5df">ILLUSTRATIVE REVIEW</text>
+
+  <text x="34" y="116" class="label">1   /   DURING PLAN REVIEW</text>
+  <text x="628" y="116" class="label">2   /   WHEN AN AGENT STARTS THE PHASE</text>
+  <rect x="32" y="137" width="541" height="395" rx="10" fill="white" stroke="#d2dde2"/>
+  <rect x="626" y="137" width="542" height="395" rx="10" fill="white" stroke="#d2dde2"/>
+  <text x="64" y="179" class="small">Phase 08  ·  Protocol viewer</text>
+  <text x="658" y="179" class="small">Phase 08  ·  Protocol viewer</text>
+
+  <text x="64" y="224" class="heading">Drawing the protocol</text>
+  <rect x="62" y="247" width="351" height="30" rx="3" fill="#ffe49a"/>
+  <path d="M62 277H413" stroke="#b48014" stroke-width="2"/>
+  <text x="64" y="269" class="body">Use D3 and Dagre to draw the map.</text>
+  <rect x="64" y="305" width="477" height="196" rx="9" fill="#fffdfa" stroke="#d6b05a"/>
+  <text x="85" y="341" class="bold">Kyle</text>
+  <text x="518" y="341" text-anchor="end" class="small" style="fill:#815900">Open thread</text>
+  <text x="85" y="381" class="bold">Bundle D3 and Dagre locally.</text>
+  <text x="85" y="412">I want to read a cached map on a flight.</text>
+  <rect x="85" y="438" width="232" height="43" rx="8" fill="#165aaf"/>
+  <text x="201" y="466" class="white bold" text-anchor="middle" style="font-size:18px">Promote to guidance</text>
+  <text x="518" y="466" text-anchor="end" class="blue bold" style="font-size:18px">Resolve</text>
+
+  <path d="M579 328H620m-10-9 10 9-10 9" fill="none" stroke="#526772" stroke-width="2.5" stroke-linejoin="round"/>
+  <text x="658" y="224" class="heading">Guidance for this phase</text>
+  <rect x="658" y="246" width="478" height="142" rx="9" fill="#f5effc"/>
+  <path d="M660 255V379" stroke="#7545a9" stroke-width="4" stroke-linecap="round"/>
+  <text x="681" y="282" class="bold purple">Requirement</text>
+  <text x="1113" y="282" class="small purple" text-anchor="end">Active  ·  Kyle</text>
+  <text x="681" y="322" class="bold">Bundle D3 and Dagre locally.</text>
+  <path d="M682 361l5 5 10-12" fill="none" stroke="#165aaf" stroke-width="2.4"/>
+  <text x="708" y="366" class="small blue">View resolved thread</text>
+  <rect x="658" y="404" width="478" height="105" rx="9" fill="#edf7f5"/>
+  <path d="M660 413V500" stroke="#278271" stroke-width="4" stroke-linecap="round"/>
+  <text x="681" y="435" class="bold" style="fill:#145f52">Hint</text>
+  <text x="1113" y="435" class="small" text-anchor="end" style="fill:#145f52">Planning agent</text>
+  <text x="681" y="466">Test offline with an empty web view cache.</text>
+  <text x="681" y="492">Cached scripts can hide network dependencies.</text>
+
+  <text x="600" y="579" text-anchor="middle">Kyle saves the requirement for phase 08, then resolves the thread. The next agent still sees the decision.</text>
+</svg>

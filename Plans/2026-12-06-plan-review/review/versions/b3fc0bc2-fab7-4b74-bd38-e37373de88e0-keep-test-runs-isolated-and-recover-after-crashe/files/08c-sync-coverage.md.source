@@ -1,0 +1,84 @@
+# 08c — Cover the rest of review sync
+
+You submit one GitHub review with comments A and B from your phone. GitHub assigns IDs to the pending review and its two comments before publication. The Mac mini saves those IDs, then loses GitHub’s response to the final Submit action. You check delivery from your laptop. Can the app tell you what was actually published without posting either comment twice? This phase takes the two small examples from [08b](08b-test-world.md) and works through the remaining ways a review can get out of sync.
+
+- **Status** outline · selected follow-up
+- **Depends on** [08b](08b-test-world.md). Expand this outline once both examples run in CI and [08b proves cleanup and recovery](08b-test-world.md#prove-cleanup-works). Use the actual test API, timings and limitations from that run.
+- **Scope** [US-21](README.md#user-stories) · [R-41 and R-42](README.md#requirements) · [X-08](README.md#not-required-and-explicitly-avoided) · [Q-59 through Q-61](README.md#questions-and-resolutions)
+- **Tracking** [Plan review](https://linear.app/kve/issue/STU-368) and [PR review](https://linear.app/kve/issue/STU-369)
+
+## Review focus
+
+- [Decide what counts as covered](#what-counts-as-covered). If a tested session and a tested service disagree, which test would catch it?
+- [Check the exchange](#check-the-exchange). Would the test catch an invalid response that still has a success status? A fake returning ready-made values could hide it.
+- [Replay a dangerous order](#replay-a-dangerous-order). Can a later read settle a lost GitHub reply without turning uncertainty into a second submission?
+
+## What counts as covered
+
+Cover every implemented behavior shared by the reader and mini. Include what happens when it succeeds, when an operation is interrupted or rejected and when the user returns. Count a risk as covered only when a named test would detect the wrong user-visible result or an unsafe side effect.
+
+Start with [R-01 through R-39](README.md#requirements), the [sync rules](SYNC.md) and the actual transport operations at the implementation revision. Check both directions for gaps. A requirement can span several operations and one test can protect several requirements. Keep a short table beside the tests with the requirement, operation, failure, expected observation and link to the test and suite. Record a reason for each inapplicable path. Flag planned features separately and add their cases when they ship.
+
+For example, one entry for [R-17](04c-code-discussion.md) can cover the [lost submission response](#replay-a-dangerous-order). The phone submitted the review, the laptop still shows A as published, and an unrelated comment with ID 99 leaves B uncertain. Recovery sends zero additional writes. This still leaves other R-17 actions, such as reopening a thread, to check separately.
+
+Use the two-device world for behavior that crosses the boundary. Credit an existing focused test for a local decision. Retain transport checks for real sockets, hosted tests for UI state and installed trials for device behavior. Two isolated mocks cannot prove a handoff. A line coverage percentage cannot prove it either.
+
+## Check the exchange
+
+For every shared HTTP operation, run the production client and router through [08b’s in-memory connection](08b-test-world.md#send-the-actual-http-messages). Record which test exercises the request, response and applicable failures. Keep the fakes outside the app and service targets. A test that calls a handler with Swift values can still protect a local rule. It cannot establish that the app and mini understand each other.
+
+| Change at the connection | What to verify |
+| --- | --- |
+| Wrong route, method, query, credential, build or generation | The server rejects an invalid request before changing private state. The client distinguishes the failure it received. |
+| Corrupt or truncate a JSON body | An invalid request cannot create work. An unreadable confirmation cannot retire a queued send. |
+| Return a different status or omit a required header | The reader follows the actual failure, version and revocation rules. A transient error cannot masquerade as a confirmed revocation. |
+| Reorder pages or change a cache validator | Preserve pagination and ordering metadata. Reuse a saved response only for its matching conditional read. |
+| Interrupt a binary transfer | Keep the last verified asset usable where allowed. Never display unverified bytes as the requested revision. |
+
+Check these risks where the operation supports them. Include both successful and rejected exchanges. Keep separate evidence for real TLS, WebSocket framing and cancellation during network transfer.
+
+## Work through the risks
+
+For each row, start with the ordinary action, then change the order or interrupt it. Check what the initiating device sees, what the other device learns and what the mini or external service actually retained.
+
+| Review action | Failure to introduce | Evidence of safe behavior |
+| --- | --- | --- |
+| Pair, open, reset or revoke | Mismatched version, old queued write or late response after revocation | The mini rejects retired writes and stops returning private data after revocation. A reader that learns of revocation cannot restore that data from a late reply. Valid pairing survives supported resets. |
+| Read a plan or comparison | Outside edit, lost change hints, expired cursor or restart midway through a paged read | Catch-up finds the correct revision. Pinned content and current content stay distinct. |
+| Comment, edit a draft or resolve a thread | Concurrent edits, lost acknowledgement, stale anchor or offline relaunch | Identical retries save once. Distinct sends stay in the right thread. The owner can find unresolved work. |
+| Ask now, batch or add guidance | An agent answers after a transfer or the client reconnects during an edit | Only the current owner of the request can reply. Edits in flight remain visible. Private answers stay private. |
+| Open a PR or follow a stack | Push, rebase, closure, changed permissions or a late catalog page | Home and the catalog agree on availability. Stale responses cannot restore hidden content or silently retarget a review. |
+| Review files and figures | Changed rules, overrides, focus targets, assets or playback receipts | Each device uses the right comparison and permissions. Stale evidence cannot attach to a new head. |
+| Stage, submit or resolve GitHub feedback | Cancel during dispatch, lose the response or see only part of the result | Only the selected actions go out. Count external writes. Preserve uncertainty until the result is verified. |
+| Resume, mark, skip or snooze | Devices disagree, clocks advance or the service restarts mid-save | Progress, bookmarks, reminders and inbox entries recover under their own rules. Unchanged work stays reviewed. |
+
+Script GitHub and agent interactions at their boundaries. Exercise polling and the authenticated change stream, including delayed, duplicate and missing signals. Add webhook delivery, replay and deduplication when a real receiver exists. Keep production network calls outside this suite.
+
+## Replay a dangerous order
+
+Use the [seven existing protocol models](../../MrReview/Tools/Specifications/README.md) to select concrete orders. For [the opening example](../../MrReview/Tools/Specifications/ReviewReceiptRecovery/README.md), script two checks of the original submission. In this example B says “Use SwiftData” and has ID 42. The second check has two possible outcomes.
+
+| What GitHub shows | What the reviewer can trust | New submissions |
+| --- | --- | --- |
+| First check proves only A | A was published. B is uncertain. | 0 |
+| Next check proves only B, “Use SwiftData” with ID 42 | The mini remembers A. Both were published. | 0 |
+| Instead, the next check shows “Use SwiftData” with ID 99 | A still counts. B is still uncertain. | 0 |
+
+A local test can reject the lookalike. The shared test must show the laptop recovering the phone’s submission and retiring only confirmed draft versions. Count one review creation, two comment additions and one final submission. Neither recovery check may write to GitHub.
+
+| Existing model | Check in the software |
+| --- | --- |
+| InboxPublication and StoreReplacement | Release the old inbox read or queued write after an identity change. |
+| DiscussionAccess and DiscussionOrdering | Deny access during a refresh, then separately deliver an older draft after a newer one. |
+| ReviewDispatch and ReviewReceiptRecovery | Cancel on each side of the point when a request can leave the mini. Recover partial evidence across reads. |
+| EditorDurability | Exercise navigation and late saves in the hosted editor suite. Use the world for the saved draft’s trip to another device. |
+
+Link each ordering risk to a regression test and record the model assumptions and bounds it uses. Reproduce the failure order with a safe fixture, then check the production outcome. If the software and a model disagree, resolve the discrepancy and rerun affected checks before claiming coverage. A bounded model run alone cannot verify the app.
+
+## Finish the phase
+
+Keep [08b’s cleanup guarantees](08b-test-world.md#leave-the-next-test-a-clean-slate) as the suite grows. Every new resource belongs to its world from acquisition through shutdown. Exercise interruption when adding a new kind of resource. Keep a small parallel isolation check in CI and repeat the disk and crash tests with the expanded suite before closing this phase. Record any residue as a failed check.
+
+Expand and review the inventory after 08b. Start with access and duplicate writes, then cover recovery and everyday handoff. Add controls only when a named scenario needs them. Fix defects in the test setup and retain the regression check. If a test exposes a product defect, record the failing scenario and seek approval for the behavior change. Keep that outcome open until the fix and its regression test pass.
+
+Close the phase when every implemented shared behavior has passing evidence for the applicable outcomes, every model has an explicit test mapping and no unexplained gaps remain. Record the inventory revision, suite selection, CI results, remaining device checks and any explicitly excluded behavior here. Recheck the inventory when a route, message format, dependency or operation changes. Installed acceptance stays with the owning phases.
